@@ -436,6 +436,11 @@ namespace p2sr {
 		m_demo_recorder                                               = recorder;
 		m_hooked[ static_cast< std::size_t >( event_t::demo_start ) ] = true;
 		m_hooked[ static_cast< std::size_t >( event_t::demo_stop ) ]  = true;
+
+		// custom data for the demo stamps (#583); without it demos are
+		// recorded unstamped.
+		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot, m_interfaces.cvar( ) ) )
+			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; demos aren't stamped" );
 	}
 
 	bool EngineBridge::start_recording( const char* path ) {
@@ -779,6 +784,7 @@ namespace p2sr {
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
+		m_demo_recorder_data.remove( );
 		m_set_signon_state.remove( );
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
@@ -1222,6 +1228,8 @@ namespace p2sr {
 		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
 
 		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder )
+			bridge->m_demo_recorder_data.signon_state( state, bridge->demo_recording( self ) );
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full && bridge->m_demo_waiting &&
 		    bridge->demo_recording( self ) ) {
 			bridge->m_demo_waiting = false;
@@ -1245,7 +1253,10 @@ namespace p2sr {
 			bridge->m_demo_waiting = false;
 		}
 
+		// the file is closed now: nothing more goes into it.
 		m_original_stop_recording.load( std::memory_order_acquire )( self );
+		if( bridge && self == bridge->m_demo_recorder )
+			bridge->m_demo_recorder_data.stopped( );
 
 		if( was_recording && m_instance == bridge )
 			bridge->m_events->dispatch( demo_stop_event_t{ bridge->m_demo_name, ticks } );

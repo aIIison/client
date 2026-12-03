@@ -11,6 +11,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/console_commands.cpp
   src/engine/debug_commands.cpp
   src/engine/demo_player.cpp
+  src/engine/demo_recorder_data.cpp
   src/engine/coop_bridge.cpp
   src/engine/coop_logic.cpp
   src/engine/engine_bridge.cpp

@@ -58,6 +58,9 @@ namespace p2sr::game {
 		std::size_t demo_recorder_set_signon_state_slot{ };
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
+		// RecordCustomData( callback, data, size ), for the demo stamps
+		// (#583, docs/re/engine_events.md). 0: not known on this OS.
+		std::size_t demo_recorder_record_custom_data_slot{ };
 
 		// the demo player (#545, docs/re/demo_playback.md, "Starting a demo
 		// aligned"): CClientState::Disconnect stops it too, so the operand at

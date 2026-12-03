@@ -26,6 +26,8 @@ namespace p2sr {
 }
 
 namespace p2sr::demos {
+	class DemoStamps;
+
 	// ---- the .dem header ----------------------------------------------------------
 
 	// every Source demo starts with this 8-byte magic.
@@ -115,6 +117,10 @@ namespace p2sr::demos {
 		// doesn't is never indexed as a PB demo (#326). null: every one counts.
 		bool ( *m_counts )( void* context ){ };
 		void* m_context{ };
+
+		// seals each finished recording with its checksum before it moves
+		// (#583); null: demos aren't sealed.
+		const DemoStamps* m_stamps{ };
 	};
 
 	class Demos {

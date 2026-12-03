@@ -6,6 +6,7 @@
 #include "store.h"
 #include "ui.h"
 #include "screen_shared.h"
+#include "demos/stamp_summary.h"
 
 #include <atomic>
 #include <cstddef>
@@ -208,5 +209,10 @@ namespace p2sr::demos {
 		bool                      m_missing{ };
 		screen_badge_t            m_badge;
 		ChamberBackdrop           m_backdrop;  // the selected demo's map
+
+		// the selected demo's verification data (#583), read on a worker.
+		StampReader     m_stamp_reader;
+		std::string     m_stamp_path;  // what it was asked for
+		stamp_summary_t m_stamp{ };
 	};
 }

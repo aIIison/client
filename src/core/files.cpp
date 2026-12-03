@@ -2,12 +2,56 @@
 
 #include "clock.h"
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
 
 namespace p2sr {
 	namespace fs = std::filesystem;
+
+	namespace {
+		std::array< std::uint32_t, 256 > make_crc_table( ) noexcept {
+			std::array< std::uint32_t, 256 > table{ };
+			for( std::uint32_t index = 0; index < 256; ++index ) {
+				std::uint32_t value = index;
+				for( int bit = 0; bit < 8; ++bit )
+					value = ( value & 1 ) ? ( value >> 1 ) ^ 0xedb88320u : value >> 1;
+				table[ index ] = value;
+			}
+			return table;
+		}
+	}
+
+	std::uint32_t crc32( const void* data, std::size_t size, std::uint32_t crc ) noexcept {
+		static const std::array< std::uint32_t, 256 > table = make_crc_table( );
+		const auto*                                   bytes = static_cast< const unsigned char* >( data );
+		crc                                                 = ~crc;
+		for( std::size_t index = 0; index < size; ++index )
+			crc = table[ ( crc ^ bytes[ index ] ) & 0xff ] ^ ( crc >> 8 );
+
+		return ~crc;
+	}
+
+	bool file_crc32( const std::string& path, std::uint32_t& crc, std::uint64_t size ) {
+		crc = 0;
+		std::ifstream file{ fs::u8path( path ), std::ios::binary };
+		if( !file )
+			return false;
+
+		char buffer[ 64 * 1024 ];
+		while( size > 0 ) {
+			const auto wanted = static_cast< std::streamsize >( size < sizeof( buffer ) ? size : sizeof( buffer ) );
+			file.read( buffer, wanted );
+			const auto count = file.gcount( );
+			if( count <= 0 )
+				break;
+			crc = crc32( buffer, static_cast< std::size_t >( count ), crc );
+			size -= static_cast< std::uint64_t >( count );
+		}
+
+		return !file.bad( );
+	}
 
 	bool read_file( const std::string& path, std::string& out, std::size_t max ) {
 		out.clear( );

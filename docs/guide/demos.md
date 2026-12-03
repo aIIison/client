@@ -27,6 +27,25 @@ Buttons:
 
 If a file is gone, **Delete** only removes it from the list.
 
+### Verification
+
+Every demo the client records carries verification data for the people who check runs: a
+checksum of the whole file, which client recorded it (version, a checksum of its files, Run or
+Practice mode and the run badge), the settings at the start and every change during the demo,
+checksums of the game's script and pack files, and the timer's start, splits, pauses and finish.
+It is written in the same layout SourceAutoRecord uses, so the tools verifiers already use read
+it. The demo still plays in the game without the client.
+
+The card's **Verification** block reads it from the selected file:
+
+| Line | What it shows |
+|---|---|
+| **Checksum** | "Checksum matches", "Changed after it was recorded" (in red), or "No verification data" for a demo from elsewhere |
+| **Client** | The client's version, the mode, and the run badge's status for the demo |
+| **Settings** | How many settings differ from the defaults at the start, and how many changed during the demo |
+| **Game files** | How many game files were checked |
+| **Timer** | "Finished" or "Reset" with the time, the splits and the pauses |
+
 ## Watching other demos
 
 - **Watch demo** (W) on the [run-finished panel](challenge-mode.md#when-you-finish) plays the

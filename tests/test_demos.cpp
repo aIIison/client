@@ -1,8 +1,10 @@
 #include "boards/board_runs.h"
 #include "demos/demo_commands.h"
 #include "demos/demo_positions.h"
+#include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
+#include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
 #include "config.h"
 #include "events.h"
@@ -933,6 +935,287 @@ namespace p2sr::tests {
 			return installed && default_on && edited && shown && reset && modes && removed && kept;
 		}
 
+		// ---- verification stamps (#583) -------------------------------------------
+
+		// one custom data frame as the recorder writes it: callback 0, the
+		// cursor, then the message.
+		void add_custom( std::vector< std::uint8_t >& bytes, std::int32_t tick, const std::uint8_t* data, std::size_t size ) {
+			add_frame( bytes, 8, tick );
+			add_int( bytes, 0 );
+			add_int( bytes, static_cast< std::int32_t >( demos::stamp::cursor_bytes + size ) );
+			bytes.insert( bytes.end( ), demos::stamp::cursor_bytes, 0 );
+			bytes.insert( bytes.end( ), data, data + size );
+		}
+
+		void add_message( std::vector< std::uint8_t >& bytes, std::int32_t tick, const demos::stamp::MessageWriter& message ) {
+			add_custom( bytes, tick, message.data( ), message.size( ) );
+		}
+
+		void add_checksum( std::vector< std::uint8_t >& bytes, std::uint32_t client ) {
+			const auto frame = demos::stamp::checksum_frame( crc32( bytes.data( ), bytes.size( ) ), client );
+			bytes.insert( bytes.end( ), frame.begin( ), frame.end( ) );
+		}
+
+		// a stamped demo: the snapshot at tick 5, changes at 40 and 50, the
+		// radial menu's own cursor at 45, the stop, then the checksum.
+		std::vector< std::uint8_t > stamped_demo( ) {
+			namespace stamp                    = demos::stamp;
+			std::vector< std::uint8_t > bytes  = demo_bytes( "sp_a1_intro3", 60 );
+			const stamp::segment_t      segs[] = { { "Door", 30 }, { "finish", 20 } };
+			add_packet( bytes, 2, 1, { }, 4 );
+			add_message( bytes, 5, stamp::timestamp( 1700000000 ) );
+			add_message( bytes, 5, stamp::variable( "p2sr_client", "P2SR Client test" ) );
+			add_message( bytes, 5, stamp::variable( "p2sr_mode", "run" ) );
+			add_message( bytes, 5, stamp::variable( "sv_cheats", "0" ) );
+			add_message( bytes, 5, stamp::file_checksum( 0x1234abcdu, "C:/Portal 2/portal2/scripts/vscripts/a.nut" ) );
+			add_message( bytes, 40, stamp::variable( "sv_cheats", "1" ) );
+			add_message( bytes, 40, stamp::pause( 30, false ) );
+			const std::uint8_t cursor[ 8 ]{ };
+			add_frame( bytes, 8, 45 );
+			add_int( bytes, 0 );
+			add_int( bytes, 8 );
+			bytes.insert( bytes.end( ), cursor, cursor + 8 );
+			add_message( bytes, 50, stamp::variable( "p2sr_timer", "finish 2023-11-14 22:13:20.000 UTC cm 50" ) );
+			add_message( bytes, 50, stamp::speedrun( true, segs, 2 ) );
+			add_frame( bytes, 7, 60 );
+			add_checksum( bytes, 0xc0ffee00u );
+			return bytes;
+		}
+
+		bool test_stamp_messages( ) {
+			namespace stamp = demos::stamp;
+
+			// SAR's layouts: the type, then little-endian fields and terminated text.
+			const auto         variable = stamp::variable( "a", "1" );
+			const std::uint8_t variable_bytes[]{ 0x02, 'a', 0, '1', 0 };
+			const auto         time = stamp::timestamp( 1700000000 );  // 2023-11-14 22:13:20
+			const std::uint8_t time_bytes[]{ 0x0b, 0xe7, 0x07, 10, 14, 22, 13, 20 };
+			const auto         sum = stamp::file_checksum( 0x01020304u, "x" );
+			const std::uint8_t sum_bytes[]{ 0x0c, 4, 3, 2, 1, 'x', 0 };
+			const auto         paused = stamp::pause( 300, true );
+			const std::uint8_t pause_bytes[]{ 0x08, 0x2c, 0x01, 0, 0, 1 };
+			const auto         frame = stamp::checksum_frame( 0x11223344u, 0x55667788u );
+			const bool         layouts =
+			    variable.size( ) == sizeof( variable_bytes ) && std::memcmp( variable.data( ), variable_bytes, sizeof( variable_bytes ) ) == 0 && time.size( ) == sizeof( time_bytes ) &&
+			    std::memcmp( time.data( ), time_bytes, sizeof( time_bytes ) ) == 0 && sum.size( ) == sizeof( sum_bytes ) && std::memcmp( sum.data( ), sum_bytes, sizeof( sum_bytes ) ) == 0 &&
+			    paused.size( ) == sizeof( pause_bytes ) && std::memcmp( paused.data( ), pause_bytes, sizeof( pause_bytes ) ) == 0;
+			const bool checksum = frame.size( ) == 31 && frame[ 0 ] == 8 && frame[ 10 ] == 17 && frame[ 22 ] == 0xff && frame[ 23 ] == 0x44 && frame[ 30 ] == 0x55;
+
+			// a message that doesn't fit isn't written.
+			const std::string long_value( stamp::max_message, 'x' );
+			const bool        overflow = !stamp::variable( "a", long_value.c_str( ) ).ok( ) && variable.ok( );
+
+			char text[ 96 ]{ };
+			stamp::timer_text( text, sizeof( text ), "split", 1700000000123, "cm 0 30 30 Door" );
+			const bool timer = text_is( text, "split 2023-11-14 22:13:20.123 UTC cm 0 30 30 Door" );
+
+			if( !( layouts && checksum && overflow && timer ) )
+				std::printf( "  layouts=%d checksum=%d overflow=%d timer=%d (%s)\n", layouts, checksum, overflow, timer, text );
+			return layouts && checksum && overflow && timer;
+		}
+
+		bool test_stamp_reading( ) {
+			namespace stamp                         = demos::stamp;
+			const std::vector< std::uint8_t > bytes = stamped_demo( );
+			stamp::report_t                   report;
+			const bool                        read = stamp::read( bytes.data( ), bytes.size( ), report );
+
+			// the entries, the snapshot apart from the changes, and the checksum.
+			const stamp::entry_t* cheats  = stamp::find( report, "sv_cheats" );
+			const bool            entries = report.m_entries.size( ) == 9 && report.m_unknown == 0 && cheats && cheats->m_value == "1" && cheats->m_change &&
+			                     !report.m_entries[ 3 ].m_change && report.m_entries[ 0 ].m_value == "2023-11-14 22:13:20 UTC" && report.m_entries[ 4 ].m_name == "C:/Portal 2/portal2/scripts/vscripts/a.nut" &&
+			                     report.m_entries[ 4 ].m_value == "1234abcd" && report.m_entries.back( ).m_value == "Door 30, finish 20; total 50 ticks";
+			const bool valid = read && report.m_checksum == stamp::checksum_t::valid && report.m_client_crc == 0xc0ffee00u;
+
+			// one changed byte anywhere before the checksum fails it, even one
+			// that breaks the frames.
+			std::vector< std::uint8_t > edited = bytes;
+			edited[ demos::header_size + 300 ] ^= 1;
+			stamp::report_t changed;
+			stamp::read( edited.data( ), edited.size( ), changed );
+			std::vector< std::uint8_t > broken = bytes;
+			broken[ demos::header_size ]       = 0x55;
+			stamp::report_t unreadable;
+			stamp::read( broken.data( ), broken.size( ), unreadable );
+			const bool invalid = changed.m_checksum == stamp::checksum_t::invalid && unreadable.m_checksum == stamp::checksum_t::invalid && !unreadable.m_demo;
+
+			// without its checksum, a demo has none.
+			stamp::report_t bare;
+			stamp::read( bytes.data( ), bytes.size( ) - stamp::checksum_frame_size, bare );
+			const bool missing = bare.m_demo && bare.m_checksum == stamp::checksum_t::missing;
+
+			// the card's summary.
+			demos::stamp_summary_t summary{ };
+			demos::summarize( report, summary, 1.0f / 60.0f );
+			const bool summarized = summary.m_verdict == static_cast< std::int32_t >( demos::stamp_verdict_t::valid ) && text_is( summary.m_checksum, "Checksum matches" ) &&
+			                        text_is( summary.m_client, "P2SR Client test \xC2\xB7 Run mode \xC2\xB7 Allowed" ) &&
+			                        text_is( summary.m_settings, "1 at the start \xC2\xB7 1 changes" ) && text_is( summary.m_files, "1 checked" ) &&
+			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pauses" );
+
+			// sealing a file on disk does the same.
+			const TempFolder            folder{ "stamps" };
+			const std::string           path = folder.file( "run.dem" );
+			std::vector< std::uint8_t > unsealed( bytes.begin( ), bytes.end( ) - stamp::checksum_frame_size );
+			stamp::report_t             sealed;
+			const bool                  file = write_file( path, std::string( unsealed.begin( ), unsealed.end( ) ) ) && stamp::seal_file( path, 0xc0ffee00u ) &&
+			                  stamp::read_file( path, sealed ) && sealed.m_checksum == stamp::checksum_t::valid && sealed.m_stored_crc == report.m_stored_crc;
+
+			if( !( entries && valid && invalid && missing && summarized && file ) )
+				std::printf( "  entries=%d (%u) valid=%d invalid=%d missing=%d summarized=%d (%s | %s | %s | %s) file=%d\n", entries, static_cast< unsigned >( report.m_entries.size( ) ), valid,
+				             invalid, missing, summarized, summary.m_client, summary.m_settings, summary.m_files, summary.m_timer, file );
+			return entries && valid && invalid && missing && summarized && file;
+		}
+
+		bool test_stamp_files( ) {
+			const bool picked = demos::run_file( "C:/P2/portal2/scripts/vscripts/mapspawn.nut" ) && demos::run_file( "C:/P2/portal2/scripts/talker/glados.txt" ) &&
+			                    demos::run_file( "C:/P2/portal2/pak01_dir.vpk" ) && demos::run_file( "C:/P2/portal2_dlc2/pak01_dir.vpk" ) &&
+			                    demos::run_file( "C:/P2/portal2_dlc3/pak01_dir.vpk" ) && demos::run_file( "C:/P2/portal2_dlc3/pak01_000.vpk" );
+			const bool left = !demos::run_file( "C:/P2/portal2/pak01_000.vpk" ) && !demos::run_file( "C:/P2/portal2_dlc1/pak01_000.vpk" ) &&
+			                  !demos::run_file( "C:/P2/portal2/maps/sp_a1_intro1.bsp" ) && !demos::run_file( "C:/P2/portal2/cfg/config.cfg" );
+
+			// found under the game folder's portal2* folders, relative to it, with '/'.
+			const TempFolder folder{ "run_files" };
+			std::error_code  error;
+			fs::create_directories( fs::u8path( folder.file( "portal2/scripts/vscripts" ) ), error );
+			fs::create_directories( fs::u8path( folder.file( "bin" ) ), error );
+			const bool written = write_file( folder.file( "portal2/scripts/vscripts/a.nut" ), "x" ) && write_file( folder.file( "portal2/pak01_dir.vpk" ), "x" ) &&
+			                     write_file( folder.file( "bin/b.nut" ), "x" ) && write_file( folder.file( "portal2/readme.txt" ), "x" );
+			const std::vector< std::string > files = demos::run_files( folder.path( ) );
+			const bool                       found = written && files.size( ) == 2 && files[ 0 ] == "portal2/pak01_dir.vpk" && files[ 1 ] == "portal2/scripts/vscripts/a.nut";
+
+			if( !( picked && left && found ) )
+				std::printf( "  picked=%d left=%d found=%d (%u)\n", picked, left, found, static_cast< unsigned >( files.size( ) ) );
+			return picked && left && found;
+		}
+
+		// what the stamps write, kept as frames of a demo so the reader reads it back.
+		class FakeSink final : public demos::StampSink {
+		public:
+			bool ours( const char* name ) override {
+				return name && std::strncmp( name, "ours/", 5 ) == 0;
+			}
+
+			bool ready( ) override {
+				return true;
+			}
+
+			bool write( const void* data, std::size_t size ) override {
+				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
+				++m_writes;
+				return true;
+			}
+
+			void visit_variables( variable_fn_t visit, void* context ) override {
+				visit( context, "sv_cheats", "0" );
+				visit( context, "fps_max", "300" );
+			}
+
+			void set_variable_listener( variable_fn_t listener, void* context ) override {
+				m_listener = listener;
+				m_context  = context;
+			}
+
+			std::vector< std::uint8_t > m_bytes = demo_bytes( "sp_a1_intro3", 60 );
+			std::int32_t                m_tick{ };
+			std::size_t                 m_writes{ };
+			variable_fn_t               m_listener{ };
+			void*                       m_context{ };
+		};
+
+		std::int64_t g_stamp_clock{ 1700000000000 };
+
+		bool test_stamps( ) {
+			namespace stamp = demos::stamp;
+			Events            events;
+			FakeSink          sink;
+			demos::DemoStamps stamps;
+			static run_mode_t mode;
+			mode = run_mode_t::run;
+			demos::stamps_sources_t sources{ };
+			sources.m_events            = &events;
+			sources.m_sink              = &sink;
+			sources.m_version           = "test";
+			sources.m_unix_milliseconds = []( ) {
+				return g_stamp_clock;
+			};
+			sources.m_state = []( void*, demos::stamp_state_t& state ) {
+				state.m_mode       = mode;
+				state.m_run_status = mode == run_mode_t::practice ? run_status_t::practice_only : run_status_t::allowed;
+				for( std::size_t index = 0; index < feature_count; ++index )
+					state.m_features[ index ] = { feature_table[ index ].m_default, true, feature_table[ index ].m_default != 0 };
+			};
+			const bool installed = stamps.install( sources );
+
+			// the timer starts before the recording takes data: its entry waits.
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
+			const bool waited = sink.m_writes == 0;
+
+			// someone else's recording isn't stamped; ours is, from its start.
+			events.dispatch( demo_start_event_t{ "other/demo", 100 } );
+			const bool other = sink.m_writes == 0 && !stamps.stamping( );
+			sink.m_tick      = 2;
+			events.dispatch( demo_start_event_t{ "ours/p2sr_sp_a1_intro3_1", 100 } );
+			const bool snapshot = stamps.stamping( ) && sink.m_writes == 1 + 2 + 2 + feature_count + 2 + 1 && sink.m_listener;
+
+			// a frame that changes nothing writes nothing.
+			sink.m_tick              = 3;
+			const std::size_t before = sink.m_writes;
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			const bool quiet = sink.m_writes == before;
+
+			// changes: a variable, practice mode, a split, a pause, the finish.
+			sink.m_tick = 20;
+			sink.m_listener( sink.m_context, "sv_cheats", "1" );
+			mode = run_mode_t::practice;
+			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
+			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 0, 30, 30, true } );
+			sink.m_tick    = 30;
+			state.m_paused = true;
+			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
+			g_stamp_clock += 1000;
+			state.m_paused = false;
+			events.dispatch( frame_event_t{ 4, 0.016f, &state } );
+			sink.m_tick = 50;
+			events.dispatch( cm_timer_stop_event_t{ 150, 50, true } );
+			events.dispatch( demo_stop_event_t{ "ours/p2sr_sp_a1_intro3_1", 50 } );
+			const std::size_t after_stop = sink.m_writes;
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, 1.0f / 60.0f, 50.0 / 60.0 } );
+			const bool stopped = !stamps.stamping( ) && sink.m_writes == after_stop && !sink.m_listener;
+
+			// read back: every entry, the run's result and the summary.
+			add_frame( sink.m_bytes, 7, 60 );
+			add_checksum( sink.m_bytes, stamps.binaries_checksum( ) );
+			stamp::report_t report;
+			const bool      read  = stamp::read( sink.m_bytes.data( ), sink.m_bytes.size( ), report ) && report.m_checksum == stamp::checksum_t::valid;
+			const auto*     timer = stamp::find( report, "p2sr_timer" );
+			std::size_t     timers{ }, pauses{ }, results{ };
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				timers += entry.m_name == "p2sr_timer" ? 1 : 0;
+				pauses += entry.m_type == stamp::message_pause && entry.m_value == "60 ticks" ? 1 : 0;
+				results += entry.m_type == stamp::message_speedrun_time && entry.m_value == "Door 30, finish 20; total 50 ticks" ? 1 : 0;
+			}
+			const stamp::entry_t* start = nullptr;
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( !start && entry.m_name == "p2sr_timer" )
+					start = &entry;
+			}
+			const bool entries = read && timers == 5 && pauses == 1 && results == 1 && timer && timer->m_value == "finish 2023-11-14 22:13:21.000 UTC cm 50" && start &&
+			                     start->m_value == "start 2023-11-14 22:13:20.000 UTC cm 100 cm sp_a1_intro3" && !start->m_change;
+			demos::stamp_summary_t summary{ };
+			demos::summarize( report, summary, 1.0f / 60.0f );
+			const bool summarized = text_is( summary.m_client, "P2SR Client test \xC2\xB7 Practice mode \xC2\xB7 Practice only" ) &&
+			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 1 splits \xC2\xB7 1 pauses" ) && text_is( summary.m_settings, "2 at the start \xC2\xB7 3 changes" );
+
+			stamps.remove( );
+			if( !( installed && waited && other && snapshot && quiet && stopped && entries && summarized ) )
+				std::printf( "  installed=%d waited=%d other=%d snapshot=%d (%u) quiet=%d stopped=%d entries=%d (%u %u %u) summarized=%d (%s | %s | %s)\n", installed, waited, other,
+				             snapshot, static_cast< unsigned >( sink.m_writes ), quiet, stopped, entries, static_cast< unsigned >( timers ), static_cast< unsigned >( pauses ),
+				             static_cast< unsigned >( results ), summarized, summary.m_client, summary.m_timer, summary.m_settings );
+			return installed && waited && other && snapshot && quiet && stopped && entries && summarized;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
@@ -953,6 +1236,10 @@ namespace p2sr::tests {
 		    { "demos start", test_demo_start },
 		    { "demos command matching", test_command_matching },
 		    { "demos command settings", test_command_settings },
+		    { "demos stamp messages", test_stamp_messages },
+		    { "demos stamp reading", test_stamp_reading },
+		    { "demos stamp files", test_stamp_files },
+		    { "demos stamps", test_stamps },
 		};
 	}
 

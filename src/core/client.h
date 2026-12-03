@@ -7,6 +7,7 @@
 #include "console/console.h"
 #include "console_takeover.h"
 #include "demos/demo_commands.h"
+#include "demos/demo_stamps.h"
 #include "demos/demos.h"
 #include "demos/demo_start.h"
 #include "demos/engine_demo_player.h"
@@ -349,6 +350,7 @@ namespace p2sr {
 		// Client on a test's stack, so they live on the heap from startup on.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;
 		demos::EngineDemoRecorder       m_demo_recorder;
+		demos::DemoStamps               m_demo_stamps;  // verification data in every demo the client records (#583)
 		demos::Demos                    m_demos;
 		HideStockMenu                   m_hide_stock_menu;
 		MenuCursor                      m_menu_cursor;

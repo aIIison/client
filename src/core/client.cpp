@@ -254,6 +254,8 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
+		// after the demos: their worker seals the last recording with it.
+		m_demo_stamps.remove( );
 		// the load hooks call the loading screen and hide_stock_menu, so
 		// they come out first.
 		m_load_hooks.remove( );

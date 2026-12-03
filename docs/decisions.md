@@ -26,6 +26,23 @@ for the picker (`src/features/hud/hud_picker.*`, a scrolling window of rows) and
 (Delete). An element's frame fades in and out with it. `hud_element_t` gains `m_source`, which the
 mod loader fills with the mod's name. `docs/guide/hud.md` describes the picker.
 
+### 2026-12-02 · maintainer · Demos carry verification data in SourceAutoRecord's layout
+**Decision:** every demo the client records carries what verifiers check in a SourceAutoRecord
+demo: a file checksum, the client's identity and binary checksum, Run or Practice mode and the
+run status, the settings at the start and each change, game file checksums and timer events. It
+is written in SourceAutoRecord's own custom data framing, message types and checksum placement,
+byte for byte where tools depend on them, so existing verifier tools (mdp and others) read our
+demos. The code is our own; SourceAutoRecord is only the reference for the layout. Where the
+layout would name SourceAutoRecord, the demo names P2SR Client instead. Players read the data on
+the Demos screen; a dev command prints it.
+**Means:** #583 adds `engine/demo_recorder_data.*` (the recorder's `RecordCustomData`, slot 14,
+`docs/re/engine_events.md`) and `features/demos/demo_stamps.*`, `stamp_format.*` and
+`stamp_summary.*`, the Demos screen's Verification block and `p2sr_demo_verify`. The client's
+binary checksum sits in the field SourceAutoRecord uses for its own, so verifiers whitelist our
+checksums the way they whitelist SAR builds. SourceAutoRecord's signed checksum needs its private
+key and is not written. Linux follows in #587. `docs/guide/demos.md` and
+`docs/guide/legal-runs.md` describe it.
+
 ### 2026-12-02 · maintainer · No frame time floor above 1000 fps, always on
 **Decision:** the client removes the engine's 1 ms minimum frame time, the clamp that makes game
 time and physics run faster than real time above 1000 fps, as SourceAutoRecord's frame time

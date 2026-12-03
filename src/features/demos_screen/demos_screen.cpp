@@ -126,7 +126,10 @@ namespace p2sr::demos {
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
 		             text( "file", m_file, sizeof( m_file ) ) && text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
 		             text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) && ui.bind_toggle( m_model, "pb", &m_pb ) &&
-		             ui.bind_toggle( m_model, "missing", &m_missing ) &&
+		             ui.bind_toggle( m_model, "missing", &m_missing ) && ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
+		             text( "stamp_checksum", m_stamp.m_checksum, sizeof( m_stamp.m_checksum ) ) && text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
+		             text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) && text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
+		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( demo_row_t ), &m_row_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -280,6 +283,15 @@ namespace p2sr::demos {
 			display::format_size( size, m_size, sizeof( m_size ) );
 			m_pb      = demo.m_pb;
 			m_missing = size == missing_file;
+		}
+
+		// the card's verification lines come from the file, on a worker.
+		const std::string stamp_path = m_selected >= 0 && !m_missing ? m_folder + "/" + m_file : std::string{ };
+		if( stamp_path != m_stamp_path ) {
+			m_stamp_path = stamp_path;
+			m_stamp_reader.request( stamp_path );
+			m_stamp = { };
+			copy_text( m_stamp.m_checksum, stamp_path.empty( ) ? display::missing_text : "Checking\xE2\x80\xA6" );
 		}
 		m_backdrop.select( m_selected >= 0 ? m_index[ static_cast< std::size_t >( m_selected ) ].m_map : nullptr );
 		publish( );
@@ -462,9 +474,14 @@ namespace p2sr::demos {
 	// a quick run of selections shows its last map's picture once it settles.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< DemosScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
-		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			return;
+		}
+		// both run every frame: the backdrop's tween and the verification read.
+		const bool backdrop = screen->m_backdrop.tick( event.m_frame_time );
+		const bool stamp    = screen->m_stamp_reader.poll( screen->m_stamp );
+		if( backdrop || stamp )
 			screen->publish( );
 	}
 }

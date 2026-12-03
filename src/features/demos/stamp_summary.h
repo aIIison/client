@@ -1,0 +1,68 @@
+#pragma once
+
+#include "callback.h"
+#include "stamp_format.h"
+
+#include <condition_variable>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <thread>
+
+// reading a demo's verification stamps back (#583): the lines p2sr_demo_verify
+// prints, and the short summary the Demos screen's card shows, read on a
+// worker so picking a demo never waits on its file.
+namespace p2sr::demos {
+	// what the card shows, one line each.
+	struct stamp_summary_t {
+		std::int32_t m_verdict;  // stamp_verdict_t
+		char         m_checksum[ 64 ];
+		char         m_client[ 96 ];
+		char         m_settings[ 64 ];
+		char         m_files[ 48 ];
+		char         m_timer[ 96 ];
+	};
+
+	enum class stamp_verdict_t : std::int32_t {
+		unread,    // not read yet, or not a demo
+		none,      // no checksum: recorded without the client (or before #583)
+		valid,     // the checksum holds
+		modified,  // the file changed after it was recorded
+	};
+
+	// the summary of a read report; interval for the run's time.
+	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick );
+
+	// every line p2sr_demo_verify prints: the checksum, the client, the
+	// snapshot, the changes, the game files and the timer.
+	void print_report( const stamp::report_t& report, print_fn_t print, void* context );
+
+	// reads one demo's stamps at a time on its own thread; the newest
+	// request wins. poll( ) on the game thread takes a finished summary.
+	class StampReader {
+	public:
+		StampReader( ) = default;
+		~StampReader( );
+		StampReader( const StampReader& )            = delete;
+		StampReader& operator=( const StampReader& ) = delete;
+
+		// path empty: forget the last request.
+		void request( const std::string& path );
+
+		// true once with the summary of the last request.
+		bool poll( stamp_summary_t& summary );
+
+	private:
+		void worker( );
+
+		std::thread             m_thread;
+		std::mutex              m_mutex;
+		std::condition_variable m_wake;
+		std::string             m_path;  // waiting to be read
+		std::uint64_t           m_requested{ };
+		std::uint64_t           m_done{ };
+		stamp_summary_t         m_result{ };
+		bool                    m_fresh{ };
+		bool                    m_stop{ };
+	};
+}

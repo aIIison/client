@@ -40,6 +40,8 @@ namespace p2sr::game {
 			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
+			// demo_recorder_record_custom_data_slot: none yet, #587 (the demo stamps
+			// stay off until it is confirmed).
 
 			// docs/re/demo_playback.md, "Starting a demo aligned" (#545,
 			// #553): the player's pointer is the `A1` load before StopPlayback

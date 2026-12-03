@@ -1,0 +1,238 @@
+#include "stamp_summary.h"
+
+#include "display_format.h"
+#include "ticks.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace p2sr::demos {
+	namespace {
+		bool starts_with( const std::string& text, const char* prefix ) noexcept {
+			return text.compare( 0, std::strlen( prefix ), prefix ) == 0;
+		}
+
+		bool client_entry( const stamp::entry_t& entry ) noexcept {
+			return entry.m_type == stamp::message_variable && starts_with( entry.m_name, "p2sr_" );
+		}
+
+		// the worst of the run statuses the demo went through.
+		int status_rank( const std::string& status ) noexcept {
+			if( status == "practice_only" )
+				return 2;
+			return status == "pending_approval" ? 1 : 0;
+		}
+
+		const char* status_label( int rank ) noexcept {
+			static constexpr const char* labels[]{ "Allowed", "Pending approval", "Practice only" };
+			return labels[ rank ];
+		}
+
+		// the n-th space separated field of a timer entry (0 is the event).
+		std::string timer_field( const std::string& value, int index ) {
+			std::size_t start = 0;
+			for( int field = 0; field < index; ++field ) {
+				start = value.find( ' ', start );
+				if( start == std::string::npos )
+					return { };
+				++start;
+			}
+			const std::size_t end = value.find( ' ', start );
+			return value.substr( start, end == std::string::npos ? std::string::npos : end - start );
+		}
+
+		void print_line( print_fn_t print, void* context, const char* format, const char* first, const char* second ) {
+			char line[ 1024 ]{ };
+			std::snprintf( line, sizeof( line ), format, first, second );
+			print( context, line );
+		}
+	}
+
+	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick ) {
+		summary = { };
+		if( !report.m_demo && report.m_checksum == stamp::checksum_t::missing ) {
+			copy_text( summary.m_checksum, "Not a demo the client can read" );
+			return;
+		}
+
+		switch( report.m_checksum ) {
+		case stamp::checksum_t::valid:
+			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
+			copy_text( summary.m_checksum, "Checksum matches" );
+			break;
+		case stamp::checksum_t::invalid:
+			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::modified );
+			copy_text( summary.m_checksum, "Changed after it was recorded" );
+			break;
+		default:
+			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::none );
+			copy_text( summary.m_checksum, report.m_sar_signature ? "Signed by SourceAutoRecord" : "No verification data" );
+			break;
+		}
+
+		const stamp::entry_t* client = stamp::find( report, stamp::client_entry );
+		bool                  practice{ };
+		int                   status{ };
+		std::size_t           snapshot{ }, changes{ }, files{ }, splits{ }, pauses{ };
+		const stamp::entry_t* end{ };
+		for( const stamp::entry_t& entry : report.m_entries ) {
+			if( entry.m_type == stamp::message_file_checksum || entry.m_type == stamp::message_vscript_checksum )
+				++files;
+			else if( entry.m_type == stamp::message_pause )
+				++pauses;
+			if( entry.m_type != stamp::message_variable )
+				continue;
+
+			if( entry.m_name == stamp::mode_entry )
+				practice = practice || entry.m_value == "practice";
+			else if( entry.m_name == stamp::run_status_entry && status_rank( entry.m_value ) > status )
+				status = status_rank( entry.m_value );
+			else if( entry.m_name == stamp::timer_entry && starts_with( entry.m_value, "split " ) )
+				++splits;
+			else if( entry.m_name == stamp::timer_entry && ( starts_with( entry.m_value, "finish " ) || starts_with( entry.m_value, "reset " ) ) )
+				end = &entry;
+
+			if( entry.m_name == stamp::timer_entry || entry.m_name == stamp::client_entry || entry.m_name == stamp::binaries_entry )
+				continue;
+			if( entry.m_change )
+				++changes;
+			else if( !client_entry( entry ) )
+				++snapshot;
+		}
+
+		if( client )
+			std::snprintf( summary.m_client, sizeof( summary.m_client ), "%s \xC2\xB7 %s \xC2\xB7 %s", client->m_value.c_str( ), practice ? "Practice mode" : "Run mode",
+			               status_label( status ) );
+		else
+			copy_text( summary.m_client, display::missing_text );
+		std::snprintf( summary.m_settings, sizeof( summary.m_settings ), "%u at the start \xC2\xB7 %u changes", static_cast< unsigned >( snapshot ), static_cast< unsigned >( changes ) );
+		if( files > 0 )
+			std::snprintf( summary.m_files, sizeof( summary.m_files ), "%u checked", static_cast< unsigned >( files ) );
+		else
+			copy_text( summary.m_files, display::missing_text );
+
+		if( !end ) {
+			copy_text( summary.m_timer, display::missing_text );
+			return;
+		}
+
+		// "<event> <date> <time> UTC <timer> <ticks>"
+		char       time[ 24 ]{ };
+		const auto ticks = static_cast< std::int32_t >( std::strtol( timer_field( end->m_value, 5 ).c_str( ), nullptr, 10 ) );
+		display::format_time( ticks, time, sizeof( time ), interval_per_tick );
+		std::snprintf( summary.m_timer, sizeof( summary.m_timer ), "%s %s \xC2\xB7 %u splits \xC2\xB7 %u pauses", starts_with( end->m_value, "finish " ) ? "Finished" : "Reset", time,
+		               static_cast< unsigned >( splits ), static_cast< unsigned >( pauses ) );
+	}
+
+	void print_report( const stamp::report_t& report, print_fn_t print, void* context ) {
+		if( !print )
+			return;
+
+		char line[ 160 ]{ };
+		switch( report.m_checksum ) {
+		case stamp::checksum_t::valid:
+			std::snprintf( line, sizeof( line ), "checksum: matches (%08x), client binaries %08x", static_cast< unsigned >( report.m_stored_crc ), static_cast< unsigned >( report.m_client_crc ) );
+			break;
+		case stamp::checksum_t::invalid:
+			std::snprintf( line, sizeof( line ), "checksum: DOESN'T MATCH: stored %08x, file %08x; the demo changed after it was recorded", static_cast< unsigned >( report.m_stored_crc ),
+			               static_cast< unsigned >( report.m_computed_crc ) );
+			break;
+		default:
+			copy_text( line, report.m_sar_signature ? "checksum: SourceAutoRecord's signed checksum (not checked here)" : "checksum: none" );
+			break;
+		}
+		print( context, line );
+		if( !report.m_demo )
+			print( context, "the demo's frames couldn't be read to the end" );
+
+		for( const stamp::entry_t& entry : report.m_entries ) {
+			char tick[ 16 ]{ };
+			std::snprintf( tick, sizeof( tick ), "%d", static_cast< int >( entry.m_tick ) );
+			const std::string where = std::string{ entry.m_change ? "change at tick " : "start, tick " } + tick;
+			switch( entry.m_type ) {
+			case stamp::message_variable:
+				print_line( print, context, "%s: %s", where.c_str( ), ( entry.m_name + " = " + entry.m_value ).c_str( ) );
+				break;
+			case stamp::message_file_checksum:
+			case stamp::message_vscript_checksum:
+				print_line( print, context, "%s: file %s", where.c_str( ), ( entry.m_value + " " + entry.m_name ).c_str( ) );
+				break;
+			default:
+				print_line( print, context, "%s: %s", where.c_str( ), ( entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value ) ).c_str( ) );
+				break;
+			}
+		}
+		if( report.m_unknown > 0 ) {
+			std::snprintf( line, sizeof( line ), "%u custom data messages of other kinds", static_cast< unsigned >( report.m_unknown ) );
+			print( context, line );
+		}
+	}
+
+	// ---- StampReader --------------------------------------------------------------
+
+	StampReader::~StampReader( ) {
+		if( m_thread.joinable( ) ) {
+			{
+				const std::lock_guard lock{ m_mutex };
+				m_stop = true;
+			}
+			m_wake.notify_all( );
+			m_thread.join( );
+		}
+	}
+
+	void StampReader::request( const std::string& path ) {
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_path  = path;
+			m_fresh = false;
+			++m_requested;
+			if( path.empty( ) )
+				m_done = m_requested;
+		}
+		if( !path.empty( ) && !m_thread.joinable( ) )
+			m_thread = std::thread( [ this ] {
+				worker( );
+			} );
+		m_wake.notify_one( );
+	}
+
+	bool StampReader::poll( stamp_summary_t& summary ) {
+		const std::lock_guard lock{ m_mutex };
+		if( !m_fresh )
+			return false;
+
+		summary = m_result;
+		m_fresh = false;
+		return true;
+	}
+
+	void StampReader::worker( ) {
+		std::unique_lock lock{ m_mutex };
+		while( true ) {
+			m_wake.wait( lock, [ this ] {
+				return m_stop || m_done != m_requested;
+			} );
+			if( m_stop )
+				return;
+
+			const std::string   path    = m_path;
+			const std::uint64_t request = m_requested;
+			lock.unlock( );
+			stamp::report_t report;
+			stamp::read_file( path, report );
+			stamp_summary_t summary{ };
+			summarize( report, summary, default_interval_per_tick );
+			lock.lock( );
+
+			// a newer request takes its place.
+			m_done = request;
+			if( request == m_requested ) {
+				m_result = summary;
+				m_fresh  = true;
+			}
+		}
+	}
+}

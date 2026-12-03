@@ -2,10 +2,13 @@
 
 #include "bundled_dxvk.h"
 #include "callback.h"
+#include "engine_signatures.h"
 #include "console.h"
 #include "game_profile.h"
+#include "os.h"
 #include "platform_signatures.h"
 #include "ui_backend.h"
+#include "version.h"
 
 #include <cstring>
 #include <filesystem>
@@ -126,6 +129,30 @@ namespace p2sr {
 		// user data folder.
 		m_demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
 		m_demo_recorder.connect( &m_engine, m_demo_folder + "/recording" );
+		// the stamps install before the demos, so their listeners run first:
+		// a run's end goes into the demo before the demos feature stops it.
+		demos::stamps_sources_t stamp_sources{ };
+		stamp_sources.m_events    = &m_events;
+		stamp_sources.m_sink      = &m_demo_recorder;
+		stamp_sources.m_version   = version( );
+		stamp_sources.m_binaries  = { os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) ), os::executable_path( ) };
+		stamp_sources.m_game_root = []( ) {
+			// <game>/bin/engine.dll
+			const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
+			const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
+			return path.empty( ) ? std::string{ } : std::filesystem::u8path( path ).parent_path( ).parent_path( ).u8string( );
+		};
+		stamp_sources.m_context = this;
+		stamp_sources.m_state   = []( void* context, demos::stamp_state_t& state ) {
+            const auto& client = *static_cast< const Client* >( context );
+            state.m_mode       = client.mode( );
+            state.m_run_status = client.run_status( );
+            for( std::size_t index = 0; index < feature_count; ++index ) {
+                const auto which          = static_cast< feature_t >( index );
+                state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };
+            }
+		};
+		require( m_demo_stamps.install( stamp_sources ), "demo stamps unavailable: no room for their event listeners" );
 		demos::demos_sources_t demo_sources{ };
 		demo_sources.m_events   = &m_events;
 		demo_sources.m_store    = &m_store;
@@ -134,6 +161,7 @@ namespace p2sr {
 		demo_sources.m_keep     = demos::keep_setting( m_config );
 		demo_sources.m_context  = this;
 		demo_sources.m_counts   = member_callback< &Client::m_timer, &timer::Timer::counts >;
+		demo_sources.m_stamps   = &m_demo_stamps;
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// the commands any demo carries pass the block (#548) on their way
 		// from the demo player to the console.
