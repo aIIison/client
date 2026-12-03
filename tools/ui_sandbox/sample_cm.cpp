@@ -101,7 +101,9 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleChambers::start( Events& events, bool imported ) {
+	bool SampleChambers::start( Events& events, bool imported, bool long_times ) {
+		if( long_times )
+			m_longer = 5000.0;
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
@@ -121,7 +123,8 @@ namespace p2sr::sandbox {
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::reset, 120 + reset ), nullptr, 0 );
 			for( std::int32_t run = 0; run < finished; ++run ) {
 				const double noise   = std::sin( ( run + 1 ) * 12.9898 + ( index + 1 ) * 78.233 ) * 43758.5453;
-				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? chamber.m_pb : chamber.m_pb + 0.08 + ( noise - std::floor( noise ) ) * 1.9;
+				const double pb      = chamber.m_pb + m_longer;
+				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.08 + ( noise - std::floor( noise ) ) * 1.9;
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ) ), nullptr, 0 );
 			}
 			total += static_cast< std::uint32_t >( chamber.m_attempts );
@@ -171,8 +174,8 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats ) {
-		if( !m_chambers.start( m_events, imported ) )
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times ) {
+		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
@@ -234,7 +237,9 @@ namespace p2sr::sandbox {
 	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers ) {
 			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
-			const double                              slowest = chamber.m_pb > 0.0 ? chamber.m_pb : chamber.m_world_record * 1.2;
+			const double                              pb      = chamber.m_pb > 0.0 ? chamber.m_pb + m_longer : 0.0;
+			const double                              record  = chamber.m_world_record + m_longer * 0.2;
+			const double                              slowest = pb > 0.0 ? pb : record * 1.2;
 			std::vector< leaderboard::board_entry_t > entries( static_cast< std::size_t >( places ) );
 			for( std::int32_t place = 0; place < places; ++place ) {
 				leaderboard::board_entry_t& entry = entries[ static_cast< std::size_t >( place ) ];
@@ -242,7 +247,7 @@ namespace p2sr::sandbox {
 				const double                share = places > 1 ? static_cast< double >( place ) / ( places - 1 ) : 0.0;
 				entry                             = { };
 				entry.m_rank                      = place + 1;
-				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? chamber.m_pb : chamber.m_world_record + ( slowest - chamber.m_world_record ) * share * 1.4 ) * 100.0 ) );
+				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? pb : record + ( slowest - record ) * share * 1.4 ) * 100.0 ) );
 				entry.m_runner_count              = 1;
 				entry.m_portals                   = -1;
 				leaderboard::runner_t& runner     = entry.m_runners[ 0 ];

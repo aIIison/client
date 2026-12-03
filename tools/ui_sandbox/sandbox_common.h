@@ -79,6 +79,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
+		bool                                                 m_cm_long{ };      // --cm long: hour-long times (#652)
 		bool                                                 m_fullgame_menu{ };
 		std::string                                          m_stats;  // --cm stats [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool                                                 m_practice{ };

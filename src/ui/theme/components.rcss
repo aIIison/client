@@ -671,7 +671,9 @@
 /* ---------------------------------------------------------------------
    Table: the chamber list. A .table-head and .table-row share the column
    classes, so headers line up with the cells.
-   .col-num 48dp, .col-name fills, .col-time 110dp, .col-count 100dp.
+   .col-num 48dp, .col-name fills, .col-time 120dp, .col-count 120dp: room
+   for an hour-long time or gap (+1:23:45.67), so times never touch. A name
+   that doesn't fit ends in an ellipsis first.
    --------------------------------------------------------------------- */
 .table {
 	display: flex;
@@ -715,16 +717,25 @@
 
 .col-name {
 	flex: 1 1 0dp;
+	min-width: 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.col-time {
-	flex: 0 0 110dp;
-	text-align: right;
-}
-
+.col-time,
 .col-count {
-	flex: 0 0 100dp;
+	flex: 0 0 120dp;
 	text-align: right;
+	white-space: nowrap;
+}
+
+/* a time in a narrow list (a board, a PB history), in mono 14dp. */
+.list-time {
+	flex: 0 0 88dp;
+	text-align: right;
+	white-space: nowrap;
+	color: #ECEDEF;
 }
 
 .table-row .col-num {

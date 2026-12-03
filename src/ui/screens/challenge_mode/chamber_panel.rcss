@@ -111,11 +111,6 @@
 	color: #B4B9C1;
 }
 
-.pb-time {
-	width: 72dp;
-	color: #ECEDEF;
-}
-
 .pb-date {
 	flex: 1 1 0dp;
 }
@@ -194,14 +189,10 @@
 
 .board-name {
 	flex: 1 1 0dp;
+	min-width: 0dp;
 	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.board-time {
-	width: 72dp;
-	text-align: right;
-	color: #ECEDEF;
 }
 
 .board-row .button.small {
