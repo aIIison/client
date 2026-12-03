@@ -84,8 +84,9 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | **Edit layout** (button) | Opens the [HUD editor](hud.md) |
 
 ### Portal gun
-Both rows are off by default. They only change how the gun looks to you, but verifiers haven't
-approved them yet, so while either is on the run badge says "fixes not verified".
+Both rows are off by default and only change how the gun looks to you. **No weapon sway** is
+allowed in runs, as SourceAutoRecord's is. Verifiers haven't approved **No shadows on the portal
+gun** yet, so while it is on the run badge says "fixes not verified".
 
 | Row | What it does |
 |---|---|
@@ -125,9 +126,9 @@ your gun has gone missing, the client brings it back as the game itself would, e
 | **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
 
 ### Fixes
-Both rows are off by default. **Prevent EHM** is a fix for the game's server, from
-SourceAutoRecord, and not yet approved for runs: while it is on, the run badge says "fixes not
-verified". **Don't sleep when unfocused** is allowed in runs.
+Both rows are off by default and both are allowed in runs. **Prevent EHM** is a fix for the
+game's server, from SourceAutoRecord, which the rules recommend; setting up EHM on purpose is still
+practice only.
 
 | Row | What it does |
 |---|---|

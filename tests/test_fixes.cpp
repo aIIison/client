@@ -1414,9 +1414,12 @@ namespace p2sr::tests {
 			if( !restores_view_model( true, 1, false ) || restores_view_model( false, 1, false ) || restores_view_model( true, 2, false ) || restores_view_model( true, 1, true ) )
 				return false;
 
+			// no_weapon_sway does what SAR's allowed sar_disable_weapon_sway does,
+			// so it counts in runs; the shadow row waits on the verifiers.
 			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
-				const auto& row = feature_info( which );
-				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || row.m_group != feature_group_t::client ||
+				const auto& row      = feature_info( which );
+				const auto  expected = which == feature_t::no_weapon_sway ? run_status_t::allowed : run_status_t::pending_approval;
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != expected || row.m_group != feature_group_t::client ||
 				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
@@ -1426,7 +1429,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the settings rows: off at first, each switch goes to the client,
-			// and the row says it isn't approved for runs yet.
+			// and only the shadow row says it isn't approved for runs yet.
 			struct client_t {
 				int sway{ -1 };
 				int shadow{ -1 };
@@ -1459,8 +1462,10 @@ namespace p2sr::tests {
 			     std::strcmp( second->m_section, "Portal gun" ) == 0 && std::strcmp( second->m_label, "No shadows on the portal gun" ) == 0 && !config.toggle( sway ) &&
 			     !config.toggle( shadow ) && client.sway == 0 && client.shadow == 0 && config.find( "feature_fix_viewmodel" ) == invalid_setting;
 
-			char note[ 128 ]{ };
-			ok = ok && !settings::FeatureSettings::row_state( &rows, sway, note, sizeof( note ) ) && std::strncmp( note, "Not approved for runs yet", 25 ) == 0;
+			char sway_note[ 128 ]{ };
+			char shadow_note[ 128 ]{ };
+			ok = ok && !settings::FeatureSettings::row_state( &rows, sway, sway_note, sizeof( sway_note ) ) && sway_note[ 0 ] == 0 &&
+			     !settings::FeatureSettings::row_state( &rows, shadow, shadow_note, sizeof( shadow_note ) ) && std::strncmp( shadow_note, "Not approved for runs yet", 25 ) == 0;
 
 			settings::SettingsModel model( config );
 			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
@@ -1826,7 +1831,7 @@ namespace p2sr::tests {
 			static constexpr row_t rows[]{
 			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
-			    { feature_t::prevent_ehm, 0, run_status_t::pending_approval, feature_group_t::client, "Fixes", "Prevent EHM" },
+			    { feature_t::prevent_ehm, 0, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
 			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, "Practice", "Custom EHM" },
 			};
 

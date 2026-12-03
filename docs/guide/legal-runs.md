@@ -74,11 +74,8 @@ setting, and is allowed in runs (#579).
   and **No shadows from in-world screens** acts only in the coop hub. The **All performance
   fixes** switch turns them all off at once; do that before a run that has to be verified.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
-- **No weapon sway** and **No shadows on the portal gun** (*Settings > Client > Portal gun*): they
-  only change how the gun looks to you. Both are off by default.
-- **Prevent EHM** (*Settings > Client > Fixes*, off by default): SourceAutoRecord's fix that keeps
-  entity slot serials off 16384. Preventing EHM is fine for runs once approved; setting up EHM on
-  purpose is not (below).
+- **No shadows on the portal gun** (*Settings > Client > Portal gun*, off by default): it only
+  changes how the gun looks to you.
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
   1.0 they don't touch the badge. **Brightness** is the game's own setting and never does.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
