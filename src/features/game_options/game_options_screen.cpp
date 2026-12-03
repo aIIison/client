@@ -269,11 +269,16 @@ namespace p2sr::game_options {
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
 		settings::bind_kind_t kind{ };
 		std::string           setting;
-		if( !settings::parse_setting_bind( command, kind, setting ) || !open( page_t::binds ) )
+		if( !settings::parse_setting_bind( command, kind, setting ) )
 			return false;
 
+		// set first: the page's opened event takes it, whenever it comes.
 		copy_text( m_pending_bind, command );
-		return true;
+		if( open( page_t::binds ) )
+			return true;
+
+		m_pending_bind[ 0 ] = '\0';
+		return false;
 	}
 
 	bool GameOptionsScreen::open( page_t page ) {
@@ -334,7 +339,7 @@ namespace p2sr::game_options {
 			std::size_t option = m_model.find( word( 2 ) );
 			if( option == GameOptionsModel::option_count( ) )
 				option = m_model.add_setting_bind( word( 2 ) );
-			const bool        done   = m_model.begin_capture( option ) && m_model.capture_key( settings::key_named( word( 3 ) ) );
+			const bool done = m_model.begin_capture( option ) && m_model.capture_key( settings::key_named( word( 3 ) ) );
 			m_model.cancel_capture( );
 			publish( );
 			line( std::string( done ? "bound " : "couldn't bind " ) + word( 3 ) + " to " + word( 2 ) );

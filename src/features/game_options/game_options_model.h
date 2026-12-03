@@ -294,11 +294,11 @@ namespace p2sr::game_options {
 		// every option id in order, the page's own then Setting binds; past
 		// the last, no_option.
 		std::size_t option_at( std::size_t position ) const noexcept;
-		bool apply( std::size_t option, float value );
-		bool run( const char* command );
-		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
-		bool bind( std::int32_t code, const char* command );
-		bool add_key( std::int32_t code );
+		bool        apply( std::size_t option, float value );
+		bool        run( const char* command );
+		bool        set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
+		bool        bind( std::int32_t code, const char* command );
+		bool        add_key( std::int32_t code );
 
 		sources_t                                                   m_sources{ };
 		std::array< value_t, max_options >                          m_values{ };

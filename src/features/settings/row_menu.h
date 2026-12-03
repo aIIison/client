@@ -123,13 +123,13 @@ namespace p2sr::settings {
 
 		void publish( );
 
-		source_t                                m_source{ };
-		Ui*                                     m_ui{ };
-		ui_model_t                              m_model{ invalid_model };
-		std::array< entry_t, max_items >        m_entries{ };
+		source_t                                 m_source{ };
+		Ui*                                      m_ui{ };
+		ui_model_t                               m_model{ invalid_model };
+		std::array< entry_t, max_items >         m_entries{ };
 		std::array< row_menu_item_t, max_items > m_items{ };
-		std::size_t                             m_count{ };
-		std::size_t                             m_highlighted{ };
+		std::size_t                              m_count{ };
+		std::size_t                              m_highlighted{ };
 
 		// bound scalar: the row whose menu is open.
 		std::int32_t m_owner{ no_owner };

@@ -277,8 +277,7 @@ namespace p2sr {
 			if( !pressed && setting == invalid_setting ) {
 				g_client.m_feature_settings.release_holds( );
 				console_print( "[p2sr] %s: every held row let go\n", name );
-			}
-			else if( !g_client.m_feature_settings.hold( setting, pressed ? kind : settings::hold_t::none ) )
+			} else if( !g_client.m_feature_settings.hold( setting, pressed ? kind : settings::hold_t::none ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can be held\n", name, command.Arg( 1 ) );
 			else
 				console_print( "[p2sr] %s: %s %s\n", name, command.Arg( 1 ), pressed ? ( kind == settings::hold_t::on ? "held on" : "held off" ) : "let go" );

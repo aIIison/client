@@ -96,7 +96,7 @@ namespace p2sr::tests {
 			ok               = ok && list == "feature_hud=coop";
 			list             = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
 			list             = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
-			ok = ok && list == "feature_hud_x=practice;feature_hud=single_player+blue" && find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
+			ok               = ok && list == "feature_hud_x=practice;feature_hud=single_player+blue" && find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
 			     find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice && find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere;
 			list = with_condition( list.c_str( ), "feature_hud_x", only_in::anywhere );
 			return ok && list == "feature_hud=single_player+blue";
@@ -131,7 +131,7 @@ namespace p2sr::tests {
 				FeatureSettings::sources_t sources{ };
 				sources.m_context = this;
 				sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                    auto& client                                     = *static_cast< fake_client_t* >( context );
+                    auto& client                                           = *static_cast< fake_client_t* >( context );
                     client.m_values[ static_cast< std::size_t >( which ) ] = value;
                     ++client.m_applied;
 				};
@@ -151,7 +151,7 @@ namespace p2sr::tests {
 			// "<value> <active|off> <run status>", as the stamp writes the row.
 			std::string stamp( feature_t which ) const {
 				const demos::stamp_feature_t row{ value( which ), true, feature_active( which, value( which ), true, m_mode ) };
-				char                  text[ 64 ];
+				char                         text[ 64 ];
 				demos::feature_text( text, sizeof( text ), which, row );
 				return text;
 			}
@@ -186,7 +186,7 @@ namespace p2sr::tests {
 			ok = ok && client.value( feature_t::pb_ghost ) == 1 && stamp_is( client, feature_t::pb_ghost, "1 active allowed" );
 
 			// a number row is at its default where it doesn't act.
-			ok = ok && rows.set_condition( rate, only_in::challenge_mode ) && client.value( feature_t::partner_view_fps ) == feature_info( feature_t::partner_view_fps ).m_default;
+			ok        = ok && rows.set_condition( rate, only_in::challenge_mode ) && client.value( feature_t::partner_view_fps ) == feature_info( feature_t::partner_view_fps ).m_default;
 			note[ 0 ] = '\0';
 			FeatureSettings::row_state( &rows, rate, note, sizeof( note ) );
 			ok = ok && text_is( note, "At its default here: it acts only in Challenge mode" );
@@ -196,7 +196,7 @@ namespace p2sr::tests {
 			// set elsewhere (p2sr_feature): the row is saved, the condition still counts.
 			rows.set_context( in_level( false, false, false, false, false ) );
 			client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] = 1;
-			ok = ok && rows.set( feature_t::pb_ghost, 1 ) && client.value( feature_t::pb_ghost ) == 0;
+			ok                                                                   = ok && rows.set( feature_t::pb_ghost, 1 ) && client.value( feature_t::pb_ghost ) == 0;
 
 			// anywhere again: the entry goes and the row acts.
 			ok = ok && rows.set_condition( ghost, only_in::anywhere ) && client.value( feature_t::pb_ghost ) == 1 &&
@@ -328,7 +328,8 @@ namespace p2sr::tests {
 
 			RowMenu::source_t source{ };
 			source.m_offers = []( void* context, setting_id_t setting ) {
-				return setting == 7 ? static_cast< row_source_t* >( context )->m_offers : setting == 8 ? row_offer::toggle_bind : 0u;
+				return setting == 7 ? static_cast< row_source_t* >( context )->m_offers : setting == 8 ? row_offer::toggle_bind
+				                                                                                       : 0u;
 			};
 			source.m_condition = []( void* context, setting_id_t ) {
 				return static_cast< row_source_t* >( context )->m_condition;

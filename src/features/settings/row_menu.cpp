@@ -89,9 +89,9 @@ namespace p2sr::settings {
 	}
 
 	void RowMenu::fill( ) {
-		m_count                   = 0;
-		const auto          setting = static_cast< setting_id_t >( m_owner );
-		const std::uint32_t offers  = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
+		m_count                       = 0;
+		const auto          setting   = static_cast< setting_id_t >( m_owner );
+		const std::uint32_t offers    = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
 		const condition_t   condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting ) : only_in::anywhere;
 		if( offers & row_offer::conditions ) {
 			add( action_t::heading, "Only in" );
@@ -110,7 +110,7 @@ namespace p2sr::settings {
 		}
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
-			const entry_t& entry      = m_entries[ index ];
+			const entry_t& entry       = m_entries[ index ];
 			m_items[ index ].m_checked = ( entry.m_action == action_t::anywhere && condition == only_in::anywhere ) || ( entry.m_action == action_t::condition && ( condition & entry.m_bit ) );
 		}
 	}

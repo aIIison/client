@@ -119,7 +119,7 @@ namespace p2sr::settings {
 
 	std::string with_condition( const char* list, const char* setting, condition_t condition ) {
 		// every other entry as it was, then this row's.
-		std::string result;
+		std::string       result;
 		const std::string prefix = std::string{ setting ? setting : "" } + "=";
 		for( const char* entry = list; entry && *entry; ) {
 			const char*       end    = std::strchr( entry, ';' );

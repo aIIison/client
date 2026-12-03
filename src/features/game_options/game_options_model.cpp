@@ -531,9 +531,9 @@ namespace p2sr::game_options {
 		if( m_setting_bind_count == 0 )
 			return;
 
-		const auto   binds   = static_cast< std::size_t >( page_t::binds );
-		const auto   section = page_sections[ binds ]++;
-		const auto   page    = static_cast< std::int32_t >( page_t::binds );
+		const auto binds   = static_cast< std::size_t >( page_t::binds );
+		const auto section = page_sections[ binds ]++;
+		const auto page    = static_cast< std::int32_t >( page_t::binds );
 		if( m_section_count < max_sections ) {
 			option_section_t& entry = m_sections[ m_section_count++ ];
 			entry                   = { };
@@ -548,13 +548,13 @@ namespace p2sr::game_options {
 				continue;
 
 			if( !heading && m_count < max_rows - 1 ) {
-				heading               = true;
-				option_row_t& title   = m_rows[ m_count++ ];
-				title                 = { };
-				title.m_id            = -1;
-				title.m_page          = page;
-				title.m_section       = section;
-				title.m_heading       = true;
+				heading             = true;
+				option_row_t& title = m_rows[ m_count++ ];
+				title               = { };
+				title.m_id          = -1;
+				title.m_page        = page;
+				title.m_section     = section;
+				title.m_heading     = true;
 				copy_text( title.m_label, setting_binds_section );
 			}
 
