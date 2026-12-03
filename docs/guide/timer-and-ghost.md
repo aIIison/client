@@ -62,7 +62,8 @@ In coop, the timer also shows your **Partner**'s delta.
 
 The ghost races the run your splits compare against. It is drawn in the world as a soft player
 figure with a short trail. With **Personal best** it is your own best run; with **World record** or
-**Board run** it is that run, built from its demo.
+**Board run** it is that run, built from its demo. It stays that run through restarts and finishes,
+until you pick another comparison.
 
 - Switch it with **Ghost** in the chamber browser (or press **G** there), or *Settings > Client >
   Challenge mode > Ghost*. It starts off.

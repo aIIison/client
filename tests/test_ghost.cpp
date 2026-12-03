@@ -381,6 +381,21 @@ namespace p2sr::tests {
 			const bool kept = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30 &&
 			                  fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a2_ricochet", "cm" ) ) );
 
+			// restarts (the map loads again) and a practice finish keep it too
+			// (#659), and so does a reset.
+			rig.load( "sp_a2_ricochet" );
+			rig.attempt( 1200, 60, false );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.load( "sp_a2_ricochet" );
+			rig.attempt( 1400, 50, true );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool restarted = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30;
+
+			// another chamber and back: the WR from the first attempt on.
+			rig.load( "sp_a1_intro4" );
+			rig.load( "sp_a2_ricochet" );
+			const bool back = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.has_ghost( ) && rig.m_ghost.ghost_samples( ) == 30;
+
 			// switched mid-attempt to best segments: the WR races on to the
 			// attempt's end, then the local PB (best segments race the PB).
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
@@ -402,9 +417,9 @@ namespace p2sr::tests {
 			const bool missing = !rig.m_ghost.has_ghost( ) && boards.m_asked == timer::comparison_t::board_run &&
 			                     std::strcmp( status, "no board run ghost for sp_a2_ricochet: it has no demo on the board" ) == 0;
 
-			if( !( waiting && wr && kept && held && pb && missing ) )
-				std::printf( "  waiting=%d wr=%d kept=%d held=%d pb=%d missing=%d status='%s'\n", waiting, wr, kept, held, pb, missing, status );
-			return waiting && wr && kept && held && pb && missing;
+			if( !( waiting && wr && kept && restarted && back && held && pb && missing ) )
+				std::printf( "  waiting=%d wr=%d kept=%d restarted=%d back=%d held=%d pb=%d missing=%d status='%s'\n", waiting, wr, kept, restarted, back, held, pb, missing, status );
+			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
 		constexpr test_t tests[]{
