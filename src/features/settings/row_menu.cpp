@@ -102,41 +102,37 @@ namespace p2sr::settings {
 				add( action_t::condition, name.m_label, name.m_bit );
 		}
 		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds ) ) {
-			add( action_t::heading, "Bind" );
-			if( offers & row_offer::toggle_bind )
-				add( action_t::bind, bind_kind_label( bind_kind_t::toggle ), only_in::anywhere, bind_kind_t::toggle );
-			if( offers & row_offer::hold_binds ) {
-				add( action_t::bind, bind_kind_label( bind_kind_t::hold_on ), only_in::anywhere, bind_kind_t::hold_on );
-				add( action_t::bind, bind_kind_label( bind_kind_t::hold_off ), only_in::anywhere, bind_kind_t::hold_off );
-			}
-		}
+			// each kind names the keys it is on, and can be taken off them
+			// here as well as on the Binds page (#655).
+			constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off };
+			char                  keys[ bind_kind_count ][ 32 ]{ };
+			bool                  bound[ bind_kind_count ]{ };
+			std::size_t           bound_count{ };
+			char                  label[ sizeof( row_menu_item_t::m_label ) ];
 
-		// the row's binds, each removable here as well as on the Binds page.
-		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off };
-		bool                  bound[ 3 ]{ };
-		char                  keys[ 3 ][ 64 ]{ };
-		std::size_t           bound_count{ };
-		for( std::size_t index = 0; index < 3; ++index ) {
-			const bool offered = index == 0 ? ( offers & row_offer::toggle_bind ) != 0 : ( offers & row_offer::hold_binds ) != 0;
-			if( offered && m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kinds[ index ], keys[ index ], sizeof( keys[ index ] ) ) ) {
-				bound[ index ] = true;
-				++bound_count;
+			add( action_t::heading, "Bind" );
+			for( std::size_t index = 0; index < bind_kind_count; ++index ) {
+				const bind_kind_t kind = kinds[ index ];
+				if( !( offers & ( kind == bind_kind_t::toggle ? row_offer::toggle_bind : row_offer::hold_binds ) ) )
+					continue;
+
+				bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ], sizeof( keys[ index ] ) );
+				bound_count += bound[ index ] ? 1 : 0;
+				if( bound[ index ] )
+					std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), keys[ index ] );
+				else
+					copy_text( label, bind_kind_label( kind ) );
+				add( action_t::bind, label, only_in::anywhere, kind );
 			}
-		}
-		if( bound_count > 0 && m_source.m_unbind ) {
-			add( action_t::heading, "Remove" );
-			for( std::size_t index = 0; index < 3; ++index ) {
+
+			for( std::size_t index = 0; m_source.m_unbind && index < bind_kind_count; ++index ) {
 				if( !bound[ index ] )
 					continue;
 
-				char label[ 64 ];
-				if( keys[ index ][ 0 ] )
-					std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ), keys[ index ] );
-				else
-					std::snprintf( label, sizeof( label ), "Remove: %s", bind_kind_label( kinds[ index ] ) );
+				std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ), keys[ index ] );
 				add( action_t::unbind, label, only_in::anywhere, kinds[ index ] );
 			}
-			if( bound_count > 1 )
+			if( m_source.m_unbind && bound_count > 1 )
 				add( action_t::unbind_all, "Remove all binds" );
 		}
 
@@ -267,32 +263,16 @@ namespace p2sr::settings {
 		}
 
 		// removed in place: the menu shows the row's remaining binds.
-		case action_t::unbind: {
-			if( m_source.m_unbind && m_source.m_unbind( m_source.m_context, setting, entry.m_kind ) ) {
-				fill( );
-				if( m_count == 0 ) {
-					close( );
-					return;
-				}
-				m_highlighted = step( 0, 1 );
-				publish( );
-			}
-			return;
-		}
-
+		case action_t::unbind:
 		case action_t::unbind_all: {
-			bool removed{ };
-			for( const bind_kind_t kind : { bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off } )
-				removed = m_source.m_unbind && m_source.m_unbind( m_source.m_context, setting, kind ) || removed;
-			if( removed ) {
-				fill( );
-				if( m_count == 0 ) {
-					close( );
-					return;
-				}
-				m_highlighted = step( 0, 1 );
-				publish( );
+			const bool all = entry.m_action == action_t::unbind_all;
+			for( const bind_kind_t kind : { bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off } ) {
+				if( m_source.m_unbind && ( all || kind == entry.m_kind ) )
+					m_source.m_unbind( m_source.m_context, setting, kind );
 			}
+			fill( );
+			m_highlighted = step( 0, 1 );
+			publish( );
 			return;
 		}
 		}

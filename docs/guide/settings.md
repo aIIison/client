@@ -57,7 +57,9 @@ only the mode is known, so the colour and player ticks wait for the level to loa
 - **Off while held** keeps the row off for as long as the key is down.
 
 Picking one opens [Binds](binds.md) at **Setting binds**, already waiting for the key. Those keys
-are listed there with every other key, so you can change or clear them later. A held key wins over
+are listed there with every other key, so you can change or clear them later. A bound row's menu
+shows its keys too, with a **Remove** entry for each one and **Remove all binds** when there are
+several. A held key wins over
 the row's limit. It never wins over Run mode: a practice-only row stays off in Run mode whatever
 you hold, and a run's demo records what was really on.
 

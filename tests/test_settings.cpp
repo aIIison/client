@@ -453,15 +453,15 @@ namespace p2sr::tests {
 
 			// the bound row offers to remove it in place: the key is named,
 			// the menu stays open and the entry goes once it is removed.
-			ok = ok && menu.open( 7 ) && menu.count( ) == 15 && label_is( 13, "Remove" ) && label_is( 14, "Remove: Off while held on F5" );
-			menu.pick( 14 );
+			ok = ok && menu.open( 7 ) && menu.count( ) == 14 && label_is( 12, "Off while held (F5)" ) && label_is( 13, "Remove: Off while held on F5" );
+			menu.pick( 13 );
 			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 && menu.highlighted( ) == 1;
 
 			// two binds: one can go, or both at once.
 			row.m_bound_setting = 7;
 			row.m_bound_kinds   = ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) | ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_on ) );
-			ok                  = ok && menu.open( 7 ) && menu.count( ) == 17 && label_is( 16, "Remove all binds" );
-			menu.pick( 16 );
+			ok                  = ok && menu.open( 7 ) && menu.count( ) == 16 && label_is( 15, "Remove all binds" );
+			menu.pick( 15 );
 			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0;
 
 			// a press outside or Escape closes; the wheel does nothing.

@@ -42,6 +42,9 @@ groups below.
 | **Coop** | **Ping**, **Gestures**, **Remote view** (your partner's view), **Voice chat**, **Chat**, **Team chat** |
 | **Game** | **Quick save**, **Quick load**, **Pause**, **Screenshot**, **Console** (opens and closes the console, the client's own while its console is on) |
 
+Keys you gave to Settings rows are listed under **Setting binds**. You can clear them there or from
+the row's own menu ([Settings](settings.md#a-rows-menu-where-it-acts-and-its-keys)).
+
 Practice keys that are not bound do nothing. They are unbound until you pick them.
 
 ## If you used an older build
