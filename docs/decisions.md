@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · The coop stats popup timing isn't a concern
+**Decision:** how `hide_cm_popup` behaves in coop Challenge Mode doesn't matter for verification,
+and coop timing is about to change anyway, so there is nothing to measure or match to SAR's
+partner rule now.
+**Means:** #597 closes as not planned; `docs/verification.md` drops it from the open questions.
+
 ### 2026-12-03 · maintainer · No in-game check on a Linux GPU
 **Decision:** nobody will run the Linux fixes on a machine with a real GPU, so that check is no
 longer owed. A Linux port is done once it installs, its values are noted in `docs/re/` and a
