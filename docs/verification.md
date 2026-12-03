@@ -221,8 +221,10 @@ numbers above include it: game time = wall time within the noise and identical j
 
 ## Linux
 
-Nothing above ran on Linux. The frame limiter's host call has no Linux signature yet, so the row
-stays unavailable there (#594). The other rows' Linux state is unchanged by this pass.
+Nothing above ran on Linux. The frame limiter's host call has had a Linux signature since #594;
+its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
+the row off and on (docs/re/fixes.md, `frame_host_call`). The other rows' Linux state is
+unchanged by this pass.
 
 No Linux run on a real GPU is planned (maintainer, 2026-12-03). The Linux rows share the
 Windows code paths and rest on the measurements above, plus hidden Linux runs with software
