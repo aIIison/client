@@ -21,8 +21,9 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 - **Runs and data:** practice never saves golds; golds get a default baseline from the player's board PB splits; sum of best is unknown when any split has no gold; Practice mode turns `sv_cheats` on by itself; the ghost always races the run selected in Compare, not the PB after a finish; single-player demos stay tick-aligned after seeks.
 - **HUD:** an element can be added or configured in every mode layout at once; the type-anywhere, modifier-step and two-value bind rules cover HUD numeric options too.
 - **Ghosts:** the ghost is drawn with the player model (Chell in single player, Atlas and P-body in coop), and in coop only the ghost of the role being played is shown.
+- **Coop demos:** a coop board run offers both the blue and the orange demo from the menu, and the viewer switches between them mid-playback while keeping the time and splits.
 
-**Means:** #641 to #665. The crossfade replaces the "instant category switch" part of the 2026-12-01 decision (#310); the ghost rule clarifies #371; the crouch-fly event needs its own `core/events.h` contract issue. These are filed for scheduling, not `agent-ready` yet, because several share a scope folder.
+**Means:** #641 to #667. The crossfade replaces the "instant category switch" part of the 2026-12-01 decision (#310); the ghost rule clarifies #371; the crouch-fly event needs its own `core/events.h` contract issue. These are filed for scheduling, not `agent-ready` yet, because several share a scope folder.
 
 ### 2026-12-03 · maintainer · Coop spawn fix always on, with no pause screen
 **Decision:** the coop spawn fix, after SourceAutoRecord's PR #393, is always on and has no
