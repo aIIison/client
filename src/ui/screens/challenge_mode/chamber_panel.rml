@@ -64,7 +64,7 @@
 				<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<span class="board-name">{{ entry.name }}</span>
-					<span class="mono board-time">{{ entry.time }}</span>
+					<span class="mono list-time">{{ entry.time }}</span>
 					<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
 					<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
 					<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
@@ -99,7 +99,7 @@
 				<span class="caption text-5">From the boards and this client</span>
 			</div>
 			<div class="pb-row" data-for="entry : pb_history">
-				<span class="mono pb-time">{{ entry.time }}</span>
+				<span class="mono list-time">{{ entry.time }}</span>
 				<span class="pb-date">{{ entry.date }}</span>
 				<span class="pb-source">{{ entry.source }}</span>
 			</div>

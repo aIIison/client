@@ -57,6 +57,11 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
+				// --cm long: hour-long times (#652).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "long" ) {
+					options.m_cm_long = true;
+					++index;
+				}
 				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
 				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -259,7 +264,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )

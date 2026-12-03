@@ -28,7 +28,8 @@ namespace p2sr::sandbox {
 		// imported: a player new to the client (#523), whose store holds
 		// only what the first start's import brought from the boards: the
 		// chambers' board PBs and Portal Carousel's PB history, no attempts.
-		bool start( Events& events, bool imported = false );
+		// long_times: every time is an hour or more longer (#652).
+		bool start( Events& events, bool imported = false, bool long_times = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.
 		cm::cm_actions_t actions( );
@@ -67,6 +68,7 @@ namespace p2sr::sandbox {
 		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
+		double           m_longer{ };  // seconds on top of every time
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
@@ -80,8 +82,9 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; imported: the store holds
 		// only what the first start imported from the boards (--cm imported);
-		// stats: a map whose Stats tab opens (--cm stats [map]), or empty.
-		bool start( const std::string& badge, bool imported, const std::string& stats );
+		// stats: a map whose Stats tab opens (--cm stats [map]), or empty;
+		// long_times: hour-long times (--cm long).
+		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times );
 
 	private:
 		static bool play( void* context, const char* map );
