@@ -18,6 +18,10 @@ it. Pick one to show it.
 - Click a match, or move to it with Tab or the arrow keys and press Enter, to open its page at its
   section. The row stays highlighted until you pick another section or page. Enter in the search
   box opens the first match. **Esc** clears the search; with no search, it goes back.
+- **Numbers** can be typed: click anywhere on the row. Enter or clicking away keeps the number, **Esc**
+  puts the old one back. **Up** and **Down** step it like **-** and **+**; hold **Shift** (or use
+  **Page Up** and **Page Down**) for ten steps at once, **Alt** for a tenth of one. The HUD layout
+  editor's numbers work the same way.
 - **Ctrl+F** jumps to the search box, here and on every other screen that has one.
 - The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
   filters that page.

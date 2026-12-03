@@ -214,9 +214,12 @@ namespace p2sr::hud {
 		void reset_all( );
 
 		// the options panel: an option of the selected element (its index in
-		// the element's values) stepped by direction (-1 or +1), a choice
-		// picked, or a toggle switched. nothing for an element without options.
-		void step_option( std::size_t option, std::int32_t direction );
+		// the element's values) moved by steps (number_steps.h), a number typed,
+		// a choice picked, or a toggle switched. nothing for an element without
+		// options.
+		void step_option( std::size_t option, double steps );
+		void type_option( std::size_t option, const char* text );
+		void set_option( std::size_t option, std::int32_t value );
 		void pick_option( std::size_t option, std::int32_t choice );
 
 		std::size_t option_count( ) const noexcept {

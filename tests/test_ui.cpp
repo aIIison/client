@@ -24,6 +24,7 @@
 #include "commit_field.h"
 #include "dropdown.h"
 #include "find_field.h"
+#include "number_steps.h"
 #include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
@@ -374,6 +375,31 @@ namespace p2sr::tests {
 
 			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// number controls step alike (#650): from typed values to the grid,
+		// ten steps with Shift, a tenth with Alt but never finer than shown.
+		bool test_number_steps( ) {
+			const auto close_to = []( double value, double wanted ) {
+				return std::fabs( value - wanted ) < 1e-9;
+			};
+			const char* const plain[]{ "4", "-1", "0", "0" };
+			const char* const shift[]{ "4", "1", "1", "0" };
+			const char* const alt[]{ "4", "-1.000000", "0", "1" };
+			const bool        asked = argument_steps( plain, 4, 1 ) == -1.0 && argument_steps( shift, 4, 1 ) == 10.0 && close_to( argument_steps( alt, 4, 1 ), -0.1 ) &&
+			                   argument_steps( plain, 2, 1 ) == -1.0 && argument_steps( plain, 1, 1 ) == 0.0;
+			const bool plainly = close_to( stepped( 0.42, 1.0, 0.0, 0.05, 0.01 ), 0.45 ) && close_to( stepped( 0.42, -1.0, 0.0, 0.05, 0.01 ), 0.4 ) && close_to( stepped( 90.0, 1.0, 0.0, 5.0, 1.0 ), 95.0 );
+			const bool large   = close_to( stepped( 90.0, 10.0, 0.0, 1.0, 1.0 ), 100.0 ) && close_to( stepped( 0.5, -10.0, 0.0, 0.05, 0.01 ), 0.0 );
+			const bool fine    = close_to( stepped( 0.4, 0.1, 0.0, 0.05, 0.01 ), 0.41 ) && close_to( stepped( 90.0, -0.1, 0.0, 5.0, 1.0 ), 89.0 ) && close_to( stepped( 3.0, 0.1, 0.0, 1.0, 1.0 ), 4.0 );
+
+			// in the field: what it keeps, what the screen gets too.
+			const field_action_t up = field_key( ui_key::up, true ), page = field_key( ui_key::page_down, true );
+			const bool           keys = up.m_key == field_key_t::stepped && up.m_direction == 1 && !up.m_large && page.m_direction == -1 && page.m_large &&
+			                  field_key( ui_key::up, false ).m_key == field_key_t::typing && field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
+			                  field_key( ui_key::del, true ).m_key == field_key_t::typing && field_key( ui_key::tab, true ).m_key == field_key_t::passed &&
+			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
+
+			return asked && plainly && large && fine && keys;
 		}
 
 		// Ctrl+F finds a screen's search, Escape empties it before it leaves
@@ -2657,6 +2683,7 @@ namespace p2sr::tests {
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
 		    { "ui find field keys", test_find_field },
+		    { "ui number steps", test_number_steps },
 		    { "ui without device", test_ui_without_device },
 		    { "ui events cross threads in order", test_ui_events_cross_thread },
 		    { "ui events of a destroyed model", test_ui_events_destroyed_model },
