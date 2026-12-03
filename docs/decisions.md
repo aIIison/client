@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · UI, trigger editor, split and practice feedback
+**Decision:** after trying the client, the maintainer asked for these fixes and features:
+- **Triggers:** a split rule tied to a map trigger stays in the editor when that map entity is gone; crouch-fly splits need a live event and an editor control; switching Practice to Run always clears the overlay; clicking a trigger in the world selects its rule; the editor's spacing is tidied and the fired-input list moves into its own window.
+- **Settings and menus:** a row's bind can be removed from its own menu; Ctrl+F focuses search on every screen that has one; numeric rows can be typed anywhere and bound to two values, with modifier steps; category and sub-section switches crossfade, and returning to the main menu fades too; long times never overlap each other or the next column; a menu's times are loaded before its list is shown.
+- **Runs and data:** practice never saves golds; golds get a default baseline from the player's board PB splits; sum of best is unknown when any split has no gold; Practice mode turns `sv_cheats` on by itself; the ghost always races the run selected in Compare, not the PB after a finish; single-player demos stay tick-aligned after seeks.
+- **HUD:** an element can be added or configured in every mode layout at once; the type-anywhere, modifier-step and two-value bind rules cover HUD numeric options too.
+
+**Means:** #641 to #662. The crossfade replaces the "instant category switch" part of the 2026-12-01 decision (#310); the ghost rule clarifies #371; the crouch-fly event needs its own `core/events.h` contract issue. These are filed for scheduling, not `agent-ready` yet, because several share a scope folder.
+
 ### 2026-12-03 · maintainer · Coop spawn fix always on, with no pause screen
 **Decision:** the coop spawn fix, after SourceAutoRecord's PR #393, is always on and has no
 setting. The short pause it makes at high ping only holds the game still. It shows no CM board or
