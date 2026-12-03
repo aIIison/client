@@ -96,7 +96,7 @@
 				<span class="body-s text-4">Timed full game, chapter and course runs</span>
 			</div>
 		</div>
-		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+		<div class="tag large action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
 	</div>
 
 	<div class="row grow main">
