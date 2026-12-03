@@ -182,8 +182,8 @@
 			</div>
 
 			<div class="section">SPLITS, IN ORDER</div>
-			<div class="rules" data-for="rule : rules">
-				<div class="rule" data-class-selected="rule.selected" data-event-click="select(rule.index)">
+			<div class="rules">
+				<div class="rule" data-for="rule : rules" data-class-selected="rule.selected" data-event-click="select(rule.index)">
 					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="rule-action">{{ rule.action }}</span>
 				</div>
 			</div>
