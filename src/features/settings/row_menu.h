@@ -27,12 +27,12 @@ namespace p2sr::settings {
 		bool         m_heading;      // a group's title ("Only in", "Bind"), not an entry
 		bool         m_checked;      // a condition the row has; Anywhere without any
 		bool         m_highlighted;  // where the keys are
-		char         m_label[ 40 ];
+		char         m_label[ 64 ];
 	};
 
 	class RowMenu {
 	public:
-		static constexpr std::size_t  max_items{ 16 };
+		static constexpr std::size_t  max_items{ 20 };
 		static constexpr std::int32_t no_owner{ -1 };
 
 		// what the rows behind the menu do; setting is the row's id.
@@ -44,6 +44,14 @@ namespace p2sr::settings {
 
 			// a bind kind was picked: whatever takes its key opens.
 			void ( *m_bind )( void* context, setting_id_t setting, bind_kind_t kind );
+
+			// the row's bind of kind, when it has one: keys gets their names
+			// ("F5, F6"); false when it has none. Null: every bind is unbound.
+			bool ( *m_bound )( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size );
+
+			// removes the row's bind of kind; false when it had none. Null:
+			// removal isn't offered.
+			bool ( *m_unbind )( void* context, setting_id_t setting, bind_kind_t kind );
 
 			void* m_context;
 		};
@@ -105,6 +113,8 @@ namespace p2sr::settings {
 			anywhere,
 			condition,
 			bind,
+			unbind,
+			unbind_all,
 		};
 
 		struct entry_t {

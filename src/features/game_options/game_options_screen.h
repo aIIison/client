@@ -45,6 +45,10 @@ namespace p2sr::game_options {
 		// false for a command that isn't a setting bind, or no page.
 		bool capture_setting_bind( const char* command );
 
+		// takes a Settings row's bind command off every key, for the row
+		// menu's Remove (#655); false when no key had it.
+		bool clear_setting_bind( const char* command );
+
 		// shows one sub-section of the page (its index on the page, as the
 		// navigation's section( index ) does) and ends a search.
 		bool select_section( std::int32_t section );
