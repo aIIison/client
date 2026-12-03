@@ -306,6 +306,28 @@ namespace p2sr::tests {
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 4 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
 		}
 
+		// the player's board run as the golds' baseline (#658): it fills the
+		// missing ones, beats slower ones, and leaves faster ones; a split
+		// without a time gives none, nor does the one after it.
+		bool test_fold_golds( ) {
+			const split_t run[]{ { "a", 300 }, { "b", 550 }, { "c", 900 } };
+			const split_t gaps[]{ { "a", 290 }, { "b", no_time }, { "c", 800 }, { "d", 900 } };
+			const split_t faster[]{ { "a", 310 }, { "b", 500 }, { "c", 900 } };
+			split_t       golds[ 4 ]{ { "b", 200 }, { "a", 320 } };
+
+			std::size_t count  = timer::fold_golds( nullptr, 0, golds, 2, 4 );
+			const bool  none   = count == 2 && golds[ 1 ].m_ticks == 320;
+			count              = timer::fold_golds( run, 3, golds, count, 4 );
+			const bool full    = count == 3 && golds[ 0 ].m_ticks == 200 && golds[ 1 ].m_ticks == 300 && std::strcmp( golds[ 2 ].m_name, "c" ) == 0 && golds[ 2 ].m_ticks == 350;
+			count              = timer::fold_golds( gaps, 4, golds, count, 4 );
+			const bool partial = count == 4 && golds[ 1 ].m_ticks == 290 && golds[ 2 ].m_ticks == 350 && golds[ 3 ].m_ticks == 100;
+			// a new PB's faster segment replaces the old one's.
+			count              = timer::fold_golds( faster, 3, golds, count, 4 );
+			const bool renewed = count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290;
+
+			return none && full && partial && renewed;
+		}
+
 		// a practice attempt (#656) changes no gold, PB or history, however
 		// fast; the same attempt in run mode does.
 		bool test_timer_practice_golds( ) {
@@ -1125,6 +1147,7 @@ namespace p2sr::tests {
 		    { "timer time save", test_time_save },
 		    { "timer sum of best", test_timer_sum_of_best },
 		    { "timer route sum", test_route_sum },
+		    { "timer fold golds", test_fold_golds },
 		    { "timer practice golds", test_timer_practice_golds },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },

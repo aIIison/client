@@ -55,7 +55,8 @@ The comparison's name is shown on the timer ("vs PB", "WR" and so on). With **Bo
 Board tab says which run it is and how far its splits got. The golds on the run-finished panel are
 splits where you beat your best segment. Your best segments start with the ones the first start
 imported from your board runs (see [Challenge mode](challenge-mode.md#your-times-from-the-boards)),
-so **Best segments** and the sum of best work before you play a chamber here.
+so **Best segments** and the sum of best work before you play a chamber here. After that, the
+splits of your board PB count as best segments too wherever you have no faster one.
 
 In coop, the timer also shows your **Partner**'s delta.
 
