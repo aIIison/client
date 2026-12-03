@@ -1116,17 +1116,29 @@
 
 .split-name {
 	flex: 1 1 0dp;
+	min-width: 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: #B4B9C1;
 }
 
+/* time, delta and save grow for a longer value instead of spilling into the
+   next column: min-width is a floor, not a cap. */
 .split-time {
+	min-width: 56dp;
+	flex-shrink: 0;
+	text-align: right;
+	white-space: nowrap;
 	font-family: "JetBrains Mono";
 	font-weight: 600;
 }
 
 .split-delta {
-	width: 52dp;
+	min-width: 52dp;
+	flex-shrink: 0;
 	text-align: right;
+	white-space: nowrap;
 	font-family: "JetBrains Mono";
 	font-weight: 500;
 	color: #9BA1AB;
@@ -1148,8 +1160,10 @@
 /* the possible time save (#613): how much the segment could still lose to
    its gold. a value, so it changes at once like the delta. */
 .split-save {
-	width: 44dp;
+	min-width: 44dp;
+	flex-shrink: 0;
 	text-align: right;
+	white-space: nowrap;
 	font-family: "JetBrains Mono";
 	font-weight: 500;
 	font-size: 12dp;
