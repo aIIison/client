@@ -100,6 +100,32 @@ namespace p2sr::triggers {
 		return found;
 	}
 
+	float zone_distance( const zone_t& zone, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept {
+		const vector_t from{ ray_origin.m_x - zone.m_center.m_x, ray_origin.m_y - zone.m_center.m_y, ray_origin.m_z - zone.m_center.m_z };
+		float          enter = -1e9f;
+		float          leave = 1e9f;
+		for( const handle_t side : { handle_t::right, handle_t::front, handle_t::top } ) {
+			float          half{ };
+			const vector_t axis  = face_axis( zone, side, half );
+			const float    place = dot( from, axis );
+			const float    speed = dot( ray_direction, axis );
+			if( std::fabs( speed ) < 1e-6f ) {
+				if( std::fabs( place ) > half )
+					return -1.0f;
+				continue;
+			}
+
+			const float one   = ( -half - place ) / speed;
+			const float other = ( half - place ) / speed;
+			enter             = std::fmax( enter, std::fmin( one, other ) );
+			leave             = std::fmin( leave, std::fmax( one, other ) );
+		}
+		if( enter > leave || leave < 0.0f )
+			return -1.0f;
+
+		return enter >= 0.0f ? enter : leave;
+	}
+
 	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept {
 		if( handle == handle_t::centre ) {
 			// where the ray meets the horizontal plane through the centre.
@@ -208,7 +234,7 @@ namespace p2sr::triggers {
 	}
 
 	bool Editor::select( std::int32_t index ) noexcept {
-		if( index < 0 || static_cast< std::size_t >( index ) >= m_set.m_rules.size( ) )
+		if( index < -1 || ( index >= 0 && static_cast< std::size_t >( index ) >= m_set.m_rules.size( ) ) )
 			return false;
 
 		m_selected = index;
