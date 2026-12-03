@@ -65,15 +65,17 @@ physics run ahead of real time. The client takes that floor out while a level ru
 follows real time at any frame rate; below 1000 fps nothing changes. It is always on, has no
 setting, and is allowed in runs (#579).
 
+Every row under *Settings > Client > Performance* except **Newer DXVK** is allowed too: the shadow,
+flashlight, occlusion, frame limiter, loading and render-queue fixes. They are timing-neutral,
+measured against wall time ([the verification pass](../verification.md)), and verifiers approved
+them on conditions the client meets: Run mode counts **Shadow depth refresh rate** as off below
+30 a second, and **No shadows from in-world screens** acts only in the coop hub. The **All
+performance fixes** switch turns them all off or on at once.
+
 ### Not yet approved: allowed in a run, but the badge says so
 
-- Every row under *Settings > Client > Performance*: the shadow, flashlight, occlusion, frame
-  limiter, loading and render-queue fixes. They are timing-neutral, measured against wall time
-  ([the verification pass](../verification.md)), but not yet approved. Run mode keeps two of them
-  to what the verifiers asked for: **Shadow depth refresh rate** counts as off below 30 a second,
-  and **No shadows from in-world screens** acts only in the coop hub. The **All performance
-  fixes** switch turns them all off at once; do that before a run that has to be verified.
-- **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
+- **Newer DXVK** (*Settings > Client > Performance*): renders through a newer build of the game's
+  graphics layer.
 - **No shadows on the portal gun** (*Settings > Client > Portal gun*, off by default): it only
   changes how the gun looks to you.
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
@@ -83,10 +85,9 @@ setting, and is allowed in runs (#579).
   verified" (or "unverified" next to another reason), and times still count. With none loaded,
   modpacks don't touch the badge.
 
-On a stock setup the performance fixes and Newer DXVK are on, so the badge normally reads **Run ·
-fixes not verified**. To see **Run · legal**, turn off **All performance fixes** and **Newer DXVK**
-(it applies from the next start), keep Render scale at 100% and Intensity at 1.0, and load no
-modpack.
+On a stock setup Newer DXVK is on, so the badge normally reads **Run · fixes not verified**. To
+see **Run · legal**, turn off **Newer DXVK** (it applies from the next start), keep Render scale at
+100% and Intensity at 1.0, and load no modpack. The performance fixes can stay on.
 
 ### Practice only: off in Run mode
 

@@ -67,7 +67,7 @@ namespace p2sr::run_mode {
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept;
 
 	// the reasons that keep an attempt from being saved or submitted. the
-	// performance fixes and the modpacks awaiting approval only show on the
+	// unverified fixes and the modpacks awaiting approval only show on the
 	// badge: they are part of the client, whose approval is a separate
 	// matter (#415).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
@@ -77,10 +77,10 @@ namespace p2sr::run_mode {
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, whether a modpack is mounted, whether a display
 	// adjustment awaiting approval is on, and the game's settings. an active
-	// pending_approval feature makes it "Performance fixes: not verified",
-	// and so does an unverified display adjustment (Render scale below 100%
-	// or Intensity other than 1, #497), except the modpacks row: modpacks
-	// count only while one is mounted, with their own reason (#464).
+	// pending_approval feature (Newer DXVK, say) makes it "Unverified fixes
+	// on", and so does an unverified display adjustment (Render scale below
+	// 100% or Intensity other than 1, #497), except the modpacks row:
+	// modpacks count only while one is mounted, with their own reason (#464).
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,

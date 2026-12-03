@@ -220,8 +220,8 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
   `install_features( )` wraps each call in `require( ok, "message" )`, so a failed feature stays
   off and is listed by `p2sr_status` instead of crashing the game.
 - **`core/feature_table.h`**: one row per feature (like p2boost's `fix_table.h`): name, default,
-  help text, and a **run status**: `allowed`, `pending_approval` (e.g. performance fixes not yet
-  verified) or `practice_only`. The Run-mode badge is computed from this table.
+  help text, and a **run status**: `allowed`, `pending_approval` (e.g. Newer DXVK or modpacks, not
+  yet verified) or `practice_only`. The Run-mode badge is computed from this table.
 - **`core/events.h`**: typed game events with listeners as plain function pointers plus a
   `void* context` (p2boost's callback style): `map_loaded`, `level_start`, `level_end`,
   `cm_timer_start`, `cm_timer_stop`, `player_spawn`, `restart`, `demo_start`, `demo_stop`,
@@ -282,11 +282,10 @@ each fix is one class, one feature-table row, signature-checked and fail-closed.
 
 - **Windows first, then Linux.** The fixes are proven on Windows. Each one gets Linux signatures
   through its own REA-backed task.
-- **Run legality is explicit.** p2boost is not yet approved for speedrun submissions, so every
-  ported fix is marked `pending_approval` in the feature table. The Run-mode badge says
-  "Performance fixes: not verified" whenever one is active, and a single
-  `p2sr_performance 0|1` switch turns them all off for a submission-safe run. Fixes move to
-  `allowed` one by one as verifiers approve them.
+- **Run legality is explicit.** Every ported fix started as `pending_approval` in the feature
+  table, with the Run-mode badge saying so while one was active. Verifiers set conditions on
+  five of them; #580 met those, and since then every performance row is `allowed` (decisions
+  log, 2026-12-03). A single `p2sr_performance 0|1` switch still turns them all off at once.
 - **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
   OSes. Any new fix comes with numbers, the same way p2boost's do.
 - **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is an option, *Newer DXVK* (#383): the
@@ -479,7 +478,7 @@ landed, `memory/` and `engine/` build on both OSes.
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
 | 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI | 1.1, 1.6 |
-| 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
+| 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status (`allowed` since #580), `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
 | 2.11 | **Coop RE (REA)**: what a guest of a stock host can see (entity inputs, positions, CM timer, flags), how splitscreen and online coop differ, a detection channel between two client players that a stock game ignores; `docs/re/coop.md` | 0.7, 1.3 |
@@ -587,7 +586,7 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | `LD_PRELOAD` blocked or stripped by the Steam Runtime container | Task 1.6 tests inside the runtime; `dlopen` + `LauncherMain` fallback |
 | Game update breaks signatures | Signatures centralised in per-OS game profiles with `docs/re/` notes; features fail closed |
 | Linux and Windows drift apart | CI builds and tests both; `os:` labels; follow-up port issues are linked |
-| Performance fixes block run legality | `pending_approval` status, a clear badge, one switch to turn them off; approval tracked per fix |
+| Performance fixes block run legality | `pending_approval` status, a clear badge and one switch to turn them off until approved; verifiers approved them after #580 |
 | Our own overhead creeps up | Per-frame budgets in section 3.1, bench numbers required on `performance` PRs |
 | Mod API breaks existing mods | C ABI, append-only within a major version, first-party mod and examples built in CI against it |
 | A native mod crashes or slows the game | Safe mode, per-mod enable/disable, mods excluded from bench baselines, badge shows mods are loaded |

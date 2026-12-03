@@ -48,12 +48,12 @@ namespace p2sr::tests {
 			feature_values_t      values{ };
 			const game_setup_t    clean{ };
 
-			const badge_t legal                                              = make_badge( run_mode_t::run, values, available, false, false, false, clean );
-			const badge_t mods                                               = make_badge( run_mode_t::run, values, available, true, false, false, clean );
-			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
-			const badge_t pending                                            = make_badge( run_mode_t::run, values, available, false, false, false, clean );
-			const badge_t both                                               = make_badge( run_mode_t::run, values, available, true, false, false, clean );
-			const badge_t practice                                           = make_badge( run_mode_t::practice, values, available, true, false, false, clean );
+			const badge_t legal                                           = make_badge( run_mode_t::run, values, available, false, false, false, clean );
+			const badge_t mods                                            = make_badge( run_mode_t::run, values, available, true, false, false, clean );
+			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+			const badge_t pending                                         = make_badge( run_mode_t::run, values, available, false, false, false, clean );
+			const badge_t both                                            = make_badge( run_mode_t::run, values, available, true, false, false, clean );
+			const badge_t practice                                        = make_badge( run_mode_t::practice, values, available, true, false, false, clean );
 			if( !shows( legal, badge_level_t::legal, "Run \xC2\xB7 legal" ) || legal.m_reasons != 0 ||
 			    !shows( pending, badge_level_t::unverified, "Run \xC2\xB7 fixes not verified" ) || !pending.has( reason_t::fixes ) ||
 			    !shows( mods, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" ) || !mods.has( reason_t::mods ) || mods.has( reason_t::fixes ) ||
@@ -66,9 +66,9 @@ namespace p2sr::tests {
 			if( counting_reasons( pending.m_reasons ) != 0 || counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
 				return false;
 
-			// a fix that failed to install doesn't count.
-			feature_flags_t missing                                           = available;
-			missing[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;
+			// a row that failed to install doesn't count.
+			feature_flags_t missing                                        = available;
+			missing[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = false;
 			if( !shows( make_badge( run_mode_t::run, values, missing, false, false, false, clean ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
 				return false;
 
@@ -86,7 +86,7 @@ namespace p2sr::tests {
 			    !shows( cheating, badge_level_t::practice, "Practice" ) || !cheating.has( reason_t::cheats ) )
 				return false;
 
-			return std::strcmp( reason_text( reason_t::fixes ), "Performance fixes: not verified" ) == 0 && std::strcmp( reason_text( reason_t::mods ), "Unverified mods loaded" ) == 0 &&
+			return std::strcmp( reason_text( reason_t::fixes ), "Unverified fixes on" ) == 0 && std::strcmp( reason_text( reason_t::mods ), "Unverified mods loaded" ) == 0 &&
 			       same_badge( legal, make_badge( run_mode_t::run, values, available, false, false, false, clean ) ) && !same_badge( legal, mods );
 		}
 
@@ -138,8 +138,8 @@ namespace p2sr::tests {
 				return false;
 
 			// with the fixes: both reasons and the general word; neither counts.
-			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
-			const badge_t both                                               = make_badge( run_mode_t::run, values, available, false, true, false, clean );
+			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+			const badge_t both                                            = make_badge( run_mode_t::run, values, available, false, true, false, clean );
 			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::fixes ) || !both.has( reason_t::modpacks ) ||
 			    counting_reasons( both.m_reasons ) != 0 )
 				return false;
@@ -150,8 +150,8 @@ namespace p2sr::tests {
 			       setup_run_status( run_mode_t::practice, values, available, true, false ) == run_status_t::practice_only;
 		}
 
-		// Render scale below 100% or Intensity other than 1 counts like a
-		// performance fix (#497): "fixes not verified", pending_approval, and
+		// Render scale below 100% or Intensity other than 1 counts like an
+		// unverified fix (#497): "fixes not verified", pending_approval, and
 		// the attempt still counts. neutral values and Brightness don't.
 		bool test_display_badge( ) {
 			const feature_flags_t  available = all_available( );

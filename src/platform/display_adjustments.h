@@ -35,7 +35,7 @@ namespace p2sr {
 	bool final_pass( bool windowed, float monitor_gamma, float intensity, final_pass_t& pass ) noexcept;
 
 	// Render scale below 100% or an intensity other than 1 is not yet
-	// approved by verifiers: the run badge counts either like a performance
+	// approved by verifiers: the run badge counts either like an unverified
 	// fix. Brightness (mat_monitorgamma) is the game's own and never counts.
 	constexpr bool display_unverified( float viewport_scale, float intensity ) noexcept {
 		return viewport_scale < 1.0f || intensity != 1.0f;

@@ -143,10 +143,11 @@ Two more server fixes from SourceAutoRecord are always on, allowed in runs, and 
   instead of being dropped with "No Steam logon".
 
 ### Performance
-Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet
-approved for runs, so while any is on the run badge says "fixes not verified". The top row,
-**All performance fixes**, switches every fix below off or back on at once: turn it off before a
-run that has to be verified.
+Fixes the client applies to make the game run faster on the Vulkan renderer. Verifiers approved
+them for runs, so they leave the run badge as it is. The top row, **All performance fixes**,
+switches every fix below off or back on at once, for comparing the game with and without them.
+**Newer DXVK** at the bottom isn't one of them and isn't approved yet: while it is on the run badge
+says "fixes not verified".
 
 | Row | What it does |
 |---|---|
