@@ -255,12 +255,21 @@ namespace p2sr::ghost {
 	}
 
 	void Ghost::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto* ghost = static_cast< Ghost* >( context );
-		copy_text( ghost->m_map, event.m_map );
+		auto* ghost          = static_cast< Ghost* >( context );
 		ghost->m_recording   = false;
+		const bool restarted = event.m_map && std::strncmp( ghost->m_map, event.m_map, sizeof( ghost->m_map ) ) == 0;
+		// a restart loads the same map again: the run racing there stays (#659).
+		if( restarted && ghost->m_ghost_ready )
+			return;
+
+		copy_text( ghost->m_map, event.m_map );
 		ghost->m_ghost_ready = false;
 		ghost->m_ghost.clear( );
 		ghost->load_file( );
+		// the compared run at once, not the PB until a frame picks it: an
+		// attempt may start before that, and keeps the ghost it starts with.
+		if( ghost->m_enabled.load( std::memory_order_relaxed ) )
+			ghost->pick_ghost( );
 	}
 
 	void Ghost::on_start( void* context, const cm_timer_start_event_t& event ) {
