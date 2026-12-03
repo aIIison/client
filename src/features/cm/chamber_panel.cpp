@@ -116,9 +116,12 @@ namespace p2sr::cm {
 		bound = bound && text( "pb_note", detail.m_pb_note, sizeof( detail.m_pb_note ) ) &&
 		        ui.bind_list( model, "pb_history", history_fields, field_count( history_fields ), detail.m_history.data( ), sizeof( history_row_t ), &detail.m_history_count );
 
+		// the stats tab (#614).
+		bound = bound && m_stats.bind( { m_sources.m_ui, m_sources.m_store, m_sources.m_resets }, model );
+
 		// the board tab.
 		boards::board_panel_t& panel = m_panel;
-		bound                        = bound && toggle( "has_board", &m_has_board ) && toggle( "board_tab", &m_board_tab ) && toggle( "history_tab", &m_history_tab ) &&
+		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) &&
 		        ui.bind_list( model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( model, "download_percent", &panel.m_download_percent ) &&
@@ -178,6 +181,11 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, history ) )
 				static_cast< ChamberPanel* >( context )->show_history( history != 0 );
 		} );
+		event( "stats_tab", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t stats{ };
+			if( argument_number( arguments, count, stats ) )
+				static_cast< ChamberPanel* >( context )->show_stats( stats != 0 );
+		} );
 		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) )
@@ -204,13 +212,13 @@ namespace p2sr::cm {
 
 	void ChamberPanel::unbind( ) {
 		m_dropdown.close( );
-		m_sources     = { };
-		m_model       = invalid_model;
-		m_index       = -1;
-		m_board_tab   = false;
-		m_history_tab = false;
-		m_detail      = { };
-		m_panel       = { };
+		m_sources = { };
+		m_model   = invalid_model;
+		m_index   = -1;
+		m_tab     = static_cast< std::int32_t >( panel_tab_t::runs );
+		m_detail  = { };
+		m_panel   = { };
+		m_stats.unbind( );
 	}
 
 	void ChamberPanel::select( std::int32_t index ) {
@@ -225,17 +233,24 @@ namespace p2sr::cm {
 		else
 			m_detail = { };
 		build_board( );
+		build_stats( );
 	}
 
 	// the board is asked for only while its tab shows.
 	void ChamberPanel::build_board( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
-		if( !m_board_tab || !actions.m_board_panel || m_index < 0 ) {
+		if( !board_shown( ) || !actions.m_board_panel || m_index < 0 ) {
 			m_panel = { };
 			return;
 		}
 
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+	}
+
+	// the stats are read only while their tab shows.
+	void ChamberPanel::build_stats( ) {
+		if( stats_shown( ) )
+			m_stats.show( m_index >= 0 ? cm_maps[ m_index ].m_file : nullptr, timer::cm_category );
 	}
 
 	bool ChamberPanel::update( ) {
@@ -311,7 +326,7 @@ namespace p2sr::cm {
 	bool ChamberPanel::key( std::int32_t key ) {
 		switch( key ) {
 		case ui_key::b:
-			show_board( !m_board_tab );
+			show_board( !board_shown( ) );
 			return true;
 		case ui_key::g:
 			toggle( toggle_t::pb_ghost );
@@ -331,25 +346,30 @@ namespace p2sr::cm {
 		m_dropdown.close( );
 	}
 
-	// the tabs are one choice: the board or the PB history, else the runs.
-	void ChamberPanel::show_board( bool board ) {
-		if( ( board == m_board_tab && !m_history_tab ) || ( board && !m_has_board ) )
+	// the tabs are one choice; leaving one goes back to the runs.
+	void ChamberPanel::show_tab( panel_tab_t tab ) {
+		const auto value = static_cast< std::int32_t >( tab );
+		if( value == m_tab || ( tab == panel_tab_t::board && !m_has_board ) )
 			return;
 
-		m_board_tab   = board;
-		m_history_tab = false;
+		m_tab = value;
 		build_board( );
+		build_stats( );
 		publish( );
 	}
 
-	void ChamberPanel::show_history( bool history ) {
-		if( history == m_history_tab )
-			return;
+	void ChamberPanel::show_board( bool board ) {
+		show_tab( board ? panel_tab_t::board : panel_tab_t::runs );
+	}
 
-		m_history_tab = history;
-		m_board_tab   = m_board_tab && !history;
-		build_board( );
-		publish( );
+	void ChamberPanel::show_history( bool history ) {
+		if( history || history_shown( ) )
+			show_tab( history ? panel_tab_t::history : panel_tab_t::runs );
+	}
+
+	void ChamberPanel::show_stats( bool stats ) {
+		if( stats || stats_shown( ) )
+			show_tab( stats ? panel_tab_t::stats : panel_tab_t::runs );
 	}
 
 	bool ChamberPanel::watch_run( std::int32_t row ) {

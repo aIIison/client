@@ -57,9 +57,19 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
-			} else if( argument == "--fullgame-menu" )
+				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
+				}
+			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
-			else if( argument == "--practice" )
+				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many" ? arguments[ ++index ] : "stats";
+				}
+			} else if( argument == "--practice" )
 				options.m_practice = true;
 			else if( argument == "--demos" )
 				options.m_demos = true;
@@ -248,10 +258,10 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
-			if( !m_fullgame_menu.start( m_options.m_badge ) )
+			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Fullgame screen couldn't start\n" );
 		} else if( m_options.m_practice ) {
 			if( !m_practice.start( m_options.m_badge ) )
