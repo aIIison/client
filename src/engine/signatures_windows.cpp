@@ -158,6 +158,42 @@ namespace p2sr::game {
 			// DrawViewModels call at 31, then the post-processing.
 			signatures.view_models_call      = "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8";
 			signatures.xref_view_models_call = 31;
+
+			// instant savestates, docs/re/savestates.md.
+			signatures.mem_alloc_type                    = ".?AVCStdMemAlloc@@";
+			signatures.mem_alloc_alloc_debug_slot        = 0;
+			signatures.mem_alloc_alloc_slot              = 1;
+			signatures.mem_alloc_realloc_debug_slot      = 2;
+			signatures.mem_alloc_realloc_slot            = 3;
+			signatures.mem_alloc_free_debug_slot         = 4;
+			signatures.mem_alloc_free_slot               = 5;
+			signatures.mem_alloc_expand_debug_slot       = 6;
+			signatures.mem_alloc_expand_slot             = 7;
+			signatures.mem_alloc_get_size_slot           = 8;
+			signatures.mem_alloc_region_alloc_debug_slot = 37;
+			signatures.mem_alloc_region_alloc_slot       = 38;
+			signatures.key_values_system_export          = "KeyValuesSystem";
+			signatures.key_values_alloc_slot             = 1;
+			signatures.key_values_free_slot              = 2;
+			signatures.thread_pool_export                = "g_pThreadPool";
+			signatures.thread_pool_threads_slot          = 7;
+			signatures.thread_pool_idle_threads_slot     = 8;
+			signatures.thread_pool_suspend_slot          = 9;
+			signatures.thread_pool_resume_slot           = 10;
+			signatures.file_system_async_suspend_slot    = 47;
+			signatures.file_system_async_resume_slot     = 48;
+			signatures.client_clear_input_slot           = 18;
+			signatures.engine_sound_stop_all_slot        = 9;
+			signatures.engine_type                       = ".?AVCEngine@@";
+			signatures.engine_frame_timing               = 0x10;
+			signatures.engine_frame_timing_size          = 0x1c;
+			signatures.audio_module                      = "vaudio_miles.dll";
+			signatures.audio_type                        = ".?AVCVAudio@@";
+			signatures.audio_create_decoder_slot         = 1;
+			signatures.audio_destroy_decoder_slot        = 2;
+			signatures.bink_module                       = "binkw32.dll";
+			signatures.bink_open_export                  = "_BinkOpen@8";
+			signatures.bink_close_export                 = "_BinkClose@4";
 			return signatures;
 		}
 

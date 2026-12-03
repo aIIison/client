@@ -188,6 +188,8 @@ namespace p2sr::game {
 			signatures.audio_source_cache_rebuild_slot   = 6;
 			// the menus' sounds while paused (emit_ambient_sound): not known
 			// yet, #601.
+			// instant savestates (mem_alloc_type and the rest): not ported
+			// yet, docs/re/savestates.md "Linux".
 			return signatures;
 		}
 

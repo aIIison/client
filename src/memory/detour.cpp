@@ -35,15 +35,19 @@ namespace p2sr {
 		os::flush_instruction_cache( trampoline, size );
 
 		// the function's own bytes are patched only while they still are the
-		// ones copied above; the spare bytes after the jump become nops.
+		// ones copied above; the spare bytes after the jump become nops. the
+		// trampoline is set first: another thread may enter the replacement,
+		// which calls trampoline( ), the moment the jump is written.
+		m_trampoline      = trampoline;
+		m_trampoline_size = size;
 		const std::vector< std::uint8_t > expected( code, code + prologue );
 		if( !m_patch.install( function, expected, x86::relative_jump( Address{ function }, Address{ replacement }, prologue ) ) ) {
+			m_trampoline      = nullptr;
+			m_trampoline_size = 0;
 			os::free_pages( trampoline, size );
 			return false;
 		}
 
-		m_trampoline      = trampoline;
-		m_trampoline_size = size;
 		return true;
 	}
 

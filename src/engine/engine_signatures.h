@@ -294,6 +294,55 @@ namespace p2sr::game {
 		// drawn whole over the picture.
 		const char*    view_models_call{ };
 		std::ptrdiff_t xref_view_models_call{ };
+
+		// instant savestates (#619, docs/re/savestates.md). a null name: not
+		// known on this OS, and savestates use the game's own save there.
+		// tier0's allocator, CStdMemAlloc by its MSVC RTTI name, and the slots
+		// of IMemAlloc the arena takes over; every one is checked by the
+		// bytes of stack arguments its function pops before it is patched.
+		const char* mem_alloc_type{ };
+		std::size_t mem_alloc_alloc_debug_slot{ };
+		std::size_t mem_alloc_alloc_slot{ };
+		std::size_t mem_alloc_realloc_debug_slot{ };
+		std::size_t mem_alloc_realloc_slot{ };
+		std::size_t mem_alloc_free_debug_slot{ };
+		std::size_t mem_alloc_free_slot{ };
+		std::size_t mem_alloc_expand_debug_slot{ };
+		std::size_t mem_alloc_expand_slot{ };
+		std::size_t mem_alloc_get_size_slot{ };
+		std::size_t mem_alloc_region_alloc_debug_slot{ };
+		std::size_t mem_alloc_region_alloc_slot{ };
+		// vstdlib's KeyValues pool, through its KeyValuesSystem( ) export.
+		const char* key_values_system_export{ };
+		std::size_t key_values_alloc_slot{ };
+		std::size_t key_values_free_slot{ };
+		// what a savestate stops before it copies: vstdlib's job pool
+		// (g_pThreadPool) and the file system's async reads (VFileSystem017;
+		// file_system_async_finish_all_slot above finishes them first).
+		const char* thread_pool_export{ };
+		std::size_t thread_pool_threads_slot{ };
+		std::size_t thread_pool_idle_threads_slot{ };
+		std::size_t thread_pool_suspend_slot{ };
+		std::size_t thread_pool_resume_slot{ };
+		std::size_t file_system_async_suspend_slot{ };
+		std::size_t file_system_async_resume_slot{ };
+		// after a restore: IBaseClientDLL::IN_ClearStates lets go of held
+		// buttons; before it, IEngineSound::StopAllSounds( bool ).
+		std::size_t client_clear_input_slot{ };
+		std::size_t engine_sound_stop_all_slot{ };
+		// CEngine's frame clock, which keeps its value across a restore.
+		const char*    engine_type{ };
+		std::ptrdiff_t engine_frame_timing{ };
+		std::size_t    engine_frame_timing_size{ };
+		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos (binkw32)
+		// a savestate keeps alive.
+		const char* audio_module{ };
+		const char* audio_type{ };
+		std::size_t audio_create_decoder_slot{ };
+		std::size_t audio_destroy_decoder_slot{ };
+		const char* bink_module{ };
+		const char* bink_open_export{ };
+		const char* bink_close_export{ };
 	};
 
 	// Portal 2's values for the running OS.
