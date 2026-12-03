@@ -73,6 +73,11 @@ namespace p2sr::game_options {
 		// options the game forgets at its next start (#424). null for none.
 		void ( *m_changed )( void* context, const char* variable, float value );
 
+		// a Settings row's label and description, by its setting's name, for
+		// its binds on the Binds page (#609); false for an unknown setting
+		// (the row shows the name). null for none.
+		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
+
 		void* m_context;
 	};
 
@@ -129,8 +134,13 @@ namespace p2sr::game_options {
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };
-		static constexpr std::size_t max_rows{ 96 };
+		static constexpr std::size_t max_rows{ 128 };
 		static constexpr std::size_t max_sections{ 16 };
+		// the Binds page's Setting binds (#609): Settings rows' binds, each
+		// a key row whose option id is setting_bind_base and up.
+		static constexpr std::size_t max_setting_binds{ 32 };
+		static constexpr std::size_t setting_bind_base{ max_options };
+		static constexpr const char* setting_binds_section{ "Setting binds" };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -202,8 +212,9 @@ namespace p2sr::game_options {
 			return m_resolution_count;
 		}
 
-		// an option by its variable (or a key row by its command), for the
-		// console's p2sr_options; option_count( ) when there is none.
+		// an option by its variable (or a key row by its command, Setting
+		// binds' included), for the console's p2sr_options; option_count( )
+		// when there is none.
 		std::size_t find( const char* name ) const noexcept;
 
 		// key rows: capture waits for the next key; Escape cancels it (the
@@ -221,7 +232,18 @@ namespace p2sr::game_options {
 		bool clear_key( std::size_t option );
 
 		bool capturing( ) const noexcept {
-			return m_capturing < m_values.size( );
+			return m_capturing != no_option;
+		}
+
+		// a Settings row's bind (setting_binds.h) as a row of Setting binds,
+		// kept until the game closes even without a key, so a key can be
+		// captured for it; binds the game holds are listed anyway. its
+		// option id, or no_option for a command that isn't a setting bind
+		// or a full list.
+		std::size_t add_setting_bind( const char* command );
+
+		std::size_t setting_bind_count( ) const noexcept {
+			return m_setting_bind_count;
 		}
 
 		// how many shown values differ from what the sources hold now (the
@@ -248,10 +270,30 @@ namespace p2sr::game_options {
 			float m_value;
 		};
 
+		// one row of Setting binds.
+		struct setting_bind_row_t {
+			char m_command[ 96 ];
+			char m_label[ 48 ];  // "Ghost: on while held"
+			char m_description[ 160 ];
+			bool m_kept;  // added by add_setting_bind, so listed without a key
+		};
+
 		void read( );
 		void read_binds( );
+		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
 		void build( );
+		void build_key_row( option_row_t& row, std::size_t option );
 		bool matches( std::size_t option ) const noexcept;
+
+		// a key row's command, label and whether the option is one: the
+		// page's own key rows and Setting binds alike.
+		const char* key_command( std::size_t option ) const noexcept;
+		const char* key_label_of( std::size_t option ) const noexcept;
+		bool        key_option( std::size_t option ) const noexcept;
+
+		// every option id in order, the page's own then Setting binds; past
+		// the last, no_option.
+		std::size_t option_at( std::size_t position ) const noexcept;
 		bool apply( std::size_t option, float value );
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
@@ -268,6 +310,8 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_resolution_count{ };
 		display_mode_t                                              m_display{ display_mode_t::unknown };  // picked here when the engine can't say
 		bind_table_t                                                m_binds{ };
+		std::array< setting_bind_row_t, max_setting_binds >         m_setting_binds{ };
+		std::size_t                                                 m_setting_bind_count{ };
 		std::size_t                                                 m_capturing{ no_option };
 		std::array< char, 96 >                                      m_last_note{ };  // what the last bind replaced
 		std::size_t                                                 m_last_option{ no_option };

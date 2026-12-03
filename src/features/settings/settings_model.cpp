@@ -241,11 +241,18 @@ namespace p2sr::settings {
 			if( note[ 0 ] )
 				copy_text( row.m_note, note );
 		}
+		if( m_row_menu )
+			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
 	}
 
 	bool SettingsModel::locked( setting_id_t setting ) const {
 		char note[ sizeof( row_t::m_note ) ]{ };
 		return m_row_state && m_row_state( m_row_state_context, setting, note, sizeof( note ) );
+	}
+
+	std::uint32_t SettingsModel::offers( setting_id_t setting ) const {
+		char tag[ sizeof( row_t::m_tag ) ]{ };
+		return m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, sizeof( tag ) ) : 0;
 	}
 
 	std::vector< std::string > SettingsModel::sections_of( const std::string& owner, bool searching ) const {

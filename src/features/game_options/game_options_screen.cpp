@@ -2,6 +2,7 @@
 
 #include "display.h"
 #include "screen_input.h"
+#include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -252,7 +253,27 @@ namespace p2sr::game_options {
 		os::display_size_t sizes[ os::max_display_sizes ];
 		m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
 		m_model.refresh( );
+
+		// a Settings row's bind: its row, waiting for a key.
+		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::binds ) ) {
+			const std::size_t  option  = m_model.add_setting_bind( m_pending_bind );
+			const std::int32_t section = m_model.find_section( page_t::binds, GameOptionsModel::setting_binds_section );
+			if( section >= 0 )
+				m_settings->set_subsection( m_handle, section );
+			m_model.begin_capture( option );
+		}
+		m_pending_bind[ 0 ] = '\0';
 		publish( );
+	}
+
+	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
+		settings::bind_kind_t kind{ };
+		std::string           setting;
+		if( !settings::parse_setting_bind( command, kind, setting ) || !open( page_t::binds ) )
+			return false;
+
+		copy_text( m_pending_bind, command );
+		return true;
 	}
 
 	bool GameOptionsScreen::open( page_t page ) {
@@ -309,7 +330,10 @@ namespace p2sr::game_options {
 			publish( );
 			line( std::string( done ? "set " : "couldn't set " ) + word( 2 ) + " to " + word( 3 ) );
 		} else if( verb == "bind" && count == 4 ) {
-			const std::size_t option = m_model.find( word( 2 ) );
+			// a Settings row's bind gets its row, as its menu's Bind does.
+			std::size_t option = m_model.find( word( 2 ) );
+			if( option == GameOptionsModel::option_count( ) )
+				option = m_model.add_setting_bind( word( 2 ) );
 			const bool        done   = m_model.begin_capture( option ) && m_model.capture_key( settings::key_named( word( 3 ) ) );
 			m_model.cancel_capture( );
 			publish( );

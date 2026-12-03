@@ -19,6 +19,14 @@ namespace p2sr::settings {
 		setting,
 	};
 
+	// what a row's menu offers (#609), as bits: its "only in…" conditions,
+	// a toggle bind, and binds that hold it on or off.
+	namespace row_offer {
+		inline constexpr std::uint32_t conditions{ 1u << 0 };
+		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
+		inline constexpr std::uint32_t hold_binds{ 1u << 2 };
+	}
+
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct row_t {
 		std::int32_t m_id;         // the setting id; -1 for headings
@@ -28,6 +36,7 @@ namespace p2sr::settings {
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
+		bool         m_menu;       // it has a menu (set_row_menu): right-click or its More button
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
 		float        m_maximum;
@@ -37,6 +46,7 @@ namespace p2sr::settings {
 		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
 		char         m_note[ 160 ];   // conflict, range or row state note
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
+		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
 	};
 
 	// one entry under the settings list's page in the navigation: a section
@@ -138,6 +148,17 @@ namespace p2sr::settings {
 		// whether the row state locks a setting.
 		bool locked( setting_id_t setting ) const;
 
+		// a row's menu (#609): what it offers (row_offer bits, 0 for no
+		// menu) and the tag it shows. null for no menus.
+		using row_menu_fn_t = std::uint32_t ( * )( void* context, setting_id_t setting, char* tag, std::size_t size );
+		void set_row_menu( row_menu_fn_t row_menu, void* context ) noexcept {
+			m_row_menu         = row_menu;
+			m_row_menu_context = context;
+		}
+
+		// what a row's menu offers; 0 without one.
+		std::uint32_t offers( setting_id_t setting ) const;
+
 		// a button on the heading of the section with this label, which
 		// carries it as m_button; setting a section again replaces its
 		// label, an empty one takes the button away. false for a full table.
@@ -178,6 +199,8 @@ namespace p2sr::settings {
 		setting_id_t                              m_capturing{ invalid_setting };
 		row_state_fn_t                            m_row_state{ };
 		void*                                     m_row_state_context{ };
+		row_menu_fn_t                             m_row_menu{ };
+		void*                                     m_row_menu_context{ };
 
 		// a section's label and its heading's button.
 		struct heading_button_t {
