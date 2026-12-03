@@ -205,15 +205,12 @@ numbers above include it: game time = wall time within the noise and identical j
 | `main_menu` | none | none | `test_menus.cpp` | menu only | allowed |
 | `pause_menu` | R-time | pause timing | `test_pause.cpp`, `tests/game/pause.cfg` | pauses as the game's menu does | allowed |
 | `loading_screen` | R-time | ticks during a load | `tests/game/loading.cfg` | drawn over the load; the load is the game's | allowed |
-| `hide_cm_popup` | R-cmd (`sar_disable_challenge_stats_hud`) | coop start out of step | `tests/game/cm_popup.cfg` (single player) | single player as SAR; coop not measured | allowed; decision needed (#597) |
+| `hide_cm_popup` | R-cmd (`sar_disable_challenge_stats_hud`) | coop start out of step | `tests/game/cm_popup.cfg` (single player) | single player as SAR; coop not measured (not needed, #597) | allowed |
 | `coop_lobby` | R-coop | none | `test_coop_lobby.cpp`, `tests/game/coop_lobby.cfg` | starts the same maps as the game's lobby | allowed |
 | `console` | R-cmd | none; the same commands | `test_console.cpp` | runs what the player types | allowed |
 
 ## Open questions for the maintainer and verifiers
 
-- **The stats popup in coop (#597).** SAR keeps coop players in step by closing blue's popup only
-  after orange closes theirs (`sar_disable_challenge_stats_hud_partner`). The client's coop behavior
-  wasn't measured here.
 - **Rows with a SAR equivalent.** `no_weapon_sway` (`sar_disable_weapon_sway`) and `prevent_ehm`
   (`sar_prevent_ehm`, which the rules recommend) do what an allowed SAR command does. Whether they
   can be **allowed** is the verifiers' call.
