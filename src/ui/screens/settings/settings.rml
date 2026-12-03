@@ -69,6 +69,11 @@
 			position: relative;
 		}
 
+		/* a row without a menu keeps the place, so the buttons line up. */
+		.row-menu.none {
+			visibility: hidden;
+		}
+
 		.row-menu-button img {
 			width: 16dp;
 			height: 16dp;
@@ -157,7 +162,7 @@
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="button small reset" data-class-disabled="row.locked" data-event-click="reset(row.id)">Reset</div>
-							<div class="row-menu" data-if="row.menu">
+							<div class="row-menu" data-class-none="!row.menu">
 								<div class="button small row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/chevron-down.tga"/></div>
 								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
 									<div data-for="item : menu_items">
