@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · PortalRex · Open issues released while the maintainer is away
+**Decision:** every open issue is ready to work on and assigned to PortalRex while the maintainer
+is away for a few days, including work the maintainer had started.
+**Means:** all open issues are labelled `agent-ready`; #612 and #619 continue on their existing
+branches. #387 still waits for verifiers.
+
 ### 2026-12-03 Â· maintainer Â· Config can return a stand-in value
 **Decision:** the contract change in #620 is approved: `Config` gets `set_override`,
 `clear_override`, `overridden` and `saved` as proposed, append only.

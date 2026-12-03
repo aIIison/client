@@ -148,11 +148,14 @@ namespace p2sr {
 		tool_sources.m_toast = []( void* client, const char* text ) {
 			static_cast< Client* >( client )->m_ui.toast( text, toast_t::success );
 		};
-		tool_sources.m_mode = member_callback< &Client::mode >;
-		tool_sources.m_row  = []( void* client, feature_t row ) {
-            const auto&       self  = *static_cast< Client* >( client );
-            const std::size_t index = static_cast< std::size_t >( row );
-            return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
+		tool_sources.m_mode        = member_callback< &Client::mode >;
+		tool_sources.m_keep_cheats = []( void* client ) {
+			return static_cast< const Client* >( client )->solo_coop_run( );
+		};
+		tool_sources.m_row = []( void* client, feature_t row ) {
+			const auto&       self  = *static_cast< Client* >( client );
+			const std::size_t index = static_cast< std::size_t >( row );
+			return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
 		};
 		const bool practice_ready = m_practice_tools.install( tool_sources );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )

@@ -51,6 +51,9 @@ namespace p2sr::practice {
 		bool ( *m_cvar )( void* context, const char* name, float& value );
 		void ( *m_toast )( void* context, const char* text );  // may be null
 		run_mode_t ( *m_mode )( void* context );
+		// whether the run's category keeps sv_cheats on (Solo Co-op, #401),
+		// so leaving practice leaves it on. null: never.
+		bool ( *m_keep_cheats )( void* context );
 		// the row is switched on and its feature available, whatever the mode.
 		bool ( *m_row )( void* context, feature_t row );
 		void* m_context;
@@ -90,6 +93,10 @@ namespace p2sr::practice {
 		// at its next removal (custom EHM, through p2sr_slot_serial). what it
 		// did is printed and toasted. false for an unknown action.
 		bool action( const char* name );
+
+		// why Practice mode couldn't turn sv_cheats on, for p2sr_status; null
+		// when it did or it isn't Practice mode.
+		const char* cheats_problem( ) const;
 
 		bool looping( ) const noexcept {
 			return m_loop.running( );
@@ -145,6 +152,7 @@ namespace p2sr::practice {
 		SegmentLoop        m_loop;
 		Restore            m_restore;
 		bool               m_listening_frame{ };
+		bool               m_cheats_failed{ };  // at the switch to Practice mode
 		setting_id_t       m_slot_setting{ invalid_setting };
 		setting_id_t       m_savestate_slot_setting{ invalid_setting };
 		setting_id_t       m_timescale_setting{ invalid_setting };
