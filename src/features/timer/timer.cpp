@@ -151,6 +151,30 @@ namespace p2sr::timer {
 		return sum;
 	}
 
+	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity ) noexcept {
+		for( std::size_t index = 0; run && index < run_count; ++index ) {
+			const std::int32_t segment = segment_ticks( run, run_count, index );
+			const char*        name    = run[ index ].m_name;
+			if( segment == no_time || segment < 0 || !name[ 0 ] )
+				continue;
+
+			std::size_t at = 0;
+			while( at < gold_count && std::strcmp( golds[ at ].m_name, name ) != 0 )
+				++at;
+			if( at == capacity )
+				continue;
+			if( at == gold_count ) {
+				golds[ at ]         = run[ index ];
+				golds[ at ].m_ticks = no_time;
+				++gold_count;
+			}
+			if( is_gold( segment, golds[ at ].m_ticks ) )
+				golds[ at ].m_ticks = segment;
+		}
+
+		return gold_count;
+	}
+
 	std::int32_t finished_sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept {
 		std::int32_t sum = splits && split_count > 0 ? 0 : no_time;
 		for( std::size_t index = 0; index < split_count && sum != no_time; ++index )
@@ -581,6 +605,7 @@ namespace p2sr::timer {
 			board     = own.m_ticks;
 			own_count = std::min( own.m_split_count, own.m_split_capacity );
 		}
+		m_gold_count = fold_golds( m_own_splits.data( ), own_count, m_golds.data( ), m_gold_count, m_golds.size( ) );
 
 		// a local PB counts only when it beats the board run (#360).
 		m_pb_from_board              = board_pb_wins( m_local_pb_ticks, board );
