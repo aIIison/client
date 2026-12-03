@@ -277,12 +277,41 @@ namespace p2sr::game {
 			signatures.player_active_weapon       = 0x874;
 			signatures.weapon_set_view_model_slot = 256;
 
+			// send_heavy_entities (#547, #556, docs/re/server_fixes.md): IsInPVS
+			// from its entry through its look at the PVS info's second area
+			// (+0x1a) and the transmit info's area count (+0x2010). the first
+			// 6 bytes (push ebp; push edi; push esi; push ebx; xor ebx, ebx)
+			// move to the trampoline. the edict is at +0xc, as on Windows.
+			signatures.network_property_in_pvs          = "55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 0F 85";
+			signatures.network_property_in_pvs_prologue = 6;
+			signatures.network_property_edict           = 0xC;
+
+			// prevent_ehm and custom_ehm (#547, #556): OnRemoveEntity, whole up
+			// to its counter updates (+0x3001c and +0x30018). the list's
+			// entries are laid out as on Windows; GCC passes the CBaseHandle
+			// argument through a pointer (entity_handle_t).
+			signatures.entity_list_on_remove = "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01";
+			signatures.entity_list_infos     = 4;
+			signatures.entity_info_size      = 0x18;
+			signatures.entity_info_serial    = 4;
+
+			// keep_steam_logon (#547, #556): CSteam3Server's deny helper's frame
+			// setup and arguments up to its reason switch; the first 7 bytes
+			// (push ebp; push edi; push esi; push ebx; sub esp, 0x2c) move to
+			// the trampoline. and CSteam3Client's constructor storing the
+			// ClientGameServerDeny_t callback's vtable (operand at +3), up to
+			// its registration as callback 113 (0x71). Run( param ) is slot 0
+			// here: GCC keeps the overloads in declaration order, MSVC
+			// reverses them.
+			signatures.steam_server_deny             = "55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ? ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87";
+			signatures.steam_server_deny_prologue    = 7;
+			signatures.steam_client_deny_callback    = "C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00 00 85 DB 0F 84 ? ? ? ? 8D 43 5C 83 EC 08 89 5B 68 C7 43 6C ? ? ? ? 6A 71";
+			signatures.xref_steam_client_deny_vtable = 3;
+			signatures.steam_callback_run_slot       = 0;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
-			//
-			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
-			// (#547) wait for #556.
 			//
 			// frametime_uncap (#579) waits for #581: engine.so's
 			// Host_AccumulateTime clamp isn't checked yet.
