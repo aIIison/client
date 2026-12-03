@@ -470,6 +470,12 @@ namespace p2sr::tests {
 			services.m_user_data = user.c_str( );
 			services.m_mode      = run_mode_t::run;
 
+			// the UI queue is shared by every test and never drained without a
+			// device, so only what this start queues counts: an earlier test's
+			// client may load a leftover copy of the example from its own mods
+			// folder (an old build put the examples there).
+			const std::size_t first_queued = UiBackend::instance( ).queued_commands( ).size( );
+
 			mods::ModLoader loader;
 			if( !loader.start( services ) )
 				return false;
@@ -494,7 +500,7 @@ namespace p2sr::tests {
 			// must be a value the mod publishes: nothing is left unresolved.
 			const auto  queued   = UiBackend::instance( ).queued_commands( );
 			std::size_t model_at = queued.size( ), element_at = queued.size( );
-			for( std::size_t index = 0; index < queued.size( ); ++index ) {
+			for( std::size_t index = first_queued; index < queued.size( ); ++index ) {
 				if( queued[ index ].first == ui_command_t::kind_t::create_model && queued[ index ].second == "hud_value" && model_at == queued.size( ) )
 					model_at = index;
 				if( queued[ index ].first == ui_command_t::kind_t::add_hud && queued[ index ].second == "hud_value_top_speed" && element_at == queued.size( ) )
