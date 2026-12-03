@@ -67,7 +67,11 @@ namespace p2sr::settings {
 
 		// the sub-section a page's model shows, as its "subsection( index )"
 		// event sets it; -1 for a model without the navigation.
-		void         set_subsection( ui_model_t model, std::int32_t subsection );
+		void set_subsection( ui_model_t model, std::int32_t subsection );
+
+		// the page's rows change: they fade in again (.page-turn, "turned").
+		void turn_page( ui_model_t model );
+
 		std::int32_t subsection( ui_model_t model ) noexcept;
 
 		// a button on the heading of the section with this label: "Edit
@@ -198,6 +202,7 @@ namespace p2sr::settings {
 			SettingsScreen* m_screen;
 			ui_model_t      m_model;
 			std::int32_t    m_subsection;
+			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 		};
 
 		// the slot a model's navigation is bound in; null for none.

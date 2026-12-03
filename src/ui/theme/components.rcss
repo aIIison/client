@@ -39,6 +39,8 @@
              content in place (tabs, sub-sections, empty states), so
              the two never take space together.
    .appear   fades in when created: rows of a list that come and go.
+   .page-turn  a page whose rows change with its sub-section: fades in
+             again each time its turned class changes.
    A hidden .reveal ignores the mouse and key captures while it fades out.
    --------------------------------------------------------------------- */
 @keyframes appear {
@@ -47,6 +49,26 @@
 	}
 	to {
 		opacity: 1;
+	}
+}
+
+/* a whole page at once, whatever opacity its parts have. twice, since only
+   another name starts an animation again. */
+@keyframes turn {
+	from {
+		filter: opacity(0);
+	}
+	to {
+		filter: opacity(1);
+	}
+}
+
+@keyframes turn-back {
+	from {
+		filter: opacity(0);
+	}
+	to {
+		filter: opacity(1);
 	}
 }
 
@@ -72,6 +94,14 @@
 
 .appear {
 	animation: 0.12s quadratic-out appear;
+}
+
+.page-turn {
+	animation: 0.12s quadratic-out turn-back;
+}
+
+.page-turn.turned {
+	animation: 0.12s quadratic-out turn;
 }
 
 /* ---------------------------------------------------------------------

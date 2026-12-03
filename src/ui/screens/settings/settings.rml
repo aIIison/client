@@ -138,7 +138,7 @@
 				</div>
 			</div>
 
-			<div class="settings-list">
+			<div class="settings-list page-turn" data-class-turned="turned">
 				<div class="search-results swap" data-class-hidden="!searching">
 					<div class="empty-state swap" data-class-hidden="results.size != 0">No settings match your search.</div>
 					<div data-for="result : results">

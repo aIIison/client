@@ -121,6 +121,8 @@ namespace p2sr::sandbox {
 					options.m_coop_lobby_screen = arguments[ ++index ];
 			} else if( argument == "--mid" && index + 1 < count ) {
 				options.m_mid = arguments[ ++index ];
+				if( options.m_mid == "section" && index + 1 < count )
+					options.m_mid_section = arguments[ ++index ];
 				if( options.m_mid == "hover" && index + 2 < count ) {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
@@ -397,6 +399,10 @@ namespace p2sr::sandbox {
 			open_dropdown( );
 		else if( m_options.m_mid == "toast" )
 			m_ui.toast( "Saved: Portal Carousel 9.41, a new personal best", toast_t::success );
+		else if( m_options.m_mid == "close" )
+			m_settings.close( );
+		else if( m_options.m_mid == "section" )
+			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "hover" ) {
 			os::input_event_t move{ };
 			move.m_kind = os::input_kind_t::mouse_move;

@@ -286,7 +286,9 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
 
 **Motion.** Anything that appears, disappears, moves or changes colour fades or tweens.
 - Durations are 0.12 s (hover, focus, select, show and hide) and 0.2 s (toasts, larger panels),
-  always `quadratic-out`. Screens fade in and out the same 0.12 s.
+  always `quadratic-out`. Screens fade in and out the same 0.12 s: a closing screen fades out over
+  the one behind it. Pages of one `screen-group` cross over in place, and a page whose rows change
+  with its sub-section has `.page-turn`.
 - Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an
   element with `.reveal` (overlays: fades in and out) or `.swap` (in-flow content: fades in, goes at
   once so the layout doesn't hold a gap). `.appear` fades an element in when it is created.

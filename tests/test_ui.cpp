@@ -430,12 +430,28 @@ namespace p2sr::tests {
 			fade.start( 1.0f, 30.0 );
 			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			// a page switched to inside its screen group (#310) is shown at
-			// once, even halfway through a fade out.
+			// a page left inside its screen group (#645) stays as it is while
+			// the next one fades in over it, and is gone only then; opened
+			// again meanwhile, it is whole at once.
+			screen_fade_t next;
 			fade.start( 0.0f, 40.0 );
-			fade.settle( 1.0f, 40.0 + length * 0.5 );
+			fade.hold( 40.0 );
+			next.start( 1.0f, 40.0 );
+			for( const double share : { 0.0, 0.3, 0.6, 0.99 } ) {
+				if( fade.done( 40.0 + length * share ) || fade.opacity( 40.0 + length * share ) != 1.0f )
+					return false;
+			}
+			const double crossed = 40.0 + length + 1e-9;
+			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
+			fade.hold( 50.0 );
+			fade.start( 1.0f, 50.0 + length * 0.5 );
 
-			return still && fade.done( 40.0 + length * 0.5 ) && fade.opacity( 40.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
+			// shown at once, even halfway through a fade out (p2sr-open="instant").
+			next.start( 0.0f, 60.0 );
+			next.settle( 1.0f, 60.0 + length * 0.5 );
+
+			return still && swapped && fade.done( 50.0 + length * 0.5 ) && next.done( 60.0 + length * 0.5 ) && next.opacity( 60.0 + length * 0.5 ) == 1.0f && length >= 0.1 &&
+			       length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
