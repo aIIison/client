@@ -226,6 +226,61 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// where reset attempts ended (#618): by the splits they reached, run
+		// and practice alike, the same from the live cache as after a reopen;
+		// a short capacity folds the furthest into its last count.
+		bool test_store_reset_segments( ) {
+			TempFolder folder{ "reset_segments" };
+			for( int pass = 0; pass < 2; ++pass ) {
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				if( pass == 0 ) {
+					record( store, attempt_result_t::reset, 10, 0, 0, 1 );   // 1 split
+					record( store, attempt_result_t::reset, 10, 20, 0, 2 );  // 2 splits
+					record( store, attempt_result_t::reset, 10, 20, 0, 3, true );
+					record( store, attempt_result_t::finished, 10, 20, 30, 4 );  // finished: not a reset
+					store.record_attempt( make_attempt( "sp_a2_column_blocker", "cm", attempt_result_t::reset, 5, 5, false ), nullptr, 0 );
+					store.record_attempt( make_attempt( "sp_a2_column_blocker", "other", attempt_result_t::reset, 5, 6, false ), nullptr, 0 );
+					flush( store );
+				}
+
+				std::uint32_t counts[ 4 ]{ 9, 9, 9, 9 };
+				if( store.reset_segments( "sp_a2_column_blocker", "cm", counts, 4 ) != 3 || counts[ 0 ] != 1 || counts[ 1 ] != 1 || counts[ 2 ] != 2 )
+					return false;
+
+				std::uint32_t folded[ 2 ]{ };
+				if( store.reset_segments( "sp_a2_column_blocker", "cm", folded, 2 ) != 2 || folded[ 0 ] != 1 || folded[ 1 ] != 3 )
+					return false;
+
+				chamber_stats_t stats{ };
+				if( !store.chamber( "sp_a2_column_blocker", "cm", stats ) || stats.m_attempts - stats.m_finished != 4 )
+					return false;
+
+				if( store.reset_segments( "sp_a2_column_blocker", "other", counts, 4 ) != 1 || counts[ 0 ] != 1 || store.reset_segments( "sp_a1_intro1", "cm", counts, 4 ) != 0 ||
+				    store.reset_segments( "sp_a2_column_blocker", "cm", counts, 0 ) != 0 || store.reset_segments( nullptr, "cm", counts, 4 ) != 0 )
+					return false;
+			}
+
+			// more splits than the store keeps count in its last entry.
+			TempFolder        long_folder{ "reset_segments_long" };
+			Store             store;
+			split_t           splits[ max_store_splits + 3 ]{ };
+			const std::size_t many = sizeof( splits ) / sizeof( splits[ 0 ] );
+			if( !store.open( long_folder.path( ) ) )
+				return false;
+			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::reset, 5, 1, false ), splits, many );
+			flush( store );
+			std::uint32_t all[ max_store_splits + 3 ]{ };
+			const bool    live = store.reset_segments( "sp_a1_intro1", "cm", all, many ) == max_store_splits + 1 && all[ max_store_splits ] == 1;
+			store.close( );
+			if( !store.open( long_folder.path( ) ) )
+				return false;
+			std::uint32_t reopened[ max_store_splits + 3 ]{ };
+			return live && store.reset_segments( "sp_a1_intro1", "cm", reopened, many ) == max_store_splits + 1 && reopened[ max_store_splits ] == 1;
+		}
+
 		// close( ) finishes everything queued before it returns, so a burst of
 		// writes right before shutdown is never lost.
 		bool test_store_flush_on_close( ) {
@@ -758,6 +813,7 @@ namespace p2sr::tests {
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
 		    { "store_history_window", test_store_history_window },
+		    { "store_reset_segments", test_store_reset_segments },
 		    { "store_pb_history", test_store_pb_history },
 		    { "store_flush_on_close", test_store_flush_on_close },
 		    { "store_committed_before_close", test_store_committed_before_close },

@@ -144,8 +144,6 @@ namespace p2sr::fullgame {
 			// the fullgame timer: Play and Practice end the run going as a
 			// reset, since the category starts again (#490). null: they don't.
 			Timer* m_timer{ };
-			// the stats card's reset map; null: none.
-			attempts::reset_source_t m_resets{ };
 		};
 
 		FullgameScreen( ) = default;

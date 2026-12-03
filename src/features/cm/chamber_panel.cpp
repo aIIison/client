@@ -117,7 +117,7 @@ namespace p2sr::cm {
 		        ui.bind_list( model, "pb_history", history_fields, field_count( history_fields ), detail.m_history.data( ), sizeof( history_row_t ), &detail.m_history_count );
 
 		// the stats tab (#614).
-		bound = bound && m_stats.bind( { m_sources.m_ui, m_sources.m_store, m_sources.m_resets }, model );
+		bound = bound && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, model );
 
 		// the board tab.
 		boards::board_panel_t& panel = m_panel;

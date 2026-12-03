@@ -965,7 +965,8 @@ namespace p2sr::tests {
 		}
 
 		// the Stats tab (#614): read when it opens and when the chamber
-		// changes, one tab of four; another tab hides it.
+		// changes, its reset map from the store (#618), one tab of four;
+		// another tab hides it.
 		bool test_cm_stats_tab( ) {
 			cm_store_t store;
 			if( !store.fill( ) )
@@ -988,7 +989,7 @@ namespace p2sr::tests {
 			const bool        closed = !panel.stats_shown( ) && panel.stats( ).m_attempts[ 0 ] == '\0';
 			panel.show_stats( true );
 			const bool shown = panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
-			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
+			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && panel.stats( ).m_has_reset_map && panel.stats( ).m_resets == 1;
 			screen.select_chamber( 0 );
 			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
 			panel.show_history( true );

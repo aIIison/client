@@ -403,16 +403,8 @@ namespace p2sr::tests {
 				return false;
 
 			// one reset before the door, one after it.
-			const attempts::reset_source_t resets{ []( void*, const char*, const char*, std::uint32_t* counts, std::size_t capacity ) -> std::size_t {
-				                                      if( capacity < 2 )
-					                                      return 0;
-				                                      counts[ 0 ] = 1;
-				                                      counts[ 1 ] = 1;
-				                                      return 2;
-			                                      },
-			                                       nullptr };
-			attempts::stats_view_t         view;
-			attempts::read_stats( &store, resets, "sp_a1_intro3", timer::cm_category, view );
+			attempts::stats_view_t view;
+			attempts::read_stats( &store, "sp_a1_intro3", timer::cm_category, view );
 			const bool chamber = text_is( view.m_attempts, "6" ) && text_is( view.m_finished, "4 / 6" ) && text_is( view.m_rate, "66%" ) &&
 			                     text_is( view.m_average, shown_time( 733 ).c_str( ) ) && text_is( view.m_average_note, "Average of 3 finished runs" ) &&
 			                     text_is( view.m_best, shown_time( 600 ).c_str( ) ) && view.m_reset_row_count == 2 && text_is( view.m_reset_rows[ 0 ].m_name, "Door" ) &&
@@ -420,11 +412,11 @@ namespace p2sr::tests {
 
 			// a chamber never played, and no store at all.
 			attempts::stats_view_t unplayed;
-			attempts::read_stats( &store, { }, "sp_a1_intro4", timer::cm_category, unplayed );
+			attempts::read_stats( &store, "sp_a1_intro4", timer::cm_category, unplayed );
 			attempts::stats_view_t closed;
-			attempts::read_stats( nullptr, resets, "sp_a1_intro3", timer::cm_category, closed );
+			attempts::read_stats( nullptr, "sp_a1_intro3", timer::cm_category, closed );
 
-			return chamber && text_is( unplayed.m_attempts, "0" ) && !unplayed.m_has_best && !unplayed.m_has_reset_map && text_is( closed.m_attempts, "0" ) &&
+			return chamber && text_is( unplayed.m_attempts, "0" ) && !unplayed.m_has_best && unplayed.m_resets == 0 && unplayed.m_reset_row_count == 0 && text_is( closed.m_attempts, "0" ) &&
 			       !closed.m_has_reset_map;
 		}
 

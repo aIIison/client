@@ -39,6 +39,8 @@ a chamber across every chapter.
 - **Stats**: every attempt this client has kept of the chamber. **Attempts**, **Finished** and
   **Finish rate** count run and practice attempts alike. **Average** is the average of your last
   64 finished runs (at most) and **Best time** your best finished run, both from Run mode only.
+  **Where attempts end** shows each reset attempt by the split it was heading for, with a bar,
+  the count and its share; the segment you reset in most is highlighted.
 - **Board**: the chamber's leaderboard, with your place. Each row has **Compare** (make this run
   what your splits compare against, see [Timer, splits, comparisons and the
   ghost](timer-and-ghost.md)), **Watch** (play its demo, see [Demos](demos.md)) and **Video**

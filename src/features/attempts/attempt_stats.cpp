@@ -150,7 +150,7 @@ namespace p2sr::attempts {
 		build_reset_map( input, view );
 	}
 
-	void read_stats( const Store* store, const reset_source_t& resets, const char* map, const char* category, stats_view_t& view ) {
+	void read_stats( const Store* store, const char* map, const char* category, stats_view_t& view ) {
 		stats_input_t input{ };
 		input.m_chamber = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
 		if( !store || !map || !category ) {
@@ -171,10 +171,8 @@ namespace p2sr::attempts {
 		if( input.m_split_count == 0 )
 			input.m_split_count = store->gold_splits( map, category, splits.data( ), splits.size( ) );
 
-		if( resets.m_read ) {
-			input.m_resets         = counts.data( );
-			input.m_reset_segments = resets.m_read( resets.m_context, map, category, counts.data( ), counts.size( ) );
-		}
+		input.m_resets         = counts.data( );
+		input.m_reset_segments = store->reset_segments( map, category, counts.data( ), counts.size( ) );
 
 		build_stats( input, view );
 	}
@@ -199,6 +197,6 @@ namespace p2sr::attempts {
 	}
 
 	void StatsView::show( const char* map, const char* category ) {
-		read_stats( m_sources.m_store, m_sources.m_resets, map, category, m_view );
+		read_stats( m_sources.m_store, map, category, m_view );
 	}
 }

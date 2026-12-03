@@ -14,6 +14,10 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Store read for where resets end
+**Decision:** the contract change in #618 is approved: `Store::reset_segments` is added as proposed, append only.
+**Means:** `data/store.h` and the `data/store.h` section of docs/contracts.md gain the read; the attempt stats view (#614) reads it directly, its callback is removed, and the reset map shows in game and in the guide.
+
 ### 2026-12-03 · maintainer · New features: setting conditions and binds, search, pre-run check, splits, stats, movement HUD, sharing, coop connection
 **Decision:** the client gets these features:
 - a right-click menu on Settings rows that limits a row to single player or coop, to blue or orange, or to CM, fullgame or practice, and binds any on/off row as a toggle, hold-on or hold-off key;
