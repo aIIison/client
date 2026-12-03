@@ -465,7 +465,7 @@
 				<span class="mono caption text-4">{{ picker_total }} on</span>
 				<div class="button small compact" data-class-selected="picker_all" data-event-click="picker_all_toggle()">All layouts</div>
 			</div>
-			<input type="text" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
+			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
 			<div class="picker-list">
 				<div class="picker-row" data-for="row : picker_rows">
 					<div class="picker-heading" data-if="row.heading"><span class="eyebrow">{{ row.label }}</span><span class="mono caption text-5">{{ row.count }}</span></div>

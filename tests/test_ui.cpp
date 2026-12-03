@@ -23,6 +23,7 @@
 #include "settings/settings_screen.h"
 #include "commit_field.h"
 #include "dropdown.h"
+#include "find_field.h"
 #include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
@@ -373,6 +374,27 @@ namespace p2sr::tests {
 
 			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// Ctrl+F finds a screen's search, Escape empties it before it leaves
+		// the screen, and every other key goes where it went (#642).
+		bool test_find_field( ) {
+			using find_field::action_t;
+			const auto press = []( os::key_t key, std::uint32_t modifiers, bool filled ) {
+				os::input_event_t event{ };
+				event.m_kind      = os::input_kind_t::key_down;
+				event.m_key       = key;
+				event.m_modifiers = modifiers;
+				return find_field::action_for( event, filled );
+			};
+			os::input_event_t released{ };
+			released.m_kind      = os::input_kind_t::key_up;
+			released.m_key       = os::key_t::f;
+			released.m_modifiers = os::modifier_control;
+
+			return press( os::key_t::f, os::modifier_control, false ) == action_t::focus && press( os::key_t::f, os::modifier_control, true ) == action_t::focus &&
+			       press( os::key_t::f, 0, true ) == action_t::none && press( os::key_t::escape, 0, true ) == action_t::clear &&
+			       press( os::key_t::escape, 0, false ) == action_t::none && find_field::action_for( released, true ) == action_t::none;
 		}
 
 		// a screen fades in over screen_fade_seconds, eased out, and back
@@ -2618,6 +2640,7 @@ namespace p2sr::tests {
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
+		    { "ui find field keys", test_find_field },
 		    { "ui without device", test_ui_without_device },
 		    { "ui events cross threads in order", test_ui_events_cross_thread },
 		    { "ui events of a destroyed model", test_ui_events_destroyed_model },

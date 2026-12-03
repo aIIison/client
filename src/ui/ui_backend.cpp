@@ -2,6 +2,7 @@
 
 #include "commit_field.h"
 #include "files.h"
+#include "find_field.h"
 #include "frame_recorder.h"
 #include "graph_element.h"
 #include "os.h"
@@ -1487,8 +1488,8 @@ namespace p2sr {
 
 	void UiBackend::deliver_input( const os::input_event_t& event ) {
 		// a key capture takes presses before RmlUi can act on them, and
-		// the shortcuts before the screens.
-		if( deliver_capture( event ) || deliver_shortcut( event ) )
+		// the shortcuts and a screen's find field before the screens.
+		if( deliver_capture( event ) || deliver_shortcut( event ) || find_field::deliver( *m_context, event ) )
 			return;
 
 		const int modifiers = static_cast< int >( event.m_modifiers );
