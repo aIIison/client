@@ -14,9 +14,13 @@
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
 #include "hud/hud_picker.h"
+#include "hud/hud_share.h"
 #include "screen_input.h"
+#include "share/share_code.h"
+#include "share/share_panel.h"
 #include "store.h"
 #include "test_support.h"
+#include "text.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
@@ -568,7 +572,7 @@ namespace p2sr::tests {
 				sources.m_ui     = &m_ui;
 				sources.m_config = &m_config;
 				sources.m_events = &m_events;
-				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
+				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
 					return false;
 
 				// a mod's element joins like the mod loader adds it, in a
@@ -2425,6 +2429,249 @@ namespace p2sr::tests {
 			return refused && listed && fresh && stats && quiet && run;
 		}
 
+		// ---- sharing (#616) ------------------------------------------------------------
+
+		// what the share tests put on the clipboard, in place of the player's.
+		std::string g_clipboard;
+
+		bool fake_copy( const char* text ) {
+			g_clipboard = text ? text : "";
+			return true;
+		}
+
+		bool fake_paste( std::string& text ) {
+			text = g_clipboard;
+			return !text.empty( );
+		}
+
+		// a share code: base64 as RFC 4648 writes it (URL-safe, no padding),
+		// a round trip, and every way a pasted code goes wrong refused with
+		// its own sentence, a newer version before anything after it is read.
+		bool test_share_code( ) {
+			using share::decode_t;
+			using share::kind_t;
+			std::string bytes;
+			const bool  base64 = share::base64_encode( "" ).empty( ) && share::base64_encode( "f" ) == "Zg" && share::base64_encode( "fo" ) == "Zm8" &&
+			                    share::base64_encode( "foo" ) == "Zm9v" && share::base64_encode( "foob" ) == "Zm9vYg" && share::base64_encode( "\xFB\xFF" ) == "-_8" &&
+			                    share::base64_decode( "Zm9vYg", bytes ) && bytes == "foob" && share::base64_decode( "-_8", bytes ) && bytes == "\xFB\xFF" &&
+			                    !share::base64_decode( "Zm9vY", bytes ) && !share::base64_decode( "Zm9v+g", bytes ) && bytes.empty( );
+
+			const std::string payload = "Speedrun layout\ntimer 1 top_right -0.025 0.044 size=120\n";
+			const std::string code    = share::encode( kind_t::hud_layout, 1, payload );
+			std::string       out;
+			kind_t            kind{ };
+			std::int32_t      version{ };
+			const bool        round = code.rfind( "p2sr.hud.1.", 0 ) == 0 && code.find_first_of( " \n+/=" ) == std::string::npos &&
+			                   share::decode( code, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok && out == payload && kind == kind_t::hud_layout && version == 1;
+
+			// a chat wraps it and puts it in a code block: still the same.
+			std::string wrapped = "```\n" + code.substr( 0, 20 ) + "\n  " + code.substr( 20 ) + "\n```";
+			const bool  blanks  = share::decode( wrapped, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok && out == payload;
+
+			// cut short, one character changed, the check gone: damaged.
+			std::string changed = code;
+			changed[ 14 ]       = changed[ 14 ] == 'A' ? 'B' : 'A';
+			const bool damaged  = share::decode( code.substr( 0, code.size( ) - 12 ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged &&
+			                     share::decode( changed, kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged && out.empty( ) &&
+			                     share::decode( code.substr( 0, code.rfind( '.' ) ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged;
+
+			// a newer client's code is refused by its version, whatever follows.
+			const bool newer = share::decode( "p2sr.hud.2.anything at all", kind_t::hud_layout, 1, out, kind, version ) == decode_t::newer && version == 2 &&
+			                   share::decode( share::encode( kind_t::hud_layout, 2, payload ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::newer;
+
+			// the other kind, no code at all, nothing.
+			const bool other = share::decode( share::encode( kind_t::trigger_set, 1, "{}" ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::wrong_kind &&
+			                   kind == kind_t::trigger_set && share::decode( "hello there", kind_t::hud_layout, 1, out, kind, version ) == decode_t::not_code &&
+			                   share::decode( "p2sr.splits.1.abc.0", kind_t::hud_layout, 1, out, kind, version ) == decode_t::not_code &&
+			                   share::decode( " \n\t", kind_t::hud_layout, 1, out, kind, version ) == decode_t::empty;
+
+			// each refusal is a sentence for the player.
+			const bool said = share::refusal( decode_t::newer, kind_t::hud_layout, kind_t::hud_layout ) ==
+			                      "This HUD layout comes from a newer version of the client. Update the client to import it." &&
+			                  share::refusal( decode_t::wrong_kind, kind_t::hud_layout, kind_t::trigger_set ) ==
+			                      "That's a trigger set, not a HUD layout. Import it in the trigger editor." &&
+			                  share::refusal( decode_t::damaged, kind_t::trigger_set, kind_t::trigger_set ).find( "cut short" ) != std::string::npos &&
+			                  share::refusal( decode_t::not_code, kind_t::trigger_set, kind_t::count ) == "That isn't a trigger set code. Copy the whole code and try again." &&
+			                  share::refusal( decode_t::ok, kind_t::hud_layout, kind_t::hud_layout ).empty( );
+			if( !( base64 && round && blanks && damaged && newer && other && said ) )
+				std::printf( "base64=%d round=%d blanks=%d damaged=%d newer=%d other=%d said=%d\n", base64, round, blanks, damaged, newer, other, said );
+
+			return base64 && round && blanks && damaged && newer && other && said;
+		}
+
+		// shared files: a name made safe for a file, a taken name numbered,
+		// and each kind listing only its own files, newest first.
+		bool test_share_files( ) {
+			TempFolder root{ "share_files" };
+			const bool stems = share::file_stem( "My layout: v2/final?" ) == "My layout_ v2_final_" && share::file_stem( "  " ) == "Shared" &&
+			                   share::file_stem( std::string( 80, 'a' ) ).size( ) == 48 && share::file_stem( " Doors (fast) " ) == "Doors (fast)";
+
+			std::string first, second, other;
+			const bool  saved = share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.a.b", first ) &&
+			                   share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.c.d", second ) &&
+			                   share::save_file( root.path( ), share::kind_t::trigger_set, "Doors", "p2sr.triggers.1.e.f", other ) && ends_with( first, "/Run.p2sr-hud.txt" ) &&
+			                   ends_with( second, "/Run 2.p2sr-hud.txt" ) && read_text( first ) == "p2sr.hud.1.a.b\n" && !share::save_file( nullptr, share::kind_t::hud_layout, "Run", "x", other );
+
+			// newest first: Run 2 was written last; make Run older still to be sure.
+			std::error_code error;
+			std::filesystem::last_write_time( std::filesystem::u8path( first ), std::filesystem::last_write_time( std::filesystem::u8path( second ) ) - std::chrono::hours{ 1 }, error );
+			const std::vector< share::file_t > hud      = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
+			const std::vector< share::file_t > triggers = share::list_files( root.path( ), share::kind_t::trigger_set, 6 );
+			const bool                         listed   = hud.size( ) == 2 && hud[ 0 ].m_name == "Run 2" && hud[ 1 ].m_name == "Run" && triggers.size( ) == 1 &&
+			                    triggers[ 0 ].m_name == "Doors" && share::list_files( root.path( ), share::kind_t::hud_layout, 1 ).size( ) == 1 &&
+			                    share::list_files( nullptr, share::kind_t::hud_layout, 6 ).empty( );
+
+			return stems && saved && listed;
+		}
+
+		// a HUD layout's round trip: exported from one layout, through a
+		// code, into another, every element's place, visibility and options
+		// come back the same. elements the code doesn't name stay, ids this
+		// client doesn't have are left out, and a practice-only element stays
+		// hidden outside the practice layout.
+		bool test_hud_share_round_trip( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry&    registry = rig.m_hud.registry( );
+			const std::size_t    timer    = rig.find( "timer" );
+			const std::size_t    chip     = rig.find( "hud_value_chip" );
+			hud::option_values_t larger   = registry.values( timer, layout_id_t::challenge_mode );
+			larger[ hud::option_size ]    = 120;
+			larger[ hud::option_opacity ] = 80;
+			const bool edited             = registry.set_placement( timer, layout_id_t::challenge_mode, { { hud::anchor_t::bottom_right, -0.03f, -0.07f }, true } ) &&
+			                    registry.set_values( timer, layout_id_t::challenge_mode, larger ) &&
+			                    registry.set_placement( chip, layout_id_t::challenge_mode, { { hud::anchor_t::center, 0.0f, 0.125f }, false } );
+
+			// out through a code, as another player's client reads it.
+			const std::string    code = share::encode( share::kind_t::hud_layout, hud::share_version,
+			                                           hud::write_shared( hud::share_layout( registry, layout_id_t::challenge_mode, "Tidy CM" ) ) );
+			std::string          payload, error;
+			share::kind_t        kind{ };
+			std::int32_t         version{ };
+			hud::shared_layout_t shared;
+			const bool           read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind, version ) == share::decode_t::ok &&
+			                  hud::read_shared( payload, shared, error ) && shared.m_name == "Tidy CM" && shared.m_elements.size( ) == registry.count( );
+
+			const hud::shared_import_t result = hud::import_layout( registry, layout_id_t::fullgame, shared );
+			bool                       same   = result.m_placed == registry.count( ) && result.m_unknown == 0;
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				same = same && hud::same_placement( registry.placement( index, layout_id_t::fullgame ), registry.placement( index, layout_id_t::challenge_mode ) ) &&
+				       registry.values( index, layout_id_t::fullgame ) == registry.values( index, layout_id_t::challenge_mode );
+			}
+			const bool timer_moved = registry.placement( timer, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			                         registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 120;
+
+			// a code from a client with a mod this one lacks, which shows a
+			// practice-only element in its fullgame layout: the mod's element
+			// is left out, the practice-only one stays hidden, the chip as it was.
+			std::size_t practice_only = registry.count( );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_practice_only )
+					practice_only = index;
+			}
+			const hud::placement_t chip_before = registry.placement( chip, layout_id_t::fullgame );
+			hud::shared_layout_t   foreign{ "Theirs", { { "other_mod_panel", "1 top 0 0.1" }, { "timer", "1 top_left 0.1 0.1 size=90" } } };
+			if( practice_only < registry.count( ) )
+				foreign.m_elements.push_back( { registry.element( practice_only )->m_id, "1 left 0 0" } );
+			const hud::shared_import_t mixed = hud::import_layout( registry, layout_id_t::fullgame, foreign );
+			const bool                 held  = practice_only < registry.count( ) && mixed.m_unknown == 1 && mixed.m_held == 1 && mixed.m_shown == 1 &&
+			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible && hud::same_placement( registry.placement( chip, layout_id_t::fullgame ), chip_before ) &&
+			                  registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 90;
+			if( !( edited && read && same && timer_moved && held ) )
+				std::printf( "edited=%d read=%d (%s) same=%d moved=%d held=%d\n", edited, read, error.c_str( ), same, timer_moved, held );
+
+			return edited && read && same && timer_moved && held;
+		}
+
+		// a payload that isn't a layout is refused with the reason, never read in part.
+		bool test_hud_share_refused( ) {
+			hud::shared_layout_t layout;
+			std::string          error;
+			const auto           refused = [ & ]( const char* payload, const char* reason ) {
+                error.clear( );
+                return !hud::read_shared( payload, layout, error ) && error.find( reason ) != std::string::npos && layout.m_elements.empty( );
+			};
+			const bool bad = refused( "Name only\n", "no elements" ) && refused( "", "no elements" ) && refused( "Name\ntimer 1 top_left 0 0\nTimer! 1 top 0 0\n", "line 3" ) &&
+			                 refused( "Name\ntimer 1 nowhere 0 0\n", "line 2" ) && refused( "Name\ntimer 1 top_left 0 5\n", "line 2" ) &&
+			                 refused( "Name\ntimer 1 top_left 0 0\ntimer 0 top 0 0\n", "twice" ) && refused( "Name\ntimer\n", "line 2" );
+			const bool good = hud::read_shared( "  Spaced name \r\ntimer 1 top_left 0 0 size=120 unknown=3\r\n\r\n", layout, error ) && layout.m_name == "Spaced name" &&
+			                  layout.m_elements.size( ) == 1 && layout.m_elements[ 0 ].m_setting == "1 top_left 0 0 size=120 unknown=3";
+
+			return bad && good;
+		}
+
+		// the editor's Share panel: export copies the edited layout's code
+		// under its name, import previews a code at once in the edited
+		// layout, Close puts back what was there, Import keeps it and its
+		// name, and the editor's Cancel undoes that too. a newer or broken
+		// code changes nothing.
+		bool test_editor_share( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry&  registry = rig.m_hud.registry( );
+			share::SharePanel& panel    = rig.m_editor.share_panel( );
+			panel.set_clipboard( fake_copy, fake_paste );
+			const std::size_t      timer  = rig.find( "timer" );
+			const hud::placement_t before = registry.placement( timer, layout_id_t::challenge_mode );
+
+			// export: the name starts from the layout's, the code goes on the clipboard.
+			g_clipboard.clear( );
+			rig.m_editor.open_picker( );
+			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting && !rig.m_editor.picker_open( ) &&
+			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) && g_clipboard == panel.code( ) && !panel.failed( ) &&
+			                      g_clipboard.rfind( "p2sr.hud.1.", 0 ) == 0;
+			panel.set_name( " " );
+			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) && std::strcmp( panel.note( ), "Give it a name first." ) == 0;
+
+			// someone else's layout: the timer at the bottom right.
+			hud::shared_layout_t theirs = hud::share_layout( registry, layout_id_t::challenge_mode, "Bottom timer" );
+			for( hud::shared_element_t& element : theirs.m_elements ) {
+				if( element.m_id == "timer" )
+					element.m_setting = "1 bottom_right -0.02 -0.05";
+			}
+			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
+
+			// import: previewed at once, Close puts the timer back.
+			panel.act( "import" );
+			const bool previewed = panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Bottom timer" ) == 0 &&
+			                       registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			                       std::strstr( panel.summary( ), "Challenge mode layout" );
+			rig.m_editor.key( ui_key::escape, false );
+			const bool dropped = !panel.showing( ) && rig.m_editor.showing( ) && hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
+
+			// a newer code and a broken one: said why, nothing changes.
+			panel.act( "import" );
+			g_clipboard       = "p2sr.hud.9.whatever";
+			const bool newer  = !panel.act( "paste" ) && panel.failed( ) && std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
+			g_clipboard       = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
+			const bool broken = !panel.act( "paste" ) && panel.failed( ) && std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
+			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
+			const bool keep_none = !panel.act( "keep" );
+
+			// Import keeps it under the name given; the editor's Cancel puts back both.
+			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
+			panel.act( "paste" );
+			panel.set_name( "Mine now" );
+			const setting_id_t name_setting = rig.m_config.find( "hud_name.cm" );
+			const bool         kept         = panel.act( "keep" ) && !panel.showing( ) && registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			                  name_setting != invalid_setting && std::strcmp( rig.m_config.text( name_setting ), "Mine now" ) == 0 &&
+			                  rig.m_editor.layout_name_text( layout_id_t::challenge_mode ) == "Mine now";
+			rig.m_editor.cancel( );
+			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before ) && std::strcmp( rig.m_config.text( name_setting ), "" ) == 0;
+			if( !( exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled ) )
+				std::printf( "exported=%d unnamed=%d previewed=%d dropped=%d newer=%d broken=%d keep_none=%d kept=%d cancelled=%d note=%s\n", exported, unnamed, previewed, dropped, newer,
+				             broken, keep_none, kept, cancelled, panel.note( ) );
+			g_clipboard.clear( );
+
+			return exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled;
+		}
+
 		constexpr test_t tests[]{
 		    { "jump_tracker", test_jump_tracker },
 		    { "movement_format", test_movement_format },
@@ -2473,6 +2720,11 @@ namespace p2sr::tests {
 		    { "editor_frames", test_editor_frames },
 		    { "editor_on_screen", test_editor_on_screen },
 		    { "editor_drag_direct", test_editor_drag_direct },
+		    { "share_code", test_share_code },
+		    { "share_files", test_share_files },
+		    { "hud_share_round_trip", test_hud_share_round_trip },
+		    { "hud_share_refused", test_hud_share_refused },
+		    { "editor_share", test_editor_share },
 		};
 	}
 

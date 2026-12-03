@@ -1,6 +1,7 @@
 #include "sample_triggers.h"
 
 #include "files.h"
+#include "share/share_code.h"
 #include "text.h"
 #include "triggers/triggers.h"
 #include "ui_backend.h"
@@ -95,7 +96,7 @@ namespace p2sr::sandbox {
 		page.m_state     = &m_state;
 		if( !m_page.install( page ) )
 			return false;
-		if( screen != "editor" )
+		if( screen == "page" || screen.empty( ) )
 			return m_page.open( );
 
 		// the editor: practice mode, the chamber loaded, the overlay drawn
@@ -137,6 +138,19 @@ namespace p2sr::sandbox {
 		m_events.dispatch( entity_input_event_t{ "@exit_door", "prop_testchamber_door", "Open", "", 702 } );
 		m_events.dispatch( entity_input_event_t{ "exit_relay", "logic_relay", "Trigger", "0.5", 705 } );
 		m_tools.drop_zone( );
+
+		// share or import (#616): the Share panel exporting, or previewing
+		// someone's set for this map with a third zone.
+		share::SharePanel& panel = m_tools.share_panel( );
+		if( screen == "share" )
+			panel.open( share::panel_mode_t::exporting );
+		else if( screen == "import" ) {
+			triggers::trigger_set_t theirs = m_tools.editor( ).set( );
+			theirs.m_name                  = "Intro 3, fast route";
+			theirs.m_rules.push_back( zone_rule( "Upper ledge", triggers::rule_kind_t::zone, { { 640.0f, 160.0f, 96.0f }, { 96.0f, 96.0f, 120.0f }, 0.0f } ) );
+			panel.open( share::panel_mode_t::importing );
+			panel.load( share::encode( share::kind_t::trigger_set, triggers::format_version, triggers::write_set( theirs ) ) );
+		}
 
 		return true;
 	}

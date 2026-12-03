@@ -1,0 +1,104 @@
+/* The Share panel (share_panel.rml, #616): a floating panel over the HUD
+   layout editor and the trigger editor, like the HUD editor's options and
+   picker. It only places the theme's components. */
+
+/* the track spans the editor and lets the clicks through around the panel. */
+.share-track {
+	position: absolute;
+	z-index: 2;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.share-panel {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 10dp;
+	width: 400dp;
+	padding: 16dp;
+	box-sizing: border-box;
+	border-radius: 12dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #0E0F11F2;
+}
+
+.share-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 4dp;
+}
+
+.share-title {
+	font-size: 15dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.share-side {
+	display: flex;
+	flex-direction: column;
+	gap: 10dp;
+}
+
+.share-actions,
+.share-foot {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+}
+
+.share-foot {
+	justify-content: flex-end;
+	margin-top: 4dp;
+}
+
+.share-files {
+	display: flex;
+	flex-direction: column;
+}
+
+.share-file {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 32dp;
+	padding: 0dp 10dp;
+	border-radius: 8dp;
+	font-size: 13dp;
+	color: #C9CDD3;
+	white-space: nowrap;
+	overflow: hidden;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.share-file:hover {
+	background-color: #FFFFFF0A;
+}
+
+.share-preview {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	padding-top: 10dp;
+	border-top: 1dp #FFFFFF0F;
+}
+
+.share-note {
+	transition: opacity color 0.12s quadratic-out;
+	color: #B4B9C1;
+}
+
+.share-note.failed {
+	color: #FF9A4D;
+}

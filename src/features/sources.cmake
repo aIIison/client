@@ -23,12 +23,15 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_picker.cpp
   src/features/hud/hud_performance.cpp
   src/features/hud/hud_readouts.cpp
+  src/features/hud/hud_share.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp
   src/features/restart/restart.cpp
   src/features/practice/practice.cpp
   src/features/practice/practice_logic.cpp
+  src/features/share/share_code.cpp
+  src/features/share/share_panel.cpp
   src/features/settings/about_page.cpp
   src/features/settings/feature_settings.cpp
   src/features/settings/menu_sounds.cpp

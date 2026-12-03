@@ -112,6 +112,14 @@ settings, `game_options/old_keys.h`).
   editing; *Stop editing* drops unsaved changes. A restart keeps the edit; loading another map
   ends it.
 
+**Share** (#616) exports the edited set as a share code or a file and imports one for the
+loaded map. A code is `p2sr.triggers.<version>.<data>.<check>`: the set in this format, in
+URL-safe base64, and its CRC-32, so a code cut short is refused rather than read in part; a file
+in `<user data>/shared/` holds the same code. The importer previews the set in the editor,
+refuses a set that isn't for the loaded map, a broken one or a newer one (by the code's version
+or the set's), and saves it like **Save and test**, so it is the player's own file afterwards.
+`features/share/` holds the code and the panel, which the HUD layout editor shares.
+
 For development and test scripts, `p2sr_trigger edit|zone [name]|inputs|pick <n>|rename
 <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the
 selected rule; players use the keys and the panel.

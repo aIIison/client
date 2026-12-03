@@ -1,0 +1,66 @@
+<!--
+	Template for the Share panel (p2sr-share-panel, #616): export the HUD
+	layout or trigger set an editor shows as a code or a file, or import one.
+	Inject it with an inline template element whose src is p2sr-share-panel
+	inside an element of the share-track class, which places it over the
+	editor; the HUD layout editor and the trigger editor do. The document
+	links this file as a template and share_panel.rcss as a style sheet, and
+	binds a share::SharePanel (features/share/share_panel.h) into its model.
+	share_mode is the side shown: 0 none, 1 export, 2 import. Every button
+	is share('verb'); the name field is share_rename, a listed file
+	share_file. share_ready means an import is previewed in the editor and
+	Import keeps it. Keep markup out of this comment: RmlUi finds the
+	template's head and body by searching for their tags.
+-->
+<template name="p2sr-share-panel">
+<head>
+</head>
+<body>
+	<div class="share-panel reveal" data-class-hidden="share_mode == 0">
+		<div class="share-head">
+			<span class="share-title">Share</span>
+			<div class="segmented">
+				<div class="segment" data-class-selected="share_mode == 1" data-event-click="share('export')">Export</div>
+				<div class="segment" data-class-selected="share_mode == 2" data-event-click="share('import')">Import</div>
+			</div>
+		</div>
+
+		<div class="share-side swap" data-class-hidden="share_mode != 1">
+			<span class="eyebrow">Name</span>
+			<input type="text" class="text-field" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
+			<span class="caption text-4">Copy the code to paste it in a chat, or save it as a file to send.</span>
+			<div class="share-actions">
+				<div class="button small primary" data-event-click="share('copy')">Copy code</div>
+				<div class="button small" data-event-click="share('save')">Save as file</div>
+				<div class="button small" data-event-click="share('folder')">Show folder</div>
+			</div>
+		</div>
+
+		<div class="share-side swap" data-class-hidden="share_mode != 2">
+			<div class="share-actions">
+				<div class="button small" data-event-click="share('paste')">Paste code</div>
+				<div class="button small" data-event-click="share('folder')">Show folder</div>
+			</div>
+			<span class="eyebrow">Shared files</span>
+			<div class="share-files">
+				<div data-for="file : share_files">
+					<div class="share-file" data-event-click="share_file(file.index)"><span>{{ file.name }}</span></div>
+				</div>
+				<div class="empty-state swap" data-class-hidden="share_files.size != 0">No shared files yet. Files you save, or put in the shared folder, show here.</div>
+			</div>
+			<div class="share-preview swap" data-class-hidden="!share_ready">
+				<span class="eyebrow">Preview</span>
+				<span class="caption text-3">{{ share_summary }}</span>
+				<span class="eyebrow">Name</span>
+				<input type="text" class="text-field" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
+			</div>
+		</div>
+
+		<span class="share-note caption swap" data-class-hidden="share_note == ''" data-class-failed="share_failed">{{ share_note }}</span>
+		<div class="share-foot">
+			<div class="button small" data-event-click="share('close')">Close</div>
+			<div class="button small primary swap" data-class-hidden="share_mode != 2" data-class-disabled="!share_ready" data-event-click="share('keep')">Import</div>
+		</div>
+	</div>
+</body>
+</template>

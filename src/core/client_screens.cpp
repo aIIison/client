@@ -46,7 +46,7 @@ namespace p2sr {
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
-			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 

@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "map_triggers.h"
+#include "share/share_panel.h"
 #include "trigger_editor.h"
 #include "ui.h"
 #include "world_draw.h"
@@ -26,7 +27,12 @@
 //   reordered and set to start, split or stop. Saving writes
 //   <user data>/triggers/user/<map>.triggers.json and has the matcher read
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
-//   from the console.
+//   from the console. Share (#616, share/share_panel.h) exports the edited
+//   set as a code or a file under a name, and imports one for the loaded
+//   map: its zones show in the world at once, and Import saves it as the
+//   player's own set, like Save and test. Importing is part of the editor,
+//   so it is practice only like making a set by hand, and a set imported
+//   is the player's own file afterwards, matched like any other.
 // - the view (row trigger_view): the loaded map's zones and their names
 //   drawn in the world from the map's load, hit or not, and the map's own
 //   triggers its entity rules are tied to (map_triggers.h), read from the
@@ -139,6 +145,11 @@ namespace p2sr::triggers {
 		// stops editing; unsaved changes are dropped.
 		void stop( );
 
+		// the Share panel, on the editor panel.
+		share::SharePanel& share_panel( ) noexcept {
+			return m_share;
+		}
+
 		// the loaded map's set changed on disk (the Triggers page reverted
 		// it): the view reads it again.
 		void refresh_view( );
@@ -205,6 +216,13 @@ namespace p2sr::triggers {
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_entity_input( void* context, const entity_input_event_t& event );
 
+		// the Share panel's actions (share::panel_actions_t).
+		static void share_name( void* context, std::string& name );
+		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_keep( void* context, const std::string& name, std::string& error );
+		static void share_drop( void* context );
+
 		// trigger_tools.cpp
 		bool begin( );
 		bool allowed( );
@@ -231,6 +249,11 @@ namespace p2sr::triggers {
 		bool          m_view_loaded{ };
 		bool          m_drawn{ };  // our shapes are in the overlay
 		handle_t      m_drag{ handle_t::count };
+
+		// the Share panel, and the set edited before an import's preview.
+		share::SharePanel m_share;
+		trigger_set_t     m_before;
+		bool              m_before_dirty{ };
 
 		// the map's own triggers: the server's entities, read once the level
 		// starts while the view or the editor is on, and what is drawn of them.

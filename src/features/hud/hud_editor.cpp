@@ -1,6 +1,7 @@
 #include "hud_editor.h"
 
 #include "display_format.h"
+#include "hud_share.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -39,6 +40,12 @@ namespace p2sr::hud {
 				size.tween( measured, now );
 			else
 				size.m_to = measured;
+		}
+
+		// a text setting's value; empty for none.
+		std::string name_text( const Config* config, setting_id_t setting ) {
+			const char* text = config && setting != invalid_setting ? config->text( setting ) : nullptr;
+			return text ? text : "";
 		}
 
 		// a modifier flag from the event's arguments ("1" or "0").
@@ -224,6 +231,21 @@ namespace p2sr::hud {
 			static_cast< HudEditor* >( context )->cancel( );
 		} );
 
+		share::SharePanel::sources_t share_sources{ &ui, m_model, share::kind_t::hud_layout, share_version, sources.m_user_data, nullptr, nullptr, nullptr, { share_name, share_export, share_preview, share_keep, share_drop, share_opening, this } };
+		bound = bound && m_share.bind( share_sources );
+
+		// each layout's name, hidden from Settings like the layouts' places.
+		for( std::size_t index = 0; sources.m_config && index < layout_count; ++index ) {
+			const auto        layout = static_cast< layout_id_t >( index );
+			const std::string name   = std::string{ "hud_name." } + layout_name( layout );
+			m_name_settings[ index ] = sources.m_config->find( name.c_str( ) );
+			if( m_name_settings[ index ] == invalid_setting ) {
+				const std::string label  = std::string{ "Layout name (" } + layout_label( layout ) + ")";
+				m_name_settings[ index ] = sources.m_config->add( { keep_text( name ), "client", "HUD", keep_text( label ), "The name this HUD layout is shared under. Set in the HUD layout editor.",
+				                                                    setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			}
+		}
+
 		bound       = bound && ui.add_screen( screen_id, document );
 		m_installed = bound;
 
@@ -235,6 +257,9 @@ namespace p2sr::hud {
 		m_closed = nullptr;
 		if( m_open )
 			close( false );
+		m_share.unbind( );
+		for( setting_id_t& setting : m_name_settings )
+			setting = invalid_setting;
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
 		m_model     = invalid_model;
@@ -262,6 +287,8 @@ namespace p2sr::hud {
 			}
 			m_saved.push_back( saved );
 		}
+		for( std::size_t layout = 0; layout < layout_count; ++layout )
+			m_saved_names[ layout ] = name_text( m_sources.m_config, m_name_settings[ layout ] );
 
 		m_closed         = closed;
 		m_closed_context = context;
@@ -300,6 +327,8 @@ namespace p2sr::hud {
 		if( !m_open )
 			return;
 
+		// an import not kept isn't saved.
+		m_share.close( );
 		if( m_sources.m_config )
 			m_sources.m_config->save( );
 		close( true );
@@ -309,6 +338,11 @@ namespace p2sr::hud {
 		if( !m_open )
 			return;
 
+		m_share.close( );
+		for( std::size_t layout = 0; m_sources.m_config && layout < layout_count; ++layout ) {
+			if( m_name_settings[ layout ] != invalid_setting )
+				m_sources.m_config->set_text( m_name_settings[ layout ], m_saved_names[ layout ].c_str( ) );
+		}
 		// by id: a mod may have come or gone since.
 		HudRegistry& elements = registry( );
 		for( const saved_t& saved : m_saved ) {
@@ -554,6 +588,7 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging )
 			return;
 
+		m_share.close( );
 		list_elements( );
 		m_picker.set_query( "" );
 		m_picker_open = true;
@@ -700,6 +735,10 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::press( float x, float y ) {
+		// the Share panel is over the stage: the layout holds still under it.
+		if( m_share.showing( ) )
+			return;
+
 		std::array< box_t, max_items > boxes{ };
 		for( std::size_t at = 0; at < m_item_count; ++at )
 			boxes[ at ] = item_box( at );
@@ -798,6 +837,9 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::key( std::int32_t key, bool shift ) {
+		// the Share panel's name field takes the keys; Escape closes it.
+		if( m_share.key( key ) )
+			return;
 		// the picker's search takes the keys; Escape closes it.
 		if( m_picker_open ) {
 			if( key == ui_key::escape )
@@ -864,6 +906,7 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging || static_cast< std::size_t >( layout ) >= layout_count )
 			return;
 
+		m_share.close( );
 		m_layout = static_cast< std::int32_t >( layout );
 		registry( ).select( layout, m_sources.m_hud->clock( ), true );
 		// the practice layout lists the practice-only elements too.
@@ -889,14 +932,102 @@ namespace p2sr::hud {
 
 	void HudEditor::reset_all( ) {
 		m_dragging = false;
-		for( std::size_t index = 0; index < registry( ).count( ); ++index ) {
+		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			registry( ).reset( index );
+		show_all( );
+	}
+
+	void HudEditor::show_all( ) {
+		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			show_element( index );
-		}
 		sync_picker( );
 		refresh( );
 		describe( );
 		publish( );
+	}
+
+	std::string HudEditor::layout_name_text( layout_id_t layout ) const {
+		const auto        index = static_cast< std::size_t >( layout );
+		const std::string name  = index < layout_count ? name_text( m_sources.m_config, m_name_settings[ index ] ) : std::string{ };
+		if( !name.empty( ) || index >= layout_count )
+			return name;
+
+		return std::string{ layout_label( layout ) } + " layout";
+	}
+
+	// ---- the Share panel ----------------------------------------------------------
+
+	void HudEditor::share_name( void* context, std::string& name ) {
+		const auto* editor = static_cast< const HudEditor* >( context );
+		name               = editor->layout_name_text( editor->layout( ) );
+	}
+
+	bool HudEditor::share_export( void* context, const std::string& name, std::string& payload, std::string& ) {
+		const auto* editor = static_cast< const HudEditor* >( context );
+		payload            = write_shared( share_layout( editor->registry( ), editor->layout( ), name ) );
+		return true;
+	}
+
+	bool HudEditor::share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error ) {
+		auto*           editor = static_cast< HudEditor* >( context );
+		shared_layout_t shared;
+		if( !read_shared( payload, shared, error ) ) {
+			error = "This HUD layout can't be read: " + error + ".";
+			return false;
+		}
+
+		// what Cancel in the panel puts back.
+		HudRegistry&      elements = editor->registry( );
+		const layout_id_t layout   = editor->layout( );
+		editor->m_before.clear( );
+		for( std::size_t index = 0; index < elements.count( ); ++index )
+			editor->m_before.push_back( { elements.placement( index, layout ), elements.values( index, layout ) } );
+
+		const shared_import_t result = import_layout( elements, layout, shared );
+		editor->show_all( );
+
+		name = shared.m_name.empty( ) ? editor->layout_name_text( layout ) : shared.m_name;
+		char shown[ 24 ];
+		display::format_count( result.m_shown, result.m_placed, shown, sizeof( shown ) );
+		summary = std::string{ shown } + " of its elements show in the " + layout_label( layout ) + " layout.";
+		if( result.m_unknown > 0 )
+			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) + " from mods you don't have are left out.";
+		if( result.m_held > 0 )
+			summary += " Practice-only elements stay hidden outside the Practice layout.";
+
+		return true;
+	}
+
+	bool HudEditor::share_keep( void* context, const std::string& name, std::string& error ) {
+		auto*              editor  = static_cast< HudEditor* >( context );
+		const auto         index   = static_cast< std::size_t >( editor->layout( ) );
+		Config*            config  = editor->m_sources.m_config;
+		const setting_id_t setting = index < layout_count ? editor->m_name_settings[ index ] : invalid_setting;
+		if( config && setting != invalid_setting && !config->set_text( setting, name.c_str( ) ) ) {
+			error = "The name couldn't be kept.";
+			return false;
+		}
+
+		// Done saves it, Cancel puts back the layout from when the editor opened.
+		editor->m_before.clear( );
+		return true;
+	}
+
+	void HudEditor::share_opening( void* context ) {
+		static_cast< HudEditor* >( context )->close_picker( );
+	}
+
+	void HudEditor::share_drop( void* context ) {
+		auto*             editor   = static_cast< HudEditor* >( context );
+		HudRegistry&      elements = editor->registry( );
+		const layout_id_t layout   = editor->layout( );
+		for( std::size_t index = 0; index < editor->m_before.size( ) && index < elements.count( ); ++index ) {
+			elements.set_placement( index, layout, editor->m_before[ index ].m_place );
+			elements.set_values( index, layout, editor->m_before[ index ].m_values );
+		}
+		editor->m_before.clear( );
+		if( editor->m_open )
+			editor->show_all( );
 	}
 
 	void HudEditor::on_frame( void* context, const frame_event_t& ) {
