@@ -31,7 +31,8 @@ Like in LiveSplit, the splits also show:
   lights up for a moment. Golds are saved only from runs that count (see
   [What counts as a legal run](legal-runs.md)).
 - **Sum of best**: your best segments added up, with this run's golds in it. It shows a dash until
-  every split has a best segment.
+  every split of the route has a best segment. The route is your PB's splits, or the chamber's
+  split triggers while you have no PB.
 
 Each of the three has its own switch in the HUD editor ([The HUD](hud.md)).
 

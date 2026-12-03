@@ -232,7 +232,8 @@ namespace p2sr::tests {
 			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
 				return false;
 
-			// no history: nothing to save, the run's segments are the sum of best.
+			// no history: nothing to save, and no sum of best until the run
+			// finishes (#647), whose segments are it.
 			const char* dash = "\xE2\x80\x94";
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
@@ -240,7 +241,7 @@ namespace p2sr::tests {
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
 			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.save_text( ), dash ) == 0 &&
-			                   std::strcmp( element.sum_of_best_text( ), "1.66" ) == 0 && element.gold( ) && element.flash( );
+			                   std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) && element.flash( );
 
 			// the highlight goes after gold_flash_seconds of frames.
 			for( std::int32_t tick = 1001; tick < 1100; ++tick )

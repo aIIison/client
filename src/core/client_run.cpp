@@ -37,6 +37,7 @@ namespace p2sr {
 		// its splits or path arrive (#356).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config         = &m_config;
+		timer_sources.m_triggers       = &m_triggers;
 		timer_sources.m_board_run      = member_callback< &Client::m_boards, &boards::Boards::board_run >;
 		timer_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
 		// an attempt counts only while run mode's badge is legal (#326);
