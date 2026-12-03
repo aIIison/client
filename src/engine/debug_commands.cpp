@@ -279,6 +279,13 @@ namespace p2sr {
 		console_print( "[p2sr] coop end node model %d entity %d skin %d\n", bridge->end_node_model( ), bridge->m_end_node ? bridge->m_end_node_index : -1,
 		               bridge->m_end_node && fields.m_skin > 0 ? static_cast< int >( Address{ bridge->m_end_node }.at< std::uint8_t >( fields.m_skin ) ) : -1 );
 		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", bridge->m_scoreboard_portals, bridge->m_scoreboard_centiseconds );
+
+		// the connection the HUD shows (#612), and both channels it may come
+		// from: the client's own and the server's to client 2.
+		const coop_connection_t connection = bridge->coop_connection( );
+		console_print( "[p2sr] coop connection %s ping %.1f ms loss %.1f%% choke %.1f%%; client channel %s, server channel to client 2 %s\n", coop_link_name( connection.m_link ),
+		               static_cast< double >( connection.m_latency ) * 1000.0, static_cast< double >( connection.m_loss ) * 100.0, static_cast< double >( connection.m_choke ) * 100.0,
+		               bridge->m_engine_client->GetNetChannelInfo( ) ? "yes" : "no", bridge->m_engine_server && bridge->m_engine_server->GetPlayerNetInfo( 2 ) ? "yes" : "no" );
 	}
 
 }

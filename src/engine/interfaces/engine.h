@@ -8,6 +8,36 @@ namespace p2sr::sdk {
 	// full game state and runs.
 	inline constexpr int signon_state_full{ 6 };
 
+	// INetChannelInfo: what a net channel measures of its connection
+	// (docs/re/coop.md, "Connection quality", #612). the engine hands it
+	// out, never through CreateInterface. no destructor in the interface, so
+	// the slots are the same with GCC. a flow is the public SDK's
+	// FLOW_OUTGOING (0) or FLOW_INCOMING (1); every average is the engine's
+	// own, over its last packets.
+	class INetChannelInfo final : public Interface {
+	public:
+		static constexpr int         flow_outgoing{ 0 };
+		static constexpr int         flow_incoming{ 1 };
+		static constexpr std::size_t get_avg_latency_slot{ 10 };
+		static constexpr std::size_t get_avg_loss_slot{ 11 };
+		static constexpr std::size_t get_avg_choke_slot{ 12 };
+
+		// seconds from a packet going out to its answer: net_graph's ping.
+		float GetAvgLatency( int flow ) {
+			return call_virtual< float, int >( this, get_avg_latency_slot, flow );
+		}
+
+		// the share of packets lost, 0 to 1.
+		float GetAvgLoss( int flow ) {
+			return call_virtual< float, int >( this, get_avg_loss_slot, flow );
+		}
+
+		// the share of packets the sender held back (choked), 0 to 1.
+		float GetAvgChoke( int flow ) {
+			return call_virtual< float, int >( this, get_avg_choke_slot, flow );
+		}
+	};
+
 	// VEngineClient015: screen size, client count, key bindings, level and
 	// demo state, and console commands. Portal 2 has one slot more than the Alien Swarm SDK
 	// between IsDrawingLoadingImage and GetLevelName, and one fewer again
@@ -27,6 +57,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t is_connected_slot{ 26 };
 		static constexpr std::size_t is_drawing_loading_image_slot{ 27 };
 		static constexpr std::size_t get_level_name_short_slot{ 53 };
+		static constexpr std::size_t get_net_channel_info_slot{ 74 };
 		static constexpr std::size_t is_playing_demo_slot{ 78 };
 		static constexpr std::size_t is_recording_demo_slot{ 79 };
 		static constexpr std::size_t get_demo_playback_tick_slot{ 82 };
@@ -79,6 +110,12 @@ namespace p2sr::sdk {
 		// the map's file name without "maps/" and ".bsp"; empty when not connected.
 		const char* GetLevelNameShort( ) {
 			return call_virtual< const char* >( this, get_level_name_short_slot );
+		}
+
+		// the channel to the server; null while not connected. a host's own
+		// is the loopback (docs/re/coop.md, "Connection quality").
+		INetChannelInfo* GetNetChannelInfo( ) {
+			return call_virtual< INetChannelInfo* >( this, get_net_channel_info_slot );
 		}
 
 		bool IsPlayingDemo( ) {
@@ -171,15 +208,22 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineServer022: the server side of the engine. the two calls the
-	// coop channel needs (docs/re/coop.md, "The detection channel"); no
-	// destructor in the interface, so the slots are the same on both
-	// compilers.
+	// VEngineServer022: the server side of the engine. the calls the coop
+	// channel needs (docs/re/coop.md, "The detection channel") and the
+	// guest's connection (#612); no destructor in the interface, so the
+	// slots are the same on both compilers.
 	class IVEngineServer final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineServer022" };
+		static constexpr std::size_t get_player_net_info_slot{ 21 };
 		static constexpr std::size_t client_command_slot{ 39 };
 		static constexpr std::size_t get_client_convar_value_slot{ 55 };
+
+		// the server's channel to a client, by client index (1-based, the
+		// player's entity index); null for one that isn't connected.
+		INetChannelInfo* GetPlayerNetInfo( int client ) {
+			return call_virtual< INetChannelInfo*, int >( this, get_player_net_info_slot, client );
+		}
 
 		// a client's userinfo setting as its last NET_SetConVar gave it, by
 		// client index (1-based, the player's entity index); "" when unset.

@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
+#include "hud_connection.h"
 #include "hud_layout.h"
 #include "hud_movement.h"
 #include "hud_options.h"
@@ -25,10 +26,10 @@
 // visibility, position and options (#500) live in the config, one layout
 // per mode picked automatically (#336), and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips, the
-// position, angles and velocity readouts, the performance overlay and the
-// practice layout's jump stats and strafe sync) fed
-// from the game state, the frame times, the timer and the session's
-// attempt stats.
+// position, angles and velocity readouts, the performance overlay, the
+// practice layout's jump stats and strafe sync, and the coop connection) fed
+// from the game state, the frame times, the timer, the session's attempt
+// stats and the engine's net channel.
 // Everything on the game thread; the frame path allocates nothing and
 // pushes only values that changed.
 namespace p2sr::coop {
@@ -306,6 +307,9 @@ namespace p2sr::hud {
 	};
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept;
 
+	// the connection to the coop partner (EngineBridge::coop_connection, #612).
+	using connection_fn_t = coop_connection_t ( * )( void* context );
+
 	struct hud_sources_t {
 		Ui*                           m_ui;
 		Config*                       m_config;    // may be null
@@ -317,6 +321,9 @@ namespace p2sr::hud {
 		// the loaded map's split triggers, listed from the map's load; null or
 		// without a set, the splits panel lists the comparison's splits and this attempt's.
 		const triggers::Matcher* m_triggers;
+		// may be null: the coop connection element stays hidden.
+		connection_fn_t m_connection;
+		void*           m_connection_context;
 	};
 
 	class Hud {
@@ -465,9 +472,13 @@ namespace p2sr::hud {
 		const option_values_t* view( const char* id ) const noexcept;
 
 		// the client's elements, in the order they are added: the readouts
-		// (position, angles, velocity), the performance overlay, then the
-		// practice-only movement stats (jump stats, strafe sync), last.
-		static constexpr std::size_t element_count{ 11 };
+		// (position, angles, velocity), the performance overlay, the
+		// practice-only movement stats (jump stats, strafe sync), then the
+		// coop connection, last.
+		static constexpr std::size_t element_count{ 12 };
+
+		// the coop connection element's id: held hidden outside coop.
+		static constexpr const char* connection_id{ "coop_connection" };
 		static constexpr std::size_t readout_count{ 3 };
 
 		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
@@ -493,6 +504,11 @@ namespace p2sr::hud {
 		// the strafe sync element's percentage as shown.
 		const char* sync_text( ) const noexcept {
 			return m_movement.m_sync.m_text;
+		}
+
+		// the coop connection element as shown (#612).
+		const connection_view_t& connection( ) const noexcept {
+			return m_connection.view( );
 		}
 
 	private:
@@ -527,6 +543,10 @@ namespace p2sr::hud {
 		// force all of them; with sample, a sample jump where none was made
 		// (the editor's preview).
 		void push_movement( bool force, bool sample );
+
+		// the coop connection: held hidden outside coop (one compare a frame
+		// there), read every connection_sample_seconds while it shows.
+		void update_connection( const game_state_t& state );
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
@@ -648,6 +668,16 @@ namespace p2sr::hud {
 		std::size_t     m_jump_index{ static_cast< std::size_t >( -1 ) };
 		std::size_t     m_sync_index{ static_cast< std::size_t >( -1 ) };
 		bool            m_movement_live{ };
+
+		// the coop connection as shown (one row of the "connection" list),
+		// its element's index in the registry, whether the registry holds it
+		// hidden (outside coop), and whether it read the last frame (else the
+		// next starts afresh).
+		ConnectionMonitor m_connection;
+		std::size_t       m_connection_rows{ 1 };
+		std::size_t       m_connection_index{ static_cast< std::size_t >( -1 ) };
+		bool              m_connection_held{ };
+		bool              m_connection_live{ };
 
 		// status
 		char m_status[ 32 ]{ "Run" };

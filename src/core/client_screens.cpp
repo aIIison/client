@@ -30,6 +30,9 @@ namespace p2sr {
 			sources.m_attempts = &client.m_attempts;
 			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
 			sources.m_triggers = &client.m_triggers;
+			// the coop connection element reads the engine's net channel (#612).
+			sources.m_connection         = member_callback< &Client::m_engine, &EngineBridge::coop_connection >;
+			sources.m_connection_context = &client;
 			return client.m_hud.install( sources );
 		} );
 

@@ -562,6 +562,10 @@ namespace p2sr::tests {
 			std::uint32_t  m_closed{ };
 			bool           m_saved{ };
 
+			// the coop connection the engine would read, and how often it was read.
+			coop_connection_t m_connection{ };
+			std::uint32_t     m_connection_reads{ };
+
 			~editor_rig_t( ) {
 				m_editor.remove( );
 				m_hud.remove( );
@@ -569,9 +573,15 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				hud::hud_sources_t sources{ };
-				sources.m_ui     = &m_ui;
-				sources.m_config = &m_config;
-				sources.m_events = &m_events;
+				sources.m_ui         = &m_ui;
+				sources.m_config     = &m_config;
+				sources.m_events     = &m_events;
+				sources.m_connection = []( void* context ) {
+					auto* rig = static_cast< editor_rig_t* >( context );
+					++rig->m_connection_reads;
+					return rig->m_connection;
+				};
+				sources.m_connection_context = this;
 				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
 					return false;
 
@@ -2429,6 +2439,116 @@ namespace p2sr::tests {
 			return refused && listed && fresh && stats && quiet && run;
 		}
 
+		// ---- coop connection (#612) ------------------------------------------------------
+
+		// a connection reads calm with its numbers rounded, warns at a limit
+		// and keeps warning for its hold, and shows what stands in for a
+		// channel without one; the same numbers again change nothing.
+		bool test_connection_monitor( ) {
+			using hud::ConnectionMonitor;
+			constexpr coop_link_t         online = coop_link_t::online;
+			const char*                   dash   = "\xE2\x80\x94";
+			ConnectionMonitor             monitor;
+			const hud::connection_view_t& view = monitor.view( );
+			const auto                    is   = []( const char* text, const char* expected ) {
+                return std::strcmp( text, expected ) == 0;
+			};
+
+			const bool good = monitor.show( { online, 0.0424f, 0.004f, 0.0f }, 0.0, true ) && is( view.m_status, "Good" ) && !view.m_warning && is( view.m_ping.m_text, "42" ) &&
+			                  is( view.m_loss.m_text, "0" ) && is( view.m_choke.m_text, "0" );
+			const bool same = !monitor.show( { online, 0.0421f, 0.0f, 0.0f }, 0.5, false ) && !monitor.due( 0.9 ) && monitor.due( 1.0 );
+
+			// past the ping's limit, then fine again: warning for the hold, then calm.
+			const bool lagging = monitor.show( { online, 0.16f, 0.0f, 0.0f }, 1.0, false ) && is( view.m_status, "Lagging" ) && view.m_warning && view.m_ping_high &&
+			                     is( view.m_ping.m_text, "160" );
+			const bool held = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 2.0, false ) && is( view.m_status, "Lagging" ) && view.m_warning && !view.m_ping_high;
+			const bool calm = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 4.0, false ) && is( view.m_status, "Good" ) && !view.m_warning;
+
+			// loss and choke at their limits, and just under them.
+			const bool limits = monitor.show( { online, 0.04f, 0.02f, 0.1f }, 5.0, false ) && view.m_loss_high && view.m_choke_high && is( view.m_loss.m_text, "2" ) &&
+			                    is( view.m_choke.m_text, "10" ) && view.m_warning;
+			const bool under = monitor.show( { online, 0.04f, 0.014f, 0.094f }, 9.0, false ) && !view.m_loss_high && !view.m_choke_high && !view.m_warning &&
+			                   is( view.m_loss.m_text, "1" ) && is( view.m_choke.m_text, "9" );
+
+			// no channel to the partner: em dashes, and what stands in for one.
+			const bool waiting = monitor.show( { coop_link_t::waiting, 0.0f, 0.0f, 0.0f }, 10.0, false ) && is( view.m_status, "No partner" ) && is( view.m_ping.m_text, dash ) &&
+			                     is( view.m_loss.m_text, dash ) && !view.m_warning;
+			const bool local = monitor.show( { coop_link_t::local, 0.0f, 0.0f, 0.0f }, 11.0, false ) && is( view.m_status, "Split screen" ) && is( view.m_choke.m_text, dash );
+
+			const hud::connection_reading_t reading = hud::read_connection( { online, 0.1496f, 0.026f, 0.104f } );
+			const bool                      rounded = reading.m_ping == 150 && reading.m_loss == 3 && reading.m_choke == 10;
+
+			if( !( good && same && lagging && held && calm && limits && under && waiting && local && rounded ) )
+				std::printf( "good=%d same=%d lagging=%d held=%d calm=%d limits=%d under=%d waiting=%d local=%d rounded=%d (%s %s %s %s)\n", good, same, lagging, held, calm, limits, under,
+				             waiting, local, rounded, view.m_status, view.m_ping.m_text, view.m_loss.m_text, view.m_choke.m_text );
+			return good && same && lagging && held && calm && limits && under && waiting && local && rounded;
+		}
+
+		// the element costs nothing in single player: the channel is never
+		// read and nothing is pushed. in coop it reads at once and then every
+		// half second, warns when the ping climbs, and stops reading when the
+		// game leaves coop or the player hides it; the editor's preview shows
+		// a sample.
+		bool test_connection_element( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::Hud&         hud      = rig.m_hud;
+			hud::HudRegistry& registry = hud.registry( );
+			const std::size_t index    = rig.find( hud::Hud::connection_id );
+			const auto        frames   = [ & ]( int count ) {
+                for( int frame = 0; frame < count; ++frame )
+                    rig.frame( );
+			};
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
+			rig.m_state.m_challenge_mode = false;
+			rig.settle( );
+
+			// single player: never read, nothing pushed.
+			std::uint64_t pushes = hud.pushes( );
+			frames( 100 );
+			const bool single = index < registry.count( ) && registry.visible( index ) && rig.m_connection_reads == 0 && hud.pushes( ) == pushes;
+
+			// a coop host with its guest: read on the first frame, then every half second.
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_connection        = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			pushes                  = hud.pushes( );
+			rig.frame( );
+			const bool read = rig.m_connection_reads == 1 && hud.pushes( ) == pushes + 1 && std::strcmp( hud.connection( ).m_status, "Good" ) == 0 &&
+			                  std::strcmp( hud.connection( ).m_ping.m_text, "50" ) == 0;
+			frames( 25 );
+			const bool waits = rig.m_connection_reads == 1;
+			frames( 10 );
+			const bool again = rig.m_connection_reads == 2;
+
+			// the ping climbs: the next reading warns.
+			rig.m_connection.m_latency = 0.2f;
+			frames( 32 );
+			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning && hud.connection( ).m_ping_high && std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
+
+			// out of coop, or hidden by the player: not read any more.
+			rig.m_state.m_coop_role = coop_role_t::none;
+			frames( 100 );
+			const bool left         = rig.m_connection_reads == 3;
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			const bool hidden       = registry.set_visible( index, false );
+			frames( 100 );
+			const bool off = hidden && rig.m_connection_reads == 3;
+
+			// the editor's preview: a good sample where nothing is read.
+			rig.m_state.m_coop_role = coop_role_t::none;
+			rig.frame( );
+			const bool opened = rig.open( );
+			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Good" ) == 0 && std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0;
+			rig.m_editor.done( );
+
+			if( !( single && read && waits && again && warns && left && off && sample ) )
+				std::printf( "single=%d read=%d waits=%d again=%d warns=%d left=%d off=%d sample=%d (%u reads, %s)\n", single, read, waits, again, warns, left, off, sample,
+				             static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
+			return single && read && waits && again && warns && left && off && sample;
+		}
+
 		// ---- sharing (#616) ------------------------------------------------------------
 
 		// what the share tests put on the clipboard, in place of the player's.
@@ -2676,6 +2796,8 @@ namespace p2sr::tests {
 		    { "jump_tracker", test_jump_tracker },
 		    { "movement_format", test_movement_format },
 		    { "movement_practice_only", test_movement_practice_only },
+		    { "connection_monitor", test_connection_monitor },
+		    { "connection_element", test_connection_element },
 		    { "watched_demo", test_watched_demo },
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },

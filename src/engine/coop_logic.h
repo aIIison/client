@@ -2,6 +2,7 @@
 
 #include "game_state.h"
 #include "interfaces/client.h"
+#include "interfaces/engine.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +45,35 @@ namespace p2sr {
 	const char* coop_partner_name( coop_partner_t partner ) noexcept;
 	// "host", "guest" or "none".
 	const char* coop_role_name( coop_role_t role ) noexcept;
+
+	// the connection to the coop partner as the engine's own net channel
+	// measures it (#612, docs/re/coop.md "Connection quality"). reading it
+	// sends nothing.
+	enum class coop_link_t : std::uint8_t {
+		none,     // no coop
+		local,    // split screen: both players on this machine
+		waiting,  // coop, but no channel to the partner yet (a host before its guest connects)
+		online,   // the numbers are the channel's
+	};
+
+	// "none", "local", "waiting" or "online".
+	const char* coop_link_name( coop_link_t link ) noexcept;
+
+	struct coop_connection_t {
+		coop_link_t m_link;
+		float       m_latency;  // seconds, the channel's average round trip (net_graph's ping)
+		float       m_loss;     // the share of packets from the other side lost, 0 to 1
+		float       m_choke;    // the share of the server's updates it held back, 0 to 1
+	};
+
+	// the connection from the channel that holds it: a host's own to its
+	// guest on the server (VEngineServer GetPlayerNetInfo), a guest's or a
+	// split screen's own to the server (VEngineClient GetNetChannelInfo).
+	// the flows are those the game's own net_graph and scoreboard read: the
+	// ping on the way out, the loss on the way in, and the choke on the
+	// server's way out (the host's outgoing flow, the guest's incoming one).
+	// a number that isn't finite reads 0; the shares stay in 0 to 1.
+	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen, sdk::INetChannelInfo* channel ) noexcept;
 
 	// which teams touched the end flags, from the end node's skin: 3 none,
 	// 2 the second team only, 1 the first only, 0 both. false for any

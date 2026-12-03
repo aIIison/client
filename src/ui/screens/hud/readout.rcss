@@ -67,11 +67,36 @@
 	min-width: 0dp;
 }
 
-/* a speed gained in the air reads as ahead, one lost as behind. */
+/* a speed gained in the air reads as ahead, one lost as behind; so does a
+   coop connection's number past its limit (#612). */
 .readout-value.ahead {
 	color: #5B9DFF;
 }
 
 .readout-value.behind {
 	color: #FF9A4D;
+}
+
+/* the coop connection's status (#612): calm, a success dot and the text in
+   Text 3; warning, both in Behind. the change of colour fades. */
+.connection-state {
+	font-size: 13dp;
+	font-weight: 600;
+	color: #B4B9C1;
+	transition: color 0.12s quadratic-out;
+}
+
+.connection-state .dot {
+	margin-right: 8dp;
+	vertical-align: middle;
+	background-color: #7FD1B9;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.connection-state.warning {
+	color: #FF9A4D;
+}
+
+.connection-state.warning .dot {
+	background-color: #FF9A4D;
 }
