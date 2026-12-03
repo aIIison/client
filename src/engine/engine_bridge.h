@@ -141,6 +141,12 @@ namespace p2sr {
 			return m_interfaces.engine_sound( ) != nullptr;
 		}
 
+		// the menus' sounds play while the game is paused (#600); without
+		// it one asked for while paused plays when the game resumes.
+		bool ui_sound_plays_paused( ) const noexcept {
+			return m_find_sound != nullptr;
+		}
+
 		// lets go of the player's held key buttons (held_buttons.h; "-moveleft"
 		// with no key number, whichever keys hold it): after a demo stops, and when Solo Co-op's
 		// Switch robot key hands the controls over (#401). the number of
@@ -399,6 +405,7 @@ namespace p2sr {
 		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
 		using end_touch_fn_t             = void( P2SR_THISCALL* )( void* self, void* other );
 		using ui_game_data_fn_t          = void*(P2SR_CDECL*)( );
+		using find_sound_fn_t            = void*(P2SR_CDECL*)( const char* sample );
 		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
 		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
@@ -470,6 +477,7 @@ namespace p2sr {
 		void install_game_thread( );
 		void install_client( );
 		void install_demo_recorder( );
+		void install_ui_sound( );
 		void install_server( );
 		void remove_hooks( );
 		void update_availability( );
@@ -592,6 +600,7 @@ namespace p2sr {
 		con_var_t*               m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
+		find_sound_fn_t          m_find_sound{ };           // the engine's find-or-precache of a sound: its CSfxTable (#600)
 		ChallengeStart           m_challenge_start;         // a chamber that starts once the game is at its menu
 		con_var_t*               m_forward_speed{ };
 		con_var_t*               m_side_speed{ };

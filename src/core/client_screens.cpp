@@ -62,7 +62,10 @@ namespace p2sr {
 			    const bool played = client.m_engine.play_ui_sound( file, volume );
 			    // a game test reads the sounds from the console log.
 			    if( client.m_test_mode )
-				    console_print( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume, played ? "" : ", not played: no engine sound interface" );
+				    console_print( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
+				                   !played                                     ? ", not played: no engine sound interface"
+				                   : !client.m_engine.ui_sound_plays_paused( ) ? ", held while paused: no UI sound mark"
+				                                                               : "" );
 		    },
 		    this );
 	}

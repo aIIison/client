@@ -148,6 +148,11 @@ namespace p2sr::game {
 			signatures.audio_source_cache_unload_slot    = 17;
 			signatures.audio_source_delete_slot          = 0;
 			signatures.audio_source_cache_rebuild_slot   = 6;
+			// the menus' sounds while paused, docs/re/menu_sounds.md.
+			signatures.emit_ambient_sound           = "55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8";
+			signatures.xref_emit_ambient_sound_find = 0x38;
+			signatures.sfx_flags                    = 0xc;
+			signatures.sfx_ui_sound                 = 0x2;
 
 			// docs/re/world_overlay.md: the screen-space effects, then the
 			// DrawViewModels call at 31, then the post-processing.

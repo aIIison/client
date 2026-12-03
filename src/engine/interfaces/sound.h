@@ -21,6 +21,10 @@ namespace p2sr::sdk {
 		void EmitAmbientSound( const char* sample, float volume, int pitch = pitch_normal, int flags = 0, float sound_time = 0.0f ) {
 			call_virtual< void, const char*, float, int, int, float >( this, emit_ambient_sound_slot, sample, volume, pitch, flags, sound_time );
 		}
+
+		Address EmitAmbientSoundAddress( ) const noexcept {
+			return method( emit_ambient_sound_slot );
+		}
 	};
 
 }
