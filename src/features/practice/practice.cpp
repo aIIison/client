@@ -458,6 +458,10 @@ namespace p2sr::practice {
 	void Practice::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
 		if( event.m_mode != run_mode_t::run ) {
+			// practice mode has cheats on from the start, not only once a
+			// tool is used; the value from before is put back on run mode.
+			if( event.m_mode == run_mode_t::practice )
+				practice.cheats_on( nullptr, nullptr );
 			practice.refresh_zones( practice.m_sources.m_state->m_map );
 			return;
 		}

@@ -1,7 +1,8 @@
 # Practice mode
 
-Practice mode turns on the tools that help you learn a chamber and that a run may not use. Nothing
-you do in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
+Practice mode turns on the tools that help you learn a chamber and that a run may not use. It also
+turns the game's cheats on for you, and Run mode puts back the value they had before. Nothing you do
+in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
 run](legal-runs.md).
 
 ## Starting practice
