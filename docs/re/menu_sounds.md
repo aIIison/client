@@ -7,7 +7,7 @@ sound files it plays. No signature and no hook: one interface fetched by name an
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | copy in `research/rea/bin/menu-sounds-584/` |
 | Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | looked at for the stock path; nothing used from it |
-| Linux | `bin/engine.so` | n/a | not analysed; port issue #591 |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | stripped; read in IDA (idalib), #591 |
 
 REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 
@@ -24,8 +24,15 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   sounds, #584.
 - **Signature (Windows):** none; interface `IEngineSoundClient003` from `engine.dll`'s
   `CreateInterface`, slot 12.
-- **Signature (Linux):** none; the same interface name and slot are assumed (the class has no
-  virtual destructor, so GCC's vtable has the same order). Unverified: port issue #591.
+- **Signature (Linux):** none; the same interface name and slot 12, checked (#591). The class
+  has no virtual destructor, so GCC's vtable keeps the same order. In `engine.so` the name
+  string (`0x797059`) has one reference, the registration in the static initialiser `0x25ae50`.
+  It sets the object `0xaafb9c`'s vtable to `0x797100` in place and registers the factory
+  `0x440de0` (`mov eax, 0xaafb9c; ret`) under the name. Slot 12 of that table, `0x441130`, is
+  cdecl `( this, sample, volume, pitch, flags, time )` with the Windows body: a non-zero time
+  made relative to the engine's clock, the sample resolved to the engine's sound entry
+  (`0x2d84a0`), the volume, flags, pitch and time stored into the start parameters, then the
+  start (`0x2da480`).
 - **Matches:** n/a (no pattern). The name string `IEngineSoundClient003` is defined once.
 - **How found:** the string `IEngineSoundClient003` (`0x1034628c`) has one reference, the
   interface's registration at `0x1032aac0` (`push name; push 0x100011d0; mov ecx, reg; call`).
@@ -46,7 +53,13 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 - **Status:** `verified in game` (Windows): `tests/game/menu_sounds.cfg` in a hidden game logged
   `ui sound click: ui/menu_accept.wav at 0.80` and `ui sound back: ui/menu_back.wav at 0.80`
   from the interface call, without a crash; the run is muted, so whether it is heard was not
-  checked by ear. Linux: `unverified: needs the Linux binaries` (#591).
+  checked by ear. Linux (#591): one hidden WSL run of the same script (Xvfb, `-ip 127.0.0.1`,
+  the engine's sound on, SDL's dummy audio driver) logged the same click and back lines, none
+  ending in "not played", and passed. The engine's `snd_print_channels` listed
+  `ui/menu_accept.wav` and `ui/menu_back.wav` on channels with `vol( 204 )` (0.8 of 255),
+  `pitch( 1.00 )` and `ent( -1 )` (no entity): the sample, volume and pitch arrived in their
+  places. They were still listed three seconds after the paused click and back, held by the
+  pause: that is #601.
 - **Risks:** a game update that reorders `IEngineSound` changes the slot; the interface name
   would likely change with it. Without the interface the client plays nothing and `p2sr_status`
   says "menu sounds: on, but the engine's sound interface (IEngineSoundClient003) wasn't found".
