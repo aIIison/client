@@ -74,7 +74,7 @@ namespace p2sr::hud {
 
 		// who adds it, the group the editor's picker lists it under (#585):
 		// empty for the client's own, else the mod's name.
-		std::string m_source;
+		std::string m_source{ };
 	};
 
 	// an element's default place: its default anchor and offset.
