@@ -195,8 +195,38 @@ namespace p2sr::tests {
 			engine.m_commands.clear( );
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool off = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" };
+
+			// cheats that were on before stay on.
+			engine.m_commands.clear( );
+			engine.m_cheats = 1;
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool kept = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 1" };
+
+			// a coop guest can't change the host's game, and the status says so.
+			engine.m_commands.clear( );
+			engine.m_cheats            = 0;
+			engine.m_mode              = run_mode_t::practice;
+			engine.m_state.m_coop_role = coop_role_t::guest;
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool guest = engine.m_commands.empty( ) && practice.cheats_problem( ) != nullptr;
 			practice.remove( );
-			return on && off;
+
+			// Solo Co-op runs with cheats, so leaving practice leaves them on.
+			engine.m_state.m_coop_role = coop_role_t::none;
+			practice_sources_t solo    = fake_sources( engine, events, config );
+			solo.m_keep_cheats         = []( void* ) {
+                return true;
+			};
+			Practice   solo_practice;
+			const bool installed = solo_practice.install( solo );
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool solo_kept = installed && !solo_practice.cheats_problem( ) &&
+			                       engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "host_timescale 1.000" };
+			solo_practice.remove( );
+			return on && off && kept && guest && solo_kept;
 		}
 
 		// noclip and timescale turn sv_cheats on only in practice mode, and

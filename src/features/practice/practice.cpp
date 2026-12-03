@@ -315,8 +315,20 @@ namespace p2sr::practice {
 	void Practice::restore( ) {
 		char              commands[ Restore::max_commands ][ Restore::command_length ];
 		const std::size_t count = m_restore.take_commands( commands );
-		for( std::size_t index = 0; index < count; ++index )
-			m_sources.m_run( m_sources.m_context, commands[ index ] );
+		const bool        keep  = m_sources.m_keep_cheats && m_sources.m_keep_cheats( m_sources.m_context );
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( !keep || std::strncmp( commands[ index ], "sv_cheats", 9 ) != 0 )
+				m_sources.m_run( m_sources.m_context, commands[ index ] );
+		}
+	}
+
+	const char* Practice::cheats_problem( ) const {
+		if( !m_installed || m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+			return nullptr;
+		if( m_sources.m_state->m_coop_role == coop_role_t::guest )
+			return "the host's game decides sv_cheats, so a coop guest can't turn it on";
+
+		return m_cheats_failed ? "sv_cheats or host_timescale wasn't found" : nullptr;
 	}
 
 	// ---- segment loops ----------------------------------------------------------------
@@ -460,8 +472,9 @@ namespace p2sr::practice {
 		if( event.m_mode != run_mode_t::run ) {
 			// practice mode has cheats on from the start, not only once a
 			// tool is used; the value from before is put back on run mode.
-			if( event.m_mode == run_mode_t::practice )
-				practice.cheats_on( nullptr, nullptr );
+			// a coop guest's game can't change the host's.
+			if( event.m_mode == run_mode_t::practice && practice.m_sources.m_state->m_coop_role != coop_role_t::guest )
+				practice.m_cheats_failed = !practice.cheats_on( nullptr, nullptr );
 			practice.refresh_zones( practice.m_sources.m_state->m_map );
 			return;
 		}
