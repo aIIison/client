@@ -276,6 +276,9 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 
 The HUD element was declared in `mod.json` above, so the client loads it with the mod; a native
 mod can also register elements and screens at runtime with `add_hud_element` and `add_screen`.
+The declared elements are added after `p2sr_mod_init` returns, so the values you add there are
+bound before the document loads. An element you add yourself inside `p2sr_mod_init` must come
+after the `add_value` calls its document binds, or it shows the raw `{{ }}` text.
 `hud/jumps.rml`:
 
 ```html

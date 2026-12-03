@@ -1198,6 +1198,14 @@ namespace p2sr {
 		m_probe_report += report;
 	}
 
+	std::vector< std::pair< ui_command_t::kind_t, std::string > > UiBackend::queued_commands( ) {
+		std::vector< std::pair< ui_command_t::kind_t, std::string > > commands;
+		const std::lock_guard                                         lock{ m_command_mutex };
+		for( const ui_command_t& queued : m_commands )
+			commands.emplace_back( queued.m_kind, queued.m_name );
+		return commands;
+	}
+
 	void UiBackend::queue( ui_command_t command ) {
 		// the model's events still queued for the game thread are dropped
 		// from now on (run_events), whether or not the command fits.

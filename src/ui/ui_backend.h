@@ -224,6 +224,10 @@ namespace p2sr {
 
 		void queue( ui_command_t command );
 
+		// the kinds and names of the queued commands, oldest first, for the
+		// tests (nothing drains the queue without a device).
+		std::vector< std::pair< ui_command_t::kind_t, std::string > > queued_commands( );
+
 		// reserve a model slot; invalid_model when all are taken. the model
 		// itself is created when the queued create_model command runs.
 		ui_model_t allocate_model( ) noexcept;
