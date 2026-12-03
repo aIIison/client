@@ -28,6 +28,18 @@ clickable element sounds by its click action), `sdk::IEngineSound` and
 in `docs/guide/settings.md` for the maintainer to adjust; `docs/re/menu_sounds.md` has the
 engine notes. Linux confirms the sound slot in #591.
 
+### 2026-12-03 · maintainer · The HUD editor draws only shown elements; the rest come from a picker
+**Decision:** the HUD layout editor no longer puts hidden elements on screen, so a HUD with many
+elements (mods may add a hundred) stays readable. Elements are brought in through an Add element
+picker on the editor's bar, which lists every element by where it comes from (the client or each
+mod), can be searched and has a switch per element; it must stay smooth with hundreds of entries
+and cost nothing while closed. A remove action on the selected element hides it again. All of this
+works on the layout being edited, each mode's separately, and is saved like any other edit.
+**Means:** #585 drops the editor's Show hidden switch and the selected element's Visible switch
+for the picker (`src/features/hud/hud_picker.*`, a scrolling window of rows) and a Remove button
+(Delete). An element's frame fades in and out with it. `hud_element_t` gains `m_source`, which the
+mod loader fills with the mod's name. `docs/guide/hud.md` describes the picker.
+
 ### 2026-12-02 · maintainer · No frame time floor above 1000 fps, always on
 **Decision:** the client removes the engine's 1 ms minimum frame time, the clamp that makes game
 time and physics run faster than real time above 1000 fps, as SourceAutoRecord's frame time

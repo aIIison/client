@@ -23,7 +23,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <memory>
 #include <string>
 
 namespace {
@@ -79,9 +78,7 @@ int main( int count, char** arguments ) {
 		else if( home && home[ 0 ] )
 			options.m_game = std::string( home ) + "/.local/share/Steam/steamapps/common/Portal 2";
 	}
-	// about a megabyte of sample screens and models: on the heap, not the
-	// main thread's stack.
-	const auto sandbox = std::make_unique< sandbox::Sandbox >( options );
+	sandbox::Sandbox sandbox( options );
 
 	// SDL2 first: DXVK-native needs it (DT_NEEDED) and finds it by soname.
 	// The game takes it from the Steam runtime, not its own folder, so it is
@@ -134,7 +131,7 @@ int main( int count, char** arguments ) {
 		return fail( "couldn't create a D3D9 device on DXVK%s", "" );
 	}
 
-	if( !sandbox->start( device, window ) )
+	if( !sandbox.start( device, window ) )
 		return 1;
 
 	bool quit = false;
@@ -155,14 +152,14 @@ int main( int count, char** arguments ) {
 		if( resized ) {
 			int width{ }, height{ };
 			sdl.m_get_window_size( window, &width, &height );
-			sandbox->resize( parameters, width, height );
+			sandbox.resize( parameters, width, height );
 		}
 
-		if( !sandbox->frame( parameters ) )
+		if( !sandbox.frame( parameters ) )
 			quit = true;
 	}
 
-	sandbox->stop( );
+	sandbox.stop( );
 	device->Release( );
 	direct3d->Release( );
 	sdl.m_destroy_window( window );

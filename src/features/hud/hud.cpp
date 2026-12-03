@@ -216,7 +216,6 @@ namespace p2sr::hud {
 		m_elements.clear( );
 		m_listening = false;
 		m_switching = false;
-		m_reveal    = false;
 		m_ui        = nullptr;
 		m_config    = nullptr;
 	}
@@ -320,7 +319,7 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		return m_reveal || ( !entry.m_held && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible );
+		return !entry.m_held && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
 	}
 
 	void HudRegistry::show( std::size_t index, const layout_t& layout, bool visible ) {
@@ -1224,7 +1223,7 @@ namespace p2sr::hud {
 			pick_layout( );
 		}
 		// the editor's preview: only the performance overlay goes on, each
-		// part of it, since the editor can show it hidden or not.
+		// part of it, since the editor's picker can turn it on at any time.
 		if( m_preview ) {
 			update_performance( frame_time );
 			return;

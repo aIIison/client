@@ -13,6 +13,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_picker.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -27,6 +28,7 @@
 #include <initializer_list>
 #include <limits>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -600,9 +602,17 @@ namespace p2sr::tests {
 				return static_cast< std::size_t >( -1 );
 			}
 
+			// an element's frame by its index in the registry; empty for none.
 			hud::box_t box( std::size_t index ) {
-				const hud::editor_item_t& item = m_editor.items( )[ index ];
-				return { item.m_left, item.m_top, item.m_width, item.m_height };
+				const hud::editor_item_t* item = m_editor.item( index );
+				return item ? hud::box_t{ item->m_left, item->m_top, item->m_width, item->m_height } : hud::box_t{ };
+			}
+
+			std::size_t shown_count( ) {
+				std::size_t shown = 0;
+				for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index )
+					shown += m_hud.registry( ).visible( index ) ? 1 : 0;
+				return shown;
 			}
 
 			// the box the element is drawn in once its size settled.
@@ -637,7 +647,8 @@ namespace p2sr::tests {
 			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == hud::Hud::element_count + 1;
+			// a frame for each element shown (the readouts and the performance overlay are off).
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 4;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -696,8 +707,8 @@ namespace p2sr::tests {
 		}
 
 		// snapping to another element (the speed element's left edge), Reset
-		// for one element, Cancel back to the layout from the start, hidden
-		// elements shown and toggled.
+		// for one element, Cancel back to the layout from the start, a hidden
+		// element without a frame and one removed.
 		bool test_editor_reset_cancel( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) )
@@ -712,9 +723,10 @@ namespace p2sr::tests {
 			if( !rig.open( ) )
 				return false;
 
-			// the hidden element is listed, dimmed, while hidden ones show.
-			const hud::editor_item_t& attempt = rig.m_editor.items( )[ rig.find( "attempt" ) ];
-			const bool                listed  = attempt.m_shown && !attempt.m_visible && attempt.m_measured;
+			// the hidden element has no frame, and a press where it would be finds nothing.
+			const bool listed = !rig.m_editor.item( rig.find( "attempt" ) ) && rig.m_editor.item( chip ) && rig.m_editor.item( chip )->m_measured;
+			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "attempt" ) ) );
+			const bool unselected = rig.m_editor.selected( ) == -1;
 
 			// drag the chip so its left edge lands 4 px off the speed element's.
 			const hud::box_t target = rig.box( speed );
@@ -731,11 +743,12 @@ namespace p2sr::tests {
 			rig.m_editor.reset_selected( );
 			const bool reset = registry.layout( chip ).m_anchor == hud::anchor_t::top_left && near( registry.layout( chip ).m_x, 0.4f );
 
-			// move the timer, hide it, then Cancel: as it was, hidden attempt included.
+			// move the timer, remove it (Delete), then Cancel: as it was, hidden attempt included.
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			rig.m_editor.key( ui_key::down, true );
-			rig.m_editor.toggle_visible( );
-			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) && !registry.visible( timer );
+			rig.m_editor.key( ui_key::del, false );
+			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) && !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
+			                   !rig.m_editor.item( timer )->m_shown;
 			rig.m_editor.key( ui_key::escape, false );
 			const hud::layout_t after     = registry.layout( timer );
 			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved && after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
@@ -749,7 +762,7 @@ namespace p2sr::tests {
 			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left && near( registry.layout( timer ).m_x, 0.025f ) && registry.visible( rig.find( "attempt" ) ) &&
 			                 rig.m_closed == 2 && rig.m_saved;
 
-			return listed && aligned && reset && moved && cancelled && all;
+			return listed && unselected && aligned && reset && moved && cancelled && all;
 		}
 
 		// the editor opens on the layout in use and edits another one picked
@@ -781,14 +794,15 @@ namespace p2sr::tests {
 				rig.frame( );
 			const bool faded = !registry.switching( ) && registry.layout( chip ).m_anchor == hud::anchor_t::top_left;
 
-			// the timer is hidden there; shown and nudged, there only.
-			const bool hidden_there = rig.m_editor.items( )[ timer ].m_shown && !rig.m_editor.items( )[ timer ].m_visible;
-			editor.select( static_cast< std::int32_t >( timer ) );
-			editor.toggle_visible( );
+			// the timer is hidden there, its frame faded out; added (and so
+			// selected) and nudged, there only.
+			const bool hidden_there = !rig.m_editor.item( timer )->m_shown;
+			const bool added        = editor.set_shown( timer, true ) && editor.selected( ) == static_cast< std::int32_t >( timer );
+			rig.frame( );
 			editor.key( ui_key::down, true );
 			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
 			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
-			const bool             edited = hidden_there && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
+			const bool             edited = hidden_there && added && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
 			                    std::strncmp( rig.m_config.text( rig.m_config.find( "hud.fullgame.timer" ) ), "1 top_left ", 11 ) == 0;
 
 			// Reset layout: the fullgame one only.
@@ -807,12 +821,136 @@ namespace p2sr::tests {
 			const bool             again  = rig.open( ) && editor.layout( ) == layout_id_t::challenge_mode;
 			editor.pick_layout( layout_id_t::practice );
 			editor.select( static_cast< std::int32_t >( chip ) );
-			editor.toggle_visible( );
+			editor.remove_selected( );
 			const bool changed = !registry.placement( chip, layout_id_t::practice ).m_visible;
 			editor.cancel( );
 			const bool cancelled = again && changed && hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) && registry.selected( ) == layout_id_t::challenge_mode;
 
 			return opened && picked && faded && edited && reset && done && cancelled;
+		}
+
+		// the picker's list (#585): groups the client's first and then the
+		// mods' by name, each by label, under headings that count the
+		// elements on; a window of rows that scrolls and stays inside the
+		// list; a search on the label or the group's name, ignoring case.
+		bool test_picker_list( ) {
+			std::vector< hud::picker_entry_t > entries;
+			const char* const                  mods[]{ "Zeta tools", "alpha hud", "Mid mod" };
+			for( std::size_t index = 0; index < 150; ++index ) {
+				const std::size_t group  = index % 4;
+				const std::string source = group == 3 ? hud::client_source : mods[ group ];
+				entries.push_back( { source, "Element " + std::to_string( 1000 - index ), index, group == 3 && index < 20 } );
+			}
+			hud::ElementPicker picker;
+			picker.set_entries( entries );
+			const hud::picker_row_t* rows = picker.rows( );
+
+			// 150 elements and 4 headings; the client's group first (37 of
+			// them, 5 on), its labels in order.
+			const bool grouped = picker.count( ) == 150 && picker.on_count( ) == 5 && picker.line_count( ) == 154 && *picker.row_count( ) == hud::ElementPicker::shown_rows &&
+			                     rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, hud::client_source ) == 0 && std::strcmp( rows[ 0 ].m_count, "5 / 37" ) == 0 &&
+			                     !rows[ 1 ].m_heading && std::strcmp( rows[ 1 ].m_label, "Element 853" ) == 0 && std::strcmp( rows[ 2 ].m_label, "Element 857" ) == 0;
+
+			// the mods after it by name, ignoring case: alpha, Mid, Zeta.
+			picker.scroll_to( 38 );
+			const bool second = rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "alpha hud" ) == 0 && std::strcmp( rows[ 0 ].m_count, "0 / 38" ) == 0;
+			picker.scroll( 1000 );
+			const bool end = picker.first( ) == 154 - hud::ElementPicker::shown_rows && !rows[ hud::ElementPicker::shown_rows - 1 ].m_heading && picker.scrolls( ) &&
+			                 near( picker.thumb_top( ) + picker.thumb_size( ), 100.0f, 0.01f );
+			picker.scroll( -2000 );
+			const bool top = picker.first( ) == 0 && near( picker.thumb_top( ), 0.0f );
+
+			// turned on: its row and its heading show it.
+			const auto element = static_cast< std::size_t >( rows[ 1 ].m_element );
+			const bool on      = !rows[ 1 ].m_on && picker.set_on( element, true ) && rows[ 1 ].m_on && std::strcmp( rows[ 0 ].m_count, "6 / 37" ) == 0 && picker.on_count( ) == 6 &&
+			                !picker.set_on( element, true ) && !picker.set_on( 999, true );
+
+			// a search on labels keeps the headings of groups with a match;
+			// one on a group's name lists all of it; none matches nothing.
+			picker.set_query( "ELEMENT 99" );
+			bool matches = picker.line_count( ) > 0;
+			for( std::size_t row = 0; row < *picker.row_count( ); ++row )
+				matches = matches && ( rows[ row ].m_heading || std::strncmp( rows[ row ].m_label, "Element 99", 10 ) == 0 );
+			picker.set_query( "mid" );
+			const bool group = picker.line_count( ) == 38 && std::strcmp( rows[ 0 ].m_label, "Mid mod" ) == 0 && picker.scrolls( );
+			picker.set_query( "nothing like it" );
+			const bool none = picker.empty( ) && *picker.row_count( ) == 0 && !picker.scrolls( );
+			picker.set_query( "" );
+			const bool all = picker.line_count( ) == 154;
+			if( !( grouped && second && end && top && on && matches && group && none && all ) )
+				std::printf( "  grouped=%d second=%d end=%d top=%d on=%d matches=%d group=%d none=%d all=%d\n", grouped, second, end, top, on, matches, group, none, all );
+
+			return grouped && second && end && top && on && matches && group && none && all;
+		}
+
+		// the editor with 120 mods' elements (#585): only the shown ones get a
+		// frame; the picker lists every element, finds one, turns it on (a
+		// frame, selected, saved in the edited layout only) and off again
+		// with Remove; while it is open the keys don't move elements, and
+		// Escape closes it, not the editor.
+		bool test_editor_picker( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			for( std::size_t index = 0; index < 120; ++index ) {
+				hud::hud_element_t element{ "fake_" + std::to_string( index ), "/mods/fake/element.rml", "Fake " + std::to_string( index ), 0.1f, 0.1f, index < 3 };
+				element.m_source = index % 2 == 0 ? "Even mod" : "Odd mod";
+				if( !registry.add( element ) )
+					return false;
+			}
+			if( !rig.open( ) )
+				return false;
+			rig.frame( );
+
+			const std::size_t elements = registry.count( );
+			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 4 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
+
+			// every element listed, the shown ones on; closed, nothing of it bound.
+			editor.open_picker( );
+			const hud::ElementPicker& picker = editor.picker( );
+			const bool                listed = editor.picker_open( ) && picker.count( ) == elements && picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == elements + 3 && picker.scrolls( );
+
+			// found and turned on: a frame, selected, saved in the CM layout only.
+			editor.search( "fake 50" );
+			const hud::picker_row_t* rows  = picker.rows( );
+			const bool               found = *picker.row_count( ) == 2 && rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "Even mod" ) == 0 && !rows[ 1 ].m_on;
+			const auto               fake  = static_cast< std::size_t >( rows[ 1 ].m_element );
+			const bool               added = editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) && editor.selected( ) == static_cast< std::int32_t >( fake ) &&
+			                   editor.item( fake ) && editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
+			                   std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "1 ", 2 ) == 0 && !editor.options_shown( );
+			rig.frame( );
+			const bool measured = editor.item( fake )->m_measured;
+
+			// keys go to the search: no nudge, no hiding the bar, no closing.
+			const hud::layout_t place = registry.layout( fake );
+			editor.key( ui_key::right, true );
+			editor.key( ui_key::a + ( 'h' - 'a' ), false );
+			editor.key( ui_key::del, false );
+			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) && !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+			editor.key( ui_key::escape, false );
+			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( ) == ( registry.options( fake ).count( ) > 0 );
+
+			// Remove: hidden again, its frame fading out, off in the picker.
+			editor.remove_selected( );
+			editor.open_picker( );
+			editor.search( "fake 50" );
+			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 && !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
+			                     std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "0 ", 2 ) == 0;
+
+			// another layout: the picker shows its elements.
+			editor.pick_layout( layout_id_t::fullgame );
+			editor.search( "" );
+			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
+			editor.done( );
+			if( !( framed && listed && found && added && measured && typed && closed && removed && other ) )
+				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d typed=%d closed=%d removed=%d other=%d\n", framed, listed, found, added, measured, typed, closed, removed,
+				             other );
+
+			return framed && listed && found && added && measured && typed && closed && removed && other;
 		}
 
 		// the info bar moves to the bottom when the element reaches into its
@@ -2084,6 +2222,8 @@ namespace p2sr::tests {
 		    { "editor_drag", test_editor_drag },
 		    { "editor_reset_cancel", test_editor_reset_cancel },
 		    { "editor_layouts", test_editor_layouts },
+		    { "picker_list", test_picker_list },
+		    { "editor_picker", test_editor_picker },
 		    { "editor_bar_rule", test_editor_bar_rule },
 		    { "editor_bar", test_editor_bar },
 		    { "partner_delta", test_partner_delta },

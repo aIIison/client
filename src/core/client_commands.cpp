@@ -358,11 +358,12 @@ namespace p2sr {
 			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s, in use %s\n", editor.showing( ) ? "open" : "closed",
 			               static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ), editor.screen_width( ), editor.screen_height( ), hud::layout_name( editor.layout( ) ),
 			               hud::layout_name( g_client.m_hud.layout( ) ) );
-			for( std::size_t index = 0; editor.showing( ) && index < editor.item_count( ); ++index ) {
-				const hud::editor_item_t& item   = editor.items( )[ index ];
+			for( std::size_t at = 0; editor.showing( ) && at < editor.item_count( ); ++at ) {
+				const hud::editor_item_t& item   = editor.items( )[ at ];
+				const auto                index  = static_cast< std::size_t >( item.m_index );
 				const hud::layout_t       layout = g_client.m_hud.registry( ).layout( index );
 				console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n", g_client.m_hud.registry( ).element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
-				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_visible ? "" : ", hidden" );
+				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_shown ? "" : ", hidden" );
 			}
 		} );
 		// p2sr_hud_layout: the HUD layout the mode uses, the one shown, and
