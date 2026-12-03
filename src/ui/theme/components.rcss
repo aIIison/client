@@ -1083,6 +1083,11 @@
 	align-items: baseline;
 	gap: 10dp;
 	font-size: 14dp;
+	/* room around the text for the gold highlight, taken back by the
+	   margin so the row sits where it would without it. */
+	margin: -2dp -6dp;
+	padding: 2dp 6dp;
+	border-radius: 6dp;
 }
 
 .split-name {
@@ -1148,7 +1153,6 @@
 }
 
 .split.gold-flash {
-	border-radius: 6dp;
 	animation: 1.2s quadratic-out gold-flash;
 }
 
