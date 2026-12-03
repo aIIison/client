@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · New features: setting conditions and binds, search, pre-run check, splits, stats, movement HUD, sharing, coop connection
+**Decision:** the client gets these features:
+- a right-click menu on Settings rows that limits a row to single player or coop, to blue or orange, or to CM, fullgame or practice, and binds any on/off row as a toggle, hold-on or hold-off key;
+- a search box in Settings;
+- a pre-run check screen that lists what keeps an attempt from counting or from being verified, each with a fix;
+- sum of best, the possible time save per split, and gold splits;
+- attempt stats per chamber and where attempts get reset;
+- practice-only jump and strafe stats on the HUD;
+- export and import of HUD layouts and trigger sets;
+- the coop connection quality on the HUD.
+
+Showing the partner's inputs isn't wanted.
+**Means:** #609 (conditions and binds), #610 (search), #611 (pre-run check), #613 (splits), #614 (attempt stats), #615 (movement HUD), #616 (sharing) and #612 (coop connection). A row's condition can only turn it off, never past Run mode.
+
 ### 2026-12-03 · maintainer · Test content may come from the game's files, never into the game folder
 **Decision:** for #606 the maintainer allowed in-game tests to build their test modpacks from the
 game's own files (player models out of its VPKs), read without changing anything, and only into
