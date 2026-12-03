@@ -23,7 +23,8 @@ namespace p2sr {
 // the player's order, first wins, over the game's own files and its DLC.
 // a modpack's loose materials and models are built into a VPK in the
 // client's cache (the engine reads every VPK before any folder), its loose
-// sounds into another (#416), its own VPKs are mounted where they are;
+// sounds into another (#416), and its own VPKs are copied there (#606: the
+// engine keeps a mounted VPK open, so the modpack's may change under it);
 // nothing is written into the game folder or the modpack. a change reloads
 // only the materials and textures whose file changed and every loaded model
 // when a model's file changed (#415); a changed sound plays from its new
@@ -32,8 +33,9 @@ namespace p2sr {
 // the folders are read and the VPKs built on a worker; the game thread
 // mounts between frames, never while a load runs. a modpack's own VPK and
 // the one of its loose sounds may hold sounds the game streams, so taking
-// one out waits until no map is loaded. all calls on the game thread; it listens to frames only while a
-// scan runs or a change waits, and costs nothing otherwise.
+// one out waits until no map is loaded. all calls on the game thread; it
+// listens to frames only while a scan runs or a change waits, and costs
+// nothing otherwise.
 //
 // with "modpacks.watch" on (#417), the enabled modpacks' folders are watched
 // (os/folder_watch.h) while modpacks are active, and a change reloads them

@@ -1,6 +1,7 @@
 # Modpacks
 
-#230 (first PR #413), models #415, sounds #416. Format: [README](README.md).
+#230 (first PR #413), models #415, sounds #416, model changes and own VPKs #606. Format:
+[README](README.md).
 
 Modpacks are folders in the client's user data (`modpacks/<name>/`) with loose files in the
 game's layout or VPKs. The client mounts them while the game runs, through the file system's
@@ -20,6 +21,7 @@ reload live, and what keeps a running map safe.
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the model reload (`r_flushlod`, `CModelLoader`), the map load's model purge; how the sound system keeps a sound (#416); image base `0x10000000` |
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | #519: the sampler bind that faulted on a deleted texture, the command buffer executor; image base `0x10000000` |
 | Windows | `bin/datacache.dll` | `83b003117f814dc8d5c0b931be966c72c0eb18b3ae6b4445511cbacc3a6a3fc6` | `MDLCache004`: the model cache's flush flags; image base `0x10000000` |
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | #606: the bone blend a crash dump faulted in; image base `0x10000000` |
 | Windows | `portal2/pak01_dir.vpk`, `portal2_dlc1/pak01_dir.vpk`, `portal2_dlc2/pak01_dir.vpk` | not pinned | read for their header only: VPK version 1 |
 | Linux | `bin/linux32/filesystem_stdio.so` | `44a6ccc76805199cc2b17db3050df42e2b98888b38fa8f05e70364f861144dcd` | #414: `VFileSystem017`, `CFileSystem_Stdio` vtable at `0x99288` (slot 0 at `0x99290`); no method symbols |
 | Linux | `bin/linux32/materialsystem.so` | `b3926e4624570baccb87e6cf8eae2971c030a666f965a32bf4e3fec086a18458` | #414: `CMaterialSystem` vtable at `0x119800` (slot 0 at `0x119808`) |
@@ -71,8 +73,9 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
   - 110: `0x10008d40` (RVA `0x8d40`), `AddVPKFile( const char* base, int add_type )`. It
     normalizes the name, returns if a VPK of that name is already listed, constructs a
     `CPackedStore` (`0x2ac4` bytes, constructor `0x1002e0b0`, which opens `"%s_dir.vpk"` and
-    the numbered archives next to it), then appends it (`add_type` 1) or inserts it at index 0
-    (any other value). The client passes 0: head.
+    the numbered archives next to it, or the name itself, see [The VPK format](#the-vpk-format)),
+    then appends it (`add_type` 1) or inserts it at index 0 (any other value). The client
+    passes 0: head.
   - 111: `0x10005d30` (RVA `0x5d30`), `RemoveVPKFile( const char* base )`. Finds the VPK by
     name, takes it out of the list and destroys the store, whose teardown `0x1002dbf0` closes
     up to 512 archive handles.
@@ -408,9 +411,10 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   and the server's per-entity model data is dropped first (step 1) and the renderer's
   per-instance data released and restored (step 2). What it can't handle is a model whose
   skeleton or sequences changed: an entity keeps its sequence number and bone setup, so a model
-  with fewer bones or sequences than the one it replaces can read past the new arrays. That is a
-  content rule for modpack authors: change a model's look freely, keep its skeleton, or reload
-  the map.
+  with other bones or sequences than the one it replaces reads past the new arrays, which
+  crashed the game (#606). So a model change in a loaded map applies only as the level shuts
+  down, when no entity draws any more, and the level loads again with the new models:
+  [Models change as the level shuts down](#models-change-as-the-level-shuts-down-606).
 - **Ragdolls and physics.** Collision is never flushed by the reload (flag `0x4` is left out),
   and no modpack can change it: a `.phy` refuses the pack ([Collision is refused](#collision-is-refused-517)).
   A ragdoll's bone mapping comes from the model it was made from, the same skeleton rule.
@@ -423,7 +427,7 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
     the frame;
   - a model's files must never change under the cache without the reload right after, or it
     pairs an old header with new vertices or animation blocks from the new `.ani`. So the client
-    runs the reload in the same frame as the mount change, before anything draws, and the reload
+    runs the reload in the same call as the mount change, before anything draws, and the reload
     flushes the animation blocks too (`0x8`). Without the reload (an OS where the command isn't
     known), a change that touches a model's file waits until no map is loaded.
 - **The built VPK while a map is loaded.** A VPK the client built may now hold models. It can
@@ -632,6 +636,13 @@ build, one already played keeps its old version until a restart, and the text sa
   (`mount_t::m_streams`, the rule is `apply_wait`): when a change would take one out
   while a map is loaded, the whole change waits until no map is loaded and the page says
   "Applies when you leave the map".
+- A modpack's own VPKs are mounted from copies in the client's cache (#606), never where they
+  are: the engine keeps a mounted VPK's files open and reads its files by the tree it read at
+  the mount, so a modpack author who rewrote or deleted the original would have the engine read
+  the wrong bytes. A changed VPK is copied again under a new name; the old copy stays mounted
+  until the change applies and is deleted by the next scan's clean up.
+- A change of a model's files in a loaded map applies as the level shuts down (#606), see
+  below.
 - At shutdown the engine bridge takes every mounted VPK out in `remove_hooks` (the game's
   `ClientShutdown`, or the client's removal while `client.dll` is loaded), never at process exit
   when the file system module may be gone.
@@ -678,7 +689,70 @@ between frames, after `settle( )`, and never while a load runs (`apply_wait` ret
 meanwhile).
 
 Not checked in game: the crash itself was not reproduced (the maintainer's own modpack was not
-used), so that the thread is what crashed is inferred, not observed.
+used), so that the thread is what crashed is inferred, not observed. The same pack crashed
+again after #504; that crash's dump showed another cause, below.
+
+## Models change as the level shuts down (#606)
+
+The maintainer's report: unloading a modpack that replaces the player models (Chell, both bots
+and `models/player/male_anims.mdl`, with their materials) still crashed the game after
+#488/#504.
+
+**The dump.** The crash's minidump (Steam's `dumps/` folder, read with a plain minidump reader;
+not committed) is an access violation reading `0x8e0a9000` at `client.dll+0x4ee654`. The
+module's time stamp (`0x6aa07473`) is the game's own `portal2/bin/client.dll`
+(SHA-256 `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d`), image base
+`0x10000000`. The stack still holds the string `models/players/keel`, a model path of the
+maintainer's pack.
+
+**The function.** `0x104ee654` is in `0x104ee4f0` (REA, Ghidra: containing procedure
+`ev_86c8d094321b`, pseudocode `ev_a77119fc7261`): a bone blend of two poses over a model's
+bones, the shape of the SDK's `SlerpBones` (`bone_setup.cpp`, Source SDK 2013). It takes the
+sequence's description, then `virtualModel->m_seq[ sequence ].group`, multiplies it by
+`0x90` (the size of a `virtualgroup_t`) and adds `m_group.Base( )`, then reads that group's
+`masterBone[ i ]` for every bone. The fault is that last read: the group pointer came from an
+index that isn't one of the virtual model's groups (`edx` was the garbage `0x8e0a9000`).
+
+**The cause (inferred).** The modpack's change applied in the frame event, at
+`FrameStageNotify( FRAME_START )`, with the engine's model reload right after the mount change
+([Models](#models-415)). The reload drops every entity's `CStudioHdr` and reads the models again,
+but an entity keeps its sequence number, its pose and its blend state, which index the old
+model's sequences and bones. In the same frame the entities set up their bones for drawing:
+with the stock player model replacing the pack's (another skeleton, other sequences, another
+include model), the sequence index and the bones it blends point past the new model's virtual
+model. Nothing reads the old model's numbers once its entities are gone, so the fix is to
+change the models only then.
+
+**The fix.** `apply_wait` returns `wait_t::level_end` for a change of a model's files while a
+map is loaded (with the engine's model reload found; without it the change waits for the menu as
+before). `Modpacks` then asks for the level to load again, once (#503: the chamber's restart, or
+the level's console line), and listens to the `level_end` event. The engine bridge dispatches it
+from the client's `LevelShutdown` hook before the original runs ([engine_events.md](engine_events.md)),
+after the last frame of the level: no entity draws or thinks again. There the change applies as
+it would in the menu (settle, mounts, material reload, model reload), and the next load builds
+every entity from the new models. A change that leaves the map (the player loads another map,
+or disconnects) applies at the same point. A coop guest can't restart the host's level: the
+change waits for the host's restart or for leaving the map, and the page says so.
+
+No new signature: the `level_end` event, the restart and the reload exist already.
+
+**Checked in game** (Windows, `tests/game/modpacks.ps1 -Players`, one hidden run): a pack built
+in the run's own data folder from the game's `pak01` (read only), with Chell replaced by the ball
+bot's files and the two bots by each other's (other bones, sequences and animations), and the
+ball bot's shell material. On in `sp_a1_intro4`, off through the Modpacks page's toggle, then on
+and off in the coop hub (`mp_coop_lobby_3`, splitscreen): each step applied after the
+`level_end` event, with exactly one level load between its markers, said "Reloaded every loaded
+model: 12 model files changed. Restarted the level so every change shows.", and the run played
+on to its end. A ball bot prop in view showed the egg bot with the pack (colour difference 31.9
+against the stock frame) and the stock ball bot after it went off (10.2). The engine printed
+`Error Vertex File for 'player/ballbot/ballbot.mdl' checksum ... should be ...` while models
+reloaded in single player: the engine refusing a header and vertex file that don't match, which
+it then draws without; it went away once the pack was off.
+
+Not reproduced: the original crash. The crossed stock models above, Chell as the ball bot alone,
+a patched `male_anims.mdl` and third person view didn't crash on the old code either, in hidden
+runs before the fix; the maintainer's pack wasn't used. That this is the crash's cause rests on
+the dump, not on a reproduction.
 
 ## Run mode
 
@@ -710,8 +784,41 @@ with an empty string; a space for an empty part), each entry with CRC-32, preloa
 archive index, offset, length and the `0xffff` terminator. Read from the files' headers with a
 plain reader. The client writes the same version (`src/features/modpacks/vpk.cpp`): one
 `<base>_dir.vpk` with no preload data and one archive `<base>_000.vpk`, the layout of the
-game's own (`CPackedStore`'s constructor opens `"%s_dir.vpk"`). It reads version 1 and 2
-directories of a modpack's own VPKs to know which files they hold.
+game's own. It reads version 1 and 2 directories of a modpack's own VPKs to know which files
+they hold.
+
+What the game opens (#606; `filesystem_stdio.dll`, REA, Ghidra):
+
+- **`CPackedStore`'s constructor** (`0x1002e0b0`, pseudocode `ev_766584b6a583`) opens
+  `"%s_dir.vpk"` of the name it was given; when that fails it opens the name itself. It reads the
+  12-byte header; a version above 1 calls the engine's `Error( "Unknown version %d for vpk %s" )`,
+  which ends the game. So the game mounts version 1 only: the client never mounts a modpack's
+  VPK of another version, and the page names it ("<file> is a version 2 VPK: the game reads
+  version 1 only"); its directory is still read, so a `.phy` in it still refuses the pack.
+- **The archive names** (`0x1002bc00`, pseudocode `ev_f685930a2142`, found from its caller at
+  `0x1002bc54`, `ev_19489c22f06c`, and the `".vpk"` strings, `ev_20598c964c0e`): for the
+  archive index `0x7fff` (the data after the tree, in the directory file itself) it formats
+  `"%s"` when the store's name holds `".vpk"`, else `"%s_dir.vpk"`; any other index
+  `"%s_%03d.vpk"`.
+- So a **single file VPK** (everything after its tree, archive `0x7fff`) mounts by its whole
+  path, `.vpk` included, and a **set** by its name without `_dir.vpk`, with its archives next
+  to it.
+
+A modpack's VPKs are the `.vpk` files at the top of its folder (`list_pack`): a
+`<name>_dir.vpk` with its `<name>_NNN.vpk` archives is one set, any other `.vpk` (an archive
+whose directory file is missing included) a single file. The client copies each into its cache
+(`cache/modpacks/<pack>_<n>.vpk`, or `<pack>_<n>_dir.vpk` and `_NNN.vpk`; see
+[Crash safety while a map runs](#crash-safety-while-a-map-runs)) and mounts the copy.
+
+**Checked in game** (Windows, `tests/game/modpacks.ps1 -Vpk`, one hidden run): VPKs the
+wrapper wrote (version 1, an UnlitGeneric of one colour over the material under the crosshair,
+`metal/black_wall_metal_005b`, on `sp_a1_intro3`'s end node looking down) in modpacks of their own.
+`b_single`, one `Single.vpk`, went on in the running map: that surface red. `a_set`, a
+`pak01_dir.vpk` with `pak01_000.vpk`, first in the order, went on: green. Its archive and
+directory rewritten blue, Reload said "Applies when you leave the map" and applied after
+`disconnect`; the map loaded again blue. Both off in the map waited the same way and, after
+leaving it, the map showed its own surface. `c_phy`, a VPK holding a `.phy`, was refused with
+its file named, and the run played on to its end.
 
 ## Checked in game
 
@@ -764,7 +871,10 @@ with it, then the VTF repainted blue and green. Each Reload said "Reloaded 1 mat
 file.", the frame captured after each one showed the walls blue, then green, and the map played on
 to `test PASS` with no fault. Switching the modpack off reloaded both files.
 
-Not checked in game: a modpack's own VPK (unit tested), the
-fallback to a full reload, a model with more bones
-or other animations than the one it replaces, a model in use by a ragdoll or a physics
-object, an `.mp3`, and a sound VPK coming out while a sound of it streams in the menu.
+A modpack's own VPKs (#606) and a model with other bones and animations than the one it
+replaces (#606) were checked in game: see [The VPK format](#the-vpk-format) and [Models change
+as the level shuts down](#models-change-as-the-level-shuts-down-606).
+
+Not checked in game: the fallback to a full reload, a model in use by a ragdoll or a physics
+object, an `.mp3`, a sound VPK coming out while a sound of it streams in the menu, and the
+#606 changes on Linux.
