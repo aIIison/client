@@ -224,6 +224,13 @@ namespace p2sr::sandbox {
 		if( m_edit_state == "nobar" && m_frame == 6 )
 			m_editor.toggle_bar( );
 
+		// --hud-editor picker or search: the picker open, searched.
+		if( ( m_edit_state == "picker" || m_edit_state == "search" ) && m_frame == 10 ) {
+			m_editor.open_picker( );
+			if( m_edit_state == "search" )
+				m_editor.search( "speed" );
+		}
+
 		// --hud-editor options: the element selected once it has a size.
 		if( m_edit_state == "options" && m_frame == 20 ) {
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
@@ -238,9 +245,9 @@ namespace p2sr::sandbox {
 		const bool drag = m_edit_state == "drag";
 		if( ( !drag && m_edit_state != "top" ) || m_editor.selected( ) >= 0 || m_frame < 20 )
 			return;
-		for( std::size_t index = 0; index < m_editor.item_count( ); ++index ) {
-			const hud::editor_item_t& item = m_editor.items( )[ index ];
-			if( std::strcmp( m_hud.registry( ).element( index )->m_id.c_str( ), "speed" ) != 0 || !item.m_measured )
+		for( std::size_t at = 0; at < m_editor.item_count( ); ++at ) {
+			const hud::editor_item_t& item = m_editor.items( )[ at ];
+			if( std::strcmp( m_hud.registry( ).element( static_cast< std::size_t >( item.m_index ) )->m_id.c_str( ), "speed" ) != 0 || !item.m_measured )
 				continue;
 
 			const float x = item.m_left + item.m_width * 0.5f;
@@ -257,9 +264,9 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleHud::element_centre( const std::string& id, float& x, float& y ) {
-		for( std::size_t index = 0; m_edit && index < m_editor.item_count( ); ++index ) {
-			const hud::editor_item_t& item = m_editor.items( )[ index ];
-			if( m_hud.registry( ).element( index )->m_id != id || !item.m_measured )
+		for( std::size_t at = 0; m_edit && at < m_editor.item_count( ); ++at ) {
+			const hud::editor_item_t& item = m_editor.items( )[ at ];
+			if( m_hud.registry( ).element( static_cast< std::size_t >( item.m_index ) )->m_id != id || !item.m_measured || !item.m_shown )
 				continue;
 
 			x = item.m_left + item.m_width * 0.5f;
@@ -330,6 +337,23 @@ namespace p2sr::sandbox {
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
 				if( m_hud.registry( ).element( index )->m_id == "attempt" )
 					m_hud.registry( ).set_visible( index, false );
+			}
+		}
+
+		// six made-up mods with twenty elements each; two shown, in the middle of the screen.
+		if( state == "picker" || state == "search" ) {
+			const char* const mods[]{ "Route notes", "Speed tools", "Coop helpers", "Input display", "Practice aids", "Stream overlay" };
+			const char* const stems[]{ "Route marker", "Speed graph", "Partner panel", "Key overlay", "Practice note", "Stream label" };
+			for( std::size_t mod = 0; mod < 6; ++mod ) {
+				for( std::size_t number = 1; number <= 20; ++number ) {
+					char label[ 48 ];
+					std::snprintf( label, sizeof( label ), "%s %02u", stems[ mod ], static_cast< unsigned >( number ) );
+					const bool         shown = mod == 1 && number <= 2;
+					hud::hud_element_t element{ "mod" + std::to_string( mod ) + "_element_" + std::to_string( number ), "test/hud_element.rml", label, 0.45f + 0.12f * static_cast< float >( number - 1 ), 0.45f, shown };
+					element.m_source = mods[ mod ];
+					if( !m_hud.registry( ).add( element ) )
+						return false;
+				}
 			}
 		}
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "config.h"
-#include "cursor.h"
+#include "pointer_cursor.h"
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
 #include "sample_demos.h"
@@ -88,7 +88,7 @@ namespace p2sr::sandbox {
 		std::string                                          m_triggers_screen;  // --triggers [page|editor]
 		bool                                                 m_pause{ };
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };
@@ -242,7 +242,7 @@ namespace p2sr::sandbox {
 
 		// --record and --timeline.
 		Timeline                         m_timeline;
-		Cursor                           m_cursor;
+		PointerCursor                    m_cursor;
 		std::vector< os::input_event_t > m_timeline_events;
 		bool                             m_cursor_shown{ };
 

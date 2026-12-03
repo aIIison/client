@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · The HUD editor draws only shown elements; the rest come from a picker
+**Decision:** the HUD layout editor no longer puts hidden elements on screen, so a HUD with many
+elements (mods may add a hundred) stays readable. Elements are brought in through an Add element
+picker on the editor's bar, which lists every element by where it comes from (the client or each
+mod), can be searched and has a switch per element; it must stay smooth with hundreds of entries
+and cost nothing while closed. A remove action on the selected element hides it again. All of this
+works on the layout being edited, each mode's separately, and is saved like any other edit.
+**Means:** #585 drops the editor's Show hidden switch and the selected element's Visible switch
+for the picker (`src/features/hud/hud_picker.*`, a scrolling window of rows) and a Remove button
+(Delete). An element's frame fades in and out with it. `hud_element_t` gains `m_source`, which the
+mod loader fills with the mod's name. `docs/guide/hud.md` describes the picker.
+
 ### 2026-12-02 · maintainer · Demos carry verification data in SourceAutoRecord's layout
 **Decision:** every demo the client records carries what verifiers check in a SourceAutoRecord
 demo: a file checksum, the client's identity and binary checksum, Run or Practice mode and the
@@ -40,6 +52,18 @@ allowed in runs, the same treatment as the portal gun fix.
 `src/fixes/frametime_uncap.*`, which skips the floor in Host_AccumulateTime while a level runs
 and keeps it during loads. The PR asks the maintainer to confirm `allowed`. Linux follows in
 #581. `docs/guide/legal-runs.md` and `docs/re/frametime.md` describe it.
+
+### 2026-12-02 · maintainer · Showcase in-game footage: scripted pointer, capture that doesn't throttle
+**Decision:** everything in the showcase that lives in the game (the HUD and its editor, trigger
+zones and editing them, the performance overlay) is real in-game footage, not ui_sandbox. That
+needs a way to drag in the client's screens from a hidden game's script without OS input or
+anyone's mouse, and the performance overlay must show the game's real frame rate, which the
+per-frame capture had pulled down to its own pace.
+**Means:** two test-mode-only commands (#574, docs/testing.md): `p2sr_test_pointer` drives the
+UI's own scripted pointer through its normal input path with a drawn arrow (the arrow and the
+key names moved from `tools/ui_sandbox` to `src/ui`, shared with `--timeline`), and
+`p2sr_test_record` saves a frame only every 1/fps s of wall time, reading it back a few frames
+later on a worker thread, so the game runs uncapped. Scripts also get `p2sr_wait_seconds`.
 
 ### 2026-12-02 · maintainer · Showcase footage shows the screens in real use
 **Decision:** the showcase's second cut wants the client's screens recorded as they are used

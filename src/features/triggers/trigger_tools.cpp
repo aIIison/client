@@ -514,6 +514,24 @@ namespace p2sr::triggers {
 		m_drag = handle_t::count;
 	}
 
+	bool TriggerTools::handle_on_screen( const char* name, float& x, float& y ) const {
+		constexpr const char* names[]{ "right", "left", "front", "back", "top", "bottom", "centre" };
+		static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == static_cast< std::size_t >( handle_t::count ) );
+		const zone_t* zone = m_editor.selected_zone( );
+		view_matrix_t view{ };
+		float         width{ };
+		float         height{ };
+		if( !zone || !name || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
+			return false;
+
+		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
+			if( std::strcmp( name, names[ index ] ) == 0 )
+				return world_to_screen( view, handle_point( *zone, static_cast< handle_t >( index ) ), width, height, x, y );
+		}
+
+		return false;
+	}
+
 	// ---- the panel and the overlay ----------------------------------------------------
 
 	bool TriggerTools::open( ) {

@@ -15,6 +15,8 @@
 // console commands run as they are, and these lines control the test:
 //
 //   p2sr_wait <frames>                       let that many frames pass
+//   p2sr_wait_seconds <seconds>              let that much time pass (an uncapped game's
+//                                            frames don't keep time)
 //   p2sr_wait_event <event> [seconds]        wait for an event (events.h names) that fired after the
 //                                            last command; fail after seconds (60)
 //   p2sr_expect_state <field> <value>        check the game state: map, challenge_mode, loading
@@ -27,6 +29,7 @@ namespace p2sr {
 	enum class test_step_kind_t : std::uint8_t {
 		command,
 		wait_frames,
+		wait_seconds,
 		wait_event,
 		expect_state,
 		pass,
