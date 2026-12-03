@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · The feature table's Run mode minimum is approved (contract)
+**Decision:** the new `feature_info_t::m_run_minimum` field from #580 is an approved change to the
+frozen `core/feature_table.h` contract: a rate row can name the lowest non-zero value Run mode
+allows, and a value below it counts as off in Run mode.
+**Means:** `docs/contracts.md` describes the field (it landed with #595); only `shadow_depth_fps`
+uses it (30).
+
 ### 2026-12-03 · maintainer · Every feature is checked against the speedrun rules, with measurements
 **Decision:** before the client goes to the verifiers, every row of the feature table gets a
 verdict against the Portal 2 speedrun rules (rules.portal2.sr and what speedrun.com links), and

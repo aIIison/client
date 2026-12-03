@@ -63,10 +63,8 @@ namespace p2sr {
 		occlusion_skip,
 		vgui_shadow_skip,
 		shadow_depth_reuse,
-		shadow_cull,
 		partner_view_fps,
 		shadow_depth_fps,
-		vgui_screen_fps,
 		frame_queue_depth,
 
 		// frontend
@@ -164,10 +162,8 @@ namespace p2sr {
 	    { "occlusion_skip", 1, 1, "skip the occlusion pass on maps without occluders", run_status_t::pending_approval, feature_group_t::performance },
 	    { "vgui_shadow_skip", 1, 1, "keep in-world VGUI screens out of shadow-depth maps", run_status_t::pending_approval, feature_group_t::performance },
 	    { "shadow_depth_reuse", 1, 1, "reuse depth maps another view rendered this frame", run_status_t::pending_approval, feature_group_t::performance },
-	    { "shadow_cull", 1, 1, "skip depth maps whose light volume misses the view", run_status_t::pending_approval, feature_group_t::performance },
 	    { "partner_view_fps", 120, 1000, "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = every frame)", run_status_t::pending_approval, feature_group_t::performance },
 	    { "shadow_depth_fps", 120, 1000, "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or more)", run_status_t::pending_approval, feature_group_t::performance, 30 },
-	    { "vgui_screen_fps", 0, 1000, "opt-in: in-world screens (lobby boards, signs) repaint at most this often and are drawn from a cached texture in between (0 = off); glowing or translucent screen art composites differently", run_status_t::pending_approval, feature_group_t::performance },
 	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::pending_approval, feature_group_t::performance },
 
 	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },

@@ -65,9 +65,6 @@ namespace p2sr::game {
 
 		// CClientShadowMgr's shadow array and the ClientShadow_t fields read.
 		std::ptrdiff_t shadow_entries{ };
-		std::ptrdiff_t shadow_engine_handle{ };
-		std::ptrdiff_t shadow_world_to_shadow{ };
-		std::ptrdiff_t shadow_high_priority{ };
 		std::ptrdiff_t shadow_target_entity{ };
 
 		// flashlight buckets: CShadowMgr::ClearAllFlashlightMaterialBuckets in
@@ -165,21 +162,6 @@ namespace p2sr::game {
 		const char*    split_view_player{ };
 		std::ptrdiff_t xref_split_view_local_mask{ };
 		std::ptrdiff_t xref_split_view_remote_players{ };
-
-		// vgui screen cache: CMatSystemSurface::DrawPanelIn3DSpace, its 3D
-		// StartDrawing, PaintTraverseEx with its 2D StartDrawing and
-		// FinishDrawing calls, and the surface and material system fields.
-		const char*    surface_draw_panel_in_3d{ };
-		const char*    surface_start_drawing_3d{ };
-		const char*    surface_paint_traverse{ };
-		const char*    surface_start_drawing{ };
-		const char*    surface_finish_drawing{ };
-		std::ptrdiff_t surface_start_drawing_operand{ };
-		std::ptrdiff_t surface_finish_drawing_operand{ };
-		std::ptrdiff_t surface_draw_color{ };
-		std::ptrdiff_t surface_extents{ };
-		std::ptrdiff_t surface_paint_flags{ };
-		std::ptrdiff_t materials_allocating_render_targets{ };
 
 		// queued frames: CMaterialSystem's EndFrame and BeginFrame, the queued
 		// render context's constructor (null where the build inlines it, and

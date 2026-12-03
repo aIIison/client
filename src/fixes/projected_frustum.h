@@ -18,9 +18,6 @@ namespace p2sr::frustum {
 		float  aspect_ratio{ };
 	};
 
-	// reconstruct the projected texture's convex world-space volume.
-	bool projected_frustum( const matrix4x4_t& world_to_volume, frustum_t& output ) noexcept;
-
 	// reconstruct one decoded camera as a convex world-space volume.
 	bool camera_frustum( const camera_view_t& view, frustum_t& output ) noexcept;
 

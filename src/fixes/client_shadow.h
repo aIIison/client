@@ -1,7 +1,6 @@
 #pragma once
 
 #include "fixes_signatures.h"
-#include "math_types.h"
 #include "vmt.h"
 
 #include <cstdint>
@@ -24,14 +23,6 @@ namespace p2sr {
 
 		const std::uint8_t* bytes( ) const noexcept {
 			return m_bytes;
-		}
-
-		matrix4x4_t world_to_shadow( ) const noexcept {
-			return read< matrix4x4_t >( game::fixes( )->shadow_world_to_shadow );
-		}
-
-		std::uint16_t engine_handle( ) const noexcept {
-			return read< std::uint16_t >( game::fixes( )->shadow_engine_handle );
 		}
 
 		// BuildFlashlight walks this entity's live child hierarchy instead of

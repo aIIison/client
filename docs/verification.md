@@ -85,7 +85,7 @@ from `p2sr_feature` over 10 s:
 | `shadow_depth_fps 120`, Practice | 1120 | | at most 8 ms |
 | `shadow_depth_fps 10`, Run mode, 10 frames | 12 | 3 | off in Run mode: rendered every frame |
 | `shadow_depth_fps 30`, Run mode, 10 frames | 0 | 14 | active |
-| `shadow_cull`, hub and `sp_a1_intro3` | | | 0 lights culled on both maps |
+| `shadow_cull` (before its removal), hub and `sp_a1_intro3` | | | 0 lights culled on both maps |
 | `vgui_shadow_skip`, hub | | | 21144 draws skipped |
 | `vgui_shadow_skip`, `sp_a1_intro3` | | | idle, counter unchanged |
 
@@ -94,7 +94,7 @@ has no age.
 
 **Demo stamps** (`tests/game/run_restrictions.cfg`). A Run mode CM attempt on `sp_a1_intro3` with
 `shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The checksum
-matches, and the demo stamps all 58 rows at tick 0 with value, effective state and status: every
+matches, and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
 practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
 "60 active". So the stamps record what is in effect, not only the setting.
 
@@ -126,7 +126,7 @@ is sampled no more often than a player who sets that `fps_max`, which R-cmd allo
 
 Status: **allowed** (counts in runs, badge unchanged), **pending** (`pending_approval`: works in
 runs, the badge says "fixes not verified"), **practice** (`practice_only`: off in Run mode),
-**removed**.
+**removed** (taken out of the client in #580; the row stays here as the record).
 
 "Baseline" means the row was on at its default in every timescale and physics stretch, so the
 numbers above include it: game time = wall time within the noise and identical jumps.

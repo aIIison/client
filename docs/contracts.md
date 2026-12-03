@@ -94,7 +94,7 @@ the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row bu
   `run_mode_name( )`.
 
 The table already has a row for every feature the plan names: the client features, the practice
-tools, p2boost's thirteen performance fixes (names, defaults, maxima and help copied from
+tools, p2boost's performance fixes (names, defaults, maxima and help copied from
 p2boost, all `pending_approval`) and the front-end trims. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
 issue, and a run status change also needs the verifiers. **Appending** a new row (and its
