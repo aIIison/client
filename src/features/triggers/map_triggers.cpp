@@ -108,6 +108,27 @@ namespace p2sr::triggers {
 		}
 	}
 
+	bool missing_from_map( const rule_t& rule, const map_entities_t& entities ) noexcept {
+		const bool         by_class = rule.m_target_name.empty( );
+		const std::string& target   = by_class ? rule.m_class_name : rule.m_target_name;
+		if( rule.m_kind != rule_kind_t::entity || target.empty( ) )
+			return false;
+
+		for( const map_entity_t& entity : entities.m_entities ) {
+			if( target_matches( target.c_str( ), by_class ? entity.m_class_name : entity.m_target_name ) )
+				return false;
+		}
+		if( by_class )
+			return true;
+
+		for( const map_output_t& output : entities.m_outputs ) {
+			if( target_matches( target.c_str( ), output.m_target ) )
+				return false;
+		}
+
+		return true;
+	}
+
 	void draw_map_triggers( WorldDraw& draw, const trigger_set_t& set, const map_entities_t& entities, const std::vector< map_pick_t >& picks, std::int32_t selected ) noexcept {
 		for( const map_pick_t& pick : picks ) {
 			if( pick.m_entity >= entities.m_entities.size( ) )

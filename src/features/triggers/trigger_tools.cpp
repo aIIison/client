@@ -19,6 +19,7 @@ namespace p2sr::triggers {
 		    { "index", ui_value_t::integer, offsetof( editor_rule_row_t, m_index ), 0 },
 		    { "selected", ui_value_t::toggle, offsetof( editor_rule_row_t, m_selected ), 0 },
 		    { "zone", ui_value_t::toggle, offsetof( editor_rule_row_t, m_zone ), 0 },
+		    { "missing", ui_value_t::toggle, offsetof( editor_rule_row_t, m_missing ), 0 },
 		    { "name", ui_value_t::text, offsetof( editor_rule_row_t, m_name ), sizeof( editor_rule_row_t::m_name ) },
 		    { "kind", ui_value_t::text, offsetof( editor_rule_row_t, m_kind ), sizeof( editor_rule_row_t::m_kind ) },
 		    { "action", ui_value_t::text, offsetof( editor_rule_row_t, m_action ), sizeof( editor_rule_row_t::m_action ) },
@@ -325,9 +326,9 @@ namespace p2sr::triggers {
 			return false;
 		}
 
-		// the map's own triggers, when the level runs already.
-		if( !m_entities_read )
-			load_entities( );
+		// the map's own triggers, when the level runs already: read again, as
+		// one can have removed itself since the level started (#654).
+		load_entities( );
 
 		// the inputs that fire from now on can become splits.
 		if( !m_logging )
@@ -339,8 +340,13 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::edit( ) {
+		const bool editing = m_editor.editing( );
 		if( !begin( ) )
 			return false;
+		if( editing ) {
+			load_entities( );
+			redraw( );
+		}
 
 		return open( );
 	}
@@ -773,6 +779,7 @@ namespace p2sr::triggers {
 				row.m_index             = static_cast< std::int32_t >( index );
 				row.m_selected          = static_cast< std::int32_t >( index ) == m_editor.selected( );
 				row.m_zone              = has_zone( rule.m_kind );
+				row.m_missing           = m_entities_read && missing_from_map( rule, m_entities );
 				copy_text( row.m_name, rule.m_name.c_str( ) );
 				copy_text( row.m_kind, kind_label( rule.m_kind ) );
 				copy_text( row.m_action, action_label( rule.m_action, set.m_default_action ) );
@@ -986,7 +993,8 @@ namespace p2sr::triggers {
 			print( context, line );
 			for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 				const rule_t& rule = set.m_rules[ index ];
-				std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s, %s)", index, rule.m_name.c_str( ), kind_name( rule.m_kind ), action_label( rule.m_action, set.m_default_action ) );
+				std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s, %s)%s", index, rule.m_name.c_str( ), kind_name( rule.m_kind ), action_label( rule.m_action, set.m_default_action ),
+				               m_entities_read && missing_from_map( rule, m_entities ) ? ", not in this level" : "" );
 				print( context, line );
 			}
 		} else

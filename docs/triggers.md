@@ -106,6 +106,10 @@ settings, `game_options/old_keys.h`).
   still work.
 - Rules can be renamed (rules that wait for one with `after` follow the new name), moved up
   and down, removed (rules that waited for it no longer wait), and set to Start, Split or Stop.
+- Every rule of the set is listed, whatever the level holds. An entity rule whose entity isn't
+  there when the panel opens (a trigger that removed itself, a rule from another map) says *Map
+  trigger not in this level*: nothing of it is drawn, and it can be edited like any other. An
+  entity that can't be seen but that another one's output names counts as there.
 - **Save and test** validates the set and writes `<user data>/triggers/user/<map>.triggers.json`
   in the format below (never anything under `triggers/base/`). The matcher reads the map's set
   again at once, so the next attempt uses it. *Hide* (or Esc) closes the panel and keeps

@@ -184,7 +184,7 @@
 			<div class="section">SPLITS, IN ORDER</div>
 			<div class="rules">
 				<div class="rule" data-for="rule : rules" data-class-selected="rule.selected" data-event-click="select(rule.index)">
-					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="rule-action">{{ rule.action }}</span>
+					<span class="rule-kind">{{ rule.kind }}</span><div class="rule-name"><div>{{ rule.name }}</div><div class="caption text-3 swap" data-class-hidden="!rule.missing">Map trigger not in this level</div></div><span class="rule-action">{{ rule.action }}</span>
 				</div>
 			</div>
 			<div class="controls">

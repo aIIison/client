@@ -1434,7 +1434,11 @@ namespace p2sr::tests {
 			add_entity( chain, "logic_relay", "r3", false, { { "r2", "Trigger" } } );
 			add_entity( chain, "trigger_once", "too_far", true, { { "r3", "Trigger" } } );
 			pick_map_triggers( set, chain, false, picks );
-			return ok && picks.empty( );
+			ok = ok && picks.empty( );
+
+			// #654: a named entity, or one an output names, is in the level.
+			return ok && !missing_from_map( set.m_rules[ 1 ], chain ) && missing_from_map( set.m_rules[ 2 ], chain ) && missing_from_map( set.m_rules[ 3 ], chain ) &&
+			       !missing_from_map( zone, chain ) && !missing_from_map( entity_rule( "Relay", "r2", "", "Trigger" ), chain ) && !missing_from_map( set.m_rules[ 3 ], entities );
 		}
 
 		// #429: the tools read the map's entities once the level starts and draw
@@ -1494,7 +1498,24 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "%s", fixture->m_printed.c_str( ) );
 
+			// #654: the door removes itself. reopened, the editor still lists its
+			// rule and only its trigger's box is gone from the world; removing the
+			// rule leaves nothing of it.
 			tools.set_view_enabled( false );
+			tools.set_editor_enabled( true );
+			fixture->m_entities = { };
+			add_entity( fixture->m_entities, "trigger_once", "other", true );
+			ok = ok && !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) && tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 0;
+			fixture->m_printed.clear( );
+			fixture->command( tools, "list" );
+			ok                  = ok && fixture->m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos;
+			fixture->m_entities = test_map( );
+			tools.edit( );
+			ok = ok && tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) && tools.editor( ).selected( ) == -1 && fixture->m_draw.count( ) == 0;
+			if( !ok )
+				std::printf( "%s", fixture->m_printed.c_str( ) );
+
+			tools.set_editor_enabled( false );
 			tools.remove( );
 			return ok && !tools.installed( );
 		}
