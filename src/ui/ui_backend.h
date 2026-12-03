@@ -180,7 +180,7 @@ namespace p2sr {
 	class UiBackend {
 	public:
 		static constexpr std::size_t max_models{ 64 };
-		static constexpr std::size_t max_variables{ 64 };
+		static constexpr std::size_t max_variables{ 72 };
 		static constexpr std::size_t input_capacity{ 256 };
 		// bound events waiting for the game thread; past this many, new
 		// ones are dropped and counted in warnings( ).

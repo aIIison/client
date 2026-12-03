@@ -121,7 +121,7 @@ namespace p2sr::cm {
 
 		// the board tab.
 		boards::board_panel_t& panel = m_panel;
-		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) &&
+		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) && ui.bind_integer( model, "panel_waiting", &m_waiting ) &&
 		        ui.bind_list( model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( model, "download_percent", &panel.m_download_percent ) &&
@@ -232,6 +232,11 @@ namespace p2sr::cm {
 			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice, m_index, board( ), m_detail );
 		else
 			m_detail = { };
+		const cm_actions_t& actions = m_sources.m_actions;
+		const char*         map     = m_index >= 0 && actions.m_board_pending ? cm_maps[ m_index ].m_file : nullptr;
+		m_waiting                   = !map ? 0 : actions.m_board_pending( actions.m_context, map, false ) ? 2
+		                                     : actions.m_board_pending( actions.m_context, map, true )    ? 1
+		                                                                                                  : 0;
 		build_board( );
 		build_stats( );
 	}

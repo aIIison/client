@@ -57,6 +57,11 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
+				// --cm loading: the times come half a second late (#643).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "loading" ) {
+					options.m_cm_loading = true;
+					++index;
+				}
 				// --cm long: hour-long times (#652).
 				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "long" ) {
 					options.m_cm_long = true;
@@ -266,7 +271,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
@@ -471,6 +476,8 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 		if( m_options.m_pause )
 			m_pause.frame( );
+		if( m_options.m_cm )
+			m_cm.frame( );
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
 		if( m_options.m_coop_lobby )

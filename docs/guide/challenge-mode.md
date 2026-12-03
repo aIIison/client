@@ -30,6 +30,9 @@ list. The table shows each chamber's **#**, **Chamber** name, your **PB**, the w
 bests and **Completed** counts the chambers you have finished. Type in **Search chambers** to find
 a chamber across every chapter.
 
+The times of a chapter show together once the boards have answered, and stay as they are while you
+look at them. A newer answer shows the next time you open the chapter.
+
 **The panel on the right** shows the selected chamber. Its four tabs are:
 
 - **Your runs**: your personal best, the world record, your gap to it and your board rank, a chart
