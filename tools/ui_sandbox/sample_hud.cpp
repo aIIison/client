@@ -41,14 +41,17 @@ namespace p2sr::sandbox {
 			return false;
 
 		// a PB of 9.42 (565 ticks) with Entry at 1.97 and Button at 5.02.
+		// --hud long uses an hour-long PB with a long name, so the captures
+		// show how the split columns handle their longest values (#651).
 		attempt_t pb{ };
 		std::snprintf( pb.m_map, sizeof( pb.m_map ), "sp_a1_intro2" );
 		std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
 		pb.m_result     = attempt_result_t::finished;
-		pb.m_ticks      = 565;
+		pb.m_ticks      = m_grow ? 288000 : 565;
 		pb.m_started_at = 1;
-		const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
-		m_store.record_attempt( pb, splits, 3 );
+		const split_t short_splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
+		const split_t long_splits[]{ { "A very long split name that must not overlap anything", 216000 }, { "Button", 252000 }, { "Exit", 288000 } };
+		m_store.record_attempt( pb, m_grow ? long_splits : short_splits, 3 );
 
 		// --hud fullgame: a fullgame PB whose first two maps took 1:30.00 and 2:45.00.
 		attempt_t fullgame_pb{ };
@@ -185,9 +188,14 @@ namespace p2sr::sandbox {
 			m_timer.set_comparison( comparison );
 		m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 		m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-		m_timer.split( "Entry", 1115 );
-		m_timer.split( "Button", 1292 );
-		m_state.m_tick = 1000 + 438;
+		if( m_grow ) {
+			m_timer.split( "A very long split name that must not overlap anything", 1000 + 216000 );
+			m_timer.split( "Button", 1000 + 252000 );
+		} else {
+			m_timer.split( "Entry", 1115 );
+			m_timer.split( "Button", 1292 );
+		}
+		m_state.m_tick = 1000 + ( m_grow ? 288000 : 438 );
 		return true;
 	}
 
