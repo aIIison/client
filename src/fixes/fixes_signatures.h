@@ -27,6 +27,12 @@ namespace p2sr::game {
 		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_accumulator{ };
 		std::ptrdiff_t frame_target_local{ };
+		// the direct call in CEngine::Frame that hands that accumulated
+		// interval to the host frame as its frame time (#580); the call is
+		// xref_frame_host_call into the signature. the limiter needs it to
+		// take the carried overshoot back out of the frame time.
+		const char*    frame_host_call{ };
+		std::ptrdiff_t xref_frame_host_call{ };
 
 		// projected shadow cache: the xref that loads CClientShadowMgr, its
 		// UpdateProjectedTexture and DestroyShadow vtable slots, and the

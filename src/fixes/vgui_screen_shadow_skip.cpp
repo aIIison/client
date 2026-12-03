@@ -3,7 +3,15 @@
 #include "address.h"
 #include "fixes_signatures.h"
 
+#include <cstring>
+
 namespace p2sr {
+
+	bool vgui_shadow_skip_map( const char* map ) noexcept {
+		// the co-op hub, both versions: the one map the skip was measured on
+		// (docs/performance.md), with its wall screens flush on the walls.
+		return map && ( std::strcmp( map, "mp_coop_lobby_3" ) == 0 || std::strcmp( map, "mp_coop_lobby_2" ) == 0 );
+	}
 
 	VguiScreenShadowSkip* VguiScreenShadowSkip::m_instance{ };
 
@@ -59,7 +67,7 @@ namespace p2sr {
 
 		// a depth-only pass cannot use the painted panel; report nothing drawn,
 		// exactly as the stock method does for an inactive screen.
-		if( skip->enabled( ) && skip->m_current_view_id &&
+		if( skip->enabled( ) && skip->map_allowed( ) && skip->m_current_view_id &&
 		    *skip->m_current_view_id == game::view_shadow_depth_texture ) {
 			skip->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return 0;

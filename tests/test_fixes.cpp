@@ -92,6 +92,55 @@ namespace p2sr::tests {
 			       carry_frame_overshoot( 0.0019f, 0.0020f, true ) == 0.0f;
 		}
 
+		// CEngine::Frame as REA shows it (docs/re/fixes.md, frame_host_call):
+		// every poll adds the real time since the last poll to the accumulator,
+		// a frame runs once it reaches the fps_max interval, the host simulates
+		// the accumulator, and the tail clears it (stock) or leaves the carry.
+		// with the carry, frames keep fps_max's schedule; with the carry taken
+		// back out at the host call, the host simulates exactly the real time.
+		// vgui_shadow_skip acts only in the co-op hub (#580).
+		bool test_vgui_shadow_skip_maps( ) {
+			return vgui_shadow_skip_map( "mp_coop_lobby_3" ) && vgui_shadow_skip_map( "mp_coop_lobby_2" ) && !vgui_shadow_skip_map( "sp_a1_intro3" ) &&
+			       !vgui_shadow_skip_map( "mp_coop_doors" ) && !vgui_shadow_skip_map( "" ) && !vgui_shadow_skip_map( nullptr );
+		}
+
+		bool test_frame_limiter_game_time( ) {
+			struct result_t {
+				double m_real;
+				double m_simulated;
+				int    m_frames;
+			};
+			const auto run = []( bool limiter, bool take_back ) {
+				constexpr float target = 1.0f / 300.0f;
+				float           accumulated{ }, carried{ };
+				double          now{ }, simulated{ }, last_frame{ };
+				int             frames{ };
+				for( int poll = 0; poll < 2000000 && now < 10.0; ++poll ) {
+					// polls 37 to 163 us apart, a fixed pseudo-random walk.
+					const double step = ( 37 + ( poll * 7919 ) % 127 ) * 0.000001;
+					now += step;
+					accumulated += static_cast< float >( step );
+					if( accumulated < target )
+						continue;
+					simulated += take_back ? host_frame_time( accumulated, carried ) : accumulated;
+					accumulated = carry_frame_overshoot( accumulated, target, limiter );
+					carried     = accumulated;
+					last_frame  = now;
+					++frames;
+				}
+				return result_t{ last_frame, simulated, frames };
+			};
+
+			const result_t stock     = run( false, true );
+			const result_t limited   = run( true, true );
+			const result_t untouched = run( true, false );
+			// stock and fixed: game time is real time (float rounding only);
+			// the carry without the take-back runs ahead by the overshoot.
+			return std::abs( stock.m_simulated - stock.m_real ) < 0.001 && std::abs( limited.m_simulated - limited.m_real ) < 0.001 &&
+			       untouched.m_simulated - untouched.m_real > 0.05 && limited.m_frames > stock.m_frames &&
+			       std::abs( limited.m_frames - 3000 ) <= 3 && host_frame_time( 0.004f, 0.0f ) == 0.004f && host_frame_time( 0.001f, 0.002f ) == 0.0f;
+		}
+
 		bool test_qpc( ) {
 			const auto      ticks = Qpc::ticks( 2.5 );
 			const Stopwatch disabled{ false };
@@ -610,6 +659,15 @@ namespace p2sr::tests {
 			      pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete + game.frame_complete_length ) ||
 			      game.frame_host_register % 4 != 0 || game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
 				return false;
+
+			// the host frame call (#580) is a direct call (E8 rel32) inside its
+			// signature, never wildcarded at the opcode.
+			if( game.frame_host_call ) {
+				const pattern::bytes_t call = pattern::parse( game.frame_host_call );
+				const auto             at   = static_cast< std::size_t >( game.xref_frame_host_call );
+				if( game.xref_frame_host_call < 0 || call.size( ) < at + 5 || call[ at ].m_wildcard || call[ at ].m_value != 0xe8 )
+					return false;
+			}
 
 			// hold_fov's fields come as one set (the second copy only where
 			// the update is inlined twice), and the call it swaps is the end
@@ -1825,6 +1883,8 @@ namespace p2sr::tests {
 		    { "fixes_load_progress", test_load_progress },
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
+		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
+		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },
 		    { "fixes_qpc", test_qpc },
 		    { "fixes_frustum", test_projected_frustum_views },
 		    { "fixes_flashlight_flush", test_flashlight_bucket_flush },

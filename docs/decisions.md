@@ -14,6 +14,25 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Every feature is checked against the speedrun rules, with measurements
+**Decision:** before the client goes to the verifiers, every row of the feature table gets a
+verdict against the Portal 2 speedrun rules (rules.portal2.sr and what speedrun.com links), and
+each verdict rests on something measured in the game (game time against wall time, tick counts,
+what is drawn, demo contents), not on how the code is supposed to behave. The five notes the
+verifiers wrote about p2boost's fixes are treated as claims to reproduce or disprove with numbers.
+A performance fix that the checks would leave as practice only is taken out of the client
+completely (its code, row, setting, tests and docs), with the reason kept under "Investigated and
+rejected" in `docs/performance.md`; no performance fix stays as a practice-only row. A fix that
+is legal only under some condition (a value range, certain maps) keeps working, and Run mode
+enforces the condition. The demos' verification stamps must show what each row really does in
+the run.
+**Means:** #580 adds `docs/verification.md` (one row per feature: rule, risk, measurement,
+result, status) and the repeatable `tests/game/timescale.ps1`. `frame_limiter` was found to run
+game time ahead of wall time and is fixed; `shadow_depth_fps` is off in Run mode below 30
+(`m_run_minimum` in `core/feature_table.h`); `vgui_shadow_skip` acts only in the co-op hub;
+`shadow_cull` and `vgui_screen_fps` are removed. `docs/guide/legal-runs.md` and
+`docs/performance.md` follow.
+
 ### 2026-12-03 · maintainer · The client's menus get sounds
 **Decision:** the client's screens should no longer be silent. Pointing at, clicking, switching and
 stepping things, going back, and screens coming and going make sounds, taken from Portal 2's own
