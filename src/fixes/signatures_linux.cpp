@@ -26,6 +26,11 @@ namespace p2sr::game {
 			signatures.frame_host_register   = offsetof( os::registers_t, m_ebx );
 			signatures.frame_accumulator     = 0x18;
 			signatures.frame_target_local    = 0x1c;
+			// push dword [ebx+18h]; call <host frame> (#580, #594): the float
+			// goes on the stack as one dword, a cdecl void (float) as on
+			// Windows.
+			signatures.frame_host_call      = "83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9";
+			signatures.xref_frame_host_call = 6;
 
 			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
 			// inlined at the end of two CShadowMgr functions (engine.so
