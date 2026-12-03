@@ -97,8 +97,8 @@
 			<span class="status text-5">Verifiers haven't approved the client itself yet</span>
 			<div class="row" style="gap: 16dp;">
 				<div class="hints">
-					<span class="hint"><span class="kbd">↑↓</span>Line</span>
-					<span class="hint"><span class="kbd">Enter</span>Fix</span>
+					<span class="hint swap" data-class-hidden="clear"><span class="kbd">↑↓</span>Line</span>
+					<span class="hint swap" data-class-hidden="clear"><span class="kbd">Enter</span>Fix</span>
 					<span class="hint"><span class="kbd">Esc</span>Back</span>
 				</div>
 				<div class="button small" data-event-click="close()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
