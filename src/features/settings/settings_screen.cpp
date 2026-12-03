@@ -226,9 +226,9 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, subsection ) )
 				slot.m_screen->set_subsection( slot.m_model, subsection );
 		};
-		*slot            = { this, invalid_model, 0 };
+		*slot            = { this, invalid_model, 0, false };
 		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
-		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_event( model, "settings", open_list, this ) &&
+		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
 		                   m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
 		if( bound )
 			slot->m_model = model;
@@ -247,8 +247,19 @@ namespace p2sr::settings {
 		if( !slot || subsection < 0 )
 			return;
 
+		if( slot->m_subsection != subsection )
+			turn_page( model );
 		slot->m_subsection = subsection;
 		m_ui.dirty( model, "subsection" );
+	}
+
+	void SettingsScreen::turn_page( ui_model_t model ) {
+		navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
+		if( !slot )
+			return;
+
+		slot->m_turned = !slot->m_turned;
+		m_ui.dirty( model, "turned" );
 	}
 
 	std::int32_t SettingsScreen::subsection( ui_model_t model ) noexcept {
@@ -261,6 +272,7 @@ namespace p2sr::settings {
 			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
 				m_search.clear( );
 				m_highlight = -1;
+				turn_page( m_handle );
 				publish( );
 				return true;
 			}
@@ -278,9 +290,13 @@ namespace p2sr::settings {
 			m_ui.close( m_pages[ index ].m_screen );
 		// every page's model, since the navigation doesn't say which model is
 		// which page's: a page left behind starts at its first one again.
-		for( const navigation_t& slot : m_navigation ) {
-			if( slot.m_model != m_handle )
-				set_subsection( slot.m_model, subsection );
+		// the page itself fades in, so its rows don't as well.
+		for( navigation_t& slot : m_navigation ) {
+			if( slot.m_model == invalid_model || slot.m_model == m_handle || subsection < 0 )
+				continue;
+
+			slot.m_subsection = subsection;
+			m_ui.dirty( slot.m_model, "subsection" );
 		}
 
 		return page < 0 ? open( ) : m_ui.open( m_pages[ static_cast< std::size_t >( page ) ].m_screen );
@@ -354,6 +370,7 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, section ) && section >= 0 && screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
 				screen->m_search.clear( );
 				screen->m_highlight = -1;
+				screen->turn_page( screen->m_handle );
 				screen->publish( );
 			}
 		} );

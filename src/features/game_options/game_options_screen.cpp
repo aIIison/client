@@ -285,12 +285,15 @@ namespace p2sr::game_options {
 
 	void GameOptionsScreen::opened( ) {
 		// every page is the same document: the one showing says which page
-		// this is. another page's search doesn't follow it there.
+		// this is. another page's search doesn't follow it there. both share
+		// the model too, so the page left behind shows the new rows already:
+		// they fade in on their own.
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
 				copy_text( m_page_id, page_ids[ page ] );
 				m_model.set_query( "" );
+				m_settings->turn_page( m_handle );
 			}
 		}
 		m_model.cancel_capture( );

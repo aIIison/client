@@ -125,7 +125,7 @@
 				</div>
 			</div>
 
-			<div class="settings-list">
+			<div class="settings-list page-turn" data-class-turned="turned">
 				<div class="settings-empty" data-if="matches == 0">No settings match your search.</div>
 				<div data-for="row : rows">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query == '' &amp;&amp; row.section == subsection">{{ row.label }}</div>

@@ -100,7 +100,7 @@ namespace p2sr::sandbox {
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
-		std::string                                          m_mid;              // --mid dropdown|toast|hover: what changes just before --screenshot
+		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section: what changes just before --screenshot
 
 		// --record <folder>: --frames pictures at --fps in one run, each
 		// frame a fixed step on from the last (the UI's clock too), saved as
@@ -111,7 +111,8 @@ namespace p2sr::sandbox {
 		std::int32_t m_record_frames{ 600 };
 		std::int32_t m_record_fps{ 60 };
 		std::int32_t m_warmup{ 30 };
-		std::int32_t m_mid_x{ };  // --mid hover X Y: where the mouse moves, in pixels
+		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
+		std::int32_t m_mid_x{ };     // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};
 

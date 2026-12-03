@@ -676,10 +676,10 @@ namespace p2sr {
 	// handling fades add.
 	//
 	// pages of one screen (Settings' categories: the body's screen-group
-	// attribute) switch in place: a page that opens while another of its
-	// group fades out after closing (the switch closes the one and opens
-	// the other) replaces it at once, with no fade either way, so nothing
-	// behind them shows through (#310).
+	// attribute) cross over in place (#645): the page that closes stays as
+	// it is underneath while the one that opens fades in over it, so nothing
+	// behind them shows through. switching back to a page that is still whole
+	// underneath fades out the pages over it instead.
 	void UiBackend::show_screen( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 		screen.m_document->Show( );
@@ -687,22 +687,27 @@ namespace p2sr {
 		m_backdrop_wanted = true;
 		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
+		const double      now   = ui_clock( );
 		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
-		bool              swap{ };
+		const bool        whole = screen.m_fading && screen.m_fade.opacity( now ) >= 1.0f;
 		for( screen_t& other : m_screens ) {
 			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
 			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
 				continue;
 
-			end_fade( other );
-			swap = true;
+			if( whole ) {
+				other.m_document->PullToFront( );
+				other.m_fade.start( 0.0f, now );
+			} else {
+				other.m_fade.hold( now );
+			}
 		}
 		// a document whose body says p2sr-open="instant" (the loading
 		// screen, #312) is fully opaque on the frame it opens: that frame may
 		// stay on screen for a second, and the first frame of a load already
 		// shows the stock loading screen behind it. it still fades out.
 		const bool instant = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "instant";
-		if( !swap && !instant ) {
+		if( !instant ) {
 			start_fade( screen, 1.0f );
 			return;
 		}
@@ -744,6 +749,7 @@ namespace p2sr {
 		if( !screen.m_open ) {
 			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
 			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+			screen.m_fade.settle( 0.0f, m_fade_now );
 		}
 		screen.m_fading = false;
 		--m_fading;
