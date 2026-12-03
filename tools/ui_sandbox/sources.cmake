@@ -21,5 +21,4 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sample_coop_lobby.cpp
   tools/ui_sandbox/sample_console.cpp
   tools/ui_sandbox/timeline.cpp
-  tools/ui_sandbox/cursor.cpp
 )

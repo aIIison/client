@@ -1,7 +1,7 @@
 #pragma once
 
 #include "config.h"
-#include "cursor.h"
+#include "pointer_cursor.h"
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
 #include "sample_demos.h"
@@ -245,7 +245,7 @@ namespace p2sr::sandbox {
 
 		// --record and --timeline.
 		Timeline                         m_timeline;
-		Cursor                           m_cursor;
+		PointerCursor                    m_cursor;
 		std::vector< os::input_event_t > m_timeline_events;
 		bool                             m_cursor_shown{ };
 

@@ -1,10 +1,13 @@
 #pragma once
 
+#include "frame_recorder.h"
+#include "pointer_cursor.h"
 #include "present_trace.h"
 #include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "spsc_ring.h"
+#include "test_pointer.h"
 #include "ui.h"
 #include "ui_event.h"
 #include "ui_sounds.h"
@@ -325,6 +328,18 @@ namespace p2sr {
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
 
+		// p2sr_test_pointer (test mode only, #574): steps for the UI's own
+		// scripted pointer, run after the ones queued before, through the
+		// same input path as the window's events, with an arrow drawn where
+		// it is. any thread.
+		void queue_test_pointer( std::vector< test_pointer_step_t > steps );
+
+		// p2sr_test_record (test mode only, #574): the presenting thread
+		// runs it after every frame.
+		FrameRecorder& recorder( ) noexcept {
+			return m_recorder;
+		}
+
 		// the game's window (os/window.h), null before it is known.
 		void* window( ) const noexcept {
 			return m_window;
@@ -344,7 +359,9 @@ namespace p2sr {
 
 		// the centre, in back buffer pixels, of the open screen's nth (from
 		// 0) shown element whose click action (data-event-click) is action,
-		// or starts with it when action ends in '*' (spaces don't count):
+		// or starts with it when action ends in '*' (spaces don't count;
+		// "change:<action>" finds a text field by its change action instead,
+		// and "<action>~<text>" only an element whose content has the text):
 		// where the probe would click it, transforms included. false when
 		// the screen isn't open or has no such element.
 		// the render thread, between frames: ui_sandbox --timeline aims its
@@ -470,6 +487,7 @@ namespace p2sr {
 		bool        traced_screen_covers( ) const noexcept;
 		void        apply( ui_command_t& command );
 		void        apply_input( );
+		void        deliver_input( const os::input_event_t& event );
 		void        to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
 		bool        deliver_capture( const os::input_event_t& event );
 		bool        deliver_shortcut( const os::input_event_t& event ) const;
@@ -553,9 +571,18 @@ namespace p2sr {
 			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
 		};
 
-		std::vector< capture_t > m_captures;      // guarded by m_command_mutex
-		std::string              m_probe_report;  // guarded by m_command_mutex
-		std::atomic_bool         m_capture_pending{ };
+		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+
+		// p2sr_test_pointer: steps waiting (guarded by m_command_mutex), the
+		// pointer and its arrow (render thread), and p2sr_test_record.
+		std::vector< test_pointer_step_t > m_pointer_steps;
+		std::atomic_bool                   m_pointer_pending{ };
+		TestPointer                        m_test_pointer;
+		std::vector< os::input_event_t >   m_pointer_events;
+		PointerCursor                      m_cursor;
+		FrameRecorder                      m_recorder;
+		std::string                        m_probe_report;  // guarded by m_command_mutex
+		std::atomic_bool                   m_capture_pending{ };
 
 		// what hud_size( ) answers from: written by the render thread (with
 		// try_lock, only when a measurement changed), read by the game thread.

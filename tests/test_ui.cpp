@@ -1932,6 +1932,78 @@ namespace p2sr::tests {
 			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
 		}
 
+		// p2sr_test_pointer's steps (#574): parsed from words, then played on
+		// the UI's clock one after another, each from where the last ended.
+		bool test_test_pointer( ) {
+			const auto parse = []( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
+				std::string error;
+				return parse_test_pointer( words, steps, error );
+			};
+			std::vector< test_pointer_step_t > steps;
+			bool                               ok = parse( { "glide", "100", "200", "500" }, steps ) && parse( { "click" }, steps ) && parse( { "type", "Landing", "zone" }, steps ) && parse( { "key", "a", "ctrl" }, steps ) &&
+			          parse( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps );
+			ok = ok && steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 && steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press && steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release &&
+			     steps[ 4 ].m_text == "Landing zone" && steps[ 5 ].m_key == os::key_t::a && steps[ 5 ].m_modifiers == os::modifier_control && steps[ 6 ].m_screen == "trigger_editor" &&
+			     steps[ 6 ].m_text == "select(rule.index)" && steps[ 6 ].m_nth == 1;
+			std::vector< test_pointer_step_t > refused;
+			ok = ok && !parse( { "glide", "1" }, refused ) && !parse( { "press", "thumb" }, refused ) && !parse( { "fly" }, refused ) && !parse( { "wait", "-5" }, refused ) && refused.empty( );
+
+			// glide 0.5 s to 100,200 from 0,0, then a click and the text.
+			TestPointer pointer;
+			for( std::size_t index = 0; index < 5; ++index )
+				pointer.add( steps[ index ] );
+			std::vector< os::input_event_t > events;
+			pointer.advance( 10.0, events );
+			ok = ok && events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move && events[ 0 ].m_x == 0 && pointer.shown( );
+			events.clear( );
+			pointer.advance( 10.25, events );
+			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100;
+			// the glide ends at 10.5: the move there and the press in the same frame.
+			events.clear( );
+			pointer.advance( 10.55, events );
+			ok = ok && events.size( ) == 2 && events[ 0 ].m_x == 100 && events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 && events[ 1 ].m_y == 200 && pointer.down( );
+			// the release 0.1 s after the press, then the first character at once.
+			events.clear( );
+			pointer.advance( 10.61, events );
+			ok = ok && events.size( ) == 2 && events[ 0 ].m_kind == os::input_kind_t::mouse_up && events[ 1 ].m_kind == os::input_kind_t::text && events[ 1 ].m_character == 'L' && !pointer.down( );
+			events.clear( );
+			pointer.advance( 20.0, events );
+			ok = ok && events.size( ) == 11 && events.back( ).m_character == 'e' && pointer.idle( );
+
+			// an element target the resolver finds, and one it doesn't.
+			pointer.add( steps[ 6 ] );
+			events.clear( );
+			pointer.advance( 30.0, events, []( void*, const std::string& screen, const std::string&, std::size_t nth, float& x, float& y ) {
+				x = 7.0f;
+				y = static_cast< float >( nth );
+				return screen == "trigger_editor";
+			} );
+			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0;
+			pointer.add( steps[ 6 ] );
+			pointer.advance( 31.0, events );
+			return ok && pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
+		}
+
+		// p2sr_test_record (#574): the 1/fps steps of wall time, and the QOI encoding.
+		bool test_frame_recorder( ) {
+			// a 3x2 BGRX image, 4 bytes of row padding: (10,20,30) twice, then
+			// (11,20,29) (a small step from the last), then a row of it repeated.
+			const std::uint8_t          pixels[]{ 30, 20, 10, 0, 30, 20, 10, 0, 29, 20, 11, 0, 9, 9, 9, 9, 29, 20, 11, 0, 29, 20, 11, 0, 29, 20, 11, 0, 9, 9, 9, 9 };
+			std::vector< std::uint8_t > image;
+			encode_qoi( pixels, 3, 2, 16, image );
+			const std::vector< std::uint8_t > expected{ 'q', 'o', 'i', 'f', 0, 0, 0, 3, 0, 0, 0, 2, 3, 0,
+			                                            0xfe, 10, 20, 30,  // a whole pixel: too far from black
+			                                            0xc0,              // the same again: a run of 1
+			                                            0x79,              // a small step: +1, 0, -1
+			                                            0xc2,              // three more the same, to the end: a run of 3
+			                                            0, 0, 0, 0, 0, 0, 0, 1 };
+
+			FrameRecorder recorder;
+			const bool    idle = !recorder.busy( ) && recorder.start( "x", 60.0, 0.0 ) && recorder.busy( ) && !recorder.start( "y", 60.0, 0.0 ) && !FrameRecorder( ).start( "z", 0.0, 0.0 );
+			return idle && image == expected && record_step( -1.0, 60.0 ) == 0 && record_step( 0.0, 60.0 ) == 0 && record_step( 1.0 / 60.0 - 1e-6, 60.0 ) == 0 &&
+			       record_step( 1.0 / 60.0 + 1e-6, 60.0 ) == 1 && record_step( 2.5, 60.0 ) == 150;
+		}
+
 		bool test_display_formats( ) {
 			char       text[ 32 ]{ };
 			const auto is = [ & ]( const char* expected ) {
@@ -2364,6 +2436,8 @@ namespace p2sr::tests {
 		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
+		    { "test pointer", test_test_pointer },
+		    { "frame recorder", test_frame_recorder },
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },

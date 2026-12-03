@@ -1,6 +1,7 @@
 #include "timeline.h"
 
 #include "files.h"
+#include "test_pointer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -35,19 +36,6 @@ namespace p2sr::sandbox {
 			return value >= 0 && words.size( ) <= at + 1;
 		}
 
-		bool modifier( const std::string& word, std::uint32_t& modifiers ) {
-			if( word == "shift" )
-				modifiers |= os::modifier_shift;
-			else if( word == "ctrl" )
-				modifiers |= os::modifier_control;
-			else if( word == "alt" )
-				modifiers |= os::modifier_alt;
-			else
-				return false;
-
-			return true;
-		}
-
 		// the words from at on as a target: `x y` or `@<screen> <name...>`.
 		bool target( const std::vector< std::string >& words, std::size_t at, std::size_t& used, timeline_step_t& step ) {
 			if( at < words.size( ) && words[ at ].size( ) > 1 && words[ at ][ 0 ] == '@' && at + 1 < words.size( ) ) {
@@ -75,7 +63,7 @@ namespace p2sr::sandbox {
 				if( words.size( ) > 2 && whole( words[ 2 ], step.m_frames ) && step.m_frames > 0 && target( words, 3, used, step ) ) {
 					bool good = true;
 					for( std::size_t at = 3 + used; at < words.size( ); ++at )
-						good = good && step.m_kind == kind_t::drag && modifier( words[ at ], step.m_modifiers );
+						good = good && step.m_kind == kind_t::drag && add_modifier( words[ at ], step.m_modifiers );
 					if( good )
 						return true;
 				}
@@ -90,10 +78,10 @@ namespace p2sr::sandbox {
 					return true;
 			} else if( what == "key" ) {
 				step.m_kind = kind_t::key;
-				step.m_key  = words.size( ) > 2 ? timeline_key( words[ 2 ] ) : os::key_t::unknown;
+				step.m_key  = words.size( ) > 2 ? key_named( words[ 2 ] ) : os::key_t::unknown;
 				bool good   = step.m_key != os::key_t::unknown;
 				for( std::size_t at = 3; at < words.size( ); ++at )
-					good = good && modifier( words[ at ], step.m_modifiers );
+					good = good && add_modifier( words[ at ], step.m_modifiers );
 				if( good )
 					return true;
 			} else if( what == "type" ) {
@@ -116,36 +104,6 @@ namespace p2sr::sandbox {
 			error = "wrong arguments for " + what;
 			return false;
 		}
-
-		// RmlUi's ease-in-out: slow off, fast through the middle, slow in.
-		float ease( float t ) noexcept {
-			return t < 0.5f ? 4.0f * t * t * t : 1.0f - ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * 0.5f;
-		}
-	}
-
-	os::key_t timeline_key( const std::string& name ) noexcept {
-		using os::key_t;
-		if( name.size( ) == 1 && name[ 0 ] >= 'a' && name[ 0 ] <= 'z' )
-			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( name[ 0 ] - 'a' ) );
-		if( name.size( ) == 1 && name[ 0 ] >= '0' && name[ 0 ] <= '9' )
-			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( name[ 0 ] - '0' ) );
-		if( name.size( ) >= 2 && name.size( ) <= 3 && name[ 0 ] == 'f' ) {
-			const int number = std::atoi( name.c_str( ) + 1 );
-			if( number >= 1 && number <= 12 )
-				return static_cast< key_t >( static_cast< int >( key_t::f1 ) + number - 1 );
-		}
-
-		struct named_t {
-			const char* m_name;
-			key_t       m_key;
-		};
-		constexpr named_t named[]{ { "up", key_t::up }, { "down", key_t::down }, { "left", key_t::left }, { "right", key_t::right }, { "home", key_t::home }, { "end", key_t::end }, { "page_up", key_t::page_up }, { "page_down", key_t::page_down }, { "insert", key_t::insert }, { "delete", key_t::delete_key }, { "backspace", key_t::backspace }, { "tab", key_t::tab }, { "enter", key_t::enter }, { "escape", key_t::escape }, { "space", key_t::space }, { "shift", key_t::shift }, { "ctrl", key_t::control }, { "alt", key_t::alt }, { "grave", key_t::grave } };
-		for( const named_t& key : named ) {
-			if( name == key.m_name )
-				return key.m_key;
-		}
-
-		return key_t::unknown;
 	}
 
 	bool parse_timeline( const std::string& text, std::vector< timeline_step_t >& steps, std::string& error ) {
@@ -237,7 +195,7 @@ namespace p2sr::sandbox {
 		// the glide under way: this frame's point on it, and a drag's release at its end.
 		if( m_glide_from_frame >= 0 ) {
 			const float t = std::min( 1.0f, static_cast< float >( frame - m_glide_from_frame ) / static_cast< float >( m_glide_frames ) );
-			const float e = ease( t );
+			const float e = ease_in_out( t );
 			move_to( m_from_x + ( m_to_x - m_from_x ) * e, m_from_y + ( m_to_y - m_from_y ) * e, m_dragging ? m_drag_modifiers : 0u, events );
 			if( t >= 1.0f ) {
 				m_glide_from_frame = -1;
