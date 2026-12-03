@@ -100,7 +100,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   still.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
-  by verifiers (e.g. performance fixes) is `pending_approval`.
+  by verifiers (e.g. Newer DXVK or modpacks) is `pending_approval`.
 - **Fail closed.** If a signature isn't found, the feature stays off and reports why in
   `p2sr_status`. It never crashes the game. The same goes for a mod that fails to load.
 - **Never modify the game install.** The client, its scripts and you never write, replace or

@@ -16,7 +16,7 @@ namespace p2sr::cm {
 		    "sv_cheats and host_timescale couldn't be read",
 		    "a server plugin was loaded",
 		    "an unverified mod was loaded",
-		    "performance fixes aren't verified yet",
+		    "unverified fixes were on",
 		    "modpacks aren't verified yet",
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );

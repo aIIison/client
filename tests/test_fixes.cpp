@@ -825,7 +825,7 @@ namespace p2sr::tests {
 		// the eleven of p2boost's thirteen performance rows the client keeps, in
 		// its order (shadow_cull and vgui_screen_fps were removed, #580), then the
 		// load rows appended after them (#146, #355),
-		// all pending approval and in the performance group.
+		// all allowed in runs and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
@@ -838,7 +838,7 @@ namespace p2sr::tests {
 					++count;
 			}
 			for( const feature_t row : rows ) {
-				if( feature_info( row ).m_group != feature_group_t::performance || feature_info( row ).m_run_status != run_status_t::pending_approval )
+				if( feature_info( row ).m_group != feature_group_t::performance || feature_info( row ).m_run_status != run_status_t::allowed )
 					return false;
 			}
 

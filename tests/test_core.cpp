@@ -67,8 +67,8 @@ namespace p2sr::tests {
 				for( std::size_t other = 0; other < index; ++other )
 					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
 						return false;
-				// the plan's rule: every performance fix waits for verifiers.
-				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::pending_approval )
+				// verifiers approved every performance fix after #580.
+				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
 					return false;
 				if( info.m_group == feature_group_t::practice && info.m_run_status != run_status_t::practice_only )
 					return false;
@@ -94,16 +94,21 @@ namespace p2sr::tests {
 			    strictest_run_status( values, available, run_mode_t::practice ) != run_status_t::practice_only )
 				return false;
 
+			// the performance fixes are allowed (#580).
 			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
-			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::pending_approval )
-				return false;
-
-			// a fix that failed to install doesn't count.
-			available[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// modpacks load in runs too, awaiting approval like the fixes.
+			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::pending_approval )
+				return false;
+
+			// a row that failed to install doesn't count.
+			available[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = false;
+			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
+				return false;
+
+			// modpacks load in runs too, awaiting approval like Newer DXVK.
 			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
 			return feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::pending_approval;
 		}
