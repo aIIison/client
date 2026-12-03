@@ -38,6 +38,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp
+  src/features/settings/settings_search.cpp
   src/features/timer/timer.cpp
   src/features/triggers/triggers_base.cpp
   src/features/triggers/triggers_file.cpp

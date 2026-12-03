@@ -279,7 +279,7 @@ namespace p2sr::tests {
 
 			// the row shows its menu and where it acts.
 			ok = ok && rows.set_condition( ghost, only_in::coop | only_in::orange );
-			model.set_query( "Ghost" );
+			model.reveal( ghost );
 			bool tagged{ };
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const row_t& row = model.rows( )[ index ];

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "settings_search.h"
 
 #include <array>
 #include <cstddef>
@@ -66,25 +67,25 @@ namespace p2sr::settings {
 		explicit SettingsModel( Config& config );
 
 		// rebuilds the sections and rows from the config, the selected
-		// section, the search and the capture state.
+		// section and the capture state.
 		void rebuild( );
 
-		// filters by label, description, name, section and owner, without
-		// case. a search lists matches from every section; an empty one goes
-		// back to the selected section.
-		void set_query( const char* query );
-
-		const char* query( ) const noexcept {
-			return m_query;
-		}
-
-		// shows one section's rows and ends a search. false out of range.
+		// shows one section's rows. false out of range.
 		bool select( std::size_t section );
 
-		// the section shown; -1 while a search lists every section's matches.
+		// shows the section that lists a setting (a mod's for a mod's
+		// setting). false for one the list doesn't show.
+		bool reveal( setting_id_t setting );
+
+		// the section shown.
 		std::int32_t selected( ) const noexcept {
-			return m_query[ 0 ] ? -1 : m_selected;
+			return m_selected;
 		}
+
+		// every row the list shows, for the search (#610), section by section
+		// in the navigation's order: its label, description, section (a mod's
+		// name for a mod's) and name, with the setting id as the item.
+		void search_entries( search_add_fn_t add, void* sink ) const;
 
 		const section_t* sections( ) const noexcept {
 			return m_sections.data( );
@@ -182,8 +183,7 @@ namespace p2sr::settings {
 		void                       add_heading( row_kind_t kind, const char* label );
 		void                       add_setting( setting_id_t setting, const setting_info_t& info );
 		void                       add_settings( const std::string& owner, const std::string& section );
-		std::vector< std::string > sections_of( const std::string& owner, bool searching ) const;
-		bool                       matches( const setting_info_t& info ) const noexcept;
+		std::vector< std::string > sections_of( const std::string& owner ) const;
 		const char*                owner_label( const std::string& owner ) const;
 		bool                       changed( bool result );
 
@@ -195,7 +195,6 @@ namespace p2sr::settings {
 		std::size_t                               m_section_count{ };
 		std::int32_t                              m_selected{ };
 		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
-		char                                      m_query[ 64 ]{ };
 		setting_id_t                              m_capturing{ invalid_setting };
 		row_state_fn_t                            m_row_state{ };
 		void*                                     m_row_state_context{ };
