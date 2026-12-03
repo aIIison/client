@@ -1,3 +1,4 @@
+#include "bridge_logic.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -1008,7 +1009,63 @@ namespace p2sr::tests {
 			return armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live;
 		}
 
+		// the coop spawn fix's hold (#624, fix 4): the host's server pauses,
+		// its tick stands still and the game's timer counts nothing. the
+		// timer counts the server's ticks from the CM timer's start and keeps
+		// no time across the pause, so a reset during it (the CM timer lower
+		// after the pause than before) times the new attempt from its own
+		// start with nothing from before, and without one the attempt
+		// carries on as if there was no pause.
+		bool test_timer_coop_pause( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			const auto      attempt  = []( bool reset, std::int32_t& ticks, std::int32_t& game_ticks, bool& running, std::int32_t& resets ) {
+                TempFolder     folder{ "timer" };
+                rig_t          rig;
+                CmTimerTracker game;
+                if( !rig.install( folder.path( ) ) )
+                    return false;
+                rig.load( "mp_coop_doors" );
+
+                // the engine bridge: one sample per simulated server tick.
+                std::int32_t base = 1000;
+                const auto   tick = [ & ]( std::int32_t at ) {
+                    const cm_timer_change_t change = game.sample( true, static_cast< float >( at - base ) * interval, at, interval );
+                    rig.frame( at );
+                    if( change.m_stopped ) {
+                        rig.m_events.dispatch( cm_timer_stop_event_t{ change.m_stop_tick, change.m_ticks, change.m_finished } );
+                        ++resets;
+                    }
+                    if( change.m_started )
+                        rig.m_events.dispatch( cm_timer_start_event_t{ change.m_start_tick } );
+                };
+
+                for( std::int32_t at = 1000; at <= 1100; ++at )
+                    tick( at );
+                // the hold: frames go on, the server's tick doesn't.
+                for( int frame = 0; frame < 300; ++frame )
+                    rig.frame( 1100 );
+                // the game restarted the chamber during the pause.
+                if( reset )
+                    base = 1100;
+                for( std::int32_t at = 1101; at <= 1160; ++at )
+                    tick( at );
+
+                ticks      = rig.m_timer.ticks( );
+                game_ticks = ticks_from_seconds( static_cast< float >( 1160 - base ) * interval, interval );
+                running    = rig.m_timer.state( ) == timer::timer_state_t::running;
+                return true;
+			};
+
+			std::int32_t ticks{ }, game_ticks{ }, resets{ };
+			bool         running{ };
+			const bool   carried_on = attempt( false, ticks, game_ticks, running, resets ) && running && ticks == 160 && game_ticks == 160 && resets == 0;
+			resets                  = 0;
+			const bool restarted    = attempt( true, ticks, game_ticks, running, resets ) && running && ticks == 60 && game_ticks == 60 && resets == 1;
+			return carried_on && restarted;
+		}
+
 		constexpr test_t tests[]{
+		    { "timer coop pause", test_timer_coop_pause },
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
 		    { "timer comparisons", test_comparisons },

@@ -72,6 +72,7 @@ namespace p2sr::sdk {
 	// command_number, tick_count, viewangles, forwardmove, sidemove, upmove
 	// and buttons. Portal 2's CPlayerInfo::GetLastUserCommand copies these
 	// fields from the same offsets (docs/re/engine_events.md).
+	inline constexpr std::size_t user_command_number{ 0x04 };
 	inline constexpr std::size_t user_command_view_angles{ 0x0c };
 	inline constexpr std::size_t user_command_forward_move{ 0x18 };
 	inline constexpr std::size_t user_command_side_move{ 0x1c };

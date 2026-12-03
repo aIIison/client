@@ -4,6 +4,7 @@
 #include "address.h"
 #include "client_view.h"
 #include "config.h"
+#include "coop_spawn.h"
 #include "detour.h"
 #include "display_handover.h"
 #include "engine_signatures.h"
@@ -1833,6 +1834,7 @@ namespace p2sr::tests {
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::prevent_ehm, 0, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
 			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, "Practice", "Custom EHM" },
+			    { feature_t::coop_spawn_fix, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};
 
 			settings::FeatureSettings::sources_t sources{ };
@@ -1865,6 +1867,273 @@ namespace p2sr::tests {
 
 			settings.remove( );
 			return ok;
+		}
+
+		// ---- coop_spawn_fix (#624) ---------------------------------------------------
+
+		// orange's respawn think runs on the server's tick plus the lead,
+		// however far ahead orange's own clock is: it would set the think
+		// for its own tick, 0 to 8 ticks ahead of the server, and run it
+		// when its clock got there.
+		bool test_coop_spawn_respawn( ) {
+			for( std::int32_t ahead = 0; ahead <= 8; ++ahead ) {
+				SpawnPacer   pacer;
+				std::int32_t think = 1000 + ahead + 120;  // orange's clock: 2 s after its death
+				std::int32_t respawned{ };
+				for( std::int32_t tick = 1000; tick < 1200 && !respawned; ++tick ) {
+					if( !pacer.tick( tick, life_respawnable, think ) ) {
+						// held: the game never runs it on orange's clock.
+						if( think != -1 )
+							return false;
+						continue;
+					}
+					if( pacer.think_tick( ) != tick + spawn_lead_ticks )
+						return false;
+					respawned = tick;
+					pacer.thought( life_alive, think );
+				}
+				if( respawned != 1000 + ahead + 120 - spawn_lead_ticks )
+					return false;
+
+				// the drop's first command runs on the respawn's clock, as if
+				// the game hadn't paused.
+				std::int32_t tick_base = 99999;
+				bool         paused    = true;
+				if( !pacer.command( true, tick_base, paused ) || tick_base != respawned + spawn_lead_ticks || paused || pacer.command( false, tick_base, paused ) )
+					return false;
+			}
+
+			// a think already due runs at once, on the clock of the tick plus
+			// the lead; a think the respawn sets again is held again.
+			SpawnPacer   pacer;
+			std::int32_t think = 50;
+			if( !pacer.tick( 100, life_respawnable, think ) || pacer.think_tick( ) != 106 )
+				return false;
+			think = 300;
+			pacer.thought( life_respawnable, think );
+			if( think != -1 || pacer.held_think( ) != 300 )
+				return false;
+
+			// alive, the partner's own think is left alone.
+			think = 400;
+			return !pacer.tick( 101, life_alive, think ) && think == 400 && pacer.held_think( ) == 0;
+		}
+
+		// how PhysicsSimulate is told to run the oldest commands only.
+		bool test_coop_spawn_simulate( ) {
+			const spawn_simulate_t usual = paced_simulate( 1, 1 ), all = paced_simulate( 5, 2 ), held = paced_simulate( 0, 4 ), late = paced_simulate( -1, 3 ),
+			                       one = paced_simulate( 1, 4 ), three = paced_simulate( 3, 5 ), none = paced_simulate( 0, 0 );
+			return !usual.m_hold && usual.m_sim_ticks == 0 && !all.m_hold && all.m_sim_ticks == 0 && held.m_hold && late.m_hold && !one.m_hold && one.m_sim_ticks == 4 &&
+			       !three.m_hold && three.m_sim_ticks == 3 && !none.m_hold && none.m_sim_ticks == 0;
+		}
+
+		// one host drop: orange dies, the schedule goes out, its commands
+		// come in bursts and the server runs one per tick, earliest first,
+		// so the 71-command drop takes 71 server ticks.
+		struct spawn_drop_t {
+			bool         m_ok{ true };
+			std::int32_t m_announced{ };  // the tick the schedule went out
+			std::int32_t m_respawned{ };  // the server tick of the respawn
+			std::int32_t m_landed{ };     // the server tick of the landing
+			std::int32_t m_drop_ticks{ };
+			std::int32_t m_first{ };  // the first paced command
+		};
+
+		spawn_drop_t run_spawn_drop( const std::int32_t* bursts, std::size_t burst_count ) {
+			constexpr std::int32_t drop_commands{ 71 };
+			spawn_drop_t           drop;
+			SpawnPacer             pacer;
+
+			// alive before: its commands run as they come.
+			std::int32_t next_command = 500;
+			std::int32_t tick_base    = 900;
+			for( std::int32_t tick = 880; tick < 900; ++tick ) {
+				std::int32_t think = -1;
+				pacer.tick( tick, life_alive, think );
+				pacer.announce( tick, life_alive );
+				bool paused{ };
+				drop.m_ok = drop.m_ok && pacer.command( true, tick_base, paused ) && !pacer.simulate( tick, 1, true ).m_hold;
+				pacer.ran( tick, next_command++, true, ++tick_base );
+			}
+
+			// dead at tick 900, its respawn set for tick 1010 on its clock.
+			std::int32_t think = 1010;
+			std::int32_t waiting{ };
+			std::int32_t oldest = next_command;
+			std::int32_t ran_in_drop{ };
+			std::uint8_t life = life_respawnable;
+			for( std::int32_t tick = 900, index = 0; tick < 1200 && !drop.m_landed; ++tick, ++index ) {
+				if( pacer.tick( tick, life, think ) ) {
+					life = life_alive;
+					pacer.thought( life, think );
+					drop.m_respawned = tick;
+					tick_base        = 0;
+				}
+				if( pacer.announce( tick, life ) ) {
+					pacer.sent( true );
+					drop.m_announced = tick;
+					drop.m_first     = pacer.schedule( ).m_first_command;
+				}
+
+				waiting += bursts[ static_cast< std::size_t >( index ) % burst_count ];
+				const spawn_simulate_t step = pacer.simulate( tick, waiting, true );
+				std::int32_t           run  = step.m_hold ? 0 : step.m_sim_ticks ? waiting - ( step.m_sim_ticks - 1 )
+				                                                                 : waiting;
+				// held until the start, then one a tick: the buffer from the
+				// dead time keeps it fed.
+				if( drop.m_respawned && tick >= drop.m_respawned && run != 1 )
+					drop.m_ok = false;
+				if( !drop.m_respawned && run != 0 )
+					drop.m_ok = false;
+
+				for( ; run > 0; --run, --waiting ) {
+					bool paused = true;
+					if( !pacer.command( true, tick_base, paused ) || paused || ( ran_in_drop == 0 && tick_base != drop.m_respawned + spawn_lead_ticks ) )
+						drop.m_ok = false;
+					++tick_base;
+					const bool landed = ++ran_in_drop >= drop_commands;
+					if( pacer.ran( tick, oldest++, landed, tick_base ) )
+						drop.m_landed = tick;
+				}
+			}
+
+			drop.m_drop_ticks = pacer.drop_ticks( );
+			return drop;
+		}
+
+		bool test_coop_spawn_drop( ) {
+			// steady, bursty, and long gaps: orange's connection doesn't matter.
+			static constexpr std::int32_t steady[]{ 1 };
+			static constexpr std::int32_t bursty[]{ 0, 2, 0, 3, 1, 0, 0, 2 };
+			static constexpr std::int32_t gaps[]{ 0, 0, 0, 0, 5, 0, 0, 3 };
+			for( const auto& [ bursts, count ] : { std::pair{ steady, std::size( steady ) }, std::pair{ bursty, std::size( bursty ) }, std::pair{ gaps, std::size( gaps ) } } ) {
+				const spawn_drop_t drop = run_spawn_drop( bursts, count );
+				if( !drop.m_ok || drop.m_announced != 900 || drop.m_first != 520 || drop.m_respawned != 1010 - spawn_lead_ticks || drop.m_drop_ticks != 71 ||
+				    drop.m_landed != drop.m_respawned + 70 )
+					return false;
+			}
+
+			// a pause stops the pacing; orange's client is told once.
+			SpawnPacer   pacer;
+			std::int32_t think = -1;
+			pacer.tick( 10, life_alive, think );
+			pacer.ran( 10, 40, true, 50 );
+			think = 200;
+			pacer.tick( 11, life_respawnable, think );
+			if( !pacer.announce( 11, life_respawnable ) )
+				return false;
+			pacer.sent( true );
+			if( !pacer.pacing( ) || !pacer.simulate( 12, 3, true ).m_hold || pacer.simulate( 13, 3, false ).m_hold || pacer.pacing( ) || !pacer.take_stop( ) ||
+			    pacer.take_stop( ) )
+				return false;
+
+			// a schedule that didn't go out paces nothing; one too close to
+			// the respawn isn't sent; a reset tells orange's client.
+			SpawnPacer late;
+			think = -1;
+			late.tick( 10, life_alive, think );
+			late.ran( 10, 40, true, 50 );
+			think = 18;
+			late.tick( 11, life_respawnable, think );
+			if( late.announce( 11, life_respawnable ) )
+				return false;
+			think = 200;
+			late.tick( 12, life_respawnable, think );
+			if( !late.announce( 12, life_respawnable ) )
+				return false;
+			late.sent( false );
+			if( late.pacing( ) || late.simulate( 13, 3, true ).m_hold )
+				return false;
+			late.announce( 13, life_respawnable );
+			late.sent( true );
+			late.reset( );
+			return !late.pacing( ) && late.held_think( ) == 0 && late.take_stop( );
+		}
+
+		// the full update hold: notice, hold, and its ways out.
+		bool test_coop_spawn_hold( ) {
+			using step_t     = spawn_hold_step_t;
+			const bool start = spawn_hold_step( true, 0.25f, false, false, -1, 0.0f ) == step_t::notice && spawn_hold_step( true, 0.1f, false, false, -1, 0.0f ) == step_t::none &&
+			                   spawn_hold_step( false, 0.5f, false, false, -1, 0.0f ) == step_t::none && spawn_hold_step( true, 0.5f, true, false, -1, 0.0f ) == step_t::none;
+			const bool notice = spawn_hold_step( true, 0.25f, false, false, 0, 0.0f ) == step_t::none &&
+			                    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames - 1, 0.0f ) == step_t::none &&
+			                    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames, 0.0f ) == step_t::hold &&
+			                    spawn_hold_step( false, 0.25f, false, false, 2, 0.0f ) == step_t::release && spawn_hold_step( true, 0.25f, true, false, 2, 0.0f ) == step_t::release;
+			const bool hold = spawn_hold_step( true, 0.25f, true, true, 4, 1.0f ) == step_t::none && spawn_hold_step( false, 0.25f, true, true, 4, 1.0f ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, true, true, 4, spawn_hold_seconds ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, false, true, 4, 1.0f ) == step_t::release;
+			return start && notice && hold;
+		}
+
+		// orange's client: the acknowledged command follows the schedule.
+		bool test_coop_spawn_prediction( ) {
+			const spawn_schedule_t schedule{ 501, 2000 };
+			if( scheduled_command( schedule, 1990 ) != 500 || scheduled_command( schedule, 2000 ) != 501 || scheduled_command( schedule, 2010 ) != 511 ||
+			    schedule_over( schedule, 2000 + spawn_pace_ticks - 1 ) || !schedule_over( schedule, 2000 + spawn_pace_ticks ) )
+				return false;
+
+			// held commands aren't acknowledged; never below the last snapshot's.
+			std::int32_t ack = 510;
+			if( !correct_acknowledged( schedule, 1999, 495, ack ) || ack != 500 )
+				return false;
+			ack = 510;
+			if( !correct_acknowledged( schedule, 1999, 505, ack ) || ack != 505 )
+				return false;
+			ack = 505;
+			if( correct_acknowledged( schedule, 1999, 505, ack ) || ack != 505 )
+				return false;
+			// on schedule, or late commands that ran at once: nothing changes.
+			ack = 511;
+			if( correct_acknowledged( schedule, 2010, 509, ack ) || ack != 511 )
+				return false;
+			ack = 505;
+			if( correct_acknowledged( schedule, 2010, 504, ack ) || ack != 505 )
+				return false;
+			// the schedule is over.
+			ack = 900;
+			if( correct_acknowledged( schedule, 2000 + spawn_pace_ticks, 495, ack ) || ack != 900 )
+				return false;
+
+			char line[ 32 ];
+			return format_spawn_schedule( schedule, line, sizeof( line ) ) && std::strcmp( line, "schedule 501 2000" ) == 0 && !format_spawn_schedule( schedule, line, 8 );
+		}
+
+		// outside the game it installs nothing and takes no line; the
+		// signatures match the recorded bytes on Windows, and are all unset
+		// on Linux until #630.
+		bool test_coop_spawn_install( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			CoopSpawn                       fix;
+			ConsoleCommandRegistry          commands;
+			fix.set_enabled( true );
+			const char* const words[]{ "schedule", "501", "2000" };
+			if( fix.install( portal2_modules_t{ }, Portal2Interfaces{ }, commands ) || fix.installed( ) || fix.receive( 3, words ) )
+				return false;
+			game_state_t state{ };
+			state.m_coop_role = coop_role_t::host;
+			fix.frame( state, 0.016f );
+			char text[ 160 ];
+			fix.describe( text, sizeof( text ) );
+			if( std::strstr( text, "0 respawns" ) == nullptr )
+				return false;
+
+			if( !game.portal_player_constructor )
+				return !game.client_state_acks && !game.player_physics_simulate_slot && !game.player_run_command_slot && !game.entity_think_slot && !game.prediction_packet_slot &&
+				       !game.engine_server_pause_slot && !game.player_command_contexts;
+
+			// server.dll deb9fc30: CPortal_Player's constructor up to its
+			// vtable (0x10670b2c) and next field store.
+			static constexpr std::uint8_t constructor[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x57, 0x8b, 0xf1, 0xe8, 0x72, 0xf9, 0xff, 0xff, 0xc7, 0x86, 0x58, 0x13, 0x00, 0x00,
+			                                             0xa8, 0xe8, 0x66, 0x10, 0xc7, 0x06, 0x2c, 0x0b, 0x67, 0x10, 0xc7, 0x86, 0x20, 0x12, 0x00, 0x00, 0x1c, 0x0b, 0x67, 0x10 };
+			// engine.dll 49ac3268: CL_PreprocessEntities' acknowledgement sums.
+			static constexpr std::uint8_t acks[]{ 0xe8, 0x04, 0xc2, 0x00, 0x00, 0x8d, 0xb0, 0x0c, 0x4a, 0x00, 0x00, 0xe8, 0xf9, 0xc1, 0x00, 0x00, 0x8b, 0x36, 0x2b, 0xb0,
+			                                      0x04, 0x4a, 0x00, 0x00, 0xe8, 0xec, 0xc1, 0x00, 0x00, 0x8b, 0xb8, 0xc4, 0x00, 0x00, 0x00, 0xe8, 0xe1, 0xc1, 0x00, 0x00,
+			                                      0x2b, 0xb8, 0x08, 0x4a, 0x00, 0x00, 0x8b, 0x0d, 0xdc, 0x01, 0x50, 0x10, 0x8b, 0x19, 0x57, 0xe8, 0xcd, 0xc1, 0x00, 0x00 };
+			return matches_recorded( game.portal_player_constructor, constructor, sizeof( constructor ) ) &&
+			       Address( constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0x10670b2cu && matches_recorded( game.client_state_acks, acks, sizeof( acks ) ) &&
+			       Address( acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x4a0c && Address( acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x4a04 &&
+			       Address( acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xc4 && game.player_physics_simulate_slot == 108 && game.player_run_command_slot == 453 &&
+			       game.entity_think_slot == 51 && game.prediction_packet_slot == 4 && game.engine_server_pause_slot == 121;
 		}
 
 		constexpr test_t tests[]{
@@ -1903,6 +2172,12 @@ namespace p2sr::tests {
 		    { "fixes_server_fix_rows", test_server_fix_rows },
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
 		    { "fixes_frametime_uncap", test_frametime_uncap },
+		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
+		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },
+		    { "fixes_coop_spawn_drop", test_coop_spawn_drop },
+		    { "fixes_coop_spawn_hold", test_coop_spawn_hold },
+		    { "fixes_coop_spawn_prediction", test_coop_spawn_prediction },
+		    { "fixes_coop_spawn_install", test_coop_spawn_install },
 		};
 	}
 

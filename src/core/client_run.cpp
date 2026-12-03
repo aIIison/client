@@ -211,8 +211,18 @@ namespace p2sr {
 		link_sources.m_fullgame = &m_fullgame;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
-		if( feature_available( feature_t::coop_link ) )
+		if( feature_available( feature_t::coop_link ) ) {
 			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
+			// the coop spawn fix (#624) talks to orange's client through the
+			// link, whether or not the link's own row is on.
+			coop_spawn_link_t spawn{ };
+			spawn.m_send    = member_callback< &Client::m_coop_link, &coop::Link::send_spawn >;
+			spawn.m_post    = member_callback< &Client::m_coop_link, &coop::Link::post_spawn >;
+			spawn.m_partner = member_callback< &Client::m_coop_link, &coop::Link::partner_spawn >;
+			spawn.m_context = this;
+			m_fixes.coop_spawn( ).set_link( spawn );
+			m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &m_fixes.coop_spawn( ) );
+		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );

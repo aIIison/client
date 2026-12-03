@@ -115,6 +115,8 @@ namespace p2sr {
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_performance", "Switch every performance fix on or off: p2sr_performance 0|1.", &PerformanceCommand );
 			m_commands.add( "p2sr_loads", "Print the last loads' phases: p2sr_loads [last|mark|clear]; mark starts the next load's clock now.", &LoadsCommand );
+			m_commands.add( "p2sr_coop_spawn_test", "Development: treat a split-screen partner as a remote one that follows coop_spawn_fix's schedules: p2sr_coop_spawn_test 0|1.",
+			                &CoopSpawnTestCommand );
 		} else {
 			require( false, "performance fixes: the console couldn't be reached; p2sr_performance is missing" );
 		}
@@ -183,6 +185,10 @@ namespace p2sr {
 		require( serials, server_ported ? "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count as the game has them"
 		                                : "prevent_ehm: not ported to this OS yet (#556)" );
 		require( serials, server_ported ? "custom_ehm: the server's entity removal wasn't found on this build" : "custom_ehm: not ported to this OS yet (#556)" );
+		// the coop partner's respawn and drop (#624, Linux #630).
+		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
+		         ported.portal_player_constructor ? "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't found on this build; coop plays as stock"
+		                                          : "coop_spawn_fix: not ported to this OS yet (#630); coop plays as stock" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -299,6 +305,7 @@ namespace p2sr {
 		m_heavy_entities.remove( );
 		m_steam_logon.remove( );
 		m_entity_serials.remove( );
+		m_coop_spawn.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -376,6 +383,8 @@ namespace p2sr {
 			return m_no_focus_sleep.installed( );
 		case feature_t::frametime_uncap:
 			return m_frametime_uncap.installed( );
+		case feature_t::coop_spawn_fix:
+			return m_coop_spawn.installed( );
 		default:
 			return false;
 		}
@@ -430,6 +439,7 @@ namespace p2sr {
 		// custom_ehm is practice_only: run mode gives it 0, which drops
 		// every request.
 		m_entity_serials.set_custom( on( feature_t::custom_ehm ) );
+		m_coop_spawn.set_enabled( on( feature_t::coop_spawn_fix ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -544,6 +554,9 @@ namespace p2sr {
 		case feature_t::custom_ehm:
 			std::snprintf( out, size, "%u serials set", m_entity_serials.custom_count( ) );
 			break;
+		case feature_t::coop_spawn_fix:
+			m_coop_spawn.describe( out, size );
+			break;
 		default:
 			break;
 		}
@@ -601,6 +614,7 @@ namespace p2sr {
 		}
 		fixes->m_state = event.m_state;
 		fixes->m_heavy_entities.set_role( event.m_state->m_coop_role );
+		fixes->m_coop_spawn.frame( *event.m_state, event.m_frame_time );
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the
@@ -656,6 +670,7 @@ namespace p2sr {
 			return;
 
 		fixes->m_load_trace.level_end( load_clock_ms( ), event.m_tick );
+		fixes->m_coop_spawn.level_end( );
 
 		fixes->m_shadow_cache.invalidate_all( );
 	}
@@ -739,6 +754,17 @@ namespace p2sr {
 		Fixes* fixes = m_instance;
 		if( fixes && fixes->m_host.m_client )
 			fixes->performance_command( command );
+	}
+
+	void P2SR_CDECL Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		bool on{ };
+		if( parse_toggle( command, on ) )
+			fixes->m_coop_spawn.set_test( on );
+		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n", fixes->m_coop_spawn.test( ) ? "on" : "off" );
 	}
 
 }

@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "console_commands.h"
+#include "coop_spawn.h"
 #include "display_handover.h"
 #include "entity_serials.h"
 #include "events.h"
@@ -51,8 +52,8 @@ namespace p2sr {
 	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
 	// hide_sar_chat (#335), ugc_download_guard (#193, #382),
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
-	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563) and
-	// frametime_uncap (#579), fixes
+	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
+	// frametime_uncap (#579) and coop_spawn_fix (#624), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -62,7 +63,8 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
 		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) || index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
-		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap );
+		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
+		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -77,7 +79,9 @@ namespace p2sr {
 	// p2boost's plugin callbacks map to events (fixes.cpp, on_* below).
 	class Fixes {
 	public:
-		static constexpr std::size_t max_problems{ 16 };
+		// room for every fix's reason: on an OS where most aren't ported
+		// yet, each still says why.
+		static constexpr std::size_t max_problems{ 40 };
 
 		using installed_fn_t       = void ( * )( Client& client );
 		using set_performance_fn_t = void ( * )( Client& client, const feature_values_t& values );
@@ -147,6 +151,11 @@ namespace p2sr {
 			m_performance_off = false;
 		}
 
+		// the coop spawn fix, which the client links to the coop link (#624).
+		CoopSpawn& coop_spawn( ) noexcept {
+			return m_coop_spawn;
+		}
+
 		// install failures, fixed strings, for p2sr_status.
 		std::size_t problem_count( ) const noexcept {
 			return m_problem_count;
@@ -172,6 +181,7 @@ namespace p2sr {
 		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
 		void        install_game_thread( );
@@ -244,6 +254,9 @@ namespace p2sr {
 		HeavyEntities m_heavy_entities;
 		SteamLogon    m_steam_logon;
 		EntitySerials m_entity_serials;
+
+		// the coop partner's respawn and drop on the server's clock (#624).
+		CoopSpawn m_coop_spawn;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;
