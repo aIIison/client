@@ -108,6 +108,30 @@ namespace p2sr::tests {
 			return feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::pending_approval;
 		}
 
+		// a rate below a row's Run mode minimum is off in Run mode and works in
+		// Practice (#580: shadow_depth_fps is legal only at 0 or 30 and up).
+		bool test_run_minimum( ) {
+			feature_values_t values{ };
+			feature_flags_t  available{ };
+			values.fill( 0 );
+			available.fill( true );
+			values[ static_cast< std::size_t >( feature_t::shadow_depth_fps ) ] = 1;
+			const bool low_off                                                  = !feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::run ) &&
+			                     !feature_active( feature_t::shadow_depth_fps, 29, true, run_mode_t::run ) &&
+			                     strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
+			const bool legal_on = feature_active( feature_t::shadow_depth_fps, 30, true, run_mode_t::run ) &&
+			                      feature_active( feature_t::shadow_depth_fps, 1000, true, run_mode_t::run ) &&
+			                      feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::practice );
+			// every other row keeps its whole range in Run mode.
+			bool others = true;
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				const auto which = static_cast< feature_t >( index );
+				if( which != feature_t::shadow_depth_fps && feature_table[ index ].m_run_minimum != 0 )
+					others = false;
+			}
+			return low_off && legal_on && others && feature_info( feature_t::shadow_depth_fps ).m_default >= 30;
+		}
+
 		struct counter_t {
 			int          m_calls{ };
 			std::int32_t m_last_tick{ };
@@ -1059,6 +1083,7 @@ namespace p2sr::tests {
 		    { "member_callback", test_member_callback },
 		    { "feature_table", test_feature_table },
 		    { "run_status", test_run_status },
+		    { "run_minimum", test_run_minimum },
 		    { "event_dispatch", test_event_dispatch },
 		    { "client_lifecycle", test_client_lifecycle },
 		    { "client_feature_command", test_client_feature_command },

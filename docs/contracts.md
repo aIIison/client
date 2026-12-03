@@ -77,11 +77,15 @@ One row per switchable feature, like p2boost's `fix_table.h`:
 `enum class feature_t` plus `feature_table[]` with a `static_assert` that keeps them in sync.
 Each `feature_info_t` row holds the name (used by `p2sr_feature` and the settings), the default
 value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`), the help text,
-the **run status** and the group.
+the **run status**, the group and the **Run mode minimum** (`m_run_minimum`, #580): for a rate row
+whose low values the verifiers don't accept, the lowest non-zero value Run mode allows. Below it
+the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row but
+`shadow_depth_fps`, whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
   verifiers, e.g. every performance fix) or `practice_only` (changes gameplay; always off in
-  run mode).
+  run mode). `feature_active` is false in Run mode for a `practice_only` row and for a value
+  under the row's Run mode minimum.
 - `run_mode_t`: `run` or `practice`.
 - `feature_group_t`: `client`, `practice`, `performance` (what `p2sr_performance 0|1` switches),
   `frontend`.

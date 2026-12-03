@@ -304,6 +304,13 @@ namespace p2sr::settings {
 			copy_text( note, size, "Practice mode only: switch with Run / Practice in the pause menu" );
 			return true;
 		}
+		// a rate the rules allow only from a minimum on (#580): below it the
+		// row is off in Run mode, and the note says so there.
+		const int minimum = feature_info( which ).m_run_minimum;
+		if( minimum > 0 && mode == run_mode_t::run ) {
+			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off. Not approved for runs yet", minimum, minimum - 1 );
+			return false;
+		}
 		if( status == run_status_t::pending_approval )
 			copy_text( note, size, pending_note );
 		return false;

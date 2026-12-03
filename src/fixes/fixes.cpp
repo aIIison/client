@@ -193,7 +193,7 @@ namespace p2sr {
             return signature ? mismatch : not_ported;
 		};
 		require( m_frame_limiter.install( m_modules ),
-		         why( names.frame_complete, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
+		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet (#594)" ) );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
 		require( m_flashlight_buckets.install( m_modules ),
@@ -517,7 +517,8 @@ namespace p2sr {
 			std::snprintf( out, size, "%llu passes skipped", static_cast< unsigned long long >( m_occlusion_skip.skipped_count( ) ) );
 			break;
 		case feature_t::vgui_shadow_skip:
-			std::snprintf( out, size, "%llu draws skipped", static_cast< unsigned long long >( m_vgui_screen_shadow_skip.skipped_count( ) ) );
+			std::snprintf( out, size, "%llu draws skipped, %s", static_cast< unsigned long long >( m_vgui_screen_shadow_skip.skipped_count( ) ),
+			               m_vgui_screen_shadow_skip.map_allowed( ) ? "acting on this map" : "idle: acts only in the co-op hub" );
 			break;
 		case feature_t::shadow_depth_reuse:
 		case feature_t::shadow_depth_fps:
@@ -660,6 +661,7 @@ namespace p2sr {
 
 		fixes->invalidate_render_caches( );
 		fixes->enforce_render_threading( );
+		fixes->m_vgui_screen_shadow_skip.set_map( event.m_map );
 	}
 
 	// p2boost's LevelShutdown: release map-owned state before Source begins

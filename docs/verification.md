@@ -1,0 +1,231 @@
+# Verification against the speedrun rules
+
+The pass of issue #580 (2026-12-03): every row of the feature table (`src/core/feature_table.h`)
+checked against the Portal 2 speedrun rules, with measurements where a row could change timing,
+physics, input or what is drawn. Each verdict says what was measured and what came out. Rows with
+nothing to measure (they change no game state) say why.
+
+The client as a whole still needs the verifiers' approval: the rules allow SourceAutoRecord as the
+only external modification and make exceptions case by case (R-ext below). This page is the
+evidence for that request. It is not the approval.
+
+## Rules used
+
+speedrun.com's Portal 2 rules point to the shared rules site, [rules.portal2.sr](https://rules.portal2.sr/).
+Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit `3cb8816`.
+
+| Ref | Section (rules.portal2.sr) | What this pass relies on |
+|---|---|---|
+| R-ext | General rules: External modifications | SAR is the only allowed modification; others need a moderator's exception |
+| R-cmd | General rules: Commands, and its command list (`commands.csv`) | allowed values per command, e.g. `fps_max` 30 to 999, `cl_fov` 45 to 140, `sar_hud_precision` 0 to 2, `sar_ent_slot_serial` banned |
+| R-hud | General rules: Commands, HUDs | a HUD is allowed when the game or SAR has an allowed equivalent |
+| R-gfx | General rules: Commands, Graphics | graphics commands are allowed unless they hide parts of the world or change default behavior majorly |
+| R-script | General rules: Scripting | automation only of non-functional commands during a run |
+| R-pre | General rules: Pre-run setup | no setup of a glitch before the run (e.g. EHM) |
+| R-asset | General rules: Asset modifications | no edited game binaries; modpacks only as curated by moderators |
+| R-coop | General rules: Cooperative play | no packet loss or fake lag that benefits the players |
+| R-misc | General rules: Miscellaneous | tickrate unchanged, FPS at most 1000, EHM banned, `sar_prevent_ehm` recommended |
+| R-time | Timing | demo time; Challenge Mode uses the game's own timer |
+| R-proof | Proof standards | demos for every segment |
+
+## Measurements
+
+All runs were hidden test games (`scripts/game_test.ps1`, 640 × 360, unfocused, fresh user data)
+on Windows, with the client's rows at their defaults unless a step changed them. Linux was not
+measured; see [Linux](#linux).
+
+**Timescale** (`tests/game/timescale.ps1`). `sp_a1_intro3`, `fps_max 300`, six 30 s stretches
+in one game: every performance row off, `frame_limiter` alone, off, `frame_limiter` alone, every
+performance row on, off. Game time is the tick count between the stretch's first and last frame
+line (`p2sr_debug_events 2`) over 60; wall time is the client log's timestamps of the two
+markers.
+
+Before the fix (p2boost's frame limiter as it was):
+
+| Stretch | Ticks in 30 s | FPS | Game / wall |
+|---|---:|---:|---:|
+| off | 1800 | 264.3 | 0.99950 |
+| `frame_limiter` | 1838 | 278.5 | 1.02057 |
+| off | 1800 | 274.9 | 0.99950 |
+| `frame_limiter` | 1860 | 287.0 | 1.03278 |
+| all performance rows | 1802 | 300.0 | 1.00064 |
+| off | 1800 | 274.9 | 0.99957 |
+
+After the fix (below):
+
+| Stretch | Ticks in 30 s | FPS |
+|---|---:|---:|
+| off | 1802 | 259.0 |
+| `frame_limiter` | 1802 | 271.8 |
+| off | 1802 | 276.7 |
+| `frame_limiter` | 1800 | 280.9 |
+| all performance rows | 1800 | 299.9 |
+| off | 1802 | 273.7 |
+
+Game / wall after the fix: 0.99953 to 1.00068 in every stretch.
+
+**Noise.** A tick is 1/60 s, so one stretch reads to ±1 tick (±0.06%); the two log clocks add
+about 15 ms (0.05%). Over the twelve stretches of both games, the off stretches spread over 2 ticks
+(0.11%). The test fails a stretch beyond 0.2%. The unfixed limiter's +2.1% and +3.3% are 20 to 30
+times that noise.
+
+**Physics** (`tests/game/physics.ps1`). `sp_a1_intro3`, `fps_max 300`: the same standing jump
+three times, with every performance row off, on, then off. From the first airborne tick each jump
+lasts 18 ticks and peaks at z = 997.3, and height, vertical speed and ground state are identical
+on every tick across the three jumps. Frames run at different times in each jump (about 4 to 5
+frames a tick), so this also shows the rows don't change how frames map to ticks.
+
+**Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
+from `p2sr_feature` over 10 s:
+
+| Setting | Depth maps rendered | Reused | Reads as |
+|---|---:|---:|---|
+| `shadow_depth_fps 1`, Practice | 10 | 8131 | a moving caster's shadow up to 1 s (60 ticks) old |
+| `shadow_depth_fps 30`, Practice | 293 | | at most 34 ms (2 ticks) old |
+| `shadow_depth_fps 120`, Practice | 1120 | | at most 8 ms |
+| `shadow_depth_fps 10`, Run mode, 10 frames | 12 | 3 | off in Run mode: rendered every frame |
+| `shadow_depth_fps 30`, Run mode, 10 frames | 0 | 14 | active |
+| `shadow_cull`, hub and `sp_a1_intro3` | | | 0 lights culled on both maps |
+| `vgui_shadow_skip`, hub | | | 21144 draws skipped |
+| `vgui_shadow_skip`, `sp_a1_intro3` | | | idle, counter unchanged |
+
+The three reuses in the Run mode window at 10 are same-frame reuse (`shadow_depth_reuse`), which
+has no age.
+
+**Demo stamps** (`tests/game/run_restrictions.cfg`). A Run mode CM attempt on `sp_a1_intro3` with
+`shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The checksum
+matches, and the demo stamps all 58 rows at tick 0 with value, effective state and status: every
+practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
+"60 active". So the stamps record what is in effect, not only the setting.
+
+## Verifier notes on p2boost's fixes
+
+| Note | Reproduced? | Numbers | Applied |
+|---|---|---|---|
+| `frame_limiter` changes the timescale by about 0.2% | Yes, larger here | +2.1% and +3.3% at `fps_max 300` (1838 and 1860 ticks in 30 s) | Fixed: game time = wall time (1800 to 1802 ticks) |
+| `vgui_shadow_skip` is safe in the lobby only | Not disproved: it acted only in the hub anyway | 21144 skips in the hub, 0 in `sp_a1_intro3` | Restricted to `mp_coop_lobby_2` and `mp_coop_lobby_3` |
+| `shadow_depth_fps` at a very low value can matter | Yes | at 1, a shadow can be 60 ticks old; at 30, 2 ticks | Run mode: 1 to 29 count as off |
+| `shadow_cull` is unsafe through portals for about 0.6% | Gain not reproduced | 0 lights culled in the hub and in `sp_a1_intro3` | Removed |
+| `vgui_screen_fps` changes colors and timing on screen | Yes, by construction | orange and blue art drawn yellow and cyan; content at N FPS | Removed |
+
+**Why the frame limiter changed game time.** `CEngine::Frame` gives the host frame the same float
+it compares with `fps_max`. p2boost's carry left the overshoot in that float, so the next frame
+simulated it again, and game time ran ahead by the overshoot. That happens on every frame that
+reaches the cap, so the effect grows with how often the game hits `fps_max`. The fix keeps the
+carry for the deadline (each frame is due one interval after the previous one was due, and a frame
+more than 10% late restarts the schedule, so no catch-up frames) and passes the host frame the
+real time since the previous frame, as the stock engine does ([re/fixes.md](re/fixes.md#frame_host_call)).
+`tests/test_fixes.cpp` (`fixes_frame_limiter_game_time`) simulates 10 s at 300 fps and checks
+game time against real time within 1 ms.
+
+**Input timing.** The game samples input once per frame and builds one command per tick. With the
+fixed limiter the frame rate stays under `fps_max` (272 and 281 FPS against a cap of 300), so input
+is sampled no more often than a player who sets that `fps_max`, which R-cmd allows up to 999.
+
+## Every row
+
+Status: **allowed** (counts in runs, badge unchanged), **pending** (`pending_approval`: works in
+runs, the badge says "fixes not verified"), **practice** (`practice_only`: off in Run mode),
+**removed**.
+
+"Baseline" means the row was on at its default in every timescale and physics stretch, so the
+numbers above include it: game time = wall time within the noise and identical jumps.
+
+### Client
+
+| Row | Rule | Risk | How measured | Result | Status |
+|---|---|---|---|---|---|
+| `cm_timer` | R-time, R-hud (`sar_speedrun_*`) | a time other than the game's | baseline; `test_timer.cpp`, `tests/game/cm_finish.ps1`; stamp test: finish at 30 ticks | reads game ticks, changes none | allowed |
+| `autosplitter` | R-time | none to the game; splits only | baseline; `test_fullgame.cpp`, `tests/game/fullgame.cfg` | reads map changes | allowed |
+| `load_removal` | R-time | a run time other than demo time | `tests/game/fullgame_demos.ps1` (timer ticks = demo ticks) | counts the demos' ticks | allowed |
+| `triggers` | R-cmd (`sar_mtrigger_legacy_*`) | none; zones only split | baseline; `test_triggers.cpp` | split only | allowed |
+| `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded, checksum matches) | records | allowed |
+| `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs | position, angles and velocity allow 3 decimals; the rules allow 2 | allowed; decision needed (#596) |
+| `pb_ghost` | R-cmd (`ghost_*`) | none; drawn only | `test_ghost.cpp`, `tests/game/ghost.cfg` | drawn, never collides | allowed |
+| `auto_restart` | R-script | an automated restart | `test_restart.cpp` | ends an attempt that is behind PB; nothing it ends can be submitted | allowed |
+| `coop_link` | R-coop | network effect on the game | `test_coop.cpp`, `tests/game/coop_link.cfg` | a handful of sync lines per attempt over the game's connection, nothing per frame, nothing to a stock partner; no loss or lag | allowed |
+| `leaderboards` | none | none in a run | `test_leaderboard.cpp` | menu only | allowed |
+| `settings_screen` | none | none | `test_menus.cpp` | menu only | allowed |
+| `hold_fov` | R-cmd (`cl_fov` 45 to 140) | a FOV outside the range | `tests/game/fov.cfg`; menu range 45 to 140 | keeps the player's allowed value through loads | allowed |
+| `hold_viewmodel_fov` | R-cmd (`sar_force_viewmodel_fov`) | none; the gun model only | `tests/game/viewmodel_fov.cfg` | as SAR | allowed |
+| `hide_coop_score` | R-cmd (`sar_disable_coop_score_hud`) | none | `tests/game/coop_hud.cfg` | as SAR | allowed |
+| `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
+| `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
+| `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | pending |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1` | badge says "modpacks not verified" | pending |
+| `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
+| `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | pending; could be allowed (see below) |
+| `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | pending |
+| `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
+| `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
+| `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
+| `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | pending; could be allowed (see below) |
+| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
+| `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
+
+### Practice
+
+| Row | Rule | Risk | How measured | Result | Status |
+|---|---|---|---|---|---|
+| `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
+| `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
+| `noclip` | R-cmd | changes movement | as above | off in Run mode | practice |
+| `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |
+| `trigger_view` | R-hud (`sar_hud_trace` and similar banned) | shows hidden triggers | as above | off in Run mode | practice |
+| `segment_loops` | R-script | automated setup | as above | off in Run mode | practice |
+| `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
+| `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
+
+### Performance
+
+| Row | Rule | Risk | How measured | Result | Status |
+|---|---|---|---|---|---|
+| `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300 | pending |
+| `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | pending |
+| `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | pending |
+| `flashlight_flush` | R-gfx | none; the same draws, cheaper | physics test | identical ticks | pending |
+| `xinput_throttle` | R-misc | a controller found up to 1 s late | physics test | identical ticks; only empty slots | pending |
+| `occlusion_skip` | R-gfx | something not drawn | physics test | only on maps without occluders, where the pass culls nothing | pending |
+| `vgui_shadow_skip` | R-gfx | a screen's shadow missing | shadow test | 21144 skips in the hub; restricted to `mp_coop_lobby_2` and `mp_coop_lobby_3` in every mode | pending |
+| `shadow_depth_reuse` | R-gfx | none; the same map, same frame | shadow and physics tests | reuse within one frame only | pending |
+| `shadow_cull` | R-gfx | a shadow lost through a portal | shadow test | 0 culls in the hub and `sp_a1_intro3`; p2boost's +0.6% is within noise | removed |
+| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop) | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120 | pending |
+| `shadow_depth_fps` | R-gfx | a moving shadow up to 1/N s old | shadow test; stamp test; `run_minimum` unit test | Run mode: 1 to 29 count as off (stamp "10 off"); 30 and up act | pending |
+| `vgui_screen_fps` | R-gfx | changed colors; screen content at N FPS | p2boost's comparison | already unavailable in the client | removed |
+| `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead | pending |
+| `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | pending |
+| `load_progress_fps` | R-cmd | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | pending |
+| `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | pending |
+
+### Frontend
+
+| Row | Rule | Risk | How measured | Result | Status |
+|---|---|---|---|---|---|
+| `hide_stock_menu` | none | none | `tests/game/frontend_trims.cfg` | menu only | allowed |
+| `main_menu` | none | none | `test_menus.cpp` | menu only | allowed |
+| `pause_menu` | R-time | pause timing | `test_pause.cpp`, `tests/game/pause.cfg` | pauses as the game's menu does | allowed |
+| `loading_screen` | R-time | ticks during a load | `tests/game/loading.cfg` | drawn over the load; the load is the game's | allowed |
+| `hide_cm_popup` | R-cmd (`sar_disable_challenge_stats_hud`) | coop start out of step | `tests/game/cm_popup.cfg` (single player) | single player as SAR; coop not measured | allowed; decision needed (#597) |
+| `coop_lobby` | R-coop | none | `test_coop_lobby.cpp`, `tests/game/coop_lobby.cfg` | starts the same maps as the game's lobby | allowed |
+| `console` | R-cmd | none; the same commands | `test_console.cpp` | runs what the player types | allowed |
+
+## Open questions for the maintainer and verifiers
+
+- **HUD decimals (#596).** The rules cap `sar_hud_precision` and `sar_hud_velocity_precision` at 2.
+  The client's position, angles and velocity readouts allow 3. Run mode should cap them at 2.
+- **The stats popup in coop (#597).** SAR keeps coop players in step by closing blue's popup only
+  after orange closes theirs (`sar_disable_challenge_stats_hud_partner`). The client's coop behavior
+  wasn't measured here.
+- **Rows with a SAR equivalent.** `no_weapon_sway` (`sar_disable_weapon_sway`) and `prevent_ehm`
+  (`sar_prevent_ehm`, which the rules recommend) do what an allowed SAR command does. Whether they
+  can be **allowed** is the verifiers' call.
+- **`vgui_shadow_skip` in the stamps.** The stamp says "1 active" on every map, but the fix acts
+  only on the two hub maps. The demo header names the map, so a verifier can tell. Showing it as
+  idle off the hub would need a per-map state in the feature table.
+- **`m_run_minimum`.** `feature_info_t` in `core/feature_table.h` gained a field for the Run mode
+  minimum. Settings are saved by name, so no saved file changes.
+
+## Linux
+
+Nothing above ran on Linux. The frame limiter's host call has no Linux signature yet, so the row
+stays unavailable there (#594). The other rows' Linux state is unchanged by this pass.

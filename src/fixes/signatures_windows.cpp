@@ -18,6 +18,9 @@ namespace p2sr::game {
 			signatures.frame_host_register   = offsetof( os::registers_t, m_esi );
 			signatures.frame_accumulator     = 0x18;
 			signatures.frame_target_local    = 8;
+			// fld [esi+18h]; push ecx; fstp [esp]; call <host frame> (#580).
+			signatures.frame_host_call      = "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08";
+			signatures.xref_frame_host_call = 16;
 
 			signatures.shadow_manager             = "50 57 53 B9 ? ? ? ? E8 ? ? ? ? 5F 5B 5E 5D C3";
 			signatures.xref_shadow_manager_object = 4;

@@ -130,6 +130,10 @@ namespace p2sr {
 		const char*     m_help;
 		run_status_t    m_run_status;
 		feature_group_t m_group;
+		// the lowest non-zero value Run mode allows (#580): a rate row set
+		// between 1 and this is off in Run mode, as if it were 0. 0 for rows
+		// with no such limit.
+		int m_run_minimum{ };
 	};
 
 	inline constexpr feature_info_t feature_table[]{
@@ -162,7 +166,7 @@ namespace p2sr {
 	    { "shadow_depth_reuse", 1, 1, "reuse depth maps another view rendered this frame", run_status_t::pending_approval, feature_group_t::performance },
 	    { "shadow_cull", 1, 1, "skip depth maps whose light volume misses the view", run_status_t::pending_approval, feature_group_t::performance },
 	    { "partner_view_fps", 120, 1000, "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = every frame)", run_status_t::pending_approval, feature_group_t::performance },
-	    { "shadow_depth_fps", 120, 1000, "also reuse shadow-depth maps across frames, refreshed this often (0 = off)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "shadow_depth_fps", 120, 1000, "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or more)", run_status_t::pending_approval, feature_group_t::performance, 30 },
 	    { "vgui_screen_fps", 0, 1000, "opt-in: in-world screens (lobby boards, signs) repaint at most this often and are drawn from a cached texture in between (0 = off); glowing or translucent screen art composites differently", run_status_t::pending_approval, feature_group_t::performance },
 	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::pending_approval, feature_group_t::performance },
 
@@ -219,12 +223,16 @@ namespace p2sr {
 	}
 
 	// a feature acts only when it is switched on, installed, and allowed in the
-	// current mode.
+	// current mode: in Run mode not practice_only, and not below the row's
+	// Run mode minimum.
 	inline bool feature_active( feature_t which, int value, bool available, run_mode_t mode ) noexcept {
 		if( !value || !available )
 			return false;
+		if( mode == run_mode_t::practice )
+			return true;
 
-		return mode == run_mode_t::practice || feature_info( which ).m_run_status != run_status_t::practice_only;
+		const feature_info_t& info = feature_info( which );
+		return info.m_run_status != run_status_t::practice_only && value >= info.m_run_minimum;
 	}
 
 	// the strictest run status among the active features; what the run-mode
