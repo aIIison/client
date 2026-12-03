@@ -275,6 +275,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
 			g_client.m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
 		} );
+		// p2sr_preflight: the pre-run check's lines (#611), for development
+		// and the game test (tests/game/preflight.cfg); players open it from
+		// the run badge.
+		client.m_engine.add_command( "p2sr_preflight", "Print the pre-run check: what keeps an attempt from counting or from showing as verified.", []( const sdk::CCommand& ) {
+			g_client.m_preflight.print( &console_print_line, nullptr );
+		} );
 		// the modpacks' commands (#230), for development and game tests
 		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
 		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {

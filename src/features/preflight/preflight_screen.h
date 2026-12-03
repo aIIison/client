@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "events.h"
 #include "game_state.h"
 #include "preflight/preflight.h"
@@ -87,6 +88,10 @@ namespace p2sr::preflight {
 		bool legal( ) const noexcept {
 			return m_count == 0;
 		}
+
+		// p2sr_preflight, for development and the game tests: the setup read
+		// again, then one line per line of the check, or that it is legal.
+		void print( print_fn_t print, void* context );
 
 	private:
 		void read( );

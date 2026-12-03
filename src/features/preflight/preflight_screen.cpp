@@ -3,6 +3,7 @@
 #include "screen_input.h"
 
 #include <cstddef>
+#include <cstdio>
 
 namespace p2sr::preflight {
 	namespace {
@@ -158,6 +159,25 @@ namespace p2sr::preflight {
 			break;
 		default:
 			break;
+		}
+	}
+
+	void PreflightScreen::print( print_fn_t print, void* context ) {
+		read( );
+		if( m_open )
+			publish( );
+		if( !print )
+			return;
+
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s", m_badge.m_text, m_open ? "open" : "closed" );
+		print( context, text );
+		if( !m_count )
+			print( context, "[p2sr]   nothing to fix: the setup is legal" );
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			const line_t& line = m_lines[ index ];
+			std::snprintf( text, sizeof( text ), "[p2sr]   %s (%s): %s", line.m_title, line.m_counts ? "doesn't count" : "not verified", line.m_can_fix ? line.m_button : line.m_when );
+			print( context, text );
 		}
 	}
 
