@@ -43,13 +43,66 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
+		// one of a modpack's own VPKs, in its folder's top: a directory file
+		// <name>_dir.vpk with its archives <name>_000.vpk and on, or a single
+		// file VPK <name>.vpk that holds its tree and its data.
+		struct pack_vpk_t {
+			fs::path                m_file;  // the directory file, or the single file
+			std::vector< fs::path > m_archives;
+			bool                    m_single{ };
+		};
+
 		// what a modpack's folder holds: the loose files it packs (packed_loose
-		// and sound_file, each sorted) and its own VPKs' directory files, sorted.
+		// and sound_file, each sorted) and its own VPKs, sorted.
 		struct pack_files_t {
 			std::vector< loose_file_t > m_loose;
 			std::vector< loose_file_t > m_sounds;
-			std::vector< fs::path >     m_vpks;
+			std::vector< pack_vpk_t >   m_vpks;
 		};
+
+		// "<name>_000.vpk" to "<name>": an archive of a directory file's
+		// set; empty for any other name.
+		std::string archive_base( const std::string& path ) {
+			constexpr std::size_t number_length{ 8 };  // "_000.vpk"
+			if( path.size( ) <= number_length || !ends_with( path, ".vpk" ) )
+				return { };
+
+			const std::size_t at = path.size( ) - number_length;
+			if( path[ at ] != '_' )
+				return { };
+			for( std::size_t digit = at + 1; digit < at + 4; ++digit )
+				if( path[ digit ] < '0' || path[ digit ] > '9' )
+					return { };
+
+			return path.substr( 0, at );
+		}
+
+		// the VPKs among a modpack's top files (paths as normalize_path
+		// spells them, with where they are): every directory file with its
+		// archives, and every other .vpk alone. an archive without its
+		// directory file is a single file VPK of that name.
+		std::vector< pack_vpk_t > group_vpks( std::vector< std::pair< std::string, fs::path > > files ) {
+			std::sort( files.begin( ), files.end( ) );
+			std::vector< pack_vpk_t > vpks;
+			const auto                has_directory = [ &files ]( const std::string& base ) {
+                return std::any_of( files.begin( ), files.end( ), [ &base ]( const auto& file ) { return file.first == base + dir_suffix; } );
+			};
+			for( const auto& [ path, where ] : files ) {
+				if( ends_with( path, dir_suffix ) ) {
+					pack_vpk_t vpk;
+					vpk.m_file             = where;
+					const std::string base = without_suffix( path, dir_suffix );
+					for( const auto& [ other, other_where ] : files )
+						if( archive_base( other ) == base )
+							vpk.m_archives.push_back( other_where );
+					vpks.push_back( std::move( vpk ) );
+				} else if( const std::string base = archive_base( path ); base.empty( ) || !has_directory( base ) ) {
+					vpks.push_back( { where, { }, true } );
+				}
+			}
+
+			return vpks;
+		}
 
 		// one file per path: a second spelling of a path (Linux tells case
 		// apart) loses.
@@ -77,8 +130,9 @@ namespace p2sr::modpacks {
 		}
 
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
-			pack_files_t    files;
-			std::error_code error;
+			pack_files_t                                      files;
+			std::vector< std::pair< std::string, fs::path > > top_vpks;
+			std::error_code                                   error;
 			for( fs::recursive_directory_iterator it{ folder, fs::directory_options::skip_permission_denied, error }, end; !error && it != end; it.increment( error ) ) {
 				if( !it->is_regular_file( error ) )
 					continue;
@@ -89,10 +143,10 @@ namespace p2sr::modpacks {
 				if( phy_file( path ) )
 					refuse_phy( info, path );
 				if( at_root ) {
-					// the modpack's own VPKs; its archives come with them, and
-					// anything else at the top (a readme) isn't game content.
-					if( ends_with( path, dir_suffix ) )
-						files.m_vpks.push_back( it->path( ) );
+					// the modpack's own VPKs; anything else at the top (a
+					// readme) isn't game content.
+					if( ends_with( path, ".vpk" ) )
+						top_vpks.emplace_back( path, it->path( ) );
 					continue;
 				}
 				const bool sound = sound_file( path );
@@ -109,7 +163,7 @@ namespace p2sr::modpacks {
 
 			sort_loose( files.m_loose );
 			sort_loose( files.m_sounds );
-			std::sort( files.m_vpks.begin( ), files.m_vpks.end( ) );
+			files.m_vpks = group_vpks( std::move( top_vpks ) );
 			for( const loose_file_t& file : files.m_loose ) {
 				if( model_file( file.m_state.m_path ) )
 					++info.m_models;
@@ -122,24 +176,58 @@ namespace p2sr::modpacks {
 			return files;
 		}
 
-		// a modpack's own VPK, as the game will see it.
-		bool read_pack_vpk( const std::string& pack, const fs::path& directory, mount_t& mount, std::string& error ) {
-			const std::string         path = directory.generic_u8string( );
+		// a VPK's header and tree, and none of its data: a single file VPK
+		// holds its data after the tree.
+		bool read_vpk_tree( const fs::path& path, std::string& bytes, vpk_header_t& header ) {
+			std::ifstream file{ path, std::ios::binary };
+			bytes.assign( vpk_header_max, '\0' );
+			file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
+			bytes.resize( static_cast< std::size_t >( file.gcount( ) ) );
+			if( !read_vpk_header( bytes, header ) || header.m_tree_size > max_directory )
+				return false;
+
+			const std::size_t length = header.m_size + header.m_tree_size;
+			const std::size_t had    = bytes.size( );
+			if( length > had ) {
+				bytes.resize( length );
+				file.read( bytes.data( ) + had, static_cast< std::streamsize >( length - had ) );
+				if( static_cast< std::size_t >( file.gcount( ) ) != length - had )
+					return false;
+			}
+
+			return true;
+		}
+
+		// a modpack's own VPK, as the game will see it: what it holds, and a
+		// stamp that changes when any of its files does. error says why the
+		// game can't mount it; it may still be read (a .phy in it refuses
+		// the pack).
+		bool read_pack_vpk( const std::string& pack, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
+			const std::string         name = vpk.m_file.filename( ).u8string( );
 			std::string               bytes;
-			std::error_code           stamp_error;
-			const fs::directory_entry entry{ directory, stamp_error };
+			vpk_header_t              header;
 			std::vector< vpk_file_t > files;
-			if( !read_file( path, bytes, max_directory ) || !read_vpk_directory( bytes, files ) ) {
-				error = directory.filename( ).u8string( ) + " isn't a VPK the game reads";
+			if( !read_vpk_tree( vpk.m_file, bytes, header ) || !read_vpk_directory( bytes, files ) ) {
+				error = name + " isn't a VPK the game reads";
 				return false;
 			}
+			if( header.m_version != 1 )
+				error = name + " is a version " + std::to_string( header.m_version ) + " VPK: the game reads version 1 only";
 
 			mount           = { };
 			mount.m_pack    = pack;
-			mount.m_base    = without_suffix( path, dir_suffix );
+			mount.m_source  = vpk.m_file.generic_u8string( );
 			mount.m_streams = true;
-			// a changed VPK at the same place mounts again.
-			mount.m_stamp = write_stamp( entry, stamp_error ) ^ static_cast< std::int64_t >( bytes.size( ) );
+			// a changed VPK mounts again, from a new copy.
+			mount.m_stamp = static_cast< std::int64_t >( bytes.size( ) );
+			std::vector< fs::path > parts{ vpk.m_file };
+			parts.insert( parts.end( ), vpk.m_archives.begin( ), vpk.m_archives.end( ) );
+			for( const fs::path& part : parts ) {
+				std::error_code           stamp_error;
+				const fs::directory_entry entry{ part, stamp_error };
+				const auto                size = entry.file_size( stamp_error );
+				mount.m_stamp                  = mount.m_stamp * 31 + write_stamp( entry, stamp_error ) + static_cast< std::int64_t >( stamp_error ? 0 : size );
+			}
 			for( const vpk_file_t& file : files )
 				mount.m_files.push_back( { file.m_path, file.m_size, file.m_crc } );
 			std::sort( mount.m_files.begin( ), mount.m_files.end( ), []( const file_state_t& left, const file_state_t& right ) {
@@ -149,22 +237,76 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
+		// a modpack's own VPK is mounted from a copy in the cache, never
+		// where it is: the file system keeps its files open and reads them
+		// by the tree it read when it was mounted, so the modpack's file can
+		// be changed or deleted while the game runs. the copy of a VPK
+		// mounted now is used again while it is unchanged. false, with
+		// error set and nothing left behind, when a file can't be copied.
+		bool copy_pack_vpk( const scan_job_t& job, const fs::path& cache, const pack_vpk_t& vpk, mount_t& mount, scan_result_t& result, std::string& error ) {
+			const auto copied = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mounted ) {
+				return mounted.m_built && mounted.m_source == mount.m_source && mounted.m_stamp == mount.m_stamp && mounted.m_pack == mount.m_pack;
+			} );
+			if( copied != job.m_mounted.end( ) ) {
+				mount = *copied;
+				return true;
+			}
+
+			const std::string       base = ( cache / fs::u8path( mount.m_pack + "_" + std::to_string( ++result.m_generation ) ) ).generic_u8string( );
+			std::vector< fs::path > made;
+			const auto              copy = [ & ]( const fs::path& from, const std::string& to ) {
+                std::error_code copy_error;
+                made.push_back( fs::u8path( to ) );
+                return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, copy_error ) && !copy_error;
+			};
+			bool ok = true;
+			if( vpk.m_single ) {
+				mount.m_base = base + ".vpk";
+				ok           = copy( vpk.m_file, mount.m_base );
+			} else {
+				mount.m_base = base;
+				ok           = copy( vpk.m_file, base + dir_suffix );
+				// "_000.vpk" and on, as the directory's tree numbers them.
+				for( const fs::path& archive : vpk.m_archives ) {
+					const std::string name = normalize_path( archive.filename( ).u8string( ).c_str( ) );
+					ok                     = ok && copy( archive, base + name.substr( name.size( ) - std::char_traits< char >::length( archive_suffix ) ) );
+				}
+			}
+			if( !ok ) {
+				for( const fs::path& path : made ) {
+					std::error_code ignored;
+					fs::remove( path, ignored );
+				}
+				error = vpk.m_file.filename( ).u8string( ) + " couldn't be copied into the cache folder";
+				return false;
+			}
+
+			mount.m_built = true;
+			return true;
+		}
+
+		// a file in the cache belongs to a mount at base: base itself (a
+		// single file VPK), base_dir.vpk or one of its archives.
+		bool cache_file_of( const std::string& path, const std::string& base ) {
+			if( path == base )
+				return true;
+			if( path.compare( 0, base.size( ), base ) != 0 )
+				return false;
+
+			const std::string rest = path.substr( base.size( ) );
+			return rest == dir_suffix || ( rest.size( ) == std::char_traits< char >::length( archive_suffix ) && archive_base( "x" + rest ) == "x" );
+		}
+
 		// the cache's files that belong to no mount in keep: VPKs built for
 		// a state that is gone.
 		void clean_cache( const fs::path& cache, const std::vector< const std::vector< mount_t >* >& keep ) {
 			std::error_code error;
 			for( fs::directory_iterator it{ cache, error }, end; !error && it != end; it.increment( error ) ) {
 				const std::string path = it->path( ).generic_u8string( );
-				std::string       base;
-				if( ends_with( path, dir_suffix ) )
-					base = without_suffix( path, dir_suffix );
-				else if( ends_with( path, archive_suffix ) )
-					base = without_suffix( path, archive_suffix );
-
-				bool kept = false;
+				bool              kept = false;
 				for( const std::vector< mount_t >* mounts : keep )
-					kept = kept || std::any_of( mounts->begin( ), mounts->end( ), [ &base ]( const mount_t& mount ) {
-						       return mount.m_built && mount.m_base == base;
+					kept = kept || std::any_of( mounts->begin( ), mounts->end( ), [ &path ]( const mount_t& mount ) {
+						       return mount.m_built && cache_file_of( path, mount.m_base );
 					       } );
 				if( !kept ) {
 					std::error_code ignored;
@@ -241,7 +383,7 @@ namespace p2sr::modpacks {
 				return;
 
 			const auto built = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
-				return mount.m_built && mount.m_streams == streams && mount.m_pack == info.m_name && same_files( mount.m_files, files );
+				return mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams && mount.m_pack == info.m_name && same_files( mount.m_files, files );
 			} );
 			mount_t    mount;
 			if( built != job.m_mounted.end( ) ) {
@@ -290,18 +432,25 @@ namespace p2sr::modpacks {
 
 			// its own VPKs, read for a pack that is off too: the page shows
 			// a refusal before the pack is switched on.
-			std::string            ignored;
-			const bool             mounting = pack.m_enabled && !job.m_list_only;
-			std::vector< mount_t > vpks;
-			for( const fs::path& directory : files.m_vpks ) {
-				mount_t mount;
-				if( !read_pack_vpk( pack.m_name, directory, mount, mounting ? info.m_error : ignored ) )
+			const bool                 mounting = pack.m_enabled && !job.m_list_only;
+			std::vector< mount_t >     vpks;
+			std::vector< std::size_t > vpk_index;  // which of files.m_vpks each is
+			for( std::size_t index = 0; index < files.m_vpks.size( ); ++index ) {
+				mount_t     mount;
+				std::string why;
+				const bool  read = read_pack_vpk( pack.m_name, files.m_vpks[ index ], mount, why );
+				if( mounting && !why.empty( ) && info.m_error.empty( ) )
+					info.m_error = why;
+				if( !read )
 					continue;
 
 				for( const file_state_t& file : mount.m_files )
 					if( phy_file( file.m_path ) )
 						refuse_phy( info, file.m_path );
-				vpks.push_back( std::move( mount ) );
+				if( why.empty( ) ) {
+					vpks.push_back( std::move( mount ) );
+					vpk_index.push_back( index );
+				}
 			}
 			if( !info.m_refused_file.empty( ) )
 				info.m_refusal = std::string{ refusal_reason } + ": " + info.m_refused_file;
@@ -317,7 +466,14 @@ namespace p2sr::modpacks {
 			mount_loose( job, folder, cache, files.m_loose, false, info, result );
 			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
 
-			for( mount_t& mount : vpks ) {
+			for( std::size_t index = 0; index < vpks.size( ); ++index ) {
+				mount_t&    mount = vpks[ index ];
+				std::string why;
+				if( !copy_pack_vpk( job, cache, files.m_vpks[ vpk_index[ index ] ], mount, result, why ) ) {
+					if( info.m_error.empty( ) )
+						info.m_error = why;
+					continue;
+				}
 				for( const file_state_t& file : mount.m_files )
 					info.m_bytes += file.m_size;
 				result.m_mounts.push_back( std::move( mount ) );

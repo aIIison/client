@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "folder_watch.h"
+#include "level_reload.h"
 #include "modpack_scan.h"
 #include "modpack_watch.h"
 
@@ -43,7 +44,11 @@ namespace p2sr {
 //
 // a change applied in a map, by any of these, loads the level again once,
 // so what the game reads only at a map's load shows too (#503,
-// level_reload.h); nothing reloads in the menu.
+// level_reload.h); nothing reloads in the menu. a change of a model's
+// files in a map asks for that reload first and applies as the level shuts
+// down (#606, docs/re/modpacks.md "Models change as the level shuts down"):
+// an entity drawn with a model reloaded under it kept the old model's
+// sequences and bones, and crashed the next draw.
 namespace p2sr::modpacks {
 	struct modpacks_sources_t {
 		Config*     m_config;  // the order and switches ("modpacks.order")
@@ -151,6 +156,13 @@ namespace p2sr::modpacks {
 		bool apply( AssetMounts& mounts );
 		// once per apply that changed something, in a map only (#503).
 		void reload_level( const game_state_t& state );
+		// asks the game to load the level again; true when it was asked.
+		bool restart_level( level_reload_t reload );
+		// a change of a model's files waits for the level to shut down
+		// (wait_t::level_end): the level is asked to load again, once.
+		void        wait_for_level_end( const game_state_t& state );
+		static void on_level_end( void* context, const level_end_event_t& event );
+		void        stop_level_end( );
 		// drops the pending changed sounds once no map has been loaded for
 		// sound_drop_frames frames (docs/re/modpacks.md "Sounds"). true when
 		// it ran.
@@ -183,6 +195,11 @@ namespace p2sr::modpacks {
 		bool                        m_listening{ };
 		bool                        m_plan_pending{ };
 		bool                        m_rescan{ };  // asked again while a scan ran
+		// a change waits for the level's shutdown: its listener is on, and
+		// the level was asked to load again (or that couldn't be asked).
+		bool m_level_end_listening{ };
+		bool m_level_end_waiting{ };
+		bool m_restart_asked{ };
 
 		// the folder watch (#417).
 		setting_id_t               m_watch_setting{ invalid_setting };
