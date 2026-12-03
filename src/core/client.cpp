@@ -349,6 +349,7 @@ namespace p2sr {
 		// stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
 		m_coop_link.set_swap_listener( nullptr, nullptr );
+		m_coop_link.set_spawn_listener( nullptr, nullptr );
 		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.

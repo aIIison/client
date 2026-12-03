@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Coop spawn fix always on, with no pause screen
+**Decision:** the coop spawn fix, after SourceAutoRecord's PR #393, is always on and has no
+setting. The short pause it makes at high ping only holds the game still. It shows no CM board or
+pause screen.
+**Means:** #624 adds `coop_spawn_fix`, an allowed row with no Settings entry. The hold hides the
+pause image on both sides (docs/re/coop_spawn.md). It acts only when the partner's client
+follows the host's schedule; with any other partner the host plays stock (docs/guide/coop.md,
+docs/verification.md).
+
 ### 2026-12-03 · maintainer · Store read for where resets end
 **Decision:** the contract change in #618 is approved: `Store::reset_segments` is added as proposed, append only.
 **Means:** `data/store.h` and the `data/store.h` section of docs/contracts.md gain the read; the attempt stats view (#614) reads it directly, its callback is removed, and the reset map shows in game and in the guide.

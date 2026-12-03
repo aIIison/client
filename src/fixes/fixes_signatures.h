@@ -348,7 +348,51 @@ namespace p2sr::game {
 		std::size_t    frametime_floor_load{ };
 		std::ptrdiff_t xref_frametime_floor{ };
 		const char*    frametime_floor_skip{ };
+
+		// coop_spawn_fix (#624, docs/re/coop_spawn.md). the server's
+		// CPortal_Player constructor, whose vtable operand is at
+		// xref_portal_player_vtable; that vtable's PhysicsSimulate,
+		// PlayerRunCommand and Think slots, and the player's fields:
+		// m_nNextThinkTick, m_nTickBase, m_bGamePaused right after it, and
+		// m_CommandContext (a CUtlVector of command contexts, each
+		// command_context_size bytes with its commands' m_Size, numcmds and
+		// dropped packets at the offsets named). null on Linux until #630.
+		const char*    portal_player_constructor{ };
+		std::ptrdiff_t xref_portal_player_vtable{ };
+		std::size_t    player_physics_simulate_slot{ };
+		std::size_t    player_run_command_slot{ };
+		std::size_t    entity_think_slot{ };
+		std::ptrdiff_t entity_next_think{ };
+		std::ptrdiff_t player_tick_base{ };
+		std::ptrdiff_t player_game_paused{ };
+		std::ptrdiff_t player_command_contexts{ };
+		std::ptrdiff_t command_context_size{ };
+		std::ptrdiff_t command_context_commands{ };
+		std::ptrdiff_t command_context_count{ };
+		std::ptrdiff_t command_context_dropped{ };
+		// the engine's IVEngineServer slots GetPlayerNetInfo, IsPaused and
+		// ServerPause; the net channel's GetAvgLatency and GetMsgHandler
+		// slots, and m_nForceWaitForTick in the client the handler is.
+		std::size_t    engine_server_net_info_slot{ };
+		std::size_t    engine_server_paused_slot{ };
+		std::size_t    engine_server_pause_slot{ };
+		std::size_t    net_channel_latency_slot{ };
+		std::size_t    net_channel_handler_slot{ };
+		std::ptrdiff_t client_force_wait_tick{ };
+		// the client's CPrediction (VClientPrediction001) slot
+		// PreEntityPacketReceived, and the engine's CL_PreprocessEntities
+		// call site: GetBaseLocalClient's call at its start, and the client
+		// state's command_ack, last_command_ack and m_nServerTick offsets as
+		// the operands at the xref_ offsets into the match.
+		std::size_t    prediction_packet_slot{ };
+		const char*    client_state_acks{ };
+		std::ptrdiff_t xref_client_state_command_ack{ };
+		std::ptrdiff_t xref_client_state_last_command_ack{ };
+		std::ptrdiff_t xref_client_state_server_tick{ };
 	};
+
+	// the client: the name of the prediction interface coop_spawn_fix hooks.
+	inline constexpr const char* client_prediction_interface{ "VClientPrediction001" };
 
 	// the frame time floor Host_AccumulateTime clamps to: 1 ms, 1000 fps.
 	inline constexpr double frametime_floor_seconds{ 0.001 };

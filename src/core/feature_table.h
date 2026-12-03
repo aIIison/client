@@ -117,6 +117,8 @@ namespace p2sr {
 		no_focus_sleep,
 		// game time follows real time above 1000 fps (#579, appended row)
 		frametime_uncap,
+		// coop's partner respawns and drops on the same ticks every attempt (#624, appended row)
+		coop_spawn_fix,
 
 		count
 	};
@@ -195,6 +197,7 @@ namespace p2sr {
 	    { "custom_ehm", 1, 1, "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up entity handle misinterpretation (EHM) on purpose", run_status_t::practice_only, feature_group_t::practice },
 	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
+	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

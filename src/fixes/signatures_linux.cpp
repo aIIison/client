@@ -281,6 +281,10 @@ namespace p2sr::game {
 			//
 			// frametime_uncap (#579) waits for #581: engine.so's
 			// Host_AccumulateTime clamp isn't checked yet.
+			//
+			// coop_spawn_fix (#624) waits for #630: server.so's player slots
+			// and fields, engine.so's pause, net channel and client state, and
+			// client.so's prediction slot aren't checked yet.
 			return signatures;
 		}
 

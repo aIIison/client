@@ -255,6 +255,39 @@ namespace p2sr::game {
 			signatures.frametime_floor_load = 18;
 			signatures.xref_frametime_floor = 20;
 			signatures.frametime_floor_skip = "EB 10";
+
+			// coop_spawn_fix (#624): CPortal_Player's constructor from its
+			// prologue to the store of its vtable (operand at +0x1a) and the
+			// next field store; the vtable's slots and the player's fields as
+			// PhysicsSimulate, RunCommand and the datamaps use them.
+			signatures.portal_player_constructor    = "55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ? C7 86";
+			signatures.xref_portal_player_vtable    = 0x1a;
+			signatures.player_physics_simulate_slot = 108;
+			signatures.player_run_command_slot      = 453;
+			signatures.entity_think_slot            = 51;
+			signatures.entity_next_think            = 0xa4;
+			signatures.player_tick_base             = 0xed0;
+			signatures.player_game_paused           = 0xed4;
+			signatures.player_command_contexts      = 0xc40;
+			signatures.command_context_size         = 0x24;
+			signatures.command_context_commands     = 0x0c;
+			signatures.command_context_count        = 0x14;
+			signatures.command_context_dropped      = 0x1c;
+			signatures.engine_server_net_info_slot  = 21;
+			signatures.engine_server_paused_slot    = 81;
+			signatures.engine_server_pause_slot     = 121;
+			signatures.net_channel_latency_slot     = 10;
+			signatures.net_channel_handler_slot     = 50;
+			signatures.client_force_wait_tick       = 0x204;
+			// CPrediction::PreEntityPacketReceived, and CL_PreprocessEntities
+			// from its first GetBaseLocalClient call: lea of command_ack (+7),
+			// sub of last_command_ack (+20), mov of m_nServerTick (+31), up to
+			// the call into the prediction.
+			signatures.prediction_packet_slot             = 4;
+			signatures.client_state_acks                  = "E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B 0D ? ? ? ? 8B 19 57 E8";
+			signatures.xref_client_state_command_ack      = 7;
+			signatures.xref_client_state_last_command_ack = 20;
+			signatures.xref_client_state_server_tick      = 31;
 			return signatures;
 		}
 
