@@ -179,6 +179,26 @@ namespace p2sr::tests {
 			return run && loaded && guest && off;
 		}
 
+		// entering practice mode puts sv_cheats on by itself; run mode puts
+		// the value from before back.
+		bool test_practice_mode_cheats( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			Practice practice;
+			if( !practice.install( fake_sources( engine, events, config ) ) )
+				return false;
+
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool on = engine.m_commands == std::vector< std::string >{ "sv_cheats 1" };
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool off = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" };
+			practice.remove( );
+			return on && off;
+		}
+
 		// noclip and timescale turn sv_cheats on only in practice mode, and
 		// switching to run mode puts everything back as it was.
 		bool test_practice_cheats( ) {
@@ -496,6 +516,7 @@ namespace p2sr::tests {
 		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },
+		    { "practice mode cheats", test_practice_mode_cheats },
 		    { "practice tools cheats", test_practice_cheats },
 		    { "practice tools segment", test_practice_segment },
 		    { "practice keys", test_practice_keys },
