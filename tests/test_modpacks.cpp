@@ -154,9 +154,14 @@ namespace p2sr::tests {
 			                   apply_wait( { own, materials }, { materials }, some, false, true, false ) == wait_t::streaming;
 			// a streaming VPK behind a changed one that must come out first.
 			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) == wait_t::streaming;
-			// models: with the reload or without a map.
+			// models: in a map with the reload only as the level shuts down
+			// (#606), at once without a map; a streaming VPK that comes out
+			// still waits for no map.
 			const bool models = apply_wait( { materials }, { edited }, model, false, true, false ) == wait_t::models &&
-			                    apply_wait( { materials }, { edited }, model, false, true, true ) == wait_t::none && apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none;
+			                    apply_wait( { materials }, { edited }, model, false, true, true ) == wait_t::level_end &&
+			                    apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none &&
+			                    apply_wait( { materials }, { edited }, model, false, false, true ) == wait_t::none &&
+			                    apply_wait( { own, materials }, { edited }, model, false, true, true ) == wait_t::streaming;
 			// #488: nothing changes while a load runs, in a map or not, even
 			// what would apply at once otherwise; it waits for the load.
 			const bool loading = apply_wait( { materials }, { }, some, true, false, true ) == wait_t::loading &&
@@ -258,23 +263,100 @@ namespace p2sr::tests {
 			ok                        = ok && third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) && same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
 			     third.m_generation == 3 && changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
 
-			// beta on, in front: its own VPK, where it is; the first build's
-			// VPK, mounted no more, leaves the cache.
+			// beta on, in front: its own VPK, from a copy in the cache (#606);
+			// the first build's VPK, mounted no more, leaves the cache.
 			job.m_mounted              = third.m_mounts;
 			job.m_generation           = third.m_generation;
 			job.m_order                = parse_order( "beta:1,alpha:1" );
 			const scan_result_t fourth = scan( job );
-			ok                         = ok && fourth.m_mounts.size( ) == 3 && !fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
-			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "modpacks/beta/pak01" ) ).generic_u8string( ) && fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			ok                         = ok && fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
+			     fourth.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
+			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "cache/beta_4" ) ).generic_u8string( ) && fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
 			     fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" && same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) && same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] );
 			std::error_code exists_error;
 			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error ) &&
-			     fs::exists( fs::u8path( third.m_mounts[ 1 ].m_base + "_dir.vpk" ), exists_error );
+			     fs::exists( fs::u8path( third.m_mounts[ 1 ].m_base + "_dir.vpk" ), exists_error ) &&
+			     fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error );
 
 			// a list-only read builds and mounts nothing.
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
 			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
+		}
+
+		// a version 2 directory of the same files: the header grows by the
+		// four sizes version 2 adds.
+		std::string version_2( const std::string& version_1 ) {
+			std::string bytes = version_1.substr( 0, 4 );
+			bytes.append( "\x02\0\0\0", 4 );
+			bytes.append( version_1, 8, 4 );
+			bytes.append( 16, '\0' );
+			bytes.append( version_1, 12, std::string::npos );
+			return bytes;
+		}
+
+		// #606: a modpack's own VPKs are the .vpk files at its top: a
+		// directory file with its numbered archives, or a single file VPK
+		// (an archive without its directory file is one too). each mounts
+		// from a copy in the cache, the same copy while it is unchanged; a
+		// version 2 VPK, which the game can't read, says so and doesn't
+		// mount, though a .phy in it still refuses the pack.
+		bool test_pack_vpks( ) {
+			const TempFolder                folder{ "modpacks_vpks" };
+			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
+			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
+			bool                            ok = write_in( folder, "modpacks/single/Keel.VPK", write_vpk_directory( one ) + "one" ) && write_in( folder, "modpacks/single/readme.txt", "hi" ) &&
+			          write_in( folder, "modpacks/single/deep/inner.vpk", write_vpk_directory( two ) ) && write_in( folder, "modpacks/set/pak01_dir.vpk", write_vpk_directory( two ) ) &&
+			          write_in( folder, "modpacks/set/PAK01_000.vpk", "twooo" ) && write_in( folder, "modpacks/set/pak01_001.vpk", "more" ) &&
+			          write_in( folder, "modpacks/set/stray_000.vpk", write_vpk_directory( one ) ) && write_in( folder, "modpacks/newer/new.vpk", version_2( write_vpk_directory( one ) ) ) &&
+			          write_in( folder, "modpacks/newphy/new_dir.vpk", version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) );
+
+			scan_job_t job;
+			job.m_packs_folder        = folder.file( "modpacks" );
+			job.m_cache_folder        = folder.file( "cache" );
+			job.m_order               = parse_order( "single:1,set:1,newer:1,newphy:1" );
+			const scan_result_t first = scan( job );
+			const auto          find  = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+			};
+			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
+			std::error_code   error;
+			const auto        exists = [ &error ]( const std::string& path ) {
+                return fs::exists( fs::u8path( path ), error );
+			};
+			// single: Keel.VPK alone (the nested VPK isn't one of its own);
+			// set: pak01 with both archives, and stray_000.vpk alone.
+			ok = ok && first.m_packs.size( ) == 4 && find( first, "single" ).m_vpks == 1 && find( first, "single" ).m_unused == 1 && find( first, "set" ).m_vpks == 2 &&
+			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "single" && first.m_mounts[ 0 ].m_base == cache + "/single_1.vpk" &&
+			     first.m_mounts[ 0 ].m_built && first.m_mounts[ 0 ].m_streams && first.m_mounts[ 0 ].m_files.size( ) == 1 && first.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/one.vmt" &&
+			     first.m_mounts[ 1 ].m_base == cache + "/set_2" && first.m_mounts[ 1 ].m_files.size( ) == 2 && first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" &&
+			     exists( cache + "/single_1.vpk" ) && exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_2_001.vpk" ) &&
+			     exists( cache + "/set_3.vpk" );
+			// the game reads version 1 only: version 2 doesn't mount, and says
+			// why; a .phy in one still refuses its pack.
+			ok = ok && find( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" && find( first, "newer" ).m_refusal.empty( ) &&
+			     find( first, "newphy" ).m_refusal == std::string{ refusal_reason } + ": models/x.phy";
+			if( !ok )
+				return false;
+
+			// unchanged: the same copies.
+			job.m_mounted              = first.m_mounts;
+			job.m_generation           = first.m_generation;
+			const scan_result_t second = scan( job );
+			ok                         = ok && second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			     same_mount( second.m_mounts[ 2 ], first.m_mounts[ 2 ] ) && second.m_generation == first.m_generation;
+
+			// an archive of the set changed: a new copy of the set; the old
+			// one leaves the cache once nothing mounts it.
+			ok                        = ok && write_in( folder, "modpacks/set/pak01_001.vpk", "more and more" );
+			const scan_result_t third = scan( job );
+			ok                        = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && third.m_mounts[ 1 ].m_base == cache + "/set_4" &&
+			     exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_4_001.vpk" );
+			job.m_mounted             = third.m_mounts;
+			job.m_generation          = third.m_generation;
+			const scan_result_t after = scan( job );
+			return ok && after.m_mounts.size( ) == 3 && !exists( cache + "/set_2_dir.vpk" ) && !exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_4_dir.vpk" ) &&
+			       exists( cache + "/set_4_000.vpk" ) && exists( cache + "/single_1.vpk" );
 		}
 
 		// a modpack may never change collision: a .phy anywhere in it, loose
@@ -616,6 +698,7 @@ namespace p2sr::tests {
 		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks crc32", &test_crc },
 		    { "modpacks vpk directory", &test_vpk_directory },
+		    { "modpacks own vpks", &test_pack_vpks },
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
 		    { "modpacks apply rule", &test_apply_wait },

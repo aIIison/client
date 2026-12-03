@@ -56,19 +56,26 @@ namespace p2sr::modpacks {
 		}
 	}
 
-	bool read_vpk_directory( const std::string& bytes, std::vector< vpk_file_t >& files ) {
-		files.clear( );
+	bool read_vpk_header( const std::string& bytes, vpk_header_t& header ) {
 		std::size_t   at{ };
 		std::uint32_t signature{ };
-		std::uint32_t version{ };
-		std::uint32_t tree_size{ };
-		if( !read_value( bytes, at, signature ) || !read_value( bytes, at, version ) || !read_value( bytes, at, tree_size ) || signature != vpk_signature )
+		if( !read_value( bytes, at, signature ) || !read_value( bytes, at, header.m_version ) || !read_value( bytes, at, header.m_tree_size ) || signature != vpk_signature )
 			return false;
-		if( version != 1 && version != 2 )
+		if( header.m_version != 1 && header.m_version != 2 )
 			return false;
 
-		at                    = version == 1 ? header_v1_size : header_v2_size;
-		const std::size_t end = at + tree_size;
+		header.m_size = header.m_version == 1 ? header_v1_size : header_v2_size;
+		return true;
+	}
+
+	bool read_vpk_directory( const std::string& bytes, std::vector< vpk_file_t >& files ) {
+		files.clear( );
+		vpk_header_t header;
+		if( !read_vpk_header( bytes, header ) )
+			return false;
+
+		std::size_t       at  = header.m_size;
+		const std::size_t end = at + header.m_tree_size;
 		if( end > bytes.size( ) )
 			return false;
 

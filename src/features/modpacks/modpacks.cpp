@@ -121,6 +121,7 @@ namespace p2sr::modpacks {
 		if( m_config_listening )
 			m_sources.m_config->remove_listener( &on_setting, this );
 		m_config_listening = false;
+		stop_level_end( );
 
 		// the engine bridge takes the VPKs out itself while the file system
 		// is still loaded (remove_hooks); at process exit it may not be.
@@ -325,11 +326,11 @@ namespace p2sr::modpacks {
 
 		// a modpack's own VPK, or the one of its loose sounds, may hold a
 		// sound the map streams: it comes out only when no map is loaded.
-		// the client's VPK of a modpack's materials, read whole, and models,
-		// which reload in the same frame (apply), comes out any time. without
-		// that reload a model's files can't change under a loaded map: the
-		// model cache reads them when it needs them, the old header with new
-		// vertices.
+		// the client's VPK of a modpack's materials, read whole, comes out
+		// any time. a model's files change in a map only as the level shuts
+		// down, with the model reload in the same call (on_level_end): the
+		// model cache reads them when it needs them, and the level's
+		// entities keep what they took from the old model.
 		const char* waiting{ };
 		switch( apply_wait( m_mounted, m_plan, m_changes, state.m_loading, state.m_map[ 0 ] != '\0', mounts->models_reload( ) ) ) {
 		case wait_t::none:
@@ -343,6 +344,10 @@ namespace p2sr::modpacks {
 		case wait_t::models:
 			waiting = "Applies when you leave the map: the game's model reload wasn't found, so models can't change in a running map.";
 			break;
+		case wait_t::level_end:
+			// says what it waits for itself, once.
+			wait_for_level_end( state );
+			return false;
 		}
 		if( waiting ) {
 			if( m_state != waiting ) {
@@ -409,24 +414,76 @@ namespace p2sr::modpacks {
 		return !nothing;
 	}
 
-	void Modpacks::reload_level( const game_state_t& state ) {
-		const level_reload_t reload = level_reload( state );
-		bool                 done{ };
+	bool Modpacks::restart_level( level_reload_t reload ) {
 		switch( reload ) {
-		case level_reload_t::none:
-			return;
-		case level_reload_t::guest:
-			append_sentence( m_state, "Every change shows once the host restarts the level." );
-			return;
 		case level_reload_t::chamber:
-			done = m_sources.m_restart && m_sources.m_restart( m_sources.m_context );
-			break;
+			return m_sources.m_restart && m_sources.m_restart( m_sources.m_context );
+		case level_reload_t::level:
+		case level_reload_t::coop:
+			return m_sources.m_run && m_sources.m_run( m_sources.m_context, level_reload_command( reload ) );
 		default:
-			done = m_sources.m_run && m_sources.m_run( m_sources.m_context, level_reload_command( reload ) );
-			break;
+			return false;
 		}
-		if( done )
+	}
+
+	void Modpacks::reload_level( const game_state_t& state ) {
+		// a model change already asked for it: the level is on its way.
+		if( m_restart_asked )
+			return;
+
+		const level_reload_t reload = level_reload( state );
+		if( reload == level_reload_t::guest )
+			append_sentence( m_state, "Every change shows once the host restarts the level." );
+		else if( restart_level( reload ) )
 			append_sentence( m_state, reload == level_reload_t::chamber ? "Restarted the chamber so every change shows." : "Restarted the level so every change shows." );
+	}
+
+	void Modpacks::wait_for_level_end( const game_state_t& state ) {
+		if( !m_level_end_listening )
+			m_level_end_listening = m_sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+		if( m_level_end_waiting )
+			return;
+
+		m_level_end_waiting         = true;
+		const level_reload_t reload = level_reload( state );
+		m_restart_asked             = reload != level_reload_t::guest && restart_level( reload );
+		if( m_restart_asked )
+			m_state = reload == level_reload_t::chamber ? "Restarting the chamber: model files change as it loads again."
+			                                            : "Restarting the level: model files change as it loads again.";
+		else if( reload == level_reload_t::guest )
+			m_state = "Model files change once the host restarts the level, or when you leave the map.";
+		else
+			m_state = "Model files change when the level loads again, or when you leave the map.";
+		changed( );
+	}
+
+	void Modpacks::on_level_end( void* context, const level_end_event_t& ) {
+		auto&      modpacks  = *static_cast< Modpacks* >( context );
+		const bool restarted = modpacks.m_restart_asked;
+		modpacks.stop_level_end( );
+		AssetMounts* mounts = modpacks.m_sources.m_mounts( modpacks.m_sources.m_context );
+		if( !modpacks.m_plan_pending || modpacks.m_scanning || !mounts )
+			return;
+
+		// the level's entities are still there, but nothing draws or thinks
+		// any more until they are gone and the next map's are made from the
+		// models as they are now. a change that has to wait for no map at
+		// all (a VPK a sound may stream from) still waits.
+		const wait_t wait = apply_wait( modpacks.m_mounted, modpacks.m_plan, modpacks.m_changes, false, true, mounts->models_reload( ) );
+		if( wait != wait_t::none && wait != wait_t::level_end )
+			return;
+
+		if( modpacks.apply( *mounts ) && restarted )
+			append_sentence( modpacks.m_state, "Restarted the level so every change shows." );
+		modpacks.changed( );
+	}
+
+	void Modpacks::stop_level_end( ) {
+		if( m_level_end_listening )
+			m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
+		m_level_end_listening = false;
+		m_level_end_waiting   = false;
+		m_restart_asked       = false;
 	}
 
 	bool Modpacks::try_drop_sounds( const game_state_t& state ) {

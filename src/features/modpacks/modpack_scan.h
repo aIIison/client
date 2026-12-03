@@ -9,7 +9,9 @@
 
 // the disk side of modpacks (#230): what the modpack folders hold and the VPKs
 // the client builds from a modpack's loose materials and models (#415) and
-// from its loose sounds (#416). reads and writes files,
+// from its loose sounds (#416), and the copies of its own VPKs (#606: a
+// single .vpk, or a <name>_dir.vpk with its archives, at the top of its
+// folder; version 1 only, docs/re/modpacks.md "The VPK format"). reads and writes files,
 // so it runs on the modpacks' worker, never on the game thread. everything
 // it writes goes to the client's own cache folder; a modpack folder is only
 // read.
@@ -28,7 +30,7 @@ namespace p2sr::modpacks {
 		std::size_t   m_materials{ };  // loose files under materials/
 		std::size_t   m_models{ };     // loose model files under models/
 		std::size_t   m_sounds{ };     // loose .wav and .mp3 files under sound/
-		std::size_t   m_vpks{ };       // its own VPKs
+		std::size_t   m_vpks{ };       // its own VPKs: single files and _dir sets
 		std::size_t   m_unused{ };     // other loose files: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
@@ -43,7 +45,7 @@ namespace p2sr::modpacks {
 	// what a scan asks for.
 	struct scan_job_t {
 		std::string                 m_packs_folder;   // <user data>/modpacks
-		std::string                 m_cache_folder;   // <user data>/cache/modpacks: the built VPKs
+		std::string                 m_cache_folder;   // <user data>/cache/modpacks: the built and copied VPKs
 		std::vector< pack_order_t > m_order;          // the saved order
 		std::vector< mount_t >      m_mounted;        // what is mounted now: kept, and reused when unchanged
 		std::uint32_t               m_generation{ };  // the last build's number
@@ -64,8 +66,8 @@ namespace p2sr::modpacks {
 
 	// the order merged with the modpacks found, every enabled one scanned
 	// (its loose materials and models built into a VPK, its loose sounds
-	// into another, when they changed), and the cache's VPKs that nothing
-	// mounts deleted.
+	// into another, its own VPKs copied, each when it changed), and the
+	// cache's VPKs that nothing mounts deleted.
 	scan_result_t scan( const scan_job_t& job );
 
 	// writes files (read from folder + m_source, stored at their path in the

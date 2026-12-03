@@ -108,8 +108,8 @@ namespace p2sr::modpacks {
 		for( std::size_t index = 0; index + kept < mounted.size( ); ++index )
 			if( mounted[ index ].m_streams )
 				return wait_t::streaming;
-		if( changes.m_models > 0 && !models_reload )
-			return wait_t::models;
+		if( changes.m_models > 0 )
+			return models_reload ? wait_t::level_end : wait_t::models;
 
 		return wait_t::none;
 	}

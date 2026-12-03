@@ -21,11 +21,17 @@ namespace p2sr::modpacks {
 
 	// one VPK the client mounts.
 	struct mount_t {
-		std::string  m_pack;      // the modpack it belongs to
-		std::string  m_base;      // what AddVPKFile takes: the path without "_dir.vpk"
+		std::string m_pack;  // the modpack it belongs to
+		// what AddVPKFile takes: the path without "_dir.vpk", or a single
+		// file VPK's whole path, ".vpk" included (docs/re/modpacks.md).
+		std::string  m_base;
 		std::int64_t m_stamp{ };  // tells two VPKs at one base apart: a build's number, a modpack VPK's time and size
-		// the client wrote it into its cache from the modpack's loose files.
+		// the client wrote it into its cache: built from the modpack's loose
+		// files, or a copy of one of its own VPKs.
 		bool m_built{ };
+		// the modpack's own VPK it is a copy of (its directory file, or the
+		// single file); empty for one built from loose files.
+		std::string m_source;
 		// it may hold a sound the game streams from its open file: never out
 		// while a map is loaded. a modpack's own VPKs and the VPK the client
 		// builds from its loose sounds; not the one of its loose materials
@@ -80,13 +86,18 @@ namespace p2sr::modpacks {
 		loading,    // a load runs: the engine reads files and the model cache fills
 		streaming,  // a map is loaded, and a VPK a sound may stream from would come out
 		models,     // a model's files change, and the engine's model reload wasn't found
+		// a model's files change in a loaded map: they change as the level
+		// shuts down (#606), when no entity draws or thinks any more with
+		// what it took from the old model.
+		level_end,
 	};
 
 	// the rule a change of mounts from mounted to plan (first wins) follows
 	// (docs/re/modpacks.md, "Crash safety while a map runs"): nothing while a
 	// load runs; with no map loaded anything goes; in a map nothing that may
 	// stream comes out, and models change only with the engine's model
-	// reload. a change that has to wait stays queued until it can apply.
+	// reload, and only as the level shuts down. a change that has to wait
+	// stays queued until it can apply.
 	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
 	                   bool models_reload ) noexcept;
 

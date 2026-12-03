@@ -45,6 +45,11 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
 `modpacks` folder of your data folder, with loose files in the game's layout (`materials/...`,
 `models/...`) or VPK files. The page names the folder if you have none yet.
 
+- **VPK files** go at the top of the modpack's folder: one `.vpk` file on its own, or a
+  `name_dir.vpk` with its `name_000.vpk`, `name_001.vpk` and so on next to it. The game reads
+  version 1 VPKs only; the row says so for another version and leaves it out. The client mounts a
+  copy, so you can edit or replace your VPK while the game runs and press **Reload**.
+
 - Each row has a switch to turn the modpack on or off, and **Up** and **Down** to change its place.
 - **Load order**: the first modpack in the list wins where two hold the same file, and every
   modpack wins over the game's own files and its DLC.
@@ -62,7 +67,11 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
   start (for both players in coop, when you host; as a guest, the host restarts it), and a
   fullgame run keeps going, timed as for any level restart. Nothing restarts in the menu, or when
   nothing changed.
-- The game folder is never changed. A modpack's own VPK comes out when you leave the map.
+- **Models change as the level restarts.** When a model changes while you are in a map, the new
+  model shows once the level has loaded again (or when you leave the map), never in the middle of
+  a level, so nothing holds on to the old model.
+- The game folder is never changed. A modpack's own VPK comes out when you leave the map, so a
+  change to it or switching it off applies then.
 - A modpack that has a problem shows its error under its name. The page's notice says why modpacks
   are off, or what the last change did.
 

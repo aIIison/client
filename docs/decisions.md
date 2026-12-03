@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Test content may come from the game's files, never into the game folder
+**Decision:** for #606 the maintainer allowed in-game tests to build their test modpacks from the
+game's own files (player models out of its VPKs), read without changing anything, and only into
+the test run's own data folder. Agents leave the maintainer's real data folder and its modpacks
+alone, and test with a data folder of their own.
+**Means:** `tests/game/modpacks.ps1 -Players` builds its player model pack this way, as the
+existing model swap step already did; the rule that the game install is never modified is
+unchanged.
+
 ### 2026-12-03 · maintainer · The performance fixes are allowed in runs
 **Decision:** verifiers reviewed p2boost's performance fixes and attached conditions to five of
 them: no timescale drift from `frame_limiter`, `vgui_shadow_skip` only in the coop lobby,

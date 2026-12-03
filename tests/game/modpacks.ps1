@@ -22,11 +22,16 @@
 # menu (#503): counted from the map loads p2sr_debug_events prints between
 # the steps' markers.
 #
-#   pwsh tests/game/modpacks.ps1 [-Watch]
+# -Players and -Vpk (#606) are cases of their own, each one hidden run: see
+# their blocks below.
+#
+#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk]
 param(
     [string]$Build = '',
     [string]$Game = '',
-    [switch]$Watch
+    [switch]$Watch,
+    [switch]$Players,
+    [switch]$Vpk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -161,11 +166,423 @@ function Get-PropChange([string]$Empty, [string]$First, [string]$Second) {
     } finally { $base.Dispose(); $left.Dispose(); $right.Dispose() }
 }
 
+# the share of a frame's pixels that are a modpack's pure red, green or blue,
+# sampled every 4 pixels.
+function Get-ColourShare([string]$Path, [ValidateSet('red', 'green', 'blue')][string]$Colour = 'green') {
+    Add-Type -AssemblyName System.Drawing
+    $image = [Drawing.Bitmap]::new($Path)
+    try {
+        $hits = 0; $total = 0
+        for ($y = 0; $y -lt $image.Height; $y += 4) {
+            for ($x = 0; $x -lt $image.Width; $x += 4) {
+                $pixel = $image.GetPixel($x, $y)
+                ++$total
+                $channels = @{ red = $pixel.R; green = $pixel.G; blue = $pixel.B }
+                $others = @($channels.Keys | Where-Object { $_ -ne $Colour } | ForEach-Object { $channels[$_] })
+                if ($channels[$Colour] -gt 180 -and $others[0] -lt 90 -and $others[1] -lt 90) { ++$hits }
+            }
+        }
+        return $hits / [Math]::Max($total, 1)
+    } finally { $image.Dispose() }
+}
 # the game folder's files and their write times, to show nothing was written there.
 function Get-GameFiles {
     $files = @{}
     Get-ChildItem -LiteralPath $Game -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $files[$_.FullName] = $_.LastWriteTimeUtc.Ticks }
     return $files
+}
+
+# one hidden run of a cfg written into the run's own data folder; OnLines gets
+# the game's console lines while it runs (the wrapper's writes). The console
+# log the run kept, and whether it passed.
+function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock]$OnLines = $null) {
+    $script = Join-Path $Data "$Name.cfg"
+    Set-Content -LiteralPath $script -Encoding ascii -Value $Cfg
+    $since = Get-Date
+    $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600 }
+    if ($Build) { $arguments.Build = $Build }
+    if ($Game) { $arguments.Game = $Game }
+    $job = Start-Job -ScriptBlock { param($script, $arguments) & $script @arguments 6>&1 | ForEach-Object { "$_" } } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
+    try {
+        while ($OnLines -and $job.State -eq 'Running') {
+            $console = Get-ChildItem -Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/*/portal2/console.log') -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -ge $since } | Sort-Object LastWriteTime | Select-Object -Last 1
+            if ($console) { try { & $OnLines @([IO.File]::ReadAllLines($console.FullName) | ForEach-Object { $_.Trim() }) } catch { } }
+            Start-Sleep -Milliseconds 100
+        }
+    } finally { Wait-Job $job | Out-Null }
+    $output = Receive-Job $job
+    $output | ForEach-Object { Write-Host $_ }
+    $log = Join-Path $Data 'logs/console.log'
+    $lines = if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log | ForEach-Object { $_.Trim() }) } else { @() }
+    return @{ Passed = ($output | Select-Object -Last 1) -eq 'PASS'; Lines = $lines }
+}
+
+# p2sr_modpacks' state lines after a marker, and the level loads between two.
+function Get-MarkerState([string[]]$Lines, [string]$Marker) {
+    $at = [array]::IndexOf($Lines, $Marker)
+    if ($at -lt 0) { return '' }
+    # the engine's own errors (a model's checksum while the models reload) may come first
+    $state = $Lines[($at + 1)..([Math]::Min($at + 40, $Lines.Count - 1))] | Where-Object { $_ -notmatch '^(Error |CModelRenderSystem::)' }
+    return (@($state)[0..2] -join ' | ')
+}
+function Get-MarkerLoads([string[]]$Lines, [string]$From, [string]$To) {
+    $start = [array]::IndexOf($Lines, $From)
+    $end = [array]::IndexOf($Lines, $To)
+    if ($start -lt 0 -or $end -le $start) { return -1 }
+    return @($Lines[$start..$end] | Where-Object { $_ -match '^\[p2sr\] event map_loaded ' }).Count
+}
+# the mean colour distance of two captures in the patch where a prop spawns
+# (under the crosshair, as Get-PropChange looks).
+function Get-MiddleDifference([string]$First, [string]$Second) {
+    Add-Type -AssemblyName System.Drawing
+    $left = [Drawing.Bitmap]::new($First)
+    $right = [Drawing.Bitmap]::new($Second)
+    try {
+        $sum = 0; $count = 0
+        for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
+            for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
+                $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
+                $sum += [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B); ++$count
+            }
+        }
+        return $sum / [Math]::Max($count, 1)
+    } finally { $left.Dispose(); $right.Dispose() }
+}
+function Write-Checks($Checks) {
+    $failed = $false
+    foreach ($check in $Checks.GetEnumerator()) {
+        Write-Host ('{0}: {1}' -f ($(if ($check.Value) { 'ok' } else { 'FAIL' })), $check.Key)
+        $failed = $failed -or -not $check.Value
+    }
+    return -not $failed
+}
+
+# -Players (#606): a modpack that replaces the player models (Chell by the
+# ball bot, the bots by each other: other bones, other sequences) goes on and
+# off in a running single player map, with a prop of the ball bot in view, and in the coop
+# hub. Each model change applies as the level shuts down for the restart, so
+# nothing draws with what an entity took from the old model; the game runs on
+# and shows the stock models again.
+if ($Players) {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-players-' + [guid]::NewGuid().ToString('N'))
+    $pack = Join-Path $data 'modpacks/players'
+    $parts = @('mdl', 'vvd', 'vtx', 'dx90.vtx')
+    $wanted = @($parts | ForEach-Object { "models/player/ballbot/ballbot.$_"; "models/player/eggbot/eggbot.$_" }) + @('materials/models/player/coop_bots/eggbot_shell.vmt')
+    $stock = Read-GameVpkFiles $wanted
+    $replace = @{ 'chell/player' = 'ballbot/ballbot'; 'ballbot/ballbot' = 'eggbot/eggbot'; 'eggbot/eggbot' = 'ballbot/ballbot' }
+    foreach ($model in $replace.Keys) {
+        foreach ($part in $parts) {
+            $target = Join-Path $pack "models/player/$model.$part"
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            [IO.File]::WriteAllBytes($target, $stock["models/player/$($replace[$model]).$part"])
+        }
+    }
+    $vmt = Join-Path $pack 'materials/models/player/coop_bots/ballbot_shell.vmt'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $vmt) | Out-Null
+    [IO.File]::WriteAllBytes($vmt, $stock['materials/models/player/coop_bots/eggbot_shell.vmt'])
+
+    $cfg = @"
+p2sr_wait 60
+developer 1
+p2sr_debug_events 1
+p2sr_mode practice
+p2sr_feature modpacks
+map sp_a1_intro4
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+p2sr_test_capture players_stock
+p2sr_wait 30
+echo [players] sp on
+p2sr_modpacks_enable players 1
+p2sr_wait_event level_start 120
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+echo [players] sp on done
+p2sr_modpacks
+p2sr_test_capture players_on
+p2sr_wait 30
+echo [players] sp off
+p2sr_modpacks_page
+p2sr_wait 30
+p2sr_ui_probe modpacks "toggle(pack.index)"
+p2sr_wait_event level_start 120
+p2sr_ui_probe modpacks "close()"
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+echo [players] sp off done
+p2sr_modpacks
+p2sr_test_capture players_off
+p2sr_wait 30
+disconnect
+p2sr_wait 120
+ss_map mp_coop_lobby_3
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+p2sr_wait 180
+echo [players] hub on
+p2sr_modpacks_enable players 1
+p2sr_wait_event level_start 120
+p2sr_wait 180
+echo [players] hub on done
+p2sr_modpacks
+p2sr_test_capture players_hub_on
+echo [players] hub off
+p2sr_modpacks_enable players 0
+p2sr_wait_event level_start 120
+p2sr_wait 180
+echo [players] hub off done
+p2sr_modpacks
+p2sr_test_capture players_hub_off
+p2sr_wait 30
+p2sr_pass
+"@
+    $run = Invoke-CaseRun $data 'modpacks_players' $cfg
+    $lines = $run.Lines
+    $checks = [ordered]@{}
+    foreach ($step in 'sp on', 'sp off', 'hub on', 'hub off') {
+        $state = Get-MarkerState $lines "[players] $step done"
+        Write-Host "$step`: $state"
+        $mounted = if ($step -like '*on') { '1 mounted' } else { '0 mounted' }
+        $checks["$step`: the models changed as the level shut down for its one restart"] = $state -match $mounted -and $state -match 'Reloaded every loaded model: 12 model files changed\.' -and
+            $state -match 'Restarted the level so every change shows\.' -and (Get-MarkerLoads $lines "[players] $step" "[players] $step done") -eq 1
+        # the models changed between the level's end and the next map's load.
+        $from = [array]::IndexOf($lines, "[players] $step")
+        $end = @($lines[$from..($lines.Count - 1)] | Select-String -Pattern '^\[p2sr\] event level_end ' | Select-Object -First 1)
+        $checks["$step`: the level ended before the next load"] = $end.Count -eq 1
+    }
+    $captures = Join-Path $data 'logs'
+    $onDifference = Get-MiddleDifference (Join-Path $captures 'players_stock.bmp') (Join-Path $captures 'players_on.bmp')
+    $offDifference = Get-MiddleDifference (Join-Path $captures 'players_stock.bmp') (Join-Path $captures 'players_off.bmp')
+    Write-Host ('the ball bot prop against the stock one: {0:N1} with the modpack, {1:N1} after it went off' -f $onDifference, $offDifference)
+    $checks['sp: the ball bot is the stock one again after the modpack went off'] = $offDifference -lt $onDifference / 2
+    $checks['the game ran on to the end (no crash)'] = $run.Passed
+    Write-Host "captures in $captures (players_stock, _on, _off, _hub_on, _hub_off .bmp)"
+    if (Write-Checks $checks) { exit 0 }
+    exit 1
+}
+
+# the CRC-32 a VPK's tree keeps for each file.
+function Get-Crc32([byte[]]$Bytes) {
+    $crc = [int64][uint32]::MaxValue
+    foreach ($byte in $Bytes) {
+        $crc = $crc -bxor $byte
+        for ($bit = 0; $bit -lt 8; ++$bit) { $crc = if ($crc -band 1) { ($crc -shr 1) -bxor [int64]3988292384 } else { $crc -shr 1 } }
+    }
+    return [uint32]($crc -bxor [int64][uint32]::MaxValue)
+}
+
+# a version 1 VPK of Files (path in the game's layout -> bytes), as the game's
+# own are (docs/re/modpacks.md "The VPK format"): with -Single one file, the
+# data after the tree (archive 0x7fff); otherwise a directory file and its
+# archive _000. Dir is the single file or the directory file.
+function New-Vpk([hashtable]$Files, [switch]$Single) {
+    $tree = [IO.MemoryStream]::new(); $treeWriter = [IO.BinaryWriter]::new($tree)
+    $archive = [IO.MemoryStream]::new()
+    $ascii = [Text.Encoding]::ASCII
+    $byExtension = $Files.Keys | Group-Object { [IO.Path]::GetExtension($_).TrimStart('.') }
+    foreach ($extension in $byExtension) {
+        $treeWriter.Write($ascii.GetBytes($extension.Name + "`0"))
+        foreach ($folder in ($extension.Group | Group-Object { ($_ -replace '/[^/]*$', '') })) {
+            $treeWriter.Write($ascii.GetBytes($folder.Name + "`0"))
+            foreach ($path in $folder.Group) {
+                $bytes = $Files[$path]
+                $treeWriter.Write($ascii.GetBytes([IO.Path]::GetFileNameWithoutExtension($path) + "`0"))
+                $treeWriter.Write([uint32](Get-Crc32 $bytes)); $treeWriter.Write([uint16]0)
+                $treeWriter.Write([uint16]$(if ($Single) { 0x7fff } else { 0 }))
+                $treeWriter.Write([uint32]$archive.Length); $treeWriter.Write([uint32]$bytes.Length)
+                $treeWriter.Write([uint16]0xffff)
+                $archive.Write($bytes, 0, $bytes.Length)
+            }
+            $treeWriter.Write([byte]0)
+        }
+        $treeWriter.Write([byte]0)
+    }
+    $treeWriter.Write([byte]0); $treeWriter.Flush()
+    $out = [IO.MemoryStream]::new(); $writer = [IO.BinaryWriter]::new($out)
+    $writer.Write([uint32]0x55aa1234); $writer.Write([uint32]1); $writer.Write([uint32]$tree.Length)
+    $writer.Write($tree.ToArray())
+    if ($Single) { $writer.Write($archive.ToArray()) }
+    $writer.Flush()
+    return @{ Dir = $out.ToArray(); Archive = $archive.ToArray() }
+}
+
+# -Vpk (#606): modpacks made of a VPK alone, each over the material under the
+# crosshair (sp_a1_intro3, on its end node looking at the floor; an
+# UnlitGeneric of one colour): "b_single" a
+# single file VPK (red), "a_set" a pak01_dir.vpk with its pak01_000.vpk
+# (green), first in the order. In a running map each mounts and shows; the
+# set's archive rewritten blue, Reload picks it up once the map is left (a
+# modpack's own VPK may stream a sound, so it never comes out in a map);
+# switched off, both go when the map is left and the stock wall is back.
+# "c_phy", a VPK holding a .phy, is refused.
+if ($Vpk) {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-vpk-' + [guid]::NewGuid().ToString('N'))
+    $state = @{ Material = $null; Edited = $false }
+    function Get-WallFiles([string]$Name, [byte]$Red, [byte]$Green, [byte]$Blue) {
+        $wall = "materials/$($state.Material).vmt"
+        return @{
+            $wall = [Text.Encoding]::ASCII.GetBytes("`"UnlitGeneric`"`n{`n`t`"`$basetexture`" `"p2sr_vpk/$Name`"`n}`n")
+            "materials/p2sr_vpk/$Name.vtf" = (New-SolidVtf $Red $Green $Blue)
+        }
+    }
+    function Write-Pack([string]$Pack, [string]$Name, $Vpk) {
+        $folder = Join-Path $data "modpacks/$Pack"
+        New-Item -ItemType Directory -Force -Path $folder | Out-Null
+        if ($Name.EndsWith('_dir')) {
+            [IO.File]::WriteAllBytes((Join-Path $folder "$Name.vpk"), $Vpk.Dir)
+            [IO.File]::WriteAllBytes((Join-Path $folder ($Name -replace '_dir$', '_000.vpk')), $Vpk.Archive)
+        } else {
+            [IO.File]::WriteAllBytes((Join-Path $folder "$Name.vpk"), $Vpk.Dir)
+        }
+    }
+    Write-Pack 'c_phy' 'c_phy' (New-Vpk @{ 'models/p2sr_vpk/box.phy' = [byte[]](1, 2, 3, 4) } -Single)
+
+    $cfg = @"
+p2sr_wait 60
+developer 1
+p2sr_debug_events 1
+p2sr_mode practice
+p2sr_feature modpacks
+map sp_a1_intro3
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+sv_cheats 1
+setpos -1344 3760 -96
+setang 30 0 0
+p2sr_wait 120
+p2sr_test_capture vpk_stock
+echo [vpk] crosshair
+mat_crosshair
+echo [vpk] crosshair end
+// the wrapper writes the two VPK modpacks over that material meanwhile.
+p2sr_wait 150
+p2sr_modpacks_reload
+p2sr_wait 60
+echo [vpk] listed
+p2sr_modpacks
+echo [vpk] single
+p2sr_modpacks_enable b_single 1
+p2sr_wait_event level_start 120
+sv_cheats 1
+setpos -1344 3760 -96
+setang 30 0 0
+p2sr_wait 120
+echo [vpk] single done
+p2sr_modpacks
+p2sr_test_capture vpk_single
+echo [vpk] set
+p2sr_modpacks_enable a_set 1
+p2sr_wait_event level_start 120
+sv_cheats 1
+setpos -1344 3760 -96
+setang 30 0 0
+p2sr_wait 120
+echo [vpk] set done
+p2sr_modpacks
+p2sr_test_capture vpk_set
+echo [vpk] edit
+// the wrapper rewrites the set's archive blue meanwhile.
+p2sr_wait 150
+p2sr_modpacks_reload
+p2sr_wait 120
+echo [vpk] edit waits
+p2sr_modpacks
+disconnect
+p2sr_wait 120
+echo [vpk] edit applied
+p2sr_modpacks
+map sp_a1_intro3
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+sv_cheats 1
+setpos -1344 3760 -96
+setang 30 0 0
+p2sr_wait 120
+p2sr_test_capture vpk_edited
+echo [vpk] off
+p2sr_modpacks_enable a_set 0
+p2sr_modpacks_enable b_single 0
+p2sr_wait 120
+echo [vpk] off waits
+p2sr_modpacks
+disconnect
+p2sr_wait 120
+echo [vpk] off applied
+p2sr_modpacks
+map sp_a1_intro3
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+sv_cheats 1
+setpos -1344 3760 -96
+setang 30 0 0
+p2sr_wait 120
+p2sr_test_capture vpk_off
+p2sr_wait 30
+p2sr_pass
+"@
+    $run = Invoke-CaseRun $data 'modpacks_vpk' $cfg {
+        param($lines)
+        $start = [array]::IndexOf($lines, '[vpk] crosshair')
+        $end = [array]::IndexOf($lines, '[vpk] crosshair end')
+        if (-not $state.Material -and $start -ge 0 -and $end -gt $start) {
+            # mat_crosshair prints: hit material "metal/black_wall_metal_005a".
+            foreach ($line in $lines[($start + 1)..($end - 1)]) {
+                $found = [regex]::Matches($line, '([A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-\.]+)+)')
+                if ($found.Count -gt 0) { $state.Material = $found[$found.Count - 1].Value.ToLowerInvariant() -replace '\.vmt$', '' }
+            }
+            if (-not $state.Material) { $state.Material = 'unknown' }
+            Write-Pack 'b_single' 'Single' (New-Vpk (Get-WallFiles 'single' 255 0 0) -Single)
+            Write-Pack 'a_set' 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 255 0))
+        }
+        if (-not $state.Edited -and ($lines -contains '[vpk] edit')) {
+            Write-Pack 'a_set' 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 0 255))
+            $state.Edited = $true
+        }
+    }
+    $lines = $run.Lines
+    $checks = [ordered]@{}
+    Write-Host "material under the crosshair: $($state.Material)"
+    $checks['a material was found under the crosshair'] = $state.Material -and $state.Material -ne 'unknown'
+    $listed = Get-MarkerState $lines '[vpk] listed'
+    Write-Host "listed: $listed"
+    $phy = @($lines | Where-Object { $_ -like 'c_phy: *' } | Select-Object -First 1)
+    Write-Host "c_phy: $phy"
+    $checks['a VPK holding a .phy is refused'] = "$phy" -match 'contains collision files \(\.phy\), which modpacks can''t change: models/p2sr_vpk/box\.phy'
+    $steps = [ordered]@{ 'single done' = '1 mounted'; 'set done' = '2 mounted'; 'edit waits' = '2 mounted'; 'edit applied' = '2 mounted'; 'off waits' = '2 mounted'; 'off applied' = '0 mounted' }
+    foreach ($step in $steps.Keys) {
+        $text = Get-MarkerState $lines "[vpk] $step"
+        Write-Host "$step`: $text"
+        $checks["$step`: $($steps[$step])"] = $text -match $steps[$step]
+    }
+    $checks['single, set: mounted in the running map, the wall reloaded'] = (Get-MarkerState $lines '[vpk] single done') -match 'Reloaded 2 material and texture files' -and
+        (Get-MarkerState $lines '[vpk] set done') -match 'Reloaded 2 material and texture files'
+    $checks['edit, off: wait for leaving the map, then apply in the menu'] = (Get-MarkerState $lines '[vpk] edit waits') -match 'Applies when you leave the map' -and
+        (Get-MarkerState $lines '[vpk] off waits') -match 'Applies when you leave the map' -and (Get-MarkerState $lines '[vpk] edit applied') -notmatch 'Applies when' -and
+        (Get-MarkerState $lines '[vpk] off applied') -notmatch 'Applies when'
+    $captures = Join-Path $data 'logs'
+    $share = [ordered]@{}
+    foreach ($capture in 'stock', 'single', 'set', 'edited', 'off') {
+        $path = Join-Path $captures "vpk_$capture.bmp"
+        $share[$capture] = if (Test-Path -LiteralPath $path) { @{ red = Get-ColourShare $path 'red'; green = Get-ColourShare $path 'green'; blue = Get-ColourShare $path 'blue' } } else { @{ red = 1; green = 1; blue = 1 } }
+        Write-Host ('{0}: red {1:P1}, green {2:P1}, blue {3:P1}' -f $capture, $share[$capture].red, $share[$capture].green, $share[$capture].blue)
+    }
+    $checks['single: its red wall shows'] = $share['single'].red -gt 0.005
+    $checks['set: first in the order, its green wall shows'] = $share['set'].green -gt 0.005 -and $share['set'].red -lt 0.001
+    $checks['edited: the rewritten set''s blue shows after Reload'] = $state.Edited -and $share['edited'].blue -gt 0.005 -and $share['edited'].green -lt 0.001
+    $checks['off: the stock wall is back'] = $share['off'].red -lt 0.001 -and $share['off'].green -lt 0.001 -and $share['off'].blue -lt 0.001
+    $checks['the game ran on to the end (no crash)'] = $run.Passed
+    Write-Host "captures in $captures (vpk_stock, _single, _set, _edited, _off .bmp)"
+    if (Write-Checks $checks) { exit 0 }
+    exit 1
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-' + [guid]::NewGuid().ToString('N'))
@@ -354,28 +771,10 @@ if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Te
 Write-Host ('the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint, $change.Changed)
 $checks['model: the prop in view changed from the desk to the chamber sign'] = $change.Footprint -gt 0.03 -and $change.Changed -gt 0.5
 
-# the share of a frame's pixels that are the modpack's pure green, or its
-# pure blue, sampled every 4 pixels.
-function Get-ColourShare([string]$Path, [switch]$Blue) {
-    Add-Type -AssemblyName System.Drawing
-    $image = [Drawing.Bitmap]::new($Path)
-    try {
-        $hits = 0; $total = 0
-        for ($y = 0; $y -lt $image.Height; $y += 4) {
-            for ($x = 0; $x -lt $image.Width; $x += 4) {
-                $pixel = $image.GetPixel($x, $y)
-                ++$total
-                $strong = if ($Blue) { $pixel.B } else { $pixel.G }
-                $other = if ($Blue) { $pixel.G } else { $pixel.B }
-                if ($strong -gt 180 -and $pixel.R -lt 90 -and $other -lt 90) { ++$hits }
-            }
-        }
-        return $hits / [Math]::Max($total, 1)
-    } finally { $image.Dispose() }
-}
+
 # the two edits in the map loaded with the modpack (#519): blue, then green.
 $first = Join-Path $data 'logs/modpacks_edited_first.bmp'
-$blueFirst = if (Test-Path -LiteralPath $first) { Get-ColourShare $first -Blue } else { 0 }
+$blueFirst = if (Test-Path -LiteralPath $first) { Get-ColourShare $first 'blue' } else { 0 }
 $greenSecond = if (Test-Path -LiteralPath $empty) { Get-ColourShare $empty } else { 0 }
 Write-Host ('the first edit''s blue covers {0:P1} of the frame, the second''s green {1:P1}' -f $blueFirst, $greenSecond)
 $checks['edited twice: the wall shows each new colour (#519)'] = $blueFirst -gt 0.005 -and $greenSecond -gt 0.005
