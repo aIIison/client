@@ -794,6 +794,7 @@ namespace p2sr::timer {
 			attempt.m_result     = result;
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = m_started_at;
+			attempt.m_practice   = m_practice;
 			attempt.m_coop       = m_coop;
 
 			std::array< split_t, max_store_splits > splits{ };

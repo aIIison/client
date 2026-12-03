@@ -287,6 +287,40 @@ namespace p2sr::tests {
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 4 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
 		}
 
+		// a practice attempt (#656) changes no gold, PB or history, however
+		// fast; the same attempt in run mode does.
+		bool test_timer_practice_golds( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			const auto attempt = [ & ]( std::int32_t start, std::int32_t length, bool finished ) {
+				rig.start( start );
+				rig.m_timer.split( "a", start + length / 3 );
+				rig.m_timer.split( "b", start + length / 2 );
+				rig.stop( start + length, length, finished );
+				return rig.flush( folder.path( ) );
+			};
+			const auto stored = [ & ]( std::int32_t pb, std::uint32_t attempts, std::int32_t a, std::int32_t b ) {
+				chamber_stats_t stats{ };
+				split_t         golds[ max_store_splits ]{ };
+				return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_pb_ticks == pb && stats.m_attempts == attempts &&
+				       rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits ) == 2 && golds[ 0 ].m_ticks == a && golds[ 1 ].m_ticks == b;
+			};
+
+			const bool first = attempt( 1000, 600, true ) && stored( 600, 1, 200, 100 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practiced = attempt( 2000, 300, true ) && attempt( 3000, 300, false ) && stored( 600, 1, 200, 100 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool counted = attempt( 4000, 300, true ) && stored( 300, 2, 100, 50 );
+			if( !( first && practiced && counted ) )
+				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
+
+			return first && practiced && counted;
+		}
+
 		// the legality gate (#326): an attempt counts only when the setup was
 		// legal from its start to its end. one that wasn't, even for a single
 		// frame, is never stored: no PB, no gold, no finished attempt.
@@ -1071,6 +1105,7 @@ namespace p2sr::tests {
 		    { "timer comparisons", test_comparisons },
 		    { "timer time save", test_time_save },
 		    { "timer sum of best", test_timer_sum_of_best },
+		    { "timer practice golds", test_timer_practice_golds },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },
