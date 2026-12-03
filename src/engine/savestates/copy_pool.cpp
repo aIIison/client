@@ -16,17 +16,17 @@ namespace p2sr::savestates::copy_pool {
 
 		constexpr std::size_t max_workers{ 8 };
 
-		std::uint32_t                 g_ids[ max_workers ]{ };
-		std::atomic< std::size_t >    g_workers{ };
-		std::mutex                    g_mutex;
-		std::condition_variable       g_wake;
-		std::uint64_t                 g_generation{ };  // a new job, under g_mutex
-		std::size_t                   g_woken{ };       // how many workers the job wants
-		part_fn_t                     g_part{ };
-		void*                         g_context{ };
-		std::size_t                   g_parts{ };
-		std::atomic< std::size_t >    g_next{ };
-		std::atomic< std::size_t >    g_done{ };  // workers finished with the job
+		std::uint32_t              g_ids[ max_workers ]{ };
+		std::atomic< std::size_t > g_workers{ };
+		std::mutex                 g_mutex;
+		std::condition_variable    g_wake;
+		std::uint64_t              g_generation{ };  // a new job, under g_mutex
+		std::size_t                g_woken{ };       // how many workers the job wants
+		part_fn_t                  g_part{ };
+		void*                      g_context{ };
+		std::size_t                g_parts{ };
+		std::atomic< std::size_t > g_next{ };
+		std::atomic< std::size_t > g_done{ };  // workers finished with the job
 
 		void run_parts( ) {
 			for( std::size_t index; ( index = g_next.fetch_add( 1 ) ) < g_parts; )
@@ -34,8 +34,8 @@ namespace p2sr::savestates::copy_pool {
 		}
 
 		void worker( std::size_t slot ) {
-			g_ids[ slot ]        = os::current_thread_id( );
-			std::uint64_t seen   = 0;
+			g_ids[ slot ]      = os::current_thread_id( );
+			std::uint64_t seen = 0;
 			for( ;; ) {
 				{
 					std::unique_lock< std::mutex > lock{ g_mutex };

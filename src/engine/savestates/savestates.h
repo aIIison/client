@@ -60,8 +60,8 @@ namespace p2sr::savestates {
 	const char* unavailable_reason( ) noexcept;
 
 	struct outcome_t {
-		double      m_ms;           // the whole operation
-		std::size_t m_bytes;        // the savestate's store
+		double      m_ms;            // the whole operation
+		std::size_t m_bytes;         // the savestate's store
 		char        m_error[ 192 ];  // why it failed; empty on success
 	};
 

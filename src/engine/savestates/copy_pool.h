@@ -11,7 +11,7 @@
 namespace p2sr::savestates::copy_pool {
 
 	// start up to workers threads (0: everything runs on the caller).
-	void start( std::size_t workers );
+	void                 start( std::size_t workers );
 	std::size_t          workers( ) noexcept;
 	const std::uint32_t* thread_ids( ) noexcept;
 

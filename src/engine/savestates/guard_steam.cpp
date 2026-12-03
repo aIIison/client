@@ -27,9 +27,9 @@ namespace p2sr::savestates::guards::steam {
 	namespace {
 
 		// steam_api's flat exports, cdecl; a SteamAPICall_t is a uint64 by value.
-		using register_fn_t          = void( P2SR_CDECL* )( void* object, int id );
-		using unregister_fn_t        = void( P2SR_CDECL* )( void* object );
-		using call_result_fn_t       = void( P2SR_CDECL* )( void* object, std::uint64_t call );
+		using register_fn_t    = void( P2SR_CDECL* )( void* object, int id );
+		using unregister_fn_t  = void( P2SR_CDECL* )( void* object );
+		using call_result_fn_t = void( P2SR_CDECL* )( void* object, std::uint64_t call );
 		constexpr const char* exports[]{ "SteamAPI_RegisterCallback", "SteamAPI_UnregisterCallback", "SteamAPI_RegisterCallResult", "SteamAPI_UnregisterCallResult" };
 
 		struct callback_t {

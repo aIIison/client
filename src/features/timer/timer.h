@@ -252,6 +252,27 @@ namespace p2sr::timer {
 		bool         m_new_gold;  // this segment beat it
 	};
 
+	// the attempt as a savestate saw it (#619): the practice tools keep one
+	// per savestate and put it back when that savestate loads, so the timer
+	// runs on from the saved tick with the splits it had. what it is
+	// compared against stays as it is now.
+	struct timer_snapshot_t {
+		bool                                         m_taken;
+		timer_state_t                                m_state;
+		char                                         m_map[ max_store_map ];
+		std::int32_t                                 m_start_tick;
+		std::int32_t                                 m_ticks;
+		std::int64_t                                 m_started_at;
+		std::uint32_t                                m_not_legal;
+		bool                                         m_following;
+		std::int32_t                                 m_held_finish;
+		std::array< live_split_t, max_store_splits > m_splits;
+		std::size_t                                  m_split_count;
+		std::size_t                                  m_path_match;
+		std::int32_t                                 m_pace_tick;
+		std::int32_t                                 m_pace;
+	};
+
 	// the sum of best with an attempt's new golds in it: the golds (best
 	// segments by split name), each one the attempt beat at its segment and
 	// a split without one added. an attempt that doesn't count never sets a
@@ -518,6 +539,15 @@ namespace p2sr::timer {
 		bool watching( ) const noexcept {
 			return m_watching;
 		}
+
+		// a savestate is taken: the attempt as it is now.
+		void save_state( timer_snapshot_t& snapshot ) const noexcept;
+
+		// a savestate loads: the attempt it saw comes back. it touched
+		// practice, so it never counts; nothing is stored or sent as an
+		// event. false, changing nothing, while a demo's run is watched or
+		// when the snapshot is of another map.
+		bool restore_state( const timer_snapshot_t& snapshot ) noexcept;
 
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );

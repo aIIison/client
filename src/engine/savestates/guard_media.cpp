@@ -24,7 +24,7 @@ namespace p2sr::savestates::guards {
 
 		namespace {
 
-			using create_fn_t  = void*( P2SR_THISCALL* )( void* self, void* events );
+			using create_fn_t  = void*(P2SR_THISCALL*)( void* self, void* events );
 			using destroy_fn_t = void( P2SR_THISCALL* )( void* self, void* decoder );
 
 			create_fn_t    g_create{ };
@@ -109,7 +109,7 @@ namespace p2sr::savestates::guards {
 		namespace {
 
 			// binkw32's exports, __stdcall: HBINK BinkOpen( name, flags ), void BinkClose( HBINK ).
-			using open_fn_t  = void*( P2SR_STDCALL* )( const char* name, std::uint32_t flags );
+			using open_fn_t  = void*(P2SR_STDCALL*)( const char* name, std::uint32_t flags );
 			using close_fn_t = void( P2SR_STDCALL* )( void* video );
 
 			Detour         g_open;
@@ -139,7 +139,7 @@ namespace p2sr::savestates::guards {
 			if( g_hooked )
 				return true;
 
-			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
+			const game::engine_signatures_t& signatures     = game::portal2_engine_signatures( );
 			void* const                      open_function  = os::module_export( base, signatures.bink_open_export );
 			void* const                      close_function = os::module_export( base, signatures.bink_close_export );
 			static PinSet< 256 >             videos;

@@ -57,7 +57,7 @@ namespace p2sr::savestates::guards::graphics {
 			create_query_slot                   = 118,
 		};
 
-		using u32_t = unsigned long;
+		using u32_t    = unsigned long;
 		using ref_fn_t = u32_t( P2SR_STDCALL* )( void* object );
 
 		u32_t add_ref( void* object ) {
@@ -190,8 +190,8 @@ namespace p2sr::savestates::guards::graphics {
 			void**   m_vtable;
 			ref_fn_t m_release;
 		};
-		constexpr std::size_t   max_classes{ 32 };
-		class_t                 g_classes[ max_classes ]{ };
+		constexpr std::size_t      max_classes{ 32 };
+		class_t                    g_classes[ max_classes ]{ };
 		std::atomic< std::size_t > g_class_count{ };
 
 		u32_t P2SR_STDCALL released( void* object ) {
@@ -504,7 +504,7 @@ namespace p2sr::savestates::guards::graphics {
 		}
 
 		// one hook per runtime that may be loaded: d3d9.dll and DXVK's.
-		using create9_fn_t = void*( P2SR_STDCALL* )( unsigned version );
+		using create9_fn_t = void*(P2SR_STDCALL*)( unsigned version );
 		constexpr std::size_t max_runtimes{ 2 };
 		Detour                g_create9[ max_runtimes ];
 		std::size_t           g_runtimes{ };

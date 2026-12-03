@@ -99,7 +99,7 @@ namespace p2sr::savestates::arena {
 		control_t*                g_control{ };
 		bool                      g_snapshot{ };
 		std::uintptr_t            g_snapshot_top{ };
-		page_array_t< header_t* > g_deferred;     // frozen blocks freed after the snapshot
+		page_array_t< header_t* > g_deferred;       // frozen blocks freed after the snapshot
 		page_array_t< range_t >   g_snapshot_free;  // the free blocks at the snapshot, sorted
 		page_array_t< range_t >   g_usable;         // the ranges a restore rebuilds
 
@@ -164,7 +164,7 @@ namespace p2sr::savestates::arena {
 			std::uint32_t first{ };
 			std::uint32_t second{ };
 			mapping( block_size( block ), first, second );
-			header_t* head            = g_control->m_heads[ first ][ second ];
+			header_t* head             = g_control->m_heads[ first ][ second ];
 			links( block )->m_next     = head;
 			links( block )->m_previous = nullptr;
 			if( head )
@@ -253,9 +253,9 @@ namespace p2sr::savestates::arena {
 				return false;
 
 			// the old sentinel becomes a free block.
-			header_t* block     = at( old_top );
-			block->m_size_flags = static_cast< std::uint32_t >( delta ) | flag_free | ( block->m_size_flags & flag_previous_free );
-			header_t* sentinel  = at( new_top );
+			header_t* block           = at( old_top );
+			block->m_size_flags       = static_cast< std::uint32_t >( delta ) | flag_free | ( block->m_size_flags & flag_previous_free );
+			header_t* sentinel        = at( new_top );
 			sentinel->m_size_flags    = flag_previous_free;
 			sentinel->m_previous_size = static_cast< std::uint32_t >( delta );
 			g_control->m_top          = static_cast< std::uint32_t >( new_top );
@@ -278,10 +278,10 @@ namespace p2sr::savestates::arena {
 			const std::uint32_t remainder = size - need;
 			const std::uint32_t keep      = block->m_size_flags & flag_previous_free;
 			if( remainder >= min_block ) {
-				block->m_size_flags = need | keep;
-				header_t* rest      = at( reinterpret_cast< std::uintptr_t >( block ) + need );
-				rest->m_size_flags  = remainder | flag_free;
-				header_t* after     = next_block( rest );
+				block->m_size_flags    = need | keep;
+				header_t* rest         = at( reinterpret_cast< std::uintptr_t >( block ) + need );
+				rest->m_size_flags     = remainder | flag_free;
+				header_t* after        = next_block( rest );
 				after->m_previous_size = remainder;
 				after->m_size_flags |= flag_previous_free;
 				insert_free( rest );
@@ -307,8 +307,8 @@ namespace p2sr::savestates::arena {
 				size += block_size( next );
 			}
 
-			block->m_size_flags = size | flag_free;
-			header_t* after     = at( reinterpret_cast< std::uintptr_t >( block ) + size );
+			block->m_size_flags    = size | flag_free;
+			header_t* after        = at( reinterpret_cast< std::uintptr_t >( block ) + size );
 			after->m_previous_size = size;
 			after->m_size_flags |= flag_previous_free;
 			insert_free( block );

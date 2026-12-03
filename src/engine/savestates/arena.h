@@ -98,7 +98,7 @@ namespace p2sr::savestates::arena {
 	// restoring the last snapshot: false when the heap walk failed (nothing
 	// may be restored then). the caller then copies back the pages
 	// written_pages lists.
-	bool collect_zombies( );
+	bool        collect_zombies( );
 	std::size_t written_pages( std::uintptr_t start, std::uintptr_t end, std::uintptr_t* out, std::size_t max, bool& overflow );
 
 	// rebuild the free lists around the restored image, with every zombie

@@ -98,10 +98,10 @@ namespace p2sr::savestates::address_space {
 		if( g_installed )
 			return true;
 
-		const std::uintptr_t ntdll = os::find_module( "ntdll.dll" );
+		const std::uintptr_t ntdll             = os::find_module( "ntdll.dll" );
 		void* const          allocate_function = ntdll ? os::module_export( ntdll, "NtAllocateVirtualMemory" ) : nullptr;
 		void* const          free_function     = ntdll ? os::module_export( ntdll, "NtFreeVirtualMemory" ) : nullptr;
-		g_installed = allocate_function && free_function && detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
+		g_installed                            = allocate_function && free_function && detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
 		              detour( g_free, free_function, reinterpret_cast< void* >( &release ) );
 		return g_installed;
 	}

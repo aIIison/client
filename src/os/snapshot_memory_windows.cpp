@@ -77,7 +77,8 @@ namespace p2sr::os {
 		pages.m_base       = reinterpret_cast< std::uintptr_t >( info.BaseAddress );
 		pages.m_size       = info.RegionSize;
 		pages.m_allocation = reinterpret_cast< std::uintptr_t >( info.AllocationBase );
-		pages.m_state      = info.State == MEM_COMMIT ? page_state_t::committed : info.State == MEM_RESERVE ? page_state_t::reserved : page_state_t::free;
+		pages.m_state      = info.State == MEM_COMMIT ? page_state_t::committed : info.State == MEM_RESERVE ? page_state_t::reserved
+		                                                                                                    : page_state_t::free;
 		pages.m_image      = info.Type == MEM_IMAGE;
 		pages.m_writable   = info.State == MEM_COMMIT && writable_protection( info.Protect );
 		return true;
@@ -135,7 +136,7 @@ namespace p2sr::os {
 
 	std::size_t suspend_other_threads( const std::uint32_t* keep, std::size_t keep_count ) noexcept {
 		static const auto next_thread = reinterpret_cast< next_thread_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtGetNextThread" ) );
-		g_suspended_count = 0;
+		g_suspended_count             = 0;
 		if( !next_thread )
 			return 0;
 

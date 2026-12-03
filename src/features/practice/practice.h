@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "practice_logic.h"
+#include "timer/timer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +18,10 @@
 // where the server isn't in this process; as host it moves the host's own
 // player and changes the partner's game too, which practice mode allows.
 // Savestates are the game's own save and load; the engine keeps their files
-// in <user data>/savestates (#208). Noclip and timescale are the game's
+// in <user data>/savestates (#208). With Instant savestates on (#619) they
+// are kept in memory instead: a load takes a moment, shows no loading
+// screen and works in challenge mode, where the game refuses to save; the
+// timer and the split triggers come back with it. Noclip and timescale are the game's
 // own commands and need sv_cheats, which the tools turn on only in practice
 // mode; switching to run mode puts noclip, host_timescale and sv_cheats back
 // as they were. Nothing runs per frame unless a segment loops. Everything on
@@ -32,9 +36,21 @@ namespace p2sr::practice {
 	// #309: a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
+	// #619: savestates kept in memory, from the next start.
+	inline constexpr const char* instant_savestates_setting{ "instant_savestates" };
 	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
+
+	// how an instant savestate's save or load went (#619).
+	struct instant_done_t {
+		bool        m_load;
+		std::size_t m_slot;  // 1 to 9
+		bool        m_ok;
+		double      m_ms;     // how long it took
+		std::size_t m_bytes;  // the memory the savestate takes
+		const char* m_error;  // why it failed; empty on success
+	};
 
 	struct practice_sources_t {
 		Events*             m_events;
@@ -53,7 +69,18 @@ namespace p2sr::practice {
 		run_mode_t ( *m_mode )( void* context );
 		// the row is switched on and its feature available, whatever the mode.
 		bool ( *m_row )( void* context, feature_t row );
-		void* m_context;
+		// instant savestates (#619): a save or load of slot (1 to 9) at the
+		// start of a later frame; Practice::instant_done hears how it went.
+		// false when one waits already. m_instant_problem: why they don't
+		// work in this session, for the player; null when they do. both
+		// null: never.
+		bool ( *m_instant )( void* context, bool load, std::size_t slot );
+		const char* ( *m_instant_problem )( void* context );
+		// what comes back with an instant savestate besides the game; null
+		// leaves that part as it is.
+		timer::Timer*      m_timer;
+		triggers::Matcher* m_triggers;
+		void*              m_context;
 	};
 
 	class Practice {
@@ -95,6 +122,13 @@ namespace p2sr::practice {
 			return m_loop.running( );
 		}
 
+		// Instant savestates is switched on for the next start.
+		bool instant_wanted( ) const noexcept;
+
+		// an instant savestate's save or load ran (m_instant): the timer and
+		// the split triggers are kept with it, or put back.
+		static void instant_done( void* context, const instant_done_t& done );
+
 		// for tests: put back what the tools changed, as switching to run mode does.
 		void restore( );
 
@@ -123,6 +157,9 @@ namespace p2sr::practice {
 		bool load_bookmark( std::size_t slot, print_fn_t print, void* context );
 		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
 		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
+		// m_instant is on: what a savestate does instead of the game's save
+		// and load; false when it isn't (the game's save and load go on).
+		bool instant( ) const noexcept;
 		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
 		// the loop between the zone rules named start and end (or the
@@ -153,5 +190,16 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
+		setting_id_t       m_instant_setting{ invalid_setting };
+
+		// each instant savestate's map, timer and split triggers (#619).
+		struct instant_slot_t {
+			char                          m_map[ max_map_name ];
+			timer::timer_snapshot_t       m_timer;
+			triggers::Matcher::progress_t m_triggers;
+		};
+		std::array< instant_slot_t, bookmark_slots > m_instant_slots{ };
+		print_fn_t                                   m_instant_print{ };
+		void*                                        m_instant_print_context{ };
 	};
 }

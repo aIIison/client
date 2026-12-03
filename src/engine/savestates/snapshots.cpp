@@ -40,12 +40,12 @@ namespace p2sr::savestates {
 
 		// ---- the engine's side: what is stopped, cleared and kept ----------------
 
-		bool        g_attached{ };
-		char        g_unavailable[ 160 ]{ "instant savestates aren't installed" };
-		void*       g_thread_pool{ };
-		void*       g_file_system{ };
-		void*       g_client{ };
-		void*       g_sound{ };
+		bool          g_attached{ };
+		char          g_unavailable[ 160 ]{ "instant savestates aren't installed" };
+		void*         g_thread_pool{ };
+		void*         g_file_system{ };
+		void*         g_client{ };
+		void*         g_sound{ };
 		std::uint8_t* g_frame_timing{ };  // CEngine's real-time frame clock
 		std::size_t   g_frame_timing_size{ };
 		std::uint8_t  g_frame_timing_kept[ 64 ]{ };
@@ -103,7 +103,7 @@ namespace p2sr::savestates {
 		std::size_t    g_section_count{ };
 
 		void find_module_sections( ) {
-			g_section_count = 0;
+			g_section_count    = 0;
 			const char* cursor = game_modules;
 			char        name[ 64 ];
 			while( *cursor ) {
@@ -119,7 +119,7 @@ namespace p2sr::savestates {
 						const image::section_t& section = sections.m_sections[ index ];
 						if( !os::writable( section.m_protection ) || !section.m_size )
 							continue;
-						const std::uintptr_t start            = section.m_base.as< std::uintptr_t >( );
+						const std::uintptr_t start      = section.m_base.as< std::uintptr_t >( );
 						g_sections[ g_section_count++ ] = section_span_t{ start, start + round_up( section.m_size, page ) };
 					}
 				}
@@ -173,18 +173,18 @@ namespace p2sr::savestates {
 		// one page-file backed store per savestate: the arena image from offset
 		// 0, then the segments back to back.
 		struct slot_t {
-			bool             m_used;
-			void*            m_store;
-			std::size_t      m_store_size;
-			std::uintptr_t   m_image_end;  // the image covers [arena base, image end)
-			segment_t*       m_segments;
-			std::size_t      m_segment_count;
-			std::size_t      m_module_count;  // the first segments are the modules'
-			arena::range_t*  m_free;          // the arena's free ranges at the save
-			std::size_t      m_free_count;
-			std::size_t      m_free_capacity;
-			std::uintptr_t   m_top;
-			char             m_map[ 64 ];
+			bool            m_used;
+			void*           m_store;
+			std::size_t     m_store_size;
+			std::uintptr_t  m_image_end;  // the image covers [arena base, image end)
+			segment_t*      m_segments;
+			std::size_t     m_segment_count;
+			std::size_t     m_module_count;  // the first segments are the modules'
+			arena::range_t* m_free;          // the arena's free ranges at the save
+			std::size_t     m_free_count;
+			std::size_t     m_free_capacity;
+			std::uintptr_t  m_top;
+			char            m_map[ 64 ];
 		};
 
 		slot_t g_slots[ slot_limit ]{ };
@@ -208,7 +208,7 @@ namespace p2sr::savestates {
 				os::free_pages( slot.m_free, slot.m_free_capacity * sizeof( arena::range_t ) );
 			slot.m_segments      = nullptr;
 			slot.m_segment_count = slot.m_module_count = 0;
-			slot.m_free          = nullptr;
+			slot.m_free                                = nullptr;
 			slot.m_free_count = slot.m_free_capacity = 0;
 		}
 
@@ -576,8 +576,8 @@ namespace p2sr::savestates {
 		if( !allocator_hook::key_values_installed( ) && !allocator_hook::install_key_values( vstdlib ) )
 			return unavailable( "the engine's KeyValues pool couldn't be taken over" );
 		// vstdlib's job pool; its counts check the vtable layout.
-		void** const         pool    = vstdlib && game.thread_pool_export ? static_cast< void** >( os::module_export( vstdlib, game.thread_pool_export ) ) : nullptr;
-		g_thread_pool                = pool ? *pool : nullptr;
+		void** const pool = vstdlib && game.thread_pool_export ? static_cast< void** >( os::module_export( vstdlib, game.thread_pool_export ) ) : nullptr;
+		g_thread_pool     = pool ? *pool : nullptr;
 		if( g_thread_pool ) {
 			const int threads = call_virtual< int >( g_thread_pool, game.thread_pool_threads_slot );
 			const int idle    = call_virtual< int >( g_thread_pool, game.thread_pool_idle_threads_slot );
@@ -604,7 +604,7 @@ namespace p2sr::savestates {
 		g_frame_timing_size = game.engine_frame_timing_size;
 		find_module_sections( );
 		start_copy_workers( );
-		g_attached       = true;
+		g_attached         = true;
 		g_unavailable[ 0 ] = '\0';
 		return true;
 	}
@@ -622,7 +622,7 @@ namespace p2sr::savestates {
 	}
 
 	bool save( std::size_t index, const char* map, outcome_t& outcome ) {
-		outcome = outcome_t{ };
+		outcome                           = outcome_t{ };
 		const clock_t::time_point started = clock_t::now( );
 		if( !g_attached || index >= slot_limit || !map ) {
 			fail( outcome, !g_attached ? g_unavailable : "that savestate doesn't exist" );
@@ -648,8 +648,8 @@ namespace p2sr::savestates {
 
 		// 2) freeze the arena and copy, every other thread stopped: nothing
 		// here allocates, logs or takes a lock they may hold.
-		const std::size_t    stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
-		const char*          problem = nullptr;
+		const std::size_t stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
+		const char*       problem = nullptr;
 		arena::lock( );
 		const std::uintptr_t end = arena::begin_snapshot( );
 		if( !end || end - arena::base( ) > arena_room )
@@ -688,7 +688,7 @@ namespace p2sr::savestates {
 	}
 
 	bool restore( std::size_t index, const char* map, outcome_t& outcome ) {
-		outcome = outcome_t{ };
+		outcome                           = outcome_t{ };
 		const clock_t::time_point started = clock_t::now( );
 		if( !g_attached || !saved( index, map ) ) {
 			fail( outcome, !g_attached ? g_unavailable : "that savestate isn't saved on this map" );

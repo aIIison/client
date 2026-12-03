@@ -20,18 +20,18 @@ namespace p2sr::savestates::allocator_hook {
 
 	namespace {
 
-		using alloc_fn_t              = void*( P2SR_THISCALL* )( void* self, std::size_t size );
-		using alloc_debug_fn_t        = void*( P2SR_THISCALL* )( void* self, std::size_t size, const char* file, int line );
-		using realloc_fn_t            = void*( P2SR_THISCALL* )( void* self, void* pointer, std::size_t size );
-		using realloc_debug_fn_t      = void*( P2SR_THISCALL* )( void* self, void* pointer, std::size_t size, const char* file, int line );
+		using alloc_fn_t              = void*(P2SR_THISCALL*)( void* self, std::size_t size );
+		using alloc_debug_fn_t        = void*(P2SR_THISCALL*)( void* self, std::size_t size, const char* file, int line );
+		using realloc_fn_t            = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
+		using realloc_debug_fn_t      = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file, int line );
 		using free_fn_t               = void( P2SR_THISCALL* )( void* self, void* pointer );
 		using free_debug_fn_t         = void( P2SR_THISCALL* )( void* self, void* pointer, const char* file, int line );
-		using expand_fn_t             = void*( P2SR_THISCALL* )( void* self, void* pointer, std::size_t size );
-		using expand_debug_fn_t       = void*( P2SR_THISCALL* )( void* self, void* pointer, std::size_t size, const char* file, int line );
+		using expand_fn_t             = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
+		using expand_debug_fn_t       = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file, int line );
 		using get_size_fn_t           = std::size_t( P2SR_THISCALL* )( void* self, void* pointer );
-		using region_alloc_fn_t       = void*( P2SR_THISCALL* )( void* self, int region, std::size_t size );
-		using region_alloc_debug_fn_t = void*( P2SR_THISCALL* )( void* self, int region, std::size_t size, const char* file, int line );
-		using key_values_alloc_fn_t   = void*( P2SR_THISCALL* )( void* self, int size );
+		using region_alloc_fn_t       = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size );
+		using region_alloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size, const char* file, int line );
+		using key_values_alloc_fn_t   = void*(P2SR_THISCALL*)( void* self, int size );
 		using key_values_free_fn_t    = void( P2SR_THISCALL* )( void* self, void* pointer );
 
 		alloc_fn_t              g_alloc{ };
@@ -48,10 +48,10 @@ namespace p2sr::savestates::allocator_hook {
 		key_values_alloc_fn_t   g_key_values_alloc{ };
 		key_values_free_fn_t    g_key_values_free{ };
 
-		bool              g_installed{ };
-		bool              g_key_values_installed{ };
-		std::atomic_bool  g_overflow{ };
-		std::atomic_bool  g_routing{ };  // set before the patch: the very first call goes to the arena
+		bool             g_installed{ };
+		bool             g_key_values_installed{ };
+		std::atomic_bool g_overflow{ };
+		std::atomic_bool g_routing{ };  // set before the patch: the very first call goes to the arena
 
 		// the CRTs' per-thread data stays on tier0's heap. every game module
 		// links its own static CRT, whose per-thread block (_tiddata: errno,
@@ -113,7 +113,8 @@ namespace p2sr::savestates::allocator_hook {
 		void* reallocate( void* self, void* pointer, std::size_t size, const char* file, int line, bool debug ) noexcept {
 			if( !pointer ) {
 				void* block = arena_allocate( size );
-				return block ? block : debug ? g_alloc_debug( self, size, file, line ) : g_alloc( self, size );
+				return block ? block : debug ? g_alloc_debug( self, size, file, line )
+				                             : g_alloc( self, size );
 			}
 
 			if( arena::contains( pointer ) ) {
@@ -288,7 +289,7 @@ namespace p2sr::savestates::allocator_hook {
 			return g_key_values_installed;
 
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		using key_values_system_fn_t                = void*( P2SR_CDECL* )( );
+		using key_values_system_fn_t                = void*(P2SR_CDECL*)( );
 		const auto system                           = reinterpret_cast< key_values_system_fn_t >( os::module_export( vstdlib, signatures.key_values_system_export ) );
 		void*      object                           = system ? system( ) : nullptr;
 		if( !object )

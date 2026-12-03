@@ -25,6 +25,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/world_view.cpp
   src/engine/portal2_context.cpp
   src/engine/save_redirect.cpp
+  src/engine/savestate_service.cpp
   src/engine/scene_depth.cpp
   src/engine/savestates/address_space.cpp
   src/engine/savestates/allocator_hook.cpp

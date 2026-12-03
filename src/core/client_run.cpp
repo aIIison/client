@@ -17,6 +17,30 @@
 
 namespace p2sr {
 
+	namespace {
+		// the bridge's answer, for the practice tools (#619).
+		void instant_savestate_done( void* practice, const savestate_done_t& done ) {
+			practice::Practice::instant_done( practice, practice::instant_done_t{ done.m_op == savestate_op_t::load, done.m_slot + 1, done.m_ok, done.m_ms, done.m_bytes, done.m_error } );
+		}
+	}
+
+	// the engine's memory has to be in the arena from its first allocation:
+	// the hooks go in now, before the game is loaded, or not at all this run.
+	void Client::install_instant_savestates( ) {
+		m_instant_started = false;
+		if( !m_practice_tools.instant_wanted( ) ) {
+			m_instant_problem = "switch it on under Practice in Settings, then start the game again";
+			return;
+		}
+
+		char error[ 160 ];
+		m_instant_started = savestates::install_early( error, sizeof( error ) );
+		if( !m_instant_started ) {
+			m_instant_problem = std::string{ "it couldn't start: " } + error;
+			m_errors.emplace_back( "instant savestates unavailable: " + std::string{ error } );
+		}
+	}
+
 	void Client::install_run( ) {
 		// a demo the client plays counts as started once its start is
 		// aligned (#545). its frame listener goes before the timer's, so the
@@ -154,7 +178,22 @@ namespace p2sr {
             const std::size_t index = static_cast< std::size_t >( row );
             return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
 		};
+		// instant savestates (#619): through the engine bridge, which runs
+		// them at the start of a frame and tells the tools how it went.
+		tool_sources.m_instant = []( void* client, bool load, std::size_t slot ) {
+			auto& self = *static_cast< Client* >( client );
+			return slot >= 1 && self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, &instant_savestate_done, &self.m_practice_tools );
+		};
+		tool_sources.m_instant_problem = []( void* client ) -> const char* {
+			const auto& self = *static_cast< const Client* >( client );
+			if( !self.m_instant_started )
+				return self.m_instant_problem.c_str( );
+			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
+		};
+		tool_sources.m_timer      = &m_timer;
+		tool_sources.m_triggers   = &m_triggers;
 		const bool practice_ready = m_practice_tools.install( tool_sources );
+		install_instant_savestates( );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );

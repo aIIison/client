@@ -27,10 +27,10 @@ namespace p2sr::savestates::call_site {
 		// the modules seen so far, appended to only; an entry is visible once
 		// m_ready is set.
 		struct module_entry_t {
-			std::uintptr_t    m_base;
-			kind_t            m_kind;
-			char              m_name[ 24 ];
-			std::atomic_bool  m_ready;
+			std::uintptr_t   m_base;
+			kind_t           m_kind;
+			char             m_name[ 24 ];
+			std::atomic_bool m_ready;
 		};
 
 		constexpr std::size_t max_modules{ 256 };
@@ -73,12 +73,12 @@ namespace p2sr::savestates::call_site {
 
 			char found[ 64 ]{ };
 			os::image_name( base, found, sizeof( found ) );
-			const kind_t kind = !found[ 0 ]                                ? kind_t::other
-			                    : api_layer( found )                        ? kind_t::api
-			                    : !std::strcmp( found, "gameoverlayrenderer.dll" ) ? kind_t::hooker
-			                    : game_module( found )                      ? kind_t::game
-			                                                                : kind_t::other;
-			const long index = g_module_count.fetch_add( 1 );
+			const kind_t kind  = !found[ 0 ]                                        ? kind_t::other
+			                     : api_layer( found )                               ? kind_t::api
+			                     : !std::strcmp( found, "gameoverlayrenderer.dll" ) ? kind_t::hooker
+			                     : game_module( found )                             ? kind_t::game
+			                                                                        : kind_t::other;
+			const long   index = g_module_count.fetch_add( 1 );
 			if( index < static_cast< long >( max_modules ) ) {
 				module_entry_t& entry = g_modules[ index ];
 				entry.m_base          = base;

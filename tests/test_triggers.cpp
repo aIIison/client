@@ -310,6 +310,36 @@ namespace p2sr::tests {
 			return timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "End Trigger Blue" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 150;
 		}
 
+		// an instant savestate keeps how far the set got (#619): a rule that
+		// fired after the save fires again once it loads, and progress of a
+		// set that changed since is refused.
+		bool test_matcher_progress( ) {
+			trigger_set_t doors;
+			if( !import_fixture( "doors.cfg", doors ) )
+				return false;
+
+			Events     events;
+			recorder_t recorder;
+			Matcher    matcher;
+			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( doors, true, "cm" ) )
+				return false;
+
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			Matcher::progress_t saved{ };
+			matcher.save_progress( saved );
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 200 } );
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 201 } );
+			const bool restored = matcher.restore_progress( saved );
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 210 } );
+
+			const std::string expected = "start@100 End Trigger Blue@200 End Trigger Blue@210 ";
+			if( !restored || recorder.m_log != expected ) {
+				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
+				return false;
+			}
+			return matcher.set( doors, true, "cm" ) && !matcher.restore_progress( saved );
+		}
+
 		// #256: a recorded run's split times from its positions: zone splits
 		// count from the load start, stop-only flags and end rules are
 		// skipped, and a set that needs any other event gives none.
@@ -1522,6 +1552,7 @@ namespace p2sr::tests {
 		    { "triggers fixtures", test_fixtures },
 		    { "triggers format errors", test_format_errors },
 		    { "triggers matcher doors", test_matcher_doors },
+		    { "triggers matcher progress", test_matcher_progress },
 		    { "triggers matcher rules", test_matcher_rules },
 		    { "triggers matcher route", test_matcher_route },
 		    { "triggers loading", test_loading },
