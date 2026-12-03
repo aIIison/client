@@ -57,6 +57,12 @@
 			margin-top: 6dp;
 		}
 
+		.rules {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
+		}
+
 		.rule {
 			display: flex;
 			flex-direction: row;
@@ -95,6 +101,22 @@
 
 		.text-field {
 			flex: 1 1 auto;
+		}
+
+		/* the selected rule's name, action and zone controls read as one
+		   block, with the panel's rhythm inside it. */
+		.selected-block {
+			display: flex;
+			flex-direction: column;
+			gap: 10dp;
+			padding: 12dp;
+			border-radius: 10dp;
+			background-color: #FFFFFF08;
+			border: 1dp #FFFFFF14;
+		}
+
+		.selected-block .section {
+			margin-top: 0;
 		}
 
 		.controls {
@@ -160,8 +182,8 @@
 			</div>
 
 			<div class="section">SPLITS, IN ORDER</div>
-			<div data-for="rule : rules">
-				<div class="rule" data-class-selected="rule.selected" data-event-click="select(rule.index)">
+			<div class="rules">
+				<div class="rule" data-for="rule : rules" data-class-selected="rule.selected" data-event-click="select(rule.index)">
 					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="rule-action">{{ rule.action }}</span>
 				</div>
 			</div>
@@ -173,23 +195,25 @@
 			</div>
 
 			<div class="column swap" data-class-hidden="!has_selection">
-				<div class="section">SELECTED · {{ selected_kind }}</div>
-				<div class="controls">
-					<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
-				</div>
-				<div class="controls">
-					<div class="segmented">
-						<div class="segment" data-class-selected="selected_action == 1" data-event-click="action(1)">Start</div>
-						<div class="segment" data-class-selected="selected_action == 3" data-event-click="action(3)">Split</div>
-						<div class="segment" data-class-selected="selected_action == 4" data-event-click="action(4)">Stop</div>
+				<div class="selected-block">
+					<div class="section">SELECTED · {{ selected_kind }}</div>
+					<div class="controls">
+						<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
 					</div>
+					<div class="controls">
+						<div class="segmented">
+							<div class="segment" data-class-selected="selected_action == 1" data-event-click="action(1)">Start</div>
+							<div class="segment" data-class-selected="selected_action == 3" data-event-click="action(3)">Split</div>
+							<div class="segment" data-class-selected="selected_action == 4" data-event-click="action(4)">Stop</div>
+						</div>
+					</div>
+					<div class="controls swap" data-class-hidden="!selected_zone">
+						<div class="button small" data-event-click="rotate(-1)">Turn left</div>
+						<div class="button small" data-event-click="rotate(1)">Turn right</div>
+						<span class="caption text-3">Drag a face's handle in the world to resize, the centre to move.</span>
+					</div>
+					<span class="detail">{{ zone_text }}</span>
 				</div>
-				<div class="controls swap" data-class-hidden="!selected_zone">
-					<div class="button small" data-event-click="rotate(-1)">Turn left</div>
-					<div class="button small" data-event-click="rotate(1)">Turn right</div>
-					<span class="caption text-3">Drag a face's handle in the world to resize, the centre to move.</span>
-				</div>
-				<span class="detail">{{ zone_text }}</span>
 			</div>
 
 			<div class="section">INPUTS THAT JUST FIRED</div>
