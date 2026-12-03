@@ -14,6 +14,10 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Agents open PRs but never merge them
+**Decision:** the maintainer merges every pull request. An agent may open a PR, mark it ready when its build, tests and format check pass, and report it, but it never merges, enables auto-merge or pushes directly to `main`. A merge-ready PR waits for the maintainer's review.
+**Means:** a new hard rule in `AGENTS.md` and the loop's step 6; `gh pr merge` and auto-merge are out of bounds for agents.
+
 ### 2026-12-03 · maintainer · UI, trigger editor, split and practice feedback
 **Decision:** after trying the client, the maintainer asked for these fixes and features:
 - **Triggers:** a split rule tied to a map trigger stays in the editor when that map entity is gone; crouch-fly splits need a live event and an editor control; switching Practice to Run always clears the overlay; clicking a trigger in the world selects its rule; the editor's spacing is tidied and the fired-input list moves into its own window.
