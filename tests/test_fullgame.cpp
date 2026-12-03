@@ -1,6 +1,7 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
+#include "fullgame/fullgame_hud.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -150,7 +151,8 @@ namespace p2sr::tests {
 			const bool other_input = rig.m_timer.state( ) == timer::timer_state_t::running;
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 3 &&
-			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) && rig.m_timer.splits( )[ 1 ].m_segment == 110 && split_is( rig.m_timer, 2, "Finale 4", 300 );
+			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) && rig.m_timer.splits( )[ 1 ].m_segment == 110 && split_is( rig.m_timer, 2, "Finale 4", 300 ) &&
+			                      rig.m_timer.sum_of_best( ) == 300 && timer::time_save( rig.m_timer.splits( )[ 1 ].m_segment, rig.m_timer.splits( )[ 1 ].m_gold ) == no_time;
 			if( !waiting || !running || !split || !paused || !death || !other_input || !finished || !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -160,7 +162,10 @@ namespace p2sr::tests {
 			const bool compared = rig.m_timer.pb_ticks( ) == 300;
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
-			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold;
+			// the first run's segments are the golds (#613): sum of best 3.00,
+			// and this run's 0.50 Container Ride takes 0.50 off it.
+			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold &&
+			                   rig.m_timer.sum_of_best( ) == 250 && timer::time_save( rig.m_timer.splits( )[ 0 ].m_segment, rig.m_timer.splits( )[ 0 ].m_gold ) == 0;
 			rig.level_end( 20 );
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 5 );
@@ -173,6 +178,76 @@ namespace p2sr::tests {
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds, max_store_splits );
 			return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 300 &&
 			       gold_count == 3 && timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
+		}
+
+		// the fullgame HUD element's sum of best, the last split's possible
+		// time save and its gold highlight (#613), from a first run with no
+		// history and a second that sets a gold; the editor has an option
+		// for each part.
+		bool test_fullgame_hud_gold( ) {
+			TempFolder            folder{ "fullgame_hud" };
+			rig_t                 rig;
+			Ui                    ui;
+			hud::HudRegistry      registry;
+			fullgame::FullgameHud element;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			registry.install( ui, nullptr );
+			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+				return false;
+
+			// no history: nothing to save, the run's segments are the sum of best.
+			const char* dash = "\xE2\x80\x94";
+			rig.load( "sp_a1_intro1", 100 );
+			rig.input( "camera_intro", "TeleportToView", "", 200 );
+			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.save_text( )[ 0 ] == '\0';
+			rig.level_end( 300 );
+			rig.load( "sp_a1_intro2", 1000 );
+			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.save_text( ), dash ) == 0 &&
+			                   std::strcmp( element.sum_of_best_text( ), "1.66" ) == 0 && element.gold( ) && element.flash( );
+
+			// the highlight goes after gold_flash_seconds of frames.
+			for( std::int32_t tick = 1001; tick < 1100; ++tick )
+				rig.frame( tick );
+			const bool faded = !element.flash( ) && element.gold( );
+			rig.level_end( 1110 );
+			rig.load( "sp_a4_finale4", 0 );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+			rig.frame( 91 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && std::strcmp( element.sum_of_best_text( ), "5.00" ) == 0;
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// Container Ride in 0.83 against its 1.66: a gold, lit, and the sum of best 4.16.
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			rig.level_end( 60 );
+			rig.load( "sp_a1_intro2", 0 );
+			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.save_text( ), "0.00" ) == 0 && std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
+
+			// Portal Carousel 0.50 slower than its gold: 0.50 to save, no light.
+			rig.level_end( 140 );
+			rig.load( "sp_a1_intro3", 0 );
+			rig.frame( 80 );
+			const bool slower = !element.gold( ) && !element.flash( ) && std::strcmp( element.save_text( ), "0.50" ) == 0;
+
+			// each part has its option, on by default.
+			std::size_t index = 0;
+			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
+				++index;
+			const hud::option_table_t  table   = registry.options( index );
+			const hud::option_values_t values  = registry.values( index );
+			bool                       options = index < registry.count( );
+			for( const char* id : { "sum_of_best", "time_save", "gold_flash" } )
+				options = options && table.find( id ) < table.count( ) && values[ table.find( id ) ] == 1;
+
+			element.remove( );
+			registry.remove( );
+			if( !( empty && first && faded && finished && second && slower && options ) )
+				std::printf( "  empty=%d first=%d faded=%d finished=%d second=%d slower=%d options=%d save=%s sum=%s\n", empty, first, faded, finished, second, slower, options,
+				             element.save_text( ), element.sum_of_best_text( ) );
+
+			return empty && first && faded && finished && second && slower && options;
 		}
 
 		// what a mod sees of the fullgame timer (#169): its start, map splits
@@ -1055,6 +1130,7 @@ namespace p2sr::tests {
 		    { "fullgame chapter setups", test_chapter_setups },
 		    { "fullgame chapter setup timer", test_chapter_setup_timer },
 		    { "fullgame names", test_fullgame_names },
+		    { "fullgame hud gold", test_fullgame_hud_gold },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },

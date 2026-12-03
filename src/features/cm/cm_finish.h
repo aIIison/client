@@ -52,28 +52,43 @@ namespace p2sr::cm {
 		bool                       m_coop_guest;  // a coop guest: the time is the host's, and the host starts the next chamber
 	};
 
+	// one of the attempt's splits on the panel (#613): its time, its
+	// possible time save (timer::time_save, "—" without a gold before it)
+	// and whether it set a gold, which lights it up as the panel opens.
+	struct finish_split_t {
+		char m_name[ max_store_split_name ];
+		char m_time[ 16 ];
+		char m_save[ 16 ];
+		bool m_gold;
+	};
+
+	// the splits the panel lists at most; a chamber has a handful.
+	inline constexpr std::size_t max_finish_splits{ 16 };
+
 	// the panel, as RML binds it.
 	struct finish_view_t {
-		std::int32_t m_index;          // into cm_maps; -1 for a map the browser doesn't list
-		char         m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
-		char         m_name[ 48 ];
-		char         m_time[ 16 ];   // "9.42"
-		char         m_delta[ 16 ];  // to the PB before it: "-0.14", "—" without one
-		bool         m_has_delta;
-		bool         m_behind;              // slower than the PB
-		bool         m_new_pb;              // counts and beat the PB, or the first finish
-		char         m_pb[ 16 ];            // the PB before it, "—" without one
-		char         m_golds[ 48 ];         // "2 new golds · 3 splits", "No splits"
-		char         m_sum_of_best[ 16 ];   // "—" when unknown
-		char         m_rank[ 16 ];          // "#142", "—" while the boards don't know it
-		char         m_world_record[ 16 ];  // "—" while the boards don't know it
-		bool         m_saved;
-		char         m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
-		char         m_boards[ 96 ];  // what happens with the boards
-		bool         m_boards_problem;
-		std::int32_t m_next;             // the next chamber; -1 for none
-		char         m_next_name[ 48 ];  // its name; empty for none
-		bool         m_coop_guest;
+		std::int32_t   m_index;          // into cm_maps; -1 for a map the browser doesn't list
+		char           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
+		char           m_name[ 48 ];
+		char           m_time[ 16 ];   // "9.42"
+		char           m_delta[ 16 ];  // to the PB before it: "-0.14", "—" without one
+		bool           m_has_delta;
+		bool           m_behind;             // slower than the PB
+		bool           m_new_pb;             // counts and beat the PB, or the first finish
+		char           m_pb[ 16 ];           // the PB before it, "—" without one
+		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No splits"
+		char           m_sum_of_best[ 16 ];  // "—" when unknown
+		finish_split_t m_splits[ max_finish_splits ];
+		std::size_t    m_split_count;
+		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
+		char           m_world_record[ 16 ];  // "—" while the boards don't know it
+		bool           m_saved;
+		char           m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
+		char           m_boards[ 96 ];  // what happens with the boards
+		bool           m_boards_problem;
+		std::int32_t   m_next;             // the next chamber; -1 for none
+		char           m_next_name[ 48 ];  // its name; empty for none
+		bool           m_coop_guest;
 	};
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );

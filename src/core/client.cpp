@@ -199,6 +199,7 @@ namespace p2sr {
 		install_console( );
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
+		install_preflight( );
 		install_trigger_tools( );
 		install_about_page( );
 	}
@@ -292,6 +293,9 @@ namespace p2sr {
 		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
+		// every badge stops opening the pre-run check before it goes.
+		g_badge_click = { };
+		m_preflight.remove( );
 		// the trigger tools hold world shapes and a page in Settings, so they
 		// go before the settings and the UI.
 		m_triggers_page.remove( );

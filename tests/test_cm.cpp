@@ -591,9 +591,8 @@ namespace p2sr::tests {
 		// the panel's model: a new PB or not, golds, missing board data, an
 		// attempt that wasn't saved and why, the boards line, the next chamber.
 		bool test_cm_finish_view( ) {
-			timer::live_split_t splits[ 3 ]{ };
-			splits[ 0 ].m_new_gold = true;
-			splits[ 2 ].m_new_gold = true;
+			// Entry a gold, Button 0.30 off its gold, Exit a first gold.
+			timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, true }, { { "Button", 310 }, 198, no_time, 180, false }, { { "Exit", 565 }, 255, no_time, no_time, true } };
 
 			// a legal new PB with the boards known.
 			cm::finish_input_t input{ };
@@ -617,6 +616,11 @@ namespace p2sr::tests {
 			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_saved && text_is( view.m_status, "Saved" ) &&
 			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
 			                text_is( view.m_next_name, "Smooth Jazz" );
+
+			// each split with its time and possible time save (#613); the golds lit.
+			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) && text_is( view.m_splits[ 0 ].m_time, "1.86" ) &&
+			                  text_is( view.m_splits[ 0 ].m_save, "0.00" ) && view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) &&
+			                  text_is( view.m_splits[ 1 ].m_save, "0.30" ) && !view.m_splits[ 1 ].m_gold && text_is( view.m_splits[ 2 ].m_save, dash ) && view.m_splits[ 2 ].m_gold;
 
 			// slower than the PB, no new golds, the boards unknown.
 			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;
@@ -642,7 +646,8 @@ namespace p2sr::tests {
 			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
 			cm::build_finish( input, view );
 			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind && text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) &&
-			                     text_is( view.m_golds, "1 split \xC2\xB7 no golds saved" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem;
+			                     text_is( view.m_golds, "1 split \xC2\xB7 no golds saved" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
+			                     view.m_split_count == 1 && !view.m_splits[ 0 ].m_gold;
 
 			// the same without the guard: the panel says the game may still submit it.
 			input.m_guarded = false;
@@ -672,7 +677,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
 
-			return pb && slower && first && cheated && unguarded && test && guest && last && workshop;
+			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop;
 		}
 
 		// what the panel's buttons did, in order.
@@ -959,6 +964,42 @@ namespace p2sr::tests {
 			return refused && empty && shown && keys && history && unknown && unbound;
 		}
 
+		// the Stats tab (#614): read when it opens and when the chamber
+		// changes, one tab of four; another tab hides it.
+		bool test_cm_stats_tab( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Events                  events;
+			cm_actions_log_t        log;
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			screen.select_chamber( 1 );
+			cm::ChamberPanel& panel  = screen.panel( );
+			const bool        closed = !panel.stats_shown( ) && panel.stats( ).m_attempts[ 0 ] == '\0';
+			panel.show_stats( true );
+			const bool shown = panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
+			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
+			screen.select_chamber( 0 );
+			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
+			panel.show_history( true );
+			panel.show_stats( false );
+			const bool other = panel.history_shown( ) && !panel.stats_shown( );
+			panel.show_stats( true );
+			panel.show_stats( false );
+
+			return closed && shown && follows && other && !panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( );
+		}
+
 		constexpr test_t tests[]{
 		    { "chamber panel", test_chamber_panel },
 		    { "cm finish gate", test_cm_finish_gate },
@@ -974,6 +1015,7 @@ namespace p2sr::tests {
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		    { "cm compare", test_cm_compare },
+		    { "cm stats tab", test_cm_stats_tab },
 		};
 	}
 

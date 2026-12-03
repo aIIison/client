@@ -22,6 +22,11 @@ makes those times differ from the stock game's.
 
 The **Selected category** card shows your **Personal best**, **Sum of best** and **Attempts**.
 
+**Stats** opens the category's attempt stats in place of the cards: **Attempts**, **Finished**,
+**Finish rate**, the **Average** of your last 64 finished runs (at most) and your **Best time**.
+They follow the category you pick. **Close** (Esc) goes back to the cards. A chapter's stats are
+those of the setups it starts with now, like its PB.
+
 ## Starting a run
 
 **Play** (Enter) starts the category in the current mode, and **Practice** (P) in Practice mode.
@@ -62,7 +67,8 @@ screen says "Solo Co-op runs can't start from the client yet."
 - Chapter runs time from the chapter's first map to its last map's end. Coop levels are timed
   from the moment the players get their screens back to the transition.
 - The **Fullgame timer** element of the [HUD](hud.md) shows the category, time and last split
-  against your PB.
+  against your PB, its possible time save (gold and lit up for a moment when it beats your best
+  segment), and the category's sum of best.
 
 ## LiveSplit
 

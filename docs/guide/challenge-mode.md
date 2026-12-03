@@ -30,19 +30,23 @@ list. The table shows each chamber's **#**, **Chamber** name, your **PB**, the w
 bests and **Completed** counts the chambers you have finished. Type in **Search chambers** to find
 a chamber across every chapter.
 
-**The panel on the right** shows the selected chamber. Its three tabs are:
+**The panel on the right** shows the selected chamber. Its four tabs are:
 
 - **Your runs**: your personal best, the world record, your gap to it and your board rank, a chart
   of your last 16 finished attempts with their median, this session's attempts and the segments
   you reset in most.
 - **PB history**: your personal bests, newest first, from the boards and from this client.
+- **Stats**: every attempt this client has kept of the chamber. **Attempts**, **Finished** and
+  **Finish rate** count run and practice attempts alike. **Average** is the average of your last
+  64 finished runs (at most) and **Best time** your best finished run, both from Run mode only.
 - **Board**: the chamber's leaderboard, with your place. Each row has **Compare** (make this run
   what your splits compare against, see [Timer, splits, comparisons and the
   ghost](timer-and-ghost.md)), **Watch** (play its demo, see [Demos](demos.md)) and **Video**
   (opens its page in your browser). A download shows its progress with a **Cancel** button. The
   tab only appears when the boards know the chamber.
 
-Below the tabs are four rows you can change without leaving the page:
+Below the **Your runs** and **PB history** tabs are four rows you can change without leaving the
+page:
 
 | Row | What it does |
 |---|---|
@@ -83,6 +87,8 @@ The client's own run-finished panel replaces the game's scoreboard. It shows:
 - your **Final time**, with a **New PB** tag when you beat your best, and your **vs PB** gap
   and **Previous PB**,
 - **Sum of best**, the **World record** and your **Board rank**,
+- each split with its time and possible time save; one where you beat your best segment (a gold)
+  lights up as the panel opens,
 - **Golds**, the splits where you beat your best segment,
 - whether the run was **Saved**, or **Not saved** with the reason (for example you were in
   Practice mode, see [What counts as a legal run](legal-runs.md)),

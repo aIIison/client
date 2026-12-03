@@ -1,4 +1,5 @@
 #include "config.h"
+#include "display_format.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_screen/fullgame_screen.h"
@@ -394,6 +395,32 @@ namespace p2sr::tests {
 			return opened && greyed && chapters && chapter && courses && edges && closed && resumable && left;
 		}
 
+		// the stats card (#614): the selected category's stats from the
+		// store, following the selection; Escape closes the card, then the screen.
+		bool test_fullgame_stats( ) {
+			fullgame_screen_t fixture;
+			if( !fixture.install( ) || !fixture.m_screen.open( ) )
+				return false;
+
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			screen.show_stats( true );
+			char average[ 16 ]{ };
+			display::format_time( 10300, average, sizeof( average ) );
+			const attempts::stats_view_t& stats  = screen.stats( );
+			const bool                    single = screen.stats_shown( ) && text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
+			                    text_is( stats.m_average, average ) && stats.m_has_best;
+
+			// a chapter's runs are kept under its setups (#402), as the card says.
+			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
+			const bool chapter = text_is( stats.m_attempts, std::to_string( screen.view( ).m_attempts ).c_str( ) );
+
+			screen.key( 81 );  // Escape: the card
+			const bool card = !screen.stats_shown( ) && screen.showing( );
+			screen.key( 81 );  // Escape: the screen
+
+			return single && chapter && card && !screen.showing( );
+		}
+
 		// Play on Single Player with each start: the map or the save, never
 		// switching to practice; Practice switches first; a save the client
 		// doesn't have can't be chosen and doesn't start; a chapter starts
@@ -595,6 +622,7 @@ namespace p2sr::tests {
 		    { "fullgame menu starts", test_menu_starts },
 		    { "fullgame run saves", test_run_saves },
 		    { "fullgame screen", test_fullgame_screen },
+		    { "fullgame stats", test_fullgame_stats },
 		    { "fullgame screen plays and practices", test_fullgame_play },
 		    { "fullgame screen play resets the run", test_fullgame_play_resets },
 		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },

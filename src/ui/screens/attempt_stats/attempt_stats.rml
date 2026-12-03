@@ -1,0 +1,50 @@
+<!--
+	Template for the attempt stats view (p2sr-attempt-stats, #614): one
+	chamber's or fullgame category's attempts, finishes and finish rate, the
+	average and best of its finished times, and the reset map, where its
+	reset attempts ended by split. Inject it with an inline template element
+	whose src is p2sr-attempt-stats; the CM chamber panel's Stats tab and the
+	Fullgame screen's stats card do. The document (or a template it uses,
+	as the chamber panel does) links this file as a template and
+	attempt_stats.rcss as a style sheet, and the document binds an
+	attempts::StatsView (features/attempts/attempt_stats.h) into its model:
+	stats_view is one row of the numbers, so the template binds them as
+	stats.attempts and so on. stats_reset_rows are the segments
+	with a reset in route order; row.width is the bar in percent of the
+	longest, row.most marks the one with the most. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
+-->
+<template name="p2sr-attempt-stats">
+<head>
+</head>
+<body>
+	<div class="attempt-stats" data-for="stats : stats_view">
+		<div class="column attempt-numbers">
+			<div class="row attempt-stat-row">
+				<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.attempts }}</div></div>
+				<div class="stat small"><div class="stat-label">Finished</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.finished }}</div></div>
+				<div class="stat small"><div class="stat-label">Finish rate</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.rate }}</div></div>
+				<div class="stat small"><div class="stat-label">Average</div><div class="stat-value" data-class-empty="!stats.has_average">{{ stats.average }}</div></div>
+				<div class="stat small"><div class="stat-label">Best time</div><div class="stat-value" data-class-empty="!stats.has_best">{{ stats.best }}</div></div>
+			</div>
+			<span class="caption text-5">{{ stats.average_note }}</span>
+		</div>
+
+		<div class="reset-map swap" data-class-hidden="!stats.has_reset_map">
+			<div class="row spread" style="align-items: baseline;">
+				<span class="caption text-3">Where attempts end</span>
+				<span class="caption text-5">{{ stats.reset_note }}</span>
+			</div>
+			<div class="reset-map-row" data-for="row : stats_reset_rows" data-class-most="row.most">
+				<span class="reset-map-name">{{ row.name }}</span>
+				<div class="reset-map-track"><div class="reset-map-bar" data-style-width="row.width + '%'"><span/></div></div>
+				<span class="mono reset-map-count">{{ row.count }}</span>
+				<span class="mono reset-map-share">{{ row.share }}</span>
+			</div>
+			<div class="empty-state swap" data-class-hidden="stats.has_attempts">No attempts yet. They show here once you play.</div>
+			<div class="empty-state swap" data-class-hidden="!stats.has_attempts || stats.resets != 0">No resets yet. Every attempt so far was finished.</div>
+		</div>
+	</div>
+</body>
+</template>

@@ -171,14 +171,14 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats ) {
 		if( !m_chambers.start( m_events, imported ) )
 			return false;
 
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
 		Config&            config  = m_chambers.config( );
 		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		config.set_text( chamber, "sp_a1_intro2" );
+		config.set_text( chamber, stats.empty( ) ? "sp_a1_intro2" : stats.c_str( ) );
 
 		cm::CmScreen::sources_t sources{ };
 		sources.m_ui                 = &m_ui;
@@ -189,6 +189,7 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_play     = &play;
 		sources.m_actions.m_practice = &practice;
 		sources.m_actions.m_watch    = &watch;
+		sources.m_resets             = m_chambers.resets( );
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -196,8 +197,12 @@ namespace p2sr::sandbox {
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		if( !m_screen.open( ) )
+			return false;
 
-		return m_screen.open( );
+		if( !stats.empty( ) )
+			m_screen.panel( ).show_stats( true );
+		return true;
 	}
 
 	bool SampleCm::play( void* context, const char* map ) {
@@ -367,6 +372,20 @@ namespace p2sr::sandbox {
 		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
+	}
+
+	// the sample's resets reached no split: they all ended in the one segment.
+	std::size_t SampleChambers::reset_segments( void*, const char* map, const char*, std::uint32_t* counts, std::size_t capacity ) {
+		for( const sample_chamber_t& chamber : chambers ) {
+			if( std::strcmp( chamber.m_map, map ) != 0 || capacity == 0 )
+				continue;
+
+			const std::int32_t resets = chamber.m_attempts - std::min( chamber.m_attempts, static_cast< std::int32_t >( finished_count ) );
+			counts[ 0 ]               = static_cast< std::uint32_t >( resets );
+			return resets > 0 ? 1 : 0;
+		}
+
+		return 0;
 	}
 
 	std::uint32_t SampleChambers::revision( void* context ) {

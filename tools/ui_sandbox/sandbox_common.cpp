@@ -57,9 +57,19 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
-			} else if( argument == "--fullgame-menu" )
+				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
+				}
+			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
-			else if( argument == "--practice" )
+				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many" ? arguments[ ++index ] : "stats";
+				}
+			} else if( argument == "--practice" )
 				options.m_practice = true;
 			else if( argument == "--demos" )
 				options.m_demos = true;
@@ -82,7 +92,10 @@ namespace p2sr::sandbox {
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
-			else if( argument == "--hud-editor" ) {
+			else if( argument == "--preflight" ) {
+				options.m_pause     = true;
+				options.m_preflight = true;
+			} else if( argument == "--hud-editor" ) {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
@@ -161,7 +174,7 @@ namespace p2sr::sandbox {
 		feature_flags_t  available{ };
 		available.fill( true );
 		if( state == "fixes" || state == "both" )
-			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 
 		run_mode::game_setup_t game{ };
 		game.m_plugins = state == "plugins";
@@ -245,10 +258,10 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
-			if( !m_fullgame_menu.start( m_options.m_badge ) )
+			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Fullgame screen couldn't start\n" );
 		} else if( m_options.m_practice ) {
 			if( !m_practice.start( m_options.m_badge ) )
@@ -265,7 +278,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
 				std::printf( "the Triggers page or the trigger editor couldn't start\n" );
 		} else if( m_options.m_pause ) {
-			if( !m_pause.start( m_options.m_badge ) )
+			if( !m_pause.start( m_options.m_badge, m_options.m_preflight ) )
 				std::printf( "the pause menu couldn't start\n" );
 		} else if( m_options.m_loading ) {
 			if( !m_loading.start( m_options.m_badge ) )

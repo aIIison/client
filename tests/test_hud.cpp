@@ -1637,7 +1637,8 @@ namespace p2sr::tests {
 			const std::size_t          chip         = find( "mod_chip" );
 			const hud::option_values_t timer_before = registry.applied( find( "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
-			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) && registry.applied( fullgame ) == defaults && registry.applied( chip ) == defaults;
+			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) && registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
+			                   registry.applied( chip ) == defaults;
 
 			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) && registry.set_value( fullgame, hud::option_background, 0 ) &&
 			                 registry.set_value( chip, hud::option_opacity, 40 ) && registry.set_value( chip, hud::option_size, 80 );

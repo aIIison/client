@@ -136,6 +136,38 @@ namespace p2sr::timer {
 		return sum > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( sum );
 	}
 
+	std::int32_t time_save( const split_t* splits, std::size_t count, const split_t* golds, std::size_t gold_count, const char* name ) noexcept {
+		const split_t* split = find_split( splits, count, name );
+		const split_t* gold  = find_split( golds, gold_count, name );
+		if( !split || !gold )
+			return no_time;
+
+		return time_save( segment_ticks( splits, count, static_cast< std::size_t >( split - splits ) ), gold->m_ticks );
+	}
+
+	std::int32_t sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept {
+		std::array< split_t, max_store_splits > best{ };
+		std::size_t                             count = golds ? std::min( gold_count, best.size( ) ) : 0;
+		std::copy_n( golds, count, best.data( ) );
+
+		for( std::size_t index = 0; splits && index < split_count; ++index ) {
+			const live_split_t& live = splits[ index ];
+			if( !live.m_new_gold )
+				continue;
+
+			split_t* existing = const_cast< split_t* >( find_split( best.data( ), count, live.m_split.m_name ) );
+			if( existing ) {
+				existing->m_ticks = live.m_segment;
+			} else if( count < best.size( ) ) {
+				best[ count ]         = live.m_split;
+				best[ count ].m_ticks = live.m_segment;
+				++count;
+			}
+		}
+
+		return sum_of_best( best.data( ), count );
+	}
+
 	// ---- comparisons ------------------------------------------------------------
 
 	namespace {
@@ -976,28 +1008,8 @@ namespace p2sr::timer {
 	}
 
 	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {
-		// the stored golds, with this attempt's new golds folded in while it
-		// counts: one that doesn't never sets a gold.
-		std::array< split_t, max_store_splits > golds{ };
-		std::size_t                             count = m_gold_count;
-		for( std::size_t index = 0; index < count; ++index )
-			golds[ index ] = m_golds[ index ];
-
-		for( std::size_t index = 0; counts( ) && index < m_split_count; ++index ) {
-			const live_split_t& live = m_splits[ index ];
-			if( !live.m_new_gold )
-				continue;
-
-			split_t* existing = const_cast< split_t* >( find_split( golds.data( ), count, live.m_split.m_name ) );
-			if( existing ) {
-				existing->m_ticks = live.m_segment;
-			} else if( count < golds.size( ) ) {
-				golds[ count ]         = live.m_split;
-				golds[ count ].m_ticks = live.m_segment;
-				++count;
-			}
-		}
-
-		return sum_of_best( golds.data( ), count );
+		// this attempt's new golds count only while it does: one that
+		// doesn't never sets a gold.
+		return sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counts( ) ? m_split_count : 0 );
 	}
 }
