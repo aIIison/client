@@ -1,6 +1,7 @@
 #include "client.h"
 
 #include "text.h"
+#include "ui_backend.h"
 #include "version.h"
 
 #include <cstdio>
@@ -188,6 +189,14 @@ namespace p2sr {
 			               static_cast< unsigned long long >( m_display.gamma_passes( ) ), static_cast< unsigned long long >( m_display.viewport_passes( ) ), m_display.intensity( ) );
 		else
 			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s", m_display.installed( ) ? "waiting for the renderer" : "off" );
+		print( context, line );
+
+		// the menus' sounds (#584): off, or on through the engine's sound
+		// system once the bridge found it.
+		const UiSounds& sounds = UiBackend::instance( ).sounds( );
+		std::snprintf( line, sizeof( line ), "[p2sr]   menu sounds: %s, volume %.0f%%", !sounds.enabled( ) ? "off" : m_engine.ui_sound_available( ) ? "on"
+		                                                                                                                                            : "on, but the engine's sound interface (IEngineSoundClient003) wasn't found",
+		               sounds.volume( ) * 100.0f );
 		print( context, line );
 
 		m_engine.print_status( print, context );

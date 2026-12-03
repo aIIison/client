@@ -46,6 +46,17 @@ namespace p2sr {
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
+		// Settings > Audio's menu sound rows set these (#584), as the game's
+		// rows run their cvars; without a value they print it.
+		constexpr auto menu_sounds = []( const sdk::CCommand& command ) {
+			float value{ };
+			if( command.ArgC( ) >= 2 && !g_client.m_menu_sounds.set( command.Arg( 0 ), command.Arg( 1 ) ) )
+				console_print( "[p2sr] usage: %s <0..1>\n", command.Arg( 0 ) );
+			else if( g_client.m_menu_sounds.value( command.Arg( 0 ), value ) )
+				console_print( "[p2sr] %s = %g\n", command.Arg( 0 ), value );
+		};
+		client.m_engine.add_command( settings::MenuSounds::enabled_command, "Menu sounds on or off: p2sr_menu_sounds [0|1].", menu_sounds );
+		client.m_engine.add_command( settings::MenuSounds::volume_command, "The menu sounds' volume: p2sr_menu_sounds_volume [0..1].", menu_sounds );
 		// p2sr_test_teleport <x> <y> <z>: moves the player without sv_cheats,
 		// so a game test reaches a chamber's end the way a run does
 		// (tests/game/cm_finish.cfg). only under -p2sr_test, which never

@@ -50,6 +50,23 @@ namespace p2sr {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", member_callback< &Client::m_boards, &boards::Boards::import_again >, this );
 	}
 
+	// the menus' sounds (#584): the UI asks for them as it is used, and the
+	// game thread plays them through the engine's sound system. Settings >
+	// Audio switches them and sets their volume.
+	void Client::install_menu_sounds( ) {
+		UiSounds& sounds = UiBackend::instance( ).sounds( );
+		require( m_menu_sounds.install( m_config, sounds ), "menu sounds: their settings couldn't be added" );
+		sounds.set_player(
+		    []( void* context, ui_sound_t sound, const char* file, float volume ) {
+			    auto&      client = *static_cast< Client* >( context );
+			    const bool played = client.m_engine.play_ui_sound( file, volume );
+			    // a game test reads the sounds from the console log.
+			    if( client.m_test_mode )
+				    console_print( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume, played ? "" : ", not played: no engine sound interface" );
+		    },
+		    this );
+	}
+
 	void Client::install_settings_pages( ) {
 		if( !feature_available( feature_t::settings_screen ) )
 			return;

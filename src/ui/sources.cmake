@@ -17,4 +17,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/pointer_cursor.cpp
   src/ui/test_pointer.cpp
   src/ui/frame_recorder.cpp
+  src/ui/ui_sounds.cpp
 )

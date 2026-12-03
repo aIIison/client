@@ -297,6 +297,12 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
   `width`, `height` or anything else that moves other elements (the toggle knob's `left` is fine:
   it is absolutely placed).
 
+**Sound.** Screens never play sounds themselves (#584): `ui/ui_sounds.h` hears every element with
+a `data-event-click` and picks the sound from it. A `.toggle` (or an element holding one) sounds as
+a switch; a click action named `back`, `close`, `cancel`, `cancel_reset`, `cancel_download` or
+`leave` sounds as going back; one ending in `step` (and `speed`, `seek`, `rotate`) as a step;
+anything else as a confirm. Name a new screen's actions that way and it sounds right.
+
 **World overlay.** Everything drawn in the game's world (trigger zones and labels, the ghost,
 practice markers, debug drawing) goes through `engine/world_draw.h` and looks like the menus.
 Features never draw their own lines or text.

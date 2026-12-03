@@ -208,6 +208,9 @@ namespace p2sr::sandbox {
 		Config                    m_config;
 		settings::FeatureSettings m_feature_settings;  // the feature rows, over made-up feature states
 		settings::SettingsScreen  m_settings;
+		// the menu sounds' settings (#584): the sandbox logs each sound
+		// the UI plays instead of playing it.
+		settings::MenuSounds m_menu_sounds;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;

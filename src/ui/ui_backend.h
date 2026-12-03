@@ -10,6 +10,7 @@
 #include "test_pointer.h"
 #include "ui.h"
 #include "ui_event.h"
+#include "ui_sounds.h"
 #include "window.h"
 #include "world_labels.h"
 
@@ -367,6 +368,12 @@ namespace p2sr {
 		// pointer with it.
 		bool clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y );
 
+		// the menus' sounds (#584): what plays them, whether they are on and
+		// their volume. run_events plays the one asked for since.
+		UiSounds& sounds( ) noexcept {
+			return m_sounds;
+		}
+
 		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
 		using log_fn_t = void ( * )( const char* line );
 		static void set_log_sink( log_fn_t sink ) noexcept;
@@ -521,6 +528,7 @@ namespace p2sr {
 		SpscRing< os::input_event_t, input_capacity > m_input;  // the window thread to the frame
 		ParkedPointer                                 m_parked_pointer;
 		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
+		UiSounds                                      m_sounds;
 
 		std::array< model_t, max_models > m_models;
 
