@@ -86,11 +86,11 @@ namespace p2sr::sandbox {
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]
 		bool                                                 m_triggers{ };
-		std::string                                          m_triggers_screen;  // --triggers [page|editor]
+		std::string                                          m_triggers_screen;  // --triggers [page|editor|share|import]
 		bool                                                 m_pause{ };
 		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|share|import]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };

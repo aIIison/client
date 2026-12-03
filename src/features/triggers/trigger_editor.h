@@ -170,6 +170,14 @@ namespace p2sr::triggers {
 
 		bool set_action( std::size_t index, action_t action );
 
+		// another set in place of the one edited (an import's preview, and
+		// what was there when it is dropped), for the same map and from the
+		// same origin; the first rule is selected, if any.
+		void replace( const trigger_set_t& set, bool dirty );
+
+		// the set's name (its category); false for an empty one.
+		bool set_name( const char* name );
+
 		// zones only: false for a rule without one or a size not above zero.
 		bool set_zone( std::size_t index, const zone_t& zone );
 		bool move_zone( std::size_t index, const vector_t& by );

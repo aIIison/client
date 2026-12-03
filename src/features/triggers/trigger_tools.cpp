@@ -1,10 +1,12 @@
 #include "trigger_tools.h"
 
 #include "run_mode/run_mode.h"
+#include "share/share_code.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -214,11 +216,17 @@ namespace p2sr::triggers {
 
 			const std::int32_t code    = settings::key_from_ui( key );
 			const char*        binding = tools.m_sources.m_binding && code != settings::key_none ? tools.m_sources.m_binding( tools.m_sources.m_context, code ) : nullptr;
+			// the Share panel's name field takes the keys; Escape closes it.
+			if( tools.m_share.key( key ) )
+				return;
 			if( key == ui_key::escape || settings::bind_has( binding, "p2sr_trigger edit" ) )
 				tools.close( );
 			else if( settings::bind_has( binding, "p2sr_trigger zone" ) )
 				tools.drop_zone( );
 		} );
+
+		const share::SharePanel::sources_t share_sources{ &ui, m_model, share::kind_t::trigger_set, format_version, m_sources.m_user_data, nullptr, nullptr, nullptr, { share_name, share_export, share_preview, share_keep, share_drop, nullptr, this } };
+		bound = bound && m_share.bind( share_sources );
 
 		return bound && ui.add_screen( screen_id, document );
 	}
@@ -236,6 +244,7 @@ namespace p2sr::triggers {
 			m_sources.m_config->remove_listener( &on_setting, this );
 		if( m_drawn && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::triggers );
+		m_share.unbind( );
 		if( m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
@@ -332,6 +341,7 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::stop( ) {
+		m_share.close( );
 		if( m_logging )
 			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
 		m_logging = false;
@@ -457,10 +467,96 @@ namespace p2sr::triggers {
 		return true;
 	}
 
+	// ---- the Share panel -----------------------------------------------------------------
+
+	void TriggerTools::share_name( void* context, std::string& name ) {
+		name = static_cast< const TriggerTools* >( context )->m_editor.set( ).m_name;
+	}
+
+	bool TriggerTools::share_export( void* context, const std::string& name, std::string& payload, std::string& error ) {
+		const auto& tools = *static_cast< const TriggerTools* >( context );
+		if( !tools.m_editor.editing( ) ) {
+			error = "Nothing is being edited.";
+			return false;
+		}
+
+		trigger_set_t set = tools.m_editor.set( );
+		set.m_name        = name;
+		payload           = write_set( set );
+		return true;
+	}
+
+	bool TriggerTools::share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error ) {
+		auto& tools = *static_cast< TriggerTools* >( context );
+		// as practice only as making a set by hand: Run mode refuses it the same way.
+		if( !tools.m_editor.editing( ) || !tools.allowed( ) ) {
+			error = tools.m_editor.editing( ) ? tools.m_message : "Nothing is being edited.";
+			return false;
+		}
+
+		trigger_set_t set;
+		std::string   reason;
+		if( !read_set( payload.data( ), payload.size( ), set, reason ) ) {
+			error = "This trigger set can't be read: " + reason + ".";
+			return false;
+		}
+		if( set.m_rules.size( ) > Matcher::max_rules ) {
+			error = "This trigger set has more than " + std::to_string( Matcher::max_rules ) + " rules, more than the client matches.";
+			return false;
+		}
+		const std::string& map = tools.m_editor.map( );
+		if( std::find( set.m_maps.begin( ), set.m_maps.end( ), map ) == set.m_maps.end( ) ) {
+			std::string maps;
+			for( const std::string& other : set.m_maps )
+				maps += ( maps.empty( ) ? "" : ", " ) + other;
+			error = "This set is for " + maps + ", not " + map + ". Load that map to import it.";
+			return false;
+		}
+
+		// what Cancel in the panel puts back.
+		tools.m_before       = tools.m_editor.set( );
+		tools.m_before_dirty = tools.m_editor.dirty( );
+		tools.m_editor.replace( set, true );
+		tools.redraw( );
+		tools.publish( );
+
+		std::size_t splits{ };
+		for( const rule_t& rule : set.m_rules )
+			splits += ( rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action ) == action_t::split ? 1 : 0;
+		name    = set.m_name;
+		summary = std::to_string( set.m_rules.size( ) ) + ( set.m_rules.size( ) == 1 ? " rule" : " rules" ) + " for " + map + ", " + std::to_string( splits ) +
+		          ( splits == 1 ? " split" : " splits" ) + ". Import saves it as your own set for this map.";
+		return true;
+	}
+
+	bool TriggerTools::share_keep( void* context, const std::string& name, std::string& error ) {
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( !tools.allowed( ) || !tools.m_editor.set_name( name.c_str( ) ) || !tools.save( ) ) {
+			error = tools.m_message;
+			return false;
+		}
+
+		tools.m_before = { };
+		return true;
+	}
+
+	void TriggerTools::share_drop( void* context ) {
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( tools.m_editor.editing( ) )
+			tools.m_editor.replace( tools.m_before, tools.m_before_dirty );
+		tools.m_before = { };
+		tools.redraw( );
+		tools.publish( );
+	}
+
 	// ---- the mouse in the world ---------------------------------------------------------
 
 	void TriggerTools::press( float x, float y ) {
 		m_drag = handle_t::count;
+		// the zones hold still while the Share panel shows.
+		if( m_share.showing( ) )
+			return;
+
 		view_matrix_t view{ };
 		float         width{ };
 		float         height{ };
@@ -543,6 +639,7 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::close( ) {
+		m_share.close( );
 		m_drag = handle_t::count;
 		if( m_model != invalid_model )
 			m_sources.m_ui->close( screen_id );

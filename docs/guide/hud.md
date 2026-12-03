@@ -81,6 +81,7 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 | **Remove** (**Delete**) | Hides the selected element in this layout. Bring it back with **Add element** |
 | **Add element** | Opens the element picker (see below) |
 | **Reset layout** | Puts every element of this layout back |
+| **Share** | Exports this layout or imports someone else's (see below) |
 | **H** (**Hide**) | Hides the bar so you can see the layout. **H** again shows it |
 | **Cancel** | Closes and puts every layout back as it was when you opened the editor |
 | **Done** | Saves and closes |
@@ -97,6 +98,35 @@ element by its name or its mod's; scroll the list with the mouse wheel. The swit
 element shows or hides it in the layout you are editing: one you turn on appears where it was
 last placed (its default place the first time) and is selected, ready to drag. **Escape** closes
 the picker.
+
+### Sharing a layout
+
+**Share** opens a panel over the middle of the screen with two sides.
+
+**Export** names the layout you are editing (its own name, or "Challenge mode layout" and so on
+the first time) and gives it to you two ways:
+
+- **Copy code** puts a short code on the clipboard, one line starting with `p2sr.hud.`. Paste it
+  in a chat or anywhere else.
+- **Save as file** writes the same code to a `.p2sr-hud.txt` file in the `shared` folder of your
+  P2SR Client data folder. **Show folder** opens that folder.
+
+The code holds every element of the layout: whether it shows, where it sits and its options.
+
+**Import** reads a code with **Paste code** (copy it first), or a file: the newest files in the
+`shared` folder are listed, so to import a file someone sent you, put it there and click it.
+The layout you are editing shows the import at once. The panel says how many of its elements
+show, and lets you change its name. **Import** keeps it in the layout you are editing (**Done**
+saves it as usual); **Close** puts back what was there.
+
+What an import never does:
+
+- It changes only the layout you are editing, and only the elements the code names. Your other
+  elements stay as they are, and elements from mods you don't have are left out.
+- Practice-only elements (jump stats and strafe sync) stay hidden outside the **Practice**
+  layout, as they always are.
+- A code that is cut short, changed, made for something else (a trigger set) or made by a newer
+  version of the client is refused, with a line saying why, and nothing changes.
 
 ## Element options
 
