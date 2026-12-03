@@ -917,6 +917,27 @@ namespace p2sr::game_options {
 		return done;
 	}
 
+	bool GameOptionsModel::clear_command( const char* command ) {
+		if( !command || !command[ 0 ] )
+			return false;
+
+		bool found{ };
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			// read the engine's bind when it is there: the Binds page may
+			// never have opened, so m_binds can still be empty.
+			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			if( !settings::bind_has( current, command ) )
+				continue;
+
+			found = true;
+			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
+				return false;
+		}
+		if( found )
+			build( );
+		return found;
+	}
+
 	std::size_t GameOptionsModel::mismatches( ) const {
 		std::size_t count{ };
 		for( std::size_t index = 0; index < options_size; ++index ) {

@@ -231,6 +231,10 @@ namespace p2sr::game_options {
 		bool remove_key( std::size_t option, std::int32_t engine_code );
 		bool clear_key( std::size_t option );
 
+		// takes command off every key it is bound to; false when no key had
+		// it. The Settings row menu's Remove uses this (#655).
+		bool clear_command( const char* command );
+
 		bool capturing( ) const noexcept {
 			return m_capturing != no_option;
 		}

@@ -313,6 +313,13 @@ namespace p2sr::game_options {
 		publish( );
 	}
 
+	bool GameOptionsScreen::clear_setting_bind( const char* command ) {
+		const bool done = m_model.clear_command( command );
+		if( done )
+			publish( );
+		return done;
+	}
+
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
 		settings::bind_kind_t kind{ };
 		std::string           setting;

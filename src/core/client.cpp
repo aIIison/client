@@ -8,6 +8,8 @@
 #include "ui_backend.h"
 #include "user_data.h"
 #include "os.h"
+#include "settings/setting_binds.h"
+#include "settings/settings_keys.h"
 
 #include <filesystem>
 #include <system_error>
@@ -131,6 +133,36 @@ namespace p2sr {
             const setting_info_t* info   = client.m_config.info( setting );
             if( info )
                 client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+		};
+		// the row's menu can remove a bind it made (#655), instead of
+		// sending the player to the Binds page for it.
+		row_menu.m_bound = []( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			if( !info )
+				return false;
+
+			const std::string command = settings::setting_bind( kind, info->m_name );
+			std::string       names;
+			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
+				if( !settings::bind_has( client.m_engine.key_binding( code ), command.c_str( ) ) )
+					continue;
+
+				const char* name = settings::key_display_name( code );
+				if( !names.empty( ) )
+					names += ", ";
+				names += name ? name : "?";
+			}
+			if( names.empty( ) )
+				return false;
+
+			copy_text( keys, size, names );
+			return true;
+		};
+		row_menu.m_unbind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			return info && client.m_game_options.clear_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
 		// the rows' conditions follow where the player is, at the events that
