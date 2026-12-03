@@ -7,10 +7,13 @@
 		features/hud/hud_editor. The HUD's own documents draw under this one;
 		each item is a frame over an element, in screen pixels. The stage takes
 		the presses (the editor finds the element under the pointer itself),
-		the body follows the pointer while an element is dragged. Guides show
-		what the dragged element lines up with. The options panel (#500) lists
-		the selected element's options, type 0 a toggle, 1 a choice, 2 a number
-		(hud_options.h); every click saves at once.
+		the body follows the pointer while an element is dragged. Only the
+		elements the layout shows have a frame (#585); one hidden fades out.
+		Guides show what the dragged element lines up with. The options panel
+		(#500) lists the selected element's options, type 0 a toggle, 1 a
+		choice, 2 a number (hud_options.h); every click saves at once. The
+		picker (Add element, hud_picker.h) lists every element in a window of
+		rows that scrolls with the wheel, grouped under headings.
 	-->
 	<style>
 		body {
@@ -41,13 +44,15 @@
 			height: 100%;
 		}
 
+		/* the frame fades in and out with its element (.reveal), so the
+		   transition names its opacity too. */
 		.item {
 			position: absolute;
 			box-sizing: border-box;
 			border: 1dp #FFFFFF59;
 			border-radius: 14dp;
 			background-color: #5B9DFF0F;
-			transition: background-color border-color 0.12s quadratic-out;
+			transition: opacity display background-color border-color 0.12s quadratic-out;
 		}
 
 		.item:hover {
@@ -57,11 +62,6 @@
 		.item.selected {
 			border: 2dp #5B9DFF;
 			background-color: #5B9DFF1F;
-		}
-
-		.item.hidden {
-			background-color: #0E0F11B8;
-			border-color: #FFFFFF33;
 		}
 
 		.item-label {
@@ -201,15 +201,6 @@
 			margin-right: 6dp;
 		}
 
-		.switch {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
-			font-size: 13dp;
-			color: #C9CDD3;
-		}
-
 		/* while the bar is hidden: how to bring it back, in the corner on
 		   the bar's edge. it fades in and out and slides with the bar. */
 		.hint-track {
@@ -337,13 +328,95 @@
 			min-width: 20dp;
 			text-align: center;
 		}
+
+		/* the element picker: at the left edge's middle, a panel like the
+		   options one, which hides while it is open. the list is a window of
+		   ten rows of one height, so the panel keeps its size as the search
+		   and the scroll change what it shows. */
+		.picker-track {
+			position: absolute;
+			z-index: 1;
+			left: 12dp;
+			top: 0dp;
+			bottom: 0dp;
+			width: 320dp;
+			pointer-events: none;
+		}
+
+		.picker {
+			position: absolute;
+			left: 0dp;
+			top: 50%;
+			transform: translateY(-50%);
+			pointer-events: auto;
+			width: 320dp;
+			padding: 14dp 16dp 16dp 16dp;
+			box-sizing: border-box;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #0E0F11F2;
+		}
+
+		.picker-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 10dp;
+		}
+
+		.picker .text-field {
+			display: block;
+			width: 100%;
+			margin-bottom: 8dp;
+		}
+
+		.picker-list {
+			position: relative;
+			height: 360dp;
+		}
+
+		.picker-row {
+			display: block;
+			height: 36dp;
+			margin-right: 12dp;
+		}
+
+		.picker-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: flex-end;
+			justify-content: space-between;
+			height: 36dp;
+			padding: 0dp 4dp 6dp 4dp;
+			box-sizing: border-box;
+		}
+
+		.picker .setting {
+			height: 36dp;
+			gap: 12dp;
+		}
+
+		.picker-label {
+			font-size: 13dp;
+			color: #C9CDD3;
+			white-space: nowrap;
+			overflow: hidden;
+		}
+
+		.picker .empty-state {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			top: 0dp;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
 	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
 		<div class="slot" data-for="item : items">
-			<div class="item" data-if="item.shown &amp;&amp; item.measured" data-class-selected="item.selected" data-class-hidden="!item.visible" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
-				<span class="item-label">{{ item.label }}<span data-if="!item.visible"> · hidden</span></span>
+			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
+				<span class="item-label">{{ item.label }}</span>
 			</div>
 		</div>
 		<div class="slot fill" data-for="guide : guides">
@@ -365,11 +438,11 @@
 			<span class="hint" data-if="!has_selection"><span class="kbd">Tab</span>Next</span>
 			<span class="strong" data-if="has_selection">{{ selected_label }}</span>
 			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
-			<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
 			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
 			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
+			<div class="button small compact swap" data-class-hidden="!has_selection" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
 			<div class="bar-gap"/>
-			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
+			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
 			<div class="button small compact" data-event-click="reset_all()">Reset layout</div>
 			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 			<div class="button small compact" data-event-click="cancel()">Cancel</div>
@@ -377,6 +450,24 @@
 		</div></div>
 	</div>
 	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
+
+	<div class="picker-track">
+		<div class="picker reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
+			<div class="picker-head">
+				<span class="options-title">Add element</span>
+				<span class="mono caption text-4">{{ picker_total }} on</span>
+			</div>
+			<input type="text" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
+			<div class="picker-list">
+				<div class="picker-row" data-for="row : picker_rows">
+					<div class="picker-heading" data-if="row.heading"><span class="eyebrow">{{ row.label }}</span><span class="mono caption text-5">{{ row.count }}</span></div>
+					<div class="setting" data-if="!row.heading" data-event-click="picker_toggle(row.element)"><span class="picker-label">{{ row.label }}</span><div class="toggle" data-class-on="row.on"><div class="toggle-knob"/></div></div>
+				</div>
+				<div class="empty-state swap" data-class-hidden="!picker_empty">No element matches. Try another search.</div>
+				<div class="dropdown-track" data-if="picker_scrolls"><div class="dropdown-thumb" data-style-top="picker_thumb_top + '%'" data-style-height="picker_thumb_size + '%'"/></div>
+			</div>
+		</div>
+	</div>
 
 	<div class="options-track">
 		<div class="options-row" data-class-left="options_left"><div class="options reveal" data-class-hidden="!options_shown">

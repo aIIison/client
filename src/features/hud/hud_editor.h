@@ -4,6 +4,7 @@
 #include "events.h"
 #include "hud.h"
 #include "hud_layout.h"
+#include "hud_picker.h"
 #include "screen_fade.h"
 #include "ui.h"
 
@@ -13,8 +14,13 @@
 #include <string>
 #include <vector>
 
-// the HUD layout editor (#189): every HUD element, the client's and mods',
-// dragged into place over the game or the menu. Elements snap to the
+// the HUD layout editor (#189): the HUD elements the edited layout shows,
+// the client's and mods', dragged into place over the game or the menu. A
+// hidden element isn't drawn and can't be dragged; the Add element picker
+// on the bar (#585, hud_picker.h) lists every element, grouped by who adds
+// it, with a search and a toggle each, and Remove (or Delete) hides the
+// selected one again. Each element's frame fades in and out with it,
+// and the picker fades in and out beside the bar. Elements snap to the
 // screen's edges, centre lines and safe margin and to each other, with
 // guides for what they line up with (Alt drags freely); arrow keys nudge
 // the selected one (Shift for ten pixels). The info bar keeps out of the
@@ -22,7 +28,7 @@
 // dragged, moves to the bottom edge when the element it is about reaches
 // into its strip at the top, and H hides and shows it. The document
 // animates all of it with RCSS transitions (#331), so nothing here runs
-// per frame for it. It opens on the layout the mode uses, and the picker
+// per frame for it. It opens on the layout the mode uses, and the layout switch
 // on its bar edits any other (#336), marking the one in use. Each drop
 // saves the element's anchor and offset (hud_layout.h) in the edited
 // layout. The options panel (#500) beside the selected element sets its
@@ -31,16 +37,18 @@
 // layout as it was when the editor opened. While it is closed nothing of it runs: it
 // listens to frames only while open. Everything on the game thread.
 namespace p2sr::hud {
-	// one element as the editor's document binds it ({{ item.label }}).
+	// one element's frame as the editor's document binds it ({{ item.label }}).
+	// an element gets a frame when it first shows while the editor is open
+	// and keeps it until the editor closes, so the frame fades out when the
+	// element is hidden and in again when it comes back.
 	struct editor_item_t {
-		std::int32_t m_index;
+		std::int32_t m_index;  // the element's index in the registry
 		char         m_label[ 48 ];
 		float        m_left;  // its box in screen pixels
 		float        m_top;
 		float        m_width;
 		float        m_height;
-		bool         m_visible;   // its setting; hidden ones show dimmed
-		bool         m_shown;     // drawn in the editor: visible, or hidden ones are shown
+		bool         m_shown;     // the edited layout shows the element
 		bool         m_selected;  // the arrows move it
 		bool         m_measured;  // the UI has laid it out, so it has a size
 	};
@@ -89,7 +97,8 @@ namespace p2sr::hud {
 		static constexpr const char* model_name = "hud_editor";
 		static constexpr const char* document   = "screens/hud_editor/hud_editor.rml";
 
-		static constexpr std::size_t max_items{ 32 };
+		// frames at once: elements shown past these show in the HUD without one.
+		static constexpr std::size_t max_items{ 128 };
 
 		// pixels an arrow key moves the selected element; ten with Shift.
 		static constexpr float nudge_step{ 1.0f };
@@ -138,15 +147,38 @@ namespace p2sr::hud {
 
 		// input, as the document hands it over: positions in screen pixels.
 		// press picks the topmost element under the point (or none), and
-		// starts dragging it; free is Alt, which turns snapping off.
+		// starts dragging it; free is Alt, which turns snapping off. select
+		// takes an element's index in the registry; one not shown selects none.
 		void press( float x, float y );
 		void move( float x, float y, bool free );
 		void release( float x, float y, bool free );
 		void key( std::int32_t key, bool shift );
 		void select( std::int32_t index );
-		void set_show_hidden( bool show );
-		void toggle_visible( );
 		void reset_selected( );
+
+		// shows or hides an element (its index in the registry) in the
+		// edited layout, saved like a move. one shown is selected; false for
+		// a bad index, while dragging, or when it already was so.
+		bool set_shown( std::size_t index, bool shown );
+
+		// Remove: hides the selected element.
+		void remove_selected( );
+
+		// the Add element picker beside the bar: open lists every element
+		// afresh with an empty search. Escape closes it; while it is open the
+		// keys go to its search, not to the elements.
+		void open_picker( );
+		void close_picker( );
+		void search( const char* query );
+		void scroll_picker( std::int32_t rows );
+
+		bool picker_open( ) const noexcept {
+			return m_picker_open;
+		}
+
+		const ElementPicker& picker( ) const noexcept {
+			return m_picker;
+		}
 
 		// every element of the edited layout back to its defaults.
 		void reset_all( );
@@ -186,6 +218,7 @@ namespace p2sr::hud {
 		// listener calls it while the editor is open.
 		void refresh( );
 
+		// the frames, in the order the elements first showed.
 		std::size_t item_count( ) const noexcept {
 			return m_item_count;
 		}
@@ -193,6 +226,9 @@ namespace p2sr::hud {
 		const editor_item_t* items( ) const noexcept {
 			return m_items.data( );
 		}
+
+		// an element's frame by its index in the registry; null for none.
+		const editor_item_t* item( std::size_t index ) const noexcept;
 
 		std::size_t guide_count( ) const noexcept {
 			return m_guide_count;
@@ -244,15 +280,29 @@ namespace p2sr::hud {
 			return m_sources.m_hud->registry( );
 		}
 
-		void  close( bool saved );
-		void  publish( );
-		void  describe( );
-		void  describe_options( );
-		void  show_element( std::size_t index );
-		void  commit( std::size_t index, const box_t& box );
-		void  resize( std::size_t index, float scale_before );
-		box_t item_box( std::size_t index ) const noexcept;
-		box_t target_box( std::size_t index ) const noexcept;
+		void close( bool saved );
+		void publish( );
+		void describe( );
+		void describe_options( );
+		void describe_picker( );
+		void sync_picker( );
+		void show_element( std::size_t index );
+		void commit( std::size_t index, const box_t& box );
+		void resize( std::size_t index, float scale_before );
+
+		// frames for the elements shown that have none yet; true when any
+		// came. a registry that grew or shrank (a mod came or went) starts
+		// every frame afresh. when every frame is taken, those of hidden
+		// elements go first (compact).
+		bool gather( );
+		void compact( );
+
+		// an element's frame, by its index in the registry; -1 for none.
+		std::int32_t slot( std::size_t index ) const noexcept;
+
+		// a frame's box as shown, and where it goes; by the frame's slot.
+		box_t item_box( std::size_t slot ) const noexcept;
+		box_t target_box( std::size_t slot ) const noexcept;
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -279,6 +329,10 @@ namespace p2sr::hud {
 		float        m_grab_y{ };
 		layout_t     m_live{ };
 
+		// each frame's slot by the element's index in the registry, -1 for
+		// none; sized when the editor opens or the registry's count changes.
+		std::vector< std::int32_t > m_slot_of;
+
 		// each frame's size as shown: a new one tweens from the shown size
 		// in the time and easing the element's scale does (screen_fade.h),
 		// so the frame stays on the element. width and height as the fade's
@@ -290,10 +344,12 @@ namespace p2sr::hud {
 			float         m_measured_height;
 		};
 
-		std::array< frame_size_t, max_items > m_sizes{ };
+		// m_sizes and m_items hold max_items from install( ) on, so the list
+		// the document binds never moves and nothing grows while it is open.
+		std::vector< frame_size_t > m_sizes;
 
 		// bound values.
-		std::array< editor_item_t, max_items >     m_items{ };
+		std::vector< editor_item_t >               m_items;
 		std::size_t                                m_item_count{ };
 		std::array< editor_guide_t, max_guides >   m_guides{ };
 		std::size_t                                m_guide_count{ };
@@ -301,9 +357,7 @@ namespace p2sr::hud {
 		std::size_t                                m_option_count{ };
 		bool                                       m_options_shown{ };
 		bool                                       m_options_left{ };
-		bool                                       m_show_hidden{ true };
 		bool                                       m_has_selection{ };
-		bool                                       m_selected_visible{ };
 		bool                                       m_bar_bottom{ };
 		bool                                       m_bar_hidden{ };
 		bool                                       m_bar_passive{ };
@@ -311,5 +365,16 @@ namespace p2sr::hud {
 		std::int32_t                               m_active_layout{ };  // layout_id_t: the one the mode uses
 		char                                       m_selected_label[ 48 ]{ };
 		char                                       m_selected_detail[ 64 ]{ };
+
+		// the picker and its bound values.
+		ElementPicker m_picker;
+		bool          m_picker_open{ };
+		bool          m_picker_shown{ };  // open, and neither the bar hidden nor an element dragged
+		bool          m_picker_scrolls{ };
+		bool          m_picker_empty{ };
+		float         m_picker_thumb_top{ };
+		float         m_picker_thumb_size{ 100.0f };
+		char          m_picker_query[ 64 ]{ };
+		char          m_picker_total[ 24 ]{ };  // elements on of all: "4 / 126"
 	};
 }
