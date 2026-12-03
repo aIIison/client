@@ -1008,10 +1008,6 @@ namespace p2sr::mods {
 			const p2sr_screen_info_t info{ sizeof( p2sr_screen_info_t ), screen.m_id.c_str( ), screen.m_document.c_str( ), screen.m_title.c_str( ) };
 			api_access_t::add_screen( &mod, &info );
 		}
-		for( const mod_document_t& element : manifest.m_hud_elements ) {
-			const p2sr_hud_element_info_t info{ sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ), element.m_title.c_str( ), element.m_x, element.m_y };
-			api_access_t::add_hud_element( &mod, &info );
-		}
 		if( Ui* ui = m_services.m_ui ) {
 			for( const std::string& stylesheet : manifest.m_stylesheets ) {
 				const std::string id = instance.prefixed( std::to_string( instance.m_stylesheets.size( ) ).c_str( ) );
@@ -1050,6 +1046,15 @@ namespace p2sr::mods {
 				update_frame_listener( );
 				return;
 			}
+		}
+
+		// a HUD element's document loads when it is added, and binds to the
+		// mod's data model only if that exists by then. A native mod's init is
+		// where its values (and so the model) are made, so the declared
+		// elements come after it, not before (#586).
+		for( const mod_document_t& element : manifest.m_hud_elements ) {
+			const p2sr_hud_element_info_t info{ sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ), element.m_title.c_str( ), element.m_x, element.m_y };
+			api_access_t::add_hud_element( &mod, &info );
 		}
 
 		instance.m_initialised     = true;

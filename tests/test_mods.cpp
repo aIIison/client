@@ -13,12 +13,15 @@
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
+#include "ui_backend.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -486,6 +489,37 @@ namespace p2sr::tests {
 			                   config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting && config.find( "hud_hud_theme_big_timer_x" ) != invalid_setting &&
 			                   config.find( "mods.hud_value" ) != invalid_setting;
 
+			// #586: the HUD document loads when it is added, so the data model
+			// it binds must be queued before it, and every {{ name }} in it
+			// must be a value the mod publishes: nothing is left unresolved.
+			const auto  queued   = UiBackend::instance( ).queued_commands( );
+			std::size_t model_at = queued.size( ), element_at = queued.size( );
+			for( std::size_t index = 0; index < queued.size( ); ++index ) {
+				if( queued[ index ].first == ui_command_t::kind_t::create_model && queued[ index ].second == "hud_value" && model_at == queued.size( ) )
+					model_at = index;
+				if( queued[ index ].first == ui_command_t::kind_t::add_hud && queued[ index ].second == "hud_value_top_speed" && element_at == queued.size( ) )
+					element_at = index;
+			}
+			std::ifstream      markup{ std::string( P2SR_HUD_VALUE_FOLDER ) + "/top_speed.rml" };
+			std::ostringstream text;
+			text << markup.rdbuf( );
+			const std::string rml = text.str( );
+			std::size_t       bindings{ };
+			bool              resolved = !rml.empty( );
+			for( std::size_t open = rml.find( "{{" ); open != std::string::npos; open = rml.find( "{{", open + 2 ) ) {
+				const std::size_t close = rml.find( "}}", open );
+				if( close == std::string::npos ) {
+					resolved = false;
+					break;
+				}
+				std::string name = rml.substr( open + 2, close - open - 2 ), shown;
+				name.erase( 0, name.find_first_not_of( " 	" ) );
+				name.erase( name.find_last_not_of( " 	" ) + 1 );
+				resolved = resolved && loader.value_text( "hud_value", name.c_str( ), shown );
+				++bindings;
+			}
+			const bool bound = model_at < element_at && element_at < queued.size( ) && resolved && bindings == 1;
+
 			// the top speed of the attempt: it only grows, and a new attempt starts over.
 			const auto top_after = [ & ]( float x, float y ) {
 				game_state_t state{ };
@@ -512,10 +546,10 @@ namespace p2sr::tests {
 
 			// unloading takes the elements back out of the registry.
 			loader.stop( );
-			if( !kinds || !speed || !restarted || !printed )
-				std::printf( "  kinds=%d speed=%d restarted=%d printed=%d\n%s", kinds, speed, restarted, printed, lines.c_str( ) );
+			if( !kinds || !bound || !speed || !restarted || !printed )
+				std::printf( "  kinds=%d bound=%d (model %zu, element %zu, bindings %zu) speed=%d restarted=%d printed=%d\n%s", kinds, bound, model_at, element_at, bindings, speed, restarted, printed, lines.c_str( ) );
 
-			return kinds && speed && restarted && printed && registry.count( ) == 0;
+			return kinds && bound && speed && restarted && printed && registry.count( ) == 0;
 		}
 
 		// a mod's switch: off keeps it from loading at the next start, the
