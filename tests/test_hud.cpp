@@ -1984,6 +1984,66 @@ namespace p2sr::tests {
 			return none && opened && previews && changed;
 		}
 
+		// Run mode shows a readout at most 2 decimal places, as the speedrun
+		// rules allow (#596): a layout set to 3 shows 2 in Run mode and 3 in
+		// Practice, and switching the mode reads the axes again.
+		bool test_readout_run_mode( ) {
+			const bool capped = hud::shown_decimals( 3, run_mode_t::run ) == 2 && hud::shown_decimals( 3, run_mode_t::practice ) == 3 &&
+			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 && hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
+			                    hud::shown_decimals( 9, run_mode_t::practice ) == hud::max_readout_decimals;
+
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_player.m_known    = true;
+			rig.m_state.m_player.m_velocity = { 290.125f, -87.0f, 0.0f };
+			rig.frame( );
+
+			const std::size_t velocity = rig.find( "velocity" );
+			const bool        three    = rig.open( ) && rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 3 );
+			const bool        run      = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.frame( );
+			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.125" ) == 0;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.frame( );
+			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+
+			// the same in a level, where a shown readout reads at the next frame.
+			editor_rig_t level;
+			if( !level.start( ) )
+				return false;
+			std::snprintf( level.m_state.m_map, sizeof( level.m_state.m_map ), "sp_a1_intro2" );
+			level.m_state.m_player.m_known    = true;
+			level.m_state.m_player.m_velocity = { 290.125f, -87.0f, 0.0f };
+			hud::HudRegistry& registry        = level.m_hud.registry( );
+			const std::size_t shown           = level.find( "velocity" );
+			const bool        set             = registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 3 );
+			level.frame( );
+			const bool level_run = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
+				level.frame( );
+			// each layout keeps its own options: the practice one is set to 3 too.
+			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 3 );
+			level.frame( );
+			const bool level_practice = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.125" ) == 0;
+			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
+				level.frame( );
+			level.frame( );
+			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+
+			const bool preview_ok = capped && three && run && practice && back;
+			const bool level_ok   = set && level_run && also && level_practice && level_back;
+			if( !( preview_ok && level_ok ) )
+				std::printf( "capped=%d three=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", capped, three, run, practice,
+				             back, set, level_run, also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
+			return preview_ok && level_ok;
+		}
+
 		// the performance overlay's numbers (#502): the frame rate and frame
 		// time over the newest half second, the 1% low (the slowest 1% of
 		// frames, one at least) and the slowest and fastest frames over five
@@ -2201,6 +2261,7 @@ namespace p2sr::tests {
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },
 		    { "readout_cost", test_readout_cost },
+		    { "readout_run_mode", test_readout_run_mode },
 		    { "readout_preview", test_readout_preview },
 		    { "perf_stats", test_perf_stats },
 		    { "perf_graph", test_perf_graph },

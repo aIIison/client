@@ -140,7 +140,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `load_removal` | R-time | a run time other than demo time | `tests/game/fullgame_demos.ps1` (timer ticks = demo ticks) | counts the demos' ticks | allowed |
 | `triggers` | R-cmd (`sar_mtrigger_legacy_*`) | none; zones only split | baseline; `test_triggers.cpp` | split only | allowed |
 | `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded, checksum matches) | records | allowed |
-| `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs | position, angles and velocity allow 3 decimals; the rules allow 2 | allowed; decision needed (#596) |
+| `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs; `readout_run_mode` unit test | Run mode shows position, angles and velocity at most 2 decimals, as the rules allow; Practice up to 3 (#596) | allowed |
 | `pb_ghost` | R-cmd (`ghost_*`) | none; drawn only | `test_ghost.cpp`, `tests/game/ghost.cfg` | drawn, never collides | allowed |
 | `auto_restart` | R-script | an automated restart | `test_restart.cpp` | ends an attempt that is behind PB; nothing it ends can be submitted | allowed |
 | `coop_link` | R-coop | network effect on the game | `test_coop.cpp`, `tests/game/coop_link.cfg` | a handful of sync lines per attempt over the game's connection, nothing per frame, nothing to a stock partner; no loss or lag | allowed |
@@ -211,8 +211,6 @@ numbers above include it: game time = wall time within the noise and identical j
 
 ## Open questions for the maintainer and verifiers
 
-- **HUD decimals (#596).** The rules cap `sar_hud_precision` and `sar_hud_velocity_precision` at 2.
-  The client's position, angles and velocity readouts allow 3. Run mode should cap them at 2.
 - **The stats popup in coop (#597).** SAR keeps coop players in step by closing blue's popup only
   after orange closes theirs (`sar_disable_challenge_stats_hud_partner`). The client's coop behavior
   wasn't measured here.

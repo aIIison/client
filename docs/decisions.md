@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · HUD readouts show at most 2 decimals in Run mode
+**Decision:** the speedrun rules allow position, angle and velocity HUDs at most 2 decimal places
+(`sar_hud_precision` and `sar_hud_velocity_precision`, 0 to 2), so in Run mode the client's
+readouts show no more than 2, whatever the saved layout asks for. Practice mode keeps up to 3.
+**Means:** #596 adds `hud::shown_decimals` (`features/hud/hud_readouts.h`); the HUD editor's row
+reads "Decimal places (up to 2 in runs)", and `docs/guide/hud.md` and `docs/verification.md` say so.
+
 ### 2026-12-03 · maintainer · The feature table's Run mode minimum is approved (contract)
 **Decision:** the new `feature_info_t::m_run_minimum` field from #580 is an approved change to the
 frozen `core/feature_table.h` contract: a rate row can name the lowest non-zero value Run mode

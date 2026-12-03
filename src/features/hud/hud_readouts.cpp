@@ -16,6 +16,11 @@ namespace p2sr::hud {
 		}
 	}
 
+	std::size_t shown_decimals( std::size_t decimals, run_mode_t mode ) noexcept {
+		const std::size_t limit = mode == run_mode_t::run ? run_readout_decimals : max_readout_decimals;
+		return decimals > limit ? limit : decimals;
+	}
+
 	std::int64_t readout_steps( float value, std::size_t decimals ) noexcept {
 		if( !std::isfinite( value ) )
 			return no_reading;

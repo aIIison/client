@@ -78,7 +78,7 @@ namespace p2sr::hud {
 			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr };
 		}
 		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-		constexpr option_t         readout_decimals{ "decimals", "Decimal places", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
+		constexpr option_t         readout_decimals{ "decimals", "Decimal places (up to 2 in runs)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
 		constexpr option_t         readout_title{ on( "title", "Title" ) };
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
 		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr };
@@ -1023,7 +1023,7 @@ namespace p2sr::hud {
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
 		const option_values_t& view     = m_views[ first_readout + readout ];
-		const std::size_t      decimals = static_cast< std::size_t >( view[ readout_decimals_option ] );
+		const std::size_t      decimals = shown_decimals( static_cast< std::size_t >( view[ readout_decimals_option ] ), m_practice_mode ? run_mode_t::practice : run_mode_t::run );
 		const vector_t&        value    = m_readings[ readout ];
 		const float            axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
 		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
@@ -1329,6 +1329,14 @@ namespace p2sr::hud {
 	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto* hud            = static_cast< Hud* >( context );
 		hud->m_practice_mode = event.m_mode == run_mode_t::practice;
+		// Run mode caps the readouts' decimal places, so they read again: at
+		// the next frame they show, at once in the editor's preview.
+		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
+			for( readout_axis_t& axis : hud->m_readouts[ readout ] )
+				axis.m_steps = stale_reading;
+			if( hud->m_preview )
+				hud->show_readout( readout, true );
+		}
 		hud->pick_layout( );
 		hud->refresh_attempts( );
 	}
