@@ -11,8 +11,11 @@
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <string>
 #include <system_error>
+#include <vector>
 
 namespace p2sr {
 
@@ -32,6 +35,34 @@ namespace p2sr {
 			play.m_challenge_mode = state.m_challenge_mode;
 			play.m_practice       = mode == run_mode_t::practice;
 			return play;
+		}
+
+		// the commands of one kind a setting has on keys now: one at most,
+		// or for two values (#662) one a pair. names gets their keys.
+		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting, std::string* names = nullptr ) {
+			std::vector< std::string > commands;
+			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
+				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
+					settings::bind_kind_t  found{ };
+					settings::value_pair_t pair{ };
+					std::string            name;
+					if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
+						continue;
+					if( kind == settings::bind_kind_t::values ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting : name != setting )
+						continue;
+
+					const std::string command = settings::setting_bind( kind, name.c_str( ) );
+					if( std::find( commands.begin( ), commands.end( ), command ) == commands.end( ) )
+						commands.push_back( command );
+					if( names ) {
+						const char* key = settings::key_display_name( code );
+						*names += names->empty( ) ? "" : ", ";
+						*names += key ? key : "?";
+					}
+				}
+			}
+
+			return commands;
 		}
 	}
 
@@ -131,7 +162,9 @@ namespace p2sr {
 		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
             auto&                 client = *static_cast< Client* >( context );
             const setting_info_t* info   = client.m_config.info( setting );
-            if( info )
+            if( kind == settings::bind_kind_t::values )
+                client.m_settings.edit_values( setting );
+            else if( info )
                 client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
 		// the row's menu can remove a bind it made (#655), instead of
@@ -142,17 +175,8 @@ namespace p2sr {
 			if( !info )
 				return false;
 
-			const std::string command = settings::setting_bind( kind, info->m_name );
-			std::string       names;
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
-				if( !settings::bind_has( client.m_engine.key_binding( code ), command.c_str( ) ) )
-					continue;
-
-				const char* name = settings::key_display_name( code );
-				if( !names.empty( ) )
-					names += ", ";
-				names += name ? name : "?";
-			}
+			std::string names;
+			row_binds( client.m_engine, kind, info->m_name, &names );
 			if( names.empty( ) )
 				return false;
 
@@ -162,9 +186,14 @@ namespace p2sr {
 		row_menu.m_unbind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
 			auto&                 client = *static_cast< Client* >( context );
 			const setting_info_t* info   = client.m_config.info( setting );
-			return info && client.m_game_options.clear_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+			bool                  done{ };
+			for( const std::string& command : info ? row_binds( client.m_engine, kind, info->m_name ) : std::vector< std::string >{ } )
+				done = client.m_game_options.clear_setting_bind( command.c_str( ) ) || done;
+
+			return done;
 		};
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
 		// the rows' conditions follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
 		// feature already acts on the row's value when its own listener runs.

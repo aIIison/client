@@ -293,6 +293,24 @@ namespace p2sr::game_options {
 		return find( text.c_str( ) );
 	}
 
+	bool GameOptionsModel::value_row( std::size_t index, settings::value_row_t& row ) const {
+		if( !valid( index ) || options[ index ].m_kind != option_kind_t::number || !m_values[ index ].m_present )
+			return false;
+
+		const option_t& option = options[ index ];
+		const double    scale  = option.m_percent ? 100.0 : 1.0;
+		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0 };
+		return true;
+	}
+
+	bool GameOptionsModel::switch_value( const settings::value_pair_t& pair ) {
+		// the value now: the page may never have been open.
+		read( );
+		settings::value_row_t row{ };
+		const std::size_t     index = find( pair.m_name.c_str( ) );
+		return value_row( index, row ) && set_value( index, settings::value_text( settings::other_value( pair, row.m_value ) ).c_str( ) );
+	}
+
 	void GameOptionsModel::read_setting_binds( ) {
 		// the kept rows, then every setting bind on a key, once each.
 		std::size_t count{ };
@@ -326,13 +344,21 @@ namespace p2sr::game_options {
 			settings::bind_kind_t kind{ };
 			std::string           setting;
 			settings::parse_setting_bind( row.m_command, kind, setting );
-			const char* label       = nullptr;
-			const char* description = nullptr;
-			if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
+			settings::value_pair_t pair;
+			const bool             values = kind == settings::bind_kind_t::values && settings::parse_value_pair( setting, pair );
+			if( values )
+				setting = pair.m_name;
+			const std::size_t option      = find( setting.c_str( ) );
+			const char*       label       = nullptr;
+			const char*       description = nullptr;
+			if( valid( option ) ) {
+				label       = options[ option ].m_label;
+				description = options[ option ].m_description;
+			} else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
 				label       = setting.c_str( );
 				description = "";
 			}
-			std::string kind_label = settings::bind_kind_label( kind );
+			std::string kind_label = values ? settings::value_text( pair.m_first ) + " / " + settings::value_text( pair.m_second ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
 			copy_text( row.m_description, description ? description : "" );

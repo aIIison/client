@@ -61,6 +61,10 @@ only the mode is known, so the colour and player ticks wait for the level to loa
 - **On while held** keeps the row on for as long as the key is down.
 - **Off while held** keeps the row off for as long as the key is down.
 
+A number row has one bind instead, **Switch between two values**: type the two values, then press
+the key. Each press changes the row to the other value, and it stays there. The number rows on the
+game option pages, such as the field of view, have it too, as a **Bind** button.
+
 Picking one opens [Binds](binds.md) at **Setting binds**, already waiting for the key. Those keys
 are listed there with every other key, so you can change or clear them later. A bound row's menu
 shows its keys too, with a **Remove** entry for each one and **Remove all binds** when there are

@@ -21,11 +21,13 @@ namespace p2sr::settings {
 	};
 
 	// what a row's menu offers (#609), as bits: its "only in…" conditions,
-	// a toggle bind, and binds that hold it on or off.
+	// a toggle bind, binds that hold it on or off, and one that switches a
+	// number between two values.
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
 		inline constexpr std::uint32_t hold_binds{ 1u << 2 };
+		inline constexpr std::uint32_t value_bind{ 1u << 3 };
 	}
 
 	// one row as RML binds it (plain fields, fixed buffers).

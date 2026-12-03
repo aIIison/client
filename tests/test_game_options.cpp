@@ -15,6 +15,7 @@
 #include "ui_backend.h"
 #include "window.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -412,6 +413,19 @@ namespace p2sr::tests {
 				std::printf( "\n  shown=%d escape=%d bound=%d again=%d other=%d cleared=%d removed=%d kept=%d many=%d log=%s\n", shown, escape, bound, again, other, cleared, removed, kept, many,
 				             game.m_log.c_str( ) );
 			return shown && escape && bound && again && other && cleared && removed && kept && many;
+		}
+
+		// a key's two values for a game option (#662): there, back, and only
+		// for a number; a percentage is written as its row shows it.
+		bool test_switch_value( ) {
+			fake_game_t           game = sample_game( );
+			GameOptionsModel      model( game.sources( ) );
+			settings::value_row_t row{ };
+			const bool            first  = model.switch_value( { "cl_fov", 90.0, 110.0 } ) && game.m_variables[ "cl_fov" ] == 110.0f;
+			const bool            second = model.switch_value( { "cl_fov", 90.0, 110.0 } ) && game.m_variables[ "cl_fov" ] == 90.0f;
+			const bool            volume = model.switch_value( { "volume", 35.0, 70.0 } ) && std::fabs( game.m_variables[ "volume" ] - 0.7f ) < 0.001f;
+			const bool            none   = !model.switch_value( { "mat_vsync", 0.0, 1.0 } ) && !model.switch_value( { "sv_cheats", 0.0, 1.0 } ) && !model.value_row( model.find( "mat_vsync" ), row );
+			return first && second && volume && none;
 		}
 
 		// the option a row with this label shows; option_count( ) for none.
@@ -949,6 +963,7 @@ namespace p2sr::tests {
 		    { "game options search", test_search },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
+		    { "game options switch value", test_switch_value },
 		    { "game options capture events", test_capture_events },
 		    { "game options resolution labels", test_resolution_labels },
 		    { "game options resolution list", test_resolution_list },
