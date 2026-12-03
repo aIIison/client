@@ -1083,6 +1083,11 @@
 	align-items: baseline;
 	gap: 10dp;
 	font-size: 14dp;
+	/* room around the text for the gold highlight, taken back by the
+	   margin so the row sits where it would without it. */
+	margin: -2dp -6dp;
+	padding: 2dp 6dp;
+	border-radius: 6dp;
 }
 
 .split-name {
@@ -1114,6 +1119,41 @@
 /* a segment that beat its gold (best segment), whatever the comparison. */
 .split-delta.gold {
 	color: #F2C14E;
+}
+
+/* the possible time save (#613): how much the segment could still lose to
+   its gold. a value, so it changes at once like the delta. */
+.split-save {
+	width: 44dp;
+	text-align: right;
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	font-size: 12dp;
+	color: #868C96;
+}
+
+.split-save.gold {
+	color: #F2C14E;
+}
+
+/* a split that just set a gold (#613): the row lights up gold for a moment
+   and fades back, once, when the class comes; a still row costs nothing.
+   The model drops the class after the animation, so the next gold plays it
+   again. */
+@keyframes gold-flash {
+	0% {
+		background-color: #F2C14E00;
+	}
+	10% {
+		background-color: #F2C14E38;
+	}
+	100% {
+		background-color: #F2C14E00;
+	}
+}
+
+.split.gold-flash {
+	animation: 1.2s quadratic-out gold-flash;
 }
 
 .split.current .split-name {

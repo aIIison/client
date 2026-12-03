@@ -28,7 +28,7 @@ namespace p2sr::sandbox {
 		m_state.m_challenge_mode = true;
 
 		// Portal Gun's splits, two of them new golds.
-		timer::live_split_t splits[ 3 ]{ };
+		timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, false }, { { "Button", 290 }, 178, no_time, 165, false }, { { "Exit", 520 }, 230, no_time, 236, false } };
 		splits[ 0 ].m_new_gold = state.empty( ) || state == "pb";
 		splits[ 2 ].m_new_gold = splits[ 0 ].m_new_gold;
 

@@ -6,7 +6,9 @@
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- the timer with pace and splits; the 'hud' data model is features/hud.
 	     its options (#500): chamber name, pace, comparison, the splits shown
-	     and the decimal places, which the model applies to the texts. -->
+	     and the decimal places, which the model applies to the texts, then
+	     the sum of best, the possible time save and the gold highlight
+	     (#613), which the model applies to the rows' flash. -->
 	<style>
 		#hud-content {
 			display: flex;
@@ -57,15 +59,17 @@
 		<span class="split-compare swap" data-if="comparison != ''" data-class-hidden="!view.comparison">{{ comparison }}</span>
 		<div class="hud-divider" data-if="splits.size &gt; 0"/>
 		<div class="column" style="gap: 8dp;" data-if="splits.size &gt; 0">
-			<div class="split" data-for="split : splits" data-class-current="split.current">
+			<div class="split" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
 				<span class="split-name">{{ split.name }}</span>
 				<span class="split-time">{{ split.time }}</span>
 				<div class="deltas">
 					<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
 					<span class="split-delta partner-delta" data-if="split.partner" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
 				</div>
+				<span class="split-save swap" data-class-hidden="!view.time_save" data-class-gold="split.gold">{{ split.save }}</span>
 			</div>
 		</div>
+		<div class="split swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time">{{ sum_of_best }}</span></div>
 	</div>
 </body>
 </rml>

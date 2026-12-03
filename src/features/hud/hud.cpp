@@ -46,6 +46,9 @@ namespace p2sr::hud {
             on( "comparison", "Comparison" ),
             { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0, static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr },
             { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr },
+            on( "sum_of_best", "Sum of best" ),
+            on( "time_save", "Possible time save" ),
+            on( "gold_flash", "Gold highlight" ),
         };
 		constexpr option_t status_options[]{
 		    on( "badge", "Run status" ),
@@ -120,6 +123,7 @@ namespace p2sr::hud {
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t timer_splits{ common_option_count + 3 };
 		constexpr std::size_t timer_decimals{ common_option_count + 4 };
+		constexpr std::size_t timer_gold_flash{ common_option_count + 7 };
 		constexpr std::size_t speed_meter_full{ common_option_count + 3 };
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
 		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
@@ -668,6 +672,8 @@ namespace p2sr::hud {
 		    { "partner", ui_value_t::toggle, offsetof( split_row_t, m_partner ), 0 },
 		    { "partner_ahead", ui_value_t::toggle, offsetof( split_row_t, m_partner_ahead ), 0 },
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
+		    { "save", ui_value_t::text, offsetof( split_row_t, m_save ), sizeof( split_row_t::m_save ) },
+		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
 		};
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
@@ -678,7 +684,7 @@ namespace p2sr::hud {
 		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
 		             ui.bind_text( m_model, "partner_delta", m_partner_delta, sizeof( m_partner_delta ) ) && ui.bind_toggle( m_model, "partner", &m_partner ) &&
 		             ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) && ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
-		             ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) &&
+		             ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) && ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
 		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
 		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
 		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
@@ -853,12 +859,16 @@ namespace p2sr::hud {
                 current       = current || out.m_current;
                 copy_text( out.m_time, display::missing_text );
                 display::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
+                display::format_time( timer::time_save( timer.pb_splits( ), timer.pb_split_count( ), timer.golds( ), timer.gold_count( ), name ), out.m_save, sizeof( out.m_save ),
+				                           interval );
                 return;
             }
 
             // missing where the comparison has no time (the WR has no splits).
             timer::format_time( live->m_split.m_ticks, out.m_time, sizeof( out.m_time ), interval );
-            out.m_gold = live->m_new_gold;
+            display::format_time( timer::time_save( live->m_segment, live->m_gold ), out.m_save, sizeof( out.m_save ), interval );
+            out.m_gold  = live->m_new_gold;
+            out.m_flash = m_flashing && live_index == m_flash_split;
             std::int64_t centiseconds{ };
             if( reference && timer::delta_centiseconds( live->m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
                 timer::format_delta_centiseconds( centiseconds, out.m_delta, sizeof( out.m_delta ) );
@@ -930,6 +940,7 @@ namespace p2sr::hud {
 			trim_decimals( row.m_time, keep );
 			trim_decimals( row.m_delta, keep );
 			trim_decimals( row.m_partner_delta, keep );
+			trim_decimals( row.m_save, keep );
 		}
 		m_split_count = shown;
 		push( "splits" );
@@ -940,9 +951,11 @@ namespace p2sr::hud {
 		trim_into( m_time, sizeof( m_time ), m_time_full );
 		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
 		trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
+		trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
 		push( "time" );
 		push( "delta" );
 		push( "partner_delta" );
+		push( "sum_of_best" );
 	}
 
 	const option_values_t* Hud::view( const char* id ) const noexcept {
@@ -1062,14 +1075,37 @@ namespace p2sr::hud {
 		const std::uint32_t route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
 		if( timer.state( ) == timer::timer_state_t::running || timer.watching( ) )
 			m_hits_stale = false;
+		// a gold's highlight ends with its animation; still, this is one branch.
+		if( m_flashing && m_clock >= m_flash_until ) {
+			m_flashing         = false;
+			m_last_split_count = static_cast< std::size_t >( -1 );
+		}
 		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
 		    route_revision != m_last_route_revision ) {
+			// a split just reached that set a gold lights its row up (#613);
+			// a restart takes the lit one away.
+			const std::size_t reached = m_last_split_count;
+			const bool        flash   = reached != static_cast< std::size_t >( -1 ) && !m_hits_stale && m_views[ timer_element ][ timer_gold_flash ] != 0;
+			m_flashing                = m_flashing && m_flash_split < timer.split_count( );
+			for( std::size_t index = reached; flash && index < timer.split_count( ); ++index ) {
+				if( !timer.splits( )[ index ].m_new_gold )
+					continue;
+
+				m_flashing    = true;
+				m_flash_split = index;
+				m_flash_until = m_clock + gold_flash_seconds;
+			}
 			m_last_route_revision = route_revision;
 			m_last_split_count    = timer.split_count( );
 			m_last_timer_state    = timer_state;
 			m_last_partner_pb     = partner_pb;
 			m_last_timer_revision = timer.revision( );
 			update_splits( );
+
+			// the sum of best with this attempt's golds.
+			display::format_time( timer.chamber_sum_of_best( ), m_sum_of_best_full, sizeof( m_sum_of_best_full ), timer.interval_per_tick( ) );
+			trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
+			push( "sum_of_best" );
 
 			// the pace: a finished attempt's time against the comparison's
 			// final time, else the last split's delta against the comparison.
@@ -1161,13 +1197,15 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_row_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, true, "", false, false, false },
-				                             { "Button", "5.12", "+0.11", false, false, true, false, "", false, false, false },
-				                             { "Exit", "", "9.41", true, false, false, false, "", false, false, false } };
+				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, true, "", false, false, false, "0.00", false },
+				                             { "Button", "5.12", "+0.11", false, false, true, false, "", false, false, false, "0.21", false },
+				                             { "Exit", "", "9.41", true, false, false, false, "", false, false, false, "0.30", false } };
 				for( const split_row_t& sample : samples )
 					m_rows[ m_row_count++ ] = sample;
 				copy_text( m_rows[ 2 ].m_time, display::missing_text );
 				show_splits( );
+				copy_text( m_sum_of_best_full, "8.83" );
+				trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
 			}
 			if( m_comparison[ 0 ] == '\0' )
 				copy_text( m_comparison, "vs PB" );
@@ -1189,8 +1227,10 @@ namespace p2sr::hud {
 		// back to the real values: everything is worked out again at the next frame.
 		if( m_preview_chamber )
 			m_chamber[ 0 ] = '\0';
-		m_preview_chamber  = false;
-		m_comparison[ 0 ]  = '\0';
+		m_preview_chamber = false;
+		m_comparison[ 0 ] = '\0';
+		copy_text( m_sum_of_best_full, display::missing_text );
+		copy_text( m_sum_of_best, display::missing_text );
 		m_row_count        = 0;
 		m_split_count      = 0;
 		m_reset_row_count  = 0;

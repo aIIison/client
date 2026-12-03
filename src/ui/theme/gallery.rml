@@ -397,9 +397,9 @@
 				<div class="row spread" style="align-items: baseline;"><span class="hud-time">7.31</span><span class="hud-delta ahead">-0.14</span></div>
 				<div class="hud-divider"/>
 				<div class="column" style="gap: 8dp;">
-					<div class="split"><span class="split-name">Entry</span><span class="split-time">1.92</span><span class="split-delta ahead">-0.04</span></div>
-					<div class="split"><span class="split-name">Button</span><span class="split-time">4.87</span><span class="split-delta ahead">-0.14</span></div>
-					<div class="split current"><span class="split-name">Exit</span><span class="split-time">—</span><span class="split-delta">9.42</span></div>
+					<div class="split"><span class="split-name">Entry</span><span class="split-time">1.92</span><span class="split-delta ahead">-0.04</span><span class="split-save">0.12</span></div>
+					<div class="split gold-flash"><span class="split-name">Button</span><span class="split-time">4.87</span><span class="split-delta gold">-0.14</span><span class="split-save gold">0.00</span></div>
+					<div class="split current"><span class="split-name">Exit</span><span class="split-time">—</span><span class="split-delta">9.42</span><span class="split-save">0.31</span></div>
 				</div>
 			</div>
 

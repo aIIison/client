@@ -1,8 +1,20 @@
 #include "fullgame_hud.h"
 
+#include "display_format.h"
 #include "text.h"
 
 namespace p2sr::fullgame {
+	namespace {
+		// its parts the HUD editor shows or hides (#613), in the values
+		// after the common options.
+		constexpr hud::option_t options[]{
+		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
+		    { "time_save", "Possible time save", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
+		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
+		};
+		constexpr std::size_t option_count{ sizeof( options ) / sizeof( options[ 0 ] ) };
+	}
+
 	FullgameHud::~FullgameHud( ) {
 		remove( );
 	}
@@ -18,10 +30,13 @@ namespace p2sr::fullgame {
 
 		const bool bound = ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) && ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
 		                   ui.bind_text( m_model, "split", m_split, sizeof( m_split ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
-		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind );
+		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
+		                   ui.bind_text( m_model, "save", m_save, sizeof( m_save ) ) && ui.bind_toggle( m_model, "gold", &m_gold ) && ui.bind_toggle( m_model, "flash", &m_flash ) &&
+		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) && ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best ) &&
+		                   ui.bind_toggle( m_model, "show_save", &m_show_save );
 		// the CM timer's corner, which the fullgame layout leaves to it.
 		const hud::hud_element_t element{ element_id, document, "Fullgame timer", 0.025f, 0.044f, true, hud::anchor_t::top_left,
-		                                  hud::layout_bit( hud::layout_id_t::challenge_mode ) | hud::layout_bit( hud::layout_id_t::practice ) };
+		                                  hud::layout_bit( hud::layout_id_t::challenge_mode ) | hud::layout_bit( hud::layout_id_t::practice ), options, option_count, &on_options, this };
 		if( !bound || !registry.add( element ) ) {
 			remove( );
 			return false;
@@ -29,8 +44,8 @@ namespace p2sr::fullgame {
 		m_registry = &registry;
 
 		if( !events.add_listener< frame_event_t >(
-		        []( void* context, const frame_event_t& ) {
-			        static_cast< FullgameHud* >( context )->update( );
+		        []( void* context, const frame_event_t& event ) {
+			        static_cast< FullgameHud* >( context )->update( event.m_frame_time );
 		        },
 		        this ) ) {
 			remove( );
@@ -57,15 +72,41 @@ namespace p2sr::fullgame {
 		m_last_category = nullptr;
 		m_last_ticks    = -1;
 		m_last_splits   = static_cast< std::size_t >( -1 );
+		m_flash         = false;
+		m_clock         = 0.0;
+	}
+
+	void FullgameHud::on_options( void* context, const char*, const hud::option_values_t& values ) {
+		auto*      hud         = static_cast< FullgameHud* >( context );
+		const bool sum_of_best = values[ hud::common_option_count ] != 0;
+		const bool save        = values[ hud::common_option_count + 1 ] != 0;
+		hud->m_gold_flash      = values[ hud::common_option_count + 2 ] != 0;
+		if( sum_of_best != hud->m_show_sum_of_best ) {
+			hud->m_show_sum_of_best = sum_of_best;
+			if( hud->m_model != invalid_model )
+				hud->push( "show_sum_of_best" );
+		}
+		if( save != hud->m_show_save ) {
+			hud->m_show_save = save;
+			if( hud->m_model != invalid_model )
+				hud->push( "show_save" );
+		}
 	}
 
 	void FullgameHud::push( const char* name ) {
 		m_ui->dirty( m_model, name );
 	}
 
-	void FullgameHud::update( ) {
+	void FullgameHud::update( float frame_time ) {
 		if( !m_ui || !m_timer )
 			return;
+
+		// the gold highlight ends with its animation; still, this is one branch.
+		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
+		if( m_flash && m_clock >= m_flash_until ) {
+			m_flash = false;
+			push( "flash" );
+		}
 
 		// the layouts show it; while the timer is off it has nothing to show.
 		const Timer&       timer = *m_timer;
@@ -88,13 +129,22 @@ namespace p2sr::fullgame {
 			push( "time" );
 		}
 		if( timer.split_count( ) != m_last_splits ) {
-			m_last_splits = timer.split_count( );
-			m_delta[ 0 ]  = '\0';
-			m_split[ 0 ]  = '\0';
-			m_delta_ahead = m_delta_behind = false;
+			// a split just reached that set a gold lights its row up (#613).
+			const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) && timer.split_count( ) > m_last_splits;
+			m_last_splits      = timer.split_count( );
+			m_delta[ 0 ]       = '\0';
+			m_split[ 0 ]       = '\0';
+			m_save[ 0 ]        = '\0';
+			m_delta_ahead = m_delta_behind = m_gold = false;
+			m_flash                                 = false;
 			if( m_last_splits > 0 ) {
 				const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
 				copy_text( m_split, last.m_split.m_name );
+				display::format_time( timer::time_save( last.m_segment, last.m_gold ), m_save, sizeof( m_save ), timer.interval_per_tick( ) );
+				m_gold  = last.m_new_gold;
+				m_flash = reached && m_gold && m_gold_flash;
+				if( m_flash )
+					m_flash_until = m_clock + hud::gold_flash_seconds;
 				std::int64_t centiseconds{ };
 				if( timer::delta_centiseconds( last.m_split.m_ticks, last.m_pb_delta == no_time ? no_time : last.m_split.m_ticks - last.m_pb_delta, centiseconds,
 				                               timer.interval_per_tick( ) ) ) {
@@ -103,7 +153,8 @@ namespace p2sr::fullgame {
 					m_delta_behind = centiseconds > 0;
 				}
 			}
-			for( const char* name : { "split", "delta", "delta_ahead", "delta_behind" } )
+			display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ), timer.interval_per_tick( ) );
+			for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "save", "gold", "flash", "sum_of_best" } )
 				push( name );
 		}
 	}

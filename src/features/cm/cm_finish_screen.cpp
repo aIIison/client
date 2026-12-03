@@ -3,6 +3,7 @@
 #include "screen_input.h"
 #include "screen_shared.h"
 
+#include <cstddef>
 #include <cstdio>
 
 namespace p2sr::cm {
@@ -53,6 +54,13 @@ namespace p2sr::cm {
 		toggle( "saved", &view.m_saved );
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
+		const ui_field_t split_fields[]{
+		    { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
+		    { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },
+		    { "save", ui_value_t::text, offsetof( finish_split_t, m_save ), sizeof( finish_split_t::m_save ) },
+		    { "gold", ui_value_t::toggle, offsetof( finish_split_t, m_gold ), 0 },
+		};
+		bound = bound && ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );

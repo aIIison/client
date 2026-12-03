@@ -10,7 +10,8 @@ The **Timer** HUD element ([The HUD](hud.md)) shows the chamber's name with a **
 running time, your gap to the comparison (for example "vs PB 9.20"), and the chamber's splits.
 
 In a fullgame run the **Fullgame timer** element shows the category, the time and the last split
-against your PB. How a fullgame run is started and ended is in [Fullgame](fullgame.md).
+against your PB, with its possible time save and the category's sum of best. How a fullgame run
+is started and ended is in [Fullgame](fullgame.md).
 
 ## Splits
 
@@ -20,6 +21,19 @@ the community's split triggers for that map (and from your own, if you made some
 its time and how far ahead or behind the comparison you are at that point. The base sets update
 once a day unless you turn that off (*Settings > Client > Triggers > Update the community trigger
 sets*). The switch for splitting at all is *Split triggers* in the same section.
+
+Like in LiveSplit, the splits also show:
+
+- **Possible time save**: how much faster the segment could have been, its time minus your best
+  segment (your gold). A split you haven't reached yet shows your PB's possible time save there.
+  It shows a dash until you have a best segment for it.
+- **Golds**: a segment faster than your best one is a gold. Its numbers turn gold and the row
+  lights up for a moment. Golds are saved only from runs that count (see
+  [What counts as a legal run](legal-runs.md)).
+- **Sum of best**: your best segments added up, with this run's golds in it. It shows a dash until
+  every split has a best segment.
+
+Each of the three has its own switch in the HUD editor ([The HUD](hud.md)).
 
 The **Attempt** HUD element counts the attempt, your session best, your finished attempts and
 the segments your resets happened in.
