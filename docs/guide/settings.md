@@ -150,17 +150,17 @@ run that has to be verified.
 | Row | What it does |
 |---|---|
 | **All performance fixes** | Switches all the rows below |
-| **Steadier frame limiter** | Carries the frame cap's overshoot into the next frame instead of dropping it |
+| **Steadier frame limiter** | Keeps frames on the frame cap's schedule, so the game runs at your `fps_max` instead of about 2% below it; game time stays real time |
 | **Shadow receiver cache** | Skips rebuilding unchanged projected-light shadow receivers |
 | **Keep multicore rendering** | Keeps the game's multicore rendering on |
 | **Faster flashlight flush** | Flushes flashlight surfaces faster |
 | **Fewer controller probes** | Checks empty controller slots once a second, not every frame |
 | **Skip empty occlusion pass** | Skips the occlusion pass on maps without occluders |
-| **No shadows from in-world screens** | Keeps in-world screens out of shadow maps |
+| **No shadows from in-world screens** | Keeps in-world screens out of shadow maps in the coop hub (the only map it acts on) |
 | **Reuse shadow depth maps** | Reuses depth maps another view drew this frame |
 | **Skip unseen shadow depth maps** | Skips depth maps whose light misses the view |
 | **Partner view rate** | How many times a second the coop partner's view renders (120 by default, 0 is every frame) |
-| **Shadow depth refresh rate** | Reuses shadow depth maps across frames, refreshed this often (120 by default, 0 is off) |
+| **Shadow depth refresh rate** | Reuses shadow depth maps across frames, refreshed this often (120 by default, 0 is off). Runs allow 0 or 30 and up: in Run mode 1 to 29 count as off |
 | **In-world screen rate** | Opt-in: in-world screens (lobby boards, signs) repaint at most this often (off by default); glowing or translucent screen art looks different |
 | **Render queue depth** | How many frames the render thread may run behind the game (1 is the engine's own) |
 | **Skip loading screen delays** | Skips the loading screen's fade-in and minimum time on map changes and restarts |

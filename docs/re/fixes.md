@@ -152,6 +152,33 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
+### frame_host_call
+
+Found in REA for #580, which also re-read the three values above on the hashed `engine.dll`:
+`CEngine::Frame` is `0x101f9e30` (it enters the `CEngine::Frame` VProf scope). Each call adds the
+real time since the previous call (`Plat_FloatTime` minus the double at `+0x20`) to the float at
+`+0x18` (`frame_accumulator`), asks the fps_max check (`0x101f9d40`: `fps_max` clamped to 1000,
+writes `1/fps_max` to the local at `ebp-8`, `frame_target_local`, and says "not yet" while the
+accumulated time is below it), and on a frame passes that same float to the host frame, then
+clears it at the tail (`frame_complete`, `0x101fa043`). The host frame (`0x101a7540`, a cdecl
+`void (float)` that loads `ecx` with the host state `0x104407f8` itself) runs `0x101a73d0`, whose
+running state calls `0x101a72f0`, then `0x101986f0`, which calls `0x10197a50`, the one caller of
+`Host_AccumulateTime` (docs/re/frametime.md). So the accumulated float **is** the frame time the
+game simulates: what the frame limiter leaves in it at the tail is simulated a second time on
+the next frame.
+
+- **Module:** `bin/engine.dll`; Linux: not found yet (#594), so `frame_limiter` is unavailable on Linux.
+- **Function:** the `call 0x101a7540` at `0x101fa008` in `CEngine::Frame`, after `fld [esi+18h]; push ecx; fstp [esp]`.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, HostFrame` (#580).
+- **Signature (Windows):** `8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08`; `xref_frame_host_call` = 16, the `E8` of the call. Install reads the call's target and checks it lies in `engine.dll`; the call-site patch checks the five call bytes before writing.
+- **Signature (Linux):** none yet, port issue #594.
+- **Matches:** 1 in the copied `engine.dll` (file offset `0x1f93f8`, `0x101f9ff8`), by a byte scan of the file (README, "Byte scans").
+- **How found:** from `frame_complete` (`0x101fa043`) to its function `0x101f9e30` (`resolve_containing_procedure`), its pseudocode and assembly, then down the call to `0x101a7540`, `0x101a73d0` and `0x101a72f0`; `procedure_callers` of `0x10197a50` gives `0x101986f0`.
+- **Evidence:** `resolve_containing_procedure` `ev_052587e90dac`, `procedure_pseudo_code` of `0x101f9e30` `ev_091005fa647a`, `procedure_assembly` `ev_b7abcdad2d55`, of `0x101a7540` `ev_ef5552ad5b05`, `procedure_pseudo_code` of `0x101f9d40` `ev_96d80c35be89`, of `0x101a73d0` `ev_722347e45f5b`, of `0x101a72f0` `ev_4d92be084ad3`, `procedure_callers` of `0x10197a50` `ev_b1d2fcfd47c7`, `read_bytes` of the site `ev_c004e81f456c`; bundle `research/rea/verification-580.evidence.json`.
+- **Confidence:** `observed` for the instructions and the call chain; `inferred` for the names (`CEngine::Frame` from its VProf scope, the host frame from where it leads).
+- **Status:** `verified in game` on Windows (#580): `tests/game/timescale.ps1`, see docs/verification.md.
+- **Risks:** a game update moves it; the row then fails closed, and `frame_complete` is never patched without it, so a carry can't reach the frame time unchecked.
+
 ### shadow_manager
 
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x95a96d`: a call that passes the CClientShadowMgr singleton `0x193b9c0` (the object the static initializer `0x6dbdf0` constructs with `0x967fb0`, whose vtable is `0x121b548`, typeinfo `16CClientShadowMgr`).
@@ -588,7 +615,7 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### input_system_interface, sleep_until_input_slot
 
-- **Module:** `bin/inputsystem.dll` (hash above); Linux: `bin/linux32/inputsystem.so` (SHA-256 `68637105028c5444…`), with `bin/linux32/launcher.so` for the wait it hands on.
+- **Module:** `bin/inputsystem.dll` (hash above); Linux: `bin/linux32/inputsystem.so` (SHA-256 `68637105028c5444â€¦`), with `bin/linux32/launcher.so` for the wait it hands on.
 - **Function:** `CInputSystem::SleepUntilInput( int max_sleep_ms )`, `0x10001310`: slot 33 of the input system's vtable `0x10018394`, the object `InputSystemVersion001` names.
 - **Used by:** `src/fixes/no_focus_sleep.cpp: NoFocusSleep::install` (#563), which replaces the slot and passes a wait of 0 while the row is on.
 - **Signature (Windows):** no byte signature: the interface `InputSystemVersion001` through inputsystem's `CreateInterface`, then vtable slot `sleep_until_input_slot` = 33. Install checks that the slot and its target are inside inputsystem.dll.

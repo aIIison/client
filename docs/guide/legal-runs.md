@@ -68,9 +68,11 @@ setting, and is allowed in runs (#579).
 ### Not yet approved: allowed in a run, but the badge says so
 
 - Every row under *Settings > Client > Performance*: the shadow, flashlight, occlusion, frame
-  limiter, loading and render-queue fixes. They are timing-neutral but unproven. The **All
-  performance fixes** switch turns them all off at once; do that before a run that has to be
-  verified.
+  limiter, loading and render-queue fixes. They are timing-neutral, measured against wall time
+  ([the verification pass](../verification.md)), but not yet approved. Run mode keeps two of them
+  to what the verifiers asked for: **Shadow depth refresh rate** counts as off below 30 a second,
+  and **No shadows from in-world screens** acts only in the coop hub. The **All performance
+  fixes** switch turns them all off at once; do that before a run that has to be verified.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
 - **No weapon sway** and **No shadows on the portal gun** (*Settings > Client > Portal gun*): they
   only change how the gun looks to you. Both are off by default.

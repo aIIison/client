@@ -203,9 +203,26 @@ poll, so the real rate drifts about 2.2% below `fps_max`.
 
 **Change.** That reset is replaced by a call that subtracts one interval
 when the overshoot is under 10% of a frame and otherwise zeroes as before,
-so real hitches still restart the phase and no catch-up frames occur.
+so real hitches still restart the phase and no catch-up frames occur. Each
+frame is then due one interval after the previous one was due: the
+deadline schedule the verifiers asked for.
 
-**Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders.
+**Game time (#580).** The accumulated interval is not only what `fps_max`
+waits on: `CEngine::Frame` hands the same float to the host frame as the time
+to simulate ([re/fixes.md](re/fixes.md#frame_host_call)). p2boost's carry was
+therefore simulated twice, once in the frame that overshot and again in the
+next, and game time ran ahead of real time by the overshoot. The verifiers
+measured about 0.2%; the client's hidden game at `fps_max 300`, which ran
+below the cap so most frames carried, measured +2.1% and +3.3% (1838 and 1860
+ticks in 30 s instead of 1800, `tests/game/timescale.ps1`). The fix now also
+rewrites that call and passes the interval minus the carry the last frame
+left in it: the real time since the previous frame, exactly what the stock
+engine simulates. After the change the same test reads 1800 to 1802 ticks in
+every 30 s stretch, the fix on or off (docs/verification.md). Without that
+call site (Linux until #594) the row stays unavailable.
+
+**Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders (p2boost). In the
+hidden test game at `fps_max 300`: 272 and 281 FPS against 259 to 277 off.
 
 ### Projected-shadow cache (`shadow_cache`)
 
@@ -316,7 +333,11 @@ a depth-only render target: 3.2% of the main thread in the lobby.
 other views draw the screens normally.
 
 **Visual effect.** The panels sit flush on walls, so they no longer occlude
-projected light, and this is not visible in shipped maps.
+projected light. The verifiers accepted that for the co-op hub, whose screens
+are laid out that way, but not for every map, so the skip acts only in
+`mp_coop_lobby_2` and `mp_coop_lobby_3` (#580); on any other map the hook
+draws the screens as stock does. `p2sr_feature vgui_shadow_skip` says whether
+it acts on the current map.
 
 **Result.** Lobby: 400 → 430 FPS.
 
@@ -451,6 +472,13 @@ The key now compares one byte.
 (2 × 10 s: 450 → 485). On by default at 120; it is a small visual trade-off
 (moving casters only), and `p2sr_feature shadow_depth_fps 0` restores
 per-frame rendering.
+
+**Run mode (#580).** A very low rate keeps a moving caster's shadow up to
+1/N s old (a whole second at 1), which a lineup could notice. The verifiers
+accept 0 or 30 to 1000, so in Run mode a value from 1 to 29 counts as 0: the
+row is off, the depth maps render every frame, and the badge and the demo's
+stamp say off (`m_run_minimum` in `core/feature_table.h`). Practice mode
+allows every value.
 
 ### Cached in-world screens (`vgui_screen_fps`, opt-in)
 
