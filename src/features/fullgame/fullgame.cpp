@@ -837,7 +837,12 @@ namespace p2sr::fullgame {
 	}
 
 	std::int32_t Timer::sum_of_best( ) const noexcept {
-		return timer::sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), m_practice ? 0 : m_split_count );
+		// the PB's splits are the route; a first run's own once it finished.
+		const std::size_t counted = m_practice ? 0 : m_split_count;
+		if( m_pb_split_count > 0 )
+			return timer::sum_of_best( m_pb_splits.data( ), m_pb_split_count, m_golds.data( ), m_gold_count, m_splits.data( ), counted );
+
+		return m_state == timer::timer_state_t::finished ? timer::finished_sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counted ) : no_time;
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
