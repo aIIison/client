@@ -14,6 +14,24 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · The performance fixes are allowed in runs
+**Decision:** verifiers reviewed p2boost's performance fixes and attached conditions to five of
+them: no timescale drift from `frame_limiter`, `vgui_shadow_skip` only in the coop lobby,
+`shadow_depth_fps` only at 0 or 30 to 1000, and cheat protection for `shadow_cull` and
+`vgui_screen_fps`. #580 met each one (limiter fixed and measured, hub-only skip, a Run mode
+minimum of 30, the last two removed), so the maintainer treats the performance fixes as verified.
+The three load rows are the client's own but match commands the rules allow
+(`ui_loadingscreen_*`, `sar_loads_uncap`), so they go with them. The client as a whole still isn't
+approved for submissions (R-ext).
+**Means:** all 14 rows of the `performance` group in `core/feature_table.h` are `allowed`. Still
+pending: `newer_dxvk`, `modpacks`, `no_viewmodel_shadow`, and Render scale below 100% or
+Intensity other than 1.0. The badge reason for those reads "Unverified fixes on" (badge text
+unchanged, "Run · fixes not verified"), and the run-finished reason "unverified fixes were on".
+`shadow_depth_fps` keeps its Run mode minimum of 30. The settings notes, `AGENTS.md`'s Run mode
+rule, `docs/plan.md`, `docs/contracts.md`, `docs/performance.md`, `docs/verification.md` and the
+guide's legal-runs, settings and troubleshooting pages say so. The top note of the legal-runs
+page and auto-submit (#387) stay as they are.
+
 ### 2026-12-03 · maintainer · No weapon sway and Prevent EHM count as allowed in runs
 **Decision:** the two rows that do exactly what an allowed SourceAutoRecord command does
 (`sar_disable_weapon_sway`, and `sar_prevent_ehm`, which the rules recommend) are allowed in runs

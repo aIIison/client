@@ -83,7 +83,7 @@ the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row bu
 `shadow_depth_fps`, whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
-  verifiers, e.g. every performance fix) or `practice_only` (changes gameplay; always off in
+  verifiers, e.g. Newer DXVK or modpacks) or `practice_only` (changes gameplay; always off in
   run mode). `feature_active` is false in Run mode for a `practice_only` row and for a value
   under the row's Run mode minimum.
 - `run_mode_t`: `run` or `practice`.
@@ -95,7 +95,7 @@ the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row bu
 
 The table already has a row for every feature the plan names: the client features, the practice
 tools, p2boost's performance fixes (names, defaults, maxima and help copied from
-p2boost, all `pending_approval`) and the front-end trims. A task implements its rows; it
+p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the front-end trims. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
 issue, and a run status change also needs the verifiers. **Appending** a new row (and its
 `feature_t` value) at the end of the table is allowed in a feature PR, like the `Client` edit

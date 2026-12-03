@@ -156,7 +156,7 @@ namespace p2sr::settings {
 				m_performance = config.find( performance_setting );
 				if( m_performance == invalid_setting )
 					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
-					                              "Switches every performance fix below off, or back on, at once: off before a run that has to be verified.",
+					                              "Switches every performance fix below off, or back on, at once.",
 					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 				ok = ok && m_performance != invalid_setting;
 			}
@@ -280,10 +280,8 @@ namespace p2sr::settings {
 		if( setting == self.m_performance && setting != invalid_setting ) {
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
-				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting && ( !sources.m_available || sources.m_available( sources.m_context, which ) ) ) {
-					copy_text( note, size, pending_note );
+				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting && ( !sources.m_available || sources.m_available( sources.m_context, which ) ) )
 					return false;
-				}
 			}
 
 			return unavailable( feature_t::frame_limiter );
@@ -306,7 +304,7 @@ namespace p2sr::settings {
 		// row is off in Run mode, and the note says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
 		if( minimum > 0 && mode == run_mode_t::run ) {
-			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off. Not approved for runs yet", minimum, minimum - 1 );
+			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum, minimum - 1 );
 			return false;
 		}
 		if( status == run_status_t::pending_approval )

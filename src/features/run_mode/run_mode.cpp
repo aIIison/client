@@ -15,7 +15,7 @@ namespace p2sr::run_mode {
 		    "sv_cheats or host_timescale can't be read",
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
-		    "Performance fixes: not verified",
+		    "Unverified fixes on",
 		    "Modpack loaded: not verified",
 		};
 		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );

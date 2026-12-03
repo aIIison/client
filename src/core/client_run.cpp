@@ -326,7 +326,7 @@ namespace p2sr {
 		    },
 		    this );
 		// Render scale below 100% or Intensity other than 1 isn't approved
-		// yet and counts like a performance fix (#497).
+		// yet and counts like an unverified fix (#497).
 		m_run_mode.set_display_source( member_callback< &Client::m_display, &DisplayAdjustments::unverified >, this );
 	}
 

@@ -575,7 +575,7 @@ namespace p2sr::tests {
 			const bool              reasons   = !cm::not_counted_reason( false, 0 ) && text_is( cm::not_counted_reason( true, 0 ), "practice mode was on" ) &&
 			                     text_is( cm::not_counted_reason( false, cheats | fixes ), "cheats were on" ) &&
 			                     text_is( cm::not_counted_reason( false, timescale ), "the timescale was changed" ) &&
-			                     text_is( cm::not_counted_reason( false, fixes ), "performance fixes aren't verified yet" ) &&
+			                     text_is( cm::not_counted_reason( false, fixes ), "unverified fixes were on" ) &&
 			                     text_is( cm::not_counted_reason( true, cheats ), "practice mode was on" );
 
 			const char* why      = nullptr;

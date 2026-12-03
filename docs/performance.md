@@ -42,7 +42,7 @@ later is never overwritten. Every fix comes out at the game's own client
 shutdown, while the modules it patched are still loaded.
 
 Each fix is one row of `core/feature_table.h` (group `performance`, run
-status `pending_approval`, defaults and maxima copied from p2boost's fix
+status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
 table). Players switch each row in *Settings → Client → Performance*, where a
 row whose fix didn't install is greyed with the reason (#263); the setting is
 saved with the config. *All performance fixes* at the top of that section does
@@ -50,9 +50,7 @@ what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The com
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`
-  brings them back (or the defaults). Because the rows themselves change,
-  the run-status badge follows: with every performance row off nothing
-  `pending_approval` is active.
+  brings them back (or the defaults).
 - `p2sr_feature [name] [value]` is p2boost's `p2boost_fix` for every row of
   the feature table: with no argument it lists them, with a name it prints
   the row, its counters (hits, skips, reuses) and help, with a value it sets
@@ -550,7 +548,8 @@ module chain and carried no native D3D9 renderer hooks; the client does the same
 
 Task #146: map changes, restarts and save loads as fast as the game allows, with the same
 ticks counted. These rows are the client's own, not p2boost's; they sit in the performance
-group, so `p2sr_performance` switches them too, and all are `pending_approval`. Where the time
+group, so `p2sr_performance` switches them too, and all are `allowed`: they match commands the
+rules allow (`ui_loadingscreen_*`, `sar_loads_uncap`). Where the time
 goes, and every signature, is in [re/loads.md](re/loads.md).
 
 **Measuring.** `p2sr_loads` prints the last loads the client saw: the time from the command
