@@ -2156,8 +2156,7 @@ namespace p2sr::tests {
 		}
 
 		// outside the game it installs nothing and takes no line; the
-		// signatures match the recorded bytes on Windows, and are all unset
-		// on Linux until #630.
+		// signatures match the recorded bytes of the OS's binaries.
 		bool test_coop_spawn_install( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			CoopSpawn                       fix;
@@ -2174,10 +2173,6 @@ namespace p2sr::tests {
 			if( std::strstr( text, "0 respawns" ) == nullptr )
 				return false;
 
-			if( !game.portal_player_constructor )
-				return !game.client_state_acks && !game.player_physics_simulate_slot && !game.player_run_command_slot && !game.entity_think_slot && !game.prediction_packet_slot &&
-				       !game.engine_server_pause_slot && !game.player_command_contexts;
-
 			// server.dll deb9fc30: CPortal_Player's constructor up to its
 			// vtable (0x10670b2c) and next field store.
 			static constexpr std::uint8_t constructor[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x57, 0x8b, 0xf1, 0xe8, 0x72, 0xf9, 0xff, 0xff, 0xc7, 0x86, 0x58, 0x13, 0x00, 0x00,
@@ -2186,11 +2181,30 @@ namespace p2sr::tests {
 			static constexpr std::uint8_t acks[]{ 0xe8, 0x04, 0xc2, 0x00, 0x00, 0x8d, 0xb0, 0x0c, 0x4a, 0x00, 0x00, 0xe8, 0xf9, 0xc1, 0x00, 0x00, 0x8b, 0x36, 0x2b, 0xb0,
 			                                      0x04, 0x4a, 0x00, 0x00, 0xe8, 0xec, 0xc1, 0x00, 0x00, 0x8b, 0xb8, 0xc4, 0x00, 0x00, 0x00, 0xe8, 0xe1, 0xc1, 0x00, 0x00,
 			                                      0x2b, 0xb8, 0x08, 0x4a, 0x00, 0x00, 0x8b, 0x0d, 0xdc, 0x01, 0x50, 0x10, 0x8b, 0x19, 0x57, 0xe8, 0xcd, 0xc1, 0x00, 0x00 };
-			return matches_recorded( game.portal_player_constructor, constructor, sizeof( constructor ) ) &&
-			       Address( constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0x10670b2cu && matches_recorded( game.client_state_acks, acks, sizeof( acks ) ) &&
-			       Address( acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x4a0c && Address( acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x4a04 &&
-			       Address( acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xc4 && game.player_physics_simulate_slot == 108 && game.player_run_command_slot == 453 &&
-			       game.entity_think_slot == 51 && game.prediction_packet_slot == 4 && game.engine_server_pause_slot == 121;
+			const bool                    on_windows =
+			    matches_recorded( game.portal_player_constructor, constructor, sizeof( constructor ) ) &&
+			    Address( constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0x10670b2cu && matches_recorded( game.client_state_acks, acks, sizeof( acks ) ) &&
+			    Address( acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x4a0c && Address( acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x4a04 &&
+			    Address( acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xc4 && game.player_physics_simulate_slot == 108 && game.player_run_command_slot == 453 &&
+			    game.entity_think_slot == 51 && game.prediction_packet_slot == 4 && game.engine_server_pause_slot == 121;
+
+			// server.so cf5326a7: CPortal_Player's constructor storing its
+			// vtable (0xde3b10) and three base vtables.
+			static constexpr std::uint8_t linux_constructor[]{ 0x8b, 0x45, 0x08, 0x83, 0xec, 0x0c, 0xc7, 0x00, 0x10, 0x3b, 0xde, 0x00, 0x05, 0xdc, 0x13, 0x00, 0x00,
+			                                                   0xc7, 0x80, 0x5c, 0xfe, 0xff, 0xff, 0x84, 0x43, 0xde, 0x00, 0xc7, 0x80, 0x84, 0xfe, 0xff, 0xff, 0x98,
+			                                                   0x43, 0xde, 0x00, 0xc7, 0x80, 0x8c, 0xfe, 0xff, 0xff, 0xb8, 0x43, 0xde, 0x00, 0xc7, 0x40, 0x94 };
+			// engine.so 3bdd4bf7: CL_PreprocessEntities' acknowledgement sums.
+			static constexpr std::uint8_t linux_acks[]{ 0xe8, 0x71, 0x09, 0x01, 0x00, 0x8b, 0x98, 0xf0, 0x49, 0x00, 0x00, 0xe8, 0x66, 0x09, 0x01, 0x00, 0x2b, 0x98, 0xe8,
+			                                            0x49, 0x00, 0x00, 0xe8, 0x5b, 0x09, 0x01, 0x00, 0x8b, 0xb0, 0xb8, 0x00, 0x00, 0x00, 0xe8, 0x50, 0x09, 0x01,
+			                                            0x00, 0x8b, 0x3d, 0xf4, 0xa8, 0xa8, 0x00, 0x2b, 0xb0, 0xec, 0x49, 0x00, 0x00, 0x8b, 0x07, 0x8b, 0x68, 0x14 };
+			const bool                    on_linux =
+			    matches_recorded( game.portal_player_constructor, linux_constructor, sizeof( linux_constructor ) ) &&
+			    Address( linux_constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0xde3b10u && matches_recorded( game.client_state_acks, linux_acks, sizeof( linux_acks ) ) &&
+			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x49f0 &&
+			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x49e8 &&
+			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xb8 && game.player_physics_simulate_slot == 109 &&
+			    game.player_run_command_slot == 454 && game.entity_think_slot == 52 && game.prediction_packet_slot == 5 && game.engine_server_pause_slot == 121;
+			return on_windows || on_linux;
 		}
 
 		constexpr test_t tests[]{
