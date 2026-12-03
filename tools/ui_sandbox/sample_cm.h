@@ -33,6 +33,12 @@ namespace p2sr::sandbox {
 		// the panel's actions; the browser adds Play, Practice and Watch.
 		cm::cm_actions_t actions( );
 
+		// where the sample chambers' resets ended, as the store will read
+		// it (#618): every sample reset reached no split.
+		attempts::reset_source_t resets( ) noexcept {
+			return { &reset_segments, this };
+		}
+
 		Store& store( ) noexcept {
 			return m_store;
 		}
@@ -51,6 +57,7 @@ namespace p2sr::sandbox {
 		static bool          compare_run( void* context, const char* map, std::int32_t row );
 		static std::uint32_t revision( void* context );
 		static std::size_t   history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity );
+		static std::size_t   reset_segments( void* context, const char* map, const char* category, std::uint32_t* counts, std::size_t capacity );
 
 		// the fake boards of the chambers above; own_times also gives the
 		// boards the player's times and Portal Carousel's changelog.
@@ -79,8 +86,9 @@ namespace p2sr::sandbox {
 		SampleCm& operator=( const SampleCm& ) = delete;
 
 		// badge: the --badge state the tag shows; imported: the store holds
-		// only what the first start imported from the boards (--cm imported).
-		bool start( const std::string& badge, bool imported );
+		// only what the first start imported from the boards (--cm imported);
+		// stats: a map whose Stats tab opens (--cm stats [map]), or empty.
+		bool start( const std::string& badge, bool imported, const std::string& stats );
 
 	private:
 		static bool play( void* context, const char* map );

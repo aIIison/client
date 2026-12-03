@@ -279,3 +279,9 @@
 	border-radius: 3dp;
 	background-color: #5B9DFF;
 }
+
+/* the Stats tab (#614): the attempt stats view, below a line like the other tabs. */
+.panel-stats {
+	padding-top: 18dp;
+	border-top: 1dp #FFFFFF12;
+}
