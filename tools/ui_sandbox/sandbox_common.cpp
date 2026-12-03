@@ -57,9 +57,19 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
-			} else if( argument == "--fullgame-menu" )
+				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
+				}
+			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
-			else if( argument == "--practice" )
+				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+					++index;
+					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many" ? arguments[ ++index ] : "stats";
+				}
+			} else if( argument == "--practice" )
 				options.m_practice = true;
 			else if( argument == "--demos" )
 				options.m_demos = true;
@@ -73,7 +83,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( screen == "page" || screen == "editor" )
+				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" )
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
@@ -82,11 +92,15 @@ namespace p2sr::sandbox {
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
-			else if( argument == "--hud-editor" ) {
+			else if( argument == "--preflight" ) {
+				options.m_pause     = true;
+				options.m_preflight = true;
+			} else if( argument == "--hud-editor" ) {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" )
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" || state == "share" ||
+				    state == "import" )
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
@@ -161,7 +175,7 @@ namespace p2sr::sandbox {
 		feature_flags_t  available{ };
 		available.fill( true );
 		if( state == "fixes" || state == "both" )
-			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 
 		run_mode::game_setup_t game{ };
 		game.m_plugins = state == "plugins";
@@ -245,10 +259,10 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
-			if( !m_fullgame_menu.start( m_options.m_badge ) )
+			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Fullgame screen couldn't start\n" );
 		} else if( m_options.m_practice ) {
 			if( !m_practice.start( m_options.m_badge ) )
@@ -265,7 +279,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
 				std::printf( "the Triggers page or the trigger editor couldn't start\n" );
 		} else if( m_options.m_pause ) {
-			if( !m_pause.start( m_options.m_badge ) )
+			if( !m_pause.start( m_options.m_badge, m_options.m_preflight ) )
 				std::printf( "the pause menu couldn't start\n" );
 		} else if( m_options.m_loading ) {
 			if( !m_loading.start( m_options.m_badge ) )
@@ -286,6 +300,27 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			// the rows' menus (#609), with one row limited to where it acts; a
+			// bind opens the sample Binds page with its key waiting.
+			settings::RowMenu::source_t row_menu{ };
+			row_menu.m_context = this;
+			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
+			};
+			row_menu.m_condition = []( void* context, setting_id_t setting ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
+			};
+			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
+			};
+			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+				auto&                 sandbox = *static_cast< Sandbox* >( context );
+				const setting_info_t* info    = sandbox.m_config.info( setting );
+				if( info )
+					sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+			};
+			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
 			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
 			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );

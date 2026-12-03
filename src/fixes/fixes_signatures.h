@@ -279,15 +279,14 @@ namespace p2sr::game {
 		// C_BaseViewModel::CalcViewModelLag, which moves the view model
 		// behind the view as it turns. view_model_lag_return replaces the
 		// function's first bytes while the row is on: a return that pops
-		// what the caller pushed (ret 0xc on MSVC's thiscall). null on Linux
-		// until #552.
+		// what the caller pushed (ret 0xc on MSVC's thiscall, ret on GCC's
+		// cdecl).
 		const char* view_model_lag{ };
 		const char* view_model_lag_return{ };
 
 		// no_viewmodel_shadow (#546): CClientShadowMgr::AddShadowToReceiver
 		// ( handle, renderable, receiver type ), detoured at its prologue
-		// while the row is on, and IClientRenderable::GetModel's slot. null
-		// on Linux until #552.
+		// while the row is on, and IClientRenderable::GetModel's slot.
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
 		std::size_t renderable_get_model_slot{ };
@@ -300,8 +299,7 @@ namespace p2sr::game {
 		// list it looks them up in. A new view model has no model until the
 		// held weapon's CBaseCombatWeapon::SetViewModel (virtual
 		// weapon_set_view_model_slot) gives it one; the weapon's handle is
-		// m_hActiveWeapon, player_active_weapon into the player. null and 0
-		// on Linux until #552.
+		// m_hActiveWeapon, player_active_weapon into the player.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };

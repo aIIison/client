@@ -230,7 +230,8 @@ namespace p2sr::fullgame {
 		             text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
-		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count );
+		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
+		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -262,6 +263,14 @@ namespace p2sr::fullgame {
 		event( "back", []( void* context, const char* const*, std::size_t ) {
 			static_cast< FullgameScreen* >( context )->close( );
 		} );
+		event( "stats", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< FullgameScreen* >( context );
+			screen->show_stats( !screen->m_stats_shown );
+		} );
+		// the stats card's Close; named so it sounds as going back.
+		event( "close", []( void* context, const char* const*, std::size_t ) {
+			static_cast< FullgameScreen* >( context )->show_stats( false );
+		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			if( argument_number( arguments, count, key ) )
@@ -281,10 +290,12 @@ namespace p2sr::fullgame {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		m_model       = invalid_model;
+		m_open        = false;
+		m_installed   = false;
+		m_stats_shown = false;
+		m_stats.unbind( );
+		m_sources = { };
 	}
 
 	const category_t& FullgameScreen::current( ) const noexcept {
@@ -327,7 +338,8 @@ namespace p2sr::fullgame {
 
 	void FullgameScreen::close( ) {
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
-		m_open = false;
+		m_open        = false;
+		m_stats_shown = false;
 	}
 
 	void FullgameScreen::set_badge( const char* text, bool legal ) {
@@ -345,6 +357,14 @@ namespace p2sr::fullgame {
                 return setting == invalid_setting || config->toggle( setting );
 			};
 			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view, on( betsrighter_setting ), on( fly_setting ) );
+
+			// the stats are read only while their card shows, under the key
+			// the category's runs are kept under.
+			if( m_stats_shown ) {
+				char key[ max_store_category ]{ };
+				store_category( category, key, sizeof( key ), chapter_setup( category, on( betsrighter_setting ), on( fly_setting ) ) );
+				m_stats.show( category.m_first_map, key );
+			}
 		}
 		m_backdrop.select( category_picture_map( category ) );
 		publish( );
@@ -480,6 +500,14 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	void FullgameScreen::show_stats( bool shown ) {
+		if( shown == m_stats_shown )
+			return;
+
+		m_stats_shown = shown;
+		refresh( );
+	}
+
 	void FullgameScreen::key( std::int32_t key ) {
 		std::size_t row = 0;
 		while( row < m_view.m_category_count && m_view.m_categories[ row ].m_index != m_view.m_category )
@@ -510,7 +538,11 @@ namespace p2sr::fullgame {
 			resume( );
 			break;
 		case ui_key::escape:
-			close( );
+			// the stats card first, then the screen.
+			if( m_stats_shown )
+				show_stats( false );
+			else
+				close( );
 			break;
 		default:
 			break;

@@ -55,3 +55,23 @@
 .line .readout-value {
 	min-width: 0dp;
 }
+
+/* the jump stats' units (#615), after their values: a fixed width so the
+   values line up whichever unit follows. */
+.readout-unit {
+	font-size: 12dp;
+	min-width: 24dp;
+}
+
+.line .readout-unit {
+	min-width: 0dp;
+}
+
+/* a speed gained in the air reads as ahead, one lost as behind. */
+.readout-value.ahead {
+	color: #5B9DFF;
+}
+
+.readout-value.behind {
+	color: #FF9A4D;
+}

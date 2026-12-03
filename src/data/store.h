@@ -145,6 +145,15 @@ namespace p2sr {
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
 
+		// where a chamber's reset attempts ended (#614): counts[ n ] is the
+		// number of reset attempts that reached n splits, so 0 is the first
+		// segment; attempts that reached capacity - 1 or more count in the last.
+		// run and practice alike, like chamber( )'s m_attempts, so the counts
+		// add up to m_attempts - m_finished. from the cache; returns the number
+		// of counts filled (the furthest segment with a reset, plus one), 0
+		// without a reset. at most max_store_splits + 1 entries are kept.
+		std::size_t reset_segments( const char* map, const char* category, std::uint32_t* counts, std::size_t capacity ) const;
+
 		// the leaderboard cache: raw responses by request key. reading may
 		// block, so it is for the network worker, never the game thread.
 		void cache_response( const char* key, const char* body, std::size_t size, std::int64_t fetched_at );

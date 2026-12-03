@@ -1,6 +1,7 @@
 # features/: timer, cm, demos, hud, practice, fullgame, menu, settings (waves 2 and 3).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/attempts/attempt_stats.cpp
   src/features/attempts/attempts.cpp
   src/features/demos/demo_commands.cpp
   src/features/demos/demo_positions.cpp
@@ -17,22 +18,30 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud.cpp
   src/features/hud/hud_editor.cpp
   src/features/hud/hud_layout.cpp
+  src/features/hud/hud_movement.cpp
   src/features/hud/hud_options.cpp
   src/features/hud/hud_picker.cpp
   src/features/hud/hud_performance.cpp
   src/features/hud/hud_readouts.cpp
+  src/features/hud/hud_share.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp
   src/features/restart/restart.cpp
   src/features/practice/practice.cpp
   src/features/practice/practice_logic.cpp
+  src/features/share/share_code.cpp
+  src/features/share/share_panel.cpp
   src/features/settings/about_page.cpp
   src/features/settings/feature_settings.cpp
   src/features/settings/menu_sounds.cpp
+  src/features/settings/row_conditions.cpp
+  src/features/settings/row_menu.cpp
+  src/features/settings/setting_binds.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp
+  src/features/settings/settings_search.cpp
   src/features/timer/timer.cpp
   src/features/triggers/triggers_base.cpp
   src/features/triggers/triggers_file.cpp
@@ -70,6 +79,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/trigger_tools.cpp
   src/features/triggers/triggers_page.cpp
   src/features/pause/pause_screen.cpp
+  src/features/preflight/preflight.cpp
+  src/features/preflight/preflight_screen.cpp
   src/features/loading/loading_screen.cpp
   src/features/coop_lobby/coop_lobby_screen.cpp
   src/features/coop_lobby/avatar_cache.cpp

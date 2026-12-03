@@ -79,8 +79,9 @@ namespace p2sr::sandbox {
 		SampleCm& operator=( const SampleCm& ) = delete;
 
 		// badge: the --badge state the tag shows; imported: the store holds
-		// only what the first start imported from the boards (--cm imported).
-		bool start( const std::string& badge, bool imported );
+		// only what the first start imported from the boards (--cm imported);
+		// stats: a map whose Stats tab opens (--cm stats [map]), or empty.
+		bool start( const std::string& badge, bool imported, const std::string& stats );
 
 	private:
 		static bool play( void* context, const char* map );

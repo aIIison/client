@@ -682,6 +682,44 @@ namespace p2sr::tests {
 			return pages && console && removed;
 		}
 
+		// Settings' search (#610) finds every page's rows, before any page
+		// was opened: a match opens its page at its sub-section with the row
+		// highlighted, and picking a sub-section ends the highlight.
+		bool test_settings_search( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !settings.open( ) )
+				return false;
+
+			settings.set_query( "anti-aliasing" );
+			const settings::SettingsSearch&  search = settings.search( );
+			const settings::search_result_t* match  = search.first_match( );
+			const bool                       found  = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 && std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
+			                   std::strcmp( search.results( )[ 1 ].m_label, "Quality" ) == 0;
+
+			const std::size_t  antialias = screen.model( ).find( "mat_antialias" );
+			const std::int32_t quality   = screen.model( ).find_section( page_t::video, "Quality" );
+			const bool         opened    = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
+			                    !ui.showing( settings::SettingsScreen::screen_id ) && screen.highlight( ) == static_cast< std::int32_t >( antialias ) && quality > 0;
+
+			// another page's rows, by their help text; the binds' too.
+			settings.show( -1 );
+			settings.set_query( "music" );
+			const settings::search_result_t* music = settings.search( ).first_match( );
+			const bool                       audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
+			settings.set_query( "jump" );
+			const settings::search_result_t* jump  = settings.search( ).first_match( );
+			const bool                       binds = jump && jump->m_page == 3 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+
+			screen.select_section( 0 );
+			const bool ended = screen.highlight( ) == -1;
+			screen.remove( );
+			return found && opened && audio && binds && ended;
+		}
+
 		// #249: the FOVs kept in the client's own config, off the Settings
 		// screen: nothing to restore at first, the range is the Video row's,
 		// an unchanged value isn't written again, and it is there after the
@@ -820,6 +858,50 @@ namespace p2sr::tests {
 			return only_binds && keys > 13 && all && restart;
 		}
 
+		// #609: Settings rows' binds are listed in their own group on the
+		// Binds page, named after their row, and bound and cleared as any
+		// other key row; one picked from a row's menu waits there without a key.
+		bool test_setting_binds( ) {
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_setting_on feature_hud";
+			game.m_binds[ settings::key_named( "j" ) ] = "+jump; p2sr_setting_toggle mystery_row";
+			sources_t sources                          = game.sources( );
+			sources.m_setting_text                     = []( void*, const char* setting, const char*& label, const char*& description ) {
+                if( std::strcmp( setting, "feature_hud" ) != 0 )
+                    return false;
+                label       = "HUD";
+                description = "Draw the in-run HUD.";
+                return true;
+			};
+			GameOptionsModel model( sources );
+			model.refresh( );
+
+			const std::size_t held  = model.find( "+p2sr_setting_on feature_hud" );
+			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base && value_is( model, "HUD: on while held", "K" ) &&
+			                   value_is( model, "mystery_row: toggle", "J" ) && std::strcmp( row_of( model, "HUD: on while held" )->m_description, "Draw the in-run HUD." ) == 0 &&
+			                   row_of( model, "HUD: on while held" )->m_page == static_cast< std::int32_t >( page_t::binds ) &&
+			                   model.find_section( page_t::binds, GameOptionsModel::setting_binds_section ) >= 0 && value_is( model, "Jump", "J" );
+
+			// one from a row's menu: listed without a key, then bound.
+			const std::size_t off   = model.add_setting_bind( "+p2sr_setting_off feature_hud" );
+			const bool        added = off != GameOptionsModel::no_option && model.setting_bind_count( ) == 3 && value_is( model, "HUD: off while held", "Not bound" ) &&
+			                   model.begin_capture( off ) && model.capture_key( settings::key_named( "l" ) ) && game.m_log == "bind \"l\" \"+p2sr_setting_off feature_hud\";" &&
+			                   value_is( model, "HUD: off while held", "L" ) && model.add_setting_bind( "+p2sr_setting_off feature_hud" ) == model.find( "+p2sr_setting_off feature_hud" ) &&
+			                   model.add_setting_bind( "+jump" ) == GameOptionsModel::no_option;
+			game.m_log.clear( );
+
+			// cleared: a kept row stays, one only the game held goes at the next read.
+			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) && game.m_log == "unbind \"k\";" && model.clear_key( model.find( "+p2sr_setting_off feature_hud" ) );
+			model.refresh( );
+			const bool gone = model.setting_bind_count( ) == 2 && !row_of( model, "HUD: on while held" ) && value_is( model, "HUD: off while held", "Not bound" );
+
+			// the search finds them by row and by group.
+			model.set_query( "while held" );
+			const bool found = row_of( model, "HUD: off while held" ) && !row_of( model, "Jump" );
+			model.set_query( "" );
+			return shown && added && cleared && gone && found;
+		}
+
 		// #424: an old key setting becomes a game bind once, over what the
 		// game bound to the key (the old listener took it first), unless it
 		// runs the command already; every old setting is cleared, so the
@@ -858,6 +940,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "game options binds page", test_binds_page },
+		    { "game options setting binds", test_setting_binds },
 		    { "game options old keys to game binds", test_old_keys },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
@@ -872,6 +955,7 @@ namespace p2sr::tests {
 		    { "game options choose", test_choose },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
+		    { "game options in settings search", test_settings_search },
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		};

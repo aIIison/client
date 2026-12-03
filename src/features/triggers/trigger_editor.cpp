@@ -182,6 +182,23 @@ namespace p2sr::triggers {
 		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
 	}
 
+	void Editor::replace( const trigger_set_t& set, bool dirty ) {
+		m_set      = set;
+		m_dirty    = dirty;
+		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
+	}
+
+	bool Editor::set_name( const char* name ) {
+		if( !name || !name[ 0 ] )
+			return false;
+
+		if( m_set.m_name != name ) {
+			m_set.m_name = name;
+			m_dirty      = true;
+		}
+		return true;
+	}
+
 	void Editor::end( ) {
 		m_map.clear( );
 		m_set      = { };

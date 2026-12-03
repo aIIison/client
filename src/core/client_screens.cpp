@@ -6,6 +6,11 @@
 #include "ui_backend.h"
 #include "version.h"
 
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
 namespace p2sr {
 
 	namespace {
@@ -41,7 +46,7 @@ namespace p2sr {
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
-			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 
@@ -105,6 +110,16 @@ namespace p2sr {
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		options.m_changed = member_callback< &Client::option_changed >;
+		// a Settings row's binds show its label and description (#609).
+		options.m_setting_text = []( void* context, const char* setting, const char*& label, const char*& description ) {
+			const Config&         config = static_cast< Client* >( context )->m_config;
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			if( !info )
+				return false;
+			label       = info->m_label;
+			description = info->m_description;
+			return true;
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 
@@ -231,6 +246,109 @@ namespace p2sr {
 			takeover.m_failed = &row_failed< feature_t::pause_menu >;
 			return client.m_pause_takeover.install( takeover );
 		} );
+	}
+
+	// the pre-run check (#611): any run badge opens it, over the menus or
+	// the pause menu. it reads what the badge reads, plus what waits for the
+	// next start, and fixes through the client: the mode, the game's
+	// settings as the console sets them, the feature rows, the Video page's
+	// options, the mods' switches and the modpacks.
+	void Client::install_preflight( ) {
+		std::error_code error;
+		if( !m_render.installed( ) )
+			return;
+		if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / preflight::PreflightScreen::document, error ) ) {
+			m_errors.emplace_back( std::string{ "the pre-run check is unavailable: ui/" } + preflight::PreflightScreen::document + " is missing" );
+			return;
+		}
+
+		preflight::preflight_actions_t actions{ };
+		actions.m_context = this;
+		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
+            const auto& client = *static_cast< const Client* >( context );
+            setup.m_badge      = client.m_run_mode.badge( );
+            setup.m_mode       = client.m_mode;
+            setup.m_values     = client.m_features;
+            setup.m_available  = client.m_available;
+            float scale{ 1.0f };
+            setup.m_render_scale = client.variable_value( "mat_viewportscale", scale ) ? scale : 1.0f;
+            setup.m_intensity    = client.m_display.installed( ) ? client.m_display.intensity( ) : 1.0f;
+            // newer_dxvk's row is what this run loaded; its setting is the next start's.
+            const setting_id_t dxvk = client.m_config.find( "feature_newer_dxvk" );
+            setup.m_dxvk_next_off   = client.m_features[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] && dxvk != invalid_setting && !client.m_config.toggle( dxvk );
+            bool unverified{ };
+            bool switched_on{ };
+            for( const mods::mod_status_t& mod : client.m_mods.status( ) ) {
+                if( mod.m_loaded && mod.m_native && !mod.m_first_party ) {
+                    unverified  = true;
+                    switched_on = switched_on || mod.m_enabled;
+                }
+            }
+            setup.m_mods_next_off = unverified && !switched_on;
+            bool packs_on{ };
+            for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) )
+                packs_on = packs_on || pack.m_enabled;
+            setup.m_modpacks_leaving = client.m_modpacks.mounted( ) && ( !packs_on || !client.m_modpacks.enabled( ) );
+		};
+		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t feature ) {
+			auto& client = *static_cast< Client* >( context );
+			switch( fix ) {
+			case preflight::fix_t::run_mode:
+				client.set_mode( run_mode_t::run );
+				return true;
+			case preflight::fix_t::cheats:
+				return client.run_command( "sv_cheats 0" );
+			case preflight::fix_t::timescale:
+				return client.run_command( "host_timescale 1" );
+			case preflight::fix_t::feature_off:
+				return client.set_feature( feature, 0 );
+			case preflight::fix_t::render_scale:
+			case preflight::fix_t::intensity: {
+				// as the Video page sets them, kept for the next start too.
+				const char* variable = fix == preflight::fix_t::render_scale ? "mat_viewportscale" : "r_intensity";
+				const bool  set      = client.run_command( fix == preflight::fix_t::render_scale ? "mat_viewportscale 1" : "r_intensity 1" );
+				if( set )
+					client.option_changed( variable, 1.0f );
+				return set;
+			}
+			case preflight::fix_t::mods_off: {
+				bool off{ };
+				for( const mods::mod_status_t& mod : client.m_mods.status( ) ) {
+					if( mod.m_loaded && mod.m_native && !mod.m_first_party && mod.m_switch != invalid_setting )
+						off = client.m_config.set_toggle( mod.m_switch, false ) || off;
+				}
+				if( off )
+					client.m_config.save( );
+				return off;
+			}
+			case preflight::fix_t::modpacks_off: {
+				bool                       off{ };
+				std::vector< std::string > names;
+				for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) ) {
+					if( pack.m_enabled )
+						names.push_back( pack.m_name );
+				}
+				for( const std::string& name : names )
+					off = client.m_modpacks.set_pack_enabled( name, false ) || off;
+				return off;
+			}
+			default:
+				return false;
+			}
+		};
+		// in a map it opens only over the pause menu, and goes with it.
+		actions.m_paused = member_callback< &Client::m_pause, &pause::PauseScreen::showing >;
+		preflight::PreflightScreen::sources_t sources{ };
+		sources.m_ui      = &m_ui;
+		sources.m_events  = &m_events;
+		sources.m_state   = &m_game_state;
+		sources.m_actions = actions;
+		if( !m_preflight.install( sources ) ) {
+			require( false, "the pre-run check couldn't start: the UI refused its document or data" );
+			return;
+		}
+
+		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this };
 	}
 
 	// the coop lobby (#143): the CM browser's coop Play and Practice and a

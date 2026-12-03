@@ -80,15 +80,17 @@ namespace p2sr::sandbox {
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
 		bool                                                 m_fullgame_menu{ };
+		std::string                                          m_stats;  // --cm stats [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool                                                 m_practice{ };
 		bool                                                 m_demos{ };
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]
 		bool                                                 m_triggers{ };
-		std::string                                          m_triggers_screen;  // --triggers [page|editor]
+		std::string                                          m_triggers_screen;  // --triggers [page|editor|share|import]
 		bool                                                 m_pause{ };
+		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|share|import]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };

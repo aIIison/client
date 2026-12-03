@@ -1,5 +1,6 @@
 #include "game_options_model.h"
 
+#include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -241,6 +242,107 @@ namespace p2sr::game_options {
 		return options_size;
 	}
 
+	std::size_t GameOptionsModel::option_at( std::size_t position ) const noexcept {
+		if( position < options_size )
+			return position;
+
+		return position - options_size < m_setting_bind_count ? setting_bind_base + ( position - options_size ) : no_option;
+	}
+
+	bool GameOptionsModel::key_option( std::size_t option ) const noexcept {
+		return key_command( option ) != nullptr;
+	}
+
+	const char* GameOptionsModel::key_command( std::size_t option ) const noexcept {
+		if( valid( option ) )
+			return options[ option ].m_kind == option_kind_t::key ? options[ option ].m_variable : nullptr;
+
+		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_command : nullptr;
+	}
+
+	const char* GameOptionsModel::key_label_of( std::size_t option ) const noexcept {
+		if( valid( option ) )
+			return options[ option ].m_label;
+
+		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_label : "";
+	}
+
+	std::size_t GameOptionsModel::add_setting_bind( const char* command ) {
+		settings::bind_kind_t kind{ };
+		std::string           setting;
+		if( !settings::parse_setting_bind( command, kind, setting ) )
+			return no_option;
+
+		// the row as the game's binds would list it, then kept.
+		const std::string text = settings::setting_bind( kind, setting.c_str( ) );
+		std::size_t       found{ };
+		while( found < m_setting_bind_count && text != m_setting_binds[ found ].m_command )
+			++found;
+		if( found == m_setting_bind_count ) {
+			if( m_setting_bind_count >= max_setting_binds )
+				return no_option;
+
+			m_setting_binds[ m_setting_bind_count++ ] = { };
+			copy_text( m_setting_binds[ found ].m_command, text );
+		}
+		m_setting_binds[ found ].m_kept = true;
+		read_setting_binds( );
+		build( );
+
+		return find( text.c_str( ) );
+	}
+
+	void GameOptionsModel::read_setting_binds( ) {
+		// the kept rows, then every setting bind on a key, once each.
+		std::size_t count{ };
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
+			if( m_setting_binds[ index ].m_kept )
+				m_setting_binds[ count++ ] = m_setting_binds[ index ];
+		}
+		m_setting_bind_count = count;
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			for( const std::string& part : settings::bind_parts( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) ) {
+				settings::bind_kind_t kind{ };
+				std::string           setting;
+				if( m_setting_bind_count >= max_setting_binds || !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
+					continue;
+
+				const std::string text = settings::setting_bind( kind, setting.c_str( ) );
+				bool              known{ };
+				for( std::size_t index = 0; index < m_setting_bind_count && !known; ++index )
+					known = text == m_setting_binds[ index ].m_command;
+				if( known )
+					continue;
+
+				m_setting_binds[ m_setting_bind_count ] = { };
+				copy_text( m_setting_binds[ m_setting_bind_count++ ].m_command, text );
+			}
+		}
+
+		// each row named after its Settings row and what the key does.
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
+			setting_bind_row_t&   row = m_setting_binds[ index ];
+			settings::bind_kind_t kind{ };
+			std::string           setting;
+			settings::parse_setting_bind( row.m_command, kind, setting );
+			const char* label       = nullptr;
+			const char* description = nullptr;
+			if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
+				label       = setting.c_str( );
+				description = "";
+			}
+			std::string kind_label = settings::bind_kind_label( kind );
+			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
+			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
+			copy_text( row.m_description, description ? description : "" );
+		}
+
+		// by name, so the list doesn't move with the keys.
+		std::sort( m_setting_binds.begin( ), m_setting_binds.begin( ) + static_cast< std::ptrdiff_t >( m_setting_bind_count ), []( const setting_bind_row_t& left, const setting_bind_row_t& right ) {
+			return std::strcmp( left.m_label, right.m_label ) < 0;
+		} );
+	}
+
 	void GameOptionsModel::read( ) {
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
@@ -262,6 +364,7 @@ namespace p2sr::game_options {
 
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+		read_setting_binds( );
 	}
 
 	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
@@ -292,6 +395,12 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::matches( std::size_t index ) const noexcept {
+		if( !valid( index ) ) {
+			const setting_bind_row_t& row = m_setting_binds[ index - setting_bind_base ];
+			return !m_query[ 0 ] || contains_without_case( row.m_label, m_query ) || contains_without_case( row.m_description, m_query ) ||
+			       contains_without_case( setting_binds_section, m_query ) || contains_without_case( row.m_command, m_query );
+		}
+
 		const option_t& option = options[ index ];
 		return !m_query[ 0 ] || contains_without_case( option.m_label, m_query ) || contains_without_case( option.m_description, m_query ) ||
 		       contains_without_case( option.m_section, m_query ) || contains_without_case( option.m_variable, m_query );
@@ -411,40 +520,88 @@ namespace p2sr::game_options {
 				}
 				break;
 
-			case option_kind_t::key: {
-				row.m_capturing = m_capturing == index;
-				std::string keys;
-				for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-					const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-					if( !settings::bind_has( current, option.m_variable ) )
-						continue;
-
-					if( !keys.empty( ) )
-						keys += ", ";
-					keys += key_label( code );
-					if( row.m_key_count < static_cast< std::int32_t >( row_keys ) ) {
-						row.m_key_codes[ row.m_key_count ] = code;
-						copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
-					}
-					++row.m_key_count;
-
-					// another action on the same key: both go off together.
-					for( std::size_t other = 0; other < options_size && !row.m_conflict; ++other ) {
-						if( other != index && options[ other ].m_kind == option_kind_t::key && settings::bind_has( current, options[ other ].m_variable ) ) {
-							row.m_conflict = true;
-							std::snprintf( row.m_note, sizeof( row.m_note ), "%s also does %s", key_label( code ), options[ other ].m_label );
-						}
-					}
-				}
-				copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
-				                                                                        : keys.c_str( ) );
-				if( m_last_option == index && m_last_note[ 0 ] ) {
-					row.m_conflict = true;
-					copy_text( row.m_note, m_last_note.data( ) );
-				}
+			case option_kind_t::key:
+				build_key_row( row, index );
 				break;
 			}
+		}
+
+		// the Settings rows' binds (#609), a sub-section of their own after
+		// the page's.
+		if( m_setting_bind_count == 0 )
+			return;
+
+		const auto binds   = static_cast< std::size_t >( page_t::binds );
+		const auto section = page_sections[ binds ]++;
+		const auto page    = static_cast< std::int32_t >( page_t::binds );
+		if( m_section_count < max_sections ) {
+			option_section_t& entry = m_sections[ m_section_count++ ];
+			entry                   = { };
+			entry.m_index           = section;
+			entry.m_page            = page;
+			copy_text( entry.m_label, setting_binds_section );
+		}
+		bool heading{ };
+		for( std::size_t index = 0; index < m_setting_bind_count && m_count < max_rows; ++index ) {
+			const std::size_t option = setting_bind_base + index;
+			if( !matches( option ) )
+				continue;
+
+			if( !heading && m_count < max_rows - 1 ) {
+				heading             = true;
+				option_row_t& title = m_rows[ m_count++ ];
+				title               = { };
+				title.m_id          = -1;
+				title.m_page        = page;
+				title.m_section     = section;
+				title.m_heading     = true;
+				copy_text( title.m_label, setting_binds_section );
 			}
+
+			option_row_t& row = m_rows[ m_count++ ];
+			row               = { };
+			row.m_id          = static_cast< std::int32_t >( option );
+			row.m_page        = page;
+			row.m_section     = section;
+			row.m_kind        = static_cast< std::int32_t >( option_kind_t::key );
+			copy_text( row.m_label, m_setting_binds[ index ].m_label );
+			copy_text( row.m_description, m_setting_binds[ index ].m_description );
+			build_key_row( row, option );
+		}
+	}
+
+	void GameOptionsModel::build_key_row( option_row_t& row, std::size_t option ) {
+		const char* command = key_command( option );
+		row.m_capturing     = m_capturing == option;
+		std::string keys;
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			if( !settings::bind_has( current, command ) )
+				continue;
+
+			if( !keys.empty( ) )
+				keys += ", ";
+			keys += key_label( code );
+			if( row.m_key_count < static_cast< std::int32_t >( row_keys ) ) {
+				row.m_key_codes[ row.m_key_count ] = code;
+				copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
+			}
+			++row.m_key_count;
+
+			// another action on the same key: both go off together.
+			for( std::size_t position = 0; option_at( position ) != no_option && !row.m_conflict; ++position ) {
+				const std::size_t other = option_at( position );
+				if( other != option && key_option( other ) && settings::bind_has( current, key_command( other ) ) ) {
+					row.m_conflict = true;
+					std::snprintf( row.m_note, sizeof( row.m_note ), "%s also does %s", key_label( code ), key_label_of( other ) );
+				}
+			}
+		}
+		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
+		                                                                        : keys.c_str( ) );
+		if( m_last_option == option && m_last_note[ 0 ] ) {
+			row.m_conflict = true;
+			copy_text( row.m_note, m_last_note.data( ) );
 		}
 	}
 
@@ -452,6 +609,10 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; name && index < options_size; ++index ) {
 			if( options[ index ].m_variable[ 0 ] && std::strcmp( options[ index ].m_variable, name ) == 0 )
 				return index;
+		}
+		for( std::size_t index = 0; name && index < m_setting_bind_count; ++index ) {
+			if( std::strcmp( m_setting_binds[ index ].m_command, name ) == 0 )
+				return setting_bind_base + index;
 		}
 
 		return options_size;
@@ -655,7 +816,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::begin_capture( std::size_t index ) {
-		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key )
+		if( !key_option( index ) )
 			return false;
 
 		m_capturing = index;
@@ -688,7 +849,7 @@ namespace p2sr::game_options {
 
 	bool GameOptionsModel::add_key( std::int32_t code ) {
 		const std::size_t index   = m_capturing;
-		const char*       command = options[ index ].m_variable;
+		const char*       command = key_command( index );
 		m_capturing               = no_option;
 		m_last_note[ 0 ]          = '\0';
 		m_last_option             = index;
@@ -702,11 +863,12 @@ namespace p2sr::game_options {
 
 		// what the key did before: the actions on it lose it, and the row says so.
 		std::string taken;
-		for( std::size_t other = 0; other < options_size; ++other ) {
-			if( other != index && options[ other ].m_kind == option_kind_t::key && settings::bind_has( previous.c_str( ), options[ other ].m_variable ) ) {
+		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
+			const std::size_t other = option_at( position );
+			if( other != index && key_option( other ) && settings::bind_has( previous.c_str( ), key_command( other ) ) ) {
 				if( !taken.empty( ) )
 					taken += ", ";
-				taken += options[ other ].m_label;
+				taken += key_label_of( other );
 			}
 		}
 		if( !taken.empty( ) )
@@ -721,10 +883,10 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::remove_key( std::size_t index, std::int32_t code ) {
-		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key || code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
+		if( !key_option( index ) || code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
 			return false;
 
-		const char* command = options[ index ].m_variable;
+		const char* command = key_command( index );
 		const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 		if( !settings::bind_has( current, command ) )
 			return false;
@@ -737,14 +899,14 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::clear_key( std::size_t index ) {
-		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key )
+		if( !key_option( index ) )
 			return false;
 
 		if( m_capturing == index )
 			m_capturing = no_option;
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
-		const char* command = options[ index ].m_variable;
+		const char* command = key_command( index );
 		bool        done    = true;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );

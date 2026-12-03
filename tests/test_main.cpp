@@ -36,11 +36,13 @@ int main( ) {
 	    frontend_tests,
 	    livesplit_tests,
 	    pause_tests,
+	    preflight_tests,
 	    loading_tests,
 	    coop_lobby_tests,
 	    console_tests,
 	    modpacks_tests,
 	    update_check_tests,
+	    settings_tests,
 	};
 
 	bool passed = true;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "attempts/attempt_stats.h"
 #include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "config.h"
@@ -18,8 +19,9 @@
 // the Fullgame screen the main menu opens: speedrun.com's categories in
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
 // of best and attempts, single player's start choice (a new game or one of
-// the client's run saves), Play, Practice and Continue (the game's newest
-// save). Play starts a timed run of the category in the current mode,
+// the client's run saves), Play, Practice, Stats (the category's attempt
+// stats, #614, in place of the side's cards) and Continue (the game's
+// newest save). Play starts a timed run of the category in the current mode,
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. What it does to the game goes through
@@ -182,6 +184,18 @@ namespace p2sr::fullgame {
 		bool practice( );
 		bool resume( );
 
+		// the selected category's attempt stats, in place of the side's
+		// cards; they follow the selection while shown.
+		void show_stats( bool shown );
+
+		bool stats_shown( ) const noexcept {
+			return m_stats_shown;
+		}
+
+		const attempts::stats_view_t& stats( ) const noexcept {
+			return m_stats.view( );
+		}
+
 		const menu_view_t& view( ) const noexcept {
 			return m_view;
 		}
@@ -209,8 +223,10 @@ namespace p2sr::fullgame {
 		saves_found_t m_found{ };
 
 		// bound values.
-		menu_view_t     m_view{ };
-		screen_badge_t  m_badge;
-		ChamberBackdrop m_backdrop;  // the picture of the selected category's chapter
+		menu_view_t         m_view{ };
+		bool                m_stats_shown{ };
+		attempts::StatsView m_stats;  // read only while shown
+		screen_badge_t      m_badge;
+		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
 	};
 }

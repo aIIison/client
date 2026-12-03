@@ -321,6 +321,7 @@ namespace p2sr {
             client.m_demos_screen.set_badge( badge.m_text, legal );
             client.m_pause.set_badge( badge.m_text, legal );
             client.m_loading.set_badge( badge.m_text, legal );
+            client.m_preflight.refresh( );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section

@@ -9,6 +9,16 @@ namespace p2sr::sandbox {
 	namespace {
 		// about a second at 60 fps.
 		constexpr int reopen_frames = 60;
+
+		// the made-up setup's badge, as run mode works it out.
+		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, float render_scale, bool cheats, bool plugins ) {
+			feature_flags_t available{ };
+			available.fill( true );
+			run_mode::game_setup_t game{ };
+			game.m_cheats  = cheats;
+			game.m_plugins = plugins;
+			return run_mode::make_badge( mode, values, available, mods, modpacks, render_scale < 1.0f, game );
+		}
 	}
 
 	SamplePause::SamplePause( Ui& ui )
@@ -16,6 +26,8 @@ namespace p2sr::sandbox {
 	}
 
 	SamplePause::~SamplePause( ) {
+		g_badge_click = { };
+		m_preflight.remove( );
 		m_screen.remove( );
 	}
 
@@ -23,14 +35,23 @@ namespace p2sr::sandbox {
 		static_cast< SamplePause* >( context )->m_ui.toast( text, toast_t::success );
 	}
 
-	bool SamplePause::start( const std::string& badge ) {
+	bool SamplePause::start( const std::string& badge, bool preflight ) {
 		if( !m_chambers.start( m_events ) )
 			return false;
 
 		copy_text( m_state.m_map, "sp_a1_intro2" );
 		m_state.m_challenge_mode = true;
-		m_badge                  = badge;
-		m_mode                   = sample_mode( badge );
+		m_badge                  = badge.empty( ) && preflight ? "all" : badge;
+		m_mode                   = sample_mode( m_badge );
+		// the --badge state is the setup the pre-run check reads and fixes:
+		// "all" has something on every line.
+		const bool all                                                  = m_badge == "all";
+		m_cheats                                                        = all || m_badge == "cheats";
+		m_plugins                                                       = all || m_badge == "plugins";
+		m_mods                                                          = all || m_badge == "mods" || m_badge == "both";
+		m_modpacks                                                      = all || m_badge == "modpacks";
+		m_render_scale                                                  = all ? 0.75f : 1.0f;
+		m_values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 
 		pause::pause_actions_t actions{ };
 		actions.m_context = this;
@@ -57,8 +78,7 @@ namespace p2sr::sandbox {
 			auto& sample  = *static_cast< SamplePause* >( context );
 			sample.m_mode = mode;
 			sample.m_events.dispatch( mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
-			const run_mode::badge_t shown = sample_badge( sample.m_badge, mode );
-			sample.m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+			sample.show_badge( );
 		};
 		actions.m_load_chamber = []( void* context, const char* map ) {
 			char text[ 96 ];
@@ -74,15 +94,78 @@ namespace p2sr::sandbox {
 		sources.m_store           = &m_chambers.store( );
 		sources.m_config          = &m_chambers.config( );
 		sources.m_chamber_actions = m_chambers.actions( );
-		if( !m_screen.install( sources ) )
+		if( !m_screen.install( sources ) || !start_preflight( ) )
 			return false;
 
 		if( m_mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-		const run_mode::badge_t shown = sample_badge( badge, m_mode );
-		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		show_badge( );
 
-		return m_screen.open( );
+		return m_screen.open( ) && ( !preflight || m_preflight.open( ) );
+	}
+
+	void SamplePause::show_badge( ) {
+		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_render_scale, m_cheats, m_plugins );
+		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_preflight.refresh( );
+	}
+
+	// the badge opens it; each fix changes the setup as the client's would
+	// and says what the game would do.
+	bool SamplePause::start_preflight( ) {
+		preflight::preflight_actions_t actions{ };
+		actions.m_context = this;
+		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
+            const auto& sample = *static_cast< const SamplePause* >( context );
+            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_render_scale, sample.m_cheats, sample.m_plugins );
+            setup.m_mode       = sample.m_mode;
+            setup.m_values     = sample.m_values;
+            setup.m_available.fill( true );
+            setup.m_render_scale  = sample.m_render_scale;
+            setup.m_dxvk_next_off = sample.m_dxvk_off;
+            setup.m_mods_next_off = sample.m_mods_off;
+		};
+		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
+			auto& sample = *static_cast< SamplePause* >( context );
+			switch( fix ) {
+			case preflight::fix_t::run_mode:
+				sample.m_mode = run_mode_t::run;
+				sample.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+				break;
+			case preflight::fix_t::cheats:
+				sample.m_cheats = false;
+				say( context, "The game would run sv_cheats 0 now" );
+				break;
+			case preflight::fix_t::feature_off:
+				sample.m_dxvk_off = true;
+				say( context, "Newer DXVK would be off from the next start" );
+				break;
+			case preflight::fix_t::render_scale:
+				sample.m_render_scale = 1.0f;
+				say( context, "The game would run mat_viewportscale 1 now" );
+				break;
+			case preflight::fix_t::mods_off:
+				sample.m_mods_off = true;
+				say( context, "The mods would stay off from the next start" );
+				break;
+			case preflight::fix_t::modpacks_off:
+				sample.m_modpacks = false;
+				say( context, "The modpacks would come out now" );
+				break;
+			default:
+				return false;
+			}
+			sample.show_badge( );
+			return true;
+		};
+		actions.m_paused = []( void* context ) {
+			return static_cast< const SamplePause* >( context )->m_screen.showing( );
+		};
+		g_badge_click = { []( void* context ) {
+			                 return static_cast< SamplePause* >( context )->m_preflight.open( );
+		                 },
+		                  this };
+		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
 	}
 
 	void SamplePause::frame( ) {

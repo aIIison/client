@@ -11,7 +11,8 @@
 // ui_sandbox --fullgame-menu: the Fullgame screen over a throwaway store and
 // save folders (in a temp folder, deleted on exit) with a few Single Player
 // runs split by chapter and a Container Ride save but no Vault save. Play,
-// Practice and Continue say what the game would do.
+// Practice and Continue say what the game would do. Its resets reached a
+// few chapters each, which the stats card's reset map shows (#614).
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -20,8 +21,9 @@ namespace p2sr::sandbox {
 		SampleFullgameMenu( const SampleFullgameMenu& )            = delete;
 		SampleFullgameMenu& operator=( const SampleFullgameMenu& ) = delete;
 
-		// badge: the --badge state the tag shows.
-		bool start( const std::string& badge );
+		// badge: the --badge state the tag shows; stats: "stats" opens the
+		// stats card, "many" too with 1000 attempts; empty: neither.
+		bool start( const std::string& badge, const std::string& stats );
 
 	private:
 		static bool start_map( void* context, const char* map, bool practice );

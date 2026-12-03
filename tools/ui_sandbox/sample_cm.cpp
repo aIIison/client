@@ -171,14 +171,14 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats ) {
 		if( !m_chambers.start( m_events, imported ) )
 			return false;
 
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
 		Config&            config  = m_chambers.config( );
 		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		config.set_text( chamber, "sp_a1_intro2" );
+		config.set_text( chamber, stats.empty( ) ? "sp_a1_intro2" : stats.c_str( ) );
 
 		cm::CmScreen::sources_t sources{ };
 		sources.m_ui                 = &m_ui;
@@ -196,8 +196,12 @@ namespace p2sr::sandbox {
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		if( !m_screen.open( ) )
+			return false;
 
-		return m_screen.open( );
+		if( !stats.empty( ) )
+			m_screen.panel( ).show_stats( true );
+		return true;
 	}
 
 	bool SampleCm::play( void* context, const char* map ) {

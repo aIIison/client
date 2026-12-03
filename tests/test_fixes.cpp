@@ -1252,7 +1252,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 if( which != feature_t::stock_cm_timer )
                     return;
 
@@ -1346,8 +1346,9 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
-		// #546: the three signatures against client.dll and server.dll build
-		// 23973718 (docs/re/viewmodel.md; Linux has none yet, #552).
+		// #546, #552: the three signatures against client.dll and server.dll
+		// build 23973718 and the Linux client.so and server.so
+		// (docs/re/viewmodel.md).
 		bool test_viewmodel_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			// C_BaseViewModel::CalcViewModelLag, 0x100512d0, up to its first
@@ -1367,33 +1368,49 @@ namespace p2sr::tests {
 			                                        0xff, 0xff, 0x00, 0x00, 0x8d, 0x0c, 0x49, 0x8d, 0x4c, 0xca, 0x04, 0xc1, 0xe8, 0x10, 0x39, 0x41,
 			                                        0x04, 0x75, 0x05, 0x83, 0x39, 0x00, 0x75, 0x7e, 0x56, 0x6a, 0x01, 0x6a, 0xff, 0x68, 0xcc };
 
-			// each one is there on Windows and missing on Linux, all together.
-			const bool any = game.view_model_lag || game.shadow_add_to_receiver || game.player_create_view_model;
-			const bool all = game.view_model_lag && game.shadow_add_to_receiver && game.player_create_view_model;
-			if( any != all )
-				return false;
-			if( !all )
-				return game.view_model_lag_return == nullptr && game.renderable_get_model_slot == 0 && game.xref_player_view_models == 0 && game.xref_server_entity_list == 0 &&
-				       game.player_active_weapon == 0 && game.weapon_set_view_model_slot == 0;
-
-			std::vector< std::uint8_t > original, patched;
-			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } || patched != std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } )
-				return false;
-
-			// push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi.
-			if( !matches_recorded( game.shadow_add_to_receiver, receiver, sizeof( receiver ) ) || game.shadow_add_to_receiver_prologue != 7 ||
-			    game.shadow_add_to_receiver_prologue < Detour::min_prologue || game.renderable_get_model_slot != 8 )
-				return false;
+			// client.so: CalcViewModelLag at 0x79aa60, up to its first
+			// m_vecLastFacing read; AddShadowToReceiver at 0x962420. server.so:
+			// CreateViewModel at 0x9262d0, whole up to the jump to its helper.
+			static constexpr std::uint8_t linux_lag[]{ 0x56, 0x53, 0x83, 0xec, 0x24, 0x8b, 0x74, 0x24, 0x30, 0x8b, 0x5c, 0x24, 0x34, 0x6a, 0x00, 0x6a, 0x00, 0x8d, 0x44, 0x24, 0x1c, 0x50,
+			                                           0xff, 0x74, 0x24, 0x44, 0xe8, 0x71, 0xb5, 0x69, 0x00, 0xa1, 0x50, 0xb5, 0x8a, 0x01, 0x83, 0xc4, 0x10, 0x66, 0x0f, 0xef, 0xc9, 0xf3,
+			                                           0x0f, 0x10, 0x40, 0x10, 0x0f, 0x2e, 0xc1, 0x7a, 0x0b, 0x0f, 0x2f, 0xc1, 0x75, 0x06, 0x83, 0xc4, 0x24, 0x5b, 0x5e, 0xc3, 0xf3, 0x0f,
+			                                           0x10, 0x64, 0x24, 0x18, 0xf3, 0x0f, 0x10, 0x74, 0x24, 0x14, 0x0f, 0x28, 0xd4, 0xf3, 0x0f, 0x10, 0xae, 0xa0, 0x0d, 0x00, 0x00 };
+			static constexpr std::uint8_t linux_receiver[]{ 0x55, 0x89, 0xe5, 0x57, 0x56, 0x53, 0x83, 0xec, 0x44, 0x8b, 0x45, 0x0c, 0x8b, 0x5d, 0x08, 0x8b, 0x55, 0x14, 0x8b, 0x75,
+			                                                0x10, 0x89, 0x45, 0xc8, 0x0f, 0xb7, 0xc0, 0x8b, 0x7b, 0x2c, 0x89, 0x45, 0xd4, 0x69, 0xc0, 0x14, 0x01, 0x00, 0x00 };
+			static constexpr std::uint8_t linux_create[]{ 0x56, 0x8b, 0x35, 0x9c, 0x0d, 0x1b, 0x01, 0x53, 0x8b, 0x4c, 0x24, 0x0c, 0x8b, 0x5c, 0x24, 0x10, 0x8b, 0x84, 0x99,
+			                                              0x1c, 0x0e, 0x00, 0x00, 0x83, 0xf8, 0xff, 0x74, 0x24, 0x0f, 0xb7, 0xd0, 0xc1, 0xe8, 0x10, 0x8d, 0x14, 0x52, 0x8d,
+			                                              0x14, 0xd6, 0x39, 0x42, 0x08, 0x75, 0x13, 0x8b, 0x42, 0x04, 0x85, 0xc0, 0x74, 0x0c, 0x5b, 0x5e, 0xc3 };
 
 			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
 			if( engine.model_info_get_model_name_slot != engine.model_info_get_model_index_slot + 1 )
 				return false;
 
-			// mov eax, [edi + ebx*4 + 0xe04] at 10; mov edx, [0x107339f8] at 22.
-			return matches_recorded( game.player_create_view_model, create, sizeof( create ) ) && Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 &&
-			       create[ game.xref_server_entity_list - 2 ] == 0x8b && create[ game.xref_server_entity_list - 1 ] == 0x15 &&
-			       Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u && game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
+			// the entity list's address is read with mov reg, [address] on
+			// both: 8B 15 on Windows, 8B 35 on Linux.
+			std::vector< std::uint8_t > original, patched;
+			if( matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) ) {
+				// push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi.
+				// mov eax, [edi + ebx*4 + 0xe04] at 10; mov edx, [0x107339f8] at 22.
+				return signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) && original == std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } &&
+				       patched == std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } && matches_recorded( game.shadow_add_to_receiver, receiver, sizeof( receiver ) ) &&
+				       game.shadow_add_to_receiver_prologue == 7 &&
+				       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && game.renderable_get_model_slot == 8 && matches_recorded( game.player_create_view_model, create, sizeof( create ) ) &&
+				       Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 && create[ game.xref_server_entity_list - 2 ] == 0x8b &&
+				       create[ game.xref_server_entity_list - 1 ] == 0x15 && Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u &&
+				       game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
+			}
+
+			// push esi becomes ret. push ebp; mov ebp, esp; push edi; push esi;
+			// push ebx. mov eax, [ecx + ebx*4 + 0xe1c] at 16; mov esi,
+			// [0x11b0d9c] at 1.
+			return matches_recorded( game.view_model_lag, linux_lag, sizeof( linux_lag ) ) && signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) &&
+			       original == std::vector< std::uint8_t >{ 0x56 } && patched == std::vector< std::uint8_t >{ 0xc3 } &&
+			       matches_recorded( game.shadow_add_to_receiver, linux_receiver, sizeof( linux_receiver ) ) && game.shadow_add_to_receiver_prologue == 6 &&
+			       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && game.renderable_get_model_slot == 8 &&
+			       matches_recorded( game.player_create_view_model, linux_create, sizeof( linux_create ) ) &&
+			       Address( linux_create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe1c && linux_create[ game.xref_server_entity_list - 2 ] == 0x8b &&
+			       linux_create[ game.xref_server_entity_list - 1 ] == 0x35 && Address( linux_create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x11b0d9cu &&
+			       game.player_active_weapon == 0x874 && game.weapon_set_view_model_slot == 256;
 		}
 
 		// #546: the entry patch's edges, the shadow and restore decisions, and
@@ -1438,7 +1455,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 auto& self = *static_cast< client_t* >( context );
                 if( which == feature_t::no_weapon_sway )
                     self.sway = value;
@@ -1507,7 +1524,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 if( which == feature_t::no_focus_sleep )
                     static_cast< client_t* >( context )->value = value;
 			};
@@ -1838,7 +1855,7 @@ namespace p2sr::tests {
 			};
 
 			settings::FeatureSettings::sources_t sources{ };
-			sources.m_apply     = []( void*, feature_t, int ) {};
+			sources.m_apply     = []( void*, feature_t, int, bool ) {};
 			sources.m_available = []( void*, feature_t ) {
 				return true;
 			};

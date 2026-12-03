@@ -1,5 +1,6 @@
 #include "sample_hud.h"
 
+#include "hud/hud_share.h"
 #include "sandbox_common.h"
 #include "text.h"
 
@@ -231,6 +232,23 @@ namespace p2sr::sandbox {
 				m_editor.search( "speed" );
 		}
 
+		// --hud-editor share or import (#616): the Share panel exporting, or
+		// previewing a layout that puts the timer at the bottom.
+		if( ( m_edit_state == "share" || m_edit_state == "import" ) && m_frame == 20 ) {
+			share::SharePanel& panel = m_editor.share_panel( );
+			if( m_edit_state == "share" )
+				panel.open( share::panel_mode_t::exporting );
+			else {
+				hud::shared_layout_t theirs = hud::share_layout( m_hud.registry( ), m_editor.layout( ), "Centred timer" );
+				for( hud::shared_element_t& element : theirs.m_elements ) {
+					if( element.m_id == "timer" )
+						element.m_setting = "1 top 0 0.1";
+				}
+				panel.open( share::panel_mode_t::importing );
+				panel.load( share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) ) );
+			}
+		}
+
 		// --hud-editor options: the element selected once it has a size.
 		if( m_edit_state == "options" && m_frame == 20 ) {
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
@@ -330,7 +348,7 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::edit( const std::string& state ) {
 		m_edit_state = state;
-		if( !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
+		if( !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
 			return false;
 		m_state.m_demo_recording = true;
 		if( state == "hidden" ) {

@@ -281,8 +281,13 @@ minute each. "Verified in game" below means the run printed the event or state d
   repeats the last cursor. The stamps are written only between the full update (sign-on state
   6, slot 3 above) and `StopRecording`.
 - **Signature (Windows):** n/a, a vtable slot (`demo_recorder_record_custom_data_slot = 14`).
-- **Signature (Linux):** none yet, #587. The other recorder slots match Windows, so 14 is
-  expected, but it was not checked: 0 leaves the stamps off and `p2sr_status` says why.
+- **Signature (Linux):** `demo_recorder_record_custom_data_slot = 14` as well (#587). In the
+  stripped `engine.so` the one user of the same message is `0x38aec0`, cdecl `( this, name,
+  data, size )`. It loads the recorder from `0xa8b5ec` (the pointer `client_state_disconnect`'s
+  operand at 93 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
+  callback table (`0xa8b5d4`, count at `0xa8b5e0`) and tail-jumps to the recorder's `[vt+0x38]`
+  with `( recorder, index, data, size )`: slot 14, cdecl with `this` first. Found and read in
+  IDA (idalib) on the copy of `engine.so` (SHA-256 `3bdd4bf7...a199`, as above).
 - **Matches:** n/a.
 - **How found:** REA on the copy of `engine.dll`: the string search for "RecordDemoCustomData",
   its one xref, the containing procedure and its assembly (the `IsRecording` call, the table
@@ -291,7 +296,16 @@ minute each. "Verified in game" below means the run printed the event or state d
   on `sp_a1_intro3` recorded the start stamps, two `cl_showpos` changes at ticks 18 and 24 and
   the finish at tick 31, all read back by `p2sr_demo_verify` with a matching checksum. The game's
   own player then played the demo to its end.
-- **Confidence:** observed (static and in the game). **Status:** verified in game (Windows).
+- **Evidence (Linux, #587):** one hidden WSL run (Xvfb, `-ip 127.0.0.1`, muted) of
+  `tests/game/demo_stamps.cfg`, with the checks of `demo_stamps.ps1` applied to its
+  `console.log`: `p2sr_demo_verify` read the attempt's demo with a matching checksum, the client,
+  mode, run status and 56 feature stamps, both `cl_showpos` changes, the timer's finish and the
+  game file sums (`portal2/pak01_dir.vpk` among them); the frames read to the end and the game's
+  own player played the demo to its end. That run also showed the game folder for the file sums
+  was found two folders above the engine module, `<game>/bin` on Linux
+  (`bin/linux32/engine.so`); it is now the folder holding `bin` (`core/client_engine.cpp`).
+- **Confidence:** observed (static and in the game). **Status:** verified in game (Windows,
+  Linux).
 
 ## Windows: the server
 

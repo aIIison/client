@@ -4,6 +4,7 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -26,6 +27,11 @@ namespace p2sr::sandbox {
 		};
 		constexpr std::size_t resets = 37;
 
+		// how many chapters each reset finished, in turn: most end early, in
+		// chapters 1 and 3. --fullgame-menu stats many has 1000 attempts.
+		constexpr std::size_t reached[]{ 0, 2, 0, 1, 2, 0, 3, 2, 0, 5, 1, 2, 0, 7, 2 };
+		constexpr std::size_t many_resets = 997;
+
 		std::int32_t ticks( double seconds ) {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
@@ -44,7 +50,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleFullgameMenu::start( const std::string& badge ) {
+	bool SampleFullgameMenu::start( const std::string& badge, const std::string& stats ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_fullgame_menu_" + std::to_string( stamp ) );
@@ -61,13 +67,24 @@ namespace p2sr::sandbox {
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		char                        key[ max_store_category ]{ };
 		fullgame::store_category( category, key, sizeof( key ) );
-		for( std::size_t reset = 0; reset < resets; ++reset ) {
+		const std::size_t reset_count = stats == "many" ? many_resets : resets;
+		for( std::size_t reset = 0; reset < reset_count; ++reset ) {
+			// the chapters it finished, with their splits.
+			const std::size_t chapters = reached[ reset % ( sizeof( reached ) / sizeof( reached[ 0 ] ) ) ];
+			split_t           splits[ chapter_count ]{ };
+			double            total{ };
+			for( std::size_t chapter = 0; chapter < chapters; ++chapter ) {
+				total += chapter_seconds[ chapter ] + 6.0;
+				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u", static_cast< unsigned >( chapter + 1 ) );
+				splits[ chapter ].m_ticks = ticks( total );
+			}
+
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, category.m_first_map );
 			copy_text( attempt.m_category, key );
 			attempt.m_result = attempt_result_t::reset;
-			attempt.m_ticks  = ticks( 300.0 + 40.0 * static_cast< double >( reset ) );
-			m_store.record_attempt( attempt, nullptr, 0 );
+			attempt.m_ticks  = ticks( total + 120.0 );
+			m_store.record_attempt( attempt, splits, chapters );
 		}
 		for( const auto& offsets : run_offsets ) {
 			split_t splits[ chapter_count ]{ };
@@ -89,8 +106,8 @@ namespace p2sr::sandbox {
 		// the writes land on the store's worker; its cache shows them once it
 		// caught up with the last run.
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-		chamber_stats_t stats{ };
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, key, stats ) || stats.m_attempts < resets + 3 ) )
+		chamber_stats_t chamber{ };
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, key, chamber ) || chamber.m_attempts < reset_count + 3 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		// the fullgame timer's settings, as the client has them.
@@ -113,8 +130,12 @@ namespace p2sr::sandbox {
 		const run_mode_t        mode  = sample_mode( badge );
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		if( !m_screen.open( ) )
+			return false;
 
-		return m_screen.open( );
+		if( !stats.empty( ) )
+			m_screen.show_stats( true );
+		return true;
 	}
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {

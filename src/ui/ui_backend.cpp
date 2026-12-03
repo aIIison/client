@@ -327,6 +327,13 @@ namespace p2sr {
 	namespace {
 		// false once the backend's static instance is destroyed at process exit.
 		std::atomic_bool g_backend_alive{ true };
+
+		// a command about one HUD element, named by its id.
+		bool hud_command( ui_command_t::kind_t kind ) noexcept {
+			using kind_t = ui_command_t::kind_t;
+			return kind == kind_t::add_hud || kind == kind_t::remove_hud || kind == kind_t::hud_visible || kind == kind_t::hud_position || kind == kind_t::hud_anchor ||
+			       kind == kind_t::hud_style;
+		}
 	}
 
 	// at process exit the game may never have shut the client down, and this
@@ -1230,6 +1237,18 @@ namespace p2sr {
 					                  m_commands.end( ) );
 					m_models[ command.m_model - 1 ].m_variable_count.store( 0, std::memory_order_relaxed );
 					m_models[ command.m_model - 1 ].m_used.store( false, std::memory_order_release );
+					return;
+				}
+			}
+			// the same for a HUD element removed before it was ever added, so
+			// elements that come and go never fill the queue (#615).
+			if( command.m_kind == ui_command_t::kind_t::remove_hud ) {
+				const auto added = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
+					return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == command.m_name;
+				} );
+				if( added != m_commands.end( ) ) {
+					m_commands.erase( std::remove_if( added, m_commands.end( ), [ & ]( const ui_command_t& queued ) { return hud_command( queued.m_kind ) && queued.m_name == command.m_name; } ),
+					                  m_commands.end( ) );
 					return;
 				}
 			}

@@ -381,6 +381,7 @@
 			<div class="g-cell"><div class="g-caption">badge</div><div class="row" style="gap: 8dp;"><span class="badge">CM</span><span class="badge accent">PB</span><span class="badge behind">Late</span></div></div>
 			<div class="g-cell"><div class="g-caption">tag</div><div class="tag"><img src="icons/check.tga"/>Legal setup</div></div>
 			<div class="g-cell"><div class="g-caption">tag.large</div><div class="tag large"><img src="icons/check.tga"/>Run mode · legal</div></div>
+			<div class="g-cell"><div class="g-caption">tag.action, hover</div><div class="row" style="gap: 8dp;"><div class="tag action"><img src="icons/check.tga"/>Run · legal<img class="tag-chevron" src="icons/chevron-right.tga"/></div><div class="tag action is-hover"><img src="icons/check.tga"/>Run · legal<img class="tag-chevron" src="icons/chevron-right.tga"/></div></div></div>
 			<div class="g-cell"><div class="g-caption">tag.hud</div><div class="row" style="gap: 8dp;"><div class="tag hud accent"><img src="icons/check.tga"/>Run · legal</div><div class="tag hud"><span class="dot recording"/>Recording demo</div></div></div>
 		</div>
 	</div>

@@ -9,9 +9,17 @@ The left side lists the pages, in this order: **Client**, **Video**, **Audio**, 
 **Binds**, **Mods**, **Modpacks**, **Triggers** and **About**. **Client** has the sections below
 it. Pick one to show it.
 
-- **Search settings** at the top finds rows across every section by label, description or section
-  name. Rows are grouped under their section's heading; "No settings match your search." means
-  nothing matched.
+- **Search all settings** at the top of **Client** finds rows on every page: the client's own
+  sections and mods, **Video**, **Audio**, **Controls** and **Binds**. It looks at a row's name,
+  its description and its section, and every word you type has to appear somewhere ("hud scale"
+  and "scale hud" find the same row). Pages without rows of their own, like **Triggers**, are
+  found by their name. Matches are grouped by page, then by section; "No settings match your
+  search." means nothing matched.
+- Click a match, or move to it with Tab or the arrow keys and press Enter, to open its page at its
+  section. The row stays highlighted until you pick another section or page. Enter in the search
+  box opens the first match. **Esc** clears the search; with no search, it goes back.
+- The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
+  filters that page.
 - A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
   press Enter or leave the field to apply it. A choice opens a dropdown.
 - **Reset** on a row puts that setting back to its default.
@@ -20,6 +28,42 @@ it. Pick one to show it.
   session. A row marked "Not approved for runs yet: while it's on, the run badge says so" works,
   but the run badge will say so while it is on ([What counts as a legal run](legal-runs.md)).
 - Changes are saved at once.
+
+### A row's menu: where it acts, and its keys
+
+Right-click a row, or use the arrow button at its right end, for its menu. Keyboard and controller
+reach the same button: move to it and press Enter. In the open menu, Up and Down move, Enter or
+Space picks, and Esc closes it.
+
+**Only in** limits where the row acts. There are three groups, and you can tick any mix:
+
+- **Single player** or **Coop**
+- **Blue** or **Orange**: the coop colour you play. The host is blue and the partner is orange. In
+  splitscreen you count as both.
+- **Challenge mode**, **Fullgame** or **Practice**. Practice means Practice mode is on, whatever
+  you play.
+
+Ticks in the same group are alternatives, and every group you ticked has to match. **Coop** plus
+**Orange** means "only when I play orange in coop". **Anywhere** clears all the ticks. A limited
+row shows where it acts as a tag next to its name. Where its limit doesn't match, the row acts
+as off, or at its default for a number. Its note then says "Off here: it acts only in Coop", for
+example. The row keeps its one value and its limit, both saved with your settings. At the menu
+only the mode is known, so the colour and player ticks wait for the level to load.
+
+**Bind** gives an on/off row a key:
+
+- **Toggle** switches the row, like clicking it.
+- **On while held** keeps the row on for as long as the key is down.
+- **Off while held** keeps the row off for as long as the key is down.
+
+Picking one opens [Binds](binds.md) at **Setting binds**, already waiting for the key. Those keys
+are listed there with every other key, so you can change or clear them later. A held key wins over
+the row's limit. It never wins over Run mode: a practice-only row stays off in Run mode whatever
+you hold, and a run's demo records what was really on.
+
+**Newer DXVK** has no menu, because it applies at the next start. Some rows are settings rather
+than the client's features. For now, an on/off row of that kind offers only **Toggle**, and a
+number or text row of that kind has no menu.
 
 ## Client
 

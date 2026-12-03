@@ -234,6 +234,11 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   counts in `chamber( )`'s `m_board_pb_ticks` like `set_board_pbs`' times; `pb_history( )` and
   `recent_pbs( )` return the imported rows with `m_board` set, newest first by when they were set;
   `gold_splits( )` includes the imported golds.
+- Where reset attempts ended (#618, appended): `reset_segments( map, category, counts, capacity )`
+  fills `counts[ n ]` with the reset attempts that reached n splits (run and practice, so they add
+  up to `m_attempts - m_finished`); attempts that reached `capacity - 1` or more count in the last.
+  It returns the furthest segment with a reset plus one (capped at `capacity`), 0 without a reset.
+  From the cache, at most `max_store_splits + 1` entries; no schema change.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

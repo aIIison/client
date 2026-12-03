@@ -137,10 +137,16 @@ namespace p2sr {
 		stamp_sources.m_version   = version( );
 		stamp_sources.m_binaries  = { os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) ), os::executable_path( ) };
 		stamp_sources.m_game_root = []( ) {
-			// <game>/bin/engine.dll
+			// the folder holding bin: <game>/bin/engine.dll on Windows,
+			// <game>/bin/linux32/engine.so on Linux.
 			const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
 			const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
-			return path.empty( ) ? std::string{ } : std::filesystem::u8path( path ).parent_path( ).parent_path( ).u8string( );
+			for( std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( ); !path.empty( ) && folder.has_relative_path( ); folder = folder.parent_path( ) ) {
+				const std::string name = folder.filename( ).u8string( );
+				if( name.size( ) == 3 && ( name[ 0 ] | 0x20 ) == 'b' && ( name[ 1 ] | 0x20 ) == 'i' && ( name[ 2 ] | 0x20 ) == 'n' )
+					return folder.parent_path( ).u8string( );
+			}
+			return std::string{ };
 		};
 		stamp_sources.m_context = this;
 		stamp_sources.m_state   = []( void* context, demos::stamp_state_t& state ) {

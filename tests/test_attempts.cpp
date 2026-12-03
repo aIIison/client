@@ -1,4 +1,6 @@
+#include "attempts/attempt_stats.h"
 #include "attempts/attempts.h"
+#include "display_format.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -7,6 +9,7 @@
 #include "timer/timer.h"
 
 #include <cstring>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {
@@ -249,6 +252,174 @@ namespace p2sr::tests {
 			       stats.chamber( "sp_a1_intro3", false )->m_counts.m_attempts == 0;
 		}
 
+		// ---- the stats view (#614) --------------------------------------------------
+
+		// a time as every screen shows it.
+		std::string shown_time( std::int32_t ticks ) {
+			char text[ 16 ]{ };
+			display::format_time( ticks, text, sizeof( text ) );
+			return text;
+		}
+
+		chamber_stats_t chamber_counts( std::uint32_t attempts, std::uint32_t finished, std::int32_t best ) {
+			chamber_stats_t chamber{ no_time, attempts, finished, 0, 0, no_time, best, no_time };
+			chamber.m_pb_ticks = best;
+			return chamber;
+		}
+
+		// rounding to the nearest tick, and the bounds.
+		bool test_stats_mean( ) {
+			const std::int32_t times[]{ 600, 601, 601, 601 };
+			return attempts::mean_ticks( times, 4 ) == 601 && attempts::mean_ticks( times, 2 ) == 601 && attempts::mean_ticks( times, 1 ) == 600 &&
+			       attempts::mean_ticks( times, 0 ) == no_time && attempts::mean_ticks( nullptr, 3 ) == no_time;
+		}
+
+		// no attempts: counts of 0, every time missing, an empty reset map;
+		// without a source there is no reset map at all.
+		bool test_stats_none( ) {
+			attempts::stats_input_t input{ };
+			input.m_chamber = chamber_counts( 0, 0, no_time );
+			attempts::stats_view_t unknown;
+			attempts::build_stats( input, unknown );
+
+			const std::uint32_t counts[ 1 ]{ };
+			input.m_resets         = counts;
+			input.m_reset_segments = 0;
+			attempts::stats_view_t view;
+			attempts::build_stats( input, view );
+
+			return !unknown.m_has_reset_map && text_is( view.m_attempts, "0" ) && !view.m_has_attempts && text_is( view.m_finished, display::missing_text ) &&
+			       text_is( view.m_rate, display::missing_text ) && !view.m_has_average && text_is( view.m_average, display::missing_text ) &&
+			       text_is( view.m_average_note, "No finished runs yet" ) && !view.m_has_best && text_is( view.m_best, display::missing_text ) && view.m_has_reset_map &&
+			       view.m_resets == 0 && view.m_reset_row_count == 0 && text_is( view.m_reset_note, "" );
+		}
+
+		// one attempt: a finish, then a reset in a chamber without splits.
+		bool test_stats_one( ) {
+			const std::int32_t      history[]{ 600 };
+			attempts::stats_input_t input{ };
+			input.m_chamber       = chamber_counts( 1, 1, 600 );
+			input.m_history       = history;
+			input.m_history_count = 1;
+			attempts::stats_view_t finished;
+			attempts::build_stats( input, finished );
+			const bool one_finish = text_is( finished.m_attempts, "1" ) && text_is( finished.m_finished, "1 / 1" ) && text_is( finished.m_rate, "100%" ) &&
+			                        finished.m_has_average && text_is( finished.m_average, shown_time( 600 ).c_str( ) ) && text_is( finished.m_average_note, "Average of 1 finished run" ) &&
+			                        text_is( finished.m_best, shown_time( 600 ).c_str( ) ) && !finished.m_has_reset_map;
+
+			const std::uint32_t counts[]{ 1 };
+			input                  = { };
+			input.m_chamber        = chamber_counts( 1, 0, no_time );
+			input.m_resets         = counts;
+			input.m_reset_segments = 1;
+			attempts::stats_view_t reset;
+			attempts::build_stats( input, reset );
+			const attempts::reset_map_row_t& row = reset.m_reset_rows[ 0 ];
+
+			return one_finish && text_is( reset.m_finished, "0 / 1" ) && text_is( reset.m_rate, "0%" ) && !reset.m_has_average && reset.m_resets == 1 &&
+			       reset.m_reset_row_count == 1 && text_is( row.m_name, "End" ) && text_is( row.m_count, "1" ) && text_is( row.m_share, "100%" ) && row.m_width == 100 && row.m_most &&
+			       text_is( reset.m_reset_note, "Most resets: End \xC2\xB7 100%" );
+		}
+
+		// 1000 attempts over named splits: shares round to the nearest, a
+		// sliver still shows, segments without a reset are left out, and a
+		// count past the last kept segment lands in it.
+		bool test_stats_many( ) {
+			split_t splits[ 4 ]{ };
+			copy_text( splits[ 0 ].m_name, "Door" );
+			copy_text( splits[ 1 ].m_name, "Button" );
+			copy_text( splits[ 2 ].m_name, "Fling" );
+			copy_text( splits[ 3 ].m_name, "Exit" );
+			const std::uint32_t     counts[]{ 400, 0, 350, 246, 1 };
+			std::int32_t            history[ max_store_history ]{ };
+			attempts::stats_input_t input{ };
+			for( std::size_t index = 0; index < max_store_history; ++index )
+				history[ index ] = 1000 + static_cast< std::int32_t >( index );
+			input.m_chamber        = chamber_counts( 1000, 3, 990 );
+			input.m_history        = history;
+			input.m_history_count  = max_store_history;
+			input.m_resets         = counts;
+			input.m_reset_segments = 5;
+			input.m_splits         = splits;
+			input.m_split_count    = 4;
+			attempts::stats_view_t view;
+			attempts::build_stats( input, view );
+			const auto& rows = view.m_reset_rows;
+
+			const bool numbers = text_is( view.m_attempts, "1000" ) && text_is( view.m_finished, "3 / 1000" ) && text_is( view.m_rate, "0%" ) &&
+			                     text_is( view.m_average, shown_time( 1032 ).c_str( ) ) && text_is( view.m_average_note, "Average of the last 64 finished runs" ) &&
+			                     text_is( view.m_best, shown_time( 990 ).c_str( ) );
+			const bool map = view.m_resets == 997 && view.m_reset_row_count == 4 && text_is( rows[ 0 ].m_name, "Door" ) && text_is( rows[ 0 ].m_count, "400" ) &&
+			                 text_is( rows[ 0 ].m_share, "40%" ) && rows[ 0 ].m_width == 100 && rows[ 0 ].m_most && text_is( rows[ 1 ].m_name, "Fling" ) &&
+			                 text_is( rows[ 1 ].m_share, "35%" ) && rows[ 1 ].m_width == 87 && !rows[ 1 ].m_most && text_is( rows[ 2 ].m_name, "Exit" ) &&
+			                 text_is( rows[ 2 ].m_share, "25%" ) && text_is( rows[ 3 ].m_name, "End" ) && text_is( rows[ 3 ].m_count, "1" ) && text_is( rows[ 3 ].m_share, "<1%" ) &&
+			                 rows[ 3 ].m_width == 2 && text_is( view.m_reset_note, "Most resets: Door \xC2\xB7 40%" );
+
+			// segments past the last kept count in it.
+			std::uint32_t far[ attempts::reset_segment_count + 2 ]{ };
+			far[ attempts::reset_segment_count - 1 ] = 1;
+			far[ attempts::reset_segment_count + 1 ] = 2;
+			input                                    = { };
+			input.m_chamber                          = chamber_counts( 3, 0, no_time );
+			input.m_resets                           = far;
+			input.m_reset_segments                   = attempts::reset_segment_count + 2;
+			attempts::stats_view_t folded;
+			attempts::build_stats( input, folded );
+
+			return numbers && map && folded.m_resets == 3 && folded.m_reset_row_count == 1 && text_is( folded.m_reset_rows[ 0 ].m_count, "3" );
+		}
+
+		// the numbers match a seeded store: practice counts as an attempt but
+		// has no time, resets have none either, and the PB's splits name the
+		// reset map's segments.
+		bool test_stats_from_store( ) {
+			TempFolder folder{ "attempt_stats" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			const auto record = [ & ]( attempt_result_t result, std::int32_t ticks, bool practice, std::size_t split_count ) {
+				attempt_t attempt{ };
+				copy_text( attempt.m_map, sizeof( attempt.m_map ), "sp_a1_intro3" );
+				copy_text( attempt.m_category, sizeof( attempt.m_category ), timer::cm_category );
+				attempt.m_result   = result;
+				attempt.m_ticks    = ticks;
+				attempt.m_practice = practice;
+				split_t door{ };
+				copy_text( door.m_name, "Door" );
+				door.m_ticks = 300;
+				store.record_attempt( attempt, &door, split_count );
+			};
+			record( attempt_result_t::finished, 700, false, 1 );
+			record( attempt_result_t::finished, 400, true, 1 );
+			record( attempt_result_t::reset, 100, false, 0 );
+			record( attempt_result_t::finished, 600, false, 1 );
+			record( attempt_result_t::reset, 350, false, 1 );
+			record( attempt_result_t::finished, 900, false, 1 );
+
+			// the writes land on the worker; reopening waits for them.
+			store.close( );
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			// one reset before the door, one after it.
+			attempts::stats_view_t view;
+			attempts::read_stats( &store, "sp_a1_intro3", timer::cm_category, view );
+			const bool chamber = text_is( view.m_attempts, "6" ) && text_is( view.m_finished, "4 / 6" ) && text_is( view.m_rate, "66%" ) &&
+			                     text_is( view.m_average, shown_time( 733 ).c_str( ) ) && text_is( view.m_average_note, "Average of 3 finished runs" ) &&
+			                     text_is( view.m_best, shown_time( 600 ).c_str( ) ) && view.m_reset_row_count == 2 && text_is( view.m_reset_rows[ 0 ].m_name, "Door" ) &&
+			                     text_is( view.m_reset_rows[ 1 ].m_name, "End" ) && view.m_reset_rows[ 0 ].m_most && text_is( view.m_reset_rows[ 1 ].m_share, "50%" );
+
+			// a chamber never played, and no store at all.
+			attempts::stats_view_t unplayed;
+			attempts::read_stats( &store, "sp_a1_intro4", timer::cm_category, unplayed );
+			attempts::stats_view_t closed;
+			attempts::read_stats( nullptr, "sp_a1_intro3", timer::cm_category, closed );
+
+			return chamber && text_is( unplayed.m_attempts, "0" ) && !unplayed.m_has_best && unplayed.m_resets == 0 && unplayed.m_reset_row_count == 0 && text_is( closed.m_attempts, "0" ) &&
+			       !closed.m_has_reset_map;
+		}
+
 		constexpr test_t tests[]{
 		    { "attempts median", test_median },
 		    { "attempts graph empty and single", test_graph_empty_and_single },
@@ -259,6 +430,11 @@ namespace p2sr::tests {
 		    { "attempts counts", test_counts },
 		    { "attempts session", test_session },
 		    { "attempts session lifecycle", test_session_lifecycle },
+		    { "attempts stats mean", test_stats_mean },
+		    { "attempts stats none", test_stats_none },
+		    { "attempts stats one", test_stats_one },
+		    { "attempts stats many", test_stats_many },
+		    { "attempts stats from store", test_stats_from_store },
 		};
 	}
 

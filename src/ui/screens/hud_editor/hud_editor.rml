@@ -2,6 +2,8 @@
 <head>
 	<title>HUD layout</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
 		The HUD layout editor (#189), bound to the 'hud_editor' data model from
 		features/hud/hud_editor. The HUD's own documents draw under this one;
@@ -13,7 +15,9 @@
 		(#500) lists the selected element's options, type 0 a toggle, 1 a
 		choice, 2 a number (hud_options.h); every click saves at once. The
 		picker (Add element, hud_picker.h) lists every element in a window of
-		rows that scrolls with the wheel, grouped under headings.
+		rows that scrolls with the wheel, grouped under headings. Share on the
+		bar opens the shared Share panel (share_panel.rml, #616) over the
+		middle, exporting or importing the layout edited.
 	-->
 	<style>
 		body {
@@ -444,6 +448,7 @@
 			<div class="bar-gap"/>
 			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
 			<div class="button small compact" data-event-click="reset_all()">Reset layout</div>
+			<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
 			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 			<div class="button small compact" data-event-click="cancel()">Cancel</div>
 			<div class="button small compact primary" data-event-click="done()">Done</div>
@@ -492,5 +497,7 @@
 			</div>
 		</div></div>
 	</div>
+
+	<div class="share-track"><template src="p2sr-share-panel"/></div>
 </body>
 </rml>

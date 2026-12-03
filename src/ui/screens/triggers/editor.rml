@@ -2,6 +2,8 @@
 <head>
 	<title>Trigger editor</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
 		The trigger editor's panel (task 3.13), bound to the 'trigger_editor'
 		data model from features/triggers/trigger_tools. The game shows
@@ -10,7 +12,8 @@
 		the zones themselves are drawn in the world by the overlay. The panel
 		on the right lists the rules, the selected one's controls and the
 		entity inputs that just fired. selected_action is action_t: 1 start,
-		3 split, 4 stop.
+		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml,
+		#616) over the world: export the set, or import one for this map.
 	-->
 	<style>
 		body {
@@ -134,6 +137,13 @@
 			font-size: 13dp;
 			color: #B4B9C1;
 		}
+
+		/* the Share panel sits over the world, left of the editor panel
+		   (its 440dp and two 24dp margins). */
+		.share-track {
+			width: auto;
+			right: 488dp;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="trigger_editor" data-event-keydown="key(ev.key_identifier)" data-event-mouseup="release()">
@@ -198,9 +208,12 @@
 				<div class="button small primary" data-event-click="save()">Save and test</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<div class="button small" data-event-click="stop()">Stop editing</div>
+				<div class="button small" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
 			</div>
 			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Hide; zones stay drawn</span></div>
 		</div>
 	</div>
+
+	<div class="share-track"><template src="p2sr-share-panel"/></div>
 </body>
 </rml>

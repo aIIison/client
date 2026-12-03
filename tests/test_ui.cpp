@@ -1346,7 +1346,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 auto& self                                         = *static_cast< client_t* >( context );
                 self.values[ static_cast< std::size_t >( which ) ] = value;
                 ++self.applied;
@@ -1403,7 +1403,7 @@ namespace p2sr::tests {
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );
 			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
-			model.set_query( "PB ghost" );
+			model.reveal( ghost );
 			ok = ok && model.toggle( ghost ) && client.values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
 
 			// p2sr_feature: the setting follows, nothing is applied again.
@@ -1411,12 +1411,12 @@ namespace p2sr::tests {
 			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
 
 			// a row that couldn't start: locked, with why.
-			model.set_query( "Auto demos" );
+			model.reveal( config.find( "feature_auto_demos" ) );
 			const settings::row_t* demos = settings_row( model, "Auto demos" );
 			ok                           = ok && demos && demos->m_locked && std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 && !model.toggle( config.find( "feature_auto_demos" ) );
 
 			// a practice tool: locked in run mode, free in practice mode.
-			model.set_query( "Noclip" );
+			model.reveal( config.find( "feature_noclip" ) );
 			const settings::row_t* noclip = settings_row( model, "Noclip" );
 			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
 			client.mode                   = run_mode_t::practice;
@@ -1426,10 +1426,10 @@ namespace p2sr::tests {
 
 			// a row not approved for runs yet: a note, not locked. the
 			// performance fixes are approved (#580): no note.
-			model.set_query( "Newer DXVK" );
+			model.reveal( config.find( "feature_newer_dxvk" ) );
 			const settings::row_t* dxvk = settings_row( model, "Newer DXVK" );
 			ok                          = ok && dxvk && !dxvk->m_locked && std::strncmp( dxvk->m_note, "Not approved for runs", 21 ) == 0;
-			model.set_query( "Shadow receiver cache" );
+			model.reveal( config.find( "feature_shadow_cache" ) );
 			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
 			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ];
 
@@ -1440,7 +1440,7 @@ namespace p2sr::tests {
 			// off, and it follows the rows (one row on is on again).
 			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
 			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
-			model.set_query( "All performance fixes" );
+			model.reveal( all );
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 			ok                             = ok && all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] && config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
 			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cache" ) );
@@ -1448,7 +1448,7 @@ namespace p2sr::tests {
 			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
 			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
-			model.set_query( "Partner view rate" );
+			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
 			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
 			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
@@ -1457,29 +1457,148 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// search results as "kind:label|" for an order check.
+		std::string search_outline( const settings::SettingsSearch& search ) {
+			std::string outline;
+			for( std::size_t index = 0; index < *search.result_count( ); ++index ) {
+				const settings::search_result_t& result = search.results( )[ index ];
+				outline += std::to_string( result.m_kind ) + ":" + result.m_label + "|";
+			}
+
+			return outline;
+		}
+
+		// a made-up Video page for the search: two sub-sections.
+		void video_entries( void*, settings::search_add_fn_t add, void* sink ) {
+			add( sink, { "Resolution", "The size the game draws at.", "Display", "mat_setvideomode", 0, 10 } );
+			add( sink, { "Display mode", "Fullscreen, windowed or borderless.", "Display", nullptr, 0, 11 } );
+			add( sink, { "Brightness", "How bright the game is.", "Picture", "mat_monitorgamma", 1, 12 } );
+		}
+
+		// more rows than the results hold.
+		void endless_entries( void*, settings::search_add_fn_t add, void* sink ) {
+			for( std::int32_t index = 0; index < 400; ++index )
+				add( sink, { "Same row", nullptr, "Rows", nullptr, 0, index } );
+		}
+
+		// the list's own rows as a search source.
+		settings::search_source_t list_source( const settings::SettingsModel& model ) {
+			settings::search_source_t source{ };
+			source.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
+				static_cast< const settings::SettingsModel* >( context )->search_entries( add, sink );
+			};
+			source.m_context = const_cast< settings::SettingsModel* >( &model );
+			return source;
+		}
+
+		// the search over the list's rows and other pages: every word in a
+		// label, description, sub-section, name or page label, without
+		// case; matches grouped by page, then sub-section, the headings
+		// only where something matched.
 		bool test_settings_search( ) {
 			Config config;
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
+			model.rebuild( );
 
-			// matches labels, descriptions and owners, without case, across
-			// every section; headings stay only for groups with matches.
-			model.set_query( "SCALES" );
-			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.selected( ) == -1;
-			model.set_query( "zeta" );
-			const std::string zeta  = settings_outline( model );
-			const bool        owner = zeta.rfind( "0:zeta|", 0 ) == 0 && zeta.find( "1:Display|2:Show zeta|" ) != std::string::npos && zeta.find( "1:Binds|2:Restart|" ) != std::string::npos;
-			model.set_query( "s" );
-			const bool every = settings_outline( model ).rfind( "0:Client|1:Timer|2:Show the timer|", 0 ) == 0 && *model.row_count( ) == 16;
-			model.set_query( "nothing like this" );
-			const bool none = *model.row_count( ) == 0;
+			settings::search_source_t video{ };
+			video.m_entries = &video_entries;
+			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, {} } };
 
-			// picking a section ends the search; an empty search goes back to it.
-			const bool picked = model.select( 1 ) && !model.query( )[ 0 ] && settings_outline( model ) == "0:HUD|2:HUD scale|";
-			model.set_query( "zeta" );
-			model.set_query( "" );
+			settings::SettingsSearch search;
+			const auto               run = [ & ]( const char* query ) {
+                search.run( query, pages, 3 );
+                return search_outline( search );
+			};
 
-			return description && owner && every && none && picked && model.selected( ) == 1 && settings_outline( model ) == "0:HUD|2:HUD scale|";
+			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) && search.matches( ) == 1;
+			// a mod's rows sit under its entry in the navigation.
+			const bool owner     = run( "zeta" ) == "0:Client|1:zeta|2:Show zeta|2:Restart|";
+			const bool pages_too = run( "resolution" ) == "0:Video|1:Display|2:Resolution|" && run( "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
+			                       run( "video" ) == "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
+			// every word counts, in any order and field.
+			const bool words = run( "hud scale" ) == "0:Client|1:HUD|2:HUD scale|" && run( "  scale   HUD " ) == "0:Client|1:HUD|2:HUD scale|" && run( "hud nothing" ).empty( );
+			// a page without rows of its own is found by its name.
+			const bool page  = run( "trig" ) == "0:Triggers|2:Open the Triggers page|";
+			const bool every = run( "e" ).rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) == 0 && search_outline( search ).find( "0:Video|" ) != std::string::npos;
+			const bool none  = run( "nothing like this" ).empty( ) && search.searching( ) && search.matches( ) == 0 && !search.first_match( );
+
+			// the results know where each match is.
+			run( "brightness" );
+			const settings::search_result_t* first = search.first_match( );
+			const bool                       found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 && first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
+			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
+			run( "Decimal" );
+			const settings::search_result_t* digits = search.first_match( );
+			const bool                       listed = digits && digits->m_page == -1 && digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) && digits->m_section_index == 0;
+
+			// spaces alone search for nothing; clear ends it.
+			const bool blank = run( "   " ).empty( ) && !search.searching( );
+			run( "hud" );
+			search.clear( );
+			const bool cleared = !search.searching( ) && *search.result_count( ) == 0;
+
+			// more matches than fit: the first ones, said so.
+			settings::search_source_t endless{ };
+			endless.m_entries = &endless_entries;
+			const settings::search_page_t many[]{ { "Endless", 2, endless } };
+			search.run( "same", many, 1 );
+			const bool truncated = search.truncated( ) && search.matches( ) == 400 && *search.result_count( ) == settings::SettingsSearch::max_results;
+
+			return description && owner && pages_too && words && page && every && none && found && listed && blank && cleared && truncated;
+		}
+
+		// the screen's search: a match on the list opens its section with the
+		// row highlighted, one on a page asks the page to show it; Enter in
+		// the field opens the first match and Escape clears a search before
+		// it leaves the screen.
+		bool test_settings_search_screen( ) {
+			struct shown_t {
+				std::int32_t m_section{ -2 };
+				std::int32_t m_item{ -2 };
+			} shown;
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsScreen  screen( config, ui );
+			settings::search_source_t video{ };
+			video.m_entries = &video_entries;
+			video.m_show    = []( void* context, std::int32_t section, std::int32_t item ) {
+                *static_cast< shown_t* >( context ) = { section, item };
+                return true;
+			};
+			video.m_context = &shown;
+			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) || !screen.add_search_source( "video", video ) ||
+			    screen.add_search_source( "nowhere", video ) || !screen.open( ) )
+				return false;
+
+			const std::int32_t scale = static_cast< std::int32_t >( config.find( "hud_scale" ) );
+			screen.set_query( "hud scale" );
+			const bool searching = screen.search( ).searching( ) && search_outline( screen.search( ) ) == "0:Client|1:HUD|2:HUD scale|";
+			const bool opened    = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) && screen.highlight( ) == scale &&
+			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|";
+
+			// a page's match: its source shows it.
+			screen.set_query( "brightness" );
+			const bool typed = screen.highlight( ) == -1;
+			screen.search_key( ui_key::down );
+			const bool waited = screen.search( ).searching( ) && shown.m_item == -2;
+			screen.search_key( ui_key::enter );
+			const bool paged = shown.m_section == 1 && shown.m_item == 12 && !screen.search( ).searching( );
+
+			// Escape: the search first, then the screen.
+			screen.set_query( "timer" );
+			screen.key( ui_key::escape );
+			const bool cleared = !screen.search( ).searching( ) && ui.showing( settings::SettingsScreen::screen_id );
+			screen.key( ui_key::escape );
+			const bool left = !ui.showing( settings::SettingsScreen::screen_id );
+
+			// opening the list again starts without a search or a highlight.
+			screen.set_query( "hud" );
+			screen.open( );
+			const bool fresh = !screen.search( ).searching( ) && screen.highlight( ) == -1;
+
+			return searching && opened && typed && waited && paged && cleared && left && fresh;
 		}
 
 		// a choice row shows its label; step wraps around, set takes an id,
@@ -1744,8 +1863,10 @@ namespace p2sr::tests {
 				++hud;
 			const bool shown = model.select( hud ) && settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
 			                   !settings_row( model, "Timer (Challenge mode)" ) && !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
-			model.set_query( "timer" );
-			const bool searched = *model.row_count( ) == 0 && config.find( "hud.cm.timer" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
+			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
+			settings::SettingsSearch      search;
+			search.run( "timer", pages, 1 );
+			const bool searched = *search.result_count( ) == 0 && config.find( "hud.cm.timer" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
 
 			return names && shown && searched;
 		}
@@ -1759,10 +1880,12 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
-			const bool heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
-			model.set_query( "zeta" );
-			const bool searched = settings_outline( model ).rfind( "0:Zeta Tools|", 0 ) == 0;
+			const bool                    listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
+			const bool                    heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
+			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
+			settings::SettingsSearch      search;
+			search.run( "zeta", pages, 1 );
+			const bool searched = search_outline( search ).rfind( "0:Client|1:Zeta Tools|2:Show zeta|", 0 ) == 0;
 
 			return listed && heading && searched;
 		}
@@ -2520,6 +2643,7 @@ namespace p2sr::tests {
 		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
+		    { "settings search screen", test_settings_search_screen },
 		    { "settings feature reason", test_feature_reason },
 		    { "settings feature rows", test_feature_settings },
 		    { "settings edits", test_settings_edits },

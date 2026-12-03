@@ -5,6 +5,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "hud_layout.h"
+#include "hud_movement.h"
 #include "hud_options.h"
 #include "hud_performance.h"
 #include "hud_readouts.h"
@@ -24,7 +25,8 @@
 // visibility, position and options (#500) live in the config, one layout
 // per mode picked automatically (#336), and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips, the
-// position, angles and velocity readouts and the performance overlay) fed
+// position, angles and velocity readouts, the performance overlay and the
+// practice layout's jump stats and strafe sync) fed
 // from the game state, the frame times, the timer and the session's
 // attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
@@ -75,6 +77,11 @@ namespace p2sr::hud {
 		// who adds it, the group the editor's picker lists it under (#585):
 		// empty for the client's own, else the mod's name.
 		std::string m_source{ };
+
+		// shown only in the practice layout, so never in Run mode (#615): the
+		// other layouts read it as hidden and refuse to show it, and the
+		// editor's picker lists it only while the practice layout is edited.
+		bool m_practice_only{ };
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -206,6 +213,7 @@ namespace p2sr::hud {
 		void        apply( entry_t& entry );
 		void        style( entry_t& entry );
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
+		static bool allowed( const entry_t& entry, layout_id_t layout ) noexcept;
 		void        migrate( entry_t& entry, const layout_t* old_default );
 		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
 		void        read( entry_t& entry, std::size_t layout );
@@ -457,8 +465,9 @@ namespace p2sr::hud {
 		const option_values_t* view( const char* id ) const noexcept;
 
 		// the client's elements, in the order they are added: the readouts
-		// (position, angles, velocity), then the performance overlay, last.
-		static constexpr std::size_t element_count{ 9 };
+		// (position, angles, velocity), the performance overlay, then the
+		// practice-only movement stats (jump stats, strafe sync), last.
+		static constexpr std::size_t element_count{ 11 };
 		static constexpr std::size_t readout_count{ 3 };
 
 		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
@@ -472,6 +481,18 @@ namespace p2sr::hud {
 		// the performance overlay's numbers and graphs as shown.
 		const Performance& performance( ) const noexcept {
 			return m_performance;
+		}
+
+		// the jump stats element's values as shown (#615): the last jump's
+		// speed gain, takeoff speed, distance and height; "" before they
+		// first showed.
+		const char* jump_text( std::size_t value ) const noexcept {
+			return value < jump_value_count ? m_movement.m_jump[ value ].m_text : "";
+		}
+
+		// the strafe sync element's percentage as shown.
+		const char* sync_text( ) const noexcept {
+			return m_movement.m_sync.m_text;
 		}
 
 	private:
@@ -496,6 +517,16 @@ namespace p2sr::hud {
 		// the editor's preview), and the values Performance says changed.
 		void update_performance( float frame_time );
 		void push_performance( std::uint32_t changed );
+
+		// the movement stats: the jumps followed from the player's ticks
+		// while either element shows in Practice, pushed when they read
+		// differently.
+		void update_movement( const game_state_t& state );
+
+		// the movement stats' values from the tracker (show_movement), with
+		// force all of them; with sample, a sample jump where none was made
+		// (the editor's preview).
+		void push_movement( bool force, bool sample );
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
@@ -607,6 +638,16 @@ namespace p2sr::hud {
 		Performance m_performance;
 		std::size_t m_performance_index{ static_cast< std::size_t >( -1 ) };
 		bool        m_performance_live{ };
+
+		// the movement stats as shown (one row of the "movement" list), their
+		// elements' indexes in the registry, and whether they followed the
+		// last frame (else the next starts afresh).
+		JumpTracker     m_jumps;
+		movement_view_t m_movement{ };
+		std::size_t     m_movement_rows{ 1 };
+		std::size_t     m_jump_index{ static_cast< std::size_t >( -1 ) };
+		std::size_t     m_sync_index{ static_cast< std::size_t >( -1 ) };
+		bool            m_movement_live{ };
 
 		// status
 		char m_status[ 32 ]{ "Run" };

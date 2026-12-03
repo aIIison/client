@@ -7,13 +7,20 @@
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
 		metadata through the 'settings' data model (features/settings): kind 0
-		is the view's heading (a section, a mod, or an owner in a search), 1 a
-		section heading, 2 a setting; type is the setting type (0 toggle, 1
+		is the view's heading (a section or a mod), 1 a section heading, 2 a
+		setting; type is the setting type (0 toggle, 1
 		integer, 2 decimal, 3 text, 4 key, 5 choice, a dropdown: ui/dropdown.h).
 		A number is typed, applied on Enter or on leaving the field (a commit
 		field, ui/commit_field.h), or stepped with - and + (row.step). A locked row
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
-		why in its note and has no Reset.
+		why in its note and has no Reset. A row with a menu (row.menu, #609:
+		where it acts and its binds, features/settings/row_menu.h) opens it on a
+		right-click or its More button; row.tag is where it acts, when limited.
+		The search (#610, features/settings/settings_search.h) lists results in
+		place of the rows while searching: kind 0 a page's heading, 1 a
+		sub-section's, 2 a match, which opens its page with its row
+		highlighted (highlight, a setting id on this page). Enter in the field
+		opens the first match, Up and Down move between matches, Esc clears.
 		The navigation lists this page ("Client") with its sections under it,
 		section being the one shown (-1 while searching), then the other pages
 		(SettingsScreen::add_page), each of which lists its own sub-sections
@@ -55,6 +62,56 @@
 		.setting.disabled .reset {
 			visibility: hidden;
 		}
+
+		.row-tag {
+			margin-left: 8dp;
+			vertical-align: middle;
+		}
+
+		/* a row's menu (#609): the theme's dropdown list under its More
+		   button, right-aligned with it. */
+		.row-menu {
+			position: relative;
+		}
+
+		/* a row without a menu keeps the place, so the buttons line up. */
+		.row-menu.none {
+			visibility: hidden;
+		}
+
+		.row-menu-button img {
+			width: 16dp;
+			height: 16dp;
+			image-color: #9BA1AB;
+		}
+
+		.row-menu-button.open {
+			border-color: #5B9DFF;
+		}
+
+		.row-menu-list {
+			left: auto;
+			right: 0dp;
+			width: 220dp;
+		}
+
+		.row-menu-heading {
+			display: block;
+			padding: 8dp 10dp 4dp 10dp;
+		}
+
+		.row-menu-item img {
+			width: 14dp;
+			height: 14dp;
+			margin-right: 8dp;
+			vertical-align: middle;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.row-menu-item img.checked {
+			opacity: 1;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier)">
@@ -73,7 +130,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search settings" data-attr-value="query" data-event-change="search(ev.value)"/>
+				<input type="text" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
@@ -82,8 +139,22 @@
 			</div>
 
 			<div class="settings-list">
-				<div class="empty-state swap" data-class-hidden="rows.size != 0">No settings match your search.</div>
-				<div data-for="row : rows">
+				<div class="search-results swap" data-class-hidden="!searching">
+					<div class="empty-state swap" data-class-hidden="results.size != 0">No settings match your search.</div>
+					<div data-for="result : results">
+						<div class="owner-heading appear" data-if="result.kind == 0">{{ result.label }}</div>
+						<div class="eyebrow section-heading appear" data-if="result.kind == 1">{{ result.label }}</div>
+						<div class="setting search-result appear" data-if="result.kind == 2" data-event-click="result(result.index)">
+							<div class="setting-text">
+								<div class="setting-label">{{ result.label }}</div>
+								<div class="setting-description" data-if="result.description != ''">{{ result.description }}</div>
+							</div>
+							<img class="search-result-go" src="../../theme/icons/chevron-right.tga"/>
+						</div>
+					</div>
+					<div class="setting-note search-more swap" data-class-hidden="!truncated">More settings match. Type more to narrow them down.</div>
+				</div>
+				<div class="swap" data-class-hidden="searching" data-for="row : rows">
 					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; row.button == ''">{{ row.label }}</div>
 					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; row.button != ''">
 						<span>{{ row.label }}</span>
@@ -94,9 +165,9 @@
 						<span class="eyebrow">{{ row.label }}</span>
 						<div class="button small" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 					</div>
-					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked">
+					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight" data-event-mousedown="menu_press(row.id, ev.button)">
 						<div class="setting-text">
-							<div class="setting-label">{{ row.label }}</div>
+							<div class="setting-label">{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
 							<div class="setting-description">{{ row.description }}</div>
 							<div class="setting-note" data-if="row.note != ''" data-class-behind="row.conflict || row.locked">{{ row.note }}</div>
 						</div>
@@ -110,6 +181,15 @@
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="button small reset" data-class-disabled="row.locked" data-event-click="reset(row.id)">Reset</div>
+							<div class="row-menu" data-class-none="!row.menu">
+								<div class="button small row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/chevron-down.tga"/></div>
+								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+									<div data-for="item : menu_items">
+										<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+										<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+									</div>
+								</div>
+							</div>
 						</div>
 					</div>
 				</div>

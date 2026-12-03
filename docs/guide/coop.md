@@ -108,6 +108,7 @@ You need two computers with two Steam accounts that are friends, both on the cli
    other, and that the new host plays Atlas once the chamber loads.
 7. Do the same from the guest's side (the guest asks, the host accepts), and once in a campaign
    session from the Fullgame screen.
+
 ## The partner's respawn and drop
 
 When you host and your partner uses the client too, your partner (orange) respawns and drops on

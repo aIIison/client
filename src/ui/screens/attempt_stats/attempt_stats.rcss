@@ -1,0 +1,83 @@
+/* The attempt stats view (attempt_stats.rml, #614): placed inside the CM
+   chamber panel and the Fullgame screen's stats card. It only places the
+   theme's stats and draws the reset map's bars. */
+
+.attempt-stats {
+	display: flex;
+	flex-direction: column;
+	gap: 22dp;
+}
+
+.attempt-numbers {
+	gap: 8dp;
+}
+
+/* one row of numbers, wrapping when a long one doesn't fit. */
+.attempt-stat-row {
+	flex-wrap: wrap;
+	gap: 12dp 28dp;
+	align-items: flex-end;
+}
+
+/* the numbers read left to right, each under its label. */
+.attempt-stat-row .stat.small {
+	align-items: flex-start;
+}
+
+.reset-map {
+	display: flex;
+	flex-direction: column;
+	gap: 6dp;
+	padding-top: 18dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+.reset-map-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 24dp;
+	gap: 12dp;
+	font-size: 13dp;
+	color: #B4B9C1;
+}
+
+.reset-map-row.most {
+	color: #ECEDEF;
+}
+
+.reset-map-name {
+	width: 150dp;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.reset-map-track {
+	flex: 1 1 0dp;
+	height: 8dp;
+	border-radius: 4dp;
+	background-color: #FFFFFF0A;
+}
+
+.reset-map-bar {
+	height: 8dp;
+	border-radius: 4dp;
+	background-color: #2C3038;
+}
+
+/* the segment attempts end in most takes the behind colour: it is where
+   time is lost. */
+.reset-map-row.most .reset-map-bar {
+	background-color: #FF9A4D;
+}
+
+.reset-map-count {
+	width: 56dp;
+	text-align: right;
+}
+
+.reset-map-share {
+	width: 44dp;
+	text-align: right;
+	color: #868C96;
+}
