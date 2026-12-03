@@ -9,6 +9,7 @@
 #include "settings/settings_model.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 
 #include <array>
 #include <cstdio>
@@ -322,7 +323,7 @@ namespace p2sr::tests {
 				std::uint32_t m_offers{ row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds };
 				condition_t   m_condition{ only_in::anywhere };
 				setting_id_t  m_bound_setting{ invalid_setting };
-				bind_kind_t   m_bound{ bind_kind_t::toggle };
+				std::uint32_t m_bound_kinds{ };
 				int           m_binds{ };
 			} row;
 
@@ -341,8 +342,24 @@ namespace p2sr::tests {
 			source.m_bind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
 				auto& self           = *static_cast< row_source_t* >( context );
 				self.m_bound_setting = setting;
-				self.m_bound         = kind;
+				self.m_bound_kinds |= 1u << static_cast< std::uint32_t >( kind );
 				++self.m_binds;
+			};
+			source.m_bound = []( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size ) {
+				const auto& self = *static_cast< row_source_t* >( context );
+				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
+					return false;
+
+				copy_text( keys, size, "F5" );
+				return true;
+			};
+			source.m_unbind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
+				auto& self = *static_cast< row_source_t* >( context );
+				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
+					return false;
+
+				self.m_bound_kinds &= ~( 1u << static_cast< std::uint32_t >( kind ) );
+				return true;
 			};
 			source.m_context = &row;
 
@@ -387,7 +404,21 @@ namespace p2sr::tests {
 
 			// Enter picks the bind: the menu closes and the bind's page opens.
 			menu.captured( ui_key::enter, -1, 0 );
-			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 && row.m_bound == bind_kind_t::hold_off;
+			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 &&
+			     row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_off ) );
+
+			// the bound row offers to remove it in place: the key is named,
+			// the menu stays open and the entry goes once it is removed.
+			ok = ok && menu.open( 7 ) && menu.count( ) == 15 && label_is( 13, "Remove" ) && label_is( 14, "Remove: Off while held on F5" );
+			menu.pick( 14 );
+			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 && menu.highlighted( ) == 1;
+
+			// two binds: one can go, or both at once.
+			row.m_bound_setting = 7;
+			row.m_bound_kinds   = ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) | ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_on ) );
+			ok                  = ok && menu.open( 7 ) && menu.count( ) == 17 && label_is( 16, "Remove all binds" );
+			menu.pick( 16 );
+			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0;
 
 			// a press outside or Escape closes; the wheel does nothing.
 			ok = ok && menu.open( 7 );
@@ -401,7 +432,8 @@ namespace p2sr::tests {
 			// a plain row has only its toggle bind; a row without offers no menu.
 			ok = ok && menu.open( 8 ) && menu.count( ) == 2 && label_is( 0, "Bind" ) && label_is( 1, "Toggle" ) && menu.highlighted( ) == 1;
 			menu.captured( ui_key::space, -1, 0 );
-			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound == bind_kind_t::toggle && !menu.open( 9 ) && !menu.showing( );
+			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) &&
+			     !menu.open( 9 ) && !menu.showing( );
 			return ok;
 		}
 
