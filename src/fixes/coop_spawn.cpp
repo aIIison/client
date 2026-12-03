@@ -166,7 +166,7 @@ namespace p2sr {
 			return false;
 		}
 		m_drop_tick_base = 0;
-		m_drop_ticks     = tick - m_respawn_tick + 1;
+		m_drop_ticks     = tick - m_respawn_tick;
 		return true;
 	}
 

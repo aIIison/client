@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Coop spawn fix always on, with no pause screen
+**Decision:** the coop spawn fix, after SourceAutoRecord's PR #393, is always on and has no
+setting. The short pause it makes at high ping only holds the game still. It shows no CM board or
+pause screen.
+**Means:** #624 adds `coop_spawn_fix`, an allowed row with no Settings entry. The hold hides the
+pause image on both sides (docs/re/coop_spawn.md). It acts only when the partner's client
+follows the host's schedule; with any other partner the host plays stock (docs/guide/coop.md,
+docs/verification.md).
+
 ### 2026-12-03 · maintainer · New features: setting conditions and binds, search, pre-run check, splits, stats, movement HUD, sharing, coop connection
 **Decision:** the client gets these features:
 - a right-click menu on Settings rows that limits a row to single player or coop, to blue or orange, or to CM, fullgame or practice, and binds any on/off row as a toggle, hold-on or hold-off key;

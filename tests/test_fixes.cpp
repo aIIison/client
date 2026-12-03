@@ -1929,7 +1929,8 @@ namespace p2sr::tests {
 
 		// one host drop: orange dies, the schedule goes out, its commands
 		// come in bursts and the server runs one per tick, earliest first,
-		// so the 71-command drop takes 71 server ticks.
+		// so the drop (the respawn tick's command and 71 more, the last one
+		// landing, as the game test measured) takes 71 server ticks.
 		struct spawn_drop_t {
 			bool         m_ok{ true };
 			std::int32_t m_announced{ };  // the tick the schedule went out
@@ -1940,7 +1941,7 @@ namespace p2sr::tests {
 		};
 
 		spawn_drop_t run_spawn_drop( const std::int32_t* bursts, std::size_t burst_count ) {
-			constexpr std::int32_t drop_commands{ 71 };
+			constexpr std::int32_t drop_commands{ 72 };
 			spawn_drop_t           drop;
 			SpawnPacer             pacer;
 
@@ -2009,7 +2010,7 @@ namespace p2sr::tests {
 			for( const auto& [ bursts, count ] : { std::pair{ steady, std::size( steady ) }, std::pair{ bursty, std::size( bursty ) }, std::pair{ gaps, std::size( gaps ) } } ) {
 				const spawn_drop_t drop = run_spawn_drop( bursts, count );
 				if( !drop.m_ok || drop.m_announced != 900 || drop.m_first != 520 || drop.m_respawned != 1010 - spawn_lead_ticks || drop.m_drop_ticks != 71 ||
-				    drop.m_landed != drop.m_respawned + 70 )
+				    drop.m_landed != drop.m_respawned + 71 )
 					return false;
 			}
 

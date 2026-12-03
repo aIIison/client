@@ -164,6 +164,19 @@ numbers above include it: game time = wall time within the noise and identical j
 | `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
+| `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
+
+`coop_spawn_fix` and run status. Stock, orange's respawn follows orange's own clock, 0 to 8
+ticks ahead of the server, and its 71-tick drop takes 68 to 74 server ticks depending on how its
+commands arrive. The fix puts both on the host's server clock: the respawn always 6 ticks ahead
+of the server, and the drop always 71 ticks. That is inside the stock range for both, so it
+removes connection luck without making any attempt faster than a good stock one. The 6 is the
+lead at which 2.267 is the fastest time that can still read 2.467 on an mtrigger. The
+full-update hold only stops the game, with nothing counted. The player's timer counts server
+ticks and keeps nothing across the pause, so a reset during the hold times the new attempt from
+its own start (`test_timer.cpp`, "timer coop pause"). It only acts when the partner's client
+follows. With a stock or SAR partner the host changes nothing. Hence allowed, as the maintainer
+asked.
 
 ### Practice
 

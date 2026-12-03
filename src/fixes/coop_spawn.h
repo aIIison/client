@@ -144,8 +144,8 @@ namespace p2sr {
 			return m_phase != phase_t::none;
 		}
 
-		// the server ticks the last drop took from the respawn to landing;
-		// 0 before one landed.
+		// the server ticks from the last respawn to its landing (71 for the
+		// tube drop); 0 before one landed.
 		std::int32_t drop_ticks( ) const noexcept {
 			return m_drop_ticks;
 		}
