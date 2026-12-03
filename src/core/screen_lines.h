@@ -133,6 +133,11 @@ namespace p2sr {
 			if( m_scene_ready ) {
 				m_scene_ready = false;
 				in_scene      = m_scene_drawn;
+				// one published before the 3D view came back is older: kept, it
+				// would show again, for good, once the drawing ends (#641).
+				const std::uint32_t old = m_latest.exchange( none, std::memory_order_acq_rel );
+				if( old != none )
+					release( &m_frames[ old ] );
 				return held( );
 			}
 			if( m_latest.load( std::memory_order_relaxed ) != none ) {

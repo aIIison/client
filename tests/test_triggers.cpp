@@ -1311,7 +1311,22 @@ namespace p2sr::tests {
 			// leaving practice mode while editing stops the edit.
 			ok = ok && tools.drop_zone( ) && tools.editor( ).editing( );
 			tools.set_editor_enabled( false );
-			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0;
+			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0 && std::strstr( tools.message( ), "unsaved trigger edits were dropped" );
+
+			// #641: the mode switched to Run and back, twice, with both on: cleared
+			// each time, through a restart too, then the current set only.
+			for( int time = 0; time < 2; ++time ) {
+				tools.set_editor_enabled( true );
+				tools.set_view_enabled( true );
+				ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2 && tools.drop_zone( ) && fixture->m_draw.count( ) == 2 + 2 + 7;
+				tools.set_editor_enabled( false );
+				tools.set_view_enabled( false );
+				ok = ok && !tools.editor( ).editing( ) && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
+				fixture->m_events.dispatch( level_end_event_t{ "sp_test", 300 } );
+				fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+				fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+				ok = ok && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
+			}
 			if( !ok )
 				std::printf( "%s  message: %s\n", fixture->m_printed.c_str( ), tools.message( ) );
 
