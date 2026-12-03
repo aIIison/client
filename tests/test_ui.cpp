@@ -1503,12 +1503,12 @@ namespace p2sr::tests {
 
 			settings::search_source_t video{ };
 			video.m_entries = &video_entries;
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, { } } };
+			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, {} } };
 
 			settings::SettingsSearch search;
 			const auto               run = [ & ]( const char* query ) {
-				search.run( query, pages, 3 );
-				return search_outline( search );
+                search.run( query, pages, 3 );
+                return search_outline( search );
 			};
 
 			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) && search.matches( ) == 1;
@@ -1526,11 +1526,11 @@ namespace p2sr::tests {
 			// the results know where each match is.
 			run( "brightness" );
 			const settings::search_result_t* first = search.first_match( );
-			const bool found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 && first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
+			const bool                       found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 && first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
 			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
 			run( "Decimal" );
 			const settings::search_result_t* digits = search.first_match( );
-			const bool listed = digits && digits->m_page == -1 && digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) && digits->m_section_index == 0;
+			const bool                       listed = digits && digits->m_page == -1 && digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) && digits->m_section_index == 0;
 
 			// spaces alone search for nothing; clear ends it.
 			const bool blank = run( "   " ).empty( ) && !search.searching( );
@@ -1564,8 +1564,8 @@ namespace p2sr::tests {
 			settings::search_source_t video{ };
 			video.m_entries = &video_entries;
 			video.m_show    = []( void* context, std::int32_t section, std::int32_t item ) {
-				*static_cast< shown_t* >( context ) = { section, item };
-				return true;
+                *static_cast< shown_t* >( context ) = { section, item };
+                return true;
 			};
 			video.m_context = &shown;
 			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) || !screen.add_search_source( "video", video ) ||
@@ -1880,8 +1880,8 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
-			const bool heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
+			const bool                    listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
+			const bool                    heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
 			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
 			settings::SettingsSearch      search;
 			search.run( "zeta", pages, 1 );

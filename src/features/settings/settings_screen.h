@@ -179,8 +179,8 @@ namespace p2sr::settings {
 		std::int32_t m_highlight{ -1 };
 
 		// the search, and each page's source by its place in m_pages.
-		SettingsSearch                                 m_search;
-		std::array< search_source_t, max_pages >       m_search_sources{ };
+		SettingsSearch                           m_search;
+		std::array< search_source_t, max_pages > m_search_sources{ };
 
 		// what each heading's button runs, by the section's label.
 		struct heading_action_t {

@@ -697,7 +697,7 @@ namespace p2sr::tests {
 			settings.set_query( "anti-aliasing" );
 			const settings::SettingsSearch&  search = settings.search( );
 			const settings::search_result_t* match  = search.first_match( );
-			const bool found = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 && std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
+			const bool                       found  = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 && std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
 			                   std::strcmp( search.results( )[ 1 ].m_label, "Quality" ) == 0;
 
 			const std::size_t  antialias = screen.model( ).find( "mat_antialias" );
@@ -709,10 +709,10 @@ namespace p2sr::tests {
 			settings.show( -1 );
 			settings.set_query( "music" );
 			const settings::search_result_t* music = settings.search( ).first_match( );
-			const bool audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
+			const bool                       audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
 			settings.set_query( "jump" );
-			const settings::search_result_t* jump = settings.search( ).first_match( );
-			const bool binds = jump && jump->m_page == 3 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+			const settings::search_result_t* jump  = settings.search( ).first_match( );
+			const bool                       binds = jump && jump->m_page == 3 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
 
 			screen.select_section( 0 );
 			const bool ended = screen.highlight( ) == -1;

@@ -9,9 +9,17 @@ The left side lists the pages, in this order: **Client**, **Video**, **Audio**, 
 **Binds**, **Mods**, **Modpacks**, **Triggers** and **About**. **Client** has the sections below
 it. Pick one to show it.
 
-- **Search settings** at the top finds rows across every section by label, description or section
-  name. Rows are grouped under their section's heading; "No settings match your search." means
-  nothing matched.
+- **Search all settings** at the top of **Client** finds rows on every page: the client's own
+  sections and mods, **Video**, **Audio**, **Controls** and **Binds**. It looks at a row's name,
+  its description and its section, and every word you type has to appear somewhere ("hud scale"
+  and "scale hud" find the same row). Pages without rows of their own, like **Triggers**, are
+  found by their name. Matches are grouped by page, then by section; "No settings match your
+  search." means nothing matched.
+- Click a match, or move to it with Tab or the arrow keys and press Enter, to open its page at its
+  section. The row stays highlighted until you pick another section or page. Enter in the search
+  box opens the first match. **Esc** clears the search; with no search, it goes back.
+- The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
+  filters that page.
 - A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
   press Enter or leave the field to apply it. A choice opens a dropdown.
 - **Reset** on a row puts that setting back to its default.

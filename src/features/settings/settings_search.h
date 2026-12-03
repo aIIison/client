@@ -16,9 +16,9 @@ namespace p2sr::settings {
 	// read during the add call.
 	struct search_entry_t {
 		const char*  m_label;
-		const char*  m_description;  // its help text; may be null
-		const char*  m_section;      // the sub-section it sits in, as the navigation names it; may be null
-		const char*  m_keywords;     // more text that finds it (a variable's name); may be null
+		const char*  m_description;    // its help text; may be null
+		const char*  m_section;        // the sub-section it sits in, as the navigation names it; may be null
+		const char*  m_keywords;       // more text that finds it (a variable's name); may be null
 		std::int32_t m_section_index;  // that sub-section's place on its page
 		std::int32_t m_item;           // the row on its page: a setting id, an option id
 	};
