@@ -252,6 +252,7 @@ namespace p2sr {
 		m_engine_client = m_interfaces.engine_client( );
 		if( !m_engine_client )
 			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings are off" );
+		install_ui_sound( );
 
 		// the signed-in Steam account, for the boards from the main menu on.
 		if( !m_steam_user.connect( m_signatures ? m_signatures->steam_api_module : nullptr ) )
@@ -640,8 +641,31 @@ namespace p2sr {
 		if( !sound || m_hooks_removed || !file || !file[ 0 ] )
 			return false;
 
+		// marked a UI sound, as the stock menus' sounds are, so the mixer
+		// plays it while the game is paused instead of holding it until
+		// the game resumes (#600). the mark stays on the engine's entry
+		// for the file.
+		if( m_find_sound ) {
+			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
+				sfx[ m_signatures->sfx_flags ] |= m_signatures->sfx_ui_sound;
+		}
 		sound->EmitAmbientSound( file, volume );
 		return true;
+	}
+
+	void EngineBridge::install_ui_sound( ) {
+		sdk::IEngineSound* sound = m_interfaces.engine_sound( );
+		if( !sound || !m_signatures )
+			return;
+
+		// the signature must match the EmitAmbientSound the interface's
+		// vtable points to, and its call must land in the engine.
+		const Address ambient = sound->EmitAmbientSoundAddress( );
+		const Address find    = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound ) ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( ) : Address{ };
+		if( m_modules.m_engine.contains( find ) )
+			m_find_sound = find.as< find_sound_fn_t >( );
+		else
+			add_problem( "engine bridge: the engine's UI sound mark wasn't found; a menu sound in the pause menu plays when the game resumes" );
 	}
 
 	// a demo runs its recording's "+moveleft" and "-moveleft" again as it

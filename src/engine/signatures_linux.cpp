@@ -186,6 +186,8 @@ namespace p2sr::game {
 			signatures.audio_source_cache_unload_slot    = 18;
 			signatures.audio_source_delete_slot          = 1;
 			signatures.audio_source_cache_rebuild_slot   = 6;
+			// the menus' sounds while paused (emit_ambient_sound): not known
+			// yet, #601.
 			return signatures;
 		}
 

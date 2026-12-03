@@ -192,11 +192,13 @@ namespace p2sr {
 		print( context, line );
 
 		// the menus' sounds (#584): off, or on through the engine's sound
-		// system once the bridge found it.
+		// system once the bridge found it, in the pause menu too (#600).
 		const UiSounds& sounds = UiBackend::instance( ).sounds( );
-		std::snprintf( line, sizeof( line ), "[p2sr]   menu sounds: %s, volume %.0f%%", !sounds.enabled( ) ? "off" : m_engine.ui_sound_available( ) ? "on"
-		                                                                                                                                            : "on, but the engine's sound interface (IEngineSoundClient003) wasn't found",
-		               sounds.volume( ) * 100.0f );
+		const char*     state  = !sounds.enabled( )                   ? "off"
+		                         : !m_engine.ui_sound_available( )    ? "on, but the engine's sound interface (IEngineSoundClient003) wasn't found"
+		                         : !m_engine.ui_sound_plays_paused( ) ? "on, but held while the game is paused"
+		                                                              : "on";
+		std::snprintf( line, sizeof( line ), "[p2sr]   menu sounds: %s, volume %.0f%%", state, sounds.volume( ) * 100.0f );
 		print( context, line );
 
 		m_engine.print_status( print, context );

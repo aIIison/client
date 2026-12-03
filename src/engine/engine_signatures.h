@@ -272,6 +272,21 @@ namespace p2sr::game {
 		std::size_t    audio_source_delete_slot{ };
 		std::size_t    audio_source_cache_rebuild_slot{ };
 
+		// the menus' sounds while the game is paused (#600,
+		// docs/re/menu_sounds.md "Playing while paused"): the mixer holds
+		// every channel while paused except a UI sound's, a CSfxTable whose
+		// byte at sfx_flags has sfx_ui_sound set, which the engine's VGUI
+		// sound path sets. emit_ambient_sound is IEngineSound's
+		// EmitAmbientSound (the bridge checks it is the interface's slot);
+		// the direct call at xref_emit_ambient_sound_find is the engine's
+		// find-or-precache of a sound by name, which returns its CSfxTable.
+		// null: not known on this OS, and a menu sound asked for while
+		// paused plays when the game resumes.
+		const char*    emit_ambient_sound{ };
+		std::ptrdiff_t xref_emit_ambient_sound_find{ };
+		std::ptrdiff_t sfx_flags{ };
+		std::uint8_t   sfx_ui_sound{ };
+
 		// the world overlay against the scene's depth (#408,
 		// docs/re/world_overlay.md): CViewRender::RenderView's direct call of
 		// DrawViewModels (client), right after the world and its entities are
