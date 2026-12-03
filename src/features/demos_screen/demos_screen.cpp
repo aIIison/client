@@ -474,9 +474,14 @@ namespace p2sr::demos {
 	// a quick run of selections shows its last map's picture once it settles.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< DemosScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
-		else if( screen->m_backdrop.tick( event.m_frame_time ) | screen->m_stamp_reader.poll( screen->m_stamp ) )
+			return;
+		}
+		// both run every frame: the backdrop's tween and the verification read.
+		const bool backdrop = screen->m_backdrop.tick( event.m_frame_time );
+		const bool stamp    = screen->m_stamp_reader.poll( screen->m_stamp );
+		if( backdrop || stamp )
 			screen->publish( );
 	}
 }
