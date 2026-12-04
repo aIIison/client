@@ -45,13 +45,13 @@ namespace p2sr::sandbox {
 		m_mode                   = sample_mode( m_badge );
 		// the --badge state is the setup the pre-run check reads and fixes:
 		// "all" has something on every line.
-		const bool all                                                  = m_badge == "all";
-		m_cheats                                                        = all || m_badge == "cheats";
-		m_plugins                                                       = all || m_badge == "plugins";
-		m_mods                                                          = all || m_badge == "mods" || m_badge == "both";
-		m_modpacks                                                      = all || m_badge == "modpacks";
-		m_render_scale                                                  = all ? 0.75f : 1.0f;
-		m_values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
+		const bool all                                                           = m_badge == "all";
+		m_cheats                                                                 = all || m_badge == "cheats";
+		m_plugins                                                                = all || m_badge == "plugins";
+		m_mods                                                                   = all || m_badge == "mods" || m_badge == "both";
+		m_modpacks                                                               = all || m_badge == "modpacks";
+		m_render_scale                                                           = all ? 0.75f : 1.0f;
+		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 
 		pause::pause_actions_t actions{ };
 		actions.m_context = this;
@@ -121,9 +121,8 @@ namespace p2sr::sandbox {
             setup.m_mode       = sample.m_mode;
             setup.m_values     = sample.m_values;
             setup.m_available.fill( true );
-            setup.m_render_scale                                                          = sample.m_render_scale;
-            setup.m_next_off[ static_cast< std::size_t >( p2sr::feature_t::newer_dxvk ) ] = sample.m_dxvk_off;
-            setup.m_mods_next_off                                                         = sample.m_mods_off;
+            setup.m_render_scale  = sample.m_render_scale;
+            setup.m_mods_next_off = sample.m_mods_off;
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
 			auto& sample = *static_cast< SamplePause* >( context );
@@ -137,8 +136,8 @@ namespace p2sr::sandbox {
 				say( context, "The game would run sv_cheats 0 now" );
 				break;
 			case preflight::fix_t::feature_off:
-				sample.m_dxvk_off = true;
-				say( context, "Newer DXVK would be off from the next start" );
+				sample.m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 0;
+				say( context, "The portal gun would receive shadows again now" );
 				break;
 			case preflight::fix_t::render_scale:
 				sample.m_render_scale = 1.0f;

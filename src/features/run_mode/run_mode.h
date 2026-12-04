@@ -77,7 +77,7 @@ namespace p2sr::run_mode {
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, whether a modpack is mounted, whether a display
 	// adjustment awaiting approval is on, and the game's settings. an active
-	// pending_approval feature (Newer DXVK, say) makes it "Unverified fixes
+	// pending_approval feature (no_viewmodel_shadow, say) makes it "Unverified fixes
 	// on", and so does an unverified display adjustment (Render scale below
 	// 100% or Intensity other than 1, #497), except the modpacks row:
 	// modpacks count only while one is mounted, with their own reason (#464).

@@ -21,14 +21,15 @@ namespace p2sr::tests {
 			return 1u << static_cast< std::uint32_t >( reason );
 		}
 
-		// a run mode setup with every row installed and at its default: Newer
-		// DXVK on, as a stock setup has it.
+		// a run mode setup with every row installed, at its default but for
+		// instant savestates: on, a pending row for the fixes reason.
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons };
 			setup.m_mode   = run_mode_t::run;
 			setup.m_values = default_features( );
 			setup.m_available.fill( true );
+			setup.m_values[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = 1;
 			return setup;
 		}
 
@@ -72,7 +73,7 @@ namespace p2sr::tests {
 
 			const std::size_t count = lines_for( stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) ), lines );
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
-			       text_is( lines[ 2 ].m_title, "Newer DXVK" ) && !lines[ 2 ].m_counts && text_is( lines[ 3 ].m_title, "Modpacks loaded" ) && !lines[ 3 ].m_counts;
+			       text_is( lines[ 2 ].m_title, "Instant savestates" ) && !lines[ 2 ].m_counts && text_is( lines[ 3 ].m_title, "Modpacks loaded" ) && !lines[ 3 ].m_counts;
 		}
 
 		// "Unverified fixes on" splits into what is behind it: each pending
@@ -85,16 +86,16 @@ namespace p2sr::tests {
 			setup.m_intensity                                                              = 1.2f;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 4 && lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::newer_dxvk ) &&
-			          lines[ 1 ].m_feature == static_cast< std::int32_t >( feature_t::no_viewmodel_shadow ) && text_is( lines[ 1 ].m_button, "Turn off" ) &&
+			bool        ok    = count == 4 && lines[ 1 ].m_feature == static_cast< std::int32_t >( feature_t::instant_savestates ) &&
+			          lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::no_viewmodel_shadow ) && text_is( lines[ 0 ].m_button, "Turn off" ) &&
 			          static_cast< fix_t >( lines[ 2 ].m_fix ) == fix_t::render_scale && text_is( lines[ 2 ].m_button, "Set to 100%" ) &&
 			          static_cast< fix_t >( lines[ 3 ].m_fix ) == fix_t::intensity && lines[ 3 ].m_feature == -1;
 
 			// the modpacks row has its own reason; a row that isn't installed isn't active.
-			setup                                                                 = stock_setup( bit( reason_t::fixes ) );
-			setup.m_values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 0;
-			count                                                                 = lines_for( setup, lines );
-			ok                                                                    = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix;
+			setup                                                                         = stock_setup( bit( reason_t::fixes ) );
+			setup.m_values[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = 0;
+			count                                                                         = lines_for( setup, lines );
+			ok                                                                            = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix;
 
 			// in practice mode practice_only rows don't count as pending.
 			setup = stock_setup( bit( reason_t::practice ) );
@@ -109,12 +110,12 @@ namespace p2sr::tests {
 			std::size_t        count = lines_for( setup, lines );
 			bool               ok    = count == 3 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && lines[ 2 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
 
-			setup.m_next_off[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = true;
-			setup.m_mods_next_off                                                   = true;
-			setup.m_modpacks_leaving                                                = true;
-			count                                                                   = lines_for( setup, lines );
-			ok                                                                      = ok && count == 3 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) &&
-			     !lines[ 1 ].m_can_fix && text_is( lines[ 1 ].m_when, "Next start" ) && text_is( lines[ 1 ].m_title, "Newer DXVK" ) && !lines[ 2 ].m_can_fix &&
+			setup.m_next_off[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = true;
+			setup.m_mods_next_off                                                           = true;
+			setup.m_modpacks_leaving                                                        = true;
+			count                                                                           = lines_for( setup, lines );
+			ok                                                                              = ok && count == 3 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) &&
+			     !lines[ 1 ].m_can_fix && text_is( lines[ 1 ].m_when, "Next start" ) && text_is( lines[ 1 ].m_title, "Instant savestates" ) && !lines[ 2 ].m_can_fix &&
 			     text_is( lines[ 2 ].m_when, "Leaving the map" );
 
 			// too little room drops the rest, never writes past it.
@@ -143,8 +144,8 @@ namespace p2sr::tests {
 				actions.m_read    = []( void* context, preflight::setup_t& setup ) {
                     setup = static_cast< const log_t* >( context )->m_setup;
 				};
-				// Switch to Run clears the practice line, Turn off on Newer
-				// DXVK leaves it until the next start.
+				// Switch to Run clears the practice line, Turn off on
+				// instant savestates leaves them until the next start.
 				actions.m_fix = []( void* context, fix_t fix, feature_t feature ) {
 					auto& log = *static_cast< log_t* >( context );
 					if( fix == fix_t::run_mode ) {
@@ -152,9 +153,9 @@ namespace p2sr::tests {
 						log.m_log += "run;";
 						return true;
 					}
-					if( fix == fix_t::feature_off && feature == feature_t::newer_dxvk ) {
-						log.m_setup.m_next_off[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = true;
-						log.m_log += "dxvk off;";
+					if( fix == fix_t::feature_off && feature == feature_t::instant_savestates ) {
+						log.m_setup.m_next_off[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = true;
+						log.m_log += "savestates off;";
 						return true;
 					}
 					log.m_log += "other;";
@@ -185,7 +186,7 @@ namespace p2sr::tests {
 
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.showing( ) && rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
-			// practice (fix), plugins (next start), Newer DXVK (fix).
+			// practice (fix), plugins (next start), instant savestates (fix).
 			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) && !screen.line( 1 ).m_can_fix;
 
 			screen.key( ui_key::enter );
@@ -195,8 +196,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			screen.key( ui_key::up );
 			const bool stays = screen.focus( ) == 1;
-			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;dxvk off;" && !screen.line( 1 ).m_can_fix && text_is( screen.line( 1 ).m_when, "Next start" ) && screen.focus( ) == -1;
-			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;dxvk off;";
+			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;savestates off;" && !screen.line( 1 ).m_can_fix && text_is( screen.line( 1 ).m_when, "Next start" ) && screen.focus( ) == -1;
+			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;savestates off;";
 
 			// nothing left: Run · legal.
 			rig.m_log.m_setup = stock_setup( 0 );

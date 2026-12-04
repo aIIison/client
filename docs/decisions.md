@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-04 · maintainer · Newer DXVK is allowed in runs
+**Decision:** Newer DXVK is approved for runs. The client as a whole still isn't approved for
+submissions to the boards.
+**Means:** [#720](https://github.com/aIIison/client/issues/720): the `newer_dxvk` row is `allowed`,
+so a stock setup's badge reads "Run · legal"; the player guide and docs/verification.md say so.
+
 ### 2026-12-04 · maintainer · Virtual calls on game objects go through interface classes
 **Decision:** a virtual call on an engine object is written inside the interface class for that object in `src/engine/interfaces/`, and the code that needs it calls that class's named methods. `call_virtual` stays the one shared helper. A class keeps its own slot numbers and version string.
 **Means:** [#724](https://github.com/aIIison/client/issues/724): `sdk::IInputStackSystem` in `src/engine/interfaces/input_stack.h` replaces the raw calls in `frontend/menu_cursor.cpp`, and its slots leave `frontend_signatures_t`, since they are the same on both OS. `docs/style.md` states the rule, and `docs/re/frontend.md` names the methods. The other raw call sites are tracked in #725.

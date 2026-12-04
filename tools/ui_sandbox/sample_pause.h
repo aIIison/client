@@ -53,7 +53,6 @@ namespace p2sr::sandbox {
 		bool                       m_mods_off{ };
 		bool                       m_modpacks{ true };
 		float                      m_render_scale{ 0.75f };
-		bool                       m_dxvk_off{ };
 		run_mode_t                 m_mode{ run_mode_t::run };
 		std::string                m_badge;
 		int                        m_closed_frames{ };
