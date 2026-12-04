@@ -124,7 +124,7 @@ namespace p2sr::tests {
 			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && std::strcmp( rows[ 0 ].m_watch[ 0 ], "Watch" ) == 0 && !rows[ 0 ].m_watch[ 1 ][ 0 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 

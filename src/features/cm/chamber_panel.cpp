@@ -39,8 +39,8 @@ namespace p2sr::cm {
 		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ), sizeof( boards::board_row_t::m_runners[ 1 ] ) },
-		    { "watch", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 0 ] ), sizeof( boards::board_row_t::m_watch[ 0 ] ) },
-		    { "watch_partner", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 1 ] ), sizeof( boards::board_row_t::m_watch[ 1 ] ) },
+		    { "has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 0 ] ), 0 },
+		    { "partner_has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 1 ] ), 0 },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};

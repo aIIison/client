@@ -199,30 +199,81 @@
 	white-space: nowrap;
 }
 
-/* a coop run's players take a line each, in their robot's colour, beside
-   the button for their demo. */
+.board-buttons {
+	display: flex;
+	flex-direction: row;
+	gap: 10dp;
+}
+
+/* a coop run (#714): its players under each other, each on a strip of their
+   robot's colour with the button for their own demo, then the time they share. */
 .board-row.coop {
-	height: 62dp;
+	height: 70dp;
+	padding: 0dp 4dp 0dp 10dp;
 }
 
-.board-runner {
-	height: 28dp;
-	line-height: 28dp;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.board-row.coop .board-buttons {
+	width: 84dp;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4dp;
 }
 
-.board-runner.atlas {
+.board-row.coop .board-rank {
+	width: 24dp;
+}
+
+.board-players {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	gap: 2dp;
+}
+
+.board-player {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 30dp;
+	gap: 8dp;
+	padding: 0dp 2dp 0dp 10dp;
+	border-radius: 6dp;
+	border-left: 3dp #5E646E;
+	background-color: #FFFFFF0A;
+	color: #ECEDEF;
+}
+
+.board-player.atlas {
+	border-left-color: #7FB2FF;
+	background-color: #7FB2FF14;
+}
+
+.board-player.pbody {
+	border-left-color: #F0A35E;
+	background-color: #F0A35E14;
+}
+
+.no-demo {
+	padding-right: 8dp;
+	font-size: 12dp;
+	color: #868C96;
+}
+
+.board-roles {
+	display: flex;
+	flex-direction: row;
+	gap: 14dp;
+	padding: 4dp 0dp 4dp 45dp;
+	font-size: 12dp;
+}
+
+.board-roles .atlas {
 	color: #7FB2FF;
 }
 
-.board-runner.pbody {
+.board-roles .pbody {
 	color: #F0A35E;
-}
-
-.board-row.coop .board-link .button {
-	margin: 1dp 0dp;
 }
 
 .board-row .button.small {

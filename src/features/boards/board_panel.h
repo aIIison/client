@@ -30,10 +30,10 @@ namespace p2sr::boards {
 		bool         m_you;         // the player's own place
 		bool         m_gap_before;  // places are left out above this one
 		bool         m_coop;
-		bool         m_roles;            // coop: the first runner is blue, the second orange
-		char         m_watch[ 2 ][ 8 ];  // the button for each runner's demo, empty without one
-		bool         m_has_video;        // a runner has a YouTube or autorender video
-		bool         m_compared;         // the timer's splits compare against this run (#304)
+		bool         m_roles;          // coop: the first runner is blue, the second orange
+		bool         m_has_demo[ 2 ];  // each runner's own
+		bool         m_has_video;      // a runner has a YouTube or autorender video
+		bool         m_compared;       // the timer's splits compare against this run (#304)
 	};
 
 	// what the panel shows for one chamber.

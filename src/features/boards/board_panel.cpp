@@ -64,8 +64,7 @@ namespace p2sr::boards {
 			row.m_has_video  = video_url( entry, url, sizeof( url ) );
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
-				if( entry.m_runners[ runner ].m_demo_id > 0 )
-					copy_text( row.m_watch[ runner ], entry.m_roles ? robot_label( runner_robot( entry, runner ) ) : "Watch" );
+				row.m_has_demo[ runner ] = entry.m_runners[ runner ].m_demo_id > 0;
 			}
 		}
 	}

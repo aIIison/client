@@ -81,8 +81,9 @@ namespace p2sr::sandbox {
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
 		bool                                                 m_cm_long{ };      // --cm long: hour-long times (#652)
 		bool                                                 m_cm_loading{ };   // --cm loading: the times come late (#643)
+		bool                                                 m_cm_board{ };     // --cm board [map]: the chamber's Board tab (#714)
 		bool                                                 m_fullgame_menu{ };
-		std::string                                          m_stats;  // --cm stats [map] or --fullgame-menu stats [many]: the attempt stats (#614)
+		std::string                                          m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool                                                 m_practice{ };
 		bool                                                 m_demos{ };
 		bool                                                 m_game_options{ };

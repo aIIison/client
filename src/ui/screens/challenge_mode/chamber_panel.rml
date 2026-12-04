@@ -10,7 +10,7 @@
 	the open tab (cm::panel_tab_t: 0 the runs, 1 the PB history, 2 the stats,
 	3 the board). The board is the chamber's (task 3.11):
 	board_rows are its top places and the ones around the player's, each
-	with Watch (the run's demo) and Video (its page in the browser). The PB
+	with Watch (the run's demo) and Video (its page in the browser); in coop each player has a Watch (#714). The PB
 	is the better of the player's board time and their local PB; pb_note
 	says which. The PB history shows pb_history, the board's and the local PBs
 	merged (#166). panel_waiting says which of them still wait for the boards
@@ -60,22 +60,33 @@
 				<span class="board-line">{{ compare_line }}</span>
 				<span class="caption text-5">{{ compare_note }}</span>
 			</div>
+			<div class="board-roles" data-if="board_rows.size &gt; 0 &amp;&amp; board_rows[0].coop">
+				<span class="atlas">Atlas (blue)</span>
+				<span class="pbody">P-body (orange)</span>
+			</div>
 			<div data-for="entry : board_rows">
 				<div class="board-gap" data-if="entry.gap_before">···</div>
 				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<span class="board-name" data-if="!entry.coop">{{ entry.name }}</span>
-					<div class="board-name" data-if="entry.coop">
-						<div class="board-runner" data-class-atlas="entry.roles">{{ entry.runner }}</div>
-						<div class="board-runner" data-class-pbody="entry.roles">{{ entry.partner }}</div>
+					<div class="board-players" data-if="entry.coop">
+						<div class="board-player" data-class-atlas="entry.roles">
+							<span class="board-name">{{ entry.runner }}</span>
+							<div class="button small" data-if="entry.has_demo" data-event-click="watch_run(entry.row, 0)">Watch</div>
+							<span class="no-demo" data-if="!entry.has_demo">No demo</span>
+						</div>
+						<div class="board-player" data-class-pbody="entry.roles">
+							<span class="board-name">{{ entry.partner }}</span>
+							<div class="button small" data-if="entry.partner_has_demo" data-event-click="watch_run(entry.row, 1)">Watch</div>
+							<span class="no-demo" data-if="!entry.partner_has_demo">No demo</span>
+						</div>
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
-					<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
-					<div class="board-link">
-						<div class="button small" data-visible="entry.watch != ''" data-event-click="watch_run(entry.row, 0)">{{ entry.watch }}</div>
-						<div class="button small" data-if="entry.coop" data-visible="entry.watch_partner != ''" data-event-click="watch_run(entry.row, 1)">{{ entry.watch_partner }}</div>
+					<div class="board-buttons">
+						<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
+						<div class="board-link" data-if="!entry.coop"><div class="button small" data-if="entry.has_demo" data-event-click="watch_run(entry.row, 0)">Watch</div></div>
+						<div class="board-link" data-if="!entry.coop || entry.has_video"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 					</div>
-					<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 				</div>
 			</div>
 			<div class="download swap" data-class-hidden="!downloading">
