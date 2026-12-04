@@ -1,0 +1,59 @@
+#include "key_releases.h"
+
+#include "address.h"
+#include "interface_factory.h"
+#include "interfaces/input_system.h"
+
+namespace p2sr {
+
+	KeyReleases* KeyReleases::m_instance{ };
+
+	KeyReleases::~KeyReleases( ) {
+		remove( );
+	}
+
+	bool KeyReleases::install( const portal2_modules_t& modules ) {
+		if( m_instance || !modules.m_input_system )
+			return false;
+
+		auto* input_system = static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
+		if( !input_system || !*input_system )
+			return false;
+
+		void** slot = *input_system + sdk::IInputSystem::poll_input_state_slot;
+		if( !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) || !modules.m_input_system.contains( Address{ *slot }, 1 ) )
+			return false;
+
+		m_count    = 0;
+		m_instance = this;
+		if( !m_poll.install( slot, reinterpret_cast< void* >( &PollInputState ) ) ) {
+			m_instance = nullptr;
+			return false;
+		}
+		return true;
+	}
+
+	void KeyReleases::remove( ) {
+		m_poll.remove( );
+		m_count = 0;
+		if( m_instance == this )
+			m_instance = nullptr;
+	}
+
+	void P2SR_THISCALL_HOOK KeyReleases::PollInputState( void* self P2SR_EDX ) {
+		KeyReleases* releases = m_instance;
+		const auto   original = releases ? releases->m_poll.previous< poll_fn_t >( ) : nullptr;
+		if( !original )
+			return;
+
+		original( self );
+		auto*                  input  = static_cast< sdk::IInputSystem* >( self );
+		const int              count  = input->GetEventCount( );
+		const sdk::InputEvent* events = count > 0 ? input->GetEventData( ) : nullptr;
+		for( int index = 0; events && index < count; ++index ) {
+			if( events[ index ].m_type == sdk::InputEvent::button_released && releases->m_count < releases->m_codes.size( ) )
+				releases->m_codes[ releases->m_count++ ] = events[ index ].m_data;
+		}
+	}
+
+}

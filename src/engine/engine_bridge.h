@@ -16,6 +16,7 @@
 #include "game_state.h"
 #include "robot.h"
 #include "held_buttons.h"
+#include "key_releases.h"
 #include "map_entities.h"
 #include "mod_console.h"
 #include "world_draw.h"
@@ -264,8 +265,13 @@ namespace p2sr {
 		// IVEngineClient::Key_BindingForKey answers it: the engine's own
 		// string, valid until the bind changes. null for no bind, a code out
 		// of range, or before the engine is there. game thread only; for
-		// screens that read the binds when they open, never per frame.
+		// screens that read the binds when they open, and for a key that went up.
 		const char* key_binding( std::int32_t code ) const noexcept;
+
+		// the keys that went up since the last frame.
+		KeyReleases& key_releases( ) noexcept {
+			return m_key_releases;
+		}
 
 		// the material system's current video mode: the size, whether the
 		// game runs windowed, and whether that window has no border. false
@@ -647,6 +653,7 @@ namespace p2sr {
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };
 		DemoPlayer               m_demo_player;
+		KeyReleases              m_key_releases;
 		PlayerModel              m_player_model;
 		DemoRecorderData         m_demo_recorder_data;
 		sdk::IFileSystem*        m_file_system{ };

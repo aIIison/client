@@ -360,6 +360,39 @@ test run; hiding its parent covers it whenever it opens.
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
 
+#### Keys let go: `IInputSystem` in `src/engine/interfaces/input_system.h`, `PollInputState` (12), `GetEventCount` (19), `GetEventData` (20)
+
+- **Module:** `inputsystem.dll`; Linux `inputsystem.so` (hashes in [fixes.md](fixes.md)).
+- **Function:** `InputSystemVersion001`'s object, vtable `0x10018394` (its constructor and factory
+  are in fixes.md, "no_focus_sleep"). Slots 19 (`0x10001c20`) and 20 (`0x10001c70`) return `+0x3650`
+  and `+0x3644`: the count and data of the events the last `PollInputState` (slot 12, `0x10003540`)
+  moved into the current state (`+0x1ffc`). The function that adds an event (`0x10002050`) writes
+  five ints: type, tick and three of data. A key's release (`0x100021b0`) passes its type first and
+  its engine code third. The slot order and type 1 for a release are the public Source SDK's
+  (`iinputsystem.h`, `InputEnums.h`).
+- **Not used:** slots 14 to 16 (key down, pressed and released tick). A tap between two reads, or a
+  wheel notch, never shows as down, and the read copies only the first key's ticks: a game run saw
+  K's released tick stay 0.
+- **Used by:** `src/engine/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
+  after each call, for `game_options::release_key` (#710). Reading them once a frame isn't enough: the
+  game polls more often than it draws, and a game run missed every other tap.
+- **Why:** `engine.so` `0x49ba80` runs a key's bind (its release format `-%s %i\n` is `0x7a12b0`,
+  one reference; `engine.dll` has the same two formats side by side). A bind that starts with `+`
+  is sent with the key's code after it, and again with `-` for its first character when the key
+  goes up. Any other bind does nothing on a release. So `+jump; +use` sends `-jump; +use 65`, and
+  the use stays held.
+- **Signature (Windows):** n/a, the interface string and a vtable slot.
+- **Signature (Linux):** the same slots. The vtable is `0x37638`; entries 19 (`0x10690`) and
+  20 (`0x106a0`) return `+0x3654` and `+0x3648`.
+- **Matches:** n/a (a slot, not a scan).
+- **How found:** the vtables' entries read and decoded from the shipped files; IDA (idalib) for the
+  engine's function.
+- **Evidence:** the bytes above, from the hashed binaries.
+- **Confidence:** observed, and confirmed in the game on Windows (`tests/game/key_combo.cfg`).
+- **Status:** Windows verified in the game; Linux `observed` (static).
+- **Risks:** a game update that reorders `IInputSystem`. Install checks that slot 12 and
+  its target are inside the module; it can't tell the order is the same.
+
 ### The pause menu (task 3.14, #139)
 
 Binaries as in the table above (`engine.dll` `49ac3268…`, `client.dll` `1b22a500…`), copies in

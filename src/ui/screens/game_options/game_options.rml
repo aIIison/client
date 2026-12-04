@@ -11,7 +11,8 @@
 		page says which one shows, and every row carries its page. kind is
 		0 a switch, 1 a number, 2 a choice (a dropdown, ui/dropdown.h), 3 a key binding: its keys one by one
 		(key0..key3 with their codes, key_count of them in all), each with its
-		own remove. The values are the game's own cvars and binds, read when the
+		own remove, and what else those keys do (other0..other2, other_count in
+		all, #710). The values are the game's own cvars and binds, read when the
 		page opens. The navigation is Settings' own (SettingsScreen::bind_navigation),
 		bound into this model; under this page it lists the page's sub-sections
 		(sections, each row's section), and one shows at a time (subsection),
@@ -71,6 +72,16 @@
 			background-color: #15171B;
 			font-size: 13dp;
 			color: #ECEDEF;
+		}
+
+		/* what else the row's keys do. */
+		.key-others {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8dp;
+			margin-top: 8dp;
 		}
 
 		.key-remove {
@@ -137,6 +148,14 @@
 							<div class="setting-label">{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 							<div class="option-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
+							<div class="key-others" data-if="row.kind == 3 &amp;&amp; row.other_count &gt; 0">
+								<span class="key-none">Also</span>
+								<div class="key-chip"><span>{{ row.other0 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 0)">&#215;</div></div>
+								<div class="key-chip" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 1)">&#215;</div></div>
+								<div class="key-chip" data-if="row.other_count &gt; 2"><span>{{ row.other2 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 2)">&#215;</div></div>
+								<span class="key-more" data-if="row.other_count &gt; 3">+{{ row.other_count - 3 }}</span>
+								<div class="button small" data-event-click="clear_shared(row.id)">Clear {{ row.shared_key }}</div>
+							</div>
 						</div>
 						<div class="option-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>

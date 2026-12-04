@@ -531,6 +531,17 @@ namespace p2sr {
 		m_start_map[ 0 ] = '\0';
 	}
 
+	void Client::held_keys_frame( void* context, const frame_event_t& ) {
+		auto&                        client = *static_cast< Client* >( context );
+		game_options::held_sources_t sources{ };
+		sources.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+		sources.m_command = member_callback< &Client::run_command >;
+		sources.m_context = &client;
+		client.m_engine.key_releases( ).take( [ &sources ]( std::int32_t code ) {
+			game_options::release_key( sources, code );
+		} );
+	}
+
 	// an option held through loads (hold_fov, hold_viewmodel_fov) is kept
 	// only while its hold is active: without it, the next load resets the
 	// cvar anyway.
@@ -581,5 +592,4 @@ namespace p2sr {
 		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", m_triggers.status( ) );
 		m_ui.toast( toast, toast_t::warning );
 	}
-
 }

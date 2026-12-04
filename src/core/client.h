@@ -52,6 +52,7 @@
 #include "update_check/update_check.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/held_keys.h"
 #include "game_options/remembered_cvar.h"
 #include "leaderboard.h"
 #include "boards/boards.h"
@@ -320,6 +321,9 @@ namespace p2sr {
 		// link and the match lobby; installed with the coop lobby.
 		void        install_host_swap( );
 		static void host_swap_frame( void* client, const frame_event_t& event );
+
+		// a key that runs several commands lets go of all of them (#710).
+		static void held_keys_frame( void* client, const frame_event_t& event );
 
 		// Settings > About, after every other page, and the update check that
 		// fills its line (#385).

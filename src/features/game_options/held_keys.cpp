@@ -1,0 +1,59 @@
+#include "held_keys.h"
+
+#include <cstdio>
+#include <string_view>
+
+namespace p2sr::game_options {
+	namespace {
+		std::string_view trimmed( std::string_view text ) noexcept {
+			while( !text.empty( ) && ( text.front( ) == ' ' || text.front( ) == '\t' ) )
+				text.remove_prefix( 1 );
+			while( !text.empty( ) && ( text.back( ) == ' ' || text.back( ) == '\t' ) )
+				text.remove_suffix( 1 );
+			return text;
+		}
+	}
+
+	bool missing_releases( const char* bind, std::int32_t code, char* line, std::size_t size ) noexcept {
+		if( size > 0 )
+			line[ 0 ] = '\0';
+		if( !bind || !bind[ 0 ] )
+			return false;
+
+		// a bind that starts with a '+' is sent with the key's code after it,
+		// so its last command was pressed by that key and no other.
+		const bool       coded = bind[ 0 ] == '+';
+		std::string_view rest{ bind };
+		std::size_t      length{ };
+		bool             first{ true };
+		bool             any{ };
+		while( !rest.empty( ) ) {
+			const std::size_t      end  = rest.find( ';' );
+			const std::string_view part = trimmed( rest.substr( 0, end ) );
+			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
+			const bool by_game          = first && coded;
+			first                       = false;
+			if( by_game || part.size( ) < 2 || part.front( ) != '+' )
+				continue;
+
+			any = true;
+			char number[ 16 ]{ };
+			if( coded && rest.empty( ) )
+				std::snprintf( number, sizeof( number ), " %d", code );
+			const int written = std::snprintf( line + length, size - length, "%s-%.*s%s", length ? ";" : "", static_cast< int >( part.size( ) - 1 ), part.data( ) + 1, number );
+			if( written < 0 || static_cast< std::size_t >( written ) >= size - length ) {
+				line[ length ] = '\0';
+				break;
+			}
+			length += static_cast< std::size_t >( written );
+		}
+
+		return any;
+	}
+
+	void release_key( const held_sources_t& sources, std::int32_t code ) noexcept {
+		char line[ max_bind_length + 32 ];
+		if( missing_releases( sources.m_binding( sources.m_context, code ), code, line, sizeof( line ) ) )
+			sources.m_command( sources.m_context, line );
+	}
+}

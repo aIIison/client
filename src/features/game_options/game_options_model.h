@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <vector>
 
 // the game's own options as Settings pages (Video, Audio, Controls, Binds):
 // every value is one of the game's cvars or binds, read when a page opens and
@@ -86,6 +87,9 @@ namespace p2sr::game_options {
 	// are counted after them.
 	inline constexpr std::size_t row_keys{ 4 };
 
+	// the other commands on a row's keys it lists, each with its own remove.
+	inline constexpr std::size_t row_others{ 3 };
+
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct option_row_t {
 		std::int32_t m_id;       // the option, for the events
@@ -95,7 +99,7 @@ namespace p2sr::game_options {
 		bool         m_heading;
 		bool         m_on;         // a toggle's value
 		bool         m_capturing;  // a key row waiting for a key
-		bool         m_conflict;   // a key row sharing a key, or a note that needs reading
+		bool         m_conflict;   // a note that needs reading
 		bool         m_disabled;   // can't change right now (m_note says why)
 		float        m_number;     // a number's value, as the game holds it
 		float        m_minimum;
@@ -107,6 +111,9 @@ namespace p2sr::game_options {
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
+		std::int32_t m_other_count;                  // what else those keys do (#710), all of it
+		char         m_others[ row_others ][ 64 ];   // the first ones: "Space: Use"
+		char         m_shared_key[ 24 ];             // the first one's key, for clear_shared_key
 	};
 
 	// one sub-section of a page, as the navigation lists it under the page.
@@ -118,7 +125,7 @@ namespace p2sr::game_options {
 
 	// the binds the page knows, one command per engine key code.
 	inline constexpr std::size_t bind_code_count{ 114 };  // settings::key_last + 1
-	inline constexpr std::size_t max_bind_length{ 160 };
+	inline constexpr std::size_t max_bind_length{ 512 };  // the longest line the game's console takes
 
 	struct bind_table_t {
 		std::array< std::array< char, max_bind_length >, bind_code_count > m_commands{ };
@@ -221,8 +228,7 @@ namespace p2sr::game_options {
 		// key rows: capture waits for the next key; Escape cancels it (the
 		// game ignores binds on Escape: a run of tests/game/options.cfg left
 		// "bind ESCAPE" without effect), a key the engine can name is added
-		// to the action's keys. the key is taken from whatever held it
-		// before; the action keeps its other keys.
+		// to the action's keys, and whatever else the key does stays (#710).
 		bool begin_capture( std::size_t option );
 		bool capture_key( std::int32_t engine_code );
 		void cancel_capture( );
@@ -231,6 +237,12 @@ namespace p2sr::game_options {
 		// else the key does; clear_key unbinds all of them.
 		bool remove_key( std::size_t option, std::int32_t engine_code );
 		bool clear_key( std::size_t option );
+
+		// the other commands on a key row's keys (#710), in the row's order:
+		// takes one of them off its key, or unbinds the first one's key
+		// altogether. false when there is none.
+		bool remove_other( std::size_t option, std::size_t index );
+		bool clear_shared_key( std::size_t option );
 
 		// takes command off every key it is bound to; false when no key had
 		// it. The Settings row menu's Remove uses this (#655).
@@ -282,6 +294,12 @@ namespace p2sr::game_options {
 			float m_value;
 		};
 
+		// a command that shares a key with a row's own.
+		struct other_command_t {
+			std::int32_t m_code;
+			std::string  m_command;
+		};
+
 		// one row of Setting binds.
 		struct setting_bind_row_t {
 			char m_command[ 96 ];
@@ -289,6 +307,9 @@ namespace p2sr::game_options {
 			char m_description[ 160 ];
 			bool m_kept;  // opened by add_setting_bind and waiting for its first key
 		};
+
+		std::vector< other_command_t > others_of( std::size_t option ) const;
+		std::string                    label_of_command( const std::string& command ) const;
 
 		void read( );
 		void read_binds( );
@@ -330,7 +351,7 @@ namespace p2sr::game_options {
 		std::array< setting_bind_row_t, max_setting_binds >         m_setting_binds{ };
 		std::size_t                                                 m_setting_bind_count{ };
 		std::size_t                                                 m_capturing{ no_option };
-		std::array< char, 96 >                                      m_last_note{ };  // what the last bind replaced
+		std::array< char, 96 >                                      m_last_note{ };  // why the last key couldn't be added
 		std::size_t                                                 m_last_option{ no_option };
 		std::array< option_row_t, max_rows >                        m_rows{ };
 		std::size_t                                                 m_count{ };
