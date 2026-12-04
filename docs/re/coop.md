@@ -1088,6 +1088,35 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 
 ---
 
+## Connection quality (#612)
+
+The HUD's **Coop connection** reads what the engine's own net channel measures. Nothing is sent for it.
+
+- **Module:** `engine.dll`, `engine.so`. The slots are the same on both OSes, as none of these
+  interfaces has a virtual destructor.
+
+  | Call | Slot | Windows | Linux |
+  |---|---|---|---|
+  | `VEngineClient015` `GetNetChannelInfo( )`: the client's channel to the server | 74 | `0x1007aa30` | `0x38aba0` |
+  | `VEngineServer022` `GetPlayerNetInfo( client )`: the server's channel to a client | 21 | `0x10140900` | `0x5860c0` |
+  | `INetChannelInfo` `GetAvgLatency( flow )`, seconds | 10 | `0x101b73d0` | `0x4d9b70` |
+  | `INetChannelInfo` `GetAvgLoss( flow )`, 0 to 1 | 11 | `0x101b73f0` | `0x4d9b90` |
+  | `INetChannelInfo` `GetAvgChoke( flow )`, 0 to 1 | 12 | `0x101b73b0` | `0x4d9b50` |
+
+- **How found:** both client calls return the channel at `+0x10` of the client state. The server call
+  checks `1..max clients` and returns the client's channel (`+0xe0`). `CNetChan`'s vtable, from its type
+  information, is `0x1038d95c` on Windows and `0x7a7a3c` on Linux; the three methods read one
+  float each from the flow's block (`0x1e2c` bytes a flow).
+- **Which flow:** as the game's own net graph does (`client.dll` `0x101d0280`): latency from the
+  outgoing flow (0), loss and choke from the incoming one (1). A host reads its guest's choke from
+  its own outgoing flow, as that is where the server holds updates back.
+- **Used by:** `EngineBridge::coop_connection`, `read_coop_connection`.
+- **Status:** verified static on both OSes. In a hidden split screen run on Windows
+  (2026-12-03) both calls returned a channel, and it read ping, loss and choke 0, as a loopback
+  does. Unverified between two machines. `p2sr_debug_coop` prints the numbers.
+
+---
+
 ## Solo Co-op's robot switch (#401)
 
 ### `in_forceuser` (client cvar)
