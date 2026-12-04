@@ -175,6 +175,13 @@ namespace p2sr::timer {
 		return gold_count;
 	}
 
+	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept {
+		if( !splits || count == 0 || ticks == no_time || splits[ count - 1 ].m_ticks == no_time || splits[ count - 1 ].m_ticks > ticks )
+			return no_time;
+
+		return ticks - splits[ count - 1 ].m_ticks;
+	}
+
 	std::int32_t finished_sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept {
 		std::int32_t sum = splits && split_count > 0 ? 0 : no_time;
 		for( std::size_t index = 0; index < split_count && sum != no_time; ++index )
@@ -255,7 +262,7 @@ namespace p2sr::timer {
 				splits[ index ].m_ticks = sum;
 			}
 			if( has_route )
-				final_ticks = sum_of_best( route, route_count, source.m_golds, gold_count );
+				final_ticks = add_segment( sum_of_best( route, route_count, source.m_golds, gold_count ), source.m_finish_gold );
 			break;
 		}
 
@@ -581,6 +588,7 @@ namespace p2sr::timer {
 		m_stored_board_ticks   = no_time;
 		m_local_pb_split_count = 0;
 		m_gold_count           = 0;
+		m_finish_gold          = no_time;
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
 			chamber_stats_t stats{ };
 			if( store->chamber( m_map, cm_category, stats ) ) {
@@ -589,7 +597,26 @@ namespace p2sr::timer {
 			}
 			m_local_pb_split_count = store->pb_splits( m_map, cm_category, m_local_pb_splits.data( ), m_local_pb_splits.size( ) );
 			m_gold_count           = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
+
+			// the finish's gold is no split's: it counts, but never lists.
+			const split_t* finish = find_split( m_golds.data( ), m_gold_count, finish_name( ) );
+			if( finish ) {
+				m_finish_gold = finish->m_ticks;
+				const auto at = m_golds.begin( ) + ( finish - m_golds.data( ) );
+				std::copy( at + 1, m_golds.begin( ) + static_cast< std::ptrdiff_t >( m_gold_count ), at );
+				--m_gold_count;
+			}
+			improve_finish( finish_segment( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks ) );
 		}
+	}
+
+	const char* Timer::finish_name( ) const noexcept {
+		return m_sources.m_triggers ? m_sources.m_triggers->finish_name( ) : "Finish";
+	}
+
+	void Timer::improve_finish( std::int32_t segment ) noexcept {
+		if( is_gold( segment, m_finish_gold ) )
+			m_finish_gold = segment;
 	}
 
 	void Timer::pick_pb( ) {
@@ -605,6 +632,7 @@ namespace p2sr::timer {
 			board     = own.m_ticks;
 			own_count = std::min( own.m_split_count, own.m_split_capacity );
 		}
+		improve_finish( finish_segment( m_own_splits.data( ), own_count, own.m_ticks ) );
 		m_gold_count = fold_golds( m_own_splits.data( ), own_count, m_golds.data( ), m_gold_count, m_golds.size( ) );
 
 		// a local PB counts only when it beats the board run (#360).
@@ -663,7 +691,7 @@ namespace p2sr::timer {
 			run.m_split_count = run.m_path_count = 0;
 		}
 
-		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, run.m_ticks, run.m_splits, std::min( run.m_split_count, run.m_split_capacity ), m_route.data( ), m_route_count };
+		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, run.m_ticks, run.m_splits, std::min( run.m_split_count, run.m_split_capacity ), m_route.data( ), m_route_count, m_finish_gold };
 		m_comparison          = chosen;
 		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
 		copy_text( m_compare_label, board && run.m_label[ 0 ] ? run.m_label : comparison_short_label( chosen ) );
@@ -702,7 +730,10 @@ namespace p2sr::timer {
 			timer->pick_pb( );
 			timer->load_comparison( );
 		} else if( timer->m_sources.m_triggers && timer->m_sources.m_triggers->revision( ) != timer->m_route_revision ) {
-			// another trigger set: the route may have changed with it.
+			// another trigger set: the route and the finish's name may have
+			// changed with it.
+			timer->load_pb( );
+			timer->pick_pb( );
 			timer->load_comparison( );
 		}
 
@@ -877,10 +908,17 @@ namespace p2sr::timer {
 			attempt.m_practice   = m_practice;
 			attempt.m_coop       = m_coop;
 
-			std::array< split_t, max_store_splits > splits{ };
+			std::array< split_t, max_store_splits + 1 > splits{ };
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
-			store->record_attempt( attempt, splits.data( ), m_split_count );
+
+			// the finish, without a time, after the splits: its segment's gold.
+			std::size_t count = m_split_count;
+			if( result == attempt_result_t::finished && count > 0 ) {
+				copy_text( splits[ count ].m_name, finish_name( ) );
+				splits[ count++ ].m_ticks = no_time;
+			}
+			store->record_attempt( attempt, splits.data( ), count );
 			// a store that couldn't open drops the write; the panel then
 			// mustn't say "Saved".
 			m_saved = store->opened( );
@@ -1094,9 +1132,14 @@ namespace p2sr::timer {
 		// this attempt's new golds count only while it does: one that
 		// doesn't never sets a gold.
 		const std::size_t counted = counts( ) ? m_split_count : 0;
+		std::int32_t      finish  = m_finish_gold;
+		if( m_state == timer_state_t::finished && counted > 0 ) {
+			const std::int32_t segment = m_ticks - m_splits[ counted - 1 ].m_split.m_ticks;
+			finish                     = is_gold( segment, finish ) ? segment : finish;
+		}
 		if( m_route_count > 0 )
-			return sum_of_best( m_route.data( ), m_route_count, m_golds.data( ), m_gold_count, m_splits.data( ), counted );
+			return add_segment( sum_of_best( m_route.data( ), m_route_count, m_golds.data( ), m_gold_count, m_splits.data( ), counted ), finish );
 
-		return m_state == timer_state_t::finished ? finished_sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counted ) : no_time;
+		return m_state == timer_state_t::finished ? add_segment( finished_sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counted ), finish ) : no_time;
 	}
 }

@@ -69,9 +69,19 @@ namespace p2sr::boards {
 
 		// a segment is the time from the split before, as the store's golds
 		// count it for a run played here.
-		std::array< split_t, max_store_splits > splits{ };
-		const std::size_t                       matched = match_segments( set, segments, count, splits.data( ), splits.size( ) );
-		std::int32_t                            previous{ };
+		std::array< split_t, max_store_splits + 1 > splits{ };
+		std::size_t                                 matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
+		if( matched == 0 )
+			return;
+
+		// the segment to the finish is every one after the last split.
+		std::int64_t finish{ };
+		for( std::size_t index = 0; index < count; ++index )
+			finish += segments[ index ].m_ticks;
+		copy_text( splits[ matched ].m_name, triggers::finish_name( set ) );
+		splits[ matched++ ].m_ticks = static_cast< std::int32_t >( finish );
+
+		std::int32_t previous{ };
 		for( std::size_t index = 0; index < matched; ++index ) {
 			const split_t&     split   = splits[ index ];
 			const std::int32_t segment = split.m_ticks - previous;

@@ -141,6 +141,7 @@ namespace p2sr::timer {
 		std::size_t    m_board_run_split_count;
 		const split_t* m_route{ };  // the route's split names: the PB's, else the trigger set's (#647)
 		std::size_t    m_route_count{ };
+		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish (#722); no_time when unknown
 	};
 
 	// ---- pace against a compared run's path -----------------------------------
@@ -268,6 +269,10 @@ namespace p2sr::timer {
 	// one. a split without a time, and the one after it, give none. returns
 	// the gold count.
 	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity ) noexcept;
+
+	// the segment from a run's last split to its finish; no_time without a
+	// split or a time.
+	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept;
 
 	// the same for an attempt whose route isn't known (no PB): its own splits
 	// are the route once it finished, and no_time before that.
@@ -585,7 +590,9 @@ namespace p2sr::timer {
 		void clear( );
 
 		// the local PB, its splits and the golds from the store's cache.
-		void load_pb( );
+		void        load_pb( );
+		const char* finish_name( ) const noexcept;
+		void        improve_finish( std::int32_t segment ) noexcept;
 
 		// the PB from the local one and the player's board run, as the
 		// boards know it now, whose segments are golds too; the splits taken
@@ -658,7 +665,8 @@ namespace p2sr::timer {
 		std::size_t                             m_pb_split_count{ };
 		std::array< split_t, max_store_splits > m_golds{ };
 		std::size_t                             m_gold_count{ };
-		std::array< split_t, max_store_splits > m_route{ };  // names only (load_route)
+		std::int32_t                            m_finish_gold{ no_time };  // from the last split to the finish (#722), not one of m_golds
+		std::array< split_t, max_store_splits > m_route{ };                // names only (load_route)
 		std::size_t                             m_route_count{ };
 		std::uint32_t                           m_route_revision{ };  // the trigger set's at the last load
 

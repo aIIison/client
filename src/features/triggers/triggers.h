@@ -163,6 +163,10 @@ namespace p2sr::triggers {
 	std::string base_path( const char* user_data, const char* map );
 	std::string user_path( const char* user_data, const char* map );
 
+	// what the segment after a set's last split is called: its stop rule, or
+	// "Finish" for a set without one.
+	const char* finish_name( const trigger_set_t& set ) noexcept;
+
 	// the set for a map: the user file when there is one, else the base file.
 	// false when neither exists; false with a message when one exists but
 	// can't be used (then the other is not tried, so a broken edit shows).
@@ -386,6 +390,10 @@ namespace p2sr::triggers {
 		// route), up to capacity; none while no set applies. they
 		// stay valid until the set changes, which revision( ) counts.
 		std::size_t split_names( const char** names, std::size_t capacity ) const noexcept;
+
+		const char* finish_name( ) const noexcept {
+			return triggers::finish_name( m_set );
+		}
 
 		std::uint32_t revision( ) const noexcept {
 			return m_revision;

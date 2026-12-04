@@ -82,6 +82,15 @@ namespace p2sr::triggers {
 		++m_revision;
 	}
 
+	const char* finish_name( const trigger_set_t& set ) noexcept {
+		for( const rule_t& rule : set.m_rules ) {
+			if( ( rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action ) == action_t::stop && !rule.m_name.empty( ) )
+				return rule.m_name.c_str( );
+		}
+
+		return "Finish";
+	}
+
 	std::size_t Matcher::split_names( const char** names, std::size_t capacity ) const noexcept {
 		std::size_t count = 0;
 		for( const rule_t& rule : m_set.m_rules ) {

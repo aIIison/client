@@ -924,6 +924,46 @@ namespace p2sr::tests {
 			return wr && routed && capped && order && unsure;
 		}
 
+		// a set of split rules and its stop rule, as the chambers' are.
+		triggers::trigger_set_t split_set( const char* name, std::initializer_list< const char* > rules, const char* stop ) {
+			triggers::trigger_set_t set;
+			set.m_name           = name;
+			set.m_default_action = triggers::action_t::split;
+			for( const char* rule : rules ) {
+				set.m_rules.emplace_back( );
+				set.m_rules.back( ).m_name = rule;
+			}
+			set.m_rules.emplace_back( );
+			set.m_rules.back( ).m_name   = stop;
+			set.m_rules.back( ).m_action = triggers::action_t::stop;
+			return set;
+		}
+
+		// a run's golds add up to its time (#722): the segment to the finish,
+		// named after the stop rule, is one of them.
+		bool test_import_finish( ) {
+			const auto total = []( const std::vector< board_gold_t >& golds ) {
+				std::int32_t sum{ };
+				for( const board_gold_t& gold : golds )
+					sum += gold.m_segment.m_ticks;
+				return sum;
+			};
+
+			// Bridge Intro, changelog 357487: the set doesn't name every leg.
+			const std::vector< leaderboard::segment_t > bridge{ { "Bridge Intro - Door Trigger", 404 }, { "Bridge Intro - asd", 268 }, { "Bridge Intro - Near Button", 44 }, { "Bridge Intro - Button Press", 50 }, { "Bridge Intro - End Wall", 252 }, { "Bridge Intro - Dialogue", 10 }, { "Bridge Intro - Flags", 83 } };
+			std::vector< board_gold_t >                 golds;
+			boards::import_golds( split_set( "Bridge Intro", { "Door Trigger", "Button Press", "Cube Portal Passthrough", "End Wall" }, "Flags" ), "sp_a2_bridge_intro", bridge.data( ), bridge.size( ), golds );
+			const bool single = golds.size( ) == 4 && total( golds ) == 1111 && golds[ 1 ].m_segment.m_ticks == 362 && text_is( golds[ 3 ].m_segment.m_name, "Flags" ) && golds[ 3 ].m_segment.m_ticks == 93;
+
+			// Doors, changelog 370127: its last split is the finish.
+			const std::vector< leaderboard::segment_t > doors{ { "Doors - Ground Blue", 141 }, { "Doors - Ground Orange", 8 }, { "Doors - Portal", 92 }, { "Doors - Portal Entry", 21 }, { "Doors - End Trigger Blue", 31 }, { "Doors - End Trigger Orange", 19 }, { "Doors - Flags Orange", 59 }, { "Doors - Flags Blue", 3 }, { "Doors - End", 0 } };
+			golds.clear( );
+			boards::import_golds( split_set( "Doors", { "Ground Blue", "Ground Orange", "Portal", "Portal Entry", "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" }, "End" ), "mp_coop_doors", doors.data( ), doors.size( ), golds );
+			const bool coop = total( golds ) == 374 && text_is( golds.back( ).m_segment.m_name, "End" ) && golds.back( ).m_segment.m_ticks == 0;
+
+			return single && coop;
+		}
+
 		// a board of runs on new boards' changelogs: place n has changelog
 		// 7000 + n.
 		std::vector< leaderboard::board_entry_t > changelog_board( std::size_t count ) {
@@ -1654,18 +1694,19 @@ namespace p2sr::tests {
 			                       history[ 0 ].m_previous_ticks == history[ 1 ].m_ticks && history[ turret - 1 ].m_previous_ticks == no_time &&
 			                       rig.m_store.pb_history( "sp_a2_ricochet", "cm", history, max_store_history ) == 2 && history[ 1 ].m_ticks == ticks_from_centiseconds( 1702, default_interval_per_tick );
 
-			// the golds: Ricochet's four splits from its run's segments.
+			// the golds: Ricochet's four splits from its run's segments, and the
+			// segment to the finish (#722); they add up to its time.
 			split_t            golds[ max_store_splits ]{ };
-			const char* const  names[]{ "Door Trigger", "Cube Area", "Catapult Trigger", "Ending Area" };
-			const std::int32_t segments[]{ 372, 188, 186, 162 };
-			bool               gold = rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 4;
-			for( std::size_t index = 0; gold && index < 4; ++index )
+			const char* const  names[]{ "Door Trigger", "Cube Area", "Catapult Trigger", "Ending Area", "Flags" };
+			const std::int32_t segments[]{ 372, 188, 186, 162, 71 };
+			bool               gold = rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 5;
+			for( std::size_t index = 0; gold && index < 5; ++index )
 				gold = text_is( golds[ index ].m_name, names[ index ] ) && golds[ index ].m_ticks == segments[ index ];
 
 			// marked as from the boards.
 			const auto history_rows = static_cast< std::int64_t >( turret_runs + coop_runs + 2 );
 			const bool sources      = rig.count( "select count( * ) from board_pbs" ) == 3 && rig.count( "select count( * ) from pb_history where source = 1" ) == history_rows &&
-			                     rig.count( "select count( * ) from pb_history where source = 0" ) == 0 && rig.count( "select count( * ) from golds where source = 1" ) == 4;
+			                     rig.count( "select count( * ) from pb_history where source = 0" ) == 0 && rig.count( "select count( * ) from golds where source = 1" ) == 5;
 
 			// reads only: the scores, three changelogs and Ricochet's two runs'
 			// segments (Turret Intro and the coop chamber have no split rules).
@@ -1678,7 +1719,7 @@ namespace p2sr::tests {
 			reads = reads && lines == 6;
 
 			char summary[ 128 ]{ };
-			boards::format_import_summary( 3, 4, static_cast< std::size_t >( history_rows ), summary, sizeof( summary ) );
+			boards::format_import_summary( 3, 5, static_cast< std::size_t >( history_rows ), summary, sizeof( summary ) );
 			const bool toasts = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 0 ].first == "Importing your times from the boards" && rig.m_toasts[ 1 ].first == summary &&
 			                    rig.m_toasts[ 1 ].second == toast_t::success;
 			const bool marked = text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ), import_profile );
@@ -1687,7 +1728,7 @@ namespace p2sr::tests {
 			const bool again = rig.m_boards.import_again( ) && rig.wait_import( ) && rig.m_boards.board_import( ).state( ) == boards::import_state_t::done;
 			rig.flush( );
 			const bool once = again && rig.count( "select count( * ) from board_pbs" ) == 3 && rig.count( "select count( * ) from pb_history" ) == history_rows &&
-			                  rig.count( "select count( * ) from golds" ) == 4;
+			                  rig.count( "select count( * ) from golds" ) == 5;
 
 			// the same Steam ID again (the next start) imports nothing.
 			const int requests = rig.m_network.m_requests;
@@ -1725,7 +1766,7 @@ namespace p2sr::tests {
 			chamber_stats_t stats{ };
 			split_t         golds[ max_store_splits ]{ };
 			return rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) && stats.m_pb_ticks == 900 && stats.m_local_pb_ticks == 900 &&
-			       stats.m_board_pb_ticks == ticks_from_centiseconds( 1631, default_interval_per_tick ) && rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 4 &&
+			       stats.m_board_pb_ticks == ticks_from_centiseconds( 1631, default_interval_per_tick ) && rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 5 &&
 			       golds[ 0 ].m_ticks == 360 && golds[ 1 ].m_ticks == 188 && rig.count( "select source from golds where name = 'Door Trigger'" ) == 0 &&
 			       rig.count( "select source from golds where name = 'Cube Area'" ) == 1;
 		}
@@ -1811,6 +1852,7 @@ namespace p2sr::tests {
 		    { "boards compare against a run", test_boards_compare },
 		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards match the boards' segments", test_match_segments },
+		    { "boards import the finish segment", test_import_finish },
 		    { "boards compare with the boards' splits", test_boards_compare_segments },
 		    { "boards own run", test_boards_own_run },
 		    { "boards demo watch", test_demo_watch },

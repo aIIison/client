@@ -196,7 +196,7 @@ namespace p2sr::tests {
 			const bool compared = rig.m_timer.pb_ticks( ) == 900 && rig.m_timer.pb_split_count( ) == 2 && rig.m_timer.pb_splits( )[ 1 ].m_ticks == 600 && rig.m_timer.split( "a", 3250 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 &&
 			                      rig.m_timer.splits( )[ 0 ].m_gold == 300 && rig.m_timer.splits( )[ 0 ].m_new_gold && rig.m_timer.split( "b", 3600 ) &&
 			                      rig.m_timer.splits( )[ 1 ].m_pb_delta == 0 && rig.m_timer.splits( )[ 1 ].m_segment == 350 && !rig.m_timer.splits( )[ 1 ].m_new_gold &&
-			                      rig.m_timer.chamber_sum_of_best( ) == 550;
+			                      rig.m_timer.chamber_sum_of_best( ) == 850;
 
 			// a restart ends it as a reset.
 			rig.frame( 3700 );
@@ -210,7 +210,7 @@ namespace p2sr::tests {
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a2_column_blocker", timer::cm_category, golds, max_store_splits );
 			return rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 900 &&
-			       gold_count == 2 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::find_split( golds, gold_count, "b" )->m_ticks == 300;
+			       gold_count == 3 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::find_split( golds, gold_count, "b" )->m_ticks == 300;
 		}
 
 		// the chamber's sum of best and each split's time save live (#613):
@@ -231,7 +231,7 @@ namespace p2sr::tests {
 			const timer::live_split_t* splits = rig.m_timer.splits( );
 			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == no_time && splits[ 1 ].m_new_gold && timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == no_time;
 			rig.stop( 1900, 900, true );
-			const bool ended = rig.m_timer.chamber_sum_of_best( ) == 650;
+			const bool ended = rig.m_timer.chamber_sum_of_best( ) == 900;
 			if( !ended || !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -239,19 +239,20 @@ namespace p2sr::tests {
 			rig.m_not_legal = 1;
 			rig.start( 3000 );
 			rig.m_timer.split( "a", 3200 );
-			const bool cheated = rig.m_timer.gold_count( ) == 2 && splits[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 650;
+			const bool cheated = rig.m_timer.gold_count( ) == 2 && splits[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 900;
 			rig.stop( 3900, 900, true );
 			rig.m_not_legal = 0;
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
 			// a counts again at 2.50 (a gold, nothing to save), b 4.00 against
-			// its 3.50: 0.50 to save, and the sum of best is 6.00.
+			// its 3.50: 0.50 to save, and the sum of best is 8.50, with the 2.50
+			// from b to the finish (#722).
 			rig.start( 5000 );
 			rig.m_timer.split( "a", 5250 );
 			rig.m_timer.split( "b", 5650 );
 			const bool second = splits[ 0 ].m_new_gold && timer::time_save( splits[ 0 ].m_segment, splits[ 0 ].m_gold ) == 0 && !splits[ 1 ].m_new_gold &&
-			                    timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == 50 && rig.m_timer.chamber_sum_of_best( ) == 600 &&
+			                    timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == 50 && rig.m_timer.chamber_sum_of_best( ) == 850 &&
 			                    timer::time_save( rig.m_timer.pb_splits( ), rig.m_timer.pb_split_count( ), rig.m_timer.golds( ), rig.m_timer.gold_count( ), "b" ) == 0;
 			rig.stop( 5900, 900, true );
 			if( !rig.flush( folder.path( ) ) )
@@ -259,7 +260,7 @@ namespace p2sr::tests {
 
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits );
-			const bool        stored     = gold_count == 2 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350;
+			const bool        stored     = gold_count == 3 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350 && std::strcmp( golds[ 2 ].m_name, "Finish" ) == 0 && golds[ 2 ].m_ticks == 250;
 			if( !( empty && first && cheated && second && stored ) )
 				std::printf( "  empty=%d first=%d cheated=%d second=%d stored=%d\n", empty, first, cheated, second, stored );
 
@@ -348,7 +349,7 @@ namespace p2sr::tests {
 				chamber_stats_t stats{ };
 				split_t         golds[ max_store_splits ]{ };
 				return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_pb_ticks == pb && stats.m_attempts == attempts &&
-				       rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits ) == 2 && golds[ 0 ].m_ticks == a && golds[ 1 ].m_ticks == b;
+				       rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits ) == 3 && golds[ 0 ].m_ticks == a && golds[ 1 ].m_ticks == b;
 			};
 
 			const bool first = attempt( 1000, 600, true ) && stored( 600, 1, 200, 100 );
@@ -839,7 +840,7 @@ namespace p2sr::tests {
 
 			// the next attempt compares against the golds added up; the PB is still the PB.
 			events.dispatch( cm_timer_start_event_t{ 2000 } );
-			const bool best = timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 600 && timer.compare_ticks( ) == 600 && timer.pb_ticks( ) == 900;
+			const bool best = timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 600 && timer.compare_ticks( ) == 900 && timer.pb_ticks( ) == 900;
 
 			// switched mid-attempt: the WR now, with no split times.
 			const bool world = config.set_text( setting, "wr" ) && timer.comparison( ) == timer::comparison_t::world_record && timer.compare_ticks( ) == 800 &&
