@@ -609,7 +609,7 @@ namespace p2sr::tests {
 			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix.m_phase == demos::start_phase_t::aligning;
 			// two ticks a frame keep the parity; the held tick flips it.
 			held = held && fix_frame( fix, true, 2 ) == action_t::none && fix_frame( fix, true, 4 ) == action_t::none && fix_frame( fix, true, 5 ) == action_t::finish &&
-			       fix.m_phase == demos::start_phase_t::off && fix_frame( fix, true, 6 ) == action_t::none;
+			       fix.m_phase == demos::start_phase_t::playing && fix_frame( fix, true, 6 ) == action_t::none;
 
 			const bool aligned = fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish;
 			const bool odd     = fix_to_check( fix, 7 ) && fix_frame( fix, true, 1 ) == action_t::hold && fix_frame( fix, true, 2 ) == action_t::finish;
@@ -633,7 +633,7 @@ namespace p2sr::tests {
 			for( std::uint32_t frame = 1; frame < demos::start_hold_frames; ++frame )
 				even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( frame ) * 12 ) == action_t::none;
 			even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12 ) == action_t::unaligned &&
-			       fix.m_phase == demos::start_phase_t::off && fix_frame( fix, true, 1000 ) == action_t::none;
+			       fix.m_phase == demos::start_phase_t::playing && fix_frame( fix, true, 1000 ) == action_t::none;
 
 			if( !( off && held && aligned && odd && odd_ok && paused && still && even ) )
 				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d even=%d\n", off, held, aligned, odd, odd_ok, paused, still, even );
@@ -690,9 +690,48 @@ namespace p2sr::tests {
 			held = held && fix_to_check( fix, 2 ) && fix_frame( fix, true, 4 ) == action_t::hold && fix_frame( fix, false, 0, false, true ) == action_t::release &&
 			       fix_frame( fix, true, 10 ) == action_t::hold;
 
-			if( !( ahead && back && held ) )
-				std::printf( "  ahead=%d back=%d held=%d\n", ahead, back, held );
-			return ahead && back && held;
+			// #646: a seek of the started demo. landing aligned holds nothing;
+			// landing on the other tick holds once the demo runs on, in pairs.
+			const auto started = [ & ] {
+				return fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish && fix_frame( fix, true, 5 ) == action_t::none;
+			};
+			bool later = started( ) && fix_frame( fix, true, 5, true ) == action_t::none && fix_frame( fix, true, 301 ) == action_t::none && fix_frame( fix, true, 303 ) == action_t::none;
+			later      = later && fix_frame( fix, true, 600 ) == action_t::none && fix_frame( fix, true, 600 ) == action_t::none && fix_frame( fix, true, 602 ) == action_t::hold &&
+			        fix_frame( fix, true, 604 ) == action_t::none && fix_frame( fix, true, 605 ) == action_t::release && fix_frame( fix, true, 607 ) == action_t::realigned;
+			// back: the demo loads again. a hold that lasted two ticks changed
+			// nothing, so the next one lets go after two frames.
+			later = later && fix_frame( fix, false, 0, false, true ) == action_t::none && fix_frame( fix, true, 40 ) == action_t::none && fix_frame( fix, true, 42 ) == action_t::hold &&
+			        fix_frame( fix, true, 43 ) == action_t::release && fix_frame( fix, true, 44 ) == action_t::none && fix_frame( fix, true, 46 ) == action_t::hold &&
+			        fix_frame( fix, true, 46 ) == action_t::none && fix_frame( fix, true, 48 ) == action_t::release && fix_frame( fix, true, 49 ) == action_t::none &&
+			        fix_frame( fix, true, 51 ) == action_t::realigned;
+			// another seek while held lets go and checks again; one that never helps gives up.
+			later             = later && fix_frame( fix, true, 100 ) == action_t::none && fix_frame( fix, true, 102 ) == action_t::hold && fix_frame( fix, true, 102, true ) == action_t::release;
+			std::size_t tries = 0;
+			for( std::int32_t tick = 200; tick < 1600; tick += 2 )
+				tries += fix_frame( fix, true, tick ) == action_t::hold ? 1 : 0;
+			later = later && tries == demos::start_tries && fix.m_phase == demos::start_phase_t::playing;
+
+			// paused: frame steps and any wait hold nothing until it runs on.
+			bool paused = started( );
+			for( std::int32_t step = 6; step < 11; ++step ) {
+				for( std::uint32_t wait = 0; wait < 2 * demos::start_still_frames; ++wait )
+					paused = paused && fix_frame( fix, true, step ) == action_t::none;
+			}
+			paused = paused && fix_frame( fix, true, 12 ) == action_t::hold;
+			// paused while held: normal ticks until it runs on again.
+			for( std::uint32_t wait = 1; wait < demos::start_still_frames; ++wait )
+				paused = paused && fix_frame( fix, true, 12 ) == action_t::none;
+			paused = paused && fix_frame( fix, true, 12 ) == action_t::release && fix_frame( fix, true, 12 ) == action_t::none && fix_frame( fix, true, 14 ) == action_t::hold;
+
+			// stopped: nothing left to watch.
+			bool stopped = started( );
+			for( std::uint32_t frame = 0; frame <= demos::start_gap_frames; ++frame )
+				stopped = stopped && fix_frame( fix, false, 0 ) == action_t::none;
+			stopped = stopped && fix.m_phase == demos::start_phase_t::off;
+
+			if( !( ahead && back && held && later && paused && stopped ) )
+				std::printf( "  ahead=%d back=%d held=%d later=%d paused=%d stopped=%d\n", ahead, back, held, later, paused, stopped );
+			return ahead && back && held && later && paused && stopped;
 		}
 
 		// the engine side of the fix, as the tests drive it.
@@ -797,6 +836,22 @@ namespace p2sr::tests {
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_path == single && started.m_tick == 3;
 
+			// #646: a seek lands on the other tick: the same hold, the demo's
+			// commands with it, and it doesn't start again.
+			started = { };
+			play( true, 110 );
+			play( true, 112 );
+			bool sought = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
+			play( true, 113 );
+			sought = sought && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == -1;
+			// stopped while held after a seek: back to the value it had.
+			play( false, 0, true );
+			play( true, 10 );
+			play( true, 12 );
+			sought = sought && engine.m_alternate == "0";
+			play( false, 0 );
+			sought = sought && engine.m_alternate == "1" && !engine.m_blocked;
+
 			// stopped while held: back to the value it had.
 			started            = { };
 			engine.m_alternate = "2";
@@ -845,10 +900,10 @@ namespace p2sr::tests {
 			start.remove( );
 			const bool removed = engine.m_alternate == "1" && !engine.m_blocked;
 
-			if( !( aligned && stopped && unaligned && replaced && pairless && removed ) )
-				std::printf( "  aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", aligned, stopped, unaligned, replaced, pairless, removed,
+			if( !( aligned && sought && stopped && unaligned && replaced && pairless && removed ) )
+				std::printf( "  sought=%d aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", sought, aligned, stopped, unaligned, replaced, pairless, removed,
 				             static_cast< unsigned >( engine.m_commands.size( ) ) );
-			return aligned && stopped && unaligned && replaced && pairless && removed;
+			return aligned && sought && stopped && unaligned && replaced && pairless && removed;
 		}
 
 		// #548: which of a demo's commands are blocked. names match without

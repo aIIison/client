@@ -20,6 +20,12 @@
 // playback controls, test captures) until the fix is done. Coop demos
 // (no tick pairs there) and a game whose sv_alternateticks is 0 are left
 // alone. sv_alternateticks always goes back to its value from before.
+//
+// a seek (any demo_gototick, back, ahead or a frame step) can land on the
+// other tick of a pair again (#646). from then on the fix watches the
+// playback tick: when the demo runs on in pairs of the wrong parity, the
+// ticks are held for a tick again, the demo's commands with them. Nothing
+// else waits for that; the demo has started long since.
 namespace p2sr::demos {
 	// ---- the fix's steps, pure so the tests can drive them ----------------------
 
@@ -40,6 +46,11 @@ namespace p2sr::demos {
 	// so the held tick never showed; at a normal rate the parity flips on
 	// the next frame.
 	inline constexpr std::uint32_t start_hold_frames{ 30 };
+	// console commands act a frame or two late, so at 60 frames a second a
+	// hold can last two ticks and change nothing. after the start, or a seek,
+	// it is tried this often, letting go after another number of frames each
+	// time.
+	inline constexpr std::uint32_t start_tries{ 8 };
 	// ticks past the first packet tick before the skip back, as SAR does.
 	inline constexpr std::int32_t start_skip_after{ 2 };
 
@@ -49,6 +60,7 @@ namespace p2sr::demos {
 		skipping,  // the skip back to tick 1 is asked for; its reload hasn't shown yet
 		settling,  // the demo plays again; waiting for the skip to end
 		aligning,  // sv_alternateticks is 0 until the tick's parity flips
+		playing,   // started; held again when a seek left it on the wrong tick
 	};
 
 	// what the fix asks for after a frame.
@@ -59,6 +71,7 @@ namespace p2sr::demos {
 		release,    // sv_alternateticks back to its value from before
 		finish,     // aligned (or as aligned as it gets): the demo counts as started
 		unaligned,  // held for start_hold_frames without a flip: let go, the demo counts as started
+		realigned,  // aligned again after a seek
 		abandon,    // the demo stopped or never played: nothing more to do
 	};
 
@@ -78,6 +91,8 @@ namespace p2sr::demos {
 		std::uint32_t m_frames{ };  // frames since the skip was asked for, then since the hold
 		std::uint32_t m_still{ };   // frames on the same tick
 		bool          m_seen{ };    // the demo played
+		bool          m_again{ };   // the demo started before: this is for a seek
+		std::uint32_t m_tries{ };   // holds since the start or the last seek
 	};
 
 	// a new demo to align, whose first packet tick is first_tick.
@@ -86,6 +101,8 @@ namespace p2sr::demos {
 	// one frame of the fix. a seek of someone else's (a reload, or a skip)
 	// before the skip back takes its place; one while sv_alternateticks is
 	// held releases it and checks the parity again once playback is back.
+	// later, a pair (an even number of ticks) that ends on the wrong parity
+	// is what starts a hold, so a paused demo and its frame steps never do.
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
@@ -139,13 +156,15 @@ namespace p2sr::demos {
 
 		// a demo is being aligned and doesn't count as started yet.
 		bool starting( ) const noexcept {
-			return m_fix.m_phase != start_phase_t::off;
+			return m_fix.m_phase != start_phase_t::off && m_fix.m_phase != start_phase_t::playing && !m_fix.m_again;
 		}
 
 	private:
 		// ends the fix: sv_alternateticks back, the demo's commands free.
 		void end( );
 		void release( );
+		void block( bool held );
+		void started( std::int32_t tick );
 		void act( start_action_t action, std::int32_t tick );
 
 		static void on_frame( void* context, const frame_event_t& event );
