@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Instant savestates in challenge mode (#619): runs tests/game/cm_savestates.cfg
 # through scripts/game_test.ps1 with a user data folder of its own, which
-# switches them on and holds a zone-only split set for Portal Gun, then checks
+# holds a zone-only split set for Portal Gun, then checks
 # the run's console.log: Run mode refuses, a load brings back the player, the
 # level, the timer and the split, and nothing is stored.
 # Exit code 0 when every check passed.
@@ -15,11 +15,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-# the run's own user data, never the player's: the setting and the split set go in first.
+# the run's own user data, never the player's: the split set goes in first.
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 $userSets = Join-Path $data 'triggers/user'
 New-Item -ItemType Directory -Force -Path $userSets | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nfeature_instant_savestates = 1`n")
+[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`n")
 $set = @'
 {
   "version": 1,

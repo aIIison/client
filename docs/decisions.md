@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-04 · maintainer · Savestates are instant by default
+**Decision:** savestates use the in-memory kind without a setting to find, at about 350 MB each. The
+game's own save files stay as the fallback. Savestates still work in Practice mode only.
+**Means:** [#713](https://github.com/aIIison/client/issues/713): the `instant_savestates` row is on by
+default. It stays `pending_approval`, since it replaces the game's memory manager in Run mode too, so
+a stock setup's badge reads "Run · fixes not verified" until verifiers approve it.
+
 ### 2026-12-04 · maintainer · Newer DXVK is allowed in runs
 **Decision:** Newer DXVK is approved for runs. The client as a whole still isn't approved for
 submissions to the boards.

@@ -105,8 +105,13 @@ performance fixes** switch turns them all off or on at once.
   verified" (or "unverified" next to another reason), and times still count. With none loaded,
   modpacks don't touch the badge.
 
-On a stock setup the badge reads **Run · legal**. It stays so while Render scale is 100%, Intensity
-is 1.0 and no modpack is loaded; the [pre-run check](#the-pre-run-check) does each of these for you.
+- **Instant savestates** (*Settings > Client > Practice*): savestates work in Practice mode only,
+  but they replace the game's memory manager from its start.
+
+Instant savestates are on by default, so on a stock setup the badge reads **Run · fixes not
+verified**. To see **Run · legal**, turn them off (it applies from the next start), keep Render
+scale at 100% and Intensity at 1.0, and load no modpack; the [pre-run check](#the-pre-run-check)
+does each of these for you.
 The badge is about your setup: the client itself isn't approved for submissions to the boards yet.
 
 ### Practice only: off in Run mode
