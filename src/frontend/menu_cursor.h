@@ -37,14 +37,10 @@ namespace p2sr {
 		// true while a client screen takes mouse input; called once a frame.
 		using wanted_fn_t = bool ( * )( void* context );
 
-		// true when the running OS has the values it needs.
-		static bool supported( ) noexcept;
-
 		~MenuCursor( );
 
 		// listens to frames; the input system is looked up on the game thread
-		// the first time a screen wants the cursor. false on an unsupported
-		// OS or without a wanted function.
+		// the first time a screen wants the cursor. false without a wanted function.
 		bool install( Events& events, wanted_fn_t wanted, void* context );
 
 		// stops listening. our context is never popped: the stack's pop takes

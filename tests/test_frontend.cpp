@@ -77,9 +77,6 @@ namespace p2sr::tests {
 		// without the game's input system it stays off, says why, and asks
 		// nothing more on later frames.
 		bool test_menu_cursor_fail_closed( ) {
-			if( !MenuCursor::supported( ) )
-				return false;
-
 			Events     events;
 			MenuCursor cursor;
 			screens_t  screens;

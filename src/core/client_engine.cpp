@@ -249,14 +249,13 @@ namespace p2sr {
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
 		// the game's cursor: the loading screen takes no clicks.
-		if( MenuCursor::supported( ) )
-			require( m_menu_cursor.install(
-			             m_events,
-			             []( void* context ) {
-				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
-			             },
-			             this ),
-			         "menu cursor couldn't start" );
+		require( m_menu_cursor.install(
+		             m_events,
+		             []( void* context ) {
+			             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
+		             },
+		             this ),
+		         "menu cursor couldn't start" );
 	}
 
 	// the run saves (#393) are the approved ones bundled in the client

@@ -17,17 +17,12 @@ namespace p2sr {
 		return wanted ? menu_cursor_step_t::show : menu_cursor_step_t::release;
 	}
 
-	bool MenuCursor::supported( ) noexcept {
-		// the input system's slots and version are the same on every OS we build for.
-		return true;
-	}
-
 	MenuCursor::~MenuCursor( ) {
 		remove( );
 	}
 
 	bool MenuCursor::install( Events& events, wanted_fn_t wanted, void* context ) {
-		if( !supported( ) || !wanted )
+		if( !wanted )
 			return false;
 		remove( );
 		m_events         = &events;
