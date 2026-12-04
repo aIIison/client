@@ -49,7 +49,7 @@ signature they belong to matched, so a Linux build never reads them.
   layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
   The flush algorithm over them is unit-tested against a transcription of the
   public tier1 list behavior (`tests/test_fixes.cpp`).
-- `fixes/material_system.h`: CMaterialSystem fields around the queued-context
+- `engine/interfaces/material_system.h`: CMaterialSystem fields around the queued-context
   ring, CJob and CMemoryStack layouts, internal vtable slots and the
   operand positions inside EndFrame. Each operand is checked against the
   opcode byte before it at install. Status: unverified in the client
@@ -1181,7 +1181,7 @@ the next frame.
 ### materials_end_frame
 
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x4bba0`.
-- **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`fixes/material_system.h` op_*, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
+- **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`engine/interfaces/material_system.h` op_*, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
@@ -1376,7 +1376,7 @@ the next frame.
 
 ### materials_layout
 
-- **Module:** n/a; `src/fixes/material_system.h` holds `msvc_layout` (Windows, p2boost's values) and `gcc_layout` (Linux, #216).
+- **Module:** n/a; `src/engine/interfaces/material_system.h` holds `msvc_layout` (Windows, p2boost's values) and `gcc_layout` (Linux, #216).
 - **Function:** every per-build value the ring uses: `CMaterialSystem` offsets, the job, the render-data stacks, the `EndFrame` operands, and `CreateRenderContext`'s slot where the build inlines the queued context's constructor.
 - **Used by:** `src/fixes/queued_frames.cpp`.
 - **Signature (Windows / Linux):** a pointer to the build's layout, set in `signatures_windows.cpp` / `signatures_linux.cpp`.
@@ -1386,7 +1386,7 @@ the next frame.
 ### frame_queue_depth on Linux (#216)
 
 The ring runs on Linux through a second layout, `material_system::gcc_layout`, next to the
-Windows `msvc_layout` (both in `src/fixes/material_system.h`; each OS's signature file points
+Windows `msvc_layout` (both in `src/engine/interfaces/material_system.h`; each OS's signature file points
 `materials_layout` at its own). Every Linux value was read in IDA 9 (idalib) on
 `materialsystem.so` (`b3926e4624570bac`, first 16) and `libtier0.so` from the Linux install.
 REA's Ghidra provider reads only PE files on this host, so the evidence is IDA's, by address.

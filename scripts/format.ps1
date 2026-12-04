@@ -22,13 +22,16 @@ if (-not $clangFormatPath) {
 $roots = 'src', 'sdk', 'tests', 'tools', 'examples' |
     ForEach-Object { Join-Path $repo $_ } |
     Where-Object { Test-Path -LiteralPath $_ }
-$files = Get-ChildItem $roots -Recurse -File |
-    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' }
+$files = @(Get-ChildItem $roots -Recurse -File |
+    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' })
 if (-not $files) { return }
 
-if ($Check) {
-    & $clangFormatPath --dry-run --Werror @($files.FullName)
-} else {
-    & $clangFormatPath -i @($files.FullName)
+# in batches: all paths together are longer than a Windows command line.
+$mode = @(if ($Check) { '--dry-run', '--Werror' } else { '-i' })
+$failed = $false
+for ($first = 0; $first -lt $files.Count; $first += 100) {
+    $batch = $files[$first..([Math]::Min($first + 100, $files.Count) - 1)]
+    & $clangFormatPath @mode @($batch.FullName)
+    if ($LASTEXITCODE -ne 0) { $failed = $true }
 }
-if ($LASTEXITCODE -ne 0) { throw 'clang-format failed' }
+if ($failed) { throw 'clang-format failed' }

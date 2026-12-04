@@ -1,5 +1,8 @@
 #pragma once
 
+#include "engine_signatures.h"
+#include "materials.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,8 +13,8 @@
 // CMaterialSystem::EndFrame. The Windows values were recovered by p2boost
 // from Portal 2 build 23973718 and carried over unchanged; the Linux ones
 // come from GCC's materialsystem.so (#216). docs/re/fixes.md has both.
-// Each OS's signature file points fixes_signatures_t::materials_layout at
-// its layout.
+// Each OS's signature file points engine_signatures_t::materials_layout at
+// its layout; the classes at the end read their objects through it.
 namespace p2sr::material_system {
 
 	// how a build's EndFrame does what the ring repeats.
@@ -56,10 +59,8 @@ namespace p2sr::material_system {
 		std::ptrdiff_t in_end_frame;
 		std::ptrdiff_t active_job;
 		std::ptrdiff_t pending_deletions;
-		// VProf's enabled flag, from what op_vprof leads to; the cvar value
-		// in a ConVar.
+		// VProf's enabled flag, from what op_vprof leads to.
 		std::ptrdiff_t vprof_enabled;
-		std::ptrdiff_t cvar_value;
 
 		// the frame job: its size and completion event; MSVC's flags byte and
 		// its queue flag; GCC's status (finished unless one of the three
@@ -75,9 +76,7 @@ namespace p2sr::material_system {
 		const job_field_t* job_fields;
 		std::size_t        job_field_count;
 
-		// CMemoryStack: its size and the Init parameters copied from the
-		// engine's first render-data stack (commit size: none in GCC's
-		// build, -1). the engine's two stacks are an array, and it finds the
+		// CMemoryStack's size. the engine's two stacks are an array, and it finds the
 		// stack an index names at index * size, so the third has to lie
 		// right after them (third_render_data_stack). it overlays the bytes
 		// there, render_data_buffer_size of them: on MSVC the path buffer,
@@ -86,9 +85,6 @@ namespace p2sr::material_system {
 		// lock_render_data_* are the operands holding the stack index and
 		// the stacks in materials_lock_render_data.
 		std::ptrdiff_t render_data_stack_size;
-		std::ptrdiff_t stack_max_size;
-		std::ptrdiff_t stack_alignment;
-		std::ptrdiff_t stack_commit_size;
 		std::ptrdiff_t lock_render_data_index;
 		std::ptrdiff_t lock_render_data_stacks;
 		std::ptrdiff_t third_render_data_stack;
@@ -141,24 +137,6 @@ namespace p2sr::material_system {
 		operand_t op_job_pool;
 	};
 
-	// virtual slots, the same in both builds: IMaterialSystem's frame gate
-	// and per-frame hook, the queued context's end-frame hook and call-queue
-	// getter, the shader API's threading query, a thread pool's YieldWait and
-	// AddJob, refcounting, and IMemAlloc's Free.
-	constexpr std::size_t vmt_materials_can_end_frame{ 128 };
-	constexpr std::size_t vmt_materials_frame_hook{ 19 };
-	constexpr std::size_t vmt_context_end_frame_hook{ 221 };
-	constexpr std::size_t vmt_context_call_queue{ 225 };
-	constexpr std::size_t vmt_shader_threading_ok{ 143 };
-	constexpr std::size_t vmt_pool_yield_wait{ 12 };
-	constexpr std::size_t vmt_pool_add_job{ 14 };
-	constexpr std::size_t vmt_add_ref{ 0 };
-	constexpr std::size_t vmt_release{ 1 };
-	constexpr std::size_t vmt_mem_free{ 2 };
-
-	// MaterialContextType_t MATERIAL_QUEUED_CONTEXT (public SDK).
-	constexpr int queued_context_type{ 1 };
-
 	// the longest CMemoryStack of either build, for a copy on the stack.
 	constexpr std::size_t max_render_data_stack_size{ 0x28 };
 
@@ -177,7 +155,6 @@ namespace p2sr::material_system {
 		layout.active_job            = 0x2bbc;
 		layout.pending_deletions     = 0x2bcc;
 		layout.vprof_enabled         = 0x100c;
-		layout.cvar_value            = 0x30;
 
 		layout.job_size           = 0x44;
 		layout.job_complete_event = 0x28;
@@ -185,9 +162,6 @@ namespace p2sr::material_system {
 		layout.job_flag_queue     = 8;
 
 		layout.render_data_stack_size  = 0x28;
-		layout.stack_max_size          = 0x18;
-		layout.stack_alignment         = 0x1c;
-		layout.stack_commit_size       = 0x20;
 		layout.lock_render_data_index  = 0x05;
 		layout.lock_render_data_stacks = 0x1e;
 		layout.third_render_data_stack = 0x50;
@@ -247,7 +221,6 @@ namespace p2sr::material_system {
 		layout.in_end_frame          = 0x2b7f;
 		layout.active_job            = 0x2b8c;
 		layout.pending_deletions     = 0x2b9c;
-		layout.cvar_value            = 0x30;
 
 		layout.job_size           = 0x90;
 		layout.job_complete_event = 0x28;
@@ -261,9 +234,6 @@ namespace p2sr::material_system {
 		layout.job_field_count    = sizeof( gcc_job_fields ) / sizeof( gcc_job_fields[ 0 ] );
 
 		layout.render_data_stack_size  = 0x20;
-		layout.stack_max_size          = 0x18;
-		layout.stack_alignment         = 0x1c;
-		layout.stack_commit_size       = -1;
 		layout.lock_render_data_index  = 0x09;
 		layout.lock_render_data_stacks = 0x1c;
 		layout.third_render_data_stack = 0x40;
@@ -332,5 +302,207 @@ namespace p2sr::material_system {
 	}
 
 	static_assert( complete( msvc_layout ) && complete( gcc_layout ) );
+
+}
+
+namespace p2sr::sdk {
+
+	// the running OS's layout. every accessor below needs it, and the ring
+	// installs only with one.
+	inline const material_system::layout_t& materials_layout( ) noexcept {
+		return *game::portal2_engine_signatures( ).materials_layout;
+	}
+
+	// CMemoryStack (the public SDK's memstack.h), the parameters Init takes.
+	// only Windows' has a commit size.
+	struct CMemoryStack {
+		std::uint8_t  m_unknown_00[ 0x18 ];
+		std::uint32_t m_maxSize;
+		std::uint32_t m_alignment;
+		std::uint32_t m_commitSize;
+		std::uint32_t m_minCommit;
+
+		std::uint32_t commit_size( ) const noexcept {
+			return materials_layout( ).build == material_system::build_t::msvc ? m_commitSize : 0;
+		}
+	};
+
+	static_assert( offsetof( CMemoryStack, m_maxSize ) == 0x18, "CMemoryStack ABI changed" );
+	static_assert( offsetof( CMemoryStack, m_alignment ) == 0x1c, "CMemoryStack ABI changed" );
+	static_assert( offsetof( CMemoryStack, m_commitSize ) == 0x20, "CMemoryStack ABI changed" );
+	static_assert( sizeof( CMemoryStack ) == material_system::max_render_data_stack_size, "CMemoryStack ABI changed" );
+
+	// tier0's g_pMemAlloc.
+	class IMemAlloc final : public Interface {
+	public:
+		static constexpr std::size_t free_slot{ 2 };
+
+		void Free( void* memory ) {
+			call_virtual< void, void* >( this, free_slot, memory );
+		}
+	};
+
+	// a thread-pool job (the public SDK's jobthread.h).
+	class CJob final : public Interface {
+	public:
+		static constexpr std::size_t add_ref_slot{ 0 };
+		static constexpr std::size_t release_slot{ 1 };
+
+		int AddRef( ) {
+			return call_virtual< int >( this, add_ref_slot );
+		}
+
+		int Release( ) {
+			return call_virtual< int >( this, release_slot );
+		}
+
+		// the CThreadEvent set when the job has finished.
+		void* m_CompleteEvent( ) noexcept {
+			return &field< std::uint8_t >( materials_layout( ).job_complete_event );
+		}
+
+		// Windows' build.
+		std::uint8_t& m_flags( ) noexcept {
+			return field< std::uint8_t >( materials_layout( ).job_flags );
+		}
+
+		// GCC's build: unfinished while it is one of the three waiting values.
+		bool waiting( ) noexcept {
+			const material_system::layout_t& layout = materials_layout( );
+			const std::int32_t               status = field< std::int32_t >( layout.job_status );
+			for( const std::int32_t value : layout.job_waiting )
+				if( status == value )
+					return true;
+			return false;
+		}
+
+		// GCC's build: what EndFrame writes into a new job around the
+		// completion event's constructor. the memory starts zeroed.
+		void set_first_fields( ) noexcept {
+			const material_system::layout_t& layout = materials_layout( );
+			for( std::size_t index = 0; index < layout.job_field_count; ++index ) {
+				const material_system::job_field_t& value = layout.job_fields[ index ];
+				if( value.m_size == 2 )
+					field< std::uint16_t >( value.m_offset ) = static_cast< std::uint16_t >( value.m_value );
+				else
+					field< std::uint32_t >( value.m_offset ) = value.m_value;
+			}
+		}
+
+		void set_functor( void* vtable, void* secondary_vtable, void* functor ) noexcept {
+			const material_system::layout_t& layout = materials_layout( );
+			field< void* >( 0 )                     = vtable;
+			field< void* >( sizeof( void* ) )       = secondary_vtable;
+			field< void* >( layout.job_functor )    = functor;
+			field< bool >( layout.job_done )        = false;
+		}
+	};
+
+	// the public SDK's jobthread.h.
+	class IThreadPool final : public Interface {
+	public:
+		static constexpr std::size_t yield_wait_slot{ 12 };
+		static constexpr std::size_t add_job_slot{ 14 };
+
+		int YieldWait( CJob** jobs, int count, bool wait_all, std::uint32_t timeout ) {
+			return call_virtual< int, CJob**, int, bool, std::uint32_t >( this, yield_wait_slot, jobs, count, wait_all, timeout );
+		}
+
+		void AddJob( CJob* job ) {
+			call_virtual< void, CJob* >( this, add_job_slot, job );
+		}
+	};
+
+	// the shader API, for the one question EndFrame asks it.
+	class CShaderAPI final : public Interface {
+	public:
+		static constexpr std::size_t threading_allowed_slot{ 143 };
+
+		bool threading_allowed( ) {
+			return call_virtual< bool >( this, threading_allowed_slot );
+		}
+	};
+
+	// a render context that records a frame's calls for a job to replay.
+	class CMatQueuedRenderContext final : public Interface {
+	public:
+		static constexpr std::size_t end_frame_hook_slot{ 221 };
+		static constexpr std::size_t own_call_queue_slot{ 225 };
+
+		// what EndFrame runs on the context it recorded into.
+		void end_frame_hook( ) {
+			call_virtual< void >( this, end_frame_hook_slot );
+		}
+
+		// the queue its own calls go to, not GetCallQueue's external one.
+		void* own_call_queue( ) {
+			return call_virtual< void* >( this, own_call_queue_slot );
+		}
+	};
+
+	// the material system's own state around its two queued contexts.
+	class CMaterialSystem final : public IMaterialSystem {
+	public:
+		static constexpr std::size_t frame_hook_slot{ 19 };
+		static constexpr std::size_t can_end_frame_slot{ 128 };
+
+		// MaterialContextType_t MATERIAL_QUEUED_CONTEXT (public SDK).
+		static constexpr int queued_context_type{ 1 };
+
+		// EndFrame's gate and its per-frame hook.
+		bool can_end_frame( ) {
+			return call_virtual< bool >( this, can_end_frame_slot );
+		}
+
+		void frame_hook( ) {
+			call_virtual< void, int >( this, frame_hook_slot, 0 );
+		}
+
+		// only where the layout has the slot.
+		CMatQueuedRenderContext* CreateRenderContext( ) {
+			return call_virtual< CMatQueuedRenderContext*, int >( this, materials_layout( ).vmt_materials_create_context, queued_context_type );
+		}
+
+		void* hardware_context( ) noexcept {
+			return &field< std::uint8_t >( materials_layout( ).hardware_context );
+		}
+
+		CMatQueuedRenderContext* queued_context( int index ) noexcept {
+			const material_system::layout_t& layout = materials_layout( );
+			return &field< CMatQueuedRenderContext >( layout.queued_contexts + index * layout.queued_context_size );
+		}
+
+		int& current_context_index( ) noexcept {
+			return field< int >( materials_layout( ).current_context_index );
+		}
+
+		int thread_mode( ) noexcept {
+			return field< int >( materials_layout( ).thread_mode );
+		}
+
+		int default_thread_mode( ) noexcept {
+			return field< int >( materials_layout( ).default_thread_mode );
+		}
+
+		bool threading_allowed( ) noexcept {
+			return field< std::uint8_t >( materials_layout( ).threading_allowed ) != 0;
+		}
+
+		bool force_single_threaded( ) noexcept {
+			return field< std::uint8_t >( materials_layout( ).force_single_threaded ) != 0;
+		}
+
+		std::uint8_t& in_end_frame( ) noexcept {
+			return field< std::uint8_t >( materials_layout( ).in_end_frame );
+		}
+
+		CJob*& m_pActiveAsyncJob( ) noexcept {
+			return field< CJob* >( materials_layout( ).active_job );
+		}
+
+		int pending_deletions( ) noexcept {
+			return field< int >( materials_layout( ).pending_deletions );
+		}
+	};
 
 }

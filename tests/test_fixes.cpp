@@ -648,7 +648,7 @@ namespace p2sr::tests {
 			// for MSVC's build, the ELF TLS address, tier0's event wait and
 			// allocator for GCC's.
 			if( game.materials_end_frame ) {
-				const material_system::layout_t* layout = game.materials_layout;
+				const material_system::layout_t* layout = game::portal2_engine_signatures( ).materials_layout;
 				if( !layout || !material_system::complete( *layout ) || !game.thread_module )
 					return false;
 				if( !layout->vmt_materials_create_context && !game.materials_queued_context_ctor )

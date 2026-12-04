@@ -745,7 +745,7 @@ save 1–2%.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
-  (`material_system.h`, `view_render.h`) and math (`projected_frustum.*`).
+  (`view_render.h`) and math (`projected_frustum.*`).
   Only the fixes use them. The game objects they read are structs in
   `src/engine/interfaces/` (`view.h`, `shadow.h`). The D3D9
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which

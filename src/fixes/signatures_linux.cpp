@@ -114,7 +114,6 @@ namespace p2sr::game {
 			// CreateRenderContext's slot instead. relocated operands are
 			// wildcards. ForceSingleThreaded's push edi; push esi; push ebx;
 			// sub esp, 10h are 6 bytes, none relative.
-			signatures.materials_layout                         = &material_system::gcc_layout;
 			signatures.materials_end_frame                      = "55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0";
 			signatures.materials_begin_frame                    = "55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0";
 			signatures.materials_lock_render_data               = "55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C";

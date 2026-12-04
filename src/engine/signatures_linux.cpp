@@ -1,4 +1,5 @@
 #include "engine_signatures.h"
+#include "interfaces/material_system.h"
 
 namespace p2sr::game {
 
@@ -264,6 +265,7 @@ namespace p2sr::game {
 			signatures.game_console_activate_slot          = 2;
 			signatures.game_console_hide_slot              = 4;
 			signatures.game_console_is_visible_slot        = 6;
+			signatures.materials_layout                    = &material_system::gcc_layout;
 			return signatures;
 		}
 

@@ -234,7 +234,7 @@ namespace p2sr::sdk {
 
 	// VMaterialSystem080 owns material reloads, render contexts and the
 	// video config.
-	class IMaterialSystem final : public Interface {
+	class IMaterialSystem : public Interface {
 	public:
 		static constexpr const char* version{ "VMaterialSystem080" };
 		// returns the material system's one config (mov eax, offset; ret).
