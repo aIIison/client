@@ -554,8 +554,8 @@ Linux, 2 on Windows.
   `g_ClientDLL` (`[0x105001d8]`) vtable `+0x90`, slot 36, with the message type
   (`[msg + 0x10]`) and the `bf_read`. In `client.dll` slot 36 is `0x100d1ab0`, which forwards
   to the user message dispatcher (`0x1093688c` → `0x101c39a0`). `0x10286aa0` stores the data
-  pointer at `+0x20` and the size in bytes at `+0x0c` (`sdk::bit_read_data`,
-  `sdk::bit_read_data_bytes`).
+  pointer at `+0x20` and the size in bytes at `+0x0c` (`sdk::bf_read::m_pData`,
+  `sdk::bf_read::m_nDataBytes`).
 - **Used by:** `EngineBridge::DispatchUserMessage` (a vtable hook): for `ScoreboardTempUpdate`
   with exactly 8 bytes it copies portals and centiseconds before calling the game, then
   finishes the coop CM timer (`on_scoreboard`). It never changes the message.

@@ -30,6 +30,13 @@ namespace p2sr::sdk {
 			return valid( ) ? methods( ) + index : nullptr;
 		}
 
+		// a field of the object at an offset that differs per OS, so it can't
+		// be a struct member. only a named accessor below uses it.
+		template < typename value_t >
+		value_t& field( std::ptrdiff_t offset ) noexcept {
+			return *Address{ this }.add( offset ).as< value_t* >( );
+		}
+
 	private:
 		void** methods( ) const noexcept {
 			return vmt_of( const_cast< Interface* >( this ) );

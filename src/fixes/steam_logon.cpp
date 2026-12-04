@@ -73,13 +73,13 @@ namespace p2sr {
 			original( server, client, reason, text );
 	}
 
-	void P2SR_THISCALL_HOOK SteamLogon::ClientDenyRun( void* callback P2SR_EDX, void* param ) {
+	void P2SR_THISCALL_HOOK SteamLogon::ClientDenyRun( void* callback P2SR_EDX, sdk::ClientGameServerDeny_t* param ) {
 		SteamLogon* self     = m_instance;
 		const auto  original = self ? self->m_client_deny.previous< callback_run_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
-		if( param && self->keep( Address{ param }.at< std::int32_t >( client_deny_reason ), "this game" ) )
+		if( param && self->keep( param->m_uReason, "this game" ) )
 			return;
 
 		original( callback, param );

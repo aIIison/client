@@ -201,7 +201,7 @@ namespace p2sr {
 	// count newest commands first, then total - count backups of older ones;
 	// the newest and, after dropped packets, that many backups are the ones
 	// the server runs. none while paused: the server clears their buttons.
-	std::uint32_t batch_buttons( const std::uint8_t* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
+	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
 
 	// ---- game options (#154) ----------------------------------------------------
 

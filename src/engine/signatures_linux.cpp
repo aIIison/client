@@ -69,6 +69,12 @@ namespace p2sr::game {
 			signatures.accept_input_variant_by_pointer     = true;
 			signatures.server_unknown_get_base_entity_slot = 6;
 			signatures.base_entity_teleport_slot           = 114;
+			signatures.base_entity_think_slot              = 52;
+			signatures.weapon_set_view_model_slot          = 256;
+			signatures.net_channel_get_msg_handler_slot    = 51;
+			signatures.client_state_command_ack            = 0x49f0;
+			signatures.client_state_last_command_ack       = 0x49e8;
+			signatures.client_state_server_tick            = 0xb8;
 
 			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
 			signatures.portal_placement_prologue = 7;
@@ -111,6 +117,12 @@ namespace p2sr::game {
 			signatures.entity_abs_origin      = 0x1d4;
 			signatures.player_life_state      = 0x23d;
 			signatures.player_last_command    = 0xe24;
+			signatures.entity_next_think      = 0xac;
+			signatures.player_active_weapon   = 0x874;
+			signatures.player_view_model      = 0xe1c;
+			signatures.player_tick_base       = 0xee8;
+			signatures.player_game_paused     = 0xeec;
+			signatures.player_command_context = 0xc58;
 			signatures.player_portals_placed  = 0x165c;
 			signatures.portal_is_secondary    = 0x51c;
 			signatures.portal_placed_position = 0x548;

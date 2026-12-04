@@ -133,13 +133,13 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### frame_accumulator
+### CEngine::m_accumulated_time
 
 - **Module:** `bin/engine.dll`; Linux: the same float at `+0x18`, here in `ebx` (`frame_host_register` = `registers_t::m_ebx`; Windows `m_esi`).
 - **Function:** the accumulated-interval float in the host state, which is in esi at the patch (`movss [esi+18h]`).
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
-- **Signature (Windows):** n/a, a field offset: `frame_accumulator` = 0x18.
-- **Signature (Linux):** `frame_accumulator` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
+- **Signature (Windows):** n/a, a field offset: `CEngine::m_accumulated_time` = 0x18.
+- **Signature (Linux):** `CEngine::m_accumulated_time` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -166,7 +166,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 Found in REA for #580, which also re-read the three values above on the hashed `engine.dll`:
 `CEngine::Frame` is `0x101f9e30` (it enters the `CEngine::Frame` VProf scope). Each call adds the
 real time since the previous call (`Plat_FloatTime` minus the double at `+0x20`) to the float at
-`+0x18` (`frame_accumulator`), asks the fps_max check (`0x101f9d40`: `fps_max` clamped to 1000,
+`+0x18` (`CEngine::m_accumulated_time`), asks the fps_max check (`0x101f9d40`: `fps_max` clamped to 1000,
 writes `1/fps_max` to the local at `ebp-8`, `frame_target_local`, and says "not yet" while the
 accumulated time is below it), and on a frame passes that same float to the host frame, then
 clears it at the tail (`frame_complete`, `0x101fa043`). The host frame (`0x101a7540`, a cdecl

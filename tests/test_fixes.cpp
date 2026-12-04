@@ -1172,7 +1172,7 @@ namespace p2sr::tests {
 			                        matches_recorded( game.chat_say_text2, say_text2, sizeof( say_text2 ) );
 			const bool on_linux = matches_recorded( game.coop_score_should_draw, linux_should_draw, sizeof( linux_should_draw ) ) &&
 			                      matches_recorded( game.chat_say_text2, linux_say_text2, sizeof( linux_say_text2 ) );
-			if( on_windows == on_linux || game.bit_read_word != 0x10 || game.bit_read_available != 0x14 || game.bit_read_next != 0x18 || game.bit_read_end != 0x1c )
+			if( on_windows == on_linux )
 				return false;
 
 			for( const feature_t which : { feature_t::hide_coop_score, feature_t::hide_sar_chat } ) {
@@ -1364,7 +1364,7 @@ namespace p2sr::tests {
 				       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && matches_recorded( game.player_create_view_model, create, sizeof( create ) ) &&
 				       Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 && create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 				       create[ game.xref_server_entity_list - 1 ] == 0x15 && Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u &&
-				       game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
+				       engine.player_view_model == 0xe04 && engine.player_active_weapon == 0x85c && engine.weapon_set_view_model_slot == 255;
 			}
 
 			// push esi becomes ret. push ebp; mov ebp, esp; push edi; push esi;
@@ -1377,7 +1377,7 @@ namespace p2sr::tests {
 			       matches_recorded( game.player_create_view_model, linux_create, sizeof( linux_create ) ) &&
 			       Address( linux_create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe1c && linux_create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 			       linux_create[ game.xref_server_entity_list - 1 ] == 0x35 && Address( linux_create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x11b0d9cu &&
-			       game.player_active_weapon == 0x874 && game.weapon_set_view_model_slot == 256;
+			       engine.player_view_model == 0xe1c && engine.player_active_weapon == 0x874 && engine.weapon_set_view_model_slot == 256;
 		}
 
 		// #546: the entry patch's edges, the shadow and restore decisions, and
@@ -1720,9 +1720,8 @@ namespace p2sr::tests {
 			                                                   0x00, 0x00, 0x00, 0xc7, 0x43, 0x70, 0x00, 0x00, 0x00, 0x00, 0x85, 0xdb, 0x0f, 0x84, 0x9a, 0x01, 0x00, 0x00,
 			                                                   0x8d, 0x43, 0x5c, 0x83, 0xec, 0x08, 0x89, 0x5b, 0x68, 0xc7, 0x43, 0x6c, 0x20, 0x5b, 0x3c, 0x00, 0x6a, 0x71 };
 			if( matches_recorded( game.network_property_in_pvs, linux_in_pvs, sizeof( linux_in_pvs ) ) )
-				return game.network_property_in_pvs_prologue == 6 && game.network_property_edict == 0xc &&
-				       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) && game.entity_list_infos == 4 &&
-				       game.entity_info_size == 0x18 && game.entity_info_serial == 4 &&
+				return game.network_property_in_pvs_prologue == 6 &&
+				       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
 				       matches_recorded( game.steam_server_deny, linux_server_deny, sizeof( linux_server_deny ) ) && game.steam_server_deny_prologue == 7 &&
 				       matches_recorded( game.steam_client_deny_callback, linux_client_deny, sizeof( linux_client_deny ) ) &&
 				       game.xref_steam_client_deny_vtable == 3 && linux_client_deny[ game.xref_steam_client_deny_vtable - 1 ] == 0x5c &&
@@ -1741,8 +1740,7 @@ namespace p2sr::tests {
 			static constexpr std::uint8_t client_deny[]{ 0xc7, 0x00, 0x94, 0x31, 0x36, 0x10, 0x89, 0x58, 0x0c, 0x89, 0x58, 0x10, 0x3b, 0xf3,
 			                                             0x74, 0x1b, 0xb9, 0x90, 0xf7, 0x09, 0x10, 0x85, 0xc9, 0x74, 0x12, 0x6a, 0x71 };
 			return matches_recorded( game.network_property_in_pvs, in_pvs, sizeof( in_pvs ) ) && game.network_property_in_pvs_prologue == 5 &&
-			       game.network_property_edict == 0xc && matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
-			       game.entity_list_infos == 4 && game.entity_info_size == 0x18 && game.entity_info_serial == 4 &&
+			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
 			       matches_recorded( game.steam_server_deny, server_deny, sizeof( server_deny ) ) && game.steam_server_deny_prologue == 6 &&
 			       matches_recorded( game.steam_client_deny_callback, client_deny, sizeof( client_deny ) ) && game.xref_steam_client_deny_vtable == 2 &&
 			       game.steam_callback_run_slot == 1;
@@ -1769,12 +1767,12 @@ namespace p2sr::tests {
 				return false;
 
 			for( const char* name : heavy_entity_classes ) {
-				if( !heavy_entity( edict_full_flag, name ) || !heavy_entity( edict_full_flag | 0x20u, name ) || heavy_entity( 0x20u, name ) )
+				if( !heavy_entity( sdk::edict_full_flag, name ) || !heavy_entity( sdk::edict_full_flag | 0x20u, name ) || heavy_entity( 0x20u, name ) )
 					return false;
 			}
 
-			return !heavy_entity( edict_full_flag, "prop_physics" ) && !heavy_entity( edict_full_flag, "prop_dynamic_override" ) &&
-			       !heavy_entity( edict_full_flag, "player" ) && !heavy_entity( edict_full_flag, "" ) && !heavy_entity( edict_full_flag, nullptr );
+			return !heavy_entity( sdk::edict_full_flag, "prop_physics" ) && !heavy_entity( sdk::edict_full_flag, "prop_dynamic_override" ) &&
+			       !heavy_entity( sdk::edict_full_flag, "player" ) && !heavy_entity( sdk::edict_full_flag, "" ) && !heavy_entity( sdk::edict_full_flag, nullptr );
 		}
 
 		// #547: the serial a slot keeps before the game's removal adds one.
@@ -2125,9 +2123,10 @@ namespace p2sr::tests {
 		// outside the game it installs nothing and takes no line; the
 		// signatures match the recorded bytes of the OS's binaries.
 		bool test_coop_spawn_install( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			CoopSpawn                       fix;
-			ConsoleCommandRegistry          commands;
+			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
+			const game::fixes_signatures_t&  game   = game::portal2_fixes_signatures( );
+			CoopSpawn                        fix;
+			ConsoleCommandRegistry           commands;
 			fix.set_enabled( true );
 			const char* const words[]{ "schedule", "501", "2000" };
 			if( fix.install( portal2_modules_t{ }, Portal2Interfaces{ }, commands ) || fix.installed( ) || fix.receive( 3, words ) )
@@ -2153,7 +2152,7 @@ namespace p2sr::tests {
 			    Address( constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0x10670b2cu && matches_recorded( game.client_state_acks, acks, sizeof( acks ) ) &&
 			    Address( acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x4a0c && Address( acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x4a04 &&
 			    Address( acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xc4 && game.player_physics_simulate_slot == 108 && game.player_run_command_slot == 453 &&
-			    game.entity_think_slot == 51 && game.prediction_packet_slot == 4 && game.engine_server_pause_slot == 121;
+			    engine.base_entity_think_slot == 51 && game.prediction_packet_slot == 4;
 
 			// server.so cf5326a7: CPortal_Player's constructor storing its
 			// vtable (0xde3b10) and three base vtables.
@@ -2170,7 +2169,7 @@ namespace p2sr::tests {
 			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x49f0 &&
 			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x49e8 &&
 			    Address( linux_acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xb8 && game.player_physics_simulate_slot == 109 &&
-			    game.player_run_command_slot == 454 && game.entity_think_slot == 52 && game.prediction_packet_slot == 5 && game.engine_server_pause_slot == 121;
+			    game.player_run_command_slot == 454 && engine.base_entity_think_slot == 52 && game.prediction_packet_slot == 5;
 			return on_windows || on_linux;
 		}
 

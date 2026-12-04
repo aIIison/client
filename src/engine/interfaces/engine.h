@@ -4,11 +4,49 @@
 #include "interface.h"
 #include "interfaces/vgui.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace p2sr::sdk {
 
 	// SIGNONSTATE_FULL in the public SDK's const.h: the client has the
 	// full game state and runs.
 	inline constexpr int signon_state_full{ 6 };
+
+	// the engine's CBaseClient, the server's side of a connected player: above 0,
+	// the client still waits for a full update (docs/re/coop_spawn.md).
+	struct CBaseClient {
+		std::uint8_t m_unknown_000[ 0x204 ];
+		std::int32_t m_nForceWaitForTick;
+	};
+
+	static_assert( offsetof( CBaseClient, m_nForceWaitForTick ) == 0x204, "CBaseClient ABI changed" );
+
+	// the engine's CClientState, through GetBaseLocalClient. its fields differ
+	// per OS, so their offsets are in engine_signatures_t.
+	class CClientState final : public Interface {
+	public:
+		std::int32_t& command_ack( ) noexcept {
+			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_command_ack );
+		}
+
+		std::int32_t last_command_ack( ) noexcept {
+			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_last_command_ack );
+		}
+
+		std::int32_t m_nServerTick( ) noexcept {
+			return field< std::int32_t >( game::portal2_engine_signatures( ).client_state_server_tick );
+		}
+	};
+
+	// CEngine, only the time its Frame has added up since the last frame ran
+	// (docs/re/fixes.md, frame_complete).
+	struct CEngine {
+		std::uint8_t m_unknown_00[ 0x18 ];
+		float        m_accumulated_time;
+	};
+
+	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
 
 	// INetChannelInfo: what a net channel measures of its connection
 	// (docs/re/coop.md, "Connection quality", #612). the engine hands it
@@ -37,6 +75,12 @@ namespace p2sr::sdk {
 		// the share of packets the sender held back (choked), 0 to 1.
 		float GetAvgChoke( int flow ) {
 			return call_virtual< float, int >( this, get_avg_choke_slot, flow );
+		}
+
+		// INetChannel's: who takes the channel's messages. on the server, the
+		// client the channel belongs to.
+		CBaseClient* GetMsgHandler( ) {
+			return call_virtual< CBaseClient* >( this, game::portal2_engine_signatures( ).net_channel_get_msg_handler_slot );
 		}
 	};
 
@@ -276,6 +320,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_player_net_info_slot{ 21 };
 		static constexpr std::size_t client_command_slot{ 39 };
 		static constexpr std::size_t get_client_convar_value_slot{ 55 };
+		static constexpr std::size_t is_paused_slot{ 81 };
+		static constexpr std::size_t server_pause_slot{ 121 };
 
 		// the server's channel to a client, by client index (1-based, the
 		// player's entity index); null for one that isn't connected.
@@ -287,6 +333,15 @@ namespace p2sr::sdk {
 		// client index (1-based, the player's entity index); "" when unset.
 		const char* GetClientConVarValue( int client, const char* name ) {
 			return call_virtual< const char*, int, const char* >( this, get_client_convar_value_slot, client, name );
+		}
+
+		bool IsPaused( ) {
+			return call_virtual< bool >( this, is_paused_slot );
+		}
+
+		// pauses or resumes the server; forced, whatever sv_pausable says.
+		void ServerPause( bool pause, bool force ) {
+			call_virtual< void, bool, bool >( this, server_pause_slot, pause, force );
 		}
 
 		// sends the client a console command line through its reliable

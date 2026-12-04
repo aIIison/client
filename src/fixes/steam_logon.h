@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "detour.h"
 #include "hook.h"
+#include "interfaces/steam.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -66,14 +67,10 @@ namespace p2sr {
 		// text for a kick.
 		using server_deny_fn_t = void( P2SR_THISCALL* )( void* server, void* client, std::int32_t reason, const char* text );
 		// CCallback< CSteam3Client, ClientGameServerDeny_t >::Run( param ).
-		using callback_run_fn_t = void( P2SR_THISCALL* )( void* callback, void* param );
-
-		// ClientGameServerDeny_t::m_uReason, after the app ID, the server's
-		// address and port, and its secure flag.
-		static constexpr std::ptrdiff_t client_deny_reason{ 0xc };
+		using callback_run_fn_t = void( P2SR_THISCALL* )( void* callback, sdk::ClientGameServerDeny_t* param );
 
 		static void P2SR_THISCALL_HOOK ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason, const char* text );
-		static void P2SR_THISCALL_HOOK ClientDenyRun( void* callback P2SR_EDX, void* param );
+		static void P2SR_THISCALL_HOOK ClientDenyRun( void* callback P2SR_EDX, sdk::ClientGameServerDeny_t* param );
 
 		static SteamLogon* m_instance;
 		// a detour's trampoline outlives a remove( ) that another tool's

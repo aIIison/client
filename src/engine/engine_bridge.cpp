@@ -915,7 +915,7 @@ namespace p2sr {
 		if( !globals || number < 0 || number > 1 || number + 1 > globals->m_max_clients )
 			return nullptr;
 
-		return sdk::edict_entity( *globals, number + 1, m_signatures->server_unknown_get_base_entity_slot );
+		return sdk::edict_entity( *globals, number + 1 );
 	}
 
 	bool EngineBridge::map_entities( map_entities_t& entities, const char*& reason ) const {
@@ -938,7 +938,7 @@ namespace p2sr {
 		const void*           outputs{ };
 		// edict 0 is the world and the players follow it: neither is a trigger.
 		for( std::int32_t index = 1 + globals->m_max_clients; index < globals->m_max_entities; ++index ) {
-			void* entity = sdk::edict_entity( *globals, index, names->server_unknown_get_base_entity_slot );
+			void* entity = sdk::edict_entity( *globals, index );
 			if( !entity )
 				continue;
 
@@ -1180,13 +1180,13 @@ namespace p2sr {
 			}
 
 			const std::uint32_t flags   = read< std::uint32_t >( entity, names.entity_flags );
-			const Address       command = Address{ entity }.add( names.player_last_command );
+			const auto&         command = *Address{ entity }.add( names.player_last_command ).as< const sdk::CUserCmd* >( );
 			player.m_position           = read< vector_t >( entity, names.entity_abs_origin );
 			player.m_velocity           = read< vector_t >( entity, names.entity_abs_velocity );
-			player.m_angles             = command.at< vector_t >( sdk::user_command_view_angles );
-			player.m_buttons            = command.at< std::uint32_t >( sdk::user_command_buttons );
-			player.m_forward_move       = normalised_move( command.at< float >( sdk::user_command_forward_move ), m_forward_speed );
-			player.m_side_move          = normalised_move( command.at< float >( sdk::user_command_side_move ), m_side_speed );
+			player.m_angles             = { command.viewangles.x, command.viewangles.y, command.viewangles.z };
+			player.m_buttons            = command.buttons;
+			player.m_forward_move       = normalised_move( command.forwardmove, m_forward_speed );
+			player.m_side_move          = normalised_move( command.sidemove, m_side_speed );
 			player.m_grounded           = ( flags & sdk::entity_flag_on_ground ) != 0;
 			player.m_ducked             = ( flags & sdk::entity_flag_ducking ) != 0;
 			player.m_known              = true;
@@ -1437,7 +1437,7 @@ namespace p2sr {
 
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
-	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, std::uint8_t* commands, int count, int total, int dropped, bool paused ) {
+	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && bridge->m_level.loaded( ) ) {
 			const std::int32_t number = bridge->player_number( self );

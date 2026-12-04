@@ -1431,10 +1431,10 @@ namespace p2sr::tests {
 		// a batch of user commands: the newest first, then backups; only the
 		// newest and the dropped ones count, and none while paused.
 		bool test_batch_buttons( ) {
-			std::uint8_t        commands[ 4 * sdk::user_command_size ]{ };
+			sdk::CUserCmd       commands[ 4 ]{ };
 			const std::uint32_t buttons[]{ button_jump, button_duck, button_attack, button_use };
 			for( std::size_t index = 0; index < 4; ++index )
-				std::memcpy( commands + index * sdk::user_command_size + sdk::user_command_buttons, &buttons[ index ], sizeof( buttons[ index ] ) );
+				commands[ index ].buttons = buttons[ index ];
 
 			return batch_buttons( commands, 1, 4, 0, false ) == button_jump && batch_buttons( commands, 2, 4, 0, false ) == ( button_jump | button_duck ) &&
 			       batch_buttons( commands, 2, 4, 1, false ) == ( button_jump | button_duck | button_attack ) &&

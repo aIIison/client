@@ -398,7 +398,7 @@ namespace p2sr {
 
 		char line[ 64 ];
 		std::snprintf( line, sizeof( line ), "%s %d", coop_hello_command, coop_protocol );
-		m_engine_server->ClientCommand( m_server_globals->m_edicts + static_cast< std::size_t >( guest_client ) * sdk::edict_size, line );
+		m_engine_server->ClientCommand( m_server_globals->m_edicts + guest_client, line );
 	}
 
 	bool EngineBridge::send_coop_sync( const char* line ) {
@@ -408,7 +408,7 @@ namespace p2sr {
 
 		char command[ max_coop_line + 32 ];
 		std::snprintf( command, sizeof( command ), "%s %s", coop_sync_command, line );
-		m_engine_server->ClientCommand( m_server_globals->m_edicts + static_cast< std::size_t >( guest_client ) * sdk::edict_size, command );
+		m_engine_server->ClientCommand( m_server_globals->m_edicts + guest_client, command );
 		return true;
 	}
 
@@ -585,9 +585,9 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  values[ 2 ]{ -1, -1 };
 		if( bridge && !bridge->m_hooks_removed && data && type == bridge->m_signatures->scoreboard_message_type ) {
-			const auto* bytes = field< const std::uint8_t* >( data, static_cast< std::int32_t >( sdk::bit_read_data ) );
-			if( bytes && field< std::int32_t >( data, static_cast< std::int32_t >( sdk::bit_read_data_bytes ) ) == static_cast< std::int32_t >( sizeof( values ) ) )
-				std::memcpy( values, bytes, sizeof( values ) );
+			const auto* message = static_cast< const sdk::bf_read* >( data );
+			if( message->m_pData && message->m_nDataBytes == sizeof( values ) )
+				std::memcpy( values, message->m_pData, sizeof( values ) );
 		}
 
 		const bool result = m_original_dispatch_user_message.load( std::memory_order_acquire )( self, type, data );

@@ -200,18 +200,15 @@ namespace p2sr {
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
-	std::uint32_t batch_buttons( const std::uint8_t* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept {
+	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept {
 		if( !commands || paused || count <= 0 || total <= 0 )
 			return 0;
 
 		const std::int32_t wanted = dropped > 0 ? count + dropped : count;
 		const std::int32_t run    = wanted < total ? wanted : total;
 		std::uint32_t      buttons{ };
-		for( std::int32_t index = 0; index < run; ++index ) {
-			std::uint32_t value{ };
-			std::memcpy( &value, commands + static_cast< std::size_t >( index ) * sdk::user_command_size + sdk::user_command_buttons, sizeof( value ) );
-			buttons |= value;
-		}
+		for( std::int32_t index = 0; index < run; ++index )
+			buttons |= commands[ index ].buttons;
 
 		return buttons;
 	}

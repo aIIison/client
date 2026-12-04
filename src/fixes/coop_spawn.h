@@ -270,12 +270,12 @@ namespace p2sr {
 		}
 
 	private:
-		using simulate_fn_t = void( P2SR_THISCALL* )( void* player );
-		using command_fn_t  = void( P2SR_THISCALL* )( void* player, void* command, void* move_helper );
+		using simulate_fn_t = void( P2SR_THISCALL* )( sdk::CBasePlayer* player );
+		using command_fn_t  = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper );
 		using packet_fn_t   = void( P2SR_THISCALL* )( void* prediction, int acknowledged, int world_update, int ticks_elapsed );
 
-		static void P2SR_THISCALL_HOOK PhysicsSimulate( void* player P2SR_EDX );
-		static void P2SR_THISCALL_HOOK PlayerRunCommand( void* player P2SR_EDX, void* command, void* move_helper );
+		static void P2SR_THISCALL_HOOK PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX );
+		static void P2SR_THISCALL_HOOK PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command, void* move_helper );
 		static void P2SR_THISCALL_HOOK PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged, int world_update, int ticks_elapsed );
 
 		static CoopSpawn*                   m_instance;
@@ -284,17 +284,14 @@ namespace p2sr {
 		static std::atomic< packet_fn_t >   m_original_packet;
 
 		// the partner's player while the fix acts on it; null otherwise.
-		void* partner( ) const noexcept;
-
-		// the server is paused (IVEngineServer::IsPaused).
-		bool server_paused( ) const noexcept;
+		sdk::CBasePlayer* partner( ) const noexcept;
 
 		// the host's side of one PhysicsSimulate of the partner.
-		spawn_simulate_t simulate( void* player );
-		void             respawn( void* player, std::int32_t tick );
+		spawn_simulate_t simulate( sdk::CBasePlayer* player );
+		void             respawn( sdk::CBasePlayer* player, std::int32_t tick );
 
 		// the waiting commands PhysicsSimulate would collect.
-		std::int32_t waiting_commands( const void* player ) const noexcept;
+		std::int32_t waiting_commands( sdk::CBasePlayer& player ) const noexcept;
 
 		// orange's client: one snapshot's acknowledged commands.
 		void correct( int& acknowledged );
@@ -316,31 +313,10 @@ namespace p2sr {
 
 		// the game, from install.
 		sdk::server_globals_t* m_globals{ };
-		void*                  m_engine_server{ };
+		sdk::IVEngineServer*   m_engine_server{ };
 		sdk::IVEngineClient*   m_engine_client{ };
-		con_var_t*             m_paused_image{ };  // cl_showpausedimage
-		void* ( *m_client_state )( ){ };           // the engine's GetBaseLocalClient
-		std::size_t    m_base_entity_slot{ };
-		std::size_t    m_think_slot{ };
-		std::size_t    m_net_info_slot{ };
-		std::size_t    m_is_paused_slot{ };
-		std::size_t    m_pause_slot{ };
-		std::size_t    m_latency_slot{ };
-		std::size_t    m_handler_slot{ };
-		std::ptrdiff_t m_force_wait{ };
-		std::ptrdiff_t m_life_state{ };
-		std::ptrdiff_t m_flags{ };
-		std::ptrdiff_t m_next_think{ };
-		std::ptrdiff_t m_tick_base{ };
-		std::ptrdiff_t m_game_paused{ };
-		std::ptrdiff_t m_contexts{ };
-		std::ptrdiff_t m_context_size{ };
-		std::ptrdiff_t m_context_commands{ };
-		std::ptrdiff_t m_context_count{ };
-		std::ptrdiff_t m_context_dropped{ };
-		std::ptrdiff_t m_command_ack{ };
-		std::ptrdiff_t m_last_command_ack{ };
-		std::ptrdiff_t m_server_tick{ };
+		con_var_t*             m_paused_image{ };      // cl_showpausedimage
+		sdk::CClientState* ( *m_client_state )( ){ };  // the engine's GetBaseLocalClient
 
 		coop_spawn_link_t m_link{ };
 

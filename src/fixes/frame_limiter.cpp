@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "fixes_signatures.h"
+#include "interfaces/engine.h"
 #include "stack.h"
 
 #include <cmath>
@@ -88,16 +89,15 @@ namespace p2sr {
 	void FrameCompleteDispatch( void* host_state, void* caller_frame ) {
 		FrameLimiter*                   limiter = FrameLimiter::m_instance;
 		const game::fixes_signatures_t* game    = game::fixes( );
-		const Address                   host{ host_state };
+		auto*                           engine  = static_cast< sdk::CEngine* >( host_state );
 		const Stack                     caller{ caller_frame };
 
 		// installed only with an active game, which never goes away again.
-		float*      accumulated = host.add( game->frame_accumulator ).as< float* >( );
-		const float target      = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
-		*accumulated            = carry_frame_overshoot( *accumulated, target, limiter && limiter->enabled( ) );
+		const float target         = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
+		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, limiter && limiter->enabled( ) );
 		// the next host call takes this back out of its frame time.
 		if( limiter )
-			limiter->m_carried = *accumulated;
+			limiter->m_carried = engine->m_accumulated_time;
 
 		// p2boost recorded its frame trace here; the client records it in the
 		// engine bridge instead, so p2sr_trace works on every OS and without

@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "detour.h"
 #include "game_state.h"
+#include "interfaces/server.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -10,10 +11,6 @@
 #include <cstdint>
 
 namespace p2sr {
-
-	// FL_EDICT_FULL in an edict's m_fStateFlags: the edict belongs to a whole
-	// server entity, not only a networkable.
-	inline constexpr std::uint32_t edict_full_flag{ 1u << 2 };
 
 	// the entity classes that are big to send but seldom change: dynamic
 	// props, the physics shadows of their bones, and the portal bumpers.
@@ -80,9 +77,9 @@ namespace p2sr {
 
 	private:
 		// IsInPVS( const CCheckTransmitInfo* ).
-		using in_pvs_fn_t = bool( P2SR_THISCALL* )( void* property, const void* info );
+		using in_pvs_fn_t = bool( P2SR_THISCALL* )( sdk::CServerNetworkProperty* property, const void* info );
 
-		static bool P2SR_THISCALL_HOOK IsInPVS( void* property P2SR_EDX, const void* info );
+		static bool P2SR_THISCALL_HOOK IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info );
 
 		static HeavyEntities* m_instance;
 		// a detour's trampoline outlives a remove( ) that another tool's
@@ -90,15 +87,12 @@ namespace p2sr {
 		static std::atomic< in_pvs_fn_t > m_original;
 
 		// the property's server entity is heavy; reads only, on the server.
-		bool heavy( const void* property ) const noexcept;
+		bool heavy( const sdk::CServerNetworkProperty& property ) const noexcept;
 
 		Detour                       m_in_pvs;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< coop_role_t >   m_role{ coop_role_t::none };
 		std::atomic< std::uint64_t > m_sent{ };
-		std::ptrdiff_t               m_edict_offset{ };
-		std::ptrdiff_t               m_class_name_offset{ };
-		std::size_t                  m_base_entity_slot{ };
 	};
 
 }

@@ -88,12 +88,12 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Risks:** a game update moves it: the row fails closed and heavy entities are sent as the
   game has it.
 
-### network_property_edict
+### CServerNetworkProperty::m_pPev
 
 - **Module:** `server.dll`, `server.so`
-- **Function:** the property's `CBaseEdict*` member, at `+0xc` (`network_property_edict = 0xc`) on both.
+- **Function:** the property's `CBaseEdict*` member, at `+0xc` (`CServerNetworkProperty::m_pPev = 0xc`) on both.
 - **Used by:** `heavy_entities.cpp`: reads the edict's flags (`FL_EDICT_FULL`) and its
-  `m_pUnk` (`sdk::edict_unknown_offset`), then the base entity and class name through the
+  `m_pUnk` (`sdk::edict_t::m_pUnk`), then the base entity and class name through the
   engine's existing `server_unknown_get_base_entity_slot` and `entity_class_name`.
 - **Signature:** n/a, an offset.
 - **How found:** the transmit check sets ECX to the edict's networkable and IsInPVS's caller
@@ -105,7 +105,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Status:** verified (static).
 - **Risks:** a layout change; the class name test then fails and nothing is skipped.
 
-### entity_list_on_remove, entity_list_infos, entity_info_size, entity_info_serial
+### entity_list_on_remove, CBaseEntityList::m_EntPtrArray, sizeof( CEntInfo ), CEntInfo::m_SerialNumber
 
 - **Module:** `server.dll`, `server.so` (Linux)
 - **Function:** `CGlobalEntityList::OnRemoveEntity(entity, handle)`, thiscall, `ret 8`,
@@ -114,8 +114,8 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Used by:** `src/fixes/entity_serials.cpp` (vtable slot replaced through
   `Module::unique_slot`), #547.
 - **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86`.
-  The entity info array starts at `list + 4` (`entity_list_infos`), each info is `0x18` bytes
-  (`entity_info_size`) with the serial at `+4` (`entity_info_serial`).
+  The entity info array starts at `list + 4` (`CBaseEntityList::m_EntPtrArray`), each info is `0x18` bytes
+  (`sizeof( CEntInfo )`) with the serial at `+4` (`CEntInfo::m_SerialNumber`).
 - **Signature (Linux):** `53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40
   24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01`, `server.so` `0x7ac6f0`, whole up to its
   two counter decrements. It is slot 1 of `CGlobalEntityList`'s vtable (`0xd73efc`, typeinfo

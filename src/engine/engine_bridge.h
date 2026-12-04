@@ -452,7 +452,7 @@ namespace p2sr {
 		using ui_game_data_fn_t          = void*(P2SR_CDECL*)( );
 		using find_sound_fn_t            = void*(P2SR_CDECL*)( const char* sample );
 		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
-		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
+		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
 
 		static EngineBridge* m_instance;
@@ -490,7 +490,7 @@ namespace p2sr {
 		static void                    report_input( void* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
-		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, std::uint8_t* commands, int count, int total, int dropped, bool paused );
+		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
