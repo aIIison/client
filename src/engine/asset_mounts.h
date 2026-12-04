@@ -113,7 +113,7 @@ namespace p2sr {
 		// changed on this OS. without it a texture the game has loaded keeps
 		// its old version until a restart.
 		bool textures_reload( ) const noexcept {
-			return m_report_var_changed_slot != 0;
+			return m_marks_materials;
 		}
 
 		// reloads every material and texture whose file contains( name ) is
@@ -160,15 +160,7 @@ namespace p2sr {
 
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
-		std::size_t                m_add_vpk_slot{ };
-		std::size_t                m_remove_vpk_slot{ };
-		std::size_t                m_finish_reads_slot{ };
-		std::size_t                m_reload_files_slot{ };
-		std::size_t                m_first_material_slot{ };
-		std::size_t                m_next_material_slot{ };
-		std::size_t                m_invalid_material_slot{ };
-		std::size_t                m_get_material_slot{ };
-		std::size_t                m_report_var_changed_slot{ };  // 0: textures don't reload in place
+		bool                       m_marks_materials{ };  // else textures don't reload in place
 		ModelReload                m_models;
 		SoundReload                m_sounds;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out

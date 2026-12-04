@@ -192,6 +192,20 @@ function Get-GameFiles {
     return $files
 }
 
+# the game's console log while it runs, opened so that the game can write on:
+# a reader that shares less makes it lose lines. echo leaves a space at the
+# end of its line.
+function Read-GameLog([string]$Path) {
+    $reader = [IO.StreamReader]::new([IO.FileStream]::new($Path, 'Open', 'Read', 'ReadWrite, Delete'))
+    try { return @($reader.ReadToEnd().Split("`n") | ForEach-Object { $_.Trim() }) } finally { $reader.Dispose() }
+}
+
+# the script's waits are frames: 60 of them a second, so that the files this
+# writes and the game's fade in fit into them on a fast computer too.
+function Set-FrameRate([string]$Data) {
+    Set-Content -LiteralPath (Join-Path $Data 'config.ini') -Encoding ascii -Value "version = 2`ngame_options.fps_max = 60"
+}
+
 # one hidden run of a cfg written into the run's own data folder; OnLines gets
 # the game's console lines while it runs (the wrapper's writes). The console
 # log the run kept, and whether it passed.
@@ -199,6 +213,7 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
     $script = Join-Path $Data "$Name.cfg"
     Set-Content -LiteralPath $script -Encoding ascii -Value $Cfg
     $since = Get-Date
+    Set-FrameRate $Data
     $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
@@ -207,7 +222,7 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
         while ($OnLines -and $job.State -eq 'Running') {
             $console = Get-ChildItem -Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/*/portal2/console.log') -ErrorAction SilentlyContinue |
                 Where-Object { $_.LastWriteTime -ge $since } | Sort-Object LastWriteTime | Select-Object -Last 1
-            if ($console) { try { & $OnLines @([IO.File]::ReadAllLines($console.FullName) | ForEach-Object { $_.Trim() }) } catch { } }
+            if ($console) { try { & $OnLines @(Read-GameLog $console.FullName) } catch { } }
             Start-Sleep -Milliseconds 100
         }
     } finally { Wait-Job $job | Out-Null }
@@ -605,6 +620,7 @@ if ($Watch) {
 
 $before = Get-GameFiles
 $started = Get-Date
+Set-FrameRate $data
 $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
@@ -615,8 +631,7 @@ function Get-ConsoleLines {
     $console = Get-ChildItem -Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/*/portal2/console.log') -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -ge $started } | Sort-Object LastWriteTime | Select-Object -Last 1
     if (-not $console) { return @() }
-    # echo leaves a space at the end of its line.
-    try { return @([IO.File]::ReadAllLines($console.FullName) | ForEach-Object { $_.Trim() }) } catch { return @() }
+    try { return @(Read-GameLog $console.FullName) } catch { return @() }
 }
 
 $sounds = Join-Path $data 'modpacks/p2sr_test/sound/p2sr_test'

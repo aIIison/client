@@ -3,6 +3,7 @@
 // keep Source ABI wrappers small and grouped by the subsystem that owns them.
 #include "interfaces/client.h"
 #include "interfaces/cvar.h"
+#include "interfaces/demo.h"
 #include "interfaces/engine.h"
 #include "interfaces/filesystem.h"
 #include "interfaces/materials.h"

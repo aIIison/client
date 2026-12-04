@@ -3,6 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace p2sr::sdk {
+	class IBaseClientDLL;
+	class IEngineSound;
+	class IFileSystem;
+}
+
 // instant savestates (#619, docs/re/savestates.md): a savestate is a copy of
 // the game's memory in RAM, taken and put back between two frames, so a load
 // takes milliseconds and shows no loading screen. what is copied:
@@ -35,9 +41,9 @@ namespace p2sr::savestates {
 	// the engine's objects a savestate stops, clears or asks (all from the
 	// engine bridge's interfaces); null ones are left alone.
 	struct engine_t {
-		void* m_file_system;   // IFileSystem: its async reads are finished and paused
-		void* m_client;        // IBaseClientDLL: held buttons let go after a load
-		void* m_engine_sound;  // IEngineSound: every sound stopped before a load
+		sdk::IFileSystem*    m_file_system;   // its async reads are finished and paused
+		sdk::IBaseClientDLL* m_client;        // held buttons let go after a load
+		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
 	};
 
 	// once the engine runs, on the game thread: the rest of what a savestate

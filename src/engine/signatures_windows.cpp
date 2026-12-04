@@ -156,8 +156,6 @@ namespace p2sr::game {
 			signatures.xref_sound_stop_all_active_count  = 0x49;
 			signatures.xref_sound_stop_all_active_list   = 0x64;
 			signatures.xref_sound_stop_all_channels      = 0x92;
-			signatures.sound_channel_size                = 0x14c;
-			signatures.sound_channel_sfx                 = 0x8;
 			signatures.sound_max_channels                = 128;
 			signatures.sound_purge                       = "55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2 C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8";
 			signatures.xref_sound_purge_sfx_table        = 0x1d;
@@ -165,15 +163,11 @@ namespace p2sr::game {
 			signatures.xref_sound_cache_init_cache       = 0x0c;
 			signatures.sound_wave_cache_flush            = "5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x03;
-			signatures.wave_cache_flush_slot             = 18;
 			signatures.sound_mutex_module                = "tier0.dll";
 			signatures.thread_mutex_lock_export          = "?Lock@CThreadMutex@@QAEXXZ";
 			signatures.thread_mutex_unlock_export        = "?Unlock@CThreadMutex@@QAEXXZ";
-			signatures.sfx_get_name_slot                 = 0;
-			signatures.sfx_source                        = 0x8;
 			signatures.audio_source_cache_unload_slot    = 17;
 			signatures.audio_source_delete_slot          = 0;
-			signatures.audio_source_cache_rebuild_slot   = 6;
 			// the menus' sounds while paused, docs/re/menu_sounds.md.
 			signatures.emit_ambient_sound           = "55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8";
 			signatures.xref_emit_ambient_sound_find = 0x38;

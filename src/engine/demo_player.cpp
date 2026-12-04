@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "engine_signatures.h"
+#include "interfaces/demo.h"
 #include "interfaces/engine.h"
 #include "vmt.h"
 
@@ -34,8 +35,8 @@ namespace p2sr {
 		// the engine's RTTI as the recorder is.
 		const Address disconnect = modules.m_engine.find( signatures.client_state_disconnect );
 		const Address operand    = disconnect ? disconnect.add( signatures.xref_client_state_disconnect_demo_player ) : Address{ };
-		const bool    loads      = operand && ( operand.add( -2 ).at< std::uint16_t >( ) == 0x0d8b || operand.add( -1 ).at< std::uint8_t >( ) == 0xa1 );
-		void*         player     = loads ? operand.to< Address >( ).to< void* >( ) : nullptr;
+		const bool    loads      = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b || operand.operand< std::uint8_t >( -1 ) == 0xa1 );
+		auto*         player     = loads ? operand.to< Address >( ).to< sdk::CDemoPlayer* >( ) : nullptr;
 		void**        methods    = vmt_of( player );
 		if( !methods || !modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
@@ -63,7 +64,6 @@ namespace p2sr {
 
 		m_engine_client = engine_client;
 		m_player        = player;
-		m_skipping_slot = signatures.demo_player_is_skipping_slot;
 		m_installed     = true;
 		return true;
 	}
@@ -83,7 +83,7 @@ namespace p2sr {
 	}
 
 	bool DemoPlayer::skipping( ) const {
-		return m_player && call_virtual< bool >( m_player, m_skipping_slot );
+		return m_player && m_player->IsSkipping( );
 	}
 
 	const char* P2SR_THISCALL_HOOK DemoPlayer::ReadConsoleCommand( void* self P2SR_EDX ) {

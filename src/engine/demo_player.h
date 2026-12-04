@@ -15,6 +15,7 @@ namespace p2sr {
 	}
 
 	namespace sdk {
+		class CDemoPlayer;
 		class IVEngineClient;
 	}
 
@@ -79,8 +80,7 @@ namespace p2sr {
 		static void*                            m_filter_context;
 
 		sdk::IVEngineClient* m_engine_client{ };
-		void*                m_player{ };
-		std::size_t          m_skipping_slot{ };
+		sdk::CDemoPlayer*    m_player{ };
 		CallSitePatch        m_read_command;
 		bool                 m_installed{ };
 	};

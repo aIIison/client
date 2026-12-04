@@ -40,6 +40,10 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
+	namespace sdk {
+		class CDemoRecorder;
+	}
+
 	// where the engine bridge is; p2sr_status prints it.
 	enum class bridge_state_t : std::uint8_t {
 		off,          // not installed
@@ -431,10 +435,9 @@ namespace p2sr {
 
 	private:
 		// whether the engine's demo recorder is recording right now.
-		bool demo_recording( void* recorder ) const noexcept;
 
 		// the game tick the running recording's first tick is.
-		std::int32_t recording_first_tick( void* recorder ) const noexcept;
+		std::int32_t recording_first_tick( ) const noexcept;
 
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
@@ -480,9 +483,9 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK LevelInitPostEntity( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK LevelShutdown( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
-		static int P2SR_THISCALL_HOOK  StartRecording( void* self P2SR_EDX, const char* name, bool continuously );
-		static void P2SR_THISCALL_HOOK StopRecording( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK SetSignonState( void* self P2SR_EDX, int state );
+		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously );
+		static void P2SR_THISCALL_HOOK StopRecording( sdk::CDemoRecorder* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state );
 		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		// the same, for a game that passes variant_t by a hidden pointer (GCC).
 		static bool P2SR_THISCALL_HOOK AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
@@ -651,7 +654,7 @@ namespace p2sr {
 		ChallengeStart           m_challenge_start;         // a chamber that starts once the game is at its menu
 		con_var_t*               m_forward_speed{ };
 		con_var_t*               m_side_speed{ };
-		void*                    m_demo_recorder{ };
+		sdk::CDemoRecorder*      m_demo_recorder{ };
 		DemoPlayer               m_demo_player;
 		KeyReleases              m_key_releases;
 		PlayerModel              m_player_model;

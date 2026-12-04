@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
 #include "module.h"
 
@@ -64,6 +65,11 @@ namespace p2sr::sdk {
 
 		const char* GetShaderName( ) {
 			return call_virtual< const char* >( this, get_shader_name_slot );
+		}
+
+		// IMaterialInternal's: it only counts a change, whatever the var.
+		void ReportVarChanged( IMaterialVar* var ) {
+			call_virtual< void, IMaterialVar* >( this, game::portal2_engine_signatures( ).material_report_var_changed_slot, var );
 		}
 
 		void IncrementReferenceCount( ) {
@@ -232,6 +238,11 @@ namespace p2sr::sdk {
 		}
 	};
 
+	class FileList;
+
+	// MaterialHandle_t.
+	using material_handle_t = std::uint16_t;
+
 	// VMaterialSystem080 owns material reloads, render contexts and the
 	// video config.
 	class IMaterialSystem : public Interface {
@@ -274,6 +285,27 @@ namespace p2sr::sdk {
 
 		void ReloadMaterials( const char* filter = nullptr ) {
 			call_virtual< void, const char* >( this, reload_materials_slot, filter );
+		}
+
+		void ReloadFilesInList( FileList* files ) {
+			call_virtual< void, FileList* >( this, game::portal2_engine_signatures( ).material_system_reload_files_slot, files );
+		}
+
+		// every material: from FirstMaterial through NextMaterial to InvalidMaterial.
+		material_handle_t FirstMaterial( ) {
+			return call_virtual< material_handle_t >( this, game::portal2_engine_signatures( ).material_system_first_material_slot );
+		}
+
+		material_handle_t NextMaterial( material_handle_t handle ) {
+			return call_virtual< material_handle_t, material_handle_t >( this, game::portal2_engine_signatures( ).material_system_next_material_slot, handle );
+		}
+
+		material_handle_t InvalidMaterial( ) {
+			return call_virtual< material_handle_t >( this, game::portal2_engine_signatures( ).material_system_invalid_material_slot );
+		}
+
+		IMaterial* GetMaterial( material_handle_t handle ) {
+			return call_virtual< IMaterial*, material_handle_t >( this, game::portal2_engine_signatures( ).material_system_get_material_slot, handle );
 		}
 
 		IMatRenderContext* GetRenderContext( ) {

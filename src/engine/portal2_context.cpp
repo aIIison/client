@@ -76,7 +76,7 @@ namespace p2sr {
 
 		// the instruction operand stores the address of the device global, and
 		// that global holds the D3D9 device: two dereferences, never one.
-		const Address device_global = device_xref.at< Address >( profile->engine->xref_dxvk_device_global );
+		const Address device_global = device_xref.operand( profile->engine->xref_dxvk_device_global );
 		return device_global.to< IDirect3DDevice9* >( );
 	}
 

@@ -2,6 +2,7 @@
 
 #include "engine_signatures.h"
 #include "materials.h"
+#include "thread_pool.h"
 
 #include <array>
 #include <cstddef>
@@ -395,21 +396,6 @@ namespace p2sr::sdk {
 			field< void* >( sizeof( void* ) )       = secondary_vtable;
 			field< void* >( layout.job_functor )    = functor;
 			field< bool >( layout.job_done )        = false;
-		}
-	};
-
-	// the public SDK's jobthread.h.
-	class IThreadPool final : public Interface {
-	public:
-		static constexpr std::size_t yield_wait_slot{ 12 };
-		static constexpr std::size_t add_job_slot{ 14 };
-
-		int YieldWait( CJob** jobs, int count, bool wait_all, std::uint32_t timeout ) {
-			return call_virtual< int, CJob**, int, bool, std::uint32_t >( this, yield_wait_slot, jobs, count, wait_all, timeout );
-		}
-
-		void AddJob( CJob* job ) {
-			call_virtual< void, CJob* >( this, add_job_slot, job );
 		}
 	};
 

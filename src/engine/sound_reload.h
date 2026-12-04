@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "interfaces/sound.h"
 #include "module.h"
 
 #include <cstddef>
@@ -57,17 +58,17 @@ namespace p2sr {
 	private:
 		using mutex_fn_t = void( P2SR_THISCALL* )( void* mutex );
 
-		const game::engine_signatures_t* m_signatures{ };
-		void*                            m_mutex{ };
-		mutex_fn_t                       m_lock{ };
-		mutex_fn_t                       m_unlock{ };
-		const int*                       m_active_count{ };
-		const std::int16_t*              m_active_list{ };
-		const std::uint8_t*              m_channels{ };
-		const std::uint8_t*              m_sounds{ };      // the CUtlMap of every CSfxTable
-		void* const*                     m_cache{ };       // audiosourcecache
-		void* const*                     m_wave_cache{ };  // the async wave data cache
-		ModuleWatch                      m_owner;
+		std::size_t                     m_max_channels{ };
+		void*                           m_mutex{ };
+		mutex_fn_t                      m_lock{ };
+		mutex_fn_t                      m_unlock{ };
+		const int*                      m_active_count{ };
+		const std::int16_t*             m_active_list{ };
+		const sdk::channel_t*           m_channels{ };
+		const sdk::sfx_table_map_t*     m_sounds{ };
+		sdk::CAudioSourceCache* const*  m_cache{ };       // audiosourcecache
+		sdk::CAsyncWavDataCache* const* m_wave_cache{ };  // the async wave data cache
+		ModuleWatch                     m_owner;
 	};
 
 	// a sound's file in the game's layout from its name in the engine's
