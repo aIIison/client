@@ -65,7 +65,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ---
 
-### match_framework_interface
+### IMatchFramework (MATCHFRAMEWORK_001)
 
 - **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, #219)
 - **Function:** the match framework, `IMatchFramework`, exported through `CreateInterface` as
@@ -75,8 +75,9 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   15 `CreateSession` (`0x100106e0`), 16 `MatchSession` (`0x10010770`), 17 `AcceptInvite`
   (`0x1001b470`, empty), 18 `CloseSession` (`0x10010830`).
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::connect`, `host`, `join`, `leave`,
-  `session` (#143). Fields `match_framework_interface`, `match_framework_{events, session,
-  create, match, close}_slot` = 10, 12, 15, 16, 18.
+  `session` (#143). The constants are `IMatchFramework::version` and the slots `events_slot`,
+  `session_slot`, `create_session_slot`, `match_session_slot` and `close_session_slot` = 10, 12, 15, 16, 18
+  (`src/engine/interfaces/match.h`).
 - **Signature (Windows):** n/a: interface name and slots.
 - **Signature (Linux):** the same slots. `CMatchFramework`'s primary vtable is `0x864d4`
   (offset 0, typeinfo `0x864ac`): 10 (`0x3bcc0`) returns the events subscription object, 12
@@ -102,7 +103,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   string would change with it, so `create_interface` would return null and the row would
   turn unavailable with a reason in `p2sr_status`.
 
-### match_events_{subscribe, unsubscribe}_slot
+### IMatchEventsSubscription (Subscribe, Unsubscribe)
 
 - **Module:** `matchmaking.dll`
 - **Function:** `CMatchEventsSubscription`, vtable `0x100424a4`: 0 `Subscribe( sink )`
@@ -122,7 +123,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Risks:** the sink is removed in `MatchLobby::remove( )` only while `matchmaking.dll` is still
   loaded (at shutdown it may be gone).
 
-### match_session_{system_data, settings, update, command}_slot
+### IMatchSession (GetSessionSystemData, GetSessionSettings, UpdateSessionSettings, Command)
 
 - **Module:** `matchmaking.dll`
 - **Function:** `IMatchSession`, the host session's vtable `0x1004530c` (client `0x10045cc0`,
@@ -255,7 +256,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Risks:** a game update that kept a pointer into the caller's tree would read freed storage
   after the call; the copies are seen in this build only.
 
-### KeyValues layout and key_values_{symbol, name, symbol_case}_slot
+### KeyValues layout and IKeyValuesSystem
 
 - **Module:** `matchmaking.dll` (its own KeyValues code), `vstdlib.dll` (`KeyValuesSystem`)
 - **Function:** a `KeyValues` node is `0x24` bytes: `+0` key (low 24 bits the case-insensitive
@@ -268,9 +269,9 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `GetStringForSymbol( symbol )`, slot 9 `GetSymbolForStringCaseSensitive( &case_insensitive,
   name, create )`. `GetString` (`0x100202a0`) turns a number node into a string in place, which
   is why the client reads values itself (`key_text`, `key_integer`, `key_uint64`).
-- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (fields
-  `key_values_system_export`, `key_values_symbol_slot` = 3, `key_values_name_slot` = 4,
-  `key_values_symbol_case_slot` = 9; the same on Linux, #219: `KeyValuesSystem( )` returns
+- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (the export
+  `key_values_system_export`; the slots 3, 4 and 9 are `sdk::IKeyValuesSystem`'s
+  `symbol_for_string_slot`, `string_for_symbol_slot` and `symbol_for_string_case_slot`, the same on Linux, #219: `KeyValuesSystem( )` returns
   `0x64680`, `CKeyValuesSystem`'s vtable `0x46550` has 0 `RegisterSizeofKeyValues`, 3
   `GetSymbolForString( name, create )` (`0x22a70`), 4 `GetStringForSymbol` (`0x22a30`) and 9
   `GetSymbolForStringCaseSensitive` (`0x22cb0`), no destructor; `matchmaking.so` allocates

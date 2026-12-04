@@ -14,6 +14,10 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-04 — maintainer — Game objects use the SDK's names
+**Decision:** a field the game owns is named as the Source SDK names it (`m_vecOrigin`, `m_fFlags`, and a plain name where the SDK has no prefix). Our own structs keep `m_` snake_case. Engine, fixes and frontend code read game objects through typed fields and named methods, never through raw offsets.
+**Means:** [#725](https://github.com/aIIison/client/issues/725). `docs/style.md` has the naming row and the rule on reading game objects. Each PR of the issue renames the fields it uses, checked against the SDK headers and `docs/re/`; there are no rename-only PRs.
+
 ### 2026-12-04 · maintainer · A coop pair of splits is one checkpoint
 **Decision:** a chamber's Blue and Orange splits of the same place show as one checkpoint. Its time is
 the later of the two hits, and each player's own time stays visible.

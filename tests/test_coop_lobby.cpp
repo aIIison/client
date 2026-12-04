@@ -953,12 +953,119 @@ namespace p2sr::tests {
 			return first && again && waited && retried && quiet && left && released && asked && gave_up && none;
 		}
 
+		// a C++ object as the game's match objects are: its first word points at its vtable. A slot a
+		// test uses holds one of the note stubs below, which records the slot and the call's first
+		// argument, and answers with the object's result for that slot. Each stub names the arguments its
+		// slot takes: a thiscall callee pops its own, so a stub with the wrong count unbalances the stack.
+		struct fake_object_t {
+			void** m_vtable{ };
+			void*  m_table[ 19 ]{ };
+			void*  m_results[ 19 ]{ };
+			int    m_slot{ -1 };
+			void*  m_argument{ };
+		};
+
+		void* note_call( void* self, std::size_t slot, void* argument ) {
+			auto* fake       = static_cast< fake_object_t* >( self );
+			fake->m_slot     = static_cast< int >( slot );
+			fake->m_argument = argument;
+			return fake->m_results[ slot ];
+		}
+
+		template < std::size_t slot >
+		static void* P2SR_THISCALL_HOOK note0( void* self P2SR_EDX ) {
+			return note_call( self, slot, nullptr );
+		}
+
+		template < std::size_t slot >
+		static void* P2SR_THISCALL_HOOK note1( void* self P2SR_EDX, void* first ) {
+			return note_call( self, slot, first );
+		}
+
+		template < std::size_t slot >
+		static void* P2SR_THISCALL_HOOK note2( void* self P2SR_EDX, void* first, void* ) {
+			return note_call( self, slot, first );
+		}
+
+		template < std::size_t slot >
+		static void* P2SR_THISCALL_HOOK note3( void* self P2SR_EDX, void* first, void*, void* ) {
+			return note_call( self, slot, first );
+		}
+
+		// the lobby's wrappers make the game's calls: each one lands on its slot with its argument.
+		bool test_match_slots( ) {
+			fake_object_t framework{ };
+			fake_object_t subscription{ };
+			fake_object_t session{ };
+			fake_object_t keys{ };
+			framework.m_vtable        = framework.m_table;
+			subscription.m_vtable     = subscription.m_table;
+			session.m_vtable          = session.m_table;
+			keys.m_vtable             = keys.m_table;
+			framework.m_table[ 10 ]   = reinterpret_cast< void* >( &note0< 10 > );
+			framework.m_table[ 12 ]   = reinterpret_cast< void* >( &note0< 12 > );
+			framework.m_table[ 15 ]   = reinterpret_cast< void* >( &note1< 15 > );
+			framework.m_table[ 16 ]   = reinterpret_cast< void* >( &note1< 16 > );
+			framework.m_table[ 18 ]   = reinterpret_cast< void* >( &note0< 18 > );
+			subscription.m_table[ 0 ] = reinterpret_cast< void* >( &note1< 0 > );
+			subscription.m_table[ 1 ] = reinterpret_cast< void* >( &note1< 1 > );
+			session.m_table[ 0 ]      = reinterpret_cast< void* >( &note0< 0 > );
+			session.m_table[ 1 ]      = reinterpret_cast< void* >( &note0< 1 > );
+			session.m_table[ 2 ]      = reinterpret_cast< void* >( &note1< 2 > );
+			session.m_table[ 3 ]      = reinterpret_cast< void* >( &note1< 3 > );
+			keys.m_table[ 3 ]         = reinterpret_cast< void* >( &note2< 3 > );
+			keys.m_table[ 4 ]         = reinterpret_cast< void* >( &note1< 4 > );
+			keys.m_table[ 9 ]         = reinterpret_cast< void* >( &note3< 9 > );
+
+			char              name[]{ "coop" };
+			sdk::key_values_t tree{ };
+			framework.m_results[ 10 ] = &subscription;
+			framework.m_results[ 12 ] = &session;
+			session.m_results[ 0 ]    = &tree;
+			session.m_results[ 1 ]    = &tree;
+			keys.m_results[ 3 ]       = reinterpret_cast< void* >( static_cast< std::uintptr_t >( 42 ) );
+			keys.m_results[ 4 ]       = name;
+			keys.m_results[ 9 ]       = reinterpret_cast< void* >( static_cast< std::uintptr_t >( 43 ) );
+
+			auto* match_framework = reinterpret_cast< sdk::IMatchFramework* >( &framework );
+			auto* match_events    = reinterpret_cast< sdk::IMatchEventsSubscription* >( &subscription );
+			auto* match_session   = reinterpret_cast< sdk::IMatchSession* >( &session );
+			auto* symbols         = reinterpret_cast< sdk::IKeyValuesSystem* >( &keys );
+
+			const bool got_events  = match_framework->GetEventsSubscription( ) == match_events && framework.m_slot == 10;
+			const bool got_session = match_framework->GetMatchSession( ) == match_session && framework.m_slot == 12;
+			match_framework->CreateSession( &tree );
+			const bool created = framework.m_slot == 15 && framework.m_argument == &tree;
+			match_framework->MatchSession( &tree );
+			const bool matched = framework.m_slot == 16 && framework.m_argument == &tree;
+			match_framework->CloseSession( );
+			const bool closed = framework.m_slot == 18;
+			match_events->Subscribe( &tree );
+			const bool subscribed = subscription.m_slot == 0 && subscription.m_argument == &tree;
+			match_events->Unsubscribe( &tree );
+			const bool unsubscribed = subscription.m_slot == 1 && subscription.m_argument == &tree;
+			const bool data_ok      = match_session->GetSessionSystemData( ) == &tree && session.m_slot == 0;
+			const bool settings_ok  = match_session->GetSessionSettings( ) == &tree && session.m_slot == 1;
+			match_session->UpdateSessionSettings( &tree );
+			const bool updated = session.m_slot == 2 && session.m_argument == &tree;
+			match_session->Command( &tree );
+			const bool   commanded = session.m_slot == 3 && session.m_argument == &tree;
+			const bool   text_ok   = symbols->GetStringForSymbol( 7 ) == name && keys.m_slot == 4 && keys.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 7 ) );
+			const bool   symbol_ok = symbols->GetSymbolForString( name, true ) == 42 && keys.m_slot == 3 && keys.m_argument == name;
+			std::int32_t case_insensitive{ };
+			const bool   case_ok = symbols->GetSymbolForStringCaseSensitive( case_insensitive, name, true ) == 43 && keys.m_slot == 9 && keys.m_argument == &case_insensitive;
+
+			return got_events && got_session && created && matched && closed && subscribed && unsubscribed && data_ok && settings_ok && updated && commanded && text_ok && symbol_ok &&
+			       case_ok;
+		}
+
 		const test_t tests[]{
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
 		    { "match lobby reads a session", &test_read_session },
 		    { "match lobby hosts a campaign or a chamber", &test_session_text },
 		    { "match lobby waits for the game", &test_match_lobby_waits },
+		    { "match lobby calls the game's slots", &test_match_slots },
 		    { "coop lobby view", &test_view },
 		    { "coop lobby screen hosts", &test_screen_host },
 		    { "coop lobby screen as a guest", &test_screen_guest },
