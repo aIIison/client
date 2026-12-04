@@ -332,8 +332,9 @@ namespace p2sr::boards {
 		void                finish_run_job( const run_key_t& key );
 		// the board's entry a run's demo belongs to; null when it left the board.
 		leaderboard::board_entry_t* demo_entry( std::size_t index, std::int64_t demo );
-		// the time of a coop run, whose demo starts before it; no_time for any other.
-		std::int32_t coop_ticks( const run_key_t& key );
+		// a run's time, which places it in its demo (demos::keep_run); no_time
+		// when it left the board.
+		std::int32_t run_ticks( const run_key_t& key );
 		// a coop run whose host the board doesn't name: a demo of it says who
 		// recorded it, once it is downloaded.
 		void learn_robots( std::int32_t map, std::int64_t demo, const std::string& path );

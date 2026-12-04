@@ -121,8 +121,7 @@ namespace p2sr::ghost {
 			} else if( job.m_demo ) {
 				std::vector< demos::demo_position_t > positions;
 				const bool                            read = demos::read_positions_file( job.m_path, positions );
-				if( job.m_coop )
-					demos::keep_run( positions, job.m_header.m_ticks );
+				demos::keep_run( positions, job.m_header.m_ticks );
 				if( !read || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 				std::lock_guard lock{ m_mutex };
@@ -248,7 +247,6 @@ namespace p2sr::ghost {
 		job_t job;
 		job.m_demo            = true;
 		job.m_race            = race;
-		job.m_coop            = m_robot != robot_t::none;
 		job.m_path            = path;
 		job.m_header.m_source = ghost_source_t::demo;
 		job.m_header.m_ticks  = race == race_t::board_pb ? timer->pb_ticks( ) : timer->compare_ticks( );
@@ -404,15 +402,20 @@ namespace p2sr::ghost {
 	}
 
 	void Ghost::frame( const game_state_t& state ) {
-		if( !m_recording ) {
+		// the timer's time, which the splits use too: a coop guest's starts at
+		// the host's tick, a savestate takes it back, and a watched demo's run
+		// seeks (#716).
+		const timer::Timer* timer    = m_sources.m_timer;
+		const bool          counting = timer && timer->state( ) == timer::timer_state_t::running;
+		if( !m_recording && !( counting && timer->watching( ) ) ) {
 			hide( );
 			return;
 		}
+		const std::int32_t tick = counting ? timer->ticks( ) : state.m_tick - m_start_tick;
 
 		// one sample per tick of the local player; frames that repeat a tick
 		// add nothing, frames that skip ticks just leave a gap.
-		const std::int32_t tick = state.m_tick - m_start_tick;
-		if( state.m_player.m_known && m_record.size( ) < max_samples && ( m_record.empty( ) || tick > m_record.back( ).m_tick ) ) {
+		if( m_recording && state.m_player.m_known && m_record.size( ) < max_samples && ( m_record.empty( ) || tick > m_record.back( ).m_tick ) ) {
 			m_record.push_back( { tick, state.m_player.m_position, state.m_player.m_angles, state.m_player.m_ducked, !state.m_player.m_grounded } );
 			if( state.m_interval_per_tick > 0.0f )
 				m_interval = state.m_interval_per_tick;
@@ -468,6 +471,7 @@ namespace p2sr::ghost {
 		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
 		if( !m_modelled && opacity > 0.0f )
 			draw_figure( *m_sources.m_draw, position, angles, opacity );
+		m_at    = { tick, position, angles };
 		m_shown = true;
 		++m_drawn;
 	}
@@ -623,13 +627,14 @@ namespace p2sr::ghost {
 			copy_text( problem, m_problem );
 		}
 		// "blue PB ghost", "no orange ghost": coop has one of each.
-		const char* robot   = robot_name( m_robot );
-		const char* space   = robot[ 0 ] ? " " : "";
-		const char* drawing = "";
+		const char* robot = robot_name( m_robot );
+		const char* space = robot[ 0 ] ? " " : "";
+		char        drawing[ 128 ]{ };
 		if( !m_sources.m_draw )
-			drawing = "; not drawn: no UI";
+			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown )
-			drawing = m_modelled ? "; racing it now" : "; racing it now, drawn as a plain figure";
+			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
+			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), m_modelled ? "" : ", drawn as a plain figure" );
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )

@@ -516,7 +516,66 @@ namespace p2sr::tests {
 			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
+		// the ghost is where its runner was at the timer's time (#716): for a
+		// demo that started late, through a savestate that takes the timer
+		// back, and while a watched demo plays and seeks.
+		bool test_ghost_timeline( ) {
+			// a 700 tick run whose demo missed the first 600.
+			std::vector< demos::demo_position_t > positions;
+			for( std::int32_t tick = 0; tick <= 100; ++tick )
+				positions.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f } } );
+			demos::keep_run( positions, 700 );
+			std::vector< sample_t > samples;
+			demo_samples( positions.data( ), positions.size( ), samples );
+			const auto at = [ & ]( double tick ) {
+				std::size_t cursor{ };
+				vector_t    position{ }, angles{ };
+				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x : -1.0f;
+			};
+			const bool late = near( at( 0.0 ), 0.0f ) && near( at( 600.0 ), 0.0f ) && near( at( 640.0 ), 40.0f ) && near( at( 900.0 ), 100.0f );
+
+			const TempFolder folder{ "ghost_timeline" };
+			player_pose_t    shown{ };
+			ghost_sources_t  sources{ };
+			sources.m_context = &shown;
+			sources.m_model   = []( void* context, const player_pose_t* pose ) {
+                if( pose )
+                    *static_cast< player_pose_t* >( context ) = *pose;
+                return true;
+			};
+			rig_t rig;
+			if( !rig.install( folder.path( ), sources ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+			rig.attempt( 1000, 100, true );
+			const auto frame_at = [ & ]( std::int32_t tick ) {
+				rig.m_state.m_tick = tick;
+				rig.frame( );
+				return shown.m_position.m_x;
+			};
+
+			// a savestate taken 40 ticks in loads 50 ticks later.
+			timer::timer_snapshot_t saved{ };
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			bool savestate = near( frame_at( 2040 ), 40.0f );
+			rig.m_timer.save_state( saved );
+			savestate = savestate && near( frame_at( 2090 ), 90.0f ) && rig.m_timer.restore_state( saved ) && near( frame_at( 2041 ), 41.0f );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 2060, 60, false } );
+
+			// a demo's run, 5 ticks in at its first frame, then a seek back.
+			rig.m_state.m_demo_playback = true;
+			rig.m_timer.watch( "sp_a1_intro3" );
+			rig.m_timer.set_watched_run( { 5, 100, nullptr, 0 } );
+			frame_at( 3000 );
+			const bool watched = near( frame_at( 3030 ), 35.0f ) && near( frame_at( 3010 ), 15.0f );
+
+			if( !( late && savestate && watched ) )
+				std::printf( "  late=%d savestate=%d watched=%d x=%g\n", late, savestate, watched, static_cast< double >( shown.m_position.m_x ) );
+			return late && savestate && watched;
+		}
+
 		constexpr test_t tests[]{
+		    { "ghost timeline", test_ghost_timeline },
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
 		    { "ghost model", test_ghost_model },
