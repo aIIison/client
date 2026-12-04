@@ -1,7 +1,6 @@
 #pragma once
 
 #include "game_profile.h"
-#include "material_system.h"
 
 #include <cstddef>
 
@@ -126,15 +125,13 @@ namespace p2sr::game {
 		// the layout names CreateRenderContext's slot instead), the function
 		// holding the render-data stack index and stacks (LockRenderData on
 		// Windows, the render-data allocator on Linux), and CMemoryStack's
-		// Init and Term. materials_layout is the build's layout, from
-		// fixes/material_system.h.
-		const material_system::layout_t* materials_layout{ };
-		const char*                      materials_end_frame{ };
-		const char*                      materials_begin_frame{ };
-		const char*                      materials_queued_context_ctor{ };
-		const char*                      materials_lock_render_data{ };
-		const char*                      materials_memory_stack_init{ };
-		const char*                      materials_memory_stack_term{ };
+		// Init and Term.
+		const char* materials_end_frame{ };
+		const char* materials_begin_frame{ };
+		const char* materials_queued_context_ctor{ };
+		const char* materials_lock_render_data{ };
+		const char* materials_memory_stack_init{ };
+		const char* materials_memory_stack_term{ };
 
 		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a
 		// config change calls outside EndFrame; queued frames detours it to

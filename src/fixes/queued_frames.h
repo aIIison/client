@@ -3,7 +3,8 @@
 #include "abi.h"
 #include "detour.h"
 #include "hook.h"
-#include "material_system.h"
+#include "console_commands.h"
+#include "interfaces/material_system.h"
 #include "portal2_context.h"
 
 #include <array>
@@ -65,15 +66,13 @@ namespace p2sr {
 		}
 
 		// called by a frame job on the worker thread.
-		void execute_job( void* context, void* previous_job );
+		void execute_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous_job );
 
 	private:
 		using end_frame_fn_t     = void( P2SR_THISCALL* )( void* );
 		using begin_frame_fn_t   = void( P2SR_THISCALL* )( void*, float );
-		using bool_query_fn_t    = bool( P2SR_THISCALL* )( void* );
 		using void_fn_t          = void( P2SR_THISCALL* )( void* );
-		using set_int_fn_t       = void( P2SR_THISCALL* )( void*, int );
-		using job_finished_fn_t  = bool( P2SR_THISCALL* )( void* );
+		using job_finished_fn_t  = bool( P2SR_THISCALL* )( sdk::CJob* );
 		using job_wait_fn_t      = bool( P2SR_THISCALL* )( void*, unsigned int );
 		using queue_functor_fn_t = void( P2SR_THISCALL* )( void*, void*, void* );
 		using begin_queue_fn_t   = void( P2SR_THISCALL* )( void*, void* );
@@ -83,10 +82,10 @@ namespace p2sr {
 		// this in ecx, the same as __thiscall.
 		using context_shut_fn_t   = void( P2SR_THISCALL* )( void* );
 		using context_ctor_fn_t   = void*(P2SR_THISCALL*)( void* );
-		using stack_init_fn_t     = bool( P2SR_THISCALL* )( void*, const char*, int, int, int, int );
+		using stack_init_fn_t     = bool( P2SR_THISCALL* )( void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t );
 		using stack_term_fn_t     = void( P2SR_THISCALL* )( void* );
 		using allocate_fn_t       = void*(P2SR_CDECL*)( std::size_t );
-		using job_construct_fn_t  = void*(P2SR_THISCALL*)( void*, void*, const char* );
+		using job_construct_fn_t  = sdk::CJob*(P2SR_THISCALL*)( void*, void*, const char* );
 		using thread_execute_fn_t = void( P2SR_THISCALL* )( void*, void* );
 		using in_main_thread_fn_t = bool( P2SR_CDECL* )( );
 		// GCC's build: tier0's CThreadEvent( manual reset ) and
@@ -94,7 +93,7 @@ namespace p2sr {
 		// getter of its own job pool.
 		using event_construct_fn_t = void( P2SR_THISCALL* )( void*, bool );
 		using event_wait_fn_t      = bool( P2SR_THISCALL* )( void*, std::uint32_t );
-		using job_pool_fn_t        = void*(P2SR_THISCALL*)( void* );
+		using job_pool_fn_t        = sdk::IThreadPool*(P2SR_THISCALL*)( void* );
 
 		// the OS's thread-local slot and wait functions the engine itself uses
 		// (fixes_signatures_t::thread_module): kernel32's TLS slot by index
@@ -104,37 +103,37 @@ namespace p2sr {
 		using wait_for_object_fn_t = std::uint32_t( P2SR_STDCALL* )( void*, std::uint32_t );
 		using tls_address_fn_t     = void**(P2SR_CDECL*)( void* );
 
-		static void P2SR_THISCALL_HOOK EndFrame( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK EndFrame( sdk::CMaterialSystem* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK BeginFrame( void* self P2SR_EDX, float frame_time );
-		static void P2SR_THISCALL_HOOK ForceSingleThreaded( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK ForceSingleThreaded( sdk::CMaterialSystem* self P2SR_EDX );
 
-		bool  fast_path_allowed( void* self ) const noexcept;
-		void* tls_context( ) const noexcept;
-		void* recording_context( void* self ) const noexcept;
-		void  set_recording_context( void* context ) noexcept;
-		bool  ensure_private_context( void* self );
-		bool  ensure_third_stack( );
-		void* render_data_stack( std::size_t index ) const noexcept;
-		void  drain( void* self );
-		void  release_job( void*& job ) noexcept;
-		void* create_job( void* context, void* previous );
-		void* build_job( void* functor ) noexcept;
-		void  add_job( void* self, void* job );
-		bool  job_finished( void* job ) const noexcept;
-		void  wait_job( void* job ) const;
-		void  wait_job_event( void* job ) const;
-		void  run_ring( void* self );
+		bool                          fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept;
+		void*                         tls_context( ) const noexcept;
+		sdk::CMatQueuedRenderContext* recording_context( ) const noexcept;
+		void                          set_recording_context( void* context ) noexcept;
+		bool                          ensure_private_context( sdk::CMaterialSystem* materials );
+		bool                          ensure_third_stack( );
+		void*                         render_data_stack( std::size_t index ) const noexcept;
+		void                          drain( sdk::CMaterialSystem* materials );
+		void                          release_job( sdk::CJob*& job ) noexcept;
+		sdk::CJob*                    create_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous );
+		sdk::CJob*                    build_job( void* functor ) noexcept;
+		void                          add_job( sdk::CMaterialSystem* materials, sdk::CJob* job );
+		bool                          job_finished( sdk::CJob* job ) const noexcept;
+		void                          wait_job( sdk::CJob* job ) const;
+		void                          wait_job_event( sdk::CJob* job ) const;
+		void                          run_ring( sdk::CMaterialSystem* materials );
 
 		static QueuedFrames* m_instance;
 		// the detour's trampoline outlives a remove( ) that another tool's
 		// later patch refused, so the hook reaches it without the instance.
 		static std::atomic< void_fn_t > m_force_single_original;
 
-		VmtHook m_end_frame;
-		VmtHook m_begin_frame;
-		Detour  m_force_single;
-		void*   m_materials{ };
-		// the build's layout (fixes_signatures_t::materials_layout).
+		VmtHook               m_end_frame;
+		VmtHook               m_begin_frame;
+		Detour                m_force_single;
+		sdk::CMaterialSystem* m_materials{ };
+		// the build's layout (engine_signatures_t::materials_layout).
 		const material_system::layout_t* m_layout{ };
 
 		// everything below is read from CMaterialSystem::EndFrame's own body.
@@ -147,8 +146,8 @@ namespace p2sr {
 		const int*           m_vprof_enabled{ };
 		std::uint32_t        m_tls_index{ };
 		void*                m_tls_index_entry{ };
-		void**               m_queue_mode_cvar{ };
-		void**               m_shader_api{ };
+		con_var_t**          m_queue_mode_cvar{ };
+		sdk::CShaderAPI**    m_shader_api{ };
 		job_finished_fn_t    m_job_finished{ };
 		job_wait_fn_t        m_job_wait{ };
 		void*                m_end_marker{ };
@@ -158,8 +157,8 @@ namespace p2sr {
 		allocate_fn_t        m_allocate{ };
 		thread_execute_fn_t  m_thread_execute{ };
 		job_construct_fn_t   m_job_construct{ };
-		void**               m_priority_cvar{ };
-		void***              m_thread_pool{ };
+		con_var_t**          m_priority_cvar{ };
+		sdk::IThreadPool**   m_thread_pool{ };
 		end_queue_fn_t       m_end_queue{ };
 		context_init_fn_t    m_context_init{ };
 		context_shut_fn_t    m_context_shutdown{ };
@@ -169,7 +168,7 @@ namespace p2sr {
 		void*                m_job_vtable{ };
 		void*                m_job_vtable_secondary{ };
 		// tier0's g_pMemAlloc, which frees GCC's private context.
-		void*** m_mem_alloc{ };
+		sdk::IMemAlloc** m_mem_alloc{ };
 
 		// the engine double-buffers the render data its queued calls point
 		// into (bone matrices, decals) in two static CMemoryStacks indexed by
@@ -185,14 +184,14 @@ namespace p2sr {
 		int m_render_data_target{ -1 };
 
 		// the ring: the engine's two queued contexts and the private third.
-		std::array< void*, 3 > m_contexts{ };
-		std::array< void*, 3 > m_jobs{ };
-		std::array< int, 3 >   m_job_order{ };
+		std::array< sdk::CMatQueuedRenderContext*, 3 > m_contexts{ };
+		std::array< sdk::CJob*, 3 >                    m_jobs{ };
+		std::array< int, 3 >                           m_job_order{ };
 		// the render-data stack each context's frames record into.
-		std::array< int, 3 > m_context_stack{ 0, 1, 2 };
-		void*                m_private{ };
-		int                  m_order{ };
-		bool                 m_active{ };
+		std::array< int, 3 >          m_context_stack{ 0, 1, 2 };
+		sdk::CMatQueuedRenderContext* m_private{ };
+		int                           m_order{ };
+		bool                          m_active{ };
 
 		std::atomic_int              m_depth{ 2 };
 		std::atomic< std::uint64_t > m_ring_frames{ };

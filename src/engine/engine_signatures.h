@@ -3,6 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace p2sr::material_system {
+	struct layout_t;
+}
+
 namespace p2sr::game {
 
 	// everything engine/ scans for. the values for the running OS are in
@@ -406,6 +410,10 @@ namespace p2sr::game {
 		const char* bink_module{ };
 		const char* bink_open_export{ };
 		const char* bink_close_export{ };
+
+		// the material system's layout in this OS's build, from
+		// engine/interfaces/material_system.h (docs/re/fixes.md).
+		const material_system::layout_t* materials_layout{ };
 	};
 
 	// Portal 2's values for the running OS.
