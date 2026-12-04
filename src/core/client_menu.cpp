@@ -117,26 +117,22 @@ namespace p2sr {
 			return client.feature( which );
 		};
 		cm_actions.m_set_feature = member_callback< &Client::set_feature >;
-		// the newest PB demo of the chamber in the demo index.
+		// the faster of the board's PB demo and the local one (#718).
 		cm_actions.m_watch = []( void* context, const char* map ) {
-			auto&                 client = *static_cast< Client* >( context );
-			std::vector< demo_t > found( 64 );
-			const std::size_t     count = client.m_store.demos( map, found.data( ), found.size( ) );
-			for( std::size_t index = 0; index < count; ++index ) {
-				// a fullgame run's PB demos (in their run's folder) are no chamber's.
-				const demo_t& demo = found[ index ];
-				if( !demo.m_pb || std::strchr( demo.m_file, '/' ) )
-					continue;
-
-				char            time[ 24 ];
-				char            title[ 128 ];
-				const cm_map_t* chamber = find_cm_map( map );
-				timer::format_time( demo.m_ticks, time, sizeof( time ) );
-				std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
-				return client.m_cm_watch.play( ( client.m_demo_folder + "/" + demo.m_file ).c_str( ), title );
+			auto& client = *static_cast< Client* >( context );
+			if( client.m_boards.downloading( ) ) {
+				client.m_ui.toast( "Another demo is still downloading", toast_t::info );
+				return true;
 			}
 
-			return false;
+			demo_t     local{ };
+			const bool known = client.local_pb( map, local );
+			if( client.feature_active( feature_t::leaderboards ) && client.m_boards.watch_own( map, known ? local.m_ticks : no_time ) ) {
+				client.m_ui.toast( "Getting your PB's demo from the boards", toast_t::info );
+				return true;
+			}
+
+			return known && client.play_local_pb( map );
 		};
 		cm_actions.m_board       = member_callback< &Client::m_boards, &boards::Boards::lookup >;
 		cm_actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
@@ -330,6 +326,34 @@ namespace p2sr {
 			m_demo_start.play( path );
 
 		return played;
+	}
+
+	// the newest PB demo of a chamber in the demo index.
+	bool Client::local_pb( const char* map, demo_t& pb ) const {
+		std::vector< demo_t > found( 64 );
+		const std::size_t     count = m_store.demos( map, found.data( ), found.size( ) );
+		for( std::size_t index = 0; index < count; ++index ) {
+			// a fullgame run's PB demos (in their run's folder) are no chamber's.
+			if( found[ index ].m_pb && !std::strchr( found[ index ].m_file, '/' ) ) {
+				pb = found[ index ];
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool Client::play_local_pb( const char* map ) {
+		demo_t demo{ };
+		if( !local_pb( map, demo ) )
+			return false;
+
+		char            time[ 24 ];
+		char            title[ 128 ];
+		const cm_map_t* chamber = find_cm_map( map );
+		timer::format_time( demo.m_ticks, time, sizeof( time ) );
+		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB on this computer \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+		return m_cm_watch.play( ( m_demo_folder + "/" + demo.m_file ).c_str( ), title );
 	}
 
 	// the same run from its coop partner's side, on from the same moment: the

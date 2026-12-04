@@ -70,7 +70,9 @@ They are the same switches as *Settings > Client* ("Ghost", "Restart behind PB p
 - **Play** (Enter) starts the chamber in the current mode. For a coop chamber it opens the
   [coop lobby](coop.md) to invite a partner.
 - **Practice** starts the chamber in [Practice mode](practice.md).
-- **Watch PB demo** plays your best run's demo, when you have one.
+- **Watch PB demo** plays your best run's demo: the one on the boards when that run is faster than
+  the PB on this computer, which is downloaded first, else the one on this computer. The demo's title
+  says which. Offline, you get the one on this computer.
 
 Keys: the up and down arrows pick a chamber, left and right change the chapter, **G** toggles the
 ghost, **B** opens the board, **Esc** goes back.

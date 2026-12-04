@@ -51,6 +51,13 @@
 			</div>
 		</div>
 
+		<div class="download swap" data-class-hidden="!downloading">
+			<span class="board-line">{{ download }}</span>
+			<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
+			<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
+		</div>
+		<span class="board-line appear" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+
 		<div class="board swap" data-class-hidden="panel_tab != 3">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Your place: {{ board_rank }}</span>
@@ -89,12 +96,6 @@
 					</div>
 				</div>
 			</div>
-			<div class="download swap" data-class-hidden="!downloading">
-				<span class="board-line">{{ download }}</span>
-				<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
-				<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
-			</div>
-			<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
 		</div>
 
 		<div class="history swap" data-class-hidden="panel_tab != 0">

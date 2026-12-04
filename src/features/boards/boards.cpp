@@ -482,18 +482,37 @@ namespace p2sr::boards {
 
 	bool Boards::watch( const char* map, std::int32_t row, std::int32_t runner ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
-		if( !board || !board->m_known || downloading( ) || row < 0 || runner < 0 || runner > 1 || !m_sources.m_leaderboard )
+		if( !board || !board->m_known || row < 0 || runner < 0 || runner > 1 )
 			return false;
 
 		std::array< board_row_t, max_panel_rows > rows{ };
 		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
-		if( static_cast< std::size_t >( row ) >= count )
+		return static_cast< std::size_t >( row ) < count &&
+		       start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), rows[ static_cast< std::size_t >( row ) ].m_entry, static_cast< std::size_t >( runner ), false );
+	}
+
+	bool Boards::watch_own( const char* map, std::int32_t local_ticks ) {
+		map_board_t*       board = m_enabled ? find_board( map ) : nullptr;
+		const std::int32_t you   = board && board->m_known ? find_entry( board->m_entries.data( ), board->m_entries.size( ), m_profile ) : -1;
+		if( you < 0 )
 			return false;
 
-		const board_row_t&                picked  = rows[ static_cast< std::size_t >( row ) ];
-		const leaderboard::board_entry_t& entry   = board->m_entries[ static_cast< std::size_t >( picked.m_entry ) ];
-		const auto                        side    = static_cast< std::size_t >( runner );
-		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board->m_source );
+		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( you ) ];
+		if( local_ticks != no_time && ticks_from_centiseconds( entry.m_score, default_interval_per_tick ) >= local_ticks )
+			return false;
+
+		const std::size_t side = std::strcmp( entry.m_runners[ 0 ].m_profile, m_profile ) == 0 ? 0 : 1;
+		return start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), you, side, true );
+	}
+
+	bool Boards::start_watch( std::size_t index, std::int32_t which, std::size_t side, bool own ) {
+		if( downloading( ) || !m_sources.m_leaderboard )
+			return false;
+
+		const map_board_t&                board   = m_boards[ index ];
+		const leaderboard::board_entry_t& entry   = board.m_entries[ static_cast< std::size_t >( which ) ];
+		const board_row_t                 picked  = entry_row( entry, which );
+		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board.m_source );
 		if( request == invalid_board_request )
 			return false;
 
@@ -503,16 +522,16 @@ namespace p2sr::boards {
 		m_partner_wanted    = false;
 		m_partner_note[ 0 ] = '\0';
 
-		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
-		m_download              = request;
-		m_download_map          = static_cast< std::int32_t >( index );
-		m_download_percent      = 0;
-		m_download_note[ 0 ]    = '\0';
+		m_download           = request;
+		m_download_map       = static_cast< std::int32_t >( index );
+		m_download_percent   = 0;
+		m_download_note[ 0 ] = '\0';
+		m_download_own       = own;
 
 		m_watched_side   = side;
-		m_watched_source = board->m_source;
+		m_watched_source = board.m_source;
 		m_watched_ticks  = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + picked.m_name + " \xC2\xB7 " + picked.m_time + " (#" + picked.m_rank + ")";
+		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + ( own ? "your PB on the boards" : picked.m_name ) + " \xC2\xB7 " + picked.m_time + " (#" + picked.m_rank + ")";
 		for( std::size_t player = 0; player < m_watched.size( ); ++player ) {
 			m_watched[ player ]         = { };
 			m_watched[ player ].m_demo  = entry.m_runners[ player ].m_demo_id;
@@ -754,7 +773,12 @@ namespace p2sr::boards {
 		if( result.m_status == board_status_t::cancelled )
 			return;
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) ) {
-			copy_text( m_download_note, result.m_status == board_status_t::offline ? "The demo couldn't be downloaded: the boards are offline" : "The board didn't send a playable demo" );
+			const bool              offline = result.m_status == board_status_t::offline;
+			const boards_actions_t& actions = m_sources.m_actions;
+			if( m_download_own && actions.m_play_local_pb && actions.m_play_local_pb( actions.m_context, cm_maps[ m_download_map ].m_file ) )
+				toast( offline ? "The boards are offline: playing your PB from this computer" : "The boards didn't send your PB: playing the one from this computer", toast_t::info );
+			else
+				copy_text( m_download_note, offline ? "The demo couldn't be downloaded: the boards are offline" : "The board didn't send a playable demo" );
 			return;
 		}
 
