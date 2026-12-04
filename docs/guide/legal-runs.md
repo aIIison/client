@@ -40,12 +40,12 @@ is in the way, in two groups:
 - **Keeps attempts from counting**: Practice mode, cheats, a changed game speed, game settings the
   client can't read, a server plugin and unverified mods.
 - **Counts, but shows as not verified**: each setting verifiers haven't approved yet that is on
-  (Newer DXVK, No shadows on the portal gun), Render scale below 100%, Intensity other than 1.0,
-  and loaded modpacks.
+  (No shadows on the portal gun), Render scale below 100%, Intensity other than 1.0, and loaded
+  modpacks.
 
 Each line has a button that fixes it: **Switch to Run**, **Turn cheats off**, **Set to 1**, **Turn
 off**, **Set to 100%**, **Set to 1.0** or **Turn them off**. Some fixes only take effect later, and
-the line says when instead: Newer DXVK and mods switched off go from the next start, and modpacks
+the line says when instead: mods switched off go from the next start, and modpacks
 switched off in a level come out when you leave the map. A server plugin, or game settings the
 client can't read, can't be fixed from inside the game: the line says what to do at the next
 start. Use **↑** and **↓** to pick a line, **Enter** to fix it and **Esc** to go back.
@@ -87,8 +87,8 @@ physics run ahead of real time. The client takes that floor out while a level ru
 follows real time at any frame rate; below 1000 fps nothing changes. It is always on, has no
 setting, and is allowed in runs (#579).
 
-Every row under *Settings > Client > Performance* except **Newer DXVK** is allowed too: the shadow,
-flashlight, occlusion, frame limiter, loading and render-queue fixes. They are timing-neutral,
+Every row under *Settings > Client > Performance* is allowed too: the shadow, flashlight,
+occlusion, frame limiter, loading and render-queue fixes, and **Newer DXVK**. They are timing-neutral,
 measured against wall time ([the verification pass](../verification.md)), and verifiers approved
 them on conditions the client meets: Run mode counts **Shadow depth refresh rate** as off below
 30 a second, and **No shadows from in-world screens** acts only in the coop hub. The **All
@@ -96,8 +96,6 @@ performance fixes** switch turns them all off or on at once.
 
 ### Not yet approved: allowed in a run, but the badge says so
 
-- **Newer DXVK** (*Settings > Client > Performance*): renders through a newer build of the game's
-  graphics layer.
 - **No shadows on the portal gun** (*Settings > Client > Portal gun*, off by default): it only
   changes how the gun looks to you.
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
@@ -107,10 +105,9 @@ performance fixes** switch turns them all off or on at once.
   verified" (or "unverified" next to another reason), and times still count. With none loaded,
   modpacks don't touch the badge.
 
-On a stock setup Newer DXVK is on, so the badge normally reads **Run · fixes not verified**. To
-see **Run · legal**, turn off **Newer DXVK** (it applies from the next start), keep Render scale at
-100% and Intensity at 1.0, and load no modpack; the [pre-run check](#the-pre-run-check) does each
-of these for you. The performance fixes can stay on.
+On a stock setup the badge reads **Run · legal**. It stays so while Render scale is 100%, Intensity
+is 1.0 and no modpack is loaded; the [pre-run check](#the-pre-run-check) does each of these for you.
+The badge is about your setup: the client itself isn't approved for submissions to the boards yet.
 
 ### Practice only: off in Run mode
 

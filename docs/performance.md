@@ -144,7 +144,7 @@ there (#383). `scripts/lib/dxvk.ps1` downloads the pinned release, checks the
 archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.ps1`
 copy it into the client folder with DXVK's license; it is never committed.
 
-The row is on by default (#424), `pending_approval`, and in *Settings → Client →
+The row is on by default (#424), allowed in runs (#720), and in *Settings → Client →
 Performance* as *Newer DXVK*. It applies at the next start: the core reads it
 while `p2sr.exe` starts it, before `launcher.dll`, and loads
 `<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports

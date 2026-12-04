@@ -202,8 +202,7 @@ Two more server fixes from SourceAutoRecord are always on, allowed in runs, and 
 Fixes the client applies to make the game run faster on the Vulkan renderer. Verifiers approved
 them for runs, so they leave the run badge as it is. The top row, **All performance fixes**,
 switches every fix below off or back on at once, for comparing the game with and without them.
-**Newer DXVK** at the bottom isn't one of them and isn't approved yet: while it is on the run badge
-says "fixes not verified".
+**Newer DXVK** at the bottom isn't one of them, but it is allowed in runs too.
 
 | Row | What it does |
 |---|---|
