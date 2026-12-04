@@ -50,6 +50,7 @@ foreach ($script in 'cm_finish.cfg', 'cm_finish_watch.cfg') {
         exit 1
     }
     $lines += Get-Content -LiteralPath $console -Encoding UTF8
+    if ($script -eq 'cm_finish.cfg') { $chambers = $lines }
 }
 
 $failed = $false
@@ -66,7 +67,7 @@ Test-Check 'the guard let nothing through' ($through.Count -eq 0) "$($through.Co
 $popups = @($lines | Where-Object { $_ -match 'hide_cm_popup: kept the stock popup closed \(leaderboard_open 1\)' })
 Test-Check 'the stock scoreboard stayed closed' ($popups.Count -ge 3) "$($popups.Count) kept closed"
 
-$finished = @($lines | Where-Object { $_ -match 'run finished: ' })
+$finished = @($lines | Where-Object { $_ -match 'run finished: ' -and $_ -notmatch 'watch demo plays' })
 Test-Check 'the panel opened for every finish' ($finished.Count -ge 3) "$($finished.Count) finishes"
 if ($finished.Count -ge 3) {
     Test-Check 'every finish is saved, performance fixes on' (@($finished | Where-Object { $_ -match ', Saved;' }).Count -eq $finished.Count) ($finished -join ' | ')
@@ -77,7 +78,8 @@ if ($finished.Count -ge 3) {
 # next chamber had the game's own session; the browser was up at the menu.
 $clicked = @($lines | Where-Object { $_ -match 'ui probe +clicked select\([012]\)' })
 Test-Check 'Restart, Next chamber and Back to chamber list took clicks' ($clicked.Count -ge 3) "$($clicked.Count) clicks"
-$sessionless = @($lines | Where-Object { $_ -match 'NO GAME SESSION' })
+# a demo plays without a session, so only the chambers' own run counts.
+$sessionless = @($chambers | Where-Object { $_ -match 'NO GAME SESSION' })
 Test-Check 'every chamber had the game''s challenge mode session' ($sessionless.Count -eq 0) "$($sessionless.Count) loads without one"
 $browser = @($lines | Where-Object { $_ -match 'ui probe +challenge_mode isn''t open' })
 Test-Check 'Back to chamber list opened the browser' ($browser.Count -eq 0) 'the browser wasn''t open'

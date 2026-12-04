@@ -200,12 +200,6 @@ function Read-GameLog([string]$Path) {
     try { return @($reader.ReadToEnd().Split("`n") | ForEach-Object { $_.Trim() }) } finally { $reader.Dispose() }
 }
 
-# the script's waits are frames: 60 of them a second, so that the files this
-# writes and the game's fade in fit into them on a fast computer too.
-function Set-FrameRate([string]$Data) {
-    Set-Content -LiteralPath (Join-Path $Data 'config.ini') -Encoding ascii -Value "version = 2`ngame_options.fps_max = 60"
-}
-
 # one hidden run of a cfg written into the run's own data folder; OnLines gets
 # the game's console lines while it runs (the wrapper's writes). The console
 # log the run kept, and whether it passed.
@@ -213,7 +207,6 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
     $script = Join-Path $Data "$Name.cfg"
     Set-Content -LiteralPath $script -Encoding ascii -Value $Cfg
     $since = Get-Date
-    Set-FrameRate $Data
     $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
@@ -620,7 +613,6 @@ if ($Watch) {
 
 $before = Get-GameFiles
 $started = Get-Date
-Set-FrameRate $data
 $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
