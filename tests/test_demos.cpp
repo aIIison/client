@@ -97,6 +97,48 @@ namespace p2sr::tests {
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
+		// a coop demo: the run is its last final_ticks, and the sign-on names
+		// the recording player's slot after the server's text.
+		bool test_coop_demo( ) {
+			std::vector< demos::demo_position_t > positions;
+			for( std::int32_t tick = 0; tick <= 30; tick += 3 )
+				positions.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f } } );
+			auto run = positions;
+			demos::keep_run( run, 20 );
+			const bool kept = run.size( ) == 8 && run[ 0 ].m_tick == 10 && run[ 0 ].m_origin.m_x == 9.0f && run[ 1 ].m_tick == 12 && run.back( ).m_tick == 30;
+			run             = positions;
+			demos::keep_run( run, no_time );
+			demos::keep_run( run, 40 );
+			const bool whole = run.size( ) == positions.size( ) && run[ 0 ].m_tick == 0;
+
+			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
+				std::vector< std::uint8_t > message( 64, 0 );
+				std::size_t                 at{ };
+				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
+                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
+                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+				};
+				put( 16, 6 );
+				put( 'H', 8 );
+				put( 'i', 8 );
+				put( 0, 8 );
+				put( 8, 6 );
+				at += 162;
+				put( slot, 8 );
+				put( players, 8 );
+
+				std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
+				add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
+				std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+				add_frame( bytes, 7, 10 );
+				return demos::recorded_robot( bytes.data( ), bytes.size( ) );
+			};
+			const bool robots = recorded( 0, 2 ) == robot_t::blue && recorded( 1, 2 ) == robot_t::orange && recorded( 0, 1 ) == robot_t::none &&
+			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
+
+			return kept && whole && robots;
+		}
+
 		bool test_names( ) {
 			// 1700000000 is 2023-11-14 22:13:20 UTC.
 			// no '.' but the extension's: playdemo would take ".41" as one (#282).
@@ -1275,6 +1317,7 @@ namespace p2sr::tests {
 		    { "demos header", test_header },
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },
+		    { "coop demo", test_coop_demo },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
 		    { "demos finished demo", test_finished_demo },

@@ -275,6 +275,18 @@ namespace p2sr {
 		m_coop_level.level_end( );
 	}
 
+	std::int32_t EngineBridge::controlled_slot( ) const noexcept {
+		return m_force_user && m_force_user->value_integer( ) == 1 ? 1 : 0;
+	}
+
+	robot_t EngineBridge::robot( ) const noexcept {
+		if( m_role == coop_role_t::none || m_game_state->m_demo_playback )
+			return robot_t::none;
+
+		const bool second = m_game_state->m_splitscreen ? controlled_slot( ) == 1 : m_role == coop_role_t::guest;
+		return second ? robot_t::orange : robot_t::blue;
+	}
+
 	// the rules time coop levels this way only in a coop session out of
 	// challenge mode; splitscreen is a coop session too. a demo of one isn't.
 	bool EngineBridge::coop_level_timed( ) const noexcept {

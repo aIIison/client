@@ -70,6 +70,9 @@ until you pick another comparison.
 - Switch it with **Ghost** in the chamber browser (or press **G** there), or *Settings > Client >
   Challenge mode > Ghost*. It starts off.
 - A ghost is saved from your PB attempt. A very long attempt keeps its first 30 minutes.
+- In coop the ghost is always the robot you play: Atlas races Atlas and P-body races P-body. Each has
+  its own saved ghost, and a board run uses the demo of the player who was that robot. Without one
+  there is no ghost. Your PB time and splits are shared by both.
 - The ghost never changes your run. It is a drawing only.
 
 ## Auto-restart

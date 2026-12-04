@@ -1107,6 +1107,8 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   - `src/engine/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
     ConVar; `remove( )` restores it.
   - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
+  - `EngineBridge::controlled_slot` reads it: the active splitscreen slot stays 0 between frames,
+    whoever is controlled.
   - It stays a cheat: the console takes it only with `sv_cheats` on, so the key turns `sv_cheats`
     on (Solo Co-op's rules allow it, the maintainer's answer on #401), and the run badge doesn't
     count it during a Solo Co-op run (`RunMode::set_cheats_source`).

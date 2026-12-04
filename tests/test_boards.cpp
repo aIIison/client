@@ -627,7 +627,18 @@ namespace p2sr::tests {
 			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
 			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
 
-			return started && played && video && no_demo && sides;
+			// the ghost's demo is the one of the same robot.
+			const auto ghost = [ & ]( robot_t robot, const char* file ) {
+				char path[ 512 ]{ };
+				return wait_until( rig.m_boards,
+				                   [ & ] {
+					                   return rig.m_boards.run_demo( "mp_coop_doors", timer::comparison_t::world_record, robot, path, sizeof( path ) ) == boards::run_status_t::ready;
+				                   } ) &&
+				       std::strstr( path, file ) != nullptr;
+			};
+			const bool ghosts = ghost( robot_t::blue, "board_111781.dem" ) && ghost( robot_t::orange, "board_111780.dem" );
+
+			return started && played && video && no_demo && sides && ghosts;
 		}
 
 		// --- comparing against a board run (#304) ---
@@ -936,7 +947,7 @@ namespace p2sr::tests {
 			const bool fetched = wait_until( rig.m_boards, [ & ] {
 				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record, wr_ticks, wr_splits, 8 );
 				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 );
-				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::ready;
+				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::ready;
 			} );
 			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
@@ -946,15 +957,15 @@ namespace p2sr::tests {
 			char       wr_demo[ 512 ]{ };
 			const bool wr = wait_until( rig.m_boards,
 			                            [ & ] {
-				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
+				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
 			                            } ) &&
 			                std::strcmp( wr_demo, demo ) != 0 && rig.m_network.m_urls.find( "/demos/500/file" ) != std::string::npos &&
-			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
+			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
 
 			// someone not on the board has no run there.
 			rig.m_boards.set_steam_id( 99999ULL );
 			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 ) == 0 && own_ticks == no_time &&
-			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
+			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
 
 			if( !( fetched && demo_ok && wr && none ) )
 				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
