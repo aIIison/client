@@ -4,7 +4,7 @@ The client carries p2boost's performance fixes (task 2.7, issue #21). This
 document explains every one: what problem it addresses, how the problem was
 found, what exactly is patched, why the output stays the same, which feature
 row controls it, and what p2boost measured. It is ported from p2boost's
-`docs/technical.md` (same author, GPL-3.0); the measurements are p2boost's,
+`technical.md` (same author, GPL-3.0); the measurements are p2boost's,
 on the same game build, and haven't been repeated in the client yet.
 
 All addresses are preferred-image addresses in the supported Steam build

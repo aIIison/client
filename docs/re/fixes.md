@@ -3,7 +3,7 @@
 Every value in `src/fixes/fixes_signatures.h` (task 2.7, #21). **They are
 carried over from p2boost unchanged**: the strings and numbers are p2boost's
 `src/engine/game_profile.h` fields on its `dev` branch, and the facts below
-come from p2boost's own comments, `docs/technical.md` and tests. p2boost
+come from p2boost's own comments, `technical.md` (ported as `docs/performance.md`) and tests. p2boost
 analysed the same binaries the client targets (client.dll and engine.dll
 hashes below match its notes). **None of them has been re-verified with REA
 in the client yet**: each note says so in its status, and the evidence field
@@ -114,7 +114,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 - **Signature (Linux):** `C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3` (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -128,7 +128,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 - **Signature (Linux):** `xref_frame_complete` = 0, `frame_complete_length` = 7 (Windows: 8) (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `frame_complete` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -142,7 +142,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 - **Signature (Linux):** `frame_accumulator` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -156,7 +156,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 - **Signature (Linux):** `frame_target_local` = 0x1c (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -207,7 +207,7 @@ the next frame.
 - **Signature (Linux):** `89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 ? ? ? ? E8 ? ? ? ? 83 C4 10 5B 5E` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -221,7 +221,7 @@ the next frame.
 - **Signature (Linux):** `xref_shadow_manager_object` = 13 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `shadow_manager` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -235,7 +235,7 @@ the next frame.
 - **Signature (Linux):** `vmt_update_projected` = 25 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -249,7 +249,7 @@ the next frame.
 - **Signature (Linux):** `vmt_destroy_shadow` = 18 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -263,7 +263,7 @@ the next frame.
 - **Signature (Linux):** `shadow_remove_dirty_call` = 0x4e (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -277,7 +277,7 @@ the next frame.
 - **Signature (Linux):** `A1 ? ? ? ? 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -291,7 +291,7 @@ the next frame.
 - **Signature (Linux):** `xref_flashlight_models_global` = 1 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `flashlight_models` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -305,7 +305,7 @@ the next frame.
 - **Signature (Linux):** `shadow_flashlight_models` = 0x30 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -319,7 +319,7 @@ the next frame.
 - **Signature (Linux):** `8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 E8 ? ? ? ? 8B 95 ? ? ? ? 83 C4 20` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -333,7 +333,7 @@ the next frame.
 - **Signature (Linux):** `xref_active_shadow_depth_call` = 14 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `active_shadow_depth_call` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -347,7 +347,7 @@ the next frame.
 - **Signature (Linux):** `55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -361,7 +361,7 @@ the next frame.
 - **Signature (Linux):** `69 C0 14 01 00 00 03 43 2C 89 C1 89 85 ? ? ? ? A1 ? ? ? ? 0F B7 49 04` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -375,7 +375,7 @@ the next frame.
 - **Signature (Linux):** `xref_active_shadow_manager_global` = 18 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `active_shadow_manager` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -389,7 +389,7 @@ the next frame.
 - **Signature (Linux):** `8B 83 ? ? 00 00 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? 8B 93 ? ? 00 00` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -403,7 +403,7 @@ the next frame.
 - **Signature (Linux):** `xref_depth_slot_capacity` = 2 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `depth_slot_capacity` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -417,7 +417,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#213): Linux ClientShadow_t entries are 276 bytes at `+0x2c`, with the target entity at `+0xa0` in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -431,7 +431,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#213): Linux ClientShadow_t entries are 276 bytes at `+0x2c`, with the target entity at `+0xa0` in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -445,7 +445,7 @@ the next frame.
 - **Signature (Linux):** `75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?`; second site `80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?` (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -459,7 +459,7 @@ the next frame.
 - **Signature (Linux):** `xref_flashlight_elements_remove_all` = 55 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -473,7 +473,7 @@ the next frame.
 - **Signature (Linux):** `xref_flashlight_sort_ids_remove_all` = 63 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -487,7 +487,7 @@ the next frame.
 - **Signature (Linux):** `shadow_flashlight_states` = 0x14190 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -501,7 +501,7 @@ the next frame.
 - **Signature (Linux):** `shadow_flashlight_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -515,7 +515,7 @@ the next frame.
 - **Signature (Linux):** `shadow_single_pass_flashlight` = 0x141b8 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -529,7 +529,7 @@ the next frame.
 - **Signature (Linux):** `flashlight_state_size` = 0x300 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -543,7 +543,7 @@ the next frame.
 - **Signature (Linux):** `flashlight_state_next` = 0x2f2 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -557,7 +557,7 @@ the next frame.
 - **Signature (Linux):** `flashlight_material_buckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -571,7 +571,7 @@ the next frame.
 - **Signature (Linux):** none yet, task 3.9.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -585,7 +585,7 @@ the next frame.
 - **Signature (Linux):** none yet, task 3.9.
 - **Matches:** n/a (read only after `xinput_get_state_call` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -613,7 +613,7 @@ the next frame.
 - **Signature (Linux):** `A1 ? ? ? ? C7 87 CC 00 00 00 00 00 00 00 C7 87 FC 00 00 00 00 00 00 00 C7 87 E0 00 00 00 00 00 00 00 C7 87 70 01 00 00 00 00 00 00 C7 87 84 01 00 00 00 00 00 00 C7 87 84 02 00 00 00 00 00 00 C7 87 98 02 00 00 00 00 00 00 C7 87 AC 02 00 00 00 00 00 00 8B 58 24 8B 50 2C 89 5D ? 8B 58 3C 8B 40 28` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -627,7 +627,7 @@ the next frame.
 - **Signature (Linux):** `xref_world_brush_pointer` = 1 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `world_occluder_count` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -641,7 +641,7 @@ the next frame.
 - **Signature (Linux):** `world_occluder_count_offset` = 0x28 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -655,7 +655,7 @@ the next frame.
 - **Signature (Linux):** `8B BD ? ? ? ? 57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -669,7 +669,7 @@ the next frame.
 - **Signature (Linux):** `xref_occluded_renderables_call` = 10 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `occluded_renderables_call` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -683,7 +683,7 @@ the next frame.
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 8B 7D 0C 8B 40 30 85 C0 0F 84` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -697,7 +697,7 @@ the next frame.
 - **Signature (Linux):** `83 6C 24 04 04 E9 ? ? ? ? 8D B6 00 00 00 00 8B 44 24 04 8B 0D ? ? ? ? 8B 80 FC 0A 00 00` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -711,7 +711,7 @@ the next frame.
 - **Signature (Linux):** `0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -725,7 +725,7 @@ the next frame.
 - **Signature (Linux):** `xref_current_view_id` = 17 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `current_view_id_store` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -739,7 +739,7 @@ the next frame.
 - **Signature (Linux):** `55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08` (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -753,7 +753,7 @@ the next frame.
 - **Signature (Linux):** `vmt_view_render` = 5 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -767,7 +767,7 @@ the next frame.
 - **Signature (Linux):** `vmt_render_view` = 6 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -781,7 +781,7 @@ the next frame.
 - **Signature (Linux):** `vmt_update_shadow_depth` = 29 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -795,7 +795,7 @@ the next frame.
 - **Signature (Linux):** `A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38` (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -809,7 +809,7 @@ the next frame.
 - **Signature (Linux):** `xref_globals_pointer` = 1 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `globals_frame` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -823,7 +823,7 @@ the next frame.
 - **Signature (Linux):** `globals_framecount` = 4 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -837,7 +837,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -851,7 +851,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -865,7 +865,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -879,7 +879,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -893,7 +893,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -907,7 +907,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -921,7 +921,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -935,7 +935,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -949,7 +949,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -963,7 +963,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -977,7 +977,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -991,7 +991,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1005,7 +1005,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1019,7 +1019,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1033,7 +1033,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1047,7 +1047,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1061,7 +1061,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1075,7 +1075,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1089,7 +1089,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1103,7 +1103,7 @@ the next frame.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1117,7 +1117,7 @@ the next frame.
 - **Signature (Linux):** the same offset, `view_render_slots` = 4 (#541): GetViewSetup( slot ), slot 12 of CViewRender's vtable (`0x142c5d0` holds `0xd8a5d0`), returns `this + 4 + slot * 0x104` (`imul eax, 0x104; lea eax, [ecx+eax+4]`), the slot coming from `IVEngineClient::GetActiveSplitScreenPlayerSlot` (`+0x1fc`) when it is -1. Slot 5 of the same vtable is `view_render` (`0xd8c570`).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1131,7 +1131,7 @@ the next frame.
 - **Signature (Linux):** the same stride, `view_render_slot_stride` = 0x104 (#541): the `imul` in GetViewSetup above, and some 30 other `imul reg, 0x104` in CViewRender's functions (`0xd8a5e0` to `0xd8cc21`). CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does (#215).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1145,7 +1145,7 @@ the next frame.
 - **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3` (#541), the whole function at `0xd7ea70`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc8e0`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1159,7 +1159,7 @@ the next frame.
 - **Signature (Linux):** `xref_split_view_local_mask` = 19 (#541): the `and eax, [edx*4+disp32]` operand, `0x198fbe4` in the analysed file.
 - **Matches:** n/a (read only after `split_view_player` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1173,7 +1173,7 @@ the next frame.
 - **Signature (Linux):** `xref_split_view_remote_players` = 28 (#541): the `mov eax, [ecx*4+disp32]` operand, `0x198fbd8` in the analysed file, 12 bytes before the mask.
 - **Matches:** n/a (read only after `split_view_player` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1187,7 +1187,7 @@ the next frame.
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1201,7 +1201,7 @@ the next frame.
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match; it differs from EndFrame's in its frame size).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1215,7 +1215,7 @@ the next frame.
 - **Signature (Linux):** null (#216): the GCC layout names `IMaterialSystem::CreateRenderContext`'s slot, 118 (`0x1199e0` in the vtable at `0x119808`), which builds, initialises and begins a queued context with the engine's allocator.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1229,7 +1229,7 @@ the next frame.
 - **Signature (Linux):** `55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C` (#216; one match): the stack index is the operand at +9 (`mov esi, [0x188ec4]`), the stacks the one at +0x1c (`lea ecx, [eax + 0x188ee0]`), each stack 0x20 bytes.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1243,7 +1243,7 @@ the next frame.
 - **Signature (Linux):** `55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 83 E0 FC 89 46 1C` (#216; one match; called with the names "CMatRenderContextBase::sm_RenderData[0]" and "[1]" at `0x7d60e` / `0x7d62a`).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
@@ -1257,7 +1257,7 @@ the next frame.
 - **Signature (Linux):** `53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00` (#216; one match; the context shutdown `0x6f460` calls it on both render-data stacks once the last context goes).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
