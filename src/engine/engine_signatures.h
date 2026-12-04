@@ -52,6 +52,27 @@ namespace p2sr::game {
 		const char*    client_state_disconnect{ };
 		std::ptrdiff_t xref_client_state_disconnect_demo_recorder{ };
 
+		// vgui's interfaces, whose slots are one later on Linux: GCC gives
+		// their virtual destructor two. VEngineVGui001's GetPanel and
+		// IsGameUIVisible, its loading screen methods, and ShowConsole
+		// (docs/re/frontend.md, docs/re/console.md).
+		std::size_t engine_vgui_get_panel_slot{ };
+		std::size_t engine_vgui_is_game_ui_visible_slot{ };
+		std::size_t engine_vgui_show_console_slot{ };
+		std::size_t engine_vgui_load_started_slot{ };
+		std::size_t engine_vgui_load_finished_slot{ };
+		std::size_t engine_vgui_update_progress_slot{ };
+		// vgui2's VGUI_Panel009 (docs/re/frontend.md).
+		std::size_t panel_set_visible_slot{ };
+		std::size_t panel_is_visible_slot{ };
+		std::size_t panel_get_child_count_slot{ };
+		std::size_t panel_get_child_slot{ };
+		std::size_t panel_get_name_slot{ };
+		// the client module's GameConsole004 (docs/re/console.md).
+		std::size_t game_console_activate_slot{ };
+		std::size_t game_console_hide_slot{ };
+		std::size_t game_console_is_visible_slot{ };
+
 		// the demo recorder's vtable slots.
 		std::size_t demo_recorder_get_recording_tick_slot{ };
 		std::size_t demo_recorder_start_recording_slot{ };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
 
 namespace p2sr::sdk {
@@ -32,6 +33,36 @@ namespace p2sr::sdk {
 
 		IClientPanel* Client( ) {
 			return call_virtual< IClientPanel* >( this, client_slot );
+		}
+	};
+
+	// a panel's handle, as IPanel's methods take it (the public SDK's VPANEL).
+	using VPANEL = std::uintptr_t;
+
+	// VGUI_Panel009 (vgui2): a panel tree's methods by handle. GCC gives its virtual destructor two
+	// slots, so its slots are in engine_signatures_t (docs/re/frontend.md).
+	class IPanel final : public Interface {
+	public:
+		static constexpr const char* version{ "VGUI_Panel009" };
+
+		void SetVisible( VPANEL panel, bool visible ) {
+			call_virtual< void, VPANEL, bool >( this, game::portal2_engine_signatures( ).panel_set_visible_slot, panel, visible );
+		}
+
+		bool IsVisible( VPANEL panel ) {
+			return call_virtual< bool, VPANEL >( this, game::portal2_engine_signatures( ).panel_is_visible_slot, panel );
+		}
+
+		int GetChildCount( VPANEL panel ) {
+			return call_virtual< int, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_child_count_slot, panel );
+		}
+
+		VPANEL GetChild( VPANEL panel, int index ) {
+			return call_virtual< VPANEL, VPANEL, int >( this, game::portal2_engine_signatures( ).panel_get_child_slot, panel, index );
+		}
+
+		const char* GetName( VPANEL panel ) {
+			return call_virtual< const char*, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_name_slot, panel );
 		}
 	};
 

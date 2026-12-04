@@ -8,24 +8,12 @@ namespace p2sr::game {
 		// docs/re/frontend.md.
 		frontend_signatures_t portal2_windows( ) noexcept {
 			frontend_signatures_t signatures{ };
-			signatures.engine_vgui_get_panel_slot = 1;
-			signatures.gameui_panel_type          = 0;
-			signatures.panel_interface            = "VGUI_Panel009";
-			signatures.panel_set_visible_slot     = 14;
-			signatures.panel_is_visible_slot      = 15;
-			signatures.panel_get_child_count_slot = 17;
-			signatures.panel_get_child_slot       = 18;
-			signatures.panel_get_name_slot        = 36;
 
 			// client.dll: CBaseModPanel::OnGameUIActivated. push ebp; mov ebp,
 			// esp; push ecx; cmp dword ptr [global], 0 are moved: 11 bytes,
 			// no relative operand.
 			signatures.base_mod_panel_on_game_ui_activated          = "55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00 74 15 8B 8E A4 04 00 00";
 			signatures.base_mod_panel_on_game_ui_activated_prologue = 11;
-			signatures.engine_vgui_is_game_ui_visible_slot          = 2;
-			signatures.engine_vgui_load_started_slot                = 21;
-			signatures.engine_vgui_load_finished_slot               = 22;
-			signatures.engine_vgui_update_progress_slot             = 26;
 
 			// the coop lobby: no signatures, only interface slots and exports.
 			signatures.matchmaking_module       = "matchmaking.dll";
@@ -37,13 +25,6 @@ namespace p2sr::game {
 			signatures.steam_callback_run_result_slot = 0;
 			signatures.steam_callback_run_slot        = 1;
 			signatures.steam_callback_size_slot       = 2;
-
-			// the console's takeover: interface slots only.
-			signatures.engine_vgui_show_console_slot = 16;
-			signatures.game_console_interface        = "GameConsole004";
-			signatures.game_console_activate_slot    = 1;
-			signatures.game_console_hide_slot        = 3;
-			signatures.game_console_is_visible_slot  = 5;
 
 			// matchmaking.dll: PlayerLocal::UpdateLeaderboardData, which logs
 			// "PlayerLocal::UpdateLeaderboardData for %s ..." and starts the

@@ -2,6 +2,7 @@
 #include "coop_lobby/avatar_cache.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "events.h"
+#include "fake_object.h"
 #include "game_state.h"
 #include "key_values.h"
 #include "match_lobby.h"
@@ -953,55 +954,12 @@ namespace p2sr::tests {
 			return first && again && waited && retried && quiet && left && released && asked && gave_up && none;
 		}
 
-		// a C++ object as the game's match objects are: its first word points at its vtable. A slot a
-		// test uses holds one of the note stubs below, which records the slot and the call's first
-		// argument, and answers with the object's result for that slot. Each stub names the arguments its
-		// slot takes: a thiscall callee pops its own, so a stub with the wrong count unbalances the stack.
-		struct fake_object_t {
-			void** m_vtable{ };
-			void*  m_table[ 19 ]{ };
-			void*  m_results[ 19 ]{ };
-			int    m_slot{ -1 };
-			void*  m_argument{ };
-		};
-
-		void* note_call( void* self, std::size_t slot, void* argument ) {
-			auto* fake       = static_cast< fake_object_t* >( self );
-			fake->m_slot     = static_cast< int >( slot );
-			fake->m_argument = argument;
-			return fake->m_results[ slot ];
-		}
-
-		template < std::size_t slot >
-		static void* P2SR_THISCALL_HOOK note0( void* self P2SR_EDX ) {
-			return note_call( self, slot, nullptr );
-		}
-
-		template < std::size_t slot >
-		static void* P2SR_THISCALL_HOOK note1( void* self P2SR_EDX, void* first ) {
-			return note_call( self, slot, first );
-		}
-
-		template < std::size_t slot >
-		static void* P2SR_THISCALL_HOOK note2( void* self P2SR_EDX, void* first, void* ) {
-			return note_call( self, slot, first );
-		}
-
-		template < std::size_t slot >
-		static void* P2SR_THISCALL_HOOK note3( void* self P2SR_EDX, void* first, void*, void* ) {
-			return note_call( self, slot, first );
-		}
-
 		// the lobby's wrappers make the game's calls: each one lands on its slot with its argument.
 		bool test_match_slots( ) {
 			fake_object_t framework{ };
 			fake_object_t subscription{ };
 			fake_object_t session{ };
 			fake_object_t keys{ };
-			framework.m_vtable        = framework.m_table;
-			subscription.m_vtable     = subscription.m_table;
-			session.m_vtable          = session.m_table;
-			keys.m_vtable             = keys.m_table;
 			framework.m_table[ 10 ]   = reinterpret_cast< void* >( &note0< 10 > );
 			framework.m_table[ 12 ]   = reinterpret_cast< void* >( &note0< 12 > );
 			framework.m_table[ 15 ]   = reinterpret_cast< void* >( &note1< 15 > );

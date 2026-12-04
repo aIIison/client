@@ -105,6 +105,11 @@ namespace p2sr {
 		P2SR_FORCEINLINE Address call_target( ) const noexcept {
 			return at< std::uint8_t >( ) == 0xe8 ? rel32( 1 ) : Address{ };
 		}
+
+		// the same for a direct jump (E9 rel32).
+		P2SR_FORCEINLINE Address jump_target( ) const noexcept {
+			return at< std::uint8_t >( ) == 0xe9 ? rel32( 1 ) : Address{ };
+		}
 	};
 
 }

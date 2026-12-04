@@ -158,7 +158,7 @@ namespace p2sr {
 		if( !Module{ names.matchmaking_module } )
 			return false;
 
-		m_framework = static_cast< sdk::IMatchFramework* >( frontend::create_interface( names.matchmaking_module, sdk::IMatchFramework::version ) );
+		m_framework = frontend::find_interface< sdk::IMatchFramework >( names.matchmaking_module );
 		if( !m_framework ) {
 			fail( "the game's match framework wasn't found; the stock coop lobby stays" );
 			return false;

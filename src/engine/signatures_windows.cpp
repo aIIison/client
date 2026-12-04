@@ -212,6 +212,22 @@ namespace p2sr::game {
 			signatures.bink_module                       = "binkw32.dll";
 			signatures.bink_open_export                  = "_BinkOpen@8";
 			signatures.bink_close_export                 = "_BinkClose@4";
+
+			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
+			signatures.engine_vgui_get_panel_slot          = 1;
+			signatures.engine_vgui_is_game_ui_visible_slot = 2;
+			signatures.engine_vgui_show_console_slot       = 16;
+			signatures.engine_vgui_load_started_slot       = 21;
+			signatures.engine_vgui_load_finished_slot      = 22;
+			signatures.engine_vgui_update_progress_slot    = 26;
+			signatures.panel_set_visible_slot              = 14;
+			signatures.panel_is_visible_slot               = 15;
+			signatures.panel_get_child_count_slot          = 17;
+			signatures.panel_get_child_slot                = 18;
+			signatures.panel_get_name_slot                 = 36;
+			signatures.game_console_activate_slot          = 1;
+			signatures.game_console_hide_slot              = 3;
+			signatures.game_console_is_visible_slot        = 5;
 			return signatures;
 		}
 

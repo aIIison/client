@@ -49,7 +49,7 @@ namespace p2sr {
 	// so ours is the topmost, and it pops only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
 		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-		m_input_stack                           = static_cast< sdk::IInputStackSystem* >( frontend::create_interface( engine.input_system_module, sdk::IInputStackSystem::version ) );
+		m_input_stack                           = frontend::find_interface< sdk::IInputStackSystem >( engine.input_system_module );
 		if( !m_input_stack ) {
 			m_problem = "the input system's InputStackSystemVersion001 wasn't found";
 			return false;

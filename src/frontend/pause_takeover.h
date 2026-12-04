@@ -5,6 +5,7 @@
 #include "detour.h"
 #include "events.h"
 #include "hook.h"
+#include "interfaces/engine.h"
 
 #include <atomic>
 #include <cstdint>
@@ -89,12 +90,12 @@ namespace p2sr {
 		bool hook_delayed( const Address& activated );
 		void fail( const char* why );
 
-		sources_t        m_sources{ };
-		Detour           m_detour;
-		CallSitePatch    m_delayed;  // Linux: RunFrame's direct call of the body
-		void*            m_engine_vgui{ };
-		std::uint32_t    m_frames{ };
-		std::atomic_bool m_enabled{ true };
+		sources_t         m_sources{ };
+		Detour            m_detour;
+		CallSitePatch     m_delayed;  // Linux: RunFrame's direct call of the body
+		sdk::IEngineVGui* m_engine_vgui{ };
+		std::uint32_t     m_frames{ };
+		std::atomic_bool  m_enabled{ true };
 	};
 
 }
