@@ -84,6 +84,14 @@ namespace p2sr {
 			return out;
 		}
 
+		// the value an instruction carries at a byte offset into it (an
+		// absolute address, a displacement or an immediate): code bytes, never
+		// a game object's fields.
+		template < typename t = Address >
+		P2SR_FORCEINLINE t operand( std::ptrdiff_t offset ) const noexcept {
+			return at< t >( offset );
+		}
+
 		// dereference the stored address.
 		template < typename t = Address >
 		P2SR_FORCEINLINE t to( ) const noexcept {

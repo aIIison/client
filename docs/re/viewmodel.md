@@ -68,7 +68,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Risks:** a game update moves the function: the signature misses, the row stays unavailable
   and says why. The patch is a verified `BytePatch`: if other bytes are there, nothing is written.
 
-### `shadow_add_to_receiver`, `shadow_add_to_receiver_prologue`, `renderable_get_model_slot` (`no_viewmodel_shadow`)
+### `shadow_add_to_receiver`, `shadow_add_to_receiver_prologue`, `IClientRenderable::get_model_slot` (`no_viewmodel_shadow`)
 
 - **Module:** `client.dll` (Windows), `client.so` (Linux).
 - **Function:** the client shadow manager's add-a-shadow-to-a-receiver: arguments the shadow's
@@ -78,13 +78,13 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Used by:** `src/fixes/viewmodel_shadow.cpp` (`ViewmodelShadow`), #546.
 - **Signature (Windows):** `55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C`.
   `shadow_add_to_receiver_prologue = 7` (`push ebp; mov ebp, esp; push ecx; push ebx; push esi;
-  push edi`), the bytes the detour moves. `renderable_get_model_slot = 8`: the receiver's
+  push edi`), the bytes the detour moves. `IClientRenderable::get_model_slot = 8`: the receiver's
   `GetModel` in its `IClientRenderable` vtable.
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8
   0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00` (#552), `client.so` `0x962420`: the frame setup,
   the arguments, and the same lookup (the 16-bit handle times `0x114`, the array at `+0x2c`).
   `shadow_add_to_receiver_prologue = 6` (`push ebp; mov ebp, esp; push edi; push esi; push ebx`,
-  whole and position-independent). `renderable_get_model_slot = 8`: the brush-model branch (type
+  whole and position-independent). `IClientRenderable::get_model_slot = 8`: the brush-model branch (type
   0) calls the receiver's `+0x20`. Its one reference is the shadow manager's vtable (`0x121b5b8`).
 - **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `client.so`.
 - **How found:** from the shadow manager's receiver code: the function that indexes the shadow

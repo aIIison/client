@@ -33,7 +33,7 @@ namespace p2sr {
 		// the operand of PollXDevices' indirect call is inputsystem's stored
 		// XInputGetState pointer, filled once from XInput1_3.dll at startup.
 		const Address call = modules.m_input_system.find( game->xinput_get_state_call );
-		auto*         slot = call ? call.at< void** >( game->xref_xinput_get_state_pointer ) : nullptr;
+		auto*         slot = call ? call.operand< void** >( game->xref_xinput_get_state_pointer ) : nullptr;
 		if( !slot || !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) || !*slot )
 			return false;
 

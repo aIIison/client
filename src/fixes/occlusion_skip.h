@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "hook.h"
+#include "interfaces/view.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -13,7 +14,7 @@ namespace p2sr {
 	// decide whether ExtractOccludedRenderables can return its input unchanged.
 	// the engine's occlusion system builds its edge list only from the world's
 	// func_occluder polygons, so with none every IsOccluded query is false.
-	bool occlusion_pass_redundant( const void* world_brush, std::ptrdiff_t occluder_count_offset ) noexcept;
+	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept;
 
 	// CClientLeafSystem::BuildRenderablesList runs ExtractOccludedRenderables
 	// for every view, asking the engine about each studio model and static prop
@@ -49,11 +50,11 @@ namespace p2sr {
 
 		static OcclusionSkip* m_instance;
 
-		CallSitePatch                m_call;
-		extract_fn_t                 m_original{ };
-		void* const*                 m_world_brush{ };
-		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_skipped{ };
+		CallSitePatch                 m_call;
+		extract_fn_t                  m_original{ };
+		sdk::worldbrushdata_t* const* m_world_brush{ };
+		std::atomic_bool              m_enabled{ };
+		std::atomic< std::uint64_t >  m_skipped{ };
 	};
 
 }

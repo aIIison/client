@@ -236,7 +236,7 @@ namespace p2sr {
 
 		// depth reuse needs to know whose view each depth map renders for.
 		if( m_shadow_depth_reuse.installed( ) && m_shadow_cache.installed( ) )
-			m_shadow_cache.set_view_listener( []( void* context, const void* view ) { static_cast< ShadowDepthReuse* >( context )->begin_view( view ); },
+			m_shadow_cache.set_view_listener( []( void* context, const sdk::CViewSetup* view ) { static_cast< ShadowDepthReuse* >( context )->begin_view( view ); },
 			                                  &m_shadow_depth_reuse );
 	}
 

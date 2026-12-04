@@ -44,11 +44,9 @@ namespace p2sr::game {
 		std::ptrdiff_t vmt_destroy_shadow{ };
 		std::ptrdiff_t shadow_remove_dirty_call{ };
 
-		// the private r_flashlightmodels ConVar UpdateProjectedTexture reads,
-		// and the value's offset in it.
+		// the private r_flashlightmodels ConVar UpdateProjectedTexture reads.
 		const char*    flashlight_models{ };
 		std::ptrdiff_t xref_flashlight_models_global{ };
-		std::ptrdiff_t shadow_flashlight_models{ };
 
 		// ComputeShadowDepthTextures' call to the active depth-list builder,
 		// the builder itself, and the engine IShadowMgr global it uses.
@@ -63,22 +61,11 @@ namespace p2sr::game {
 		const char*    depth_slot_capacity{ };
 		std::ptrdiff_t xref_depth_slot_capacity{ };
 
-		// CClientShadowMgr's shadow array and the ClientShadow_t fields read.
-		std::ptrdiff_t shadow_entries{ };
-		std::ptrdiff_t shadow_target_entity{ };
-
 		// flashlight buckets: CShadowMgr::ClearAllFlashlightMaterialBuckets in
-		// full, the two RemoveAll calls in it, and the engine CShadowMgr and
-		// FlashlightInfo_t fields it walks.
+		// full and the two RemoveAll calls in it.
 		const char*    flashlight_bucket_flush{ };
 		std::ptrdiff_t xref_flashlight_elements_remove_all{ };
 		std::ptrdiff_t xref_flashlight_sort_ids_remove_all{ };
-		std::ptrdiff_t shadow_flashlight_states{ };
-		std::ptrdiff_t shadow_flashlight_head{ };
-		std::ptrdiff_t shadow_single_pass_flashlight{ };
-		std::ptrdiff_t flashlight_state_size{ };
-		std::ptrdiff_t flashlight_state_next{ };
-		std::ptrdiff_t flashlight_material_buckets{ };
 
 		// where the clear is inlined (Linux): flashlight_bucket_flush is then an
 		// inlined copy of the loop rather than the function, and
@@ -108,7 +95,6 @@ namespace p2sr::game {
 		// call to ExtractOccludedRenderables with the callee's signature.
 		const char*    world_occluder_count{ };
 		std::ptrdiff_t xref_world_brush_pointer{ };
-		std::ptrdiff_t world_occluder_count_offset{ };
 		const char*    occluded_renderables_call{ };
 		std::ptrdiff_t xref_occluded_renderables_call{ };
 		const char*    occluded_renderables{ };
@@ -129,36 +115,9 @@ namespace p2sr::game {
 		// CViewRender's per-view prologue reading gpGlobals->framecount.
 		const char*    globals_frame{ };
 		std::ptrdiff_t xref_globals_pointer{ };
-		std::ptrdiff_t globals_framecount{ };
 
-		// CViewSetup fields: the camera, the rect and its m_nUnscaled* twins,
-		// and what ComputeShadowDepthTextures writes for a light.
-		std::ptrdiff_t view_x{ };
-		std::ptrdiff_t view_y{ };
-		std::ptrdiff_t view_width{ };
-		std::ptrdiff_t view_height{ };
-		std::ptrdiff_t view_unscaled_x{ };
-		std::ptrdiff_t view_unscaled_y{ };
-		std::ptrdiff_t view_unscaled_width{ };
-		std::ptrdiff_t view_unscaled_height{ };
-		std::ptrdiff_t view_ortho{ };
-		std::ptrdiff_t view_ortho_rect{ };
-		std::ptrdiff_t view_ortho_rect_end{ };
-		std::ptrdiff_t view_flags{ };
-		std::ptrdiff_t view_fov{ };
-		std::ptrdiff_t view_origin{ };
-		std::ptrdiff_t view_angles{ };
-		std::ptrdiff_t view_near_z{ };
-		std::ptrdiff_t view_far_z{ };
-		std::ptrdiff_t view_aspect_ratio{ };
-		std::ptrdiff_t view_projection_end{ };
-		std::ptrdiff_t view_draw_flags{ };
-
-		// partner view: CViewRender's one CViewSetup per split-screen slot, and
-		// GetSplitScreenViewPlayer with its local-slot mask and remote-player
-		// table operands.
-		std::ptrdiff_t view_render_slots{ };
-		std::ptrdiff_t view_render_slot_stride{ };
+		// partner view: GetSplitScreenViewPlayer with its local-slot mask and
+		// remote-player table operands.
 		const char*    split_view_player{ };
 		std::ptrdiff_t xref_split_view_local_mask{ };
 		std::ptrdiff_t xref_split_view_remote_players{ };
@@ -286,10 +245,9 @@ namespace p2sr::game {
 
 		// no_viewmodel_shadow (#546): CClientShadowMgr::AddShadowToReceiver
 		// ( handle, renderable, receiver type ), detoured at its prologue
-		// while the row is on, and IClientRenderable::GetModel's slot.
+		// while the row is on.
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
-		std::size_t renderable_get_model_slot{ };
 
 		// fix_viewmodel (#546): the server's CBasePlayer::CreateViewModel(
 		// index ), which makes the player's view model in that slot unless
@@ -404,11 +362,6 @@ namespace p2sr::game {
 
 	// the portal gun's view model, as the engine names the model.
 	inline constexpr const char* portal_gun_view_model{ "models/weapons/v_portalgun.mdl" };
-
-	// CClientShadow entry size. compile-time because the shadow cache stores
-	// one whole entry; verified through the 69 FF 14 01 00 00 imul inside
-	// active_shadow_manager on Windows (docs/re/fixes.md).
-	inline constexpr std::ptrdiff_t shadow_entry_size{ 0x114 };
 
 	// view_id_t VIEW_SHADOW_DEPTH_TEXTURE, set by CShadowDepthView::Draw.
 	inline constexpr int view_shadow_depth_texture{ 7 };

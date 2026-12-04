@@ -48,22 +48,20 @@ namespace p2sr {
 		}
 
 	private:
-		using add_fn_t = void( P2SR_THISCALL* )( void* manager, std::uint16_t handle, void* renderable, int type );
+		using add_fn_t = void( P2SR_THISCALL* )( void* manager, std::uint16_t handle, sdk::IClientRenderable* renderable, int type );
 
-		static void P2SR_THISCALL_HOOK AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, void* renderable, int type );
+		static void P2SR_THISCALL_HOOK AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, sdk::IClientRenderable* renderable, int type );
 
 		// the name of the renderable's model; null without a model.
-		const char* model_name( void* renderable ) const noexcept;
+		const char* model_name( sdk::IClientRenderable* renderable ) const noexcept;
 
 		static ViewmodelShadow*        m_instance;
 		static std::atomic< add_fn_t > m_original;
 
-		Address          m_function;
-		void*            m_model_info{ };
-		std::size_t      m_get_model_slot{ };
-		std::size_t      m_get_model_name_slot{ };
-		Detour           m_detour;
-		std::atomic_bool m_reported{ };  // the first refused shadow since the row went on was logged
+		Address                 m_function;
+		sdk::IVModelInfoClient* m_model_info{ };
+		Detour                  m_detour;
+		std::atomic_bool        m_reported{ };  // the first refused shadow since the row went on was logged
 	};
 
 }

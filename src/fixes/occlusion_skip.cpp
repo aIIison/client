@@ -9,9 +9,9 @@ namespace p2sr {
 
 	OcclusionSkip* OcclusionSkip::m_instance{ };
 
-	bool occlusion_pass_redundant( const void* world_brush, std::ptrdiff_t occluder_count_offset ) noexcept {
+	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept {
 		// without a loaded world, defer to the stock pass.
-		return world_brush && Address{ world_brush }.at< int >( occluder_count_offset ) <= 0;
+		return world_brush && world_brush->numoccluders <= 0;
 	}
 
 	OcclusionSkip::~OcclusionSkip( ) {
@@ -26,7 +26,7 @@ namespace p2sr {
 		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its
 		// occluders; the signature also pins the numoccluders offset.
 		const Address world = modules.m_engine.find( game->world_occluder_count );
-		m_world_brush       = world ? world.at< void* const* >( game->xref_world_brush_pointer ) : nullptr;
+		m_world_brush       = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer ) : nullptr;
 		if( !m_world_brush )
 			return false;
 
@@ -70,7 +70,7 @@ namespace p2sr {
 
 		// with no occluders every candidate survives in place, so returning the
 		// input count reproduces the stock compaction exactly.
-		if( instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush, game::fixes( )->world_occluder_count_offset ) ) {
+		if( instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return count;
 		}

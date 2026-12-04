@@ -39,13 +39,13 @@ don't.
 These are compile-time and Windows-only; they are used only after the
 signature they belong to matched, so a Linux build never reads them.
 
-- `game::shadow_entry_size` (`0x114`, `fixes/fixes_signatures.h`): the
+- `sizeof( ClientShadow_t )` (`0x114`, `engine/interfaces/shadow.h`): the
   ClientShadow_t stride, verified by the `69 FF 14 01 00 00` imul inside
   `active_shadow_manager`. Status: unverified in the client (p2boost).
 - `game::view_shadow_depth_texture` (`7`): view_id_t VIEW_SHADOW_DEPTH_TEXTURE,
   set by CShadowDepthView::Draw. Public SDK value. Status: unverified in the
   client (p2boost).
-- `fixes/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
+- `engine/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
   layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
   The flush algorithm over them is unit-tested against a transcription of the
   public tier1 list behavior (`tests/test_fixes.cpp`).
@@ -77,7 +77,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | installs (#215), with `shadow_cache` (#213); not yet seen rendering a depth map | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
-| `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
+| `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `CViewRender::m_UserView` / `sizeof( CViewSetup )` below; the display hooks it needs are handed over on every OS (#511) |
 | `no_focus_sleep` (not a performance row, #563) | runs (#565) | `sleep_until_input_slot` below: slot 33, as on Windows |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
@@ -230,7 +230,7 @@ the next frame.
 
 - **Module:** `portal2/bin/client.dll`; Linux: slot 25, `0x9698d0` (the `CClientShadowMgr::UpdateProjectedTexture` VProf scope): one later than Windows, GCC's destructor pair.
 - **Function:** CClientShadowMgr vtable slot of UpdateProjectedTexture.
-- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
 - **Signature (Windows):** n/a, a vtable slot: `vmt_update_projected` = 24.
 - **Signature (Linux):** `vmt_update_projected` = 25 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
@@ -244,7 +244,7 @@ the next frame.
 
 - **Module:** `portal2/bin/client.dll`; Linux: slot 18, `0x969bb0`: defers on the same flag (`+218`) or tail-calls the destroy at `0x969a90` (276-byte entries).
 - **Function:** CClientShadowMgr vtable slot of DestroyShadow, the only path that frees a client shadow (the deferred destroy queue drains back through it).
-- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
 - **Signature (Windows):** n/a, a vtable slot: `vmt_destroy_shadow` = 17.
 - **Signature (Linux):** `vmt_destroy_shadow` = 18 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
@@ -296,13 +296,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_flashlight_models
+### con_var_t::m_integer
 
 - **Module:** `portal2/bin/client.dll`; Linux: `+0x30`, as on Windows.
 - **Function:** the integer value's offset inside that ConVar.
-- **Used by:** `src/fixes/client_shadow.h` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_models` = 0x30.
-- **Signature (Linux):** `shadow_flashlight_models` = 0x30 (#213; found with IDA, see "Linux" above; matches once).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `con_var_t::m_integer` = 0x30.
+- **Signature (Linux):** `con_var_t::m_integer` = 0x30 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -355,7 +355,7 @@ the next frame.
 ### active_shadow_manager
 
 - **Module:** `portal2/bin/client.dll`; Linux: `0x964009`: `imul eax, 114h; add eax, [ebx+2Ch]`, then the load of the engine IShadowMgr global `0x1905c8c`.
-- **Function:** code that loads the engine IShadowMgr global and indexes ClientShadow_t entries (`imul edi, edi, 114h`, which also verifies `shadow_entry_size`).
+- **Function:** code that loads the engine IShadowMgr global and indexes ClientShadow_t entries (`imul edi, edi, 114h`, which also verifies `sizeof( ClientShadow_t )`).
 - **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
 - **Signature (Windows):** `0F B7 3A 8B 0D ? ? ? ? 69 FF 14 01 00 00 03 7E 2C`
 - **Signature (Linux):** `69 C0 14 01 00 00 03 43 2C 89 C1 89 85 ? ? ? ? A1 ? ? ? ? 0F B7 49 04` (#213; found with IDA, see "Linux" above; matches once).
@@ -408,12 +408,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_entries
+### CClientShadowMgr::m_Shadows
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CClientShadowMgr's pointer to its ClientShadow_t array.
-- **Used by:** `src/fixes/client_shadow.h` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_entries` = 0x2c.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `CClientShadowMgr::m_Shadows` = 0x2c.
 - **Signature (Linux):** the same offset (#213): Linux ClientShadow_t entries are 276 bytes at `+0x2c`, with the target entity at `+0xa0` in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -422,12 +422,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_target_entity
+### ClientShadow_t::m_hTargetEntity
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** ClientShadow_t's target-entity EHANDLE; 0xffffffff means the light projects through the leaf system.
-- **Used by:** `src/fixes/client_shadow.h` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_target_entity` = 0xa0.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `ClientShadow_t::m_hTargetEntity` = 0xa0.
 - **Signature (Linux):** the same offset (#213): Linux ClientShadow_t entries are 276 bytes at `+0x2c`, with the target entity at `+0xa0` in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -478,13 +478,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_flashlight_states
+### CShadowMgr::m_FlashlightStates
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`mov eax, [ebx+14190h]`).
 - **Function:** CShadowMgr::m_FlashlightStates, the FlashlightInfo_t node array (16-byte aligned); appears as `mov ecx, [ebx+14190h]` in the signature.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_states` = 0x14190.
-- **Signature (Linux):** `shadow_flashlight_states` = 0x14190 (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `CShadowMgr::m_FlashlightStates` = 0x14190.
+- **Signature (Linux):** `CShadowMgr::m_FlashlightStates` = 0x14190 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -492,13 +492,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_flashlight_head
+### CShadowMgr::m_FlashlightStates.m_head
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [ebx+1419Ch]`).
 - **Function:** the head index of that list (`movzx eax, word [ebx+1419Ch]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_head` = 0x1419c.
-- **Signature (Linux):** `shadow_flashlight_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `CShadowMgr::m_FlashlightStates.m_head` = 0x1419c.
+- **Signature (Linux):** `CShadowMgr::m_FlashlightStates.m_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -506,13 +506,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### shadow_single_pass_flashlight
+### CShadowMgr::m_bSinglePassFlashlight
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`cmp byte [ebx+141B8h], 0`).
 - **Function:** m_bSinglePassFlashlightStateEnabled (`cmp byte [ebx+141B8h], 0`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `shadow_single_pass_flashlight` = 0x141b8.
-- **Signature (Linux):** `shadow_single_pass_flashlight` = 0x141b8 (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `CShadowMgr::m_bSinglePassFlashlight` = 0x141b8.
+- **Signature (Linux):** `CShadowMgr::m_bSinglePassFlashlight` = 0x141b8 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -520,13 +520,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### flashlight_state_size
+### sizeof( flashlight_node_t )
 
 - **Module:** `bin/engine.dll`; Linux: the same stride (`lea esi, [edx+edx*2]; shl esi, 8`: `0x300`).
 - **Function:** the FlashlightInfo_t node stride (`lea esi, [eax*3]; shl esi, 8`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `flashlight_state_size` = 0x300.
-- **Signature (Linux):** `flashlight_state_size` = 0x300 (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `sizeof( flashlight_node_t )` = 0x300.
+- **Signature (Linux):** `sizeof( flashlight_node_t )` = 0x300 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -534,13 +534,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### flashlight_state_next
+### flashlight_node_t::m_next
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [eax+esi+2F2h]`).
 - **Function:** the node's next index (`movzx eax, word [ecx+esi+2F2h]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `flashlight_state_next` = 0x2f2.
-- **Signature (Linux):** `flashlight_state_next` = 0x2f2 (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `flashlight_node_t::m_next` = 0x2f2.
+- **Signature (Linux):** `flashlight_node_t::m_next` = 0x2f2 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -548,13 +548,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### flashlight_material_buckets
+### FlashlightInfo_t::m_MaterialBuckets
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`lea edi, [eax+240h]`; the flush count at `+0x28c`, the elements at `+0x270`, as on Windows).
-- **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `fixes/material_buckets.h`.
+- **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `engine/material_buckets.h`.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `flashlight_material_buckets` = 0x240.
-- **Signature (Linux):** `flashlight_material_buckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `FlashlightInfo_t::m_MaterialBuckets` = 0x240.
+- **Signature (Linux):** `FlashlightInfo_t::m_MaterialBuckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -632,13 +632,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### world_occluder_count_offset
+### worldbrushdata_t::numoccluders
 
 - **Module:** `bin/engine.dll`; Linux: numoccluders, `mov eax, [eax+28h]` at engine.so `0x4fda39`: the same offset as on Windows.
 - **Function:** numoccluders in the world brush (`mov eax, [eax+28h]`).
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
-- **Signature (Windows):** n/a, a field offset: `world_occluder_count_offset` = 0x28.
-- **Signature (Linux):** `world_occluder_count_offset` = 0x28 (#100; found with IDA, see "Linux" above; matches once).
+- **Signature (Windows):** n/a, a field offset: `worldbrushdata_t::numoccluders` = 0x28.
+- **Signature (Linux):** `worldbrushdata_t::numoccluders` = 0x28 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -814,13 +814,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### globals_framecount
+### client_globals_t::m_frame_count
 
 - **Module:** `portal2/bin/client.dll`; Linux: `+4`, as on Windows.
 - **Function:** framecount in CGlobalVarsBase (`mov ecx, [eax+4]`).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `globals_framecount` = 4.
-- **Signature (Linux):** `globals_framecount` = 4 (#215; found with IDA, see "Linux" above; matches once).
+- **Signature (Windows):** n/a, a field offset: `client_globals_t::m_frame_count` = 4.
+- **Signature (Linux):** `client_globals_t::m_frame_count` = 4 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -828,12 +828,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_x
+### CViewSetup::x
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's x (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_x` = 0x00.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::x` = 0x00.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -842,12 +842,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_y
+### CViewSetup::y
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's y (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_y` = 0x08.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::y` = 0x08.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -856,12 +856,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_width
+### CViewSetup::width
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's width (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_width` = 0x10.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::width` = 0x10.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -870,12 +870,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_height
+### CViewSetup::height
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's height (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_height` = 0x18.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::height` = 0x18.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -884,12 +884,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_unscaled_x
+### CViewSetup::m_nUnscaledX
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's unscaled x, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_unscaled_x` = 0x04.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_nUnscaledX` = 0x04.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -898,12 +898,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_unscaled_y
+### CViewSetup::m_nUnscaledY
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's unscaled y, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_unscaled_y` = 0x0c.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_nUnscaledY` = 0x0c.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -912,12 +912,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_unscaled_width
+### CViewSetup::m_nUnscaledWidth
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's unscaled width, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_unscaled_width` = 0x14.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_nUnscaledWidth` = 0x14.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -926,12 +926,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_unscaled_height
+### CViewSetup::m_nUnscaledHeight
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup's unscaled height, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_unscaled_height` = 0x1c.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_nUnscaledHeight` = 0x1c.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -940,12 +940,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_ortho
+### CViewSetup::m_bOrtho
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::m_bOrtho.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_ortho` = 0x20.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_bOrtho` = 0x20.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -954,12 +954,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_ortho_rect
+### CViewSetup::m_OrthoLeft
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** the start of CViewSetup's ortho rect (four floats).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_ortho_rect` = 0x24.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_OrthoLeft` = 0x24.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -968,12 +968,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_ortho_rect_end
+### the end of CViewSetup::m_OrthoBottom
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** the end of that rect.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_ortho_rect_end` = 0x34.
+- **Signature (Windows):** n/a, a field offset: `the end of CViewSetup::m_OrthoBottom` = 0x34.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -982,12 +982,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_flags
+### CViewSetup::m_bViewToProjectionOverride
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** m_bViewToProjectionOverride, a bool: only its first byte is written, the three after it are leftover stack (the cross-frame key bug p2boost fixed).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_flags` = 0x34.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_bViewToProjectionOverride` = 0x34.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -996,12 +996,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_fov
+### CViewSetup::fov
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::fov, the start of the projection block the depth key compares.
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_fov` = 0x68.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::fov` = 0x68.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1010,12 +1010,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_origin
+### CViewSetup::origin
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::origin (Vector).
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_origin` = 0x70.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::origin` = 0x70.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1024,12 +1024,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_angles
+### CViewSetup::angles
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::angles (QAngle).
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_angles` = 0x7c.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::angles` = 0x7c.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1038,12 +1038,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_near_z
+### CViewSetup::zNear
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::zNear.
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_near_z` = 0x88.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::zNear` = 0x88.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1052,12 +1052,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_far_z
+### CViewSetup::zFar
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::zFar.
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_far_z` = 0x8c.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::zFar` = 0x8c.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1066,12 +1066,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_aspect_ratio
+### CViewSetup::m_flAspectRatio
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** CViewSetup::m_flAspectRatio.
-- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_aspect_ratio` = 0x98.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_flAspectRatio` = 0x98.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1080,12 +1080,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_projection_end
+### CViewSetup::m_unknown_bc
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** the end of the projection block (fov through the far planes).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_projection_end` = 0xbc.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_unknown_bc` = 0xbc.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1094,12 +1094,12 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_draw_flags
+### CViewSetup::m_draw_flags
 
 - **Module:** `portal2/bin/client.dll`; Linux: none yet.
 - **Function:** the draw-flags byte ComputeShadowDepthTextures writes for a light.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_draw_flags` = 0x100.
+- **Signature (Windows):** n/a, a field offset: `CViewSetup::m_draw_flags` = 0x100.
 - **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1108,13 +1108,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_render_slots
+### CViewRender::m_UserView
 
 - **Module:** `portal2/bin/client.dll`; Linux: client.so, CViewRender (vtable `0x142c5a0`, #541).
 - **Function:** CViewRender's first CViewSetup, one per split-screen slot.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_render_slots` = 4.
-- **Signature (Linux):** the same offset, `view_render_slots` = 4 (#541): GetViewSetup( slot ), slot 12 of CViewRender's vtable (`0x142c5d0` holds `0xd8a5d0`), returns `this + 4 + slot * 0x104` (`imul eax, 0x104; lea eax, [ecx+eax+4]`), the slot coming from `IVEngineClient::GetActiveSplitScreenPlayerSlot` (`+0x1fc`) when it is -1. Slot 5 of the same vtable is `view_render` (`0xd8c570`).
+- **Signature (Windows):** n/a, a field offset: `CViewRender::m_UserView` = 4.
+- **Signature (Linux):** the same offset, `CViewRender::m_UserView` = 4 (#541): GetViewSetup( slot ), slot 12 of CViewRender's vtable (`0x142c5d0` holds `0xd8a5d0`), returns `this + 4 + slot * 0x104` (`imul eax, 0x104; lea eax, [ecx+eax+4]`), the slot coming from `IVEngineClient::GetActiveSplitScreenPlayerSlot` (`+0x1fc`) when it is -1. Slot 5 of the same vtable is `view_render` (`0xd8c570`).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -1122,13 +1122,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### view_render_slot_stride
+### sizeof( CViewSetup )
 
 - **Module:** `portal2/bin/client.dll`; Linux: client.so, CViewRender (#541).
 - **Function:** the stride between those CViewSetups.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, a field offset: `view_render_slot_stride` = 0x104.
-- **Signature (Linux):** the same stride, `view_render_slot_stride` = 0x104 (#541): the `imul` in GetViewSetup above, and some 30 other `imul reg, 0x104` in CViewRender's functions (`0xd8a5e0` to `0xd8cc21`). CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does (#215).
+- **Signature (Windows):** n/a, a field offset: `sizeof( CViewSetup )` = 0x104.
+- **Signature (Linux):** the same stride, `sizeof( CViewSetup )` = 0x104 (#541): the `imul` in GetViewSetup above, and some 30 other `imul reg, 0x104` in CViewRender's functions (`0xd8a5e0` to `0xd8cc21`). CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does (#215).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.

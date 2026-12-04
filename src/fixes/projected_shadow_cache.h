@@ -2,7 +2,10 @@
 
 #include "abi.h"
 #include "fixes_signatures.h"
+#include "console_commands.h"
 #include "hook.h"
+#include "interfaces/shadow.h"
+#include "interfaces/view.h"
 #include "portal2_context.h"
 #include "sdk.h"
 
@@ -50,7 +53,7 @@ namespace p2sr {
 
 		// told the main view (one per split-screen slot) at the start of each
 		// ComputeShadowDepthTextures, before any of its depth maps render.
-		using view_listener_fn_t = void ( * )( void* context, const void* view );
+		using view_listener_fn_t = void ( * )( void* context, const sdk::CViewSetup* view );
 		void set_view_listener( view_listener_fn_t listener, void* context ) noexcept {
 			m_view_context = context;
 			m_view_listener.store( listener, std::memory_order_release );
@@ -67,25 +70,25 @@ namespace p2sr {
 
 	private:
 		struct cached_state_t {
-			std::uint16_t                                       m_handle{ };
-			std::array< std::uint8_t, game::shadow_entry_size > m_entry{ };
-			int                                                 m_flashlight_models_value{ };
-			std::uint64_t                                       m_generation{ };
-			bool                                                m_persistent{ };
+			std::uint16_t       m_handle{ };
+			sdk::ClientShadow_t m_entry{ };
+			int                 m_flashlight_models_value{ };
+			std::uint64_t       m_generation{ };
+			bool                m_persistent{ };
 		};
 
 		using state_iterator_t = std::vector< cached_state_t >::iterator;
 
-		using update_projected_fn_t   = void( P2SR_THISCALL* )( void*, unsigned int, bool );
+		using update_projected_fn_t   = void( P2SR_THISCALL* )( sdk::CClientShadowMgr*, unsigned int, bool );
 		using remove_dirty_fn_t       = void( P2SR_THISCALL* )( void*, unsigned int );
-		using build_active_depth_fn_t = int( P2SR_THISCALL* )( void*, const void*, int, std::uint16_t*, int* );
+		using build_active_depth_fn_t = int( P2SR_THISCALL* )( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int, std::uint16_t*, int* );
 		using frame_stage_fn_t        = void( P2SR_THISCALL* )( void*, int );
 		using change_instance_fn_t    = bool( P2SR_THISCALL* )( void*, unsigned short, void* );
 		using destroy_shadow_fn_t     = void( P2SR_THISCALL* )( void*, unsigned int );
 
-		static void P2SR_THISCALL_HOOK UpdateProjected( void* self P2SR_EDX, unsigned int handle, bool force );
+		static void P2SR_THISCALL_HOOK UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX, unsigned int handle, bool force );
 		static void P2SR_THISCALL_HOOK DestroyShadow( void* self P2SR_EDX, unsigned int handle );
-		static int P2SR_THISCALL_HOOK  BuildActiveDepthList( void* self P2SR_EDX, const void* view, int maximum, std::uint16_t* output, int* high_priority_count );
+		static int P2SR_THISCALL_HOOK  BuildActiveDepthList( sdk::CClientShadowMgr* self P2SR_EDX, const sdk::CViewSetup* view, int maximum, std::uint16_t* output, int* high_priority_count );
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
 		state_iterator_t               find_state( std::uint16_t handle ) noexcept;
@@ -102,7 +105,7 @@ namespace p2sr {
 		std::mutex                        m_state_mutex;
 		std::uint64_t                     m_generation{ };
 		std::uint64_t                     m_epoch{ };
-		int**                             m_flashlight_models_cvar_parent{ };
+		con_var_t* const*                 m_flashlight_models_cvar_parent{ };
 		remove_dirty_fn_t                 m_remove_dirty{ };
 		build_active_depth_fn_t           m_original_build_active_depth{ };
 		sdk::IShadowMgr**                 m_shadow_manager_parent{ };
@@ -110,7 +113,7 @@ namespace p2sr {
 		std::atomic_bool                  m_stable_depth_order{ };
 		std::atomic< view_listener_fn_t > m_view_listener{ };
 		void*                             m_view_context{ };
-		std::ptrdiff_t                    m_depth_capacity_offset{ };
+		bool                              m_depth_capacity_known{ };
 		std::atomic_uint                  m_hits{ };
 	};
 

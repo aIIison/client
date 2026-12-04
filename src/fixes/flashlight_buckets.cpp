@@ -123,30 +123,25 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK FlashlightBuckets::ClearAll( void* shadow_manager P2SR_EDX ) {
+	void P2SR_THISCALL_HOOK FlashlightBuckets::ClearAll( sdk::CShadowMgr* manager P2SR_EDX ) {
 		FlashlightBuckets* instance = m_instance;
 		if( !instance )
 			return;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		const Address                   manager{ shadow_manager };
-
 		// single-pass flashlight mode never fills the per-flashlight buckets.
-		if( manager.at< bool >( game->shadow_single_pass_flashlight ) )
+		if( manager->m_bSinglePassFlashlight )
 			return;
 
 		const bool used_only = instance->enabled( );
-		for( std::uint16_t flashlight = manager.at< std::uint16_t >( game->shadow_flashlight_head ); flashlight != invalid_list_index; ) {
-			const Address state   = manager.at< Address >( game->shadow_flashlight_states ).add( flashlight * game->flashlight_state_size );
-			auto*         buckets = state.add( game->flashlight_material_buckets ).as< material_buckets_t* >( );
+		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_memory );
+		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index; flashlight = states[ flashlight ].m_next ) {
+			material_buckets_t& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
 
 			// CMaterialsBuckets::Flush.
-			++buckets->m_flush_count;
-			if( !used_only || !release_used_surface_elements( *buckets ) )
-				instance->m_remove_all_elements( &buckets->m_elements );
-			instance->m_remove_all_sort_ids( &buckets->m_used_sort_ids );
-
-			flashlight = state.at< std::uint16_t >( game->flashlight_state_next );
+			++buckets.m_flush_count;
+			if( !used_only || !release_used_surface_elements( buckets ) )
+				instance->m_remove_all_elements( &buckets.m_elements );
+			instance->m_remove_all_sort_ids( &buckets.m_used_sort_ids );
 		}
 	}
 

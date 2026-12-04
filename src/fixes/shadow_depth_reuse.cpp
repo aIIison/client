@@ -1,7 +1,6 @@
 #include "shadow_depth_reuse.h"
 
 #include "address.h"
-#include "client_view.h"
 #include "fixes_signatures.h"
 #include "projected_frustum.h"
 #include "view_render.h"
@@ -21,32 +20,31 @@ namespace p2sr {
 		constexpr vec3_t body_above{ 48.0f, 48.0f, 24.0f };
 	}
 
-	ShadowDepthReuse::key_t ShadowDepthReuse::make_key( const void* view ) noexcept {
+	ShadowDepthReuse::key_t ShadowDepthReuse::make_key( const sdk::CViewSetup& view ) noexcept {
 		// the CViewSetup lives on ComputeShadowDepthTextures' stack without a
 		// constructor, so only the fields it writes are compared.
-		const game::fixes_signatures_t* game  = game::fixes( );
-		const auto*                     bytes = static_cast< const std::uint8_t* >( view );
-		key_t                           key{ };
-		std::size_t                     cursor = 0;
-		auto                            append = [ & ]( std::ptrdiff_t begin, std::ptrdiff_t end ) {
-            const auto length = static_cast< std::size_t >( end - begin );
-            std::memcpy( key.data( ) + cursor, bytes + begin, length );
+		key_t       key{ };
+		std::size_t cursor = 0;
+		auto        append = [ & ]( const void* field, std::size_t length ) {
+            std::memcpy( key.data( ) + cursor, field, length );
             cursor += length;
 		};
 
-		append( game->view_width, game->view_width + 4 );
-		append( game->view_height, game->view_height + 4 );
-		append( game->view_ortho, game->view_ortho + 1 );
-		if( bytes[ game->view_ortho ] )
-			append( game->view_ortho_rect, game->view_ortho_rect_end );
+		constexpr std::size_t ortho_size      = 4 * sizeof( float );
+		constexpr std::size_t projection_size = offsetof( sdk::CViewSetup, m_unknown_bc ) - offsetof( sdk::CViewSetup, fov );
+		append( &view.width, sizeof( view.width ) );
+		append( &view.height, sizeof( view.height ) );
+		append( &view.m_bOrtho, 1 );
+		if( view.m_bOrtho )
+			append( &view.m_OrthoLeft, ortho_size );
 		else
-			cursor += game->view_ortho_rect_end - game->view_ortho_rect;
+			cursor += ortho_size;
 		// m_bViewToProjectionOverride is a bool: the three bytes after it are
 		// leftover stack, equal between two views of one frame but not across
 		// frames.
-		append( game->view_flags, game->view_flags + 1 );
-		append( game->view_fov, game->view_projection_end );
-		append( game->view_draw_flags, game->view_draw_flags + 1 );
+		append( &view.m_bViewToProjectionOverride, 1 );
+		append( &view.fov, projection_size );
+		append( &view.m_draw_flags, 1 );
 		return key;
 	}
 
@@ -65,11 +63,11 @@ namespace p2sr {
 
 		// gpGlobals separates frames: a map is only reused within one frame.
 		const Address frame   = modules.m_client.find( game->globals_frame );
-		const Address globals = frame ? frame.at< Address >( game->xref_globals_pointer ) : Address{ };
+		const Address globals = frame ? frame.operand( game->xref_globals_pointer ) : Address{ };
 		if( !modules.m_client.contains( globals, sizeof( void* ) ) )
 			return false;
 
-		m_globals   = globals.as< void* const* >( );
+		m_globals   = globals.as< sdk::client_globals_t* const* >( );
 		m_materials = interfaces.material_system( );
 		m_entries   = { };
 		m_instance  = this;
@@ -110,21 +108,20 @@ namespace p2sr {
 		static_cast< ShadowDepthReuse* >( context )->invalidate( );
 	}
 
-	void ShadowDepthReuse::begin_view( const void* view ) noexcept {
+	void ShadowDepthReuse::begin_view( const sdk::CViewSetup* view ) noexcept {
 		m_viewer     = view;
-		m_viewer_eye = view ? client_view_t{ view }.origin( ) : vec3_t{ };
+		m_viewer_eye = view ? view->origin : vec3_t{ };
 	}
 
 	// a map rendered for another view holds the same pixels only when neither
 	// view's player could be drawn into it.
-	bool ShadowDepthReuse::shareable( const void* light_view, const entry_t& entry ) const noexcept {
+	bool ShadowDepthReuse::shareable( const sdk::CViewSetup& light, const entry_t& entry ) const noexcept {
 		if( entry.m_viewer == m_viewer )
 			return true;
 		if( !entry.m_viewer || !m_viewer )
 			return false;
 
-		const client_view_t          light{ light_view };
-		const frustum::camera_view_t camera{ light.origin( ), light.angles( ), light.near_z( ), light.far_z( ), light.fov( ), light.aspect_ratio( ) };
+		const frustum::camera_view_t camera{ light.origin, light.angles, light.zNear, light.zFar, light.fov, light.m_flAspectRatio };
 		frustum::frustum_t           volume{ };
 		if( !frustum::camera_frustum( camera, volume ) )
 			return false;
@@ -142,13 +139,13 @@ namespace p2sr {
 			context->ClearColor3ub( 255, 255, 255 );
 	}
 
-	bool P2SR_THISCALL_HOOK ShadowDepthReuse::UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth, const void* view ) {
+	bool P2SR_THISCALL_HOOK ShadowDepthReuse::UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth, const sdk::CViewSetup* view ) {
 		ShadowDepthReuse* reuse    = m_instance;
 		const auto        original = reuse ? reuse->m_update_depth.previous< update_depth_fn_t >( ) : nullptr;
 		if( !original )
 			return false;
 
-		const void* globals = reuse->m_globals ? *reuse->m_globals : nullptr;
+		const sdk::client_globals_t* globals = reuse->m_globals ? *reuse->m_globals : nullptr;
 		if( !depth || !view || !globals ) {
 			reuse->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 			return original( self, color, depth, view );
@@ -159,11 +156,10 @@ namespace p2sr {
 		if( reuse->m_invalidate.exchange( false, std::memory_order_acq_rel ) )
 			reuse->m_entries = { };
 
-		const Qpc::tick_t               now   = Qpc::now( );
-		const game::fixes_signatures_t* game  = game::fixes( );
-		const int                       frame = Address{ globals }.at< int >( game->globals_framecount );
-		const key_t                     key   = make_key( view );
-		auto                            entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ), [ depth ]( const entry_t& candidate ) {
+		const Qpc::tick_t now   = Qpc::now( );
+		const int         frame = globals->m_frame_count;
+		const key_t       key   = make_key( *view );
+		auto              entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ), [ depth ]( const entry_t& candidate ) {
             return candidate.m_texture == depth;
         } );
 
@@ -172,7 +168,7 @@ namespace p2sr {
 		if( entry != reuse->m_entries.end( ) && reuse->enabled( ) && entry->m_frame >= 0 && entry->m_key == key ) {
 			const int  fps   = reuse->m_max_fps.load( std::memory_order_relaxed );
 			const bool fresh = fps > 0 && now - entry->m_time < Qpc::frequency( ) / fps;
-			if( ( entry->m_frame == frame || fresh ) && reuse->shareable( view, *entry ) ) {
+			if( ( entry->m_frame == frame || fresh ) && reuse->shareable( *view, *entry ) ) {
 				reuse->repeat_draw_state( );
 				reuse->m_reused.fetch_add( 1, std::memory_order_relaxed );
 				return true;
@@ -196,13 +192,7 @@ namespace p2sr {
 		entry->m_viewer     = reuse->m_viewer;
 		entry->m_viewer_eye = reuse->m_viewer_eye;
 
-		const Address setup{ const_cast< void* >( view ) };
-		for( int axis = 0; axis < 3; ++axis ) {
-			entry->m_view.m_origin[ axis ] = setup.at< float >( game->view_origin + 4 * axis );
-			entry->m_view.m_angles[ axis ] = setup.at< float >( game->view_angles + 4 * axis );
-		}
-		entry->m_view.m_fov   = setup.at< float >( game->view_fov );
-		entry->m_view.m_frame = entry->m_frame;
+		entry->m_view = { { view->origin.x, view->origin.y, view->origin.z }, { view->angles.x, view->angles.y, view->angles.z }, view->fov, entry->m_frame };
 		return rendered;
 	}
 

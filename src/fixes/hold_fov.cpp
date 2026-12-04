@@ -80,7 +80,7 @@ namespace p2sr {
 		// module: exactly one of the constructions in the copy.
 		const std::size_t name_size = std::strlen( write.m_name ) + 1;
 		const auto        named     = [ & ]( Address match ) {
-            const auto name = match.at< std::uintptr_t >( write.m_xref_name );
+            const auto name = match.operand< std::uintptr_t >( write.m_xref_name );
             return inside( name, name_size, image_begin, image_end ) && std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, name_size ) == 0;
 		};
 		Address construct{ };
@@ -104,8 +104,8 @@ namespace p2sr {
 			return { };
 
 		// and the SetValue goes through that same ConVarRef.
-		const auto reference = construct.at< std::uintptr_t >( write.m_xref_ref );
-		if( !inside( reference, sizeof( void* ), image_begin, image_end ) || call_site.at< std::uintptr_t >( write.m_xref_write_ref ) != reference )
+		const auto reference = construct.operand< std::uintptr_t >( write.m_xref_ref );
+		if( !inside( reference, sizeof( void* ), image_begin, image_end ) || call_site.operand< std::uintptr_t >( write.m_xref_write_ref ) != reference )
 			return { };
 
 		std::vector< std::uint8_t > original, skip;

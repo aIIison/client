@@ -27,7 +27,7 @@ namespace p2sr {
 		// its Run slot is replaced for it alone (docs/re/server_fixes.md).
 		const Address server   = modules.m_engine.find( game->steam_server_deny );
 		const Address callback = modules.m_engine.find( game->steam_client_deny_callback );
-		void**        vtable   = callback ? callback.add( game->xref_steam_client_deny_vtable ).at< void** >( ) : nullptr;
+		void**        vtable   = callback ? callback.operand< void** >( game->xref_steam_client_deny_vtable ) : nullptr;
 		if( !server || !vtable || !modules.m_engine.contains( Address{ vtable }, sizeof( void* ) * ( game->steam_callback_run_slot + 1 ) ) )
 			return false;
 
