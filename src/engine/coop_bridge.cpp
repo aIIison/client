@@ -50,7 +50,7 @@ namespace p2sr {
 		                                   cvar_flag_server_can_execute );
 		const bool sync  = m_commands.add( coop_sync_command, "Coop: a timer line from the P2SR host (the host sends it).", &CoopSyncCommand, nullptr,
 		                                   cvar_flag_server_can_execute );
-		m_commands.add( "p2sr_debug_coop", "Print what the coop code sees: role, partner, the client's own statistics, the end node and the last ScoreboardTempUpdate.",
+		m_commands.add( "p2sr_debug_coop", "Print what the coop code sees: role, partner, the client's own statistics, the end node, the last ScoreboardTempUpdate and the connection.",
 		                &DebugCoopCommand );
 		m_commands.add( "p2sr_debug_client_player",
 		                "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client entity and button commands) instead of the server's; -1 turns it off.",
@@ -616,6 +616,21 @@ namespace p2sr {
 		for( std::int32_t index = 0; index < count; ++index )
 			arguments[ index ] = command.Arg( index + 1 );
 		bridge->m_coop_sync_listener( bridge->m_coop_sync_context, count, arguments );
+	}
+
+	coop_connection_t EngineBridge::coop_connection( ) const {
+		if( m_hooks_removed || m_role == coop_role_t::none || !m_game_state )
+			return { };
+
+		// online, a host's link to its guest is the server's channel to that
+		// client; everyone else's is the client's own channel to the server.
+		const bool            splitscreen = m_game_state->m_splitscreen;
+		sdk::INetChannelInfo* channel{ };
+		if( m_role == coop_role_t::host && !splitscreen )
+			channel = m_engine_server ? m_engine_server->GetPlayerNetInfo( guest_client ) : nullptr;
+		else
+			channel = m_engine_client ? m_engine_client->GetNetChannelInfo( ) : nullptr;
+		return read_coop_connection( m_role, splitscreen, channel );
 	}
 
 	void EngineBridge::print_coop_status( print_fn_t print, void* context ) const {

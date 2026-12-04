@@ -32,6 +32,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 namespace p2sr::tests {
 	namespace {
@@ -131,6 +132,12 @@ namespace p2sr::tests {
 			static_assert( sdk::IClientEntityList::networkable_get_client_class_slot == 2 );
 			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
 			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
+			// the coop connection's (#612, docs/re/coop.md "Connection quality").
+			static_assert( sdk::IVEngineClient::get_net_channel_info_slot == 74 );
+			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
+			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
+			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );
+			static_assert( sdk::INetChannelInfo::get_avg_choke_slot == 12 );
 			// ScoreboardTempUpdate is the 61st user message on both sides; the
 			// model lookup sits after the destructor (one slot on MSVC, two on
 			// GCC) or is unavailable.
@@ -453,6 +460,78 @@ namespace p2sr::tests {
 			coop.frame( coop_role_t::guest, false, true, 72.0f );
 			coop.frame( coop_role_t::guest, false, true, 82.0f );
 			return coop.partner( ) == coop_partner_t::stock && std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
+		}
+
+		// a net channel with INetChannelInfo's first 13 slots (#612): each
+		// average answers with its flow in the tenths, so the test sees which
+		// flow was read.
+		struct fake_channel_t {
+			fake_channel_t( float latency, float loss, float choke ) noexcept
+			    : m_latency{ latency }, m_loss{ loss }, m_choke{ choke } {
+			}
+
+			float m_latency;
+			float m_loss;
+			float m_choke;
+
+			virtual void unused0( ) {
+			}
+			virtual void unused1( ) {
+			}
+			virtual void unused2( ) {
+			}
+			virtual void unused3( ) {
+			}
+			virtual void unused4( ) {
+			}
+			virtual void unused5( ) {
+			}
+			virtual void unused6( ) {
+			}
+			virtual void unused7( ) {
+			}
+			virtual void unused8( ) {
+			}
+			virtual void unused9( ) {
+			}
+			virtual float GetAvgLatency( int flow ) {
+				return m_latency + 0.1f * static_cast< float >( flow );
+			}
+			virtual float GetAvgLoss( int flow ) {
+				return m_loss + 0.1f * static_cast< float >( flow );
+			}
+			virtual float GetAvgChoke( int flow ) {
+				return m_choke + 0.1f * static_cast< float >( flow );
+			}
+		};
+
+		// the connection reads the ping going out and the loss coming in, and
+		// the choke on the server's way out: the host's outgoing flow, the
+		// guest's incoming one; no channel is a host waiting or a split
+		// screen, and numbers out of range are kept in it.
+		bool test_coop_connection( ) {
+			fake_channel_t channel{ 0.04f, 0.0f, 0.0f };
+			auto*          info = reinterpret_cast< sdk::INetChannelInfo* >( &channel );
+			const auto     near = []( float value, float expected ) {
+                return std::fabs( value - expected ) < 1e-4f;
+			};
+
+			const coop_connection_t host  = read_coop_connection( coop_role_t::host, false, info );
+			const coop_connection_t guest = read_coop_connection( coop_role_t::guest, false, info );
+			const coop_connection_t local = read_coop_connection( coop_role_t::host, true, info );
+			const bool              flows = host.m_link == coop_link_t::online && near( host.m_latency, 0.04f ) && near( host.m_loss, 0.1f ) && near( host.m_choke, 0.0f ) &&
+			                   guest.m_link == coop_link_t::online && near( guest.m_latency, 0.04f ) && near( guest.m_loss, 0.1f ) && near( guest.m_choke, 0.1f ) &&
+			                   local.m_link == coop_link_t::local && near( local.m_choke, 0.1f );
+
+			const bool none    = read_coop_connection( coop_role_t::none, false, info ).m_link == coop_link_t::none;
+			const bool waiting = read_coop_connection( coop_role_t::host, false, nullptr ).m_link == coop_link_t::waiting &&
+			                     read_coop_connection( coop_role_t::guest, true, nullptr ).m_link == coop_link_t::local;
+
+			channel                       = { -1.0f, 3.0f, std::numeric_limits< float >::quiet_NaN( ) };
+			const coop_connection_t wrong = read_coop_connection( coop_role_t::host, false, info );
+			const bool              kept  = wrong.m_latency == 0.0f && wrong.m_loss == 1.0f && wrong.m_choke == 0.0f;
+
+			return flows && none && waiting && kept && std::strcmp( coop_link_name( coop_link_t::online ), "online" ) == 0;
 		}
 
 		// the level resumes at the first fullscreen 0 after the fadeout, once
@@ -1623,6 +1702,7 @@ namespace p2sr::tests {
 		    { "coop_text", test_coop_text },
 		    { "coop_partner_host", test_coop_partner_host },
 		    { "coop_partner_guest", test_coop_partner_guest },
+		    { "coop_connection", test_coop_connection },
 		    { "coop_level_tracker", test_coop_level_tracker },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },

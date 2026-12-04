@@ -337,6 +337,11 @@ namespace p2sr {
 			return m_coop.protocol( );
 		}
 
+		// the connection to the coop partner (#612, read_coop_connection):
+		// a few virtual calls on the engine's own net channel, nothing sent.
+		// none outside coop. game thread only.
+		coop_connection_t coop_connection( ) const;
+
 		// the host's half of the channel: one line for the guest's
 		// p2sr_coop_sync, which runs it as "p2sr_coop_sync <line>". false
 		// unless this is the host of a guest known to run P2SR and the line

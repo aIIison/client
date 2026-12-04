@@ -16,6 +16,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/ghost/ghost.cpp
   src/features/ghost/ghost_format.cpp
   src/features/hud/hud.cpp
+  src/features/hud/hud_connection.cpp
   src/features/hud/hud_editor.cpp
   src/features/hud/hud_layout.cpp
   src/features/hud/hud_movement.cpp
