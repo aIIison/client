@@ -44,7 +44,9 @@ namespace p2sr::demos {
 	std::vector< std::string > parse_command_list( const char* text );
 
 	// whether one statement (a command and its arguments) is blocked. names
-	// match without case; an entry matches every name it starts.
+	// match without case; an entry matches every name it starts. statement is
+	// a string_view because filter_command_line passes slices of the line: no
+	// copy (this runs for every demo command) and no terminating '\0'.
 	bool command_blocked( command_block_t mode, const std::vector< std::string >& list, std::string_view statement ) noexcept;
 
 	// the command line with its blocked statements left out ("a; b" is two),
