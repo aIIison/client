@@ -1,7 +1,7 @@
-/* test_mod: the minimal native mod the loader's tests load on both OSes. It
- * calls every function in p2sr_api_t once during init and reacts to a few
- * events, leaving what it saw in its key/value store and the log, where the
- * tests read it back. Plain C99, like any mod could be. */
+// test_mod: the minimal native mod the loader's tests load on both OSes. It
+// calls every function in p2sr_api_t once during init and reacts to a few
+// events, leaving what it saw in its key/value store and the log, where the
+// tests read it back. Plain C99, like any mod could be.
 
 #include "p2sr_mod.h"
 
@@ -113,7 +113,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 
 	api->log( mod, P2SR_LOG_INFO, "init" );
 
-	/* events and state */
+	// events and state
 	failures += !api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_CM_TIMER_STOP, on_event, NULL );
@@ -122,17 +122,17 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_SPLIT, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_RESET, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_FINISH, on_event, NULL );
-	failures += api->timer_ticks( mod, P2SR_TIMER_FULLGAME ) != 0;          /* no timer in the tests */
-	failures += api->timer_ticks( mod, 7 ) != 0;                            /* no such timer */
-	failures += api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL ); /* a pair only once */
-	failures += api->add_listener( mod, 99, on_event, NULL );               /* no such event */
+	failures += api->timer_ticks( mod, P2SR_TIMER_FULLGAME ) != 0;           // no timer in the tests
+	failures += api->timer_ticks( mod, 7 ) != 0;                             // no such timer
+	failures += api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );  // a pair only once
+	failures += api->add_listener( mod, 99, on_event, NULL );                // no such event
 	failures += !api->add_listener( mod, P2SR_EVENT_RESTART, on_event, NULL );
 	api->remove_listener( mod, P2SR_EVENT_RESTART, on_event, NULL );
 	(void)api->event_available( mod, P2SR_EVENT_FRAME );
 	failures += api->game_state( mod ) == NULL || api->game_state( mod )->m_size != sizeof( p2sr_game_state_t );
 	store_number( "run_mode", api->run_mode( mod ) );
 
-	/* console */
+	// console
 	memset( &command, 0, sizeof( command ) );
 	command.m_size     = sizeof( command );
 	command.m_name     = "count";
@@ -154,7 +154,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += api->cvar_integer( mod, cvar ) != 7;
 	failures += strcmp( api->cvar_text( mod, cvar ), "7" ) != 0;
 
-	/* settings */
+	// settings
 	memset( &setting, 0, sizeof( setting ) );
 	setting.m_size        = sizeof( setting );
 	setting.m_name        = "jumps";
@@ -165,7 +165,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	setting.m_default     = 3;
 	setting.m_minimum     = 0;
 	setting.m_maximum     = 10;
-	setting.m_per_profile = P2SR_TRUE; /* ignored since profiles went (#337): still one value */
+	setting.m_per_profile = P2SR_TRUE;  // ignored since profiles went (#337): still one value
 	g_jumps               = api->add_setting( mod, &setting );
 	setting.m_per_profile = P2SR_FALSE;
 	failures += g_jumps == P2SR_INVALID_SETTING;
@@ -187,26 +187,26 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_setting_listener( mod, on_setting, NULL );
 	failures += api->setting_integer( mod, g_jumps ) != 3;
 	failures += !api->set_setting_integer( mod, g_jumps, 5 );
-	failures += api->set_setting_integer( mod, g_jumps, 11 ); /* out of range */
+	failures += api->set_setting_integer( mod, g_jumps, 11 );  // out of range
 	failures += api->setting_toggle( mod, enabled ) != P2SR_TRUE;
 	failures += !api->set_setting_toggle( mod, enabled, P2SR_FALSE );
 	failures += strcmp( api->setting_text( mod, name_setting ), "abc" ) != 0;
 	failures += !api->set_setting_text( mod, name_setting, "xyz" );
-	failures += api->setting_decimal( mod, g_jumps ) != 0.0f; /* wrong type */
+	failures += api->setting_decimal( mod, g_jumps ) != 0.0f;  // wrong type
 	failures += api->setting_key( mod, g_jumps ) != 0;
 	failures += api->set_setting_decimal( mod, g_jumps, 1.0f );
 	failures += api->set_setting_key( mod, g_jumps, 1 );
 	api->remove_setting_listener( mod, on_setting, NULL );
 	failures += !api->add_setting_listener( mod, on_setting, NULL );
 
-	/* UI */
+	// UI
 	memset( &screen, 0, sizeof( screen ) );
 	screen.m_size     = sizeof( screen );
 	screen.m_id       = "panel";
 	screen.m_document = "panel.rml";
 	screen.m_title    = "Panel";
 	failures += !api->add_screen( mod, &screen );
-	failures += api->add_screen( mod, &screen ); /* taken */
+	failures += api->add_screen( mod, &screen );  // taken
 	failures += !api->open_screen( mod, "panel" );
 	api->close_screen( mod, "panel" );
 
@@ -233,14 +233,14 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->set_value_decimal( mod, speed, 2.5f );
 	failures += !api->set_value_integer( mod, g_frames, 0 );
 	failures += !api->set_value_text( mod, g_map, "start" );
-	failures += api->set_value_integer( mod, flag, 1 ); /* wrong type */
+	failures += api->set_value_integer( mod, flag, 1 );  // wrong type
 	failures += !api->add_ui_event( mod, "press", on_ui_event, NULL );
 	api->toast( mod, "test_mod loaded", P2SR_TOAST_SUCCESS );
 	api->set_status( mod, "first" );
 	api->set_status( mod, NULL );
 	api->set_status( mod, "ready" );
 
-	/* storage */
+	// storage
 	failures += !api->store_set( mod, "hello", "world" );
 	failures += api->store_get( mod, "hello", text, sizeof( text ) ) != 5 || strcmp( text, "world" ) != 0;
 	failures += api->store_get( mod, "hello", text, 3 ) != 5 || strcmp( text, "wo" ) != 0;
