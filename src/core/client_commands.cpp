@@ -67,13 +67,13 @@ namespace p2sr {
 				const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
 				console_print( g_client.m_engine.teleport( 0, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
-		// p2sr_test_you <board row>: the runner of that row of the loaded
-		// chamber's board is "you" until the next level start, so a game
-		// test has a board run of its own (tests/game/pb_board.cfg, #360).
+		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
+		// chamber's board, or the map's, is "you" until the next level start, so
+		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).
 		if( client.m_test_mode )
-			client.m_engine.add_command( "p2sr_test_you", "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row>.", []( const sdk::CCommand& command ) {
+			client.m_engine.add_command( "p2sr_test_you", "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row> [map].", []( const sdk::CCommand& command ) {
 				std::int32_t row{ };
-				const char*  map = g_client.m_timer.map( );
+				const char*  map = command.Arg( 2 )[ 0 ] ? command.Arg( 2 ) : g_client.m_timer.map( );
 				const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.m_boards.be_row( map, row );
 				console_print( ok ? "[p2sr] test you: %s on the board of %s\n" : "[p2sr] test you: no row %s on the board of %s yet\n", command.Arg( 1 ), map[ 0 ] ? map : "no map" );
 			} );

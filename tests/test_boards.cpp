@@ -265,6 +265,7 @@ namespace p2sr::tests {
 			std::string m_switched;
 			std::string m_title;
 			std::string m_url;
+			std::string m_local;  // the map whose local PB stood in
 		};
 
 		// the board run's splits through Boards::board_run, as the timer asks:
@@ -348,7 +349,11 @@ namespace p2sr::tests {
 					static_cast< boards_log_t* >( context )->m_url = url;
 					return true;
 				};
-				sources.m_actions = { play, change, open_url, &m_log };
+				const auto play_local = []( void* context, const char* map ) {
+					static_cast< boards_log_t* >( context )->m_local = map;
+					return true;
+				};
+				sources.m_actions = { play, change, open_url, play_local, &m_log };
 				return m_boards.install( sources );
 			}
 		};
@@ -685,6 +690,41 @@ namespace p2sr::tests {
 			const bool ghosts = ghost( robot_t::blue, "board_111781.dem" ) && ghost( robot_t::orange, "board_111780.dem" );
 
 			return started && played && video && no_demo && sides && ghosts;
+		}
+
+		// Watch PB demo (#718): the player's board run, unless the local PB is
+		// as fast; the local one stands in when its demo can't be downloaded.
+		bool test_boards_watch_own( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const auto board = long_board( 20 );
+			rig.m_boards.set_steam_id( 10003 );
+			rig.m_boards.set_board( "sp_a1_intro4", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const std::int32_t ticks      = ticks_from_centiseconds( board[ 2 ].m_score, default_interval_per_tick );
+			const auto         downloaded = [ & ] {
+                return !rig.m_boards.downloading( );
+			};
+			const bool local  = !rig.m_boards.watch_own( "sp_a1_intro4", ticks ) && !rig.m_boards.watch_own( "sp_a1_intro4", ticks - 1 ) && !rig.m_boards.watch_own( "sp_a1_intro3", no_time );
+			const bool faster = rig.m_boards.watch_own( "sp_a1_intro4", ticks + 1 ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_played.find( "board_502.dem" ) != std::string::npos &&
+			                    rig.m_log.m_title.find( "your PB on the boards" ) != std::string::npos && rig.m_log.m_local.empty( );
+
+			// only on the boards, but its demo is gone; then offline.
+			rig.m_network.m_missing            = "777";
+			auto gone                          = board;
+			gone[ 2 ].m_runners[ 0 ].m_demo_id = 777;
+			rig.m_boards.set_board( "sp_a1_intro4", gone, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const bool missing = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+
+			rig.m_log.m_local.clear( );
+			rig.m_network.m_online = false;
+			const bool offline     = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+
+			// no demo on the board: the local one plays at once.
+			gone[ 2 ].m_runners[ 0 ].m_demo_id = 0;
+			rig.m_boards.set_board( "sp_a1_intro4", gone, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			return local && faster && missing && offline && !rig.m_boards.watch_own( "sp_a1_intro4", no_time );
 		}
 
 		// --- comparing against a board run (#304) ---
@@ -1766,6 +1806,7 @@ namespace p2sr::tests {
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards board pb on the menu", test_boards_menu_pb },
 		    { "boards watch", test_boards_watch },
+		    { "boards watch own pb", test_boards_watch_own },
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },
 		    { "boards compare feeds the timer", test_boards_compare_timer },

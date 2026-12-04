@@ -37,6 +37,8 @@ namespace p2sr::boards {
 		bool ( *m_switch )( void* context, const char* path, const char* title );
 		// open a web page in the system browser (os::open_url).
 		bool ( *m_open_url )( void* context, const char* url );
+		// plays the local PB demo of a map, when the board PB's can't be had.
+		bool ( *m_play_local_pb )( void* context, const char* map );
 		void* m_context;
 	};
 
@@ -193,6 +195,12 @@ namespace p2sr::boards {
 		// a demo, or while another download runs.
 		bool watch( const char* map, std::int32_t row, std::int32_t runner );
 
+		// Watch PB demo (#718): the player's own run on the board, where it is
+		// faster than the local PB demo (no_time without one) and has a demo.
+		// plays like watch( ); when the download fails, the local one plays
+		// instead, with a toast. false when the local one is to be played.
+		bool watch_own( const char* map, std::int32_t local_ticks );
+
 		// the partner's side of the board run whose demo at path plays: what
 		// to call it ("Orange: hero") and how its download does (empty while
 		// there is nothing to say). false without one.
@@ -294,6 +302,7 @@ namespace p2sr::boards {
 		void cancel_import( );
 		void finish_import( import_state_t state );
 		void toast( const char* text, toast_t kind ) const;
+		bool start_watch( std::size_t index, std::int32_t entry, std::size_t side, bool own );
 		void finish_download( const board_result_t& result );
 		// the other player's demo of the run path plays; null for none.
 		const watched_demo_t* watched_partner( const char* path ) const noexcept;
@@ -365,6 +374,7 @@ namespace p2sr::boards {
 		std::int32_t       m_download_map{ -1 };
 		std::int32_t       m_download_percent{ };
 		char               m_download_note[ 96 ]{ };
+		bool               m_download_own{ };  // it is the player's PB: the local one stands in
 
 		std::array< watched_demo_t, 2 > m_watched;
 		std::size_t                     m_watched_side{ };

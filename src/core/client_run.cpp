@@ -327,6 +327,7 @@ namespace p2sr {
 		                                 []( void*, const char* url ) {
                                          return os::open_url( url );
                                      },
+		                                 member_callback< &Client::play_local_pb >,
 		                                 this };
 		boards_sources.m_store       = &m_store;
 		boards_sources.m_user_data   = m_user_data.c_str( );
