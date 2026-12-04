@@ -72,10 +72,10 @@ A demo keeps the console commands its recording ran and runs them again as it pl
 else's demo could load their config, rebind your keys or change your sensitivity. The client stops
 that. In *Settings > Client > Demos*:
 
-- **Block demo commands**: **The list** (the default) blocks the commands on the list below, **All
-  commands** blocks every one, **Off** lets them all run. A demo's movement and other key commands
+- **Block demo commands**: **All commands** (the default) blocks every one, **The list** blocks only
+  the commands on the list below, **Off** lets them all run. A demo's movement and other key commands
   (`+jump`, `-forward`...) and the few commands coop timing needs always run.
-- **Blocked demo commands**: the list, separated by commas. An entry blocks every command whose name
+- **Blocked demo commands**: the list for **The list**, separated by commas. An entry blocks every command whose name
   starts with it, so `m_` covers every mouse setting. It starts with: `exec`, `bind`, `unbind`,
   `alias`, `host_writeconfig`, `p2sr_`, `sensitivity`, `m_`, `joy_`, `cl_fov`, `fov_desired`,
   `volume`, `snd_musicvolume`, `fps_max`, `connect`, `disconnect`, `quit`, `exit`, `toggleconsole`,

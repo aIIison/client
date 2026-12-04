@@ -14,7 +14,7 @@
 // on playback, so a demo can exec a config, rebind keys or change the
 // player's sensitivity. The engine's demo player hands each one to filter( )
 // before it runs (docs/re/demo_playback.md, "Blocking a demo's commands").
-// Off, the commands on a list (the default), or all of them. Two kinds always
+// Off, the commands on a list, or all of them (the default, #719). Two kinds always
 // run: +/- input commands, and the few commands coop timing needs. Playback
 // only, so it is legal in run mode.
 namespace p2sr::demos {

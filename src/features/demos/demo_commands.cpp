@@ -154,7 +154,7 @@ namespace p2sr::demos {
 		if( m_mode_id == invalid_setting )
 			m_mode_id = config.add( { mode_setting, "client", "Demos", "Block demo commands",
 			                          "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. Its input commands, and the ones coop timing needs, still run.",
-			                          setting_type_t::choice, 0.0, 0.0, 0.0, "list", mode_choices, std::size( mode_choices ) } );
+			                          setting_type_t::choice, 0.0, 0.0, 0.0, "all", mode_choices, std::size( mode_choices ) } );
 		m_list_id = config.find( list_setting );
 		if( m_list_id == invalid_setting )
 			m_list_id = config.add( { list_setting, "client", "Demos", "Blocked demo commands",
