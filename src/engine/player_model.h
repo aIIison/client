@@ -1,0 +1,108 @@
+#pragma once
+
+#include "abi.h"
+#include "game_state.h"
+#include "portal2_context.h"
+#include "robot.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr {
+
+	namespace game {
+		struct engine_signatures_t;
+	}
+
+	namespace sdk {
+		struct client_class_t;
+		class IVModelInfoClient;
+	}
+
+	// what a player model does. the game's own player models share these
+	// animations (docs/re/ghost.md).
+	enum class player_animation_t : std::uint8_t {
+		stand,
+		run,
+		crouch,
+		crouch_walk,
+		air,
+		count,
+	};
+
+	struct player_pose_t {
+		vector_t           m_position;  // the feet
+		float              m_yaw;       // where the body faces, in degrees
+		player_animation_t m_animation;
+		float              m_cycle;   // how far through the animation, 0 to 1
+		float              m_move_x;  // which way it moves: forward 1, back -1
+		float              m_move_y;  // and sideways
+		std::uint32_t      m_colour;  // 0xAARRGGBB: the tint, and how solid it is
+	};
+
+	// the game's own model of a player: Chell, or the coop robot's.
+	const char* default_player_model( robot_t robot ) noexcept;
+
+	// one player model only this client draws (#665): one of the game's
+	// temporary models, which it uses for shells and gibs. it is not a
+	// networked entity, so neither the server nor a partner knows of it, and
+	// it has no input, physics or collisions. the engine bridge owns it; game
+	// thread only. made when first shown and then moved, so showing it
+	// allocates nothing per frame.
+	class PlayerModel {
+	public:
+		// false, with problem set, when a piece isn't known on this OS or
+		// isn't found.
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+		              const char*& problem );
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_spawn_slot != 0;
+		}
+
+		// draws the model of a player entity, so a modded player keeps its
+		// look, or the robot's own when there is none to read. false when no
+		// model is there to draw.
+		bool show( const player_pose_t& pose, const void* player, robot_t robot );
+		void hide( );
+
+		// the model shown is the robot's own, not read from a player.
+		bool uses_default( ) const noexcept {
+			return m_entity && m_default;
+		}
+
+	private:
+		using set_vector_fn_t      = void( P2SR_THISCALL* )( void* self, const vector_t& value );
+		using lookup_sequence_fn_t = int( P2SR_THISCALL* )( void* self, const char* name );
+		using set_sequence_fn_t    = void( P2SR_THISCALL* )( void* self, int sequence );
+		using set_cycle_fn_t       = void( P2SR_THISCALL* )( void* self, float cycle );
+
+		// the game still has our model: a level change takes them all away.
+		bool        alive( ) const noexcept;
+		const void* model_for( const void* player, robot_t robot );
+
+		sdk::IVModelInfoClient* m_model_info{ };
+		void**                  m_temp_models{ };  // the game's pointer to them
+		std::size_t             m_spawn_slot{ };
+		std::size_t             m_get_model_slot{ };
+		std::size_t             m_get_model_index_slot{ };
+		std::size_t             m_alpha_slot{ };
+		std::ptrdiff_t          m_die{ };
+		std::ptrdiff_t          m_model_index{ };
+		std::ptrdiff_t          m_render_colour{ };
+		std::ptrdiff_t          m_pose_parameters{ };
+
+		set_vector_fn_t      m_set_origin{ };
+		set_vector_fn_t      m_set_angles{ };
+		lookup_sequence_fn_t m_lookup_sequence{ };
+		set_sequence_fn_t    m_set_sequence{ };
+		set_cycle_fn_t       m_set_cycle{ };
+
+		void*       m_entity{ };
+		const void* m_model{ };  // what m_entity shows
+		int         m_sequences[ static_cast< std::size_t >( player_animation_t::count ) ]{ };
+		bool        m_default{ };
+	};
+
+}

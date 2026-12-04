@@ -287,6 +287,16 @@ namespace p2sr {
 		return second ? robot_t::orange : robot_t::blue;
 	}
 
+	bool EngineBridge::show_ghost_model( const player_pose_t* pose ) {
+		if( !pose || m_hooks_removed || !m_engine_client ) {
+			m_player_model.hide( );
+			return false;
+		}
+
+		const std::int32_t index = m_game_state->m_splitscreen ? controlled_slot( ) + 1 : m_engine_client->GetLocalPlayer( );
+		return m_player_model.show( *pose, client_entity( index ), robot( ) );
+	}
+
 	// the rules time coop levels this way only in a coop session out of
 	// challenge mode; splitscreen is a coop session too. a demo of one isn't.
 	bool EngineBridge::coop_level_timed( ) const noexcept {
