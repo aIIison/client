@@ -53,6 +53,9 @@ Keys that earlier builds kept in the client's own settings (the restart key, the
 the trigger editor keys) are moved to the matching game bind once, the first time a level starts,
 and the old setting is cleared. The key then works as it did before.
 
+Earlier builds bound **Quick save** and **Quick load** to commands the game doesn't have. Those keys
+get the right command the first time a level starts; whatever else they do stays.
+
 ## The other pages next to it
 
 *Settings > Controls* has only the mouse: **Mouse sensitivity**, **Invert mouse** and **Raw

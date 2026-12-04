@@ -515,9 +515,10 @@ namespace p2sr {
 		if( !m_old_keys_moved ) {
 			m_old_keys_moved = true;
 			game_options::sources_t binds{ };
-			binds.m_binding         = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
-			binds.m_command         = member_callback< &Client::run_command >;
-			binds.m_context         = this;
+			binds.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+			binds.m_command = member_callback< &Client::run_command >;
+			binds.m_context = this;
+			game_options::move_old_commands( binds );
 			const std::size_t moved = game_options::move_old_keys( m_config, binds );
 			if( moved > 0 )
 				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Binds page lists them)\n", static_cast< unsigned >( moved ) );

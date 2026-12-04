@@ -3,8 +3,39 @@
 #include "settings/settings_keys.h"
 
 #include <cstdio>
+#include <string>
 
 namespace p2sr::game_options {
+	std::size_t move_old_commands( const sources_t& sources ) {
+		if( !sources.m_binding || !sources.m_command )
+			return 0;
+
+		std::size_t bound{ };
+		for( std::int32_t code = 0; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			const char* held = sources.m_binding( sources.m_context, code );
+			const char* name = held && held[ 0 ] ? settings::engine_key_name( code ) : nullptr;
+			if( !name )
+				continue;
+
+			std::string bind;
+			bool        moved{ };
+			for( std::string part : settings::bind_parts( held ) ) {
+				for( const old_command_t& old : old_commands ) {
+					if( part == old.m_old ) {
+						part  = old.m_command;
+						moved = true;
+					}
+				}
+				bind += ( bind.empty( ) ? "" : "; " ) + part;
+			}
+			const std::string line = std::string{ "bind \"" } + name + "\" \"" + bind + "\"";
+			if( moved && sources.m_command( sources.m_context, line.c_str( ) ) )
+				++bound;
+		}
+
+		return bound;
+	}
+
 	std::size_t move_old_keys( Config& config, const sources_t& sources ) {
 		if( !sources.m_binding || !sources.m_command )
 			return 0;
