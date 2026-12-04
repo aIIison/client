@@ -179,8 +179,8 @@ namespace p2sr {
 		// boards' demo of it unless it is the local PB (#360, #371; the boards
 		// install later, before any frame).
 		ghost::ghost_sources_t ghost_sources{ &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr };
-		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ) {
-			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, path, size ) ) {
+		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ) {
+			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, robot, path, size ) ) {
 			case boards::run_status_t::ready:
 				return ghost::demo_state_t::ready;
 			case boards::run_status_t::downloading:
@@ -194,6 +194,7 @@ namespace p2sr {
 			}
 		};
 		ghost_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
+		ghost_sources.m_robot          = member_callback< &Client::m_engine, &EngineBridge::robot >;
 		ghost_sources.m_context        = this;
 		require( feature_t::pb_ghost, timer_ready && m_ghost.install( ghost_sources ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );

@@ -8,6 +8,7 @@
 #include "config.h"
 #include "events.h"
 #include "leaderboard.h"
+#include "robot.h"
 #include "timer/timer.h"
 #include "ui.h"
 
@@ -175,7 +176,8 @@ namespace p2sr::boards {
 		// cancels it); runs_revision( ) moves when it ends. otherwise:
 		// unknown without such a run (best_segments, or a board not known
 		// yet), downloading, no_demo, offline or download_failed.
-		run_status_t run_demo( const char* map, timer::comparison_t comparison, char* path, std::size_t size );
+		// a coop run has a demo from each player: robot picks whose.
+		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size );
 
 		// tests (-p2sr_test only): the runner of a panel row of a loaded
 		// board becomes "you", as if the game ran as them; not saved. false
@@ -288,9 +290,14 @@ namespace p2sr::boards {
 		void                finish_run_segments( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_download( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_job( const run_key_t& key );
-		void                finish_ghost_demo( const board_result_t& result );
-		void                cancel_runs( );
-		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
+		// the board's entry a run's demo belongs to; null when it left the board.
+		leaderboard::board_entry_t* demo_entry( std::size_t index, std::int64_t demo );
+		// a coop run whose host the board doesn't name: a demo of it says who
+		// recorded it, once it is downloaded.
+		void learn_robots( std::int32_t map, std::int64_t demo, const std::string& path );
+		void finish_ghost_demo( const board_result_t& result );
+		void cancel_runs( );
+		void compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
 		static void on_frame( void* context, const frame_event_t& event );
 

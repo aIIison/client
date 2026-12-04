@@ -575,7 +575,31 @@ namespace p2sr::boards {
 		m_ghost_demo = invalid_board_request;
 	}
 
-	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, char* path, std::size_t size ) {
+	leaderboard::board_entry_t* Boards::demo_entry( std::size_t index, std::int64_t demo ) {
+		for( leaderboard::board_entry_t& entry : m_boards[ index ].m_entries ) {
+			if( demo > 0 && ( entry.m_runners[ 0 ].m_demo_id == demo || entry.m_runners[ 1 ].m_demo_id == demo ) )
+				return &entry;
+		}
+
+		return nullptr;
+	}
+
+	void Boards::learn_robots( std::int32_t map, std::int64_t demo, const std::string& path ) {
+		leaderboard::board_entry_t* entry = map >= 0 ? demo_entry( static_cast< std::size_t >( map ), demo ) : nullptr;
+		if( !entry || entry->m_runner_count < 2 || entry->m_roles )
+			return;
+
+		const robot_t robot = demos::recorded_robot_file( path );
+		if( robot == robot_t::none )
+			return;
+
+		if( ( robot == robot_t::blue ) != ( entry->m_runners[ 0 ].m_demo_id == demo ) )
+			std::swap( entry->m_runners[ 0 ], entry->m_runners[ 1 ] );
+		entry->m_roles = true;
+		++m_revision;
+	}
+
+	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
 		if( !board || !path || size == 0 )
 			return run_status_t::unknown;
@@ -588,6 +612,14 @@ namespace p2sr::boards {
 		const bool        found = comparison == timer::comparison_t::personal_best ? own_run( index, key, row, ticks ) : compared_run( index, comparison, key, row, ticks, world_record );
 		if( !found )
 			return run_status_t::unknown;
+
+		// the demo of the player who was the same robot. until a demo of the
+		// run says who was which, either may be the one.
+		const leaderboard::board_entry_t* coop = robot != robot_t::none ? demo_entry( index, key.m_demo ) : nullptr;
+		if( coop && coop->m_runner_count < 2 )
+			coop = nullptr;
+		if( coop && coop->m_roles )
+			key.m_demo = coop->m_runners[ robot == robot_t::blue ? 0 : 1 ].m_demo_id;
 		if( key.m_demo == 0 )
 			return run_status_t::no_demo;
 
@@ -602,6 +634,8 @@ namespace p2sr::boards {
 			m_ghost_demo_path.clear( );
 		}
 		if( !m_ghost_demo_path.empty( ) ) {
+			if( coop && !coop->m_roles )
+				return run_status_t::no_demo;
 			copy_text( path, size, m_ghost_demo_path.c_str( ) );
 			return run_status_t::ready;
 		}
@@ -626,6 +660,8 @@ namespace p2sr::boards {
 		++m_runs_revision;
 		if( result.m_status == board_status_t::ok && !result.m_demo_path.empty( ) )
 			m_ghost_demo_path = result.m_demo_path;
+		if( !m_ghost_demo_path.empty( ) )
+			learn_robots( m_ghost_demo_key.m_map, m_ghost_demo_key.m_demo, m_ghost_demo_path );
 		else
 			m_ghost_demo_failure = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
 	}

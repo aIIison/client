@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_state.h"
+#include "robot.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +30,18 @@ namespace p2sr::demos {
 	// the same from a file (UTF-8 path). Reads the whole file: not for the
 	// game thread's frame path.
 	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions );
+
+	// only the run itself: a coop demo starts before its run does (its players
+	// load in and drop first) and ends with it, so the run's final time says
+	// where it began. the first position left is at that tick. nothing
+	// changes without a time.
+	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks );
+
+	// the robot of the player who recorded a coop demo, from the player slot
+	// the server gave them (docs/re/ghost.md); none for a single player demo.
+	// the file version reads the file's start only.
+	robot_t recorded_robot( const std::uint8_t* bytes, std::size_t size );
+	robot_t recorded_robot_file( const std::string& path );
 
 	// the tick of the demo's first packet after its sync tick with a tick
 	// above 0: where its recording's tick pairs start (the demo start fix,

@@ -4,7 +4,10 @@
 #include "demos.h"
 #include "files.h"
 
+#include <algorithm>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 
 namespace p2sr::demos {
 	namespace {
@@ -14,6 +17,31 @@ namespace p2sr::demos {
 			demo_header_t header{ };
 			return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, visit );
 		}
+
+		// a packet's messages, read bit by bit, lowest first. past the end
+		// everything reads as zero.
+		struct message_bits_t {
+			const std::uint8_t* m_bytes;
+			std::size_t         m_bits;
+			std::size_t         m_at;
+
+			std::uint32_t read( std::size_t count ) noexcept {
+				std::uint32_t value{ };
+				for( std::size_t bit = 0; bit < count; ++bit, ++m_at ) {
+					if( m_at < m_bits && ( m_bytes[ m_at / 8 ] >> ( m_at % 8 ) & 1 ) != 0 )
+						value |= 1u << bit;
+				}
+				return value;
+			}
+		};
+
+		// the sign-on starts with the server's text, then its info
+		// (docs/re/ghost.md): how many bits lead up to the player's slot.
+		constexpr std::size_t   message_type_bits{ 6 };
+		constexpr std::uint32_t message_print{ 16 };
+		constexpr std::uint32_t message_server_info{ 8 };
+		constexpr std::size_t   bits_before_slot{ 162 };
+		constexpr std::size_t   server_info_reach{ 128 * 1024 };
 	}
 
 	bool read_positions( const std::uint8_t* bytes, std::size_t size, std::vector< demo_position_t >& positions ) {
@@ -27,6 +55,54 @@ namespace p2sr::demos {
 			}
 			return true;
 		} );
+	}
+
+	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks ) {
+		if( positions.empty( ) || final_ticks <= 0 )
+			return;
+
+		const std::int32_t start = positions.back( ).m_tick - final_ticks;
+		if( start <= positions.front( ).m_tick )
+			return;
+
+		const auto first = std::find_if( positions.begin( ), positions.end( ), [ start ]( const demo_position_t& position ) {
+			return position.m_tick > start;
+		} );
+		positions.erase( positions.begin( ), first - 1 );
+		positions.front( ).m_tick = start;
+	}
+
+	robot_t recorded_robot( const std::uint8_t* bytes, std::size_t size ) {
+		robot_t robot{ robot_t::none };
+		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
+			if( frame.m_command != command_signon )
+				return true;
+
+			message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
+			std::uint32_t  type = message.read( message_type_bits );
+			while( type == message_print && message.m_at < message.m_bits ) {
+				while( message.read( 8 ) != 0 ) {
+				}
+				type = message.read( message_type_bits );
+			}
+			if( type == message_server_info ) {
+				message.m_at += bits_before_slot;
+				const std::uint32_t slot    = message.read( 8 );
+				const std::uint32_t players = message.read( 8 );
+				if( players == 2 && slot < 2 )
+					robot = slot == 0 ? robot_t::blue : robot_t::orange;
+			}
+			return false;
+		} );
+
+		return robot;
+	}
+
+	robot_t recorded_robot_file( const std::string& path ) {
+		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
+		std::string   bytes( server_info_reach, '\0' );
+		file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
+		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), static_cast< std::size_t >( file.gcount( ) ) );
 	}
 
 	bool first_packet_tick( const std::uint8_t* bytes, std::size_t size, std::int32_t& tick ) {
