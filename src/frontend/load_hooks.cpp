@@ -2,15 +2,14 @@
 
 #include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "vmt.h"
+#include "interfaces/engine.h"
 
 namespace p2sr {
 
 	LoadHooks* LoadHooks::m_instance{ };
 
 	bool LoadHooks::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 		return names.engine_vgui_load_started_slot && names.engine_vgui_load_finished_slot && names.engine_vgui_update_progress_slot;
 	}
 
@@ -66,18 +65,16 @@ namespace p2sr {
 	// the engine's VEngineVGui001 is one object with one vtable, so each
 	// method has one slot to swap.
 	bool LoadHooks::hook( ) noexcept {
-		const game::engine_signatures_t&   engine      = game::portal2_engine_signatures( );
-		const game::frontend_signatures_t& names       = game::portal2_frontend_signatures( );
-		void*                              engine_vgui = frontend::create_interface( engine.engine_module, frontend::engine_vgui_interface );
+		auto* engine_vgui = frontend::find_interface< sdk::IEngineVGui >( game::portal2_engine_signatures( ).engine_module );
 		if( !engine_vgui ) {
 			m_problem = "the engine's VEngineVGui001 wasn't found";
 			return false;
 		}
 
 		m_instance = this;
-		if( !m_started.install( vmt_slot( engine_vgui, names.engine_vgui_load_started_slot ), reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
-		    !m_finished.install( vmt_slot( engine_vgui, names.engine_vgui_load_finished_slot ), reinterpret_cast< void* >( &OnLevelLoadingFinished ) ) ||
-		    !m_progress.install( vmt_slot( engine_vgui, names.engine_vgui_update_progress_slot ), reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
+		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ), reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
+		    !m_finished.install( engine_vgui->OnLevelLoadingFinishedSlot( ), reinterpret_cast< void* >( &OnLevelLoadingFinished ) ) ||
+		    !m_progress.install( engine_vgui->UpdateProgressBarSlot( ), reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
 			m_progress.remove( );
 			m_finished.remove( );
 			m_started.remove( );

@@ -1,7 +1,11 @@
+#include "engine_signatures.h"
 #include "events.h"
+#include "fake_object.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
+#include "interfaces/engine.h"
 #include "interfaces/input_stack.h"
+#include "interfaces/vgui.h"
 #include "map_from_challenge.h"
 #include "menu_cursor.h"
 #include "os.h"
@@ -428,12 +432,58 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the panel, GameUI and console calls reach the running OS's slots with their first
+		// argument. the stubs' numbers only name them here: the slots are the signature table's.
+		bool test_vgui_calls( ) {
+			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+			fake_object_t                    panels;
+			panels.m_table[ names.panel_set_visible_slot ]     = reinterpret_cast< void* >( &note2< 1 > );
+			panels.m_table[ names.panel_is_visible_slot ]      = reinterpret_cast< void* >( &note1< 2 > );
+			panels.m_table[ names.panel_get_child_count_slot ] = reinterpret_cast< void* >( &note1< 3 > );
+			panels.m_table[ names.panel_get_child_slot ]       = reinterpret_cast< void* >( &note2< 4 > );
+			panels.m_table[ names.panel_get_name_slot ]        = reinterpret_cast< void* >( &note1< 5 > );
+
+			char  name[]{ "CBaseModPanel" };
+			void* number          = reinterpret_cast< void* >( std::uintptr_t{ 7 } );
+			panels.m_results[ 2 ] = reinterpret_cast< void* >( std::uintptr_t{ 1 } );
+			panels.m_results[ 3 ] = number;
+			panels.m_results[ 4 ] = number;
+			panels.m_results[ 5 ] = name;
+
+			auto*             panel  = reinterpret_cast< sdk::IPanel* >( &panels );
+			const sdk::VPANEL handle = 7;
+			panel->SetVisible( handle, true );
+			bool ok = panels.called( 1, number );
+			ok      = panel->IsVisible( handle ) && panels.called( 2, number ) && ok;
+			ok      = panel->GetChildCount( handle ) == 7 && panels.called( 3, number ) && ok;
+			ok      = panel->GetChild( handle, 2 ) == 7 && panels.called( 4, number ) && ok;
+			ok      = panel->GetName( handle ) == name && panels.called( 5, number ) && ok;
+
+			fake_object_t vgui;
+			vgui.m_table[ names.engine_vgui_get_panel_slot ]          = reinterpret_cast< void* >( &note1< 1 > );
+			vgui.m_table[ names.engine_vgui_is_game_ui_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
+			vgui.m_results[ 1 ]                                       = number;
+			auto* engine_vgui                                         = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
+			ok                                                        = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
+			ok                                                        = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
+			ok                                                        = engine_vgui->ShowConsoleSlot( ) == &vgui.m_table[ names.engine_vgui_show_console_slot ] && ok;
+
+			fake_object_t stock;
+			stock.m_table[ names.game_console_hide_slot ]       = reinterpret_cast< void* >( &note0< 1 > );
+			stock.m_table[ names.game_console_is_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
+			auto* console                                       = reinterpret_cast< sdk::IGameConsole* >( &stock );
+			console->Hide( );
+			ok = stock.called( 1 ) && ok;
+			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "menu cursor step", test_menu_cursor_step },
 		    { "menu cursor transitions", test_menu_cursor_transitions },
 		    { "menu cursor screens", test_menu_cursor_screens },
 		    { "menu cursor fail closed", test_menu_cursor_fail_closed },
 		    { "input stack calls", test_input_stack_calls },
+		    { "vgui calls", test_vgui_calls },
 		    { "cm popup lines", test_cm_popup_lines },
 		    { "cm popup wrap", test_cm_popup_wrap },
 		    { "cm popup fail closed", test_cm_popup_fail_closed },

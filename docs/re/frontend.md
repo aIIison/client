@@ -123,7 +123,7 @@ inferred and say so below.
     way the Windows one did between `server.dll` and the first frame, so there is nothing for
     the trims to save there; the movie isn't decoded behind the client's menu either way.
 
-### `engine_vgui_get_panel_slot`, `gameui_panel_type`
+### `engine_vgui_get_panel_slot`
 
 - **Module:** `engine.dll`, `VEngineVGui001`: registered at `0x1033a570`, object
   `0x10443ea8`, vtable `0x1039d454`.

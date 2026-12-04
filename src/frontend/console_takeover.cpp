@@ -3,9 +3,8 @@
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
+#include "interfaces/engine.h"
 #include "module.h"
-#include "vmt.h"
 
 namespace p2sr {
 
@@ -14,8 +13,8 @@ namespace p2sr {
 	std::atomic< ConsoleTakeover::method_fn_t > ConsoleTakeover::m_original_activate{ };
 
 	bool ConsoleTakeover::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.engine_vgui_show_console_slot && names.game_console_interface && names.game_console_activate_slot && names.game_console_hide_slot &&
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		return names.engine_vgui_show_console_slot && names.game_console_activate_slot && names.game_console_hide_slot &&
 		       names.game_console_is_visible_slot;
 	}
 
@@ -57,10 +56,9 @@ namespace p2sr {
 	// VEngineVGui001 and GameConsole004 are one object each, with one vtable,
 	// so each method has one slot to swap.
 	bool ConsoleTakeover::hook( ) {
-		const game::frontend_signatures_t& names       = game::portal2_frontend_signatures( );
-		const game::engine_signatures_t&   engine      = game::portal2_engine_signatures( );
-		void*                              engine_vgui = frontend::create_interface( engine.engine_module, frontend::engine_vgui_interface );
-		void*                              panel       = frontend::create_interface( engine.client_module, names.game_console_interface );
+		const game::engine_signatures_t& names       = game::portal2_engine_signatures( );
+		auto*                            engine_vgui = frontend::find_interface< sdk::IEngineVGui >( names.engine_module );
+		auto*                            panel       = frontend::find_interface< sdk::IGameConsole >( names.client_module );
 		if( !engine_vgui || !panel ) {
 			fail( "the engine's VEngineVGui001 or the client's GameConsole004 wasn't found; the game's own console stays" );
 			return false;
@@ -68,8 +66,8 @@ namespace p2sr {
 
 		// the originals are published before the slots change, so a hooked
 		// call can never find them unset.
-		void** show_console = vmt_slot( engine_vgui, names.engine_vgui_show_console_slot );
-		void** activate     = vmt_slot( panel, names.game_console_activate_slot );
+		void** show_console = engine_vgui->ShowConsoleSlot( );
+		void** activate     = panel->ActivateSlot( );
 		m_original_show_console.store( reinterpret_cast< method_fn_t >( *show_console ), std::memory_order_release );
 		m_original_activate.store( reinterpret_cast< method_fn_t >( *activate ), std::memory_order_release );
 		if( !m_show_console.install( show_console, reinterpret_cast< void* >( &ShowConsole ) ) ||
@@ -82,8 +80,8 @@ namespace p2sr {
 
 		// -console showed the panel before the hooks went in: the client's
 		// console takes its place.
-		if( call_virtual< bool >( panel, names.game_console_is_visible_slot ) && take( ) )
-			call_virtual< void >( panel, names.game_console_hide_slot );
+		if( panel->IsConsoleVisible( ) && take( ) )
+			panel->Hide( );
 
 		console_print( "[p2sr] console: the console key opens the client's console\n" );
 		return true;

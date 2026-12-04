@@ -5,7 +5,6 @@
 #include "frontend_interface.h"
 #include "frontend_signatures.h"
 #include "module.h"
-#include "vmt.h"
 
 #include <cstdint>
 #include <vector>
@@ -25,7 +24,7 @@ namespace p2sr {
 
 	bool PauseTakeover::supported( ) noexcept {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.base_mod_panel_on_game_ui_activated && names.base_mod_panel_on_game_ui_activated_prologue && names.engine_vgui_is_game_ui_visible_slot;
+		return names.base_mod_panel_on_game_ui_activated && names.base_mod_panel_on_game_ui_activated_prologue && game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot;
 	}
 
 	PauseTakeover::~PauseTakeover( ) {
@@ -56,10 +55,7 @@ namespace p2sr {
 	}
 
 	bool PauseTakeover::game_ui_visible( ) const noexcept {
-		if( !m_engine_vgui )
-			return false;
-
-		return call_virtual< bool >( m_engine_vgui, game::portal2_frontend_signatures( ).engine_vgui_is_game_ui_visible_slot );
+		return m_engine_vgui && m_engine_vgui->IsGameUIVisible( );
 	}
 
 	void PauseTakeover::fail( const char* why ) {
@@ -71,7 +67,7 @@ namespace p2sr {
 	bool PauseTakeover::hook( ) {
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-		m_engine_vgui                             = frontend::create_interface( engine.engine_module, frontend::engine_vgui_interface );
+		m_engine_vgui                             = frontend::find_interface< sdk::IEngineVGui >( engine.engine_module );
 		if( !m_engine_vgui ) {
 			fail( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
 			return false;
@@ -113,8 +109,7 @@ namespace p2sr {
 		const Module  client{ game::portal2_engine_signatures( ).client_module };
 		const Address site = client.find( names.base_mod_panel_delayed_activation );
 		const Address call = site ? site.add( names.xref_base_mod_panel_delayed_call ) : Address{ };
-		const Address jump = activated.add( names.base_mod_panel_body_jump );
-		const Address body = jump.at< std::uint8_t >( ) == 0xe9 ? jump.rel32( 1 ) : Address{ };
+		const Address body = activated.add( names.base_mod_panel_body_jump ).jump_target( );
 		if( !call || !body || call.call_target( ) != body ) {
 			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause menu stays" );
 			return false;

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
+#include "interfaces/vgui.h"
 
 namespace p2sr::sdk {
 
@@ -193,11 +195,15 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineVGui001 owns the final UI paint callback, the one SAR also hooks.
+	// VEngineVGui001 owns the final UI paint callback, the one SAR also hooks, the GameUI (the
+	// stock menus) and the loading screen. GCC gives its virtual destructor two slots, so the slots
+	// below are in engine_signatures_t (docs/re/frontend.md).
 	class IEngineVGui final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineVGui001" };
 		static constexpr std::size_t paint_slot{ 14 };
+		// the public SDK's VGuiPanel_t: the panel every other one is below.
+		static constexpr int panel_root{ 0 };
 
 		Address PaintAddress( ) const noexcept {
 			return method( paint_slot );
@@ -205,6 +211,58 @@ namespace p2sr::sdk {
 
 		void** PaintSlot( ) noexcept {
 			return method_slot( paint_slot );
+		}
+
+		VPANEL GetPanel( int type ) {
+			return call_virtual< VPANEL, int >( this, game::portal2_engine_signatures( ).engine_vgui_get_panel_slot, type );
+		}
+
+		// the GameUI is up (the game paused for it) until gameui_hide or Esc
+		// hides it again.
+		bool IsGameUIVisible( ) {
+			return call_virtual< bool >( this, game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot );
+		}
+
+		// ShowConsole( ) activates the GameUI (which pauses a level) and then
+		// the console panel; showconsole and toggleconsole run it.
+		void** ShowConsoleSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_show_console_slot );
+		}
+
+		// the loading screen's methods, which the engine calls on the main
+		// thread for every load: OnLevelLoadingStarted( const char* level,
+		// bool local_server ) from the start of the loading plaque,
+		// OnLevelLoadingFinished( ) from its end, and UpdateProgressBar( int
+		// stage ) as the load moves on.
+		void** OnLevelLoadingStartedSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_load_started_slot );
+		}
+
+		void** OnLevelLoadingFinishedSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_load_finished_slot );
+		}
+
+		void** UpdateProgressBarSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_update_progress_slot );
+		}
+	};
+
+	// GameConsole004 (client): the stock console panel. The engine's start-up -console path
+	// activates it directly. Its slots are in engine_signatures_t too (docs/re/console.md).
+	class IGameConsole final : public Interface {
+	public:
+		static constexpr const char* version{ "GameConsole004" };
+
+		void** ActivateSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).game_console_activate_slot );
+		}
+
+		void Hide( ) {
+			call_virtual< void >( this, game::portal2_engine_signatures( ).game_console_hide_slot );
+		}
+
+		bool IsConsoleVisible( ) {
+			return call_virtual< bool >( this, game::portal2_engine_signatures( ).game_console_is_visible_slot );
 		}
 	};
 

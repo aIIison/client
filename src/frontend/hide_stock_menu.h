@@ -1,6 +1,8 @@
 #pragma once
 
 #include "events.h"
+#include "interfaces/engine.h"
+#include "interfaces/vgui.h"
 
 #include <atomic>
 #include <cstddef>
@@ -59,24 +61,22 @@ namespace p2sr {
 		}
 
 	private:
-		using vpanel_t = std::uintptr_t;
-
 		static void on_frame( void* context, const frame_event_t& event );
 
 		bool connect( ) noexcept;
 		bool find_panels( ) noexcept;
 		void show( bool visible ) noexcept;
 
-		Events*          m_events{ };
-		void*            m_panel{ };        // vgui2's IPanel
-		void*            m_engine_vgui{ };  // the engine's IEngineVGui
-		vpanel_t         m_panels[ panel_count ]{ };
-		bool             m_connected{ };
-		bool             m_unavailable{ };  // an interface is missing: stays off
-		std::atomic_bool m_enabled{ true };
-		bool             m_hiding{ };
-		bool             m_load_kept{ };  // the client's loading screen covers a load
-		std::uint32_t    m_frames{ };
+		Events*           m_events{ };
+		sdk::IPanel*      m_panel{ };
+		sdk::IEngineVGui* m_engine_vgui{ };
+		sdk::VPANEL       m_panels[ panel_count ]{ };
+		bool              m_connected{ };
+		bool              m_unavailable{ };  // an interface is missing: stays off
+		std::atomic_bool  m_enabled{ true };
+		bool              m_hiding{ };
+		bool              m_load_kept{ };  // the client's loading screen covers a load
+		std::uint32_t     m_frames{ };
 	};
 
 }

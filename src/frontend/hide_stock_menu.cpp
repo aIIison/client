@@ -1,12 +1,9 @@
 #include "hide_stock_menu.h"
 
-#include "abi.h"
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
 #include "game_state.h"
-#include "vmt.h"
 
 #include <cstring>
 
@@ -22,13 +19,11 @@ namespace p2sr {
 		// keeps its stack on the stack.
 		constexpr std::size_t max_panels{ 128 };
 
-		using vpanel_t = std::uintptr_t;
-
 	}
 
 	bool HideStockMenu::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.panel_interface && names.engine_vgui_get_panel_slot && names.panel_get_name_slot;
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		return names.engine_vgui_get_panel_slot && names.panel_get_name_slot;
 	}
 
 	HideStockMenu::~HideStockMenu( ) {
@@ -57,37 +52,34 @@ namespace p2sr {
 		m_connected   = false;
 		m_hiding      = false;
 		m_load_kept   = false;
-		for( vpanel_t& panel : m_panels )
+		for( sdk::VPANEL& panel : m_panels )
 			panel = 0;
 	}
 
 	bool HideStockMenu::connect( ) noexcept {
-		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
-		m_panel                                   = frontend::create_interface( engine.vgui_module, names.panel_interface );
-		m_engine_vgui                             = frontend::create_interface( engine.engine_module, frontend::engine_vgui_interface );
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		m_panel                                = frontend::find_interface< sdk::IPanel >( names.vgui_module );
+		m_engine_vgui                          = frontend::find_interface< sdk::IEngineVGui >( names.engine_module );
 		return m_panel && m_engine_vgui;
 	}
 
 	// the panels by name in the top max_depth levels below the root, with a
 	// fixed stack: no allocation. true once every one is found.
 	bool HideStockMenu::find_panels( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-
-		const vpanel_t root = call_virtual< vpanel_t >( m_engine_vgui, names.engine_vgui_get_panel_slot, names.gameui_panel_type );
+		const sdk::VPANEL root = m_engine_vgui->GetPanel( sdk::IEngineVGui::panel_root );
 		if( !root )
 			return false;
 
-		vpanel_t    stack[ max_panels ];
+		sdk::VPANEL stack[ max_panels ];
 		int         depths[ max_panels ];
 		std::size_t top = 0;
 		stack[ top ]    = root;
 		depths[ top++ ] = 0;
 		while( top > 0 ) {
 			--top;
-			const vpanel_t panel = stack[ top ];
-			const int      depth = depths[ top ];
-			const char*    name  = call_virtual< const char* >( m_panel, names.panel_get_name_slot, panel );
+			const sdk::VPANEL panel = stack[ top ];
+			const int         depth = depths[ top ];
+			const char*       name  = m_panel->GetName( panel );
 			for( std::size_t index = 0; index < panel_count; ++index ) {
 				if( !m_panels[ index ] && name && std::strcmp( name, panel_names[ index ] ) == 0 )
 					m_panels[ index ] = panel;
@@ -95,9 +87,9 @@ namespace p2sr {
 			if( depth >= max_depth )
 				continue;
 
-			const int count = call_virtual< int >( m_panel, names.panel_get_child_count_slot, panel );
+			const int count = m_panel->GetChildCount( panel );
 			for( int index = 0; index < count && top < max_panels; ++index ) {
-				const vpanel_t next = call_virtual< vpanel_t >( m_panel, names.panel_get_child_slot, panel, index );
+				const sdk::VPANEL next = m_panel->GetChild( panel, index );
 				if( next ) {
 					stack[ top ]    = next;
 					depths[ top++ ] = depth + 1;
@@ -105,7 +97,7 @@ namespace p2sr {
 			}
 		}
 
-		for( const vpanel_t panel : m_panels ) {
+		for( const sdk::VPANEL panel : m_panels ) {
 			if( !panel )
 				return false;
 		}
@@ -115,11 +107,10 @@ namespace p2sr {
 	void HideStockMenu::show( bool visible ) noexcept {
 		if( !m_connected )
 			return;
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		for( const vpanel_t panel : m_panels ) {
+		for( const sdk::VPANEL panel : m_panels ) {
 			// the stock code shows its windows again as it opens them, so this checks every frame.
-			if( panel && call_virtual< bool >( m_panel, names.panel_is_visible_slot, panel ) != visible )
-				call_virtual< void, vpanel_t, bool >( m_panel, names.panel_set_visible_slot, panel, visible );
+			if( panel && m_panel->IsVisible( panel ) != visible )
+				m_panel->SetVisible( panel, visible );
 		}
 	}
 

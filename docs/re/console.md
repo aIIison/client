@@ -113,7 +113,7 @@ and it hooks two VMT slots.
   answers `IsGameUIVisible` (slot 2) and the game console's `vtable+0x14`. The vtable slice
   read at `0x1039d490` lists slots 15 to 20: `0x10216b70`, `0x10216ce0`, `0x10216cc0`,
   `0x10216d00`, `0x10216d30`, `0x10216fe0`.
-- **Used by:** `frontend_signatures_t::engine_vgui_show_console_slot` (16),
+- **Used by:** `engine_signatures_t::engine_vgui_show_console_slot` (16),
   `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
   to the client's console and returns before `ActivateGameUI`, so nothing pauses.
 - **Signature (Windows):** VMT slot 16 of `VEngineVGui001`.
@@ -144,7 +144,7 @@ and it hooks two VMT slots.
   `IsConsoleVisible`, as the engine calls them (`vtable+4`, `+0xc`, `+0x14` above). Start-up
   (`0x10219aa0`) also calls the panel directly, without `ShowConsole`, which is where
   `-console` shows it; the engine drops the pointer at shutdown (`0x10217730`).
-- **Used by:** `frontend_signatures_t::game_console_*`; `ConsoleTakeover` hooks `Activate` as
+- **Used by:** `engine_signatures_t::game_console_*`; `ConsoleTakeover` hooks `Activate` as
   the backstop for the start-up path and, when the hooks go in, hides a panel that is already
   up and opens the client's console instead.
 - **Signature (Windows):** `"GameConsole004"` from `client.dll`'s `CreateInterface`; slots 1,

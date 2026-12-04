@@ -236,6 +236,22 @@ namespace p2sr::game {
 			signatures.bink_module                    = "valve_avi.so";
 			signatures.bink_open_export               = "BinkOpen";
 			signatures.bink_close_export              = "BinkClose";
+
+			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
+			signatures.engine_vgui_get_panel_slot          = 2;
+			signatures.engine_vgui_is_game_ui_visible_slot = 3;
+			signatures.engine_vgui_show_console_slot       = 17;
+			signatures.engine_vgui_load_started_slot       = 22;
+			signatures.engine_vgui_load_finished_slot      = 23;
+			signatures.engine_vgui_update_progress_slot    = 27;
+			signatures.panel_set_visible_slot              = 15;
+			signatures.panel_is_visible_slot               = 16;
+			signatures.panel_get_child_count_slot          = 18;
+			signatures.panel_get_child_slot                = 19;
+			signatures.panel_get_name_slot                 = 37;
+			signatures.game_console_activate_slot          = 2;
+			signatures.game_console_hide_slot              = 4;
+			signatures.game_console_is_visible_slot        = 6;
 			return signatures;
 		}
 
