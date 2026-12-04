@@ -1,0 +1,70 @@
+#pragma once
+
+#include "server.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// the server's data maps, which name every field an entity saves, and the
+// outputs found through them: the public SDK's datamap.h and entityoutput.h
+// (docs/re/map_triggers.md).
+namespace p2sr::sdk {
+
+	struct datamap_t;
+
+	// what typedescription_t's input function is a member of. each compiler
+	// gives a pointer to a member its own size, and the fields after it follow.
+	class input_target_t { };
+	using inputfunc_t = void ( input_target_t::* )( );
+
+	struct typedescription_t {
+		field_type_t       fieldType;
+		const char*        fieldName;
+		std::int32_t       fieldOffset;
+		std::uint16_t      fieldSize;
+		std::int16_t       flags;
+		const char*        externalName;
+		const void*        pSaveRestoreOps;
+		inputfunc_t        inputFunc;
+		const datamap_t*   td;  // an embedded field's own map
+		std::int32_t       fieldSizeInBytes;
+		typedescription_t* override_field;
+		std::int32_t       override_count;
+		float              fieldTolerance;
+		std::int32_t       flatOffset[ 2 ];
+		std::uint16_t      flatGroup;
+	};
+
+	struct datamap_t {
+		const typedescription_t* dataDesc;
+		std::int32_t             dataNumFields;
+		const char*              dataClassName;
+		const datamap_t*         baseMap;
+	};
+
+	static_assert( offsetof( typedescription_t, fieldOffset ) == 0x08, "typedescription_t ABI changed" );
+	static_assert( offsetof( typedescription_t, pSaveRestoreOps ) == 0x14, "typedescription_t ABI changed" );
+	static_assert( offsetof( typedescription_t, td ) == 0x18 + sizeof( inputfunc_t ), "typedescription_t ABI changed" );
+	static_assert( sizeof( typedescription_t ) == 0x38 + sizeof( inputfunc_t ), "typedescription_t ABI changed" );
+	static_assert( offsetof( datamap_t, baseMap ) == 0x0c, "datamap_t ABI changed" );
+
+	// one target of an output.
+	struct CEventAction {
+		const char*   m_iTarget;
+		const char*   m_iTargetInput;
+		const char*   m_iParameter;
+		float         m_flDelay;
+		std::int32_t  m_nTimesToFire;
+		std::int32_t  m_iIDStamp;
+		CEventAction* m_pNext;
+	};
+
+	struct CBaseEntityOutput {
+		variant_t     m_Value;
+		CEventAction* m_ActionList;
+	};
+
+	static_assert( offsetof( CEventAction, m_pNext ) == 0x18, "CEventAction ABI changed" );
+	static_assert( offsetof( CBaseEntityOutput, m_ActionList ) == 0x14, "CBaseEntityOutput ABI changed" );
+
+}

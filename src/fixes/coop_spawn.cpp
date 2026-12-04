@@ -322,10 +322,10 @@ namespace p2sr {
 		// as the game's RunThink does, with the clock where the server's
 		// tick plus the lead puts it.
 		sdk::server_globals_t& globals = *m_globals;
-		const float            time    = globals.m_cur_time;
-		globals.m_cur_time             = static_cast< float >( m_pacer.think_tick( ) ) * globals.m_interval_per_tick;
+		const float            time    = globals.curtime;
+		globals.curtime             = static_cast< float >( m_pacer.think_tick( ) ) * globals.interval_per_tick;
 		player->Think( );
-		globals.m_cur_time = time;
+		globals.curtime = time;
 
 		const std::uint8_t life = player->m_lifeState( );
 		m_pacer.thought( life, player->m_nNextThinkTick( ) );
@@ -341,7 +341,7 @@ namespace p2sr {
 		if( !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::host || player != partner( ) )
 			return { };
 
-		const std::int32_t tick       = m_globals->m_tick_count;
+		const std::int32_t tick       = m_globals->tickcount;
 		const bool         simulating = !m_engine_server->IsPaused( );
 		if( simulating && tick != m_last_tick ) {
 			// once a server tick, before the partner's commands.
@@ -378,7 +378,7 @@ namespace p2sr {
 
 		// the game keeps simTicksThisFrame - 1 of the newest commands for
 		// the next tick.
-		std::int32_t&      sim_ticks = self->m_globals->m_sim_ticks_this_frame;
+		std::int32_t&      sim_ticks = self->m_globals->simTicksThisFrame;
 		const std::int32_t saved     = sim_ticks;
 		sim_ticks                    = step.m_sim_ticks;
 		original( player );
@@ -411,7 +411,7 @@ namespace p2sr {
 
 		original( player, command, move_helper );
 		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
-		if( self->m_pacer.ran( self->m_globals->m_tick_count, command->command_number, grounded, tick_base ) )
+		if( self->m_pacer.ran( self->m_globals->tickcount, command->command_number, grounded, tick_base ) )
 			console_print( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n", self->m_pacer.drop_ticks( ) );
 	}
 

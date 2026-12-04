@@ -50,16 +50,6 @@ namespace p2sr {
 			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
 		}
 
-		template < typename value_t >
-		value_t read( const void* base, std::ptrdiff_t offset ) noexcept {
-			return Address{ base }.at< value_t >( offset );
-		}
-
-		entity_layout_t entity_layout( const game::engine_signatures_t& names ) noexcept {
-			return { names.entity_class_name, names.entity_target_name, names.entity_abs_origin, names.entity_abs_angles,
-			         names.entity_collision_mins, names.entity_collision_maxs, names.type_description_size, names.type_description_map };
-		}
-
 		float normalised_move( float move, const con_var_t* speed ) noexcept {
 			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
 			const float value   = move / maximum;
@@ -598,11 +588,11 @@ namespace p2sr {
 		// the server has to run here; a coop guest's partner owns it.
 		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_teleport_slot )
 			return false;
-		void* entity = player_entity( player );
+		sdk::CBasePlayer* entity = player_entity( player );
 		if( !entity )
 			return false;
 
-		call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >( entity, m_signatures->base_entity_teleport_slot, position, angles, velocity, true );
+		entity->Teleport( position, angles, velocity, true );
 		return true;
 	}
 
@@ -795,7 +785,7 @@ namespace p2sr {
 		void**        end_slot  = end_touch ? server.unique_slot( end_touch ) : nullptr;
 		if( end_slot ) {
 			m_original_end_touch.store( reinterpret_cast< end_touch_fn_t >( *end_slot ), std::memory_order_release );
-			m_sad_horn_offset = end_touch.at< std::int32_t >( m_signatures->xref_cm_end_touch_sad_horn );
+			m_sad_horn = end_touch.operand< std::int32_t >( m_signatures->xref_cm_end_touch_sad_horn );
 		}
 		if( end_slot && m_end_touch.install( end_slot, reinterpret_cast< void* >( &EndNodeTouch ) ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::cm_flags ) ] = true;
@@ -805,8 +795,8 @@ namespace p2sr {
 
 		// the challenge mode timer reads the statistic UpdateSecondsTaken writes.
 		const Address seconds = server.find( m_signatures->update_seconds_taken );
-		m_seconds_offset      = seconds ? seconds.at< std::int32_t >( m_signatures->xref_update_seconds_taken_seconds ) : 0;
-		if( m_seconds_offset > 0 && m_bonus_challenge && m_end_touch.installed( ) ) {
+		m_seconds_taken       = seconds ? seconds.operand< std::int32_t >( m_signatures->xref_update_seconds_taken_seconds ) : 0;
+		if( m_seconds_taken.known( ) && m_bonus_challenge && m_end_touch.installed( ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] = true;
 			m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = true;
 		} else {
@@ -893,9 +883,9 @@ namespace p2sr {
 
 	std::int32_t EngineBridge::current_tick( ) const noexcept {
 		if( m_server_active && m_server_globals )
-			return m_server_globals->m_tick_count;
+			return m_server_globals->tickcount;
 		if( m_client_globals && *m_client_globals )
-			return ( *m_client_globals )->m_tick_count;
+			return ( *m_client_globals )->tickcount;
 		return 0;
 	}
 
@@ -905,12 +895,12 @@ namespace p2sr {
 
 	// players are numbered 0 and 1 (events.h); on the server they are the
 	// entities in edicts 1 and 2.
-	void* EngineBridge::player_entity( std::int32_t number ) const noexcept {
+	sdk::CBasePlayer* EngineBridge::player_entity( std::int32_t number ) const noexcept {
 		const sdk::server_globals_t* globals = m_server_globals;
-		if( !globals || number < 0 || number > 1 || number + 1 > globals->m_max_clients )
+		if( !globals || number < 0 || number > 1 || number + 1 > globals->maxClients )
 			return nullptr;
 
-		return sdk::edict_entity( *globals, number + 1 );
+		return static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *globals, number + 1 ) );
 	}
 
 	bool EngineBridge::map_entities( map_entities_t& entities, const char*& reason ) const {
@@ -918,29 +908,28 @@ namespace p2sr {
 		entities.m_outputs.clear( );
 		reason                                 = "";
 		const game::engine_signatures_t* names = m_signatures;
-		if( !names || names->base_entity_get_data_desc_map_slot == 0 || names->type_description_size == 0 ) {
+		if( !names || names->base_entity_get_data_desc_map_slot == 0 ) {
 			reason = "the server's entity fields aren't known on this build";
 			return false;
 		}
 
 		const sdk::server_globals_t* globals = m_server_globals;
-		if( !m_server_active || !globals || !globals->m_edicts || globals->m_max_entities <= 0 ) {
+		if( !m_server_active || !globals || !globals->pEdicts || globals->maxEntities <= 0 ) {
 			reason = m_role == coop_role_t::guest ? "a coop guest doesn't see the server's entities" : "no map runs on the server";
 			return false;
 		}
 
-		const entity_layout_t layout = entity_layout( *names );
-		const void*           outputs{ };
+		const void* outputs{ };
 		// edict 0 is the world and the players follow it: neither is a trigger.
-		for( std::int32_t index = 1 + globals->m_max_clients; index < globals->m_max_entities; ++index ) {
-			void* entity = sdk::edict_entity( *globals, index );
+		for( std::int32_t index = 1 + globals->maxClients; index < globals->maxEntities; ++index ) {
+			sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
 			if( !entity )
 				continue;
 
-			const void* map = call_virtual< const void* >( entity, names->base_entity_get_data_desc_map_slot );
+			const sdk::datamap_t* map = entity->GetDataDescMap( );
 			if( !outputs )
-				outputs = output_operations( layout, map );
-			read_map_entity( layout, entity, map, outputs, entities );
+				outputs = output_operations( map );
+			read_map_entity( entity, map, outputs, entities );
 		}
 
 		return true;
@@ -948,32 +937,28 @@ namespace p2sr {
 
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
 		const game::engine_signatures_t* names = m_signatures;
-		if( !names || names->base_entity_get_data_desc_map_slot == 0 || names->type_description_size == 0 ) {
+		if( !names || names->base_entity_get_data_desc_map_slot == 0 ) {
 			why = "the server's entity fields aren't known on this build";
 			return false;
 		}
-		void* player = m_server_active ? player_entity( 0 ) : nullptr;
+		sdk::CBasePlayer* player = m_server_active ? player_entity( 0 ) : nullptr;
 		if( !player ) {
 			why = "no player on this game's server";
 			return false;
 		}
 
-		const entity_layout_t layout  = entity_layout( *names );
-		const void*           map     = call_virtual< const void* >( player, names->base_entity_get_data_desc_map_slot );
-		const std::ptrdiff_t  damage  = betsrighter ? field_offset( layout, map, "m_takedamage", data_map::field_character ) : 0;
-		const std::ptrdiff_t  gravity = fly ? field_offset( layout, map, "m_flGravity", data_map::field_float ) : 0;
-		if( damage < 0 || gravity < 0 ) {
+		const sdk::datamap_t* map = player->GetDataDescMap( );
+		const sdk::entity_field_t< std::uint8_t > damage{ field_offset( map, "m_takedamage", sdk::field_type_t::character_type ) };
+		const sdk::entity_field_t< float > gravity{ field_offset( map, "m_flGravity", sdk::field_type_t::float_type ) };
+		if( ( betsrighter && !damage.known( ) ) || ( fly && !gravity.known( ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;
 		}
 
-		auto* entity = static_cast< std::uint8_t* >( player );
 		if( betsrighter )
-			entity[ damage ] = 0;
-		if( fly ) {
-			const float smallest = std::numeric_limits< float >::min( );
-			std::memcpy( entity + gravity, &smallest, sizeof( smallest ) );
-		}
+			damage.of( player ) = 0;
+		if( fly )
+			gravity.of( player ) = std::numeric_limits< float >::min( );
 		return true;
 	}
 
@@ -990,8 +975,8 @@ namespace p2sr {
 	}
 
 	float EngineBridge::seconds_taken( ) const noexcept {
-		const void* player = m_seconds_offset > 0 ? player_entity( 0 ) : nullptr;
-		return player ? read< float >( player, m_seconds_offset ) : 0.0f;
+		const void* player = m_seconds_taken.known( ) ? player_entity( 0 ) : nullptr;
+		return player ? m_seconds_taken.of( player ) : 0.0f;
 	}
 
 	void EngineBridge::on_frame( ) {
@@ -1078,7 +1063,7 @@ namespace p2sr {
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
 			if( m_server_globals )
-				sample_players( m_server_globals->m_tick_count );
+				sample_players( m_server_globals->tickcount );
 		}
 		m_savestates.finish( done );
 	}
@@ -1116,11 +1101,11 @@ namespace p2sr {
 		m_playing_demo = state.m_demo_playback;
 
 		if( m_server_active && m_server_globals ) {
-			state.m_tick              = m_server_globals->m_tick_count;
-			state.m_interval_per_tick = m_server_globals->m_interval_per_tick;
+			state.m_tick              = m_server_globals->tickcount;
+			state.m_interval_per_tick = m_server_globals->interval_per_tick;
 		} else if( m_client_globals && *m_client_globals ) {
-			state.m_tick              = ( *m_client_globals )->m_tick_count;
-			state.m_interval_per_tick = ( *m_client_globals )->m_interval_per_tick;
+			state.m_tick              = ( *m_client_globals )->tickcount;
+			state.m_interval_per_tick = ( *m_client_globals )->interval_per_tick;
 		}
 
 		// the players come from the server's last tick. a coop guest doesn't
@@ -1155,17 +1140,16 @@ namespace p2sr {
 
 		coop_game_frame( );
 
-		const std::int32_t tick = m_server_globals->m_tick_count;
+		const std::int32_t tick = m_server_globals->tickcount;
 		sample_players( tick );
 		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] )
-			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->m_interval_per_tick ) );
+			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
 
 	void EngineBridge::sample_players( std::int32_t tick ) {
-		const game::engine_signatures_t& names = *m_signatures;
 		for( std::int32_t number = 0; number < 2; ++number ) {
-			player_state_t& player = m_server_players[ number ];
-			const void*     entity = player_entity( number );
+			player_state_t&   player = m_server_players[ number ];
+			sdk::CBasePlayer* entity = player_entity( number );
 			if( !entity ) {
 				player                   = player_state_t{ };
 				m_alive[ number ]        = false;
@@ -1174,10 +1158,10 @@ namespace p2sr {
 				continue;
 			}
 
-			const std::uint32_t flags   = read< std::uint32_t >( entity, names.entity_flags );
-			const auto&         command = *Address{ entity }.add( names.player_last_command ).as< const sdk::CUserCmd* >( );
-			player.m_position           = read< vector_t >( entity, names.entity_abs_origin );
-			player.m_velocity           = read< vector_t >( entity, names.entity_abs_velocity );
+			const std::uint32_t flags   = entity->m_fFlags( );
+			const auto&         command = entity->m_LastCmd( );
+			player.m_position           = entity->m_vecAbsOrigin( );
+			player.m_velocity           = entity->m_vecAbsVelocity( );
 			player.m_angles             = { command.viewangles.x, command.viewangles.y, command.viewangles.z };
 			player.m_buttons            = command.buttons;
 			player.m_forward_move       = normalised_move( command.forwardmove, m_forward_speed );
@@ -1190,7 +1174,7 @@ namespace p2sr {
 			m_buttons_seen[ number ] |= player.m_buttons;
 
 			// a spawn is the step from not alive (or not there) to alive.
-			const bool alive = read< std::uint8_t >( entity, names.player_life_state ) == 0;
+			const bool alive = entity->m_lifeState( ) == 0;
 			if( alive && !m_alive[ number ] )
 				m_events->dispatch( player_spawn_event_t{ number, tick } );
 			m_alive[ number ] = alive;
@@ -1199,16 +1183,15 @@ namespace p2sr {
 		}
 	}
 
-	void EngineBridge::sample_crouch_fly( std::int32_t number, const void* player, std::int32_t tick ) {
+	void EngineBridge::sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick ) {
 		bool& known = m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ];
 		if( !known )
 			return;
 
 		// every player is the same class: found once, with the first one.
-		if( m_beam_handle_offset == 0 ) {
-			const void* map      = call_virtual< const void* >( const_cast< void* >( player ), m_signatures->base_entity_get_data_desc_map_slot );
-			m_beam_handle_offset = embedded_field_offset( entity_layout( *m_signatures ), map, "m_PortalLocal", "m_hTractorBeam", data_map::field_handle );
-			if( m_beam_handle_offset < 0 ) {
+		if( !m_tractor_beam.known( ) ) {
+			m_tractor_beam = embedded_field_offset( player->GetDataDescMap( ), "m_PortalLocal", "m_hTractorBeam", sdk::field_type_t::ehandle_type );
+			if( !m_tractor_beam.known( ) ) {
 				known = false;
 				m_events->set_available( event_t::crouch_fly, false );
 				add_problem( "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
@@ -1216,10 +1199,8 @@ namespace p2sr {
 			}
 		}
 
-		// the count of beams follows the handle (docs/re/map_triggers.md).
-		const std::uint32_t handle = read< std::uint32_t >( player, m_beam_handle_offset );
-		const std::int32_t  count  = read< std::int32_t >( player, m_beam_handle_offset + static_cast< std::ptrdiff_t >( sizeof( handle ) ) );
-		if( m_crouch_fly[ number ].sample( count, handle ) )
+		const tractor_beam_t& beam = m_tractor_beam.of( player );
+		if( m_crouch_fly[ number ].sample( beam.m_count, beam.m_handle ) )
 			m_events->dispatch( crouch_fly_event_t{ number, tick } );
 	}
 
@@ -1368,32 +1349,31 @@ namespace p2sr {
 	// counts the client's ticks from the full update it began with, so the
 	// client's tick less the recording's is that tick (docs/re/engine_events.md).
 	std::int32_t EngineBridge::recording_first_tick( ) const noexcept {
-		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->m_tick_count : current_tick( );
+		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->tickcount : current_tick( );
 		return client - m_demo_recorder->GetRecordingTick( );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,
+	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,
 	                                                   int output ) {
 		report_input( self, input, value );
 		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller,
+	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller,
 	                                                          const sdk::variant_t* value, int output ) {
 		if( value )
 			report_input( self, input, *value );
 		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
 	}
 
-	void EngineBridge::report_input( void* self, const char* input, const sdk::variant_t& value ) {
+	void EngineBridge::report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value ) {
 		// the input is reported before it runs, as the entity may remove itself.
 		// nothing is formatted while no one listens.
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && bridge->m_events->listener_count( event_t::entity_input ) ) {
-			const game::engine_signatures_t& names       = *bridge->m_signatures;
-			const char*                      target_name = read< const char* >( self, names.entity_target_name );
-			const char*                      class_name  = read< const char* >( self, names.entity_class_name );
-			char                             parameter[ 256 ];
+			const char* target_name = self->m_iName( );
+			const char* class_name  = self->m_iClassname( );
+			char        parameter[ 256 ];
 			format_variant( value, parameter, sizeof( parameter ) );
 			bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "", class_name ? class_name : "", input ? input : "",
 			                                                  parameter, bridge->current_tick( ) } );
@@ -1403,14 +1383,14 @@ namespace p2sr {
 	// the placement step credits the owner's portals placed statistic only
 	// when the portal really moved, so a change in a player's count is a
 	// placement by that player.
-	void P2SR_THISCALL_HOOK EngineBridge::PortalPlacement( void* self P2SR_EDX ) {
+	void P2SR_THISCALL_HOOK EngineBridge::PortalPlacement( sdk::CProp_Portal* self P2SR_EDX ) {
 		EngineBridge* bridge = m_instance;
 		const bool    watch  = bridge && !bridge->m_hooks_removed && bridge->m_events->listener_count( event_t::portal_placed );
 		std::int32_t  before[ 2 ]{ };
 		if( watch ) {
 			for( std::int32_t number = 0; number < 2; ++number ) {
-				const void* player = bridge->player_entity( number );
-				before[ number ]   = player ? read< std::int32_t >( player, bridge->m_signatures->player_portals_placed ) : 0;
+				sdk::CBasePlayer* player = bridge->player_entity( number );
+				before[ number ]         = player ? player->iNumPortalsPlaced( ) : 0;
 			}
 		}
 
@@ -1419,14 +1399,13 @@ namespace p2sr {
 		if( !watch || m_instance != bridge )
 			return;
 
-		const game::engine_signatures_t& names = *bridge->m_signatures;
 		for( std::int32_t number = 0; number < 2; ++number ) {
-			const void* player = bridge->player_entity( number );
-			if( !player || read< std::int32_t >( player, names.player_portals_placed ) <= before[ number ] )
+			sdk::CBasePlayer* player = bridge->player_entity( number );
+			if( !player || player->iNumPortalsPlaced( ) <= before[ number ] )
 				continue;
 
-			const std::int32_t portal = read< std::uint8_t >( self, names.portal_is_secondary ) ? 1 : 0;
-			bridge->m_events->dispatch( portal_placed_event_t{ number, portal, read< vector_t >( self, names.portal_placed_position ), bridge->current_tick( ) } );
+			const std::int32_t portal = self->m_bIsPortal2( ) ? 1 : 0;
+			bridge->m_events->dispatch( portal_placed_event_t{ number, portal, self->placed_position( ), bridge->current_tick( ) } );
 		}
 	}
 
@@ -1453,7 +1432,7 @@ namespace p2sr {
 		bool          sad_horn{ };
 		if( bridge && !bridge->m_hooks_removed ) {
 			player   = bridge->player_number( other );
-			sad_horn = bridge->m_sad_horn_offset > 0 && read< std::uint8_t >( self, bridge->m_sad_horn_offset ) != 0;
+			sad_horn = bridge->m_sad_horn.known( ) && bridge->m_sad_horn.of( self ) != 0;
 			if( player >= 0 && !bridge->m_flags_touched[ player ] ) {
 				bridge->m_flags_touched[ player ] = true;
 				bridge->m_events->dispatch( cm_flags_event_t{ player, bridge->current_tick( ) } );
@@ -1465,7 +1444,7 @@ namespace p2sr {
 		if( bridge && m_instance == bridge && player == 0 && !sad_horn && bridge->m_role == coop_role_t::none && bridge->challenge_mode( ) &&
 		    bridge->m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ] ) {
 			const std::int32_t tick = bridge->current_tick( );
-			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), tick, bridge->m_server_globals->m_interval_per_tick ) );
+			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), tick, bridge->m_server_globals->interval_per_tick ) );
 		}
 	}
 

@@ -157,7 +157,7 @@ namespace p2sr {
 			reuse->m_entries = { };
 
 		const Qpc::tick_t now   = Qpc::now( );
-		const int         frame = globals->m_frame_count;
+		const int         frame = globals->framecount;
 		const key_t       key   = make_key( *view );
 		auto              entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ), [ depth ]( const entry_t& candidate ) {
             return candidate.m_texture == depth;

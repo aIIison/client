@@ -15,46 +15,46 @@ namespace p2sr::sdk {
 	struct recv_table_t;
 
 	struct recv_prop_t {
-		const char*   m_name;
-		std::int32_t  m_type;
-		std::int32_t  m_flags;
-		std::int32_t  m_string_buffer_size;
-		bool          m_inside_array;
-		const void*   m_extra_data;
-		recv_prop_t*  m_array_prop;
-		void*         m_array_length_proxy;
-		void*         m_proxy;
-		void*         m_data_table_proxy;
-		recv_table_t* m_data_table;  // a nested table (a base class or an embedded struct); null for a value
-		std::int32_t  m_offset;      // bytes from the start of the enclosing object
-		std::int32_t  m_element_stride;
-		std::int32_t  m_elements;
-		const char*   m_parent_array_name;
+		const char*   m_pVarName;
+		std::int32_t  m_RecvType;
+		std::int32_t  m_Flags;
+		std::int32_t  m_StringBufferSize;
+		bool          m_bInsideArray;
+		const void*   m_pExtraData;
+		recv_prop_t*  m_pArrayProp;
+		void*         m_ArrayLengthProxy;
+		void*         m_ProxyFn;
+		void*         m_DataTableProxyFn;
+		recv_table_t* m_pDataTable;  // a nested table (a base class or an embedded struct); null for a value
+		std::int32_t  m_Offset;      // bytes from the start of the enclosing object
+		std::int32_t  m_ElementStride;
+		std::int32_t  m_nElements;
+		const char*   m_pParentArrayPropName;
 	};
 
 	struct recv_table_t {
-		recv_prop_t* m_props;
-		std::int32_t m_prop_count;
-		void*        m_decoder;
-		const char*  m_name;
-		bool         m_initialized;
-		bool         m_in_main_list;
+		recv_prop_t* m_pProps;
+		std::int32_t m_nProps;
+		void*        m_pDecoder;
+		const char*  m_pNetTableName;
+		bool         m_bInitialized;
+		bool         m_bInMainList;
 	};
 
 	struct client_class_t {
-		void*           m_create;
-		void*           m_create_event;
-		const char*     m_network_name;  // the server class name, e.g. "CPortal_Player"
-		recv_table_t*   m_table;
-		client_class_t* m_next;
-		std::int32_t    m_class_id;
+		void*           m_pCreateFn;
+		void*           m_pCreateEventFn;
+		const char*     m_pNetworkName;  // the server class name, e.g. "CPortal_Player"
+		recv_table_t*   m_pRecvTable;
+		client_class_t* m_pNext;
+		std::int32_t    m_ClassID;
 	};
 
 	static_assert( sizeof( recv_prop_t ) == 0x3c, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_prop_t, m_data_table ) == 0x28, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_prop_t, m_offset ) == 0x2c, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_table_t, m_name ) == 0x0c, "Portal 2 RecvTable ABI changed" );
-	static_assert( offsetof( client_class_t, m_next ) == 0x10, "Portal 2 ClientClass ABI changed" );
+	static_assert( offsetof( recv_prop_t, m_pDataTable ) == 0x28, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( recv_prop_t, m_Offset ) == 0x2c, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( recv_table_t, m_pNetTableName ) == 0x0c, "Portal 2 RecvTable ABI changed" );
+	static_assert( offsetof( client_class_t, m_pNext ) == 0x10, "Portal 2 ClientClass ABI changed" );
 
 	// bf_read, under the public SDK's field names (bitbuf.h). the engine hands
 	// DispatchUserMessage one freshly started on the message's own bytes

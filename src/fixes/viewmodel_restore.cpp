@@ -46,7 +46,7 @@ namespace p2sr {
 
 	void ViewmodelRestore::level_start( const game_state_t* state ) {
 		const sdk::server_globals_t* globals = m_globals;
-		if( !installed( ) || !globals || !state || !restores_view_model( m_enabled.load( std::memory_order_relaxed ), globals->m_max_clients, state->m_demo_playback ) )
+		if( !installed( ) || !globals || !state || !restores_view_model( m_enabled.load( std::memory_order_relaxed ), globals->maxClients, state->m_demo_playback ) )
 			return;
 
 		// the player is edict 1. CreateViewModel looks at the player's own

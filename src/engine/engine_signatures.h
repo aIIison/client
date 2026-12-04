@@ -230,8 +230,6 @@ namespace p2sr::game {
 		std::ptrdiff_t entity_abs_angles{ };      // QAngle m_angAbsRotation
 		std::ptrdiff_t entity_collision_mins{ };  // m_Collision ( CCollisionProperty ).m_vecMins
 		std::ptrdiff_t entity_collision_maxs{ };  // m_Collision.m_vecMaxs
-		std::size_t    type_description_size{ };  // sizeof( typedescription_t )
-		std::ptrdiff_t type_description_map{ };   // typedescription_t::td
 
 		// the console (#276, docs/re/console.md): the offset in vstdlib's
 		// CCvar of the head of its list of every registered command and

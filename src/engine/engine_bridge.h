@@ -22,6 +22,7 @@
 #include "world_draw.h"
 #include "world_view.h"
 #include "hook.h"
+#include "interfaces/entity_field.h"
 #include "portal2_context.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
@@ -486,12 +487,12 @@ namespace p2sr {
 		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( sdk::CDemoRecorder* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state );
-		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		static bool P2SR_THISCALL_HOOK AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		// the same, for a game that passes variant_t by a hidden pointer (GCC).
-		static bool P2SR_THISCALL_HOOK AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
+		static bool P2SR_THISCALL_HOOK AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
 		                                                   int output );
-		static void                    report_input( void* self, const char* input, const sdk::variant_t& value );
-		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
+		static void                    report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
+		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
@@ -543,7 +544,7 @@ namespace p2sr {
 		void         release_held_buttons( );
 		void         on_game_frame( );
 		void         sample_players( std::int32_t tick );
-		void         sample_crouch_fly( std::int32_t number, const void* player, std::int32_t tick );
+		void         sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
 		void         apply_cm_timer( const cm_timer_change_t& change );
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
@@ -552,28 +553,35 @@ namespace p2sr {
 
 		// server entities; only valid inside a server call (GameFrame, an
 		// input, a touch), while the server runs.
-		void*        player_entity( std::int32_t number ) const noexcept;
+		sdk::CBasePlayer* player_entity( std::int32_t number ) const noexcept;
 		std::int32_t player_number( const void* entity ) const noexcept;
 		float        seconds_taken( ) const noexcept;
 
 		// the networked fields a coop guest reads from client entities, as
 		// offsets into the entity; -1 where the client has none.
+		// the count of the player's beams follows the handle of its own
+		// (docs/re/map_triggers.md).
+		struct tractor_beam_t {
+			std::uint32_t m_handle;
+			std::int32_t  m_count;
+		};
+
 		struct client_fields_t {
 			const sdk::client_class_t* m_base_animating{ };
 			const sdk::client_class_t* m_portal{ };
-			std::int32_t               m_seconds_taken{ -1 };     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
-			std::int32_t               m_portals_placed{ -1 };    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
-			std::int32_t               m_team{ -1 };              // CPortal_Player m_iTeamNum
-			std::int32_t               m_skin{ -1 };              // CBaseAnimating m_nSkin
-			std::int32_t               m_model_index{ -1 };       // CBaseAnimating m_nModelIndex
-			std::int32_t               m_portal_origin{ -1 };     // CProp_Portal m_vecOrigin
-			std::int32_t               m_portal_secondary{ -1 };  // CProp_Portal m_bIsPortal2
-			std::int32_t               m_portal_activated{ -1 };  // CProp_Portal m_bActivated
-			std::int32_t               m_portal_fired_by{ -1 };   // CProp_Portal m_hFiredByPlayer
-			std::int32_t               m_local_origin{ -1 };      // CPortal_Player portallocaldata.m_vecOrigin (#428)
-			std::int32_t               m_other_origin{ -1 };      // CPortal_Player portalnonlocaldata.m_vecOrigin
-			std::int32_t               m_velocity{ -1 };          // CPortal_Player m_vecVelocity[0], the local player's
-			std::int32_t               m_flags{ -1 };             // CPortal_Player m_fFlags
+			sdk::entity_field_t< float > m_seconds_taken;     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
+			sdk::entity_field_t< std::int32_t > m_portals_placed;    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
+			sdk::entity_field_t< std::int32_t > m_team;              // CPortal_Player m_iTeamNum
+			sdk::entity_field_t< std::uint8_t > m_skin;              // CBaseAnimating m_nSkin
+			sdk::entity_field_t< std::int16_t > m_model_index;       // CBaseAnimating m_nModelIndex
+			sdk::entity_field_t< vector_t > m_portal_origin;     // CProp_Portal m_vecOrigin
+			sdk::entity_field_t< std::uint8_t > m_portal_secondary;  // CProp_Portal m_bIsPortal2
+			sdk::entity_field_t< std::uint8_t > m_portal_activated;  // CProp_Portal m_bActivated
+			sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
+			sdk::entity_field_t< vector_t > m_local_origin;      // CPortal_Player portallocaldata.m_vecOrigin (#428)
+			sdk::entity_field_t< vector_t > m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
+			sdk::entity_field_t< vector_t > m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
+			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
 		};
 
 		// one of the local player's portals and where it was last seen.
@@ -665,8 +673,8 @@ namespace p2sr {
 		char                     m_run_save_folder[ 260 ]{ };
 		SaveRedirect             m_save_redirect;
 		AssetMounts              m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
-		std::ptrdiff_t           m_seconds_offset{ };
-		std::ptrdiff_t           m_sad_horn_offset{ };
+		sdk::entity_field_t< float > m_seconds_taken;
+		sdk::entity_field_t< std::uint8_t > m_sad_horn;
 
 		VmtHook m_frame_stage_notify;
 		VmtHook m_client_shutdown;
@@ -706,7 +714,7 @@ namespace p2sr {
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
-		std::ptrdiff_t                        m_beam_handle_offset{ };  // the player's m_PortalLocal.m_hTractorBeam; 0 until looked for
+		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
