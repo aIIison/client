@@ -311,6 +311,33 @@ namespace p2sr::game_options {
 		return value_row( index, row ) && set_value( index, settings::value_text( settings::other_value( pair, row.m_value ) ).c_str( ) );
 	}
 
+	void GameOptionsModel::relist( ) {
+		// the setting binds' ids follow their order, which can change here.
+		const auto list_again = [ this ]( std::size_t& option, const std::string& command ) {
+			if( option == no_option || option < setting_bind_base )
+				return;
+			const std::size_t found = find( command.c_str( ) );
+			option                  = found < setting_bind_base ? no_option : found;
+		};
+		const auto command_of = [ this ]( std::size_t option ) {
+			const char* command = key_command( option );
+			return std::string{ command ? command : "" };
+		};
+		const std::string capturing = command_of( m_capturing );
+		const std::string last      = command_of( m_last_option );
+		read_setting_binds( );
+		list_again( m_capturing, capturing );
+		list_again( m_last_option, last );
+		build( );
+	}
+
+	void GameOptionsModel::drop_kept( const char* command ) noexcept {
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
+			if( std::strcmp( m_setting_binds[ index ].m_command, command ) == 0 )
+				m_setting_binds[ index ].m_kept = false;
+		}
+	}
+
 	void GameOptionsModel::read_setting_binds( ) {
 		// the kept rows, then every setting bind on a key, once each.
 		std::size_t count{ };
@@ -902,7 +929,9 @@ namespace p2sr::game_options {
 
 		// the action's other keys stay bound.
 		const bool done = bind( code, command );
-		build( );
+		if( done )
+			drop_kept( command );
+		relist( );
 		return done;
 	}
 
@@ -918,7 +947,8 @@ namespace p2sr::game_options {
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
 		const bool done = bind( code, settings::bind_without( current, command ).c_str( ) );
-		build( );
+		drop_kept( command );
+		relist( );
 		return done;
 	}
 
@@ -937,7 +967,8 @@ namespace p2sr::game_options {
 			if( settings::bind_has( current, command ) )
 				done = bind( code, settings::bind_without( current, command ).c_str( ) ) && done;
 		}
-		build( );
+		drop_kept( command );
+		relist( );
 		return done;
 	}
 
@@ -957,8 +988,10 @@ namespace p2sr::game_options {
 			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
 				return false;
 		}
-		if( found )
-			build( );
+		if( found ) {
+			drop_kept( command );
+			relist( );
+		}
 		return found;
 	}
 

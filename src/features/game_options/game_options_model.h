@@ -241,8 +241,8 @@ namespace p2sr::game_options {
 		}
 
 		// a Settings row's bind (setting_binds.h) as a row of Setting binds,
-		// kept until the game closes even without a key, so a key can be
-		// captured for it; binds the game holds are listed anyway. its
+		// kept without a key until it gets one, so a key can be captured for
+		// it; clearing its last key takes the row away (#711). its
 		// option id, or no_option for a command that isn't a setting bind
 		// or a full list.
 		std::size_t add_setting_bind( const char* command );
@@ -287,12 +287,17 @@ namespace p2sr::game_options {
 			char m_command[ 96 ];
 			char m_label[ 48 ];  // "Ghost: on while held"
 			char m_description[ 160 ];
-			bool m_kept;  // added by add_setting_bind, so listed without a key
+			bool m_kept;  // opened by add_setting_bind and waiting for its first key
 		};
 
 		void read( );
 		void read_binds( );
 		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
+		// the setting binds and the rows again, after a key changed; a capture
+		// keeps its row.
+		void relist( );
+		// a setting bind's row no longer waits for its first key.
+		void drop_kept( const char* command ) noexcept;
 		void build( );
 		void build_key_row( option_row_t& row, std::size_t option );
 		bool matches( std::size_t option ) const noexcept;
