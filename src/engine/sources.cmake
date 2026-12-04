@@ -28,19 +28,28 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/save_redirect.cpp
   src/engine/savestate_service.cpp
   src/engine/scene_depth.cpp
-  src/engine/savestates/address_space.cpp
-  src/engine/savestates/allocator_hook.cpp
+  src/engine/savestates/address_space_windows.cpp
+  src/engine/savestates/address_space_linux.cpp
+  src/engine/savestates/allocator_hook_windows.cpp
+  src/engine/savestates/allocator_hook_linux.cpp
   src/engine/savestates/arena.cpp
-  src/engine/savestates/call_site.cpp
+  src/engine/savestates/call_site_windows.cpp
+  src/engine/savestates/call_site_linux.cpp
   src/engine/savestates/copy_pool.cpp
   src/engine/savestates/early.cpp
+  src/engine/savestates/file_hooks_windows.cpp
+  src/engine/savestates/file_hooks_linux.cpp
   src/engine/savestates/guard_d3d.cpp
   src/engine/savestates/guard_files.cpp
   src/engine/savestates/guard_media.cpp
   src/engine/savestates/guard_steam.cpp
   src/engine/savestates/guards.cpp
   src/engine/savestates/patches.cpp
+  src/engine/savestates/patches_windows.cpp
+  src/engine/savestates/patches_linux.cpp
   src/engine/savestates/snapshots.cpp
+  src/engine/savestates/waits_windows.cpp
+  src/engine/savestates/waits_linux.cpp
   src/engine/signatures_windows.cpp
   src/engine/signatures_linux.cpp
   src/engine/steam_user.cpp

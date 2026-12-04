@@ -21,13 +21,6 @@ namespace p2sr {
 	// the hooks go in now, before the game is loaded, or not at all this run.
 	void Client::install_instant_savestates( ) {
 		int& row = m_features[ static_cast< std::size_t >( feature_t::instant_savestates ) ];
-		if( !savestates::supported( ) ) {
-			row                                                                        = 0;
-			m_instant_problem                                                          = "they don't work on this system yet";
-			m_available[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = false;
-			return;
-		}
-
 		require( feature_t::instant_savestates, true, "" );
 		if( !row ) {
 			m_instant_problem = "switch it on under Practice in Settings, then start the game again";

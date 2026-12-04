@@ -14,6 +14,7 @@
 #include "rtti.h"
 #include "snapshot_memory.h"
 #include "vmt.h"
+#include "waits.h"
 
 #include <algorithm>
 #include <atomic>
@@ -103,9 +104,18 @@ namespace p2sr::savestates {
 		section_span_t g_sections[ max_module_sections ]{ };
 		std::size_t    g_section_count{ };
 
+		// the Linux loader makes the start of a module's data read-only once
+		// it has relocated it.
+		std::uintptr_t first_writable( std::uintptr_t address, std::uintptr_t end ) {
+			os::pages_t pages{ };
+			while( address < end && os::query_pages( reinterpret_cast< const void* >( address ), pages ) && pages.m_size && !pages.m_writable )
+				address = pages.m_base + pages.m_size;
+			return address;
+		}
+
 		void find_module_sections( ) {
 			g_section_count    = 0;
-			const char* cursor = game_modules;
+			const char* cursor = signatures( ).game_modules;
 			char        name[ 64 ];
 			while( *cursor ) {
 				std::size_t length = 0;
@@ -120,8 +130,11 @@ namespace p2sr::savestates {
 						const image::section_t& section = sections.m_sections[ index ];
 						if( !os::writable( section.m_protection ) || !section.m_size )
 							continue;
-						const std::uintptr_t start      = section.m_base.as< std::uintptr_t >( );
-						g_sections[ g_section_count++ ] = section_span_t{ start, start + round_up( section.m_size, page ) };
+						const std::uintptr_t base  = section.m_base.as< std::uintptr_t >( );
+						const std::uintptr_t end   = round_up( base + section.m_size, page );
+						const std::uintptr_t start = first_writable( base, end );
+						if( start < end )
+							g_sections[ g_section_count++ ] = section_span_t{ start, end };
 					}
 				}
 				cursor += length;
@@ -539,6 +552,7 @@ namespace p2sr::savestates {
 				g_synced = slot_limit;
 			}
 			guards::on_drop( index );
+			waits::on_drop( index );
 			slot.m_used = false;
 			if( !keep_buffers )
 				free_buffers( slot );
@@ -571,6 +585,7 @@ namespace p2sr::savestates {
 		if( !address_space::installed( ) )
 			return unavailable( "the engine's own memory isn't tracked" );
 
+		guards::modules_ready( );
 		const game::engine_signatures_t& game = signatures( );
 		// KeyValues once more, in case no module loaded after vstdlib's start.
 		const std::uintptr_t vstdlib = game.vstdlib_module ? os::find_module( game.vstdlib_module ) : 0;
@@ -593,7 +608,7 @@ namespace p2sr::savestates {
 		// CEngine's frame clock keeps its value across a restore, or the next
 		// frame would see a huge or negative frame time.
 		const Module engine_module{ game.engine_module };
-		void** const engine_vtable = rtti::find_msvc_vtable( engine_module, game.engine_type );
+		void** const engine_vtable = rtti::find_vtable( engine_module, game.engine_type );
 		auto* const  engine_object = static_cast< std::uint8_t* >( engine_vtable ? rtti::find_global_object( engine_module, engine_vtable ) : nullptr );
 		if( !engine_object || game.engine_frame_timing_size > sizeof( g_frame_timing_kept ) )
 			return unavailable( "the engine's frame clock wasn't found" );
@@ -649,10 +664,10 @@ namespace p2sr::savestates {
 
 		// 2) freeze the arena and copy, every other thread stopped: nothing
 		// here allocates, logs or takes a lock they may hold.
-		const std::size_t stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
-		const char*       problem = nullptr;
 		arena::lock( );
-		const std::uintptr_t end = arena::begin_snapshot( );
+		const std::size_t    stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
+		const char*          problem = nullptr;
+		const std::uintptr_t end     = arena::begin_snapshot( );
 		if( !end || end - arena::base( ) > arena_room )
 			problem = "the game's memory doesn't fit its store";
 		else if( !lay_out( slot, arena_room ) )
@@ -678,6 +693,7 @@ namespace p2sr::savestates {
 
 		// 3) pin what it refers to outside its memory.
 		guards::on_save( index );
+		waits::on_save( index );
 		slot.m_used      = true;
 		slot.m_image_end = end;
 		std::snprintf( slot.m_map, sizeof( slot.m_map ), "%s", map );
@@ -703,7 +719,7 @@ namespace p2sr::savestates {
 			fail( outcome, "the graphics device was reset since it was taken (a video mode change): save it again" );
 			return false;
 		}
-		const bool whole = index != g_synced;
+		const bool whole = index != g_synced || !os::writes_watched( );
 		if( !written_room( ( slot.m_image_end - arena::base( ) ) / page + 16 ) ) {
 			fail( outcome, "out of memory" );
 			return false;
@@ -719,10 +735,11 @@ namespace p2sr::savestates {
 		std::memcpy( g_frame_timing_kept, g_frame_timing, g_frame_timing_size );
 
 		// 2) copy back, every other thread stopped.
+		arena::lock( );
 		const std::size_t stopped = os::suspend_other_threads( copy_pool::thread_ids( ), copy_pool::workers( ) );
 		const char*       problem = nullptr;
 		char              rebuild[ 96 ]{ };
-		arena::lock( );
+		waits::keep( index );
 		if( !whole ) {
 			if( !arena::collect_zombies( ) )
 				problem = "the game's heap couldn't be walked; nothing was loaded";
@@ -737,6 +754,7 @@ namespace p2sr::savestates {
 			problem = "its memory couldn't be read; the game is now inconsistent";
 		if( !problem && !arena::finish_restore( rebuild, sizeof( rebuild ) ) )
 			problem = "the game's heap couldn't be rebuilt; the game is now inconsistent";
+		waits::put_back( index );
 		arena::unlock( );
 		unmap_window( );
 		std::memcpy( g_frame_timing, g_frame_timing_kept, g_frame_timing_size );

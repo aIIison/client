@@ -15,27 +15,15 @@
 // refers to outside that memory (MP3 decoders, videos, Steam callbacks, open
 // files, Direct3D objects) is kept consistent by the guards (guards.h), which
 // also let a savestate outlive a reload of its map (a death or a restart in
-// challenge mode); a different map drops them. Windows only for now: every
-// call fails on Linux, where the OS layer has none of it. adapted from
+// challenge mode); a different map drops them. adapted from
 // ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates {
 
 	// the slots a savestate can be kept in.
 	inline constexpr std::size_t slot_limit{ 9 };
 
-	// the game's modules: whose writable sections a savestate copies, and
-	// whose calls the hooks count as the game's.
-	inline constexpr const char* game_modules{
-	    "engine.dll client.dll server.dll matchmaking.dll vstdlib.dll materialsystem.dll shaderapivk.dll datacache.dll "
-	    "studiorender.dll stdshader_dx9.dll vphysics.dll vscript.dll vgui2.dll vguimatsurface.dll inputsystem.dll "
-	    "soundsystem.dll soundemittersystem.dll scenefilecache.dll filesystem_stdio.dll localize.dll mdllib.dll "
-	    "vaudio_miles.dll vaudio_speex.dll valve_avi.dll launcher.dll" };
-
 	// the arena's address space, and the least it falls back to.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
-
-	// this OS has them.
-	bool supported( ) noexcept;
 
 	// from the client's start, before the engine is loaded: watch the
 	// modules as they load and hook each one before it runs (tier0's

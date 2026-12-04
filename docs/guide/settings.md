@@ -109,7 +109,7 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **Savestates** | Save and load the player's position and state |
-| **Instant savestates** | Keeps savestates in memory, from the next start: they load in a moment and work in challenge mode (Windows only) |
+| **Instant savestates** | Keeps savestates in memory, from the next start: they load in a moment and work in challenge mode |
 | **Bookmarks** | Bookmark positions and teleport back to them |
 | **Noclip** | Fly through walls |
 | **Timescale** | Slow the game down or speed it up |

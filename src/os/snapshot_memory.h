@@ -16,8 +16,7 @@
 // stores the copies of the game's memory go to, stopping every other thread
 // for the copy, module load notifications and the handful of file and stack
 // queries the snapshot guards need. the implementations are
-// snapshot_memory_windows.cpp and snapshot_memory_linux.cpp; Linux has none of
-// it yet (every call fails), so instant savestates stay off there.
+// snapshot_memory_windows.cpp and snapshot_memory_linux.cpp.
 //
 // everything here is safe to call while the other threads are stopped: none
 // of it takes a lock a stopped thread may hold, allocates or logs.
@@ -49,6 +48,10 @@ namespace p2sr::os {
 	// now or the last reset_written. commit_pages makes it usable; it is
 	// never released. null when it can't be reserved.
 	void* reserve_watched( std::size_t size ) noexcept;
+
+	// whether the OS records the writes at all. Linux doesn't (soft-dirty pages
+	// aren't in every kernel): every page counts as written there.
+	bool writes_watched( ) noexcept;
 
 	// the pages of [start, start + size) written since the last reset, in
 	// out (at most max of them). overflow: the list is incomplete (more than
@@ -88,9 +91,9 @@ namespace p2sr::os {
 	// has none.
 	void image_name( std::uintptr_t base, char* out, std::size_t size ) noexcept;
 
-	// a file the game opened, by its OS handle value: where its pointer is and
-	// how long it is (false for anything but a file on disk), and putting
-	// both back.
+	// a file the game opened, by its OS handle value (Linux: its FILE*): where
+	// its pointer is and how long it is (false for anything but a file on
+	// disk), and putting both back.
 	bool file_position( std::uintptr_t file, std::int64_t& position, std::int64_t& size ) noexcept;
 	bool set_file_position( std::uintptr_t file, std::int64_t position ) noexcept;
 	bool truncate_file( std::uintptr_t file, std::int64_t size ) noexcept;

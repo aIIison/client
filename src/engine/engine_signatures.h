@@ -318,8 +318,11 @@ namespace p2sr::game {
 
 		// instant savestates (#619, docs/re/savestates.md). a null name: not
 		// known on this OS, and savestates use the game's own save there.
-		// tier0's allocator, CStdMemAlloc by its MSVC RTTI name, and the slots
-		// of IMemAlloc the arena takes over; every one is checked by the
+		// the game's modules, with a space around each name: a savestate
+		// copies their writable sections, and their calls are the game's.
+		const char* game_modules{ };
+		// Windows: tier0's allocator, CStdMemAlloc by its RTTI name, and the
+		// slots of IMemAlloc the arena takes over; every one is checked by the
 		// bytes of stack arguments its function pops before it is patched.
 		const char* mem_alloc_type{ };
 		std::size_t mem_alloc_alloc_debug_slot{ };
@@ -355,12 +358,13 @@ namespace p2sr::game {
 		const char*    engine_type{ };
 		std::ptrdiff_t engine_frame_timing{ };
 		std::size_t    engine_frame_timing_size{ };
-		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos (binkw32)
-		// a savestate keeps alive.
+		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos a savestate
+		// keeps alive. -1: the decoder functions pop nothing to check.
 		const char* audio_module{ };
 		const char* audio_type{ };
 		std::size_t audio_create_decoder_slot{ };
 		std::size_t audio_destroy_decoder_slot{ };
+		int         audio_decoder_popped_bytes{ -1 };
 		const char* bink_module{ };
 		const char* bink_open_export{ };
 		const char* bink_close_export{ };
