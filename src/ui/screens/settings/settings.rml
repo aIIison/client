@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
@@ -131,7 +132,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
@@ -141,21 +142,7 @@
 			</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
-				<div class="search-results swap" data-class-hidden="!searching">
-					<div class="empty-state swap" data-class-hidden="results.size != 0">No settings match your search.</div>
-					<div data-for="result : results">
-						<div class="owner-heading appear" data-if="result.kind == 0">{{ result.label }}</div>
-						<div class="eyebrow section-heading appear" data-if="result.kind == 1">{{ result.label }}</div>
-						<div class="setting search-result appear" data-if="result.kind == 2" data-event-click="result(result.index)">
-							<div class="setting-text">
-								<div class="setting-label">{{ result.label }}</div>
-								<div class="setting-description" data-if="result.description != ''">{{ result.description }}</div>
-							</div>
-							<img class="search-result-go" src="../../theme/icons/chevron-right.tga"/>
-						</div>
-					</div>
-					<div class="setting-note search-more swap" data-class-hidden="!truncated">More settings match. Type more to narrow them down.</div>
-				</div>
+				<template src="p2sr-settings-search"/>
 				<div class="swap" data-class-hidden="searching" data-for="row : rows">
 					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; row.button == ''">{{ row.label }}</div>
 					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; row.button != ''">

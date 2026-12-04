@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17). One
@@ -119,7 +120,7 @@
 					<div class="nav-page" data-class-selected="entry.id == page_id" data-event-click="page(entry.index)">{{ entry.label }}</div>
 					<div class="nav-sections" data-if="entry.id == page_id">
 						<div data-for="section : sections">
-							<div class="nav-section" data-if="section.page == page" data-class-selected="section.index == subsection &amp;&amp; query == ''" data-event-click="section(section.index)">{{ section.label }}</div>
+							<div class="nav-section" data-if="section.page == page" data-class-selected="section.index == subsection &amp;&amp; !searching" data-event-click="section(section.index)">{{ section.label }}</div>
 						</div>
 					</div>
 				</div>
@@ -129,7 +130,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search this page" data-attr-value="query" data-event-change="search(ev.value)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
@@ -139,11 +140,10 @@
 			</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
-				<div class="settings-empty" data-if="matches == 0">No settings match your search.</div>
-				<div data-for="row : rows">
-					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query == '' &amp;&amp; row.section == subsection">{{ row.label }}</div>
-					<div class="eyebrow section-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query != ''">{{ row.label }}</div>
-					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)" data-class-highlighted="row.id == highlight">
+				<template src="p2sr-settings-search"/>
+				<div class="swap" data-class-hidden="searching" data-for="row : rows">
+					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; row.section == subsection">{{ row.label }}</div>
+					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; row.section == subsection" data-class-highlighted="row.id == highlight">
 						<div class="option-text">
 							<div class="setting-label">{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>

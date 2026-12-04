@@ -110,8 +110,7 @@ namespace p2sr::game_options {
 		             ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( option_section_t ),
 		                           m_model.section_count( ) ) &&
 		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
-		             ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
-		             ui.bind_integer( m_handle, "matches", &m_matches ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
 		             m_dropdown.bind( ui, m_handle, dropdown ) && m_values.bind( ui, m_handle );
 		m_values.set_capture( member_callback< &GameOptionsScreen::capture_setting_bind >, this );
@@ -123,13 +122,7 @@ namespace p2sr::game_options {
 		event( "opened", []( void* context, const char* const*, std::size_t ) {
 			screen_of( context ).opened( );
 		} );
-		// a search lists the page's matches from every sub-section; picking
-		// a sub-section ends it, as on the settings list.
-		event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.set_query( count > 0 ? arguments[ 0 ] : "" );
-			screen.publish( );
-		} );
+		// picking a sub-section ends a search, as on the settings list.
 		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t section{ };
 			if( argument_number( arguments, count, section ) )
@@ -213,6 +206,8 @@ namespace p2sr::game_options {
 				screen.publish( );
 			} else if( screen.m_values.showing( ) ) {
 				screen.m_values.close( );
+			} else if( screen.m_settings->search( ).searching( ) ) {
+				screen.m_settings->end_search( );
 			} else {
 				screen.close( );
 			}
@@ -222,7 +217,7 @@ namespace p2sr::game_options {
 		} );
 
 		// the pages sit in Settings' navigation, which the document shows too.
-		bound = bound && settings.bind_navigation( m_handle );
+		bound = bound && settings.bind_navigation( m_handle ) && settings.bind_search( m_handle );
 		for( std::size_t page = 0; page < page_count; ++page )
 			bound = bound && ui.add_screen( screen_ids[ page ], document ) && settings.add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] );
 
@@ -272,8 +267,6 @@ namespace p2sr::game_options {
 			m_settings->set_subsection( m_handle, 0 );
 
 		m_capturing = m_model.capturing( );
-		m_matches   = static_cast< std::int32_t >( m_model.matching_rows( static_cast< page_t >( m_page ) ) );
-		copy_text( m_query, m_model.query( ) );
 		m_ui->dirty_all( m_handle );
 	}
 
@@ -281,7 +274,6 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model || section < 0 )
 			return false;
 
-		m_model.set_query( "" );
 		m_highlight = -1;
 		m_settings->set_subsection( m_handle, section );
 		publish( );
@@ -298,8 +290,6 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::search_entries( page_t page, settings::search_add_fn_t add, void* sink ) {
-		if( m_model.query( )[ 0 ] )
-			m_model.set_query( "" );
 		if( *m_model.row_count( ) == 0 )
 			m_model.refresh( );
 
@@ -313,20 +303,19 @@ namespace p2sr::game_options {
 			if( row.m_heading )
 				section = row.m_label;
 			else
-				add( sink, { row.m_label, row.m_description, section, nullptr, row.m_section, row.m_id } );
+				add( sink, { row.m_label, row.m_description, section, m_model.name_of( static_cast< std::size_t >( row.m_id ) ), row.m_section, row.m_id } );
 		}
 	}
 
 	void GameOptionsScreen::opened( ) {
 		// every page is the same document: the one showing says which page
-		// this is. another page's search doesn't follow it there. both share
+		// this is. both share
 		// the model too, so the page left behind shows the new rows already:
 		// they fade in on their own.
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
 				copy_text( m_page_id, page_ids[ page ] );
-				m_model.set_query( "" );
 				m_settings->turn_page( m_handle );
 			}
 		}
@@ -400,6 +389,7 @@ namespace p2sr::game_options {
 
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_settings->end_search( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
 	}

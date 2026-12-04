@@ -98,7 +98,7 @@ namespace p2sr::game_options {
 		void opened( );
 
 		// a page's rows for Settings' search, read as opening it does when
-		// no page was open yet; the page's own search is ended.
+		// no page was open yet.
 		void search_entries( page_t page, settings::search_add_fn_t add, void* sink );
 
 		GameOptionsModel          m_model;
@@ -113,8 +113,6 @@ namespace p2sr::game_options {
 		// the navigation's ("subsection", SettingsScreen::bind_navigation).
 		std::int32_t m_page{ };
 		char         m_page_id[ 16 ]{ "video" };
-		char         m_query[ 64 ]{ };
-		std::int32_t m_matches{ };
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
 

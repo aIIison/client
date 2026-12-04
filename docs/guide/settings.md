@@ -9,7 +9,7 @@ The left side lists the pages, in this order: **Client**, **Video**, **Audio**, 
 **Binds**, **Mods**, **Modpacks**, **Triggers** and **About**. **Client** has the sections below
 it. Pick one to show it.
 
-- **Search all settings** at the top of **Client** finds rows on every page: the client's own
+- **Search all settings** at the top of the page finds rows on every page: the client's own
   sections and mods, **Video**, **Audio**, **Controls** and **Binds**. It looks at a row's name,
   its description and its section, and every word you type has to appear somewhere ("hud scale"
   and "scale hud" find the same row). Pages without rows of their own, like **Triggers**, are
@@ -22,9 +22,8 @@ it. Pick one to show it.
   puts the old one back. **Up** and **Down** step it like **-** and **+**; hold **Shift** (or use
   **Page Up** and **Page Down**) for ten steps at once, **Alt** for a tenth of one. The HUD layout
   editor's numbers work the same way.
-- **Ctrl+F** jumps to the search box, here and on every other screen that has one.
-- The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
-  filters that page.
+- **Ctrl+F** jumps to the search box, here and on every other screen that has one. The search box
+  on **Video**, **Audio**, **Controls** and **Binds** is the same one.
 - A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
   press Enter or leave the field to apply it. A choice opens a dropdown.
 - **Reset** on a row puts that setting back to its default.

@@ -29,8 +29,8 @@ Each action lists the keys it has. An action can have several.
 - The client lets go of every held action when the key goes up. Without the client the game only
   lets go of the first one.
 
-The search box at the top finds an action by name. The sections on the left jump between the
-groups below.
+The search box at the top finds an action by name, and every other setting too. The sections
+on the left jump between the groups below.
 
 ## The actions
 
