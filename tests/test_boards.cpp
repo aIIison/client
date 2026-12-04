@@ -959,7 +959,16 @@ namespace p2sr::tests {
 			const std::vector< leaderboard::segment_t > doors{ { "Doors - Ground Blue", 141 }, { "Doors - Ground Orange", 8 }, { "Doors - Portal", 92 }, { "Doors - Portal Entry", 21 }, { "Doors - End Trigger Blue", 31 }, { "Doors - End Trigger Orange", 19 }, { "Doors - Flags Orange", 59 }, { "Doors - Flags Blue", 3 }, { "Doors - End", 0 } };
 			golds.clear( );
 			boards::import_golds( split_set( "Doors", { "Ground Blue", "Ground Orange", "Portal", "Portal Entry", "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" }, "End" ), "mp_coop_doors", doors.data( ), doors.size( ), golds );
-			const bool coop = total( golds ) == 374 && text_is( golds.back( ).m_segment.m_name, "End" ) && golds.back( ).m_segment.m_ticks == 0;
+			// its pairs are one checkpoint each (#723), at 149, 312 and 374; the
+			// players' own golds follow under their rules' names.
+			constexpr const char*  names[]{ "Ground", "Portal", "Portal Entry", "End Trigger", "Flags", "End" };
+			constexpr std::int32_t ticks[]{ 149, 241, 262, 312, 374, 374 };
+			bool                   coop = golds.size( ) == 12 && text_is( golds[ 6 ].m_segment.m_name, "Ground Blue" ) && golds[ 6 ].m_segment.m_ticks == 141;
+			std::int32_t           sum{ };
+			for( std::size_t index = 0; coop && index < 6; ++index ) {
+				sum += golds[ index ].m_segment.m_ticks;
+				coop = text_is( golds[ index ].m_segment.m_name, names[ index ] ) && sum == ticks[ index ];
+			}
 
 			return single && coop;
 		}

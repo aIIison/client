@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-04 · maintainer · A coop pair of splits is one checkpoint
+**Decision:** a chamber's Blue and Orange splits of the same place show as one checkpoint. Its time is
+the later of the two hits, and each player's own time stays visible.
+**Means:** [#723](https://github.com/aIIison/client/issues/723): the HUD, comparisons, golds and sum of
+best use checkpoints (`data/checkpoints.h`). Trigger sets, stored splits, timer events and the coop link
+keep one split per player. The coop guide and docs/triggers.md say so.
+
 ### 2026-12-04 · maintainer · The sum of best includes the way to the finish
 **Decision:** the time from the last split to the finish is a segment like any other: it has a gold,
 named after the chamber's stop rule, and counts in the sum of best.

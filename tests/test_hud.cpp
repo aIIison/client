@@ -1248,7 +1248,9 @@ namespace p2sr::tests {
 				sources.m_triggers          = &m_matcher;
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
-				return m_timer.install( { &m_events, nullptr, nullptr } ) && m_hud.install( sources );
+				timer::timer_sources_t timer{ &m_events, nullptr, nullptr };
+				timer.m_triggers = &m_matcher;
+				return m_timer.install( timer ) && m_hud.install( sources );
 			}
 
 			// a map loads with this set (none: nullptr) and its level starts.
@@ -1325,6 +1327,28 @@ namespace p2sr::tests {
 				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started, hit, restarted, moved, bare, rig.rows( ).c_str( ) );
 
 			return loaded && started && hit && restarted && moved && bare;
+		}
+
+		// a coop chamber's pair of splits is one row (#723), reached once both
+		// players are there.
+		bool test_coop_checkpoints( ) {
+			route_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const triggers::trigger_set_t chamber = route_set( { "Ground Blue", "Ground Orange", "Portal" } );
+			const bool                    loaded  = rig.load( "mp_route", &chamber ) && rig.rows( ) == "Ground -, Portal -";
+			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
+			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
+			rig.frame( );
+			const bool first = rig.rows( ) == "Ground -*, Portal -" && std::strcmp( rig.m_hud.splits( )[ 0 ].m_players, "Blue \xE2\x80\x94, Orange 1.66" ) == 0;
+			rig.m_timer.split( "Ground Blue", rig.m_tick + 119 );
+			rig.frame( );
+			const bool both = rig.rows( ) == "Ground x, Portal -*" && std::strcmp( rig.m_hud.splits( )[ 0 ].m_players, "Blue 2.00, Orange 1.66" ) == 0 && !rig.m_hud.splits( )[ 1 ].m_players[ 0 ];
+			if( !( loaded && first && both ) )
+				std::printf( "  loaded=%d first=%d both=%d rows=%s players=%s\n", loaded, first, both, rig.rows( ).c_str( ), rig.m_hud.splits( )[ 0 ].m_players );
+
+			return loaded && first && both;
 		}
 
 		// a coop guest's HUD (#428): no server in the process, so the state
@@ -2847,6 +2871,7 @@ namespace p2sr::tests {
 		    { "partner_delta", test_partner_delta },
 		    { "partner_delta_hidden", test_partner_delta_hidden },
 		    { "route_splits", test_route_splits },
+		    { "hud coop checkpoints", test_coop_checkpoints },
 		    { "guest_hud", test_guest_hud },
 		    { "option_table", test_option_table },
 		    { "option_setting", test_option_setting },

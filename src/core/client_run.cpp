@@ -459,8 +459,8 @@ namespace p2sr {
 		input.m_map         = m_timer.map( );
 		input.m_ticks       = m_timer.ticks( );
 		input.m_previous_pb = m_timer.pb_ticks( );
-		input.m_splits      = m_timer.splits( );
-		input.m_split_count = m_timer.split_count( );
+		input.m_splits      = m_timer.checkpoints( );
+		input.m_split_count = m_timer.checkpoint_count( );
 		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
 		input.m_check       = upload_check( );
 		input.m_saved       = m_timer.saved( );

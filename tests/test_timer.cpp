@@ -1186,7 +1186,45 @@ namespace p2sr::tests {
 			return carried_on && restarted;
 		}
 
+		// a coop pair of splits is one checkpoint at the later hit (#723): for
+		// a run played here in both orders, compared against its PB, and for a
+		// guest that gets the host's splits by name.
+		bool test_timer_checkpoints( ) {
+			const auto is = []( const timer::live_split_t& live, const char* name, std::int32_t ticks, std::int32_t segment ) {
+				return std::strcmp( live.m_split.m_name, name ) == 0 && live.m_split.m_ticks == ticks && live.m_segment == segment;
+			};
+
+			TempFolder folder{ "timer_checkpoints" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "mp_coop_doors" );
+
+			// Blue first at the ground, Orange first at the flags.
+			constexpr split_t hits[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+			rig.start( 1000 );
+			for( const split_t& hit : hits )
+				rig.m_timer.split( hit.m_name, 1000 + hit.m_ticks );
+			const bool merged = rig.m_timer.split_count( ) == 5 && rig.m_timer.checkpoint_count( ) == 3 && is( rig.m_timer.checkpoints( )[ 0 ], "Ground", 149, 149 ) &&
+			                    is( rig.m_timer.checkpoints( )[ 1 ], "Portal", 241, 92 ) && is( rig.m_timer.checkpoints( )[ 2 ], "Flags", 374, 133 );
+			rig.stop( 1374, 374, true );
+			const bool best = rig.m_timer.chamber_sum_of_best( ) == 374;
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// the next attempt is a host's, followed.
+			const bool followed = rig.m_timer.follow_start( 3000 ) && rig.m_timer.compare_split_count( ) == 3 && rig.m_timer.compare_splits( )[ 2 ].m_ticks == 374 &&
+			                      rig.m_timer.chamber_sum_of_best( ) == 374 && rig.m_timer.follow_split( "Ground Orange", 120 ) && rig.m_timer.follow_split( "Ground Blue", 139 );
+			const bool guest = rig.m_timer.checkpoint_count( ) == 1 && is( rig.m_timer.checkpoints( )[ 0 ], "Ground", 139, 139 ) && rig.m_timer.checkpoints( )[ 0 ].m_pb_delta == -10 &&
+			                   rig.m_timer.checkpoints( )[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 364;
+			if( !( merged && best && followed && guest ) )
+				std::printf( "  merged=%d best=%d followed=%d guest=%d\n", merged, best, followed, guest );
+
+			return merged && best && followed && guest;
+		}
+
 		constexpr test_t tests[]{
+		    { "timer checkpoints", test_timer_checkpoints },
 		    { "timer coop pause", test_timer_coop_pause },
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },

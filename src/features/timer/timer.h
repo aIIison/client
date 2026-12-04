@@ -433,6 +433,7 @@ namespace p2sr::timer {
 			return m_pb_split_count;
 		}
 
+		// the attempt's hits, one split per trigger.
 		const live_split_t* splits( ) const noexcept {
 			return m_splits.data( );
 		}
@@ -441,13 +442,35 @@ namespace p2sr::timer {
 			return m_split_count;
 		}
 
+		// the splits as players read them: a coop pair ("Ground Blue" and
+		// "Ground Orange") is one checkpoint, "Ground", at the later of the
+		// two, once both players reached it (#723). every comparison below
+		// is against these.
+		const live_split_t* checkpoints( ) const noexcept {
+			return m_checkpoints.data( );
+		}
+
+		std::size_t checkpoint_count( ) const noexcept {
+			return m_checkpoint_count;
+		}
+
+		// the route's checkpoints: the PB's with its times, else the trigger
+		// set's without any.
+		const split_t* route( ) const noexcept {
+			return m_route.data( );
+		}
+
+		std::size_t route_count( ) const noexcept {
+			return m_route_count;
+		}
+
 		// sum of best for the current chamber, golds updated by this attempt
 		// while it counts; no_time while a split of the route has no gold.
 		std::int32_t chamber_sum_of_best( ) const noexcept;
 
 		// the chamber's golds (best segments by split name, route order) as
 		// they were before this attempt, with the player's board run's
-		// segments in them (#658); its new golds are in splits( ).
+		// segments in them (#658); its new golds are in checkpoints( ).
 		const split_t* golds( ) const noexcept {
 			return m_golds.data( );
 		}
@@ -593,6 +616,7 @@ namespace p2sr::timer {
 		void        load_pb( );
 		const char* finish_name( ) const noexcept;
 		void        improve_finish( std::int32_t segment ) noexcept;
+		void        improve_golds( const split_t* run, std::size_t count ) noexcept;
 
 		// the PB from the local one and the player's board run, as the
 		// boards know it now, whose segments are golds too; the splits taken
@@ -618,6 +642,10 @@ namespace p2sr::timer {
 		// m_splits[ m_split_count ] from a name and the run's time, against
 		// the PB and golds; the caller counts it.
 		void measure_split( const char* name, std::int32_t ticks );
+		void measure( const char* name, std::int32_t ticks, std::int32_t previous, const split_t* pb_splits, std::size_t pb_count, live_split_t& live ) const noexcept;
+
+		// works checkpoints( ) out from the splits.
+		void update_checkpoints( ) noexcept;
 
 		// a watched demo's frame: the run at the game's tick, or the watch's
 		// end once playback stays off.
@@ -666,7 +694,7 @@ namespace p2sr::timer {
 		std::array< split_t, max_store_splits > m_golds{ };
 		std::size_t                             m_gold_count{ };
 		std::int32_t                            m_finish_gold{ no_time };  // from the last split to the finish (#722), not one of m_golds
-		std::array< split_t, max_store_splits > m_route{ };                // names only (load_route)
+		std::array< split_t, max_store_splits > m_route{ };                // load_route
 		std::size_t                             m_route_count{ };
 		std::uint32_t                           m_route_revision{ };  // the trigger set's at the last load
 
@@ -693,6 +721,8 @@ namespace p2sr::timer {
 
 		std::array< live_split_t, max_store_splits > m_splits{ };
 		std::size_t                                  m_split_count{ };
+		std::array< live_split_t, max_store_splits > m_checkpoints{ };
+		std::size_t                                  m_checkpoint_count{ };
 
 		// the watched demo's run (watch( )): the game's tick at its first
 		// frame of playback, the frames since playback was last seen, and the

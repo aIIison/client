@@ -121,5 +121,11 @@ counts in runs. With a partner who doesn't use the client, coop plays as the sto
 ## In the HUD and the finish panel
 
 The [HUD](hud.md) works for the host and for the guest (orange). The timer shows your partner's
-delta when they use the client too. A guest's run-finished panel shows "Your host's time", since
+delta when they use the client too.
+
+A checkpoint both players have to reach is one row. Its time is the later of the two, and the line
+under it says when Blue (Atlas) and Orange (P-body) each got there. The PB, the golds and the sum of
+best count these checkpoints.
+
+A guest's run-finished panel shows "Your host's time", since
 the host's game times the chamber.

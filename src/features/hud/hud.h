@@ -253,6 +253,10 @@ namespace p2sr::hud {
 		// its segment set a gold (gold_flash_seconds).
 		char m_save[ 16 ];
 		bool m_flash;
+
+		// a coop checkpoint's two players and when each reached it (#723):
+		// "Blue 2.35, Orange -", "" for a split of both.
+		char m_players[ 48 ]{ };
 	};
 
 	// how long a split that just set a gold keeps its highlight: the
@@ -615,6 +619,7 @@ namespace p2sr::hud {
 		// until m_flash_until on the HUD's clock: the timer's split by index.
 		bool        m_flashing{ };
 		std::size_t m_flash_split{ };
+		std::size_t m_last_checkpoint_count{ };
 		double      m_flash_until{ };
 
 		// every row as worked out (m_rows), and those shown (m_splits).
