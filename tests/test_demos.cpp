@@ -1145,16 +1145,16 @@ namespace p2sr::tests {
 			// all by default (#719): only input and what coop timing needs run.
 			const char* exec       = "exec autoexec";
 			const char* timing     = "stop_transition_videos_fadeout 1";
-			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' && block.filter( "+jump" ) == std::string_view( "+jump" ) &&
+			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' && std::strcmp( block.filter( "+jump" ), "+jump" ) == 0 &&
 			                        block.filter( timing ) == timing;
 
 			// a saved choice stays what it was.
-			const bool listed = model.choose( mode, 1 ) && block.mode( ) == demos::command_block_t::list && block.filter( "echo hi" ) == std::string_view( "echo hi" ) &&
+			const bool listed = model.choose( mode, 1 ) && block.mode( ) == demos::command_block_t::list && std::strcmp( block.filter( "echo hi" ), "echo hi" ) == 0 &&
 			                    block.install( config ) && block.mode( ) == demos::command_block_t::list;
 
 			// the player edits the list: an entry added, one taken out.
 			const bool edited = model.set_value( list, "Echo, bind  ,+jump" ) && block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
-			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' && block.filter( "+jump" ) == std::string_view( "+jump" );
+			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' && std::strcmp( block.filter( "+jump" ), "+jump" ) == 0;
 			// a long list shows whole in its row.
 			model.rebuild( );
 			bool shown = false;

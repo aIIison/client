@@ -175,8 +175,11 @@ namespace p2sr::demos {
 		void        file_run_demo( );
 		void        end_run( std::int32_t ticks, bool finished );
 		void        index_and_prune( const demo_t* fresh, std::size_t count );
-		void        post( std::function< void( ) > job );
-		void        worker( );
+		// std::function, not a plain function pointer with a context: each job
+		// owns the paths it works on (copied when posted), and a context would
+		// need heap storage for them.
+		void post( std::function< void( ) > job );
+		void worker( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
