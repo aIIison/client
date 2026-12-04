@@ -695,6 +695,16 @@ namespace p2sr::tests {
 			return stop.m_stopped && stop.m_finished && stop.m_ticks == 1234 && stop.m_stop_tick == 1300 && !timer.running( ) && !timer.finish_ticks( 1, 1301 ).m_stopped;
 		}
 
+		// a fly is reported once, when it starts: a count of beams without a beam.
+		bool test_crouch_fly_tracker( ) {
+			constexpr std::uint32_t none{ 0xffffffff };
+			CrouchFlyTracker        fly;
+			const bool              calm = !fly.sample( 0, none ) && !fly.sample( 1, 0x1234 ) && !fly.sample( 0, 0x1234 ) && !fly.sample( -1, none );
+			const bool              once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
+			// back in a beam, or out of every beam, ends it; the next one counts again.
+			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) && fly.sample( 1, none );
+		}
+
 		// every level event fires exactly once, and restart only for the same
 		// map without the menu in between.
 		bool test_level_tracker( ) {
@@ -1606,6 +1616,36 @@ namespace p2sr::tests {
 			return found && typed && missing && field_offset( unknown, own, "m_flGravity", data_map::field_float ) == -1;
 		}
 
+		// #653: a field inside an embedded structure, from the entity's start.
+		bool test_embedded_field_offset( ) {
+			constexpr std::size_t    field_size{ 0x40 };
+			constexpr std::ptrdiff_t field_map{ 0x20 };
+			const entity_layout_t    layout{ 0, 0, 0, 0, 0, 0, field_size, field_map };
+
+			alignas( 4 ) std::uint8_t inner_field[ field_size ]{ };
+			put( inner_field, data_map::field_name, "m_hTractorBeam" );
+			put( inner_field, data_map::field_type, data_map::field_handle );
+			put( inner_field, data_map::field_offset, std::int32_t{ 0x188 } );
+			alignas( 4 ) std::uint8_t inner[ 16 ]{ };
+			put( inner, data_map::fields, static_cast< const void* >( inner_field ) );
+			put( inner, data_map::field_count, std::int32_t{ 1 } );
+
+			alignas( 4 ) std::uint8_t own_field[ field_size ]{ };
+			put( own_field, data_map::field_name, "m_PortalLocal" );
+			put( own_field, data_map::field_type, data_map::field_embedded );
+			put( own_field, data_map::field_offset, std::int32_t{ 0x13c4 } );
+			put( own_field, field_map, static_cast< const void* >( inner ) );
+			alignas( 4 ) std::uint8_t own[ 16 ]{ };
+			put( own, data_map::fields, static_cast< const void* >( own_field ) );
+			put( own, data_map::field_count, std::int32_t{ 1 } );
+
+			const auto offset = [ & ]( const char* outer, const char* name, std::int32_t type ) {
+				return embedded_field_offset( layout, own, outer, name, type );
+			};
+			return offset( "m_PortalLocal", "m_hTractorBeam", data_map::field_handle ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", data_map::field_float ) == -1 &&
+			       offset( "m_PortalLocal", "m_nope", data_map::field_handle ) == -1 && offset( "m_nope", "m_hTractorBeam", data_map::field_handle ) == -1;
+		}
+
 		// #429: an entity's names, box and outputs, read through its data
 		// maps as the server lays them out (32-bit, typedescription_t 0x3c).
 		bool test_map_entities( ) {
@@ -1725,6 +1765,8 @@ namespace p2sr::tests {
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },
+		    { "embedded_field_offset", test_embedded_field_offset },
+		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "batch_buttons", test_batch_buttons },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },

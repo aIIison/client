@@ -47,12 +47,17 @@ namespace p2sr {
 		// can't fire them (#103).
 		constexpr bool server_only( event_t event ) noexcept {
 			return event == event_t::player_spawn || event == event_t::cm_timer_start || event == event_t::cm_timer_stop ||
-			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags;
+			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
 		}
 
 		template < typename value_t >
 		value_t read( const void* base, std::ptrdiff_t offset ) noexcept {
 			return Address{ base }.at< value_t >( offset );
+		}
+
+		entity_layout_t entity_layout( const game::engine_signatures_t& names ) noexcept {
+			return { names.entity_class_name, names.entity_target_name, names.entity_abs_origin, names.entity_abs_angles,
+			         names.entity_collision_mins, names.entity_collision_maxs, names.type_description_size, names.type_description_map };
 		}
 
 		float normalised_move( float move, const con_var_t* speed ) noexcept {
@@ -811,9 +816,12 @@ namespace p2sr {
 			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; cm_timer_start and cm_timer_stop are off" );
 		}
 
-		// the trigger view's map triggers read entity fields; none are scanned.
+		// the trigger view's map triggers and the crouch fly read entity
+		// fields; none are scanned.
 		if( m_signatures->base_entity_get_data_desc_map_slot == 0 )
-			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws split zones but not the map's triggers" );
+			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws split zones but not the map's triggers, and crouch_fly is off" );
+		else
+			m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = true;
 	}
 
 	void EngineBridge::remove_hooks( ) {
@@ -923,8 +931,7 @@ namespace p2sr {
 			return false;
 		}
 
-		const entity_layout_t layout{ names->entity_class_name, names->entity_target_name, names->entity_abs_origin, names->entity_abs_angles,
-		                              names->entity_collision_mins, names->entity_collision_maxs, names->type_description_size, names->type_description_map };
+		const entity_layout_t layout = entity_layout( *names );
 		const void*           outputs{ };
 		// edict 0 is the world and the players follow it: neither is a trigger.
 		for( std::int32_t index = 1 + globals->m_max_clients; index < globals->m_max_entities; ++index ) {
@@ -953,8 +960,7 @@ namespace p2sr {
 			return false;
 		}
 
-		const entity_layout_t layout{ names->entity_class_name, names->entity_target_name, names->entity_abs_origin, names->entity_abs_angles,
-		                              names->entity_collision_mins, names->entity_collision_maxs, names->type_description_size, names->type_description_map };
+		const entity_layout_t layout  = entity_layout( *names );
 		const void*           map     = call_virtual< const void* >( player, names->base_entity_get_data_desc_map_slot );
 		const std::ptrdiff_t  damage  = betsrighter ? field_offset( layout, map, "m_takedamage", data_map::field_character ) : 0;
 		const std::ptrdiff_t  gravity = fly ? field_offset( layout, map, "m_flGravity", data_map::field_float ) : 0;
@@ -1166,6 +1172,7 @@ namespace p2sr {
 				player                   = player_state_t{ };
 				m_alive[ number ]        = false;
 				m_buttons_seen[ number ] = 0;
+				m_crouch_fly[ number ]   = CrouchFlyTracker{ };
 				continue;
 			}
 
@@ -1189,7 +1196,33 @@ namespace p2sr {
 			if( alive && !m_alive[ number ] )
 				m_events->dispatch( player_spawn_event_t{ number, tick } );
 			m_alive[ number ] = alive;
+
+			sample_crouch_fly( number, entity, tick );
 		}
+	}
+
+	void EngineBridge::sample_crouch_fly( std::int32_t number, const void* player, std::int32_t tick ) {
+		bool& known = m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ];
+		if( !known )
+			return;
+
+		// every player is the same class: found once, with the first one.
+		if( m_beam_handle_offset == 0 ) {
+			const void* map      = call_virtual< const void* >( const_cast< void* >( player ), m_signatures->base_entity_get_data_desc_map_slot );
+			m_beam_handle_offset = embedded_field_offset( entity_layout( *m_signatures ), map, "m_PortalLocal", "m_hTractorBeam", data_map::field_handle );
+			if( m_beam_handle_offset < 0 ) {
+				known = false;
+				m_events->set_available( event_t::crouch_fly, false );
+				add_problem( "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
+				return;
+			}
+		}
+
+		// the count of beams follows the handle (docs/re/map_triggers.md).
+		const std::uint32_t handle = read< std::uint32_t >( player, m_beam_handle_offset );
+		const std::int32_t  count  = read< std::int32_t >( player, m_beam_handle_offset + static_cast< std::ptrdiff_t >( sizeof( handle ) ) );
+		if( m_crouch_fly[ number ].sample( count, handle ) )
+			m_events->dispatch( crouch_fly_event_t{ number, tick } );
 	}
 
 	void EngineBridge::apply_cm_timer( const cm_timer_change_t& change ) {
@@ -1486,5 +1519,4 @@ namespace p2sr {
 		else if( !bridge->start_challenge_mode( command.Arg( 1 ) ) )
 			console_print( "[p2sr] challenge mode can't start: the game's own path wasn't found (p2sr_status)\n" );
 	}
-
 }

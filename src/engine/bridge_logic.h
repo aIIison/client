@@ -71,6 +71,25 @@ namespace p2sr {
 		std::int32_t m_ticks{ };     // the last value seen, in ticks
 	};
 
+	// tells when a player starts to crouch fly: the game counts them as in a
+	// funnel's beam, but they hold no beam (docs/re/map_triggers.md). the
+	// bridge samples it once per server tick and player.
+	class CrouchFlyTracker {
+	public:
+		// true on the tick the fly starts.
+		bool sample( std::int32_t beam_count, std::uint32_t beam_handle ) noexcept {
+			const bool flying  = beam_count > 0 && beam_handle == invalid_handle;
+			const bool started = flying && !m_flying;
+			m_flying           = flying;
+			return started;
+		}
+
+	private:
+		static constexpr std::uint32_t invalid_handle{ 0xffffffff };
+
+		bool m_flying{ };
+	};
+
 	// the level lifecycle from the client's level hooks and a look at the
 	// engine every frame: map_loaded once a map's entities are in,
 	// level_start once the game runs it, level_end when it shuts down, and

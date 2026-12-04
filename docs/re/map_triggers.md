@@ -194,6 +194,45 @@ written.
 - **Risks:** an update that renames a field or changes its type: then nothing is written, and
   the console says the setups couldn't be given.
 
+## Crouch fly (#653)
+
+`crouch_fly` fires when a player starts to crouch fly: the game counts them as in a funnel's beam,
+but they hold no beam, so they float without being carried. `EngineBridge::sample_crouch_fly`
+reads two fields of both server players once per server tick and reports the step into that state
+(`CrouchFlyTracker`). Nothing is hooked or scanned.
+
+### `m_PortalLocal.m_hTractorBeam` (`FIELD_EHANDLE`) and the count after it
+
+- **Module:** `server.dll` (Windows), `server.so` (Linux), `CPortal_Player`'s data map.
+- **Function:**
+  - `m_hTractorBeam` is the beam that carries the player; `0xffffffff` for none.
+  - The `int` right after it (`+4`) counts the beams the player touches. It has no data map entry.
+  - Entering a beam sets the handle and adds one. Leaving the held beam clears the handle and takes
+    one off; with a count left, the game looks for another beam the player is in and holds that.
+  - So a crouch fly is a beam counted once too often: the player left every beam, but the count
+    isn't 0, and their gravity stays off.
+- **Used by:** `EngineBridge::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
+  own data map, `m_hTractorBeam` (13) are found by name (`embedded_field_offset`).
+- **Signature (Windows):** n/a (found by name).
+  - `m_PortalLocal` is at `0x13c4` (its entry is filled in at `0x10362a71`, its own map is
+    `0x10796b1c`), the handle `0x188` into it: `0x154c`, and the count at `0x1550`.
+  - Entering is `0x103709d0` (`inc` of the count at `0x10370afb`); leaving is `0x10370ba0` (the
+    handle set to -1 at `0x10370c3e`, the count's `dec` at `0x10370c44`).
+- **Signature (Linux):** n/a (found by name).
+  - `m_PortalLocal` is at `0x13dc`; the handle is at `0x1564` and the count at `0x1568`.
+  - The embedded map (`CPortalPlayerLocalData`) is `0x11ed2e0`, with the handle's entry at `0x11ed1e0`.
+  - The count goes up at `0x57955e` and is set to 0 at `0x579980`; the handle is set to -1 at
+    `0x57991d` and `0x579cba`.
+- **How found:** the two name strings lead to the entries, the entries to the offsets, and the
+  offsets to the functions above; disassembled from the copies in the table above.
+- **Confidence:** `observed`.
+- **Status:** `verified in game` on Windows (hidden run on `sp_a4_tb_intro`): the fields followed the
+  player in and out of one and two funnels. The crouch fly itself couldn't be scripted, so a
+  throwaway build counted one beam too many on entering; the game then cleared the handle on
+  leaving, and the event fired once for each fly. Linux: read from the binary only.
+- **Risks:** an update that puts another field after the handle: the count would be wrong. A renamed
+  field turns the event off, and `p2sr_status` says so.
+
 ## Limits
 
 - Only entities with an edict are seen. Server-only entities (`logic_relay`, `logic_auto`,

@@ -198,6 +198,9 @@ namespace p2sr::triggers {
 		event( "drop", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggerTools* >( context )->drop_zone( );
 		} );
+		event( "crouch_fly", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->add_crouch_fly( );
+		} );
 		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ -1 };
 			if( argument_number( arguments, count, index ) && index >= 0 )
@@ -398,12 +401,28 @@ namespace p2sr::triggers {
 			return false;
 		}
 
+		show_added( " where you stand" );
+		return true;
+	}
+
+	bool TriggerTools::add_crouch_fly( ) {
+		if( !begin( ) )
+			return false;
+		if( !m_editor.add_crouch_fly( ) ) {
+			say( "The set is full; remove a rule first." );
+			return false;
+		}
+
+		show_added( "" );
+		return true;
+	}
+
+	void TriggerTools::show_added( const char* where ) {
 		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Added %s where you stand. Save to use it.", m_editor.set( ).m_rules.back( ).m_name.c_str( ) );
+		std::snprintf( text, sizeof( text ), "Added %s%s. Save to use it.", m_editor.set( ).m_rules.back( ).m_name.c_str( ), where );
 		say( text );
 		redraw( );
 		publish( );
-		return true;
 	}
 
 	bool TriggerTools::rename( const char* name ) {
@@ -481,11 +500,7 @@ namespace p2sr::triggers {
 			return false;
 		}
 
-		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Added %s. Save to use it.", m_editor.set( ).m_rules.back( ).m_name.c_str( ) );
-		say( text );
-		redraw( );
-		publish( );
+		show_added( "" );
 		return true;
 	}
 
@@ -1011,6 +1026,8 @@ namespace p2sr::triggers {
 			done( edit( ) || m_editor.editing( ) );
 		else if( std::strcmp( verb, "zone" ) == 0 )
 			done( drop_zone( ) && ( !value[ 0 ] || rename( value ) ) );
+		else if( std::strcmp( verb, "crouchfly" ) == 0 )
+			done( add_crouch_fly( ) );
 		else if( std::strcmp( verb, "pick" ) == 0 ) {
 			std::int32_t input{ };
 			done( parse_whole( value, input ) && input >= 0 && pick_input( static_cast< std::size_t >( input ) ) );
@@ -1087,6 +1104,6 @@ namespace p2sr::triggers {
 				print( context, line );
 			}
 		} else
-			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state" );
+			print( context, "[p2sr] p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state" );
 	}
 }

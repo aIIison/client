@@ -160,6 +160,7 @@ namespace p2sr {
 		listening      = events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this ) && listening;
 		listening      = events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this ) && listening;
 		listening      = events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this ) && listening;
+		listening      = events.add_listener< crouch_fly_event_t >( &on_event< crouch_fly_event_t >, this ) && listening;
 		listening      = events.add_listener< restart_event_t >( &on_event< restart_event_t >, this ) && listening;
 		listening      = events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this ) && listening;
 		listening      = events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this ) && listening;

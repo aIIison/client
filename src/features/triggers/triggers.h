@@ -405,7 +405,7 @@ namespace p2sr::triggers {
 		// false, changing nothing, when the set changed since.
 		bool restore_progress( const progress_t& progress ) noexcept;
 
-		// crouch flying isn't an engine event yet; whoever detects it calls this.
+		// a player started to crouch fly.
 		void crouch_fly( std::int32_t player, std::int32_t tick );
 
 		// for tests and tools: listen without an Events table (replay_splits).
@@ -437,6 +437,7 @@ namespace p2sr::triggers {
 		static void on_entity_input_event( void* context, const entity_input_event_t& event );
 		static void on_portal_event( void* context, const portal_placed_event_t& event );
 		static void on_flags_event( void* context, const cm_flags_event_t& event );
+		static void on_crouch_fly_event( void* context, const crouch_fly_event_t& event );
 		static void on_frame_event( void* context, const frame_event_t& event );
 
 		Events*                     m_events{ };

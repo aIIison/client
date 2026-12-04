@@ -253,17 +253,24 @@ namespace p2sr::triggers {
 		if( m_set.m_rules.size( ) >= Matcher::max_rules )
 			return false;
 
-		std::size_t number = 1;
-		while( name_taken( "Split " + std::to_string( number ), m_set.m_rules.size( ) ) )
-			++number;
-
 		rule_t rule;
-		rule.m_name = "Split " + std::to_string( number );
+		rule.m_name = numbered_name( "Split" );
 		rule.m_kind = rule_kind_t::zone;
 		rule.m_zone = zone_at( feet );
-		m_set.m_rules.push_back( std::move( rule ) );
-		m_selected = static_cast< std::int32_t >( m_set.m_rules.size( ) - 1 );
-		m_dirty    = true;
+		append( std::move( rule ) );
+		return true;
+	}
+
+	bool Editor::add_crouch_fly( ) {
+		if( m_set.m_rules.size( ) >= Matcher::max_rules )
+			return false;
+
+		rule_t rule;
+		rule.m_name   = numbered_name( "Crouch fly" );
+		rule.m_kind   = rule_kind_t::crouch_fly;
+		rule.m_action = action_t::split;
+		rule.m_player = 0;
+		append( std::move( rule ) );
 		return true;
 	}
 
@@ -281,10 +288,14 @@ namespace p2sr::triggers {
 		rule.m_parameter     = input.m_parameter;
 		rule.m_has_parameter = input.m_parameter[ 0 ] != '\0';
 		rule.m_name          = unique_name( ( input.m_target_name[ 0 ] ? rule.m_target_name : rule.m_class_name ) + " " + rule.m_input_name );
+		append( std::move( rule ) );
+		return true;
+	}
+
+	void Editor::append( rule_t rule ) {
 		m_set.m_rules.push_back( std::move( rule ) );
 		m_selected = static_cast< std::int32_t >( m_set.m_rules.size( ) - 1 );
 		m_dirty    = true;
-		return true;
 	}
 
 	bool Editor::remove( std::size_t index ) {
@@ -412,6 +423,14 @@ namespace p2sr::triggers {
 		}
 
 		return false;
+	}
+
+	std::string Editor::numbered_name( const std::string& name ) const {
+		std::size_t number = 1;
+		while( name_taken( name + " " + std::to_string( number ), m_set.m_rules.size( ) ) )
+			++number;
+
+		return name + " " + std::to_string( number );
 	}
 
 	std::string Editor::unique_name( const std::string& name ) const {

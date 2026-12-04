@@ -158,6 +158,10 @@ namespace p2sr::triggers {
 		// the set has Matcher::max_rules rules.
 		bool add_zone( const vector_t& feet );
 
+		// a split on the player's crouch fly, named "Crouch fly <n>" with the
+		// first free n, added at the end and selected. false when the set is full.
+		bool add_crouch_fly( );
+
 		// an entity rule for a logged input, named after its target and
 		// input, added at the end and selected. false when the set is full
 		// or the input names no input or entity.
@@ -196,8 +200,12 @@ namespace p2sr::triggers {
 		bool save( const char* user_data, std::string& error );
 
 	private:
+		void    append( rule_t rule );
 		rule_t* zone_rule( std::size_t index ) noexcept;
 		bool    name_taken( const std::string& name, std::size_t except ) const noexcept;
+
+		// "<name> <n>" with the first n no rule has.
+		std::string numbered_name( const std::string& name ) const;
 
 		// name, or name with " 2", " 3", ... until no rule has it.
 		std::string unique_name( const std::string& name ) const;

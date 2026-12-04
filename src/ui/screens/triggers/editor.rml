@@ -235,6 +235,9 @@
 			</div>
 			<div class="controls">
 				<div class="button small" data-event-click="drop()">Zone where I stand</div>
+				<div class="button small" data-event-click="crouch_fly()">Add crouch-fly split</div>
+			</div>
+			<div class="controls">
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="up()">Up</div>
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="down()">Down</div>
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>

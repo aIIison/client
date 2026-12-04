@@ -107,6 +107,7 @@ settings, `game_options/old_keys.h`).
   no name; with its parameter). As a coop guest of a stock host entity inputs only run on the
   host's server ([docs/re/coop.md](re/coop.md)), so the list says so and stays empty; zones
   still work.
+- *Add crouch-fly split* adds a split named `Crouch fly <n>` that fires when you start to crouch fly.
 - Rules can be renamed (rules that wait for one with `after` follow the new name), moved up
   and down, removed (rules that waited for it no longer wait), and set to Start, Split or Stop.
 - Every rule of the set is listed, whatever the level holds. An entity rule whose entity isn't
@@ -127,7 +128,7 @@ refuses a set that isn't for the loaded map, a broken one or a newer one (by the
 or the set's), and saves it like **Save and test**, so it is the player's own file afterwards.
 `features/share/` holds the code and the panel, which the HUD layout editor shares.
 
-For development and test scripts, `p2sr_trigger edit|zone [name]|inputs|pick <n>|rename
+For development and test scripts, `p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename
 <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the
 selected rule; players use the keys and the panel.
 
@@ -236,8 +237,8 @@ Every rule has a `name` and a `kind`, and may have:
 A point exactly on a box's edge is outside it, as in SAR. Each rule fires at most once per
 run; starting a run (or a new level) makes every rule ready again.
 
-`crouch_fly` needs a crouch-fly event the engine bridge doesn't produce yet; until it does, the
-matcher exposes `Matcher::crouch_fly( player, tick )` for whoever detects it.
+`crouch_fly` fires when the fly starts, not while it lasts. The server sees it, so a coop guest of
+a stock host can't split on it. The editor's *Add crouch-fly split* adds one.
 
 ## SAR's syntax
 
