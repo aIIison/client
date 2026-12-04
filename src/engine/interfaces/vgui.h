@@ -77,11 +77,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t draw_textured_sub_rect_slot{ 103 };
 		static constexpr std::size_t draw_set_texture_material_slot{ 165 };
 		static constexpr std::size_t get_font_tall_slot{ 72 };
-		static constexpr std::size_t paint_traverse_ex_slot{ 117 };
 		static constexpr std::size_t get_kerned_char_width_slot{ 147 };
 		static constexpr std::size_t draw_colored_text_slot{ 160 };
-		// IMatSystemSurface::DrawPanelIn3DSpace: how C_VGuiScreen::DrawModel paints.
-		static constexpr std::size_t draw_panel_in_3d_space_slot{ 164 };
 
 		void DrawSetColor( int red, int green, int blue, int alpha ) {
 			call_virtual< void, int, int, int, int >( this, draw_set_color_slot, red, green, blue, alpha );
@@ -125,28 +122,8 @@ namespace p2sr::sdk {
 			return target( this, font, x, y, red, green, blue, alpha, "%s", text );
 		}
 
-		Address PaintTraverseExAddress( ) const noexcept {
-			return method( paint_traverse_ex_slot );
-		}
-
-		Address DrawPanelIn3DSpaceAddress( ) const noexcept {
-			return method( draw_panel_in_3d_space_slot );
-		}
-
-		void** DrawPanelIn3DSpaceSlot( ) noexcept {
-			return method_slot( draw_panel_in_3d_space_slot );
-		}
-
 		Address DrawColoredTextAddress( ) const noexcept {
 			return method( draw_colored_text_slot );
-		}
-
-		Address GetKernedCharWidthAddress( ) const noexcept {
-			return method( get_kerned_char_width_slot );
-		}
-
-		Address GetFontTallAddress( ) const noexcept {
-			return method( get_font_tall_slot );
 		}
 	};
 

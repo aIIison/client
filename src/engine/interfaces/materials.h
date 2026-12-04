@@ -124,7 +124,6 @@ namespace p2sr::sdk {
 		static constexpr std::size_t release_slot{ 1 };
 		static constexpr std::size_t begin_render_slot{ 2 };
 		static constexpr std::size_t end_render_slot{ 3 };
-		static constexpr std::size_t bind_slot{ 9 };
 		static constexpr std::size_t clear_buffers_slot{ 12 };
 		static constexpr std::size_t clear_color3_slot{ 73 };
 		static constexpr std::size_t clear_color4_slot{ 74 };
@@ -192,14 +191,6 @@ namespace p2sr::sdk {
 			const bool queued_gcc  = module.contains( function, 10 ) && bytes[ 0 ] == 0x8b && bytes[ 1 ] == 0x44 && bytes[ 2 ] == 0x24 && bytes[ 3 ] == 0x04 &&
 			                        bytes[ 4 ] == 0x05 && bytes[ 9 ] == 0xc3;
 			return queued_msvc || queued_gcc;
-		}
-
-		Address BindAddress( ) const noexcept {
-			return method( bind_slot );
-		}
-
-		void** BindSlot( ) noexcept {
-			return method_slot( bind_slot );
 		}
 	};
 
@@ -271,14 +262,6 @@ namespace p2sr::sdk {
 			return call_virtual< ITexture*, const char*, int, int, int, int, int, unsigned int, unsigned int >( this, create_named_render_target_slot, name, width, height, size_mode, format, depth, texture_flags, target_flags );
 		}
 
-		Address FindMaterialAddress( ) const noexcept {
-			return method( find_material_slot );
-		}
-
-		Address CreateNamedRenderTargetAddress( ) const noexcept {
-			return method( create_named_render_target_slot );
-		}
-
 		void ReloadTextures( ) {
 			call_virtual< void >( this, reload_textures_slot );
 		}
@@ -310,18 +293,6 @@ namespace p2sr::sdk {
 
 		IMatRenderContext* GetRenderContext( ) {
 			return call_virtual< IMatRenderContext* >( this, get_render_context_slot );
-		}
-
-		Address ReloadTexturesAddress( ) const noexcept {
-			return method( reload_textures_slot );
-		}
-
-		Address ReloadMaterialsAddress( ) const noexcept {
-			return method( reload_materials_slot );
-		}
-
-		Address GetRenderContextAddress( ) const noexcept {
-			return method( get_render_context_slot );
 		}
 	};
 

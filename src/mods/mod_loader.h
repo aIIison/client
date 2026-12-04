@@ -144,11 +144,6 @@ namespace p2sr::mods {
 		// "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
 
-		// started with -p2sr_safe: every mod stayed off.
-		bool safe_mode( ) const noexcept {
-			return m_services.m_safe_mode;
-		}
-
 		// a value a mod published (add_value), as text; false for an unknown
 		// mod or value. For tests and tools, never the frame path.
 		bool value_text( const char* mod, const char* name, std::string& text ) const;
