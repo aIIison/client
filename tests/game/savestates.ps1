@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
-# Savestates keep their files in the client's user data, never in a game
-# folder (#208). Runs tests/game/savestates.cfg through scripts/game_test.ps1
+# Savestates with Instant savestates off keep their files in the client's
+# user data, never in a game folder (#208). Runs tests/game/savestates.cfg through scripts/game_test.ps1
 # with its own throwaway user data and checks:
 # - the savestate files are in that user data's savestates folder;
 # - none appeared in the test profile's SAVE folder (watched while the game
@@ -22,10 +22,14 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/save_folders.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
 
+$data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $data | Out-Null
+[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nfeature_instant_savestates = 0`ngame_options.fps_max = 60`n")
+
 $installBefore = Get-InstallSaveListing $Game
 $watcher = Start-ProfileSaveWatcher
 try {
-    $arguments = @{ Script = (Join-Path $PSScriptRoot 'savestates.cfg'); KeepData = $true; TimeoutSeconds = 420 }
+    $arguments = @{ Script = (Join-Path $PSScriptRoot 'savestates.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
     if ($Build) { $arguments.Build = $Build }
     $arguments.Game = $Game
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
@@ -40,8 +44,6 @@ if ($testExit -ne 0) {
     exit 1
 }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
-$data = $kept.Groups[1].Value.Trim()
 $console = Join-Path $data 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
