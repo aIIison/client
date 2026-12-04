@@ -45,9 +45,23 @@ namespace p2sr::tests {
 			    samples[ 3 ].m_tick != 10 || !near( samples[ 3 ].m_position.m_z, 5.0f ) || !near( samples[ 1 ].m_angles.m_y, -170.0f ) )
 				return false;
 
+			// crouching and jumping come back; a file from before they were kept
+			// reads without them.
+			std::vector< sample_t > moves = line;
+			moves[ 1 ].m_ducked           = true;
+			moves[ 2 ].m_airborne         = true;
+			std::string old               = write_ghost( header, moves.data( ), moves.size( ) );
+			if( !read_ghost( old, read, samples, error ) || samples[ 0 ].m_ducked || !samples[ 1 ].m_ducked || samples[ 1 ].m_airborne || !samples[ 2 ].m_airborne )
+				return false;
+			old[ 8 ] = 1;
+			for( std::size_t sample = moves.size( ); sample > 0; --sample )
+				old.erase( old.size( ) - ( moves.size( ) - sample ) * 28 - 4, 4 );
+			if( !read_ghost( old, read, samples, error ) || samples.size( ) != 4 || samples[ 1 ].m_ducked || !near( samples[ 3 ].m_position.m_z, 5.0f ) )
+				return false;
+
 			// every damage is refused with a reason.
 			std::string newer     = bytes;
-			newer[ 8 ]            = 2;
+			newer[ 8 ]            = 3;
 			std::string backwards = write_ghost( header, std::vector< sample_t >{ line[ 1 ], line[ 0 ] }.data( ), 2 );
 			for( const std::string& bad : { std::string{ "P2SRGHST" }, bytes.substr( 0, bytes.size( ) - 1 ), std::string{ "NOTAGHOSTFILE" } + bytes, newer, backwards } ) {
 				error.clear( );
@@ -355,7 +369,8 @@ namespace p2sr::tests {
 			const vector_t      trail[ 3 ]{ { -10, 0, 0 }, { -20, 0, 0 }, { -30, 0, 0 } };
 			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };  // 200 units in front, looking along x
 			auto                frame = std::make_unique< screen_frame_t >( );
-			draw_ghost( *draw, { 0, 0, 0 }, { 0, 90, 0 }, trail, 3, 1.0f );
+			draw_trail( *draw, { 0, 0, 0 }, trail, 3, 1.0f );
+			draw_figure( *draw, { 0, 0, 0 }, { 0, 90, 0 }, 1.0f );
 			const std::size_t shapes = draw->count( );
 			// it fades in over the first frames.
 			draw->frame( *frame, view, 1280, 720, 0.0 );
@@ -368,7 +383,7 @@ namespace p2sr::tests {
 			const bool drawn = shapes == 6 && triangles == 2 * outline_points * 7 + 2 + 4 * 4;
 
 			draw->clear( draw_layer_t::ghost );
-			draw_ghost( *draw, { 0, 0, 0 }, { 0, 0, 0 }, nullptr, 0, 0.5f );
+			draw_figure( *draw, { 0, 0, 0 }, { 0, 0, 0 }, 0.5f );
 			draw->frame( *frame, view, 1280, 720, 0.21 );
 			triangles = frame->m_triangles;
 			// half as solid: the rim's alpha halves.
@@ -376,6 +391,27 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < triangles * 3; ++index )
 				most = std::max( most, vertices[ index ].m_colour >> 24 );
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
+		}
+
+		// the player model (#665): the robot's own, and how it stands.
+		bool test_ghost_model( ) {
+			const bool models = std::strcmp( default_player_model( robot_t::none ), "models/player/chell/player.mdl" ) == 0 &&
+			                    std::strcmp( default_player_model( robot_t::blue ), "models/player/ballbot/ballbot.mdl" ) == 0 &&
+			                    std::strcmp( default_player_model( robot_t::orange ), "models/player/eggbot/eggbot.mdl" ) == 0;
+
+			sample_t            sample{ 0, { 1, 2, 3 }, { 30, 90, 0 } };
+			const player_pose_t stands = ghost_pose( sample, { }, 1.5, 1.0f );
+			const player_pose_t runs   = ghost_pose( sample, { 0, 175, 0 }, 0.0, 0.5f );  // forward
+			const player_pose_t strafe = ghost_pose( sample, { 175, 0, 0 }, 0.0, 1.0f );  // to its right
+			sample.m_airborne          = true;
+			const player_pose_t jumps  = ghost_pose( sample, { 0, 175, 100 }, 0.0, 1.0f );
+			sample.m_ducked            = true;
+			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
+			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
+			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) && near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) &&
+			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
+			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) && jumps.m_animation == player_animation_t::air && ducks.m_animation == player_animation_t::crouch &&
+			       sneaks.m_animation == player_animation_t::crouch_walk;
 		}
 
 		// the boards' side of a run's demo, as the test sets it.
@@ -483,6 +519,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
+		    { "ghost model", test_ghost_model },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },

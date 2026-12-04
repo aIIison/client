@@ -195,6 +195,7 @@ namespace p2sr {
 		};
 		ghost_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
 		ghost_sources.m_robot          = member_callback< &Client::m_engine, &EngineBridge::robot >;
+		ghost_sources.m_model          = member_callback< &Client::m_engine, &EngineBridge::show_ghost_model >;
 		ghost_sources.m_context        = this;
 		require( feature_t::pb_ghost, timer_ready && m_ghost.install( ghost_sources ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );

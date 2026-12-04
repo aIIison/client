@@ -12,7 +12,11 @@ namespace p2sr::ghost {
 	namespace {
 		constexpr char        magic[ 8 ]{ 'P', '2', 'S', 'R', 'G', 'H', 'S', 'T' };
 		constexpr std::size_t header_size{ sizeof( magic ) + 4 + 4 + max_store_map + max_store_category + 4 + 4 + 4 };
-		constexpr std::size_t sample_size{ 4 + 6 * 4 };
+		constexpr std::size_t sample_size{ 4 + 6 * 4 + 4 };
+
+		// a sample's last field, from version 2 on.
+		constexpr std::uint32_t ducked_bit{ 1 };
+		constexpr std::uint32_t airborne_bit{ 2 };
 
 		// fixed-width little-endian fields, the same bytes on every OS.
 		void put_u32( std::string& out, std::uint32_t value ) {
@@ -76,6 +80,7 @@ namespace p2sr::ghost {
 			put_u32( out, static_cast< std::uint32_t >( sample.m_tick ) );
 			for( const float value : { sample.m_position.m_x, sample.m_position.m_y, sample.m_position.m_z, sample.m_angles.m_x, sample.m_angles.m_y, sample.m_angles.m_z } )
 				put_f32( out, value );
+			put_u32( out, ( sample.m_ducked ? ducked_bit : 0 ) | ( sample.m_airborne ? airborne_bit : 0 ) );
 		}
 		return out;
 	}
@@ -115,17 +120,22 @@ namespace p2sr::ghost {
 			error = "a damaged tick interval or time";
 			return false;
 		}
-		if( count > max_samples || bytes.size( ) != header_size + static_cast< std::size_t >( count ) * sample_size ) {
+		// version 1 has no flags: its samples stand.
+		const std::size_t step = version > 1 ? sample_size : sample_size - 4;
+		if( count > max_samples || bytes.size( ) != header_size + static_cast< std::size_t >( count ) * step ) {
 			error = "the file's size doesn't match its sample count";
 			return false;
 		}
 
 		samples.resize( count );
-		for( std::uint32_t index = 0; index < count; ++index, at += sample_size ) {
-			sample_t& sample  = samples[ index ];
-			sample.m_tick     = static_cast< std::int32_t >( get_u32( bytes, at ) );
-			sample.m_position = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
-			sample.m_angles   = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
+			sample_t& sample          = samples[ index ];
+			sample.m_tick             = static_cast< std::int32_t >( get_u32( bytes, at ) );
+			sample.m_position         = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
+			sample.m_angles           = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+			const std::uint32_t flags = version > 1 ? get_u32( bytes, at + 28 ) : 0;
+			sample.m_ducked           = ( flags & ducked_bit ) != 0;
+			sample.m_airborne         = ( flags & airborne_bit ) != 0;
 			if( index > 0 && sample.m_tick <= samples[ index - 1 ].m_tick ) {
 				error = "sample ticks go backwards";
 				samples.clear( );
