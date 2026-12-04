@@ -78,8 +78,6 @@ namespace p2sr::sandbox {
 				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u", static_cast< unsigned >( chapter + 1 ) );
 				splits[ chapter ].m_ticks = ticks( total );
 			}
-			++m_resets[ chapters ];
-			m_reset_segments = std::max( m_reset_segments, chapters + 1 );
 
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, category.m_first_map );
@@ -126,7 +124,6 @@ namespace p2sr::sandbox {
 		sources.m_saves     = m_saves.c_str( );
 		sources.m_run_saves = m_run_saves.c_str( );
 		sources.m_actions   = { &start_map, &load, nullptr, this };
-		sources.m_resets    = { &reset_segments, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -139,13 +136,6 @@ namespace p2sr::sandbox {
 		if( !stats.empty( ) )
 			m_screen.show_stats( true );
 		return true;
-	}
-
-	std::size_t SampleFullgameMenu::reset_segments( void* context, const char*, const char*, std::uint32_t* counts, std::size_t capacity ) {
-		const auto*       sample = static_cast< SampleFullgameMenu* >( context );
-		const std::size_t count  = std::min( capacity, sample->m_reset_segments );
-		std::copy_n( sample->m_resets.begin( ), count, counts );
-		return count;
 	}
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {

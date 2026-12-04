@@ -36,7 +36,6 @@ namespace p2sr::cm {
 			Events*                       m_events;    // may be null: no mode changes, and it never closes by itself
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
-			attempts::reset_source_t      m_resets{ };  // the panel's Stats tab reset map; null: none
 		};
 
 		CmScreen( ) = default;
@@ -107,6 +106,12 @@ namespace p2sr::cm {
 			return m_row_count;
 		}
 
+		// the chapter's times are still on their way: its rows show without
+		// them, then all at once (#643).
+		bool waiting( ) const noexcept {
+			return m_waiting;
+		}
+
 		const summary_t& summary( ) const noexcept {
 			return m_summary;
 		}
@@ -131,6 +136,9 @@ namespace p2sr::cm {
 		// the panel and toggles always.
 		void refresh( );
 		void build_table( );
+		void wait_for_boards( );
+		void ask_ahead( );
+		void hold( bool hold );
 		void build_detail( );
 		void publish( );
 		void notice( const char* text );
@@ -155,6 +163,7 @@ namespace p2sr::cm {
 		bool          m_installed{ };
 		bool          m_searching{ };  // the search field has focus
 		bool          m_built{ };
+		bool          m_waiting{ };  // bound
 		std::uint32_t m_built_revision{ };
 		std::uint32_t m_built_board_revision{ };
 		std::size_t   m_built_chapter{ };

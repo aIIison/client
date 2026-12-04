@@ -2,26 +2,46 @@
 
 #include "config.h"
 #include "feature_table.h"
+#include "row_conditions.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 // the feature table's rows a player switches, as settings rows (#263): the
 // settings screen shows them like any other setting, the config saves them,
 // and a row that can't be used says why instead of hiding. The console's
-// p2sr_feature is for development only.
+// p2sr_feature is for development only. A row may also be limited to where
+// it acts ("only in…") and held on or off by a bind (#609): the client gets
+// the row's effective value, and Run mode applies after that. Any other on/off
+// or number row gets the same (#620), as the value the config returns in place
+// of the saved one.
 namespace p2sr::settings {
+	// a hold bind on a row: none, or the row on or off while its key is down.
+	enum class hold_t : std::uint8_t {
+		none,
+		on,
+		off,
+	};
+
+	// what a row gives the client (#609): held on (its maximum) or off by a
+	// bind; else off, or its default for a number row, where its condition
+	// doesn't hold; else its value. Run mode applies after this
+	// (feature_active), so nothing here turns on what Run mode keeps off.
+	int effective_value( feature_t which, int value, condition_t condition, condition_t possible, hold_t hold ) noexcept;
+
 	class FeatureSettings {
 	public:
 		// what the client gives: where a row's value goes, and its state.
 		struct sources_t {
 			void* m_context;
 
-			// a row's value as the player set it; applied whether or not the
-			// row is available, so it takes effect once it is.
-			void ( *m_apply )( void* context, feature_t which, int value );
+			// a row's effective value; applied whether or not the row is
+			// available, so it takes effect once it is. chosen: the player's
+			// value changed (or was loaded), not only where it counts.
+			void ( *m_apply )( void* context, feature_t which, int value, bool chosen );
 			bool ( *m_available )( void* context, feature_t which );
 
 			// why a row is unavailable (its p2sr_status problem); null when
@@ -39,6 +59,9 @@ namespace p2sr::settings {
 		// them is on.
 		static constexpr const char* performance_setting = "performance_fixes";
 
+		// every row's condition, in one hidden text setting (row_conditions.h).
+		static constexpr const char* conditions_setting = "settings.only_in";
+
 		FeatureSettings( ) = default;
 		~FeatureSettings( );
 		FeatureSettings( const FeatureSettings& )            = delete;
@@ -53,8 +76,41 @@ namespace p2sr::settings {
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the
 		// setting follows and is saved, without applying it again, and so
 		// does the switch for all performance rows. false for a row without
-		// a setting.
+		// a setting. A row whose condition or hold bind says otherwise gets
+		// its effective value again.
 		bool set( feature_t which, int value );
+
+		// where the player is (possible_conditions): each row whose
+		// effective value changes with it is applied again. Called at map
+		// loads, level starts and ends, and mode changes; never per frame.
+		void set_context( condition_t possible );
+
+		// the features and mods added their settings: their rows' saved
+		// conditions count from here.
+		void rows_added( );
+
+		condition_t context( ) const noexcept {
+			return m_possible;
+		}
+
+		// a row's condition; anywhere for a row without one or that can't
+		// have one. set_condition saves it with the config; false for a row
+		// that can't have one.
+		condition_t condition( setting_id_t setting ) const noexcept;
+		bool        set_condition( setting_id_t setting, condition_t condition );
+
+		// a hold bind's press (on, off) or release (none) on an on/off row.
+		// false for a row that can't be held. release_holds lets go of all
+		// of them, for when a key's release may never come (a level ends).
+		bool hold( setting_id_t setting, hold_t hold );
+		void release_holds( );
+
+		// what a settings row's menu offers (row_offer bits in
+		// settings_model.h) and the row's tag; context is this
+		// (SettingsModel::set_row_menu). conditions on the on/off and number
+		// rows, toggle and hold binds on the on/off ones.
+		static std::uint32_t row_menu( void* context, setting_id_t setting, char* tag, std::size_t size );
+		std::uint32_t        offers( setting_id_t setting ) const;
 
 		// the settings model's row state (SettingsModel::set_row_state): the
 		// note under a row and whether it is locked. context is this.
@@ -65,15 +121,34 @@ namespace p2sr::settings {
 		static bool listed( feature_t which ) noexcept;
 
 	private:
+		struct plain_hold_t {
+			setting_id_t m_setting;
+			hold_t       m_hold;
+		};
+
 		static void on_change( void* context, setting_id_t setting );
 		feature_t   feature_of( setting_id_t setting ) const noexcept;
 		int         value( std::size_t index ) const noexcept;
+		int         effective( std::size_t index ) const noexcept;
+		void        apply( std::size_t index, bool chosen );  // the effective value to the client
+		void        reapply( std::size_t index );             // the same, only when it changed
+		void        read_conditions( );                       // from the hidden setting
+		bool        plain_row( setting_id_t setting ) const;  // a row that isn't a feature's and can be limited
+		hold_t      plain_hold( setting_id_t setting ) const noexcept;
+		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
+		void        apply_plain_rows( );
 		bool        follow_performance( );  // the switch for all of them follows the rows; true when it changed
 
 		Config*                                   m_config{ };
 		sources_t                                 m_sources{ };
 		std::array< setting_id_t, feature_count > m_ids{ };
+		std::array< condition_t, feature_count >  m_conditions{ };
+		std::array< hold_t, feature_count >       m_holds{ };
+		std::array< int, feature_count >          m_applied{ };  // what the client was given last
+		std::vector< plain_hold_t >               m_plain_holds;
+		condition_t                               m_possible{ only_in::every };
 		setting_id_t                              m_performance{ invalid_setting };
+		setting_id_t                              m_conditions_id{ invalid_setting };
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
 	};

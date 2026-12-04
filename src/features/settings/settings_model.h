@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "settings_search.h"
 
 #include <array>
 #include <cstddef>
@@ -19,6 +20,16 @@ namespace p2sr::settings {
 		setting,
 	};
 
+	// what a row's menu offers (#609), as bits: its "only in…" conditions,
+	// a toggle bind, binds that hold it on or off, and one that switches a
+	// number between two values.
+	namespace row_offer {
+		inline constexpr std::uint32_t conditions{ 1u << 0 };
+		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
+		inline constexpr std::uint32_t hold_binds{ 1u << 2 };
+		inline constexpr std::uint32_t value_bind{ 1u << 3 };
+	}
+
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct row_t {
 		std::int32_t m_id;         // the setting id; -1 for headings
@@ -28,6 +39,7 @@ namespace p2sr::settings {
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
+		bool         m_menu;       // it has a menu (set_row_menu): right-click or its More button
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
 		float        m_maximum;
@@ -37,6 +49,7 @@ namespace p2sr::settings {
 		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
 		char         m_note[ 160 ];   // conflict, range or row state note
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
+		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
 	};
 
 	// one entry under the settings list's page in the navigation: a section
@@ -56,25 +69,25 @@ namespace p2sr::settings {
 		explicit SettingsModel( Config& config );
 
 		// rebuilds the sections and rows from the config, the selected
-		// section, the search and the capture state.
+		// section and the capture state.
 		void rebuild( );
 
-		// filters by label, description, name, section and owner, without
-		// case. a search lists matches from every section; an empty one goes
-		// back to the selected section.
-		void set_query( const char* query );
-
-		const char* query( ) const noexcept {
-			return m_query;
-		}
-
-		// shows one section's rows and ends a search. false out of range.
+		// shows one section's rows. false out of range.
 		bool select( std::size_t section );
 
-		// the section shown; -1 while a search lists every section's matches.
+		// shows the section that lists a setting (a mod's for a mod's
+		// setting). false for one the list doesn't show.
+		bool reveal( setting_id_t setting );
+
+		// the section shown.
 		std::int32_t selected( ) const noexcept {
-			return m_query[ 0 ] ? -1 : m_selected;
+			return m_selected;
 		}
+
+		// every row the list shows, for the search (#610), section by section
+		// in the navigation's order: its label, description, section (a mod's
+		// name for a mod's) and name, with the setting id as the item.
+		void search_entries( search_add_fn_t add, void* sink ) const;
 
 		const section_t* sections( ) const noexcept {
 			return m_sections.data( );
@@ -94,7 +107,7 @@ namespace p2sr::settings {
 
 		// one step down (direction < 0) or up for a number, kept in range;
 		// the previous or next entry for a choice, wrapping around.
-		bool step( setting_id_t setting, std::int32_t direction );
+		bool step( setting_id_t setting, double steps );
 		bool reset( setting_id_t setting );
 
 		// a choice setting's list, for its dropdown: the entries offered now
@@ -138,6 +151,17 @@ namespace p2sr::settings {
 		// whether the row state locks a setting.
 		bool locked( setting_id_t setting ) const;
 
+		// a row's menu (#609): what it offers (row_offer bits, 0 for no
+		// menu) and the tag it shows. null for no menus.
+		using row_menu_fn_t = std::uint32_t ( * )( void* context, setting_id_t setting, char* tag, std::size_t size );
+		void set_row_menu( row_menu_fn_t row_menu, void* context ) noexcept {
+			m_row_menu         = row_menu;
+			m_row_menu_context = context;
+		}
+
+		// what a row's menu offers; 0 without one.
+		std::uint32_t offers( setting_id_t setting ) const;
+
 		// a button on the heading of the section with this label, which
 		// carries it as m_button; setting a section again replaces its
 		// label, an empty one takes the button away. false for a full table.
@@ -161,8 +185,7 @@ namespace p2sr::settings {
 		void                       add_heading( row_kind_t kind, const char* label );
 		void                       add_setting( setting_id_t setting, const setting_info_t& info );
 		void                       add_settings( const std::string& owner, const std::string& section );
-		std::vector< std::string > sections_of( const std::string& owner, bool searching ) const;
-		bool                       matches( const setting_info_t& info ) const noexcept;
+		std::vector< std::string > sections_of( const std::string& owner ) const;
 		const char*                owner_label( const std::string& owner ) const;
 		bool                       changed( bool result );
 
@@ -174,10 +197,11 @@ namespace p2sr::settings {
 		std::size_t                               m_section_count{ };
 		std::int32_t                              m_selected{ };
 		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
-		char                                      m_query[ 64 ]{ };
 		setting_id_t                              m_capturing{ invalid_setting };
 		row_state_fn_t                            m_row_state{ };
 		void*                                     m_row_state_context{ };
+		row_menu_fn_t                             m_row_menu{ };
+		void*                                     m_row_menu_context{ };
 
 		// a section's label and its heading's button.
 		struct heading_button_t {

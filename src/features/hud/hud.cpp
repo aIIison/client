@@ -108,17 +108,46 @@ namespace p2sr::hud {
 		    readout_layout,
 		};
 
+		// the movement stats (#615): the jump's values in jump_t's order,
+		// then how they show, as the readouts do.
+		constexpr option_t jump_options[]{
+		    on( "gain", "Speed gain" ),
+		    on( "takeoff", "Takeoff speed" ),
+		    on( "distance", "Distance" ),
+		    on( "height", "Height" ),
+		    readout_title,
+		    readout_labels,
+		    readout_layout,
+		};
+		constexpr option_t sync_options[]{ readout_title };
+
+		// the coop connection (#612): its numbers, then how they show.
+		constexpr option_t connection_options[]{
+		    on( "ping", "Ping" ),
+		    on( "loss", "Packet loss" ),
+		    on( "choke", "Choke" ),
+		    readout_title,
+		    readout_labels,
+		    readout_layout,
+		};
+
+		// practice-only elements show in the practice layout alone.
+		constexpr std::uint32_t run_layouts{ layout_bit( layout_id_t::challenge_mode ) | layout_bit( layout_id_t::fullgame ) };
+
 		template < std::size_t count >
 		constexpr std::size_t size_of( const option_t ( & )[ count ] ) noexcept {
 			return count;
 		}
 
 		// in built_in's order: the readouts in Hud::readout_count's order,
-		// then the performance overlay.
+		// then the performance overlay, the movement stats and the coop connection.
 		constexpr std::size_t timer_element{ 0 };
 		constexpr std::size_t speed_element{ 3 };
 		constexpr std::size_t first_readout{ 5 };
 		constexpr std::size_t performance_element{ first_readout + Hud::readout_count };
+		constexpr std::size_t jump_element{ performance_element + 1 };
+		constexpr std::size_t sync_element{ jump_element + 1 };
+		constexpr std::size_t connection_element{ sync_element + 1 };
 
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t timer_splits{ common_option_count + 3 };
@@ -147,6 +176,13 @@ namespace p2sr::hud {
 		    { "velocity_x", "velocity_y", "velocity_z" },
 		};
 
+		// the sample the editor's preview shows before any jump.
+		constexpr jump_t       sample_jump{ 312.0f, 18.0f, 248.6f, 45.3f };
+		constexpr std::int32_t sample_sync{ 82 };
+
+		// and before any coop connection: a good one.
+		constexpr coop_connection_t sample_connection{ coop_link_t::online, 0.042f, 0.0f, 0.0f };
+
 		const built_in_t built_in[]{
 		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left, chamber_only, timer_options, size_of( timer_options ) },
 		      { anchor_t::top_left, 0.025f, 0.044f } },
@@ -164,9 +200,14 @@ namespace p2sr::hud {
 		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
 		    // off until the player turns it on, at the top edge's middle, clear of the corners.
 		    { { "performance", "screens/hud/performance.rml", "Performance", 0.0f, margin_y, false, anchor_t::top, 0, performance_options, size_of( performance_options ) } },
+		    // practice only, off until the player turns them on, stacked at the left edge's middle.
+		    { { "jump_stats", "screens/hud/jump_stats.rml", "Jump stats", margin_x, -0.06f, false, anchor_t::left, run_layouts, jump_options, size_of( jump_options ), nullptr, nullptr, { }, true } },
+		    { { "strafe_sync", "screens/hud/strafe_sync.rml", "Strafe sync", margin_x, 0.12f, false, anchor_t::left, run_layouts, sync_options, size_of( sync_options ), nullptr, nullptr, { }, true } },
+		    // on in every layout, but held hidden outside coop: under the status chips.
+		    { { Hud::connection_id, "screens/hud/coop_connection.rml", "Coop connection", -margin_x, 0.11f, true, anchor_t::top_right, 0, connection_options, size_of( connection_options ) } },
 		};
 		static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );
-		static_assert( performance_element + 1 == Hud::element_count, "the readouts, then the performance overlay, come last" );
+		static_assert( connection_element + 1 == Hud::element_count, "the readouts, the performance overlay, the movement stats, then the coop connection come last" );
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
@@ -322,8 +363,12 @@ namespace p2sr::hud {
 		return false;
 	}
 
+	bool HudRegistry::allowed( const entry_t& entry, layout_id_t layout ) noexcept {
+		return !entry.m_element.m_practice_only || layout == layout_id_t::practice;
+	}
+
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		return !entry.m_held && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
+		return !entry.m_held && allowed( entry, layout ) && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
 	}
 
 	void HudRegistry::show( std::size_t index, const layout_t& layout, bool visible ) {
@@ -412,7 +457,11 @@ namespace p2sr::hud {
 		if( index >= m_elements.size( ) || static_cast< std::size_t >( layout ) >= layout_count )
 			return { };
 
-		return m_elements[ index ].m_places[ static_cast< std::size_t >( layout ) ];
+		// a practice-only element is hidden in another layout, whatever its setting says.
+		const entry_t& entry = m_elements[ index ];
+		placement_t    place = entry.m_places[ static_cast< std::size_t >( layout ) ];
+		place.m_visible      = place.m_visible && allowed( entry, layout );
+		return place;
 	}
 
 	layout_t HudRegistry::layout( std::size_t index ) const noexcept {
@@ -456,6 +505,9 @@ namespace p2sr::hud {
 			return false;
 
 		entry_t& entry = m_elements[ index ];
+		if( placement.m_visible && !allowed( entry, layout ) )
+			return false;
+
 		return save( entry, layout, placement, entry.m_values[ static_cast< std::size_t >( layout ) ] );
 	}
 
@@ -731,9 +783,49 @@ namespace p2sr::hud {
 			bound            = bound && ui.bind_text( m_model, performance_names[ value ], m_performance.buffer( shown ), m_performance.capacity( shown ) );
 		}
 
+		// the movement stats, followed while they show: one row, so both
+		// elements take one of the model's values.
+		m_jumps.clear( );
+		m_movement      = { };
+		m_movement_live = false;
+		const auto text = [ & ]( const char* name, std::size_t offset ) {
+			return ui_field_t{ name, ui_value_t::text, offset + offsetof( readout_axis_t, m_text ), sizeof( readout_axis_t::m_text ) };
+		};
+		const std::size_t jump = offsetof( movement_view_t, m_jump );
+		const ui_field_t  movement_fields[]{
+            text( "gain", jump ),
+            text( "takeoff", jump + sizeof( readout_axis_t ) ),
+            text( "distance", jump + 2 * sizeof( readout_axis_t ) ),
+            text( "height", jump + 3 * sizeof( readout_axis_t ) ),
+            text( "sync", offsetof( movement_view_t, m_sync ) ),
+            { "gain_up", ui_value_t::toggle, offsetof( movement_view_t, m_gain_up ), 0 },
+            { "gain_down", ui_value_t::toggle, offsetof( movement_view_t, m_gain_down ), 0 },
+        };
+		static_assert( jump_value_count == 4, "a field per jump value" );
+		bound = bound && ui.bind_list( m_model, "movement", movement_fields, sizeof( movement_fields ) / sizeof( movement_fields[ 0 ] ), &m_movement, sizeof( movement_view_t ), &m_movement_rows );
+
+		// the coop connection, read while it shows in coop: one row as well.
+		m_connection.clear( );
+		m_connection_live = false;
+		const ui_field_t connection_fields[]{
+		    { "status", ui_value_t::text, offsetof( connection_view_t, m_status ), sizeof( connection_view_t::m_status ) },
+		    text( "ping", offsetof( connection_view_t, m_ping ) ),
+		    text( "loss", offsetof( connection_view_t, m_loss ) ),
+		    text( "choke", offsetof( connection_view_t, m_choke ) ),
+		    { "warning", ui_value_t::toggle, offsetof( connection_view_t, m_warning ), 0 },
+		    { "ping_high", ui_value_t::toggle, offsetof( connection_view_t, m_ping_high ), 0 },
+		    { "loss_high", ui_value_t::toggle, offsetof( connection_view_t, m_loss_high ), 0 },
+		    { "choke_high", ui_value_t::toggle, offsetof( connection_view_t, m_choke_high ), 0 },
+		};
+		bound = bound && ui.bind_list( m_model, "connection", connection_fields, sizeof( connection_fields ) / sizeof( connection_fields[ 0 ] ), &m_connection.view( ), sizeof( connection_view_t ),
+		                               &m_connection_rows );
+
 		m_registry.install( ui, sources.m_config );
 		m_readout_index.fill( static_cast< std::size_t >( -1 ) );
 		m_performance_index = static_cast< std::size_t >( -1 );
+		m_jump_index        = static_cast< std::size_t >( -1 );
+		m_sync_index        = static_cast< std::size_t >( -1 );
+		m_connection_index  = static_cast< std::size_t >( -1 );
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			hud_element_t shown   = built_in[ element ].m_element;
 			shown.m_apply         = &on_options;
@@ -743,8 +835,18 @@ namespace p2sr::hud {
 				m_readout_index[ element - first_readout ] = m_registry.count( ) - 1;
 			if( added && element == performance_element )
 				m_performance_index = m_registry.count( ) - 1;
+			if( added && element == jump_element )
+				m_jump_index = m_registry.count( ) - 1;
+			if( added && element == sync_element )
+				m_sync_index = m_registry.count( ) - 1;
+			if( added && element == connection_element )
+				m_connection_index = m_registry.count( ) - 1;
 			bound = added && bound;
 		}
+
+		// held hidden until a frame shows coop.
+		m_registry.hold( connection_id, true );
+		m_connection_held = true;
 
 		// the mode's layout: the elements added later (the fullgame timer's,
 		// mods') take their place in it as they come.
@@ -1006,7 +1108,7 @@ namespace p2sr::hud {
 
 		// a readout: its axes again at its decimal places, at the next frame
 		// it shows; at once in the editor's preview, where no frame does.
-		if( element >= first_readout ) {
+		if( element >= first_readout && element < performance_element ) {
 			const std::size_t readout = element - first_readout;
 			if( before[ readout_decimals_option ] != view[ readout_decimals_option ] ) {
 				for( readout_axis_t& axis : hud->m_readouts[ readout ] )
@@ -1032,6 +1134,55 @@ namespace p2sr::hud {
 			push_performance( m_performance.refresh( view, m_preview ) );
 		}
 		push_performance( m_performance.frame( frame_time, view, m_preview ) );
+	}
+
+	void Hud::push_movement( bool force, bool sample ) {
+		const bool    landed = m_jumps.landed( );
+		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump
+		                                                          : nullptr;
+		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force ) )
+			push( "movement" );
+	}
+
+	void Hud::update_movement( const game_state_t& state ) {
+		// nothing at all unless an element shows (in Practice: the practice
+		// layout alone shows them); they start afresh each time they come on.
+		const bool shown = m_practice_mode && ( m_registry.visible( m_jump_index ) || m_registry.visible( m_sync_index ) );
+		if( !shown ) {
+			m_movement_live = false;
+			return;
+		}
+
+		const bool start = !m_movement_live;
+		if( start )
+			m_jumps.clear( );
+		m_movement_live = true;
+		if( m_jumps.sample( state.m_player, state.m_tick ) || start )
+			push_movement( start, false );
+	}
+
+	void Hud::update_connection( const game_state_t& state ) {
+		// outside coop the element is held hidden and nothing is read.
+		const bool coop = state.m_coop_role != coop_role_t::none && m_sources.m_connection;
+		if( coop == m_connection_held ) {
+			m_connection_held = !coop;
+			m_registry.hold( connection_id, m_connection_held );
+		}
+		if( !coop || !m_registry.visible( m_connection_index ) ) {
+			m_connection_live = false;
+			return;
+		}
+
+		// it starts afresh each time it comes on, then reads now and then.
+		const bool start = !m_connection_live;
+		if( start )
+			m_connection.clear( );
+		m_connection_live = true;
+		if( !start && !m_connection.due( m_clock ) )
+			return;
+
+		if( m_connection.show( m_sources.m_connection( m_sources.m_connection_context ), m_clock, start ) )
+			push( "connection" );
 	}
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
@@ -1219,6 +1370,12 @@ namespace p2sr::hud {
 			for( std::size_t readout = 0; readout < readout_count; ++readout )
 				show_readout( readout, true );
 			push_performance( m_performance.refresh( performance_view( m_views[ performance_element ] ), true ) );
+			push_movement( true, true );
+			// the coop connection's sample where it shows none of its own.
+			if( !m_connection_live ) {
+				m_connection.show( sample_connection, m_clock, true );
+				push( "connection" );
+			}
 			m_sources.m_ui->set_hud_visible( true );
 			m_sources.m_ui->dirty_all( m_model );
 			return;
@@ -1239,6 +1396,11 @@ namespace p2sr::hud {
 		m_last_partner_pb  = no_time;
 		m_first            = true;
 		refresh_attempts( );
+		// the coop connection reads afresh at the next frame it shows.
+		m_connection_live = false;
+		// the movement stats' own jumps again, or none: they start afresh when next shown.
+		if( m_movement_live )
+			push_movement( true, false );
 		// the mode's layout again, whichever the editor showed last.
 		m_registry.select( m_layout, m_clock, false );
 		m_sources.m_ui->set_hud_visible( m_visible );
@@ -1278,6 +1440,8 @@ namespace p2sr::hud {
 		if( !visible ) {
 			m_first            = false;
 			m_performance_live = false;
+			m_movement_live    = false;
+			m_connection_live  = false;
 			return;
 		}
 
@@ -1324,6 +1488,9 @@ namespace p2sr::hud {
 				show_readout( readout, false );
 		}
 
+		update_movement( state );
+		update_connection( state );
+
 		// inputs: every command's buttons since the last frame, each press
 		// lit for the setting's time at least. m_buttons too, for a state
 		// that doesn't fill m_buttons_seen.
@@ -1364,6 +1531,8 @@ namespace p2sr::hud {
 		if( hud->m_model != invalid_model )
 			hud->push( "chamber" );
 		hud->refresh_attempts( );
+		// a new level's jumps start afresh.
+		hud->m_movement_live = false;
 	}
 
 	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {

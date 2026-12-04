@@ -2,8 +2,11 @@
 
 #include "config.h"
 #include "dropdown.h"
+#include "row_menu.h"
 #include "settings_model.h"
+#include "settings_search.h"
 #include "ui.h"
+#include "value_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -65,7 +68,11 @@ namespace p2sr::settings {
 
 		// the sub-section a page's model shows, as its "subsection( index )"
 		// event sets it; -1 for a model without the navigation.
-		void         set_subsection( ui_model_t model, std::int32_t subsection );
+		void set_subsection( ui_model_t model, std::int32_t subsection );
+
+		// the page's rows change: they fade in again (.page-turn, "turned").
+		void turn_page( ui_model_t model );
+
 		std::int32_t subsection( ui_model_t model ) noexcept;
 
 		// a button on the heading of the section with this label: "Edit
@@ -79,11 +86,55 @@ namespace p2sr::settings {
 		// show the section with this label in the list; false when none has it.
 		bool select_section( const char* label );
 
+		// the search (#610): the bar's field on the list searches every
+		// page's rows and lists the matches by page. a page offers its rows
+		// with a source (by its add_page id, after add_page); a page without
+		// one is found by its name. false for an unknown page.
+		bool add_search_source( const char* id, const search_source_t& source );
+
+		// runs a search (the field's text); an empty one shows the list again.
+		void set_query( const char* query );
+
+		// opens a match (its result index): its page at its sub-section with
+		// its row highlighted, ending the search. false for no match there.
+		bool open_result( std::size_t index );
+
+		// a key on the screen (ui_key): Escape cancels a key capture, else
+		// clears a search, else leaves. a capture or an open list takes
+		// their keys before they get here.
+		void key( std::int32_t key );
+
+		// a key in the search field: Enter opens the first match.
+		void search_key( std::int32_t key );
+
+		const SettingsSearch& search( ) const noexcept {
+			return m_search;
+		}
+
+		// the list's highlighted row (a setting id), opened from the search;
+		// -1 for none. it stays until the list shows something else.
+		std::int32_t highlight( ) const noexcept {
+			return m_highlight;
+		}
+
 		// rows whose state the config doesn't hold (FeatureSettings): see
 		// SettingsModel::set_row_state.
 		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
 			m_model.set_row_state( row_state, context );
 		}
+
+		// the rows' menus (#609): each row's offers and tag
+		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
+		// changes.
+		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context, const RowMenu::source_t& source ) noexcept {
+			m_model.set_row_menu( row_menu, context );
+			m_menu.set_source( source );
+		}
+
+		// a toggle bind's press (#609): the row's switch, as a click on it
+		// (refused while the row is locked). false for an unknown or locked
+		// on/off setting, or one that isn't one.
+		bool toggle( const char* setting );
 
 		std::size_t page_count( ) const noexcept {
 			return m_page_count;
@@ -102,6 +153,22 @@ namespace p2sr::settings {
 			return m_dropdown;
 		}
 
+		// a number row's two values for a key (#662): the bar that asks for
+		// them, and what hands the bind on to the page that takes the key.
+		void edit_values( setting_id_t setting );
+		void set_value_capture( ValueBind::capture_fn_t capture, void* context ) noexcept {
+			m_values.set_capture( capture, context );
+		}
+
+		// that bind's press: the row's other value, as typing it does. false
+		// for a setting that is no number, or is locked.
+		bool switch_value( const value_pair_t& pair );
+
+		// the rows' menu; its owner is the setting.
+		RowMenu& menu( ) noexcept {
+			return m_menu;
+		}
+
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );
@@ -115,13 +182,22 @@ namespace p2sr::settings {
 		Ui&           m_ui;
 		SettingsModel m_model;
 		Dropdown      m_dropdown;
+		RowMenu       m_menu;
+		ValueBind     m_values;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 
 		// bound scalars.
 		std::int32_t m_section{ };
 		bool         m_capturing{ };
-		char         m_query[ 64 ]{ };
+		char         m_query[ SettingsSearch::max_query ]{ };
+		bool         m_searching{ };
+		bool         m_truncated{ };
+		std::int32_t m_highlight{ -1 };
+
+		// the search, and each page's source by its place in m_pages.
+		SettingsSearch                           m_search;
+		std::array< search_source_t, max_pages > m_search_sources{ };
 
 		// what each heading's button runs, by the section's label.
 		struct heading_action_t {
@@ -139,6 +215,7 @@ namespace p2sr::settings {
 			SettingsScreen* m_screen;
 			ui_model_t      m_model;
 			std::int32_t    m_subsection;
+			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 		};
 
 		// the slot a model's navigation is bound in; null for none.

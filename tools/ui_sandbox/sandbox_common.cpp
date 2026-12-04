@@ -57,6 +57,16 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
+				// --cm loading: the times come half a second late (#643).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "loading" ) {
+					options.m_cm_loading = true;
+					++index;
+				}
+				// --cm long: hour-long times (#652).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "long" ) {
+					options.m_cm_long = true;
+					++index;
+				}
 				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
 				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -83,7 +93,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( screen == "page" || screen == "editor" )
+				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" )
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
@@ -99,7 +109,8 @@ namespace p2sr::sandbox {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" )
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" || state == "share" ||
+				    state == "import" )
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
@@ -115,6 +126,8 @@ namespace p2sr::sandbox {
 					options.m_coop_lobby_screen = arguments[ ++index ];
 			} else if( argument == "--mid" && index + 1 < count ) {
 				options.m_mid = arguments[ ++index ];
+				if( options.m_mid == "section" && index + 1 < count )
+					options.m_mid_section = arguments[ ++index ];
 				if( options.m_mid == "hover" && index + 2 < count ) {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
@@ -258,7 +271,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
@@ -299,6 +312,27 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			// the rows' menus (#609), with one row limited to where it acts; a
+			// bind opens the sample Binds page with its key waiting.
+			settings::RowMenu::source_t row_menu{ };
+			row_menu.m_context = this;
+			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
+			};
+			row_menu.m_condition = []( void* context, setting_id_t setting ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
+			};
+			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
+			};
+			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+				auto&                 sandbox = *static_cast< Sandbox* >( context );
+				const setting_info_t* info    = sandbox.m_config.info( setting );
+				if( info )
+					sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+			};
+			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
 			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
 			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
@@ -370,6 +404,10 @@ namespace p2sr::sandbox {
 			open_dropdown( );
 		else if( m_options.m_mid == "toast" )
 			m_ui.toast( "Saved: Portal Carousel 9.41, a new personal best", toast_t::success );
+		else if( m_options.m_mid == "close" )
+			m_settings.close( );
+		else if( m_options.m_mid == "section" )
+			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "hover" ) {
 			os::input_event_t move{ };
 			move.m_kind = os::input_kind_t::mouse_move;
@@ -438,6 +476,8 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 		if( m_options.m_pause )
 			m_pause.frame( );
+		if( m_options.m_cm )
+			m_cm.frame( );
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
 		if( m_options.m_coop_lobby )

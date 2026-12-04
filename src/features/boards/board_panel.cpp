@@ -50,7 +50,9 @@ namespace p2sr::boards {
 			row         = { };
 			row.m_entry = index;
 			std::snprintf( row.m_rank, sizeof( row.m_rank ), "%d", static_cast< int >( entry.m_rank ) );
-			if( entry.m_runner_count > 1 )
+			row.m_coop  = entry.m_runner_count > 1;
+			row.m_roles = entry.m_roles;
+			if( row.m_coop )
 				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name, entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
@@ -59,9 +61,20 @@ namespace p2sr::boards {
 			char url[ 160 ];
 			row.m_you        = you;
 			row.m_gap_before = gap_before;
-			row.m_can_watch  = demo_runner( entry ) != nullptr;
 			row.m_has_video  = video_url( entry, url, sizeof( url ) );
+			for( std::size_t runner = 0; runner < 2; ++runner ) {
+				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
+				if( entry.m_runners[ runner ].m_demo_id > 0 )
+					copy_text( row.m_watch[ runner ], entry.m_roles ? robot_label( runner_robot( entry, runner ) ) : "Watch" );
+			}
 		}
+	}
+
+	robot_t runner_robot( const leaderboard::board_entry_t& entry, std::size_t runner ) noexcept {
+		if( !entry.m_roles )
+			return robot_t::none;
+
+		return runner == 0 ? robot_t::blue : robot_t::orange;
 	}
 
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept {
@@ -116,16 +129,11 @@ namespace p2sr::boards {
 	const leaderboard::runner_t* demo_runner( const leaderboard::board_entry_t& entry ) noexcept {
 		for( std::int32_t runner = 0; runner < entry.m_runner_count && runner < 2; ++runner ) {
 			const leaderboard::runner_t& candidate = entry.m_runners[ runner ];
-			if( candidate.m_demo_id > 0 || candidate.m_changelog_id > 0 )
+			if( candidate.m_demo_id > 0 )
 				return &candidate;
 		}
 
-		return nullptr;
-	}
-
-	std::int64_t demo_id( const leaderboard::runner_t& runner, leaderboard::source_t source ) noexcept {
-		// the old boards serve a run's demo by its changelog id.
-		return source == leaderboard::source_t::old_boards ? runner.m_changelog_id : runner.m_demo_id;
+		return entry.m_runners[ 0 ].m_changelog_id > 0 ? &entry.m_runners[ 0 ] : nullptr;
 	}
 
 	bool video_url( const leaderboard::board_entry_t& entry, char* buffer, std::size_t size ) noexcept {

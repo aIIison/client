@@ -2,6 +2,8 @@
 <head>
 	<title>HUD layout</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
 		The HUD layout editor (#189), bound to the 'hud_editor' data model from
 		features/hud/hud_editor. The HUD's own documents draw under this one;
@@ -13,7 +15,9 @@
 		(#500) lists the selected element's options, type 0 a toggle, 1 a
 		choice, 2 a number (hud_options.h); every click saves at once. The
 		picker (Add element, hud_picker.h) lists every element in a window of
-		rows that scrolls with the wheel, grouped under headings.
+		rows that scrolls with the wheel, grouped under headings. Share on the
+		bar opens the shared Share panel (share_panel.rml, #616) over the
+		middle, exporting or importing the layout edited.
 	-->
 	<style>
 		body {
@@ -318,10 +322,9 @@
 		}
 
 		.option-value {
-			min-width: 64dp;
-			text-align: center;
-			font-size: 13dp;
-			color: #ECEDEF;
+			width: 76dp;
+			height: 28dp;
+			padding: 4dp 6dp;
 		}
 
 		.option .segmented.compact .segment {
@@ -362,6 +365,7 @@
 			flex-direction: row;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8dp;
 			margin-bottom: 10dp;
 		}
 
@@ -440,10 +444,12 @@
 			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
 			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
 			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
+			<div class="button small compact" data-if="has_selection" data-event-click="apply_all()">All layouts</div>
 			<div class="button small compact swap" data-class-hidden="!has_selection" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
 			<div class="bar-gap"/>
 			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
 			<div class="button small compact" data-event-click="reset_all()">Reset layout</div>
+			<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
 			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 			<div class="button small compact" data-event-click="cancel()">Cancel</div>
 			<div class="button small compact primary" data-event-click="done()">Done</div>
@@ -456,8 +462,9 @@
 			<div class="picker-head">
 				<span class="options-title">Add element</span>
 				<span class="mono caption text-4">{{ picker_total }} on</span>
+				<div class="button small compact" data-class-selected="picker_all" data-event-click="picker_all_toggle()">All layouts</div>
 			</div>
-			<input type="text" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
+			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
 			<div class="picker-list">
 				<div class="picker-row" data-for="row : picker_rows">
 					<div class="picker-heading" data-if="row.heading"><span class="eyebrow">{{ row.label }}</span><span class="mono caption text-5">{{ row.count }}</span></div>
@@ -474,7 +481,7 @@
 			<span class="options-title">{{ selected_label }}</span>
 			<div data-for="option : options">
 				<span class="eyebrow options-heading" data-if="option.heading != ''">{{ option.heading }}</span>
-				<div class="option">
+				<div class="option" number-row="">
 					<span class="option-label">{{ option.label }}</span>
 					<div class="toggle" data-if="option.type == 0" data-class-on="option.on" data-event-click="option_step(option.index, 1)"><div class="toggle-knob"/></div>
 					<div class="segmented compact" data-if="option.type == 1">
@@ -484,13 +491,15 @@
 						<div class="segment" data-if="option.choice_count &gt; 3" data-class-selected="option.choice == 3" data-event-click="option_pick(option.index, 3)">{{ option.choice_3 }}</div>
 					</div>
 					<div class="option-number" data-if="option.type == 2">
-						<div class="button small compact" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1)">-</div>
-						<span class="mono option-value">{{ option.value }}</span>
-						<div class="button small compact" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1)">+</div>
+						<div class="button small compact" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1, ev.shift_key, ev.alt_key)">-</div>
+						<input type="text" class="text-field number option-value" data-attr-value="option.value" data-event-commit="option_set(option.index, ev.value)" data-event-step="option_step(option.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+						<div class="button small compact" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1, ev.shift_key, ev.alt_key)">+</div>
 					</div>
 				</div>
 			</div>
 		</div></div>
 	</div>
+
+	<div class="share-track"><template src="p2sr-share-panel"/></div>
 </body>
 </rml>

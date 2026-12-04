@@ -8,11 +8,13 @@
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "demo_player.h"
+#include "player_model.h"
 #include "demo_recorder_data.h"
 #include "detour.h"
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_state.h"
+#include "robot.h"
 #include "held_buttons.h"
 #include "map_entities.h"
 #include "mod_console.h"
@@ -245,6 +247,15 @@ namespace p2sr {
 			return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
 		}
 
+		// the ghost's player model (#665, player_model.h), as the player in
+		// control looks; with no pose it goes. false when it can't be drawn
+		// (p2sr_status says why). game thread only.
+		bool show_ghost_model( const player_pose_t* pose );
+		// it shows the game's own model, as the player's wasn't known.
+		bool ghost_model_default( ) const noexcept {
+			return m_player_model.uses_default( );
+		}
+
 		DemoPlayer* demo_player( ) noexcept {
 			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
 		}
@@ -331,6 +342,11 @@ namespace p2sr {
 
 		// coop (#103, docs/re/coop.md): the partner as the detection channel
 		// knows it, and its coop protocol (0 unless it runs P2SR).
+		// the robot the player controls in coop; none otherwise.
+		robot_t robot( ) const noexcept;
+		// the splitscreen player the keyboard and mouse play: 0 or 1.
+		std::int32_t controlled_slot( ) const noexcept;
+
 		coop_partner_t coop_partner( ) const noexcept {
 			return m_coop.partner( );
 		}
@@ -338,6 +354,11 @@ namespace p2sr {
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
 		}
+
+		// the connection to the coop partner (#612, read_coop_connection):
+		// a few virtual calls on the engine's own net channel, nothing sent.
+		// none outside coop. game thread only.
+		coop_connection_t coop_connection( ) const;
 
 		// the host's half of the channel: one line for the guest's
 		// p2sr_coop_sync, which runs it as "p2sr_coop_sync <line>". false
@@ -625,6 +646,7 @@ namespace p2sr {
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };
 		DemoPlayer               m_demo_player;
+		PlayerModel              m_player_model;
 		DemoRecorderData         m_demo_recorder_data;
 		sdk::IFileSystem*        m_file_system{ };
 		char                     m_demo_folder[ 260 ]{ };       // the search path start_recording added
@@ -705,6 +727,7 @@ namespace p2sr {
 		CommandWrap      m_transition_video;    // playvideo_end_level_transition
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		const con_var_t* m_primary_fullscreen{ };
+		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
 		bool             m_change_callback{ };  // ConVarChanged is installed
 
 		// a guest's own players (coop_bridge.cpp, #428): its buttons from

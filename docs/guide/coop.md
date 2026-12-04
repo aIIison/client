@@ -108,6 +108,16 @@ You need two computers with two Steam accounts that are friends, both on the cli
    other, and that the new host plays Atlas once the chamber loads.
 7. Do the same from the guest's side (the guest asks, the host accepts), and once in a campaign
    session from the Fullgame screen.
+
+## The partner's respawn and drop
+
+When you host and your partner uses the client too, your partner (orange) respawns and drops on
+the same ticks every attempt. Orange appears 6 ticks before you, and the drop from the tube
+always takes 71 ticks. Without it, both depended on orange's connection. Above 200 ms ping, the
+game holds still for a moment while orange's demo starts, so the drop isn't cut into. During that
+moment there's no pause screen, board or menu. It is always on, there's nothing to set, and it
+counts in runs. With a partner who doesn't use the client, coop plays as the stock game.
+
 ## In the HUD and the finish panel
 
 The [HUD](hud.md) works for the host and for the guest (orange). The timer shows your partner's

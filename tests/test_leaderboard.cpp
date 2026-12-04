@@ -146,9 +146,18 @@ namespace p2sr::tests {
 			if( wr.m_score != 1756 || wr.m_rank != 1 || wr.m_runner_count != 2 || wr.m_portals != 11 )
 				return false;
 
-			return std::strcmp( wr.m_runners[ 0 ].m_profile, "76561198254956991" ) == 0 && std::strcmp( wr.m_runners[ 0 ].m_name, "hero" ) == 0 && wr.m_runners[ 0 ].m_demo_id == 111780 &&
-			       wr.m_runners[ 0 ].m_changelog_id == 286767 && std::strcmp( wr.m_runners[ 1 ].m_profile, "76561198295368421" ) == 0 && wr.m_runners[ 1 ].m_demo_id == 111781 &&
-			       std::strcmp( wr.m_runners[ 1 ].m_autorender_id, "G2PjoLoGowc" ) == 0;
+			// the host comes first: the second runner here, the first in the
+			// third run. nobody does when the board doesn't say.
+			const leaderboard::board_entry_t&         third = entries[ 2 ];
+			bool                                      roles = wr.m_roles && third.m_roles && std::strcmp( third.m_runners[ 0 ].m_name, "RealCreative" ) == 0 && std::strcmp( third.m_runners[ 1 ].m_name, "unity" ) == 0;
+			std::string                               unknown{ body };
+			std::vector< leaderboard::board_entry_t > older;
+			unknown.replace( unknown.find( "\"p1_is_host\":false" ), 18, "\"p1_is_host\":null" );
+			roles = roles && leaderboard::parse_coop_board( unknown.data( ), unknown.size( ), older ) && !older[ 0 ].m_roles && std::strcmp( older[ 0 ].m_runners[ 0 ].m_name, "hero" ) == 0;
+
+			return std::strcmp( wr.m_runners[ 0 ].m_profile, "76561198295368421" ) == 0 && wr.m_runners[ 0 ].m_demo_id == 111781 &&
+			       std::strcmp( wr.m_runners[ 0 ].m_autorender_id, "G2PjoLoGowc" ) == 0 && std::strcmp( wr.m_runners[ 1 ].m_profile, "76561198254956991" ) == 0 &&
+			       std::strcmp( wr.m_runners[ 1 ].m_name, "hero" ) == 0 && wr.m_runners[ 1 ].m_demo_id == 111780 && wr.m_runners[ 1 ].m_changelog_id == 286767 && roles;
 		}
 
 		bool test_parse_scores( ) {

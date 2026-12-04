@@ -40,8 +40,10 @@ namespace p2sr::game {
 			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
-			// demo_recorder_record_custom_data_slot: none yet, #587 (the demo stamps
-			// stay off until it is confirmed).
+			// RecordCustomData( index, data, size ), as on Windows (#583, #587):
+			// RecordDemoCustomData checks slot 4, then jumps to the recorder's
+			// +0x38 (docs/re/engine_events.md).
+			signatures.demo_recorder_record_custom_data_slot = 14;
 
 			// docs/re/demo_playback.md, "Starting a demo aligned" (#545,
 			// #553): the player's pointer is the `A1` load before StopPlayback
@@ -88,6 +90,19 @@ namespace p2sr::game {
 			signatures.scoreboard_message_type         = 60;
 			signatures.model_info_get_model_index_slot = 3;
 			signatures.model_info_get_model_name_slot  = 4;
+
+			// docs/re/ghost.md, "The player model" (#665).
+			signatures.temp_models                        = "83 78 14 01 F3 0F 59 D8 A1 ? ? ? ? F3 0F 10 4B 08";
+			signatures.xref_temp_models_global            = 9;
+			signatures.temp_models_spawn_slot             = 12;
+			signatures.temp_model_die                     = 0xdb8;
+			signatures.client_unknown_alpha_property_slot = 10;
+			signatures.pose_entity                        = "5A 59 50 56 E8 ? ? ? ? 8B 03 83 C4 10 8B 80 ? ? ? ? 3D ? ? ? ? 0F 85 ? ? ? ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 89 C2 B8 ? ? ? ? 84 D2 75 07 89 D8 E8 ? ? ? ? 83 EC 08 50 56 E8 ? ? ? ? 59 8D 86 ? ? ? ? 5D 50 56 E8 ? ? ? ? 58 5A 68 ? ? ? ? 56 E8 ? ? ? ? 59 BA 00 00 00 00 5D 83 F8 FF 0F 44 C2 50 56 E8 ? ? ? ? 58 5A 6A 00 56 E8 ? ? ? ?";
+			signatures.xref_pose_entity_set_origin        = 4;
+			signatures.xref_pose_entity_set_angles        = 66;
+			signatures.xref_pose_entity_lookup_sequence   = 94;
+			signatures.xref_pose_entity_set_sequence      = 114;
+			signatures.xref_pose_entity_set_cycle         = 124;
 
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
@@ -186,8 +201,16 @@ namespace p2sr::game {
 			signatures.audio_source_cache_unload_slot    = 18;
 			signatures.audio_source_delete_slot          = 1;
 			signatures.audio_source_cache_rebuild_slot   = 6;
-			// the menus' sounds while paused (emit_ambient_sound): not known
-			// yet, #601.
+			// the menus' sounds while paused (#600, #601): EmitAmbientSound
+			// (slot 12, 0x441130) from its entry through the start time test
+			// to its call of the find-or-precache (0x2d84a0) with the sample;
+			// the engine's VGUI sound path (0x58a3e0) marks the same way,
+			// or byte [sfx+0xc], 2 (0x2cb590), as on Windows.
+			signatures.emit_ambient_sound           = "83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C "
+			                                          "FF B4 24 90 00 00 00 E8";
+			signatures.xref_emit_ambient_sound_find = 0x35;
+			signatures.sfx_flags                    = 0xc;
+			signatures.sfx_ui_sound                 = 0x2;
 			// instant savestates (mem_alloc_type and the rest): not ported
 			// yet, docs/re/savestates.md "Linux".
 			return signatures;

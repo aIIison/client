@@ -1,3 +1,4 @@
+#include "bridge_logic.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -63,16 +64,33 @@ namespace p2sr::tests {
 		}
 
 		bool test_comparisons( ) {
-			const split_t      splits[]{ { "a", 300 }, { "b", 600 }, { "c", no_time } };
-			const split_t      golds[]{ { "a", 280 }, { "b", 290 } };
-			const std::int32_t chapter[]{ 900, 1100, 760 };
-			const std::int32_t missing[]{ 900, no_time };
+			const split_t splits[]{ { "a", 300 }, { "b", 600 }, { "c", no_time } };
 
 			return timer::segment_ticks( splits, 3, 0 ) == 300 && timer::segment_ticks( splits, 3, 1 ) == 300 && timer::segment_ticks( splits, 3, 2 ) == no_time &&
 			       timer::segment_ticks( splits, 3, 3 ) == no_time && timer::find_split( splits, 3, "b" ) == &splits[ 1 ] && timer::find_split( splits, 3, "z" ) == nullptr &&
 			       timer::find_split( splits, 3, "" ) == nullptr && timer::delta( 300, 280 ) == 20 && timer::delta( 300, no_time ) == no_time && timer::is_gold( 270, 280 ) &&
-			       !timer::is_gold( 280, 280 ) && timer::is_gold( 500, no_time ) && !timer::is_gold( no_time, 280 ) && timer::sum_of_best( golds, 2 ) == 570 &&
-			       timer::sum_of_best( chapter, 3 ) == 2760 && timer::sum_of_best( missing, 2 ) == no_time && timer::sum_of_best( golds, 0 ) == no_time;
+			       !timer::is_gold( 280, 280 ) && timer::is_gold( 500, no_time ) && !timer::is_gold( no_time, 280 );
+		}
+
+		// the sum of best needs a gold for every split of the route (#647):
+		// none, one or two of three leave it unknown, and the best segments
+		// comparison's final with it.
+		bool test_route_sum( ) {
+			const split_t route[]{ { "a", no_time }, { "b", no_time }, { "c", no_time } };
+			const split_t golds[]{ { "a", 280 }, { "b", 290 }, { "c", 310 }, { "old name", 5 } };
+			bool          partial = timer::sum_of_best( route, 0, golds, 4 ) == no_time && timer::sum_of_best( nullptr, 0, golds, 4 ) == no_time;
+			for( std::size_t known = 0; known < 3; ++known )
+				partial = partial && timer::sum_of_best( route, 3, golds, known ) == no_time;
+
+			split_t                          splits[ 4 ]{ };
+			std::int32_t                     final_ticks{ };
+			const timer::comparison_source_t two{ nullptr, 0, no_time, golds, 2, no_time, nullptr, 0, route, 3 };
+			const bool                       unknown = timer::build_comparison( timer::comparison_t::best_segments, two, splits, 4, final_ticks ) == 3 && final_ticks == no_time &&
+			                     splits[ 1 ].m_ticks == 570 && splits[ 2 ].m_ticks == no_time;
+			const timer::comparison_source_t all{ nullptr, 0, no_time, golds, 4, no_time, nullptr, 0, route, 3 };
+			const bool                       known = timer::build_comparison( timer::comparison_t::best_segments, all, splits, 4, final_ticks ) == 3 && final_ticks == 880 && splits[ 2 ].m_ticks == 880;
+
+			return partial && unknown && known && timer::sum_of_best( route, 3, golds, 4 ) == 880;
 		}
 
 		// the possible time save and the sum of best with an attempt's new
@@ -87,13 +105,14 @@ namespace p2sr::tests {
 
 			// an attempt: a 290 (not a gold), b 290 (a gold), c 400 (no gold yet).
 			timer::live_split_t live[ 3 ]{ { { "a", 290 }, 290, no_time, 280, false }, { { "b", 580 }, 290, no_time, 300, true }, { { "c", 980 }, 400, no_time, no_time, true } };
-			const bool          folded = timer::sum_of_best( golds, 2, live, 0 ) == 580 && timer::sum_of_best( golds, 2, live, 2 ) == 570 && timer::sum_of_best( golds, 2, live, 3 ) == 970;
+			const bool          folded = timer::sum_of_best( pb, 2, golds, 2, live, 0 ) == 580 && timer::sum_of_best( pb, 2, golds, 2, live, 2 ) == 570 &&
+			                    timer::sum_of_best( pb, 3, golds, 2, live, 2 ) == no_time && timer::sum_of_best( pb, 3, golds, 2, live, 3 ) == 970;
 
-			// no history: the first attempt's segments are the sum of best, and
-			// nothing is there to save yet.
+			// no history: the finished first attempt's segments are the sum of
+			// best, and nothing is there to save yet.
 			timer::live_split_t first[ 2 ]{ { { "a", 300 }, 300, no_time, no_time, true }, { { "b", 650 }, 350, no_time, no_time, true } };
-			const bool          fresh = timer::sum_of_best( nullptr, 0, first, 2 ) == 650 && timer::sum_of_best( nullptr, 0, first, 0 ) == no_time &&
-			                   timer::sum_of_best( nullptr, 0, nullptr, 0 ) == no_time && timer::time_save( first[ 0 ].m_segment, first[ 0 ].m_gold ) == no_time;
+			const bool          fresh = timer::finished_sum_of_best( nullptr, 0, first, 2 ) == 650 && timer::finished_sum_of_best( nullptr, 0, first, 0 ) == no_time &&
+			                   timer::finished_sum_of_best( nullptr, 0, nullptr, 0 ) == no_time && timer::time_save( first[ 0 ].m_segment, first[ 0 ].m_gold ) == no_time;
 
 			return single && route && folded && fresh;
 		}
@@ -191,7 +210,7 @@ namespace p2sr::tests {
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a2_column_blocker", timer::cm_category, golds, max_store_splits );
 			return rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 900 &&
-			       gold_count == 2 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::sum_of_best( golds, gold_count ) == 550;
+			       gold_count == 2 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::find_split( golds, gold_count, "b" )->m_ticks == 300;
 		}
 
 		// the chamber's sum of best and each split's time save live (#613):
@@ -204,15 +223,16 @@ namespace p2sr::tests {
 				return false;
 			rig.load( "sp_a1_intro3" );
 
-			// no history: no sum of best until a split, then the splits are it.
+			// no history: no sum of best until the finish, whose splits are it.
 			rig.start( 1000 );
 			const bool empty = rig.m_timer.chamber_sum_of_best( ) == no_time && rig.m_timer.gold_count( ) == 0;
 			rig.m_timer.split( "a", 1300 );
 			rig.m_timer.split( "b", 1650 );
 			const timer::live_split_t* splits = rig.m_timer.splits( );
-			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == 650 && splits[ 1 ].m_new_gold && timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == no_time;
+			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == no_time && splits[ 1 ].m_new_gold && timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == no_time;
 			rig.stop( 1900, 900, true );
-			if( !rig.flush( folder.path( ) ) )
+			const bool ended = rig.m_timer.chamber_sum_of_best( ) == 650;
+			if( !ended || !rig.flush( folder.path( ) ) )
 				return false;
 
 			// cheats on: a faster a is marked, but sets no gold.
@@ -239,7 +259,7 @@ namespace p2sr::tests {
 
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits );
-			const bool        stored     = gold_count == 2 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350 && timer::sum_of_best( golds, gold_count ) == 600;
+			const bool        stored     = gold_count == 2 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350;
 			if( !( empty && first && cheated && second && stored ) )
 				std::printf( "  empty=%d first=%d cheated=%d second=%d stored=%d\n", empty, first, cheated, second, stored );
 
@@ -284,6 +304,62 @@ namespace p2sr::tests {
 			// the practice attempt was never stored (#326).
 			chamber_stats_t stats{ };
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 4 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
+		}
+
+		// the player's board run as the golds' baseline (#658): it fills the
+		// missing ones, beats slower ones, and leaves faster ones; a split
+		// without a time gives none, nor does the one after it.
+		bool test_fold_golds( ) {
+			const split_t run[]{ { "a", 300 }, { "b", 550 }, { "c", 900 } };
+			const split_t gaps[]{ { "a", 290 }, { "b", no_time }, { "c", 800 }, { "d", 900 } };
+			const split_t faster[]{ { "a", 310 }, { "b", 500 }, { "c", 900 } };
+			split_t       golds[ 4 ]{ { "b", 200 }, { "a", 320 } };
+
+			std::size_t count  = timer::fold_golds( nullptr, 0, golds, 2, 4 );
+			const bool  none   = count == 2 && golds[ 1 ].m_ticks == 320;
+			count              = timer::fold_golds( run, 3, golds, count, 4 );
+			const bool full    = count == 3 && golds[ 0 ].m_ticks == 200 && golds[ 1 ].m_ticks == 300 && std::strcmp( golds[ 2 ].m_name, "c" ) == 0 && golds[ 2 ].m_ticks == 350;
+			count              = timer::fold_golds( gaps, 4, golds, count, 4 );
+			const bool partial = count == 4 && golds[ 1 ].m_ticks == 290 && golds[ 2 ].m_ticks == 350 && golds[ 3 ].m_ticks == 100;
+			// a new PB's faster segment replaces the old one's.
+			count              = timer::fold_golds( faster, 3, golds, count, 4 );
+			const bool renewed = count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290;
+
+			return none && full && partial && renewed;
+		}
+
+		// a practice attempt (#656) changes no gold, PB or history, however
+		// fast; the same attempt in run mode does.
+		bool test_timer_practice_golds( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			const auto attempt = [ & ]( std::int32_t start, std::int32_t length, bool finished ) {
+				rig.start( start );
+				rig.m_timer.split( "a", start + length / 3 );
+				rig.m_timer.split( "b", start + length / 2 );
+				rig.stop( start + length, length, finished );
+				return rig.flush( folder.path( ) );
+			};
+			const auto stored = [ & ]( std::int32_t pb, std::uint32_t attempts, std::int32_t a, std::int32_t b ) {
+				chamber_stats_t stats{ };
+				split_t         golds[ max_store_splits ]{ };
+				return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_pb_ticks == pb && stats.m_attempts == attempts &&
+				       rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits ) == 2 && golds[ 0 ].m_ticks == a && golds[ 1 ].m_ticks == b;
+			};
+
+			const bool first = attempt( 1000, 600, true ) && stored( 600, 1, 200, 100 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practiced = attempt( 2000, 300, true ) && attempt( 3000, 300, false ) && stored( 600, 1, 200, 100 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool counted = attempt( 4000, 300, true ) && stored( 300, 2, 100, 50 );
+			if( !( first && practiced && counted ) )
+				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
+
+			return first && practiced && counted;
 		}
 
 		// the legality gate (#326): an attempt counts only when the setup was
@@ -644,7 +720,7 @@ namespace p2sr::tests {
 		bool test_build_comparison( ) {
 			const split_t                    pb[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 			const split_t                    golds[]{ { "Entry", 110 }, { "Button", 170 }, { "Exit", 250 } };
-			const timer::comparison_source_t source{ pb, 3, 565, golds, 3, 520, nullptr, 0 };
+			const timer::comparison_source_t source{ pb, 3, 565, golds, 3, 520, nullptr, 0, pb, 3 };
 			split_t                          splits[ 4 ]{ };
 			std::int32_t                     final_ticks{ };
 
@@ -1054,12 +1130,71 @@ namespace p2sr::tests {
 			return armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live;
 		}
 
+		// the coop spawn fix's hold (#624, fix 4): the host's server pauses,
+		// its tick stands still and the game's timer counts nothing. the
+		// timer counts the server's ticks from the CM timer's start and keeps
+		// no time across the pause, so a reset during it (the CM timer lower
+		// after the pause than before) times the new attempt from its own
+		// start with nothing from before, and without one the attempt
+		// carries on as if there was no pause.
+		bool test_timer_coop_pause( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			const auto      attempt  = []( bool reset, std::int32_t& ticks, std::int32_t& game_ticks, bool& running, std::int32_t& resets ) {
+                TempFolder     folder{ "timer" };
+                rig_t          rig;
+                CmTimerTracker game;
+                if( !rig.install( folder.path( ) ) )
+                    return false;
+                rig.load( "mp_coop_doors" );
+
+                // the engine bridge: one sample per simulated server tick.
+                std::int32_t base = 1000;
+                const auto   tick = [ & ]( std::int32_t at ) {
+                    const cm_timer_change_t change = game.sample( true, static_cast< float >( at - base ) * interval, at, interval );
+                    rig.frame( at );
+                    if( change.m_stopped ) {
+                        rig.m_events.dispatch( cm_timer_stop_event_t{ change.m_stop_tick, change.m_ticks, change.m_finished } );
+                        ++resets;
+                    }
+                    if( change.m_started )
+                        rig.m_events.dispatch( cm_timer_start_event_t{ change.m_start_tick } );
+                };
+
+                for( std::int32_t at = 1000; at <= 1100; ++at )
+                    tick( at );
+                // the hold: frames go on, the server's tick doesn't.
+                for( int frame = 0; frame < 300; ++frame )
+                    rig.frame( 1100 );
+                // the game restarted the chamber during the pause.
+                if( reset )
+                    base = 1100;
+                for( std::int32_t at = 1101; at <= 1160; ++at )
+                    tick( at );
+
+                ticks      = rig.m_timer.ticks( );
+                game_ticks = ticks_from_seconds( static_cast< float >( 1160 - base ) * interval, interval );
+                running    = rig.m_timer.state( ) == timer::timer_state_t::running;
+                return true;
+			};
+
+			std::int32_t ticks{ }, game_ticks{ }, resets{ };
+			bool         running{ };
+			const bool   carried_on = attempt( false, ticks, game_ticks, running, resets ) && running && ticks == 160 && game_ticks == 160 && resets == 0;
+			resets                  = 0;
+			const bool restarted    = attempt( true, ticks, game_ticks, running, resets ) && running && ticks == 60 && game_ticks == 60 && resets == 1;
+			return carried_on && restarted;
+		}
+
 		constexpr test_t tests[]{
+		    { "timer coop pause", test_timer_coop_pause },
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
 		    { "timer comparisons", test_comparisons },
 		    { "timer time save", test_time_save },
 		    { "timer sum of best", test_timer_sum_of_best },
+		    { "timer route sum", test_route_sum },
+		    { "timer fold golds", test_fold_golds },
+		    { "timer practice golds", test_timer_practice_golds },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },

@@ -279,15 +279,14 @@ namespace p2sr::game {
 		// C_BaseViewModel::CalcViewModelLag, which moves the view model
 		// behind the view as it turns. view_model_lag_return replaces the
 		// function's first bytes while the row is on: a return that pops
-		// what the caller pushed (ret 0xc on MSVC's thiscall). null on Linux
-		// until #552.
+		// what the caller pushed (ret 0xc on MSVC's thiscall, ret on GCC's
+		// cdecl).
 		const char* view_model_lag{ };
 		const char* view_model_lag_return{ };
 
 		// no_viewmodel_shadow (#546): CClientShadowMgr::AddShadowToReceiver
 		// ( handle, renderable, receiver type ), detoured at its prologue
-		// while the row is on, and IClientRenderable::GetModel's slot. null
-		// on Linux until #552.
+		// while the row is on, and IClientRenderable::GetModel's slot.
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
 		std::size_t renderable_get_model_slot{ };
@@ -300,8 +299,7 @@ namespace p2sr::game {
 		// list it looks them up in. A new view model has no model until the
 		// held weapon's CBaseCombatWeapon::SetViewModel (virtual
 		// weapon_set_view_model_slot) gives it one; the weapon's handle is
-		// m_hActiveWeapon, player_active_weapon into the player. null and 0
-		// on Linux until #552.
+		// m_hActiveWeapon, player_active_weapon into the player.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
@@ -310,8 +308,7 @@ namespace p2sr::game {
 
 		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
 		// CServerNetworkProperty::IsInPVS, detoured at its prologue, and the
-		// offset in that property of its edict (m_pPev). null on Linux until
-		// #556.
+		// offset in that property of its edict (m_pPev).
 		const char*    network_property_in_pvs{ };
 		std::size_t    network_property_in_pvs_prologue{ };
 		std::ptrdiff_t network_property_edict{ };
@@ -320,7 +317,7 @@ namespace p2sr::game {
 		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
 		// slot, which the fix replaces; the list's CEntInfo array (its offset
 		// in the list), the size of one entry and the serial number's offset
-		// in it. null on Linux until #556.
+		// in it.
 		const char*    entity_list_on_remove{ };
 		std::ptrdiff_t entity_list_infos{ };
 		std::ptrdiff_t entity_info_size{ };
@@ -331,7 +328,7 @@ namespace p2sr::game {
 		// (detoured at its prologue), and the code that sets up
 		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
 		// operand is at xref_steam_client_deny_vtable; its Run( param ) slot
-		// is steam_callback_run_slot. null on Linux until #556.
+		// is steam_callback_run_slot.
 		const char*    steam_server_deny{ };
 		std::size_t    steam_server_deny_prologue{ };
 		const char*    steam_client_deny_callback{ };
@@ -341,16 +338,61 @@ namespace p2sr::game {
 		// frametime_uncap (#579, docs/re/frametime.md): the engine's
 		// Host_AccumulateTime, where it keeps the unclamped frame time and
 		// then holds the frame time between 1 ms and 100 ms. the floor's load
-		// is frametime_floor_load bytes into the match, and its operand (the
-		// address of the double 0.001) is at xref_frametime_floor.
+		// is frametime_floor_load bytes into the match, and the floor's
+		// operand (the address of the double 0.001: the load's on Windows,
+		// the comparison's on Linux) is at xref_frametime_floor.
 		// frametime_floor_skip goes over that load: a short jump past the
 		// floor to the frame time's store, so the clamp keeps its ceiling
-		// only. null on Linux until #581.
+		// only.
 		const char*    frametime_floor{ };
 		std::size_t    frametime_floor_load{ };
 		std::ptrdiff_t xref_frametime_floor{ };
 		const char*    frametime_floor_skip{ };
+
+		// coop_spawn_fix (#624, docs/re/coop_spawn.md). the server's
+		// CPortal_Player constructor, whose vtable operand is at
+		// xref_portal_player_vtable; that vtable's PhysicsSimulate,
+		// PlayerRunCommand and Think slots, and the player's fields:
+		// m_nNextThinkTick, m_nTickBase, m_bGamePaused right after it, and
+		// m_CommandContext (a CUtlVector of command contexts, each
+		// command_context_size bytes with its commands' m_Size, numcmds and
+		// dropped packets at the offsets named).
+		const char*    portal_player_constructor{ };
+		std::ptrdiff_t xref_portal_player_vtable{ };
+		std::size_t    player_physics_simulate_slot{ };
+		std::size_t    player_run_command_slot{ };
+		std::size_t    entity_think_slot{ };
+		std::ptrdiff_t entity_next_think{ };
+		std::ptrdiff_t player_tick_base{ };
+		std::ptrdiff_t player_game_paused{ };
+		std::ptrdiff_t player_command_contexts{ };
+		std::ptrdiff_t command_context_size{ };
+		std::ptrdiff_t command_context_commands{ };
+		std::ptrdiff_t command_context_count{ };
+		std::ptrdiff_t command_context_dropped{ };
+		// the engine's IVEngineServer slots GetPlayerNetInfo, IsPaused and
+		// ServerPause; the net channel's GetAvgLatency and GetMsgHandler
+		// slots, and m_nForceWaitForTick in the client the handler is.
+		std::size_t    engine_server_net_info_slot{ };
+		std::size_t    engine_server_paused_slot{ };
+		std::size_t    engine_server_pause_slot{ };
+		std::size_t    net_channel_latency_slot{ };
+		std::size_t    net_channel_handler_slot{ };
+		std::ptrdiff_t client_force_wait_tick{ };
+		// the client's CPrediction (VClientPrediction001) slot
+		// PreEntityPacketReceived, and the engine's CL_PreprocessEntities
+		// call site: GetBaseLocalClient's call at its start, and the client
+		// state's command_ack, last_command_ack and m_nServerTick offsets as
+		// the operands at the xref_ offsets into the match.
+		std::size_t    prediction_packet_slot{ };
+		const char*    client_state_acks{ };
+		std::ptrdiff_t xref_client_state_command_ack{ };
+		std::ptrdiff_t xref_client_state_last_command_ack{ };
+		std::ptrdiff_t xref_client_state_server_tick{ };
 	};
+
+	// the client: the name of the prediction interface coop_spawn_fix hooks.
+	inline constexpr const char* client_prediction_interface{ "VClientPrediction001" };
 
 	// the frame time floor Host_AccumulateTime clamps to: 1 ms, 1000 fps.
 	inline constexpr double frametime_floor_seconds{ 0.001 };

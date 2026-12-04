@@ -40,9 +40,32 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
+		// a Settings row's bind picked from its menu (#609): the Binds page
+		// opens at Setting binds with the bind's row waiting for a key.
+		// false for a command that isn't a setting bind, or no page.
+		bool capture_setting_bind( const char* command );
+
+		// takes a Settings row's bind command off every key, for the row
+		// menu's Remove (#655); false when no key had it.
+		bool clear_setting_bind( const char* command );
+
+		// a press of a key that switches a game option between two values
+		// (#662); false for a name that is none of these pages' numbers.
+		bool switch_value( const settings::value_pair_t& pair );
+
 		// shows one sub-section of the page (its index on the page, as the
 		// navigation's section( index ) does) and ends a search.
 		bool select_section( std::int32_t section );
+
+		// a match of Settings' search (#610): opens a page at a sub-section
+		// with an option's row highlighted, until the page shows something
+		// else. false for no page.
+		bool reveal( page_t page, std::int32_t section, std::int32_t option );
+
+		// the highlighted option; -1 for none.
+		std::int32_t highlight( ) const noexcept {
+			return m_highlight;
+		}
 
 		// whether one of the pages shows.
 		bool showing( ) const noexcept;
@@ -74,8 +97,13 @@ namespace p2sr::game_options {
 		// a page's document was shown: which page it is, and its values.
 		void opened( );
 
+		// a page's rows for Settings' search, read as opening it does when
+		// no page was open yet; the page's own search is ended.
+		void search_entries( page_t page, settings::search_add_fn_t add, void* sink );
+
 		GameOptionsModel          m_model;
 		Dropdown                  m_dropdown;
+		settings::ValueBind       m_values;
 		Ui*                       m_ui{ };
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };
@@ -88,5 +116,16 @@ namespace p2sr::game_options {
 		char         m_query[ 64 ]{ };
 		std::int32_t m_matches{ };
 		bool         m_capturing{ };
+		std::int32_t m_highlight{ -1 };
+
+		// each page's search source context: this screen and the page.
+		struct search_page_t {
+			GameOptionsScreen* m_screen;
+			page_t             m_page;
+		};
+		std::array< search_page_t, page_count > m_search_pages{ };
+
+		// capture_setting_bind's bind, until the Binds page shows.
+		char m_pending_bind[ 96 ]{ };
 	};
 }

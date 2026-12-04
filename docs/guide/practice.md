@@ -1,7 +1,8 @@
 # Practice mode
 
-Practice mode turns on the tools that help you learn a chamber and that a run may not use. Nothing
-you do in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
+Practice mode turns on the tools that help you learn a chamber and that a run may not use. It also
+turns the game's cheats on for you, and Run mode puts back the value they had before. Nothing you do
+in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
 run](legal-runs.md).
 
 ## Starting practice
@@ -47,10 +48,33 @@ game shows through the left side; the panel on the right has:
 - **SPLITS, IN ORDER**: the rules, with **Zone where I stand**, **Up**, **Down** and **Remove**.
   The **Drop a split zone** key (F8 by default) also drops a zone where you stand.
 - **SELECTED**: the chosen rule's kind (**Start**, **Split** or **Stop**) and **Turn left** and
-  **Turn right**. Drag a face's handle in the world to resize a zone, or its centre to move it.
-- **INPUTS THAT JUST FIRED**: play the map and the entity inputs that fire show here; click one
-  to split on it.
-- **Save and test**, **Hide** (the zones stay drawn) and **Stop editing**. An **Unsaved** tag
-  shows while you have changes.
+  **Turn right**. Click a zone, a map trigger or its name in the world to select its rule. Drag a face's handle in the world to resize a zone, or its centre to move it.
+- **Inputs**: opens a panel beside the editor. Play the map and the entity inputs that fire show
+  there; click one to split on it.
+- **Save and test**, **Hide** (the zones stay drawn), **Stop editing** and **Share**. An
+  **Unsaved** tag shows while you have changes.
+
+Switching to Run mode closes the editor, drops what you haven't saved and clears the zones from
+the screen.
+
+### Sharing a trigger set
+
+**Share** opens a panel over the game, like the HUD editor's (see
+[Sharing a layout](hud.md#sharing-a-layout)).
+
+- **Export** names the set you are editing and gives it as a code (**Copy code**, one line
+  starting with `p2sr.triggers.`) or as a `.p2sr-triggers.txt` file in the `shared` folder of
+  your P2SR Client data folder (**Save as file**). Unsaved changes are included.
+- **Import** reads a code (**Paste code**) or one of the files listed from the `shared` folder.
+  The set must be for the map you have loaded. Its zones show in the world at once and the
+  panel says how many rules and splits it has; change its name if you like. **Import** saves it
+  as your own set for this map, the same as **Save and test**, and the next attempt uses it.
+  **Close** puts back the set you were editing.
+
+An imported set is your own set from then on: it is listed on the Triggers page, **Revert to
+base** removes it, and it times your runs in Run mode like a set you made yourself. Importing is
+part of the trigger editor, so it works in Practice mode only. A code that is cut short or
+changed, one for another map or for a HUD layout, or one made by a newer version of the client
+is refused with a line saying why, and your set stays as it was.
 
 Your own sets for a map are listed in *Settings > Triggers*, see [Settings](settings.md#triggers-page).

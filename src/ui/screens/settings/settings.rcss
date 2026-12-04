@@ -195,3 +195,62 @@ body {
 .key-capture-text {
 	flex: 1 1 auto;
 }
+
+/* two values for a key (#662): the same bar, with its fields. */
+.value-bind .text-field {
+	width: 72dp;
+	height: 28dp;
+	padding: 4dp 6dp;
+}
+
+.value-bind-note {
+	width: 176dp;
+	font-size: 13dp;
+	color: #868C96;
+}
+
+/* the search (#610): Down from the field reaches the first match; a
+   match is a row that opens its page (Enter or a click), Up and Down move
+   between matches. it shares the focus ring and the nav's hover. */
+.search {
+	nav-down: auto;
+}
+
+.search-result {
+	border-radius: 10dp;
+	border: 1dp transparent;
+	nav-up: auto;
+	nav-down: auto;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.search-result:hover {
+	background-color: #FFFFFF08;
+	border-color: #FFFFFF0F;
+}
+
+.search-result:focus {
+	border-color: #5B9DFF;
+}
+
+.search-result-go {
+	flex-shrink: 0;
+	width: 16dp;
+	height: 16dp;
+	margin-right: 12dp;
+	image-color: #9BA1AB;
+}
+
+.search-more {
+	padding: 16dp 4dp;
+}
+
+/* a row opened from the search, until the page shows something else. */
+.setting {
+	border-radius: 10dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.setting.highlighted {
+	background-color: #5B9DFF1F;
+}

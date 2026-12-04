@@ -3,6 +3,8 @@
 #include "demos/demo_positions.h"
 #include "events.h"
 #include "game_state.h"
+#include "player_model.h"
+#include "robot.h"
 #include "store.h"
 #include "ticks.h"
 #include "timer/timer.h"
@@ -23,8 +25,8 @@
 // becomes that chamber's ghost file. During later attempts the ghost races
 // the run the splits compare against: the PB (the file, or the player's board
 // run's demo when that is the PB), the WR or the run chosen on the Board tab,
-// from its demo. It replays in step with the attempt's tick as a soft
-// player figure with a short trail in WorldDraw's ghost layer. Files live in
+// from its demo. It replays in step with the attempt's tick as a player
+// model, with a short trail in WorldDraw's ghost layer. Files live in
 // <user data>/ghosts/ and are read and written on a worker; recording and
 // replay run on the game thread and never allocate.
 namespace p2sr::ghost {
@@ -35,6 +37,8 @@ namespace p2sr::ghost {
 		std::int32_t m_tick;
 		vector_t     m_position;
 		vector_t     m_angles;
+		bool         m_ducked{ };
+		bool         m_airborne{ };
 	};
 
 	// the longest attempt a ghost keeps: 30 minutes at 60 ticks a second
@@ -59,9 +63,10 @@ namespace p2sr::ghost {
 	// ---- the file format --------------------------------------------------------
 	// little endian: "P2SRGHST", u32 version, u32 source, map and category as
 	// fixed, zero-padded fields, f32 interval per tick, i32 final ticks, u32
-	// sample count, then the samples (i32 tick, 3 f32 position, 3 f32 angles).
+	// sample count, then the samples (i32 tick, 3 f32 position, 3 f32 angles, and
+	// since version 2 a u32: 1 ducked, 2 in the air).
 
-	inline constexpr std::uint32_t format_version{ 1 };
+	inline constexpr std::uint32_t format_version{ 2 };
 
 	// the whole file as bytes.
 	std::string write_ghost( const ghost_header_t& header, const sample_t* samples, std::size_t count );
@@ -72,8 +77,9 @@ namespace p2sr::ghost {
 	bool read_ghost( const std::string& bytes, ghost_header_t& header, std::vector< sample_t >& samples, std::string& error );
 
 	// <user data>/ghosts/<category>/<map>.ghost; '/' and '\' in a map name
-	// (workshop maps) become '_'.
-	std::string ghost_path( const char* user_data, const char* map, const char* category );
+	// (workshop maps) become '_'. each robot has its own in coop:
+	// <map>.blue.ghost and <map>.orange.ghost.
+	std::string ghost_path( const char* user_data, const char* map, const char* category, robot_t robot = robot_t::none );
 
 	// a board run's demo as ghost samples (#360): ticks from its first
 	// position (a demo's view origin is the player's origin, the feet, whether
@@ -136,12 +142,19 @@ namespace p2sr::ghost {
 	// never covers the view, and a little with distance. 0 to 1.
 	float ghost_opacity( float distance ) noexcept;
 
-	// the ghost at a position (the player's origin, at the feet), facing
-	// angles, into the ghost layer only: a soft figure the size of the
-	// standing player in the theme's accent (a body and a head, with a short
-	// beam along its view) and a trail fading out through trail, the points
-	// it passed (feet, newest first). opacity scales all of it.
-	void draw_ghost( WorldDraw& draw, const vector_t& position, const vector_t& angles, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept;
+	// how the player model stands for a ghost there (#665): faces its yaw,
+	// and stands, runs, crouches or floats as the sample and its velocity
+	// (units a second) say. seconds drives the animation.
+	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept;
+
+	// into the ghost layer only, scaled by opacity: a trail from a position
+	// (the player's origin, at the feet) fading out through the points it
+	// passed (feet, newest first),
+	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept;
+	// and, where the player model can't be drawn, a soft figure the size of
+	// the standing player in the theme's accent: a body and a head, with a
+	// short beam along its view.
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, float opacity ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -155,8 +168,14 @@ namespace p2sr::ghost {
 		// (the boards' run_demo): the player's own for personal_best, the WR
 		// for world_record, the chosen run for board_run. path gets the
 		// downloaded file when it is ready; the first ask starts the
-		// download. null: only the local PB's ghost.
-		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ){ };
+		// download. null: only the local PB's ghost. a coop run's demo is the
+		// one of the player who was that robot.
+		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ){ };
+		// the robot the player controls; null: none, as in single player.
+		robot_t ( *m_robot )( void* context ){ };
+		// draws the player model in a pose, or takes it away with none (#665).
+		// false when it can't: a plain figure is drawn. null: never.
+		bool ( *m_model )( void* context, const player_pose_t* pose ){ };
 		// moves when a board demo may have arrived; asked once per frame.
 		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
@@ -212,6 +231,7 @@ namespace p2sr::ghost {
 	private:
 		struct job_t {
 			bool                    m_write{ };
+			bool                    m_coop{ };  // load: a coop run's demo, which starts before the run
 			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
 			race_t                  m_race{ };  // load: the run it is
 			std::string             m_path;
@@ -239,6 +259,8 @@ namespace p2sr::ghost {
 		void drop( ) noexcept;
 		void frame( const game_state_t& state );
 		void hide( ) noexcept;
+		// the player became the other robot: its own ghost races.
+		void set_robot( robot_t robot );
 
 		std::atomic_bool m_enabled{ };
 		ghost_sources_t  m_sources{ };
@@ -249,6 +271,8 @@ namespace p2sr::ghost {
 		std::vector< sample_t > m_record;
 		bool                    m_recording{ };
 		bool                    m_practice{ };       // this attempt touched practice mode
+		robot_t                 m_robot{ };          // who the player controls, whose ghost races
+		bool                    m_robots_mixed{ };   // this attempt controlled both (splitscreen)
 		bool                    m_practice_mode{ };  // the mode right now is practice
 		std::int32_t            m_start_tick{ };
 		char                    m_map[ max_store_map ]{ };
@@ -261,6 +285,7 @@ namespace p2sr::ghost {
 		std::size_t             m_cursor{ };
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
+		bool                    m_modelled{ };        // as the player model, not the figure
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 
 		// which run the ghost races, the board demo's path while it races

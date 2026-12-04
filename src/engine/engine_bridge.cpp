@@ -288,6 +288,7 @@ namespace p2sr {
 			// Solo Co-op's Switch robot key (#401, docs/re/coop.md); development-only,
 			// so the console couldn't. it stays a cheat: sv_cheats still decides.
 			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
+			m_force_user    = m_commands.find_variable( "in_forceuser" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {
@@ -309,6 +310,11 @@ namespace p2sr {
 		}
 		install_server( );
 		install_coop( );
+		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
+			const char* problem{ };
+			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info, problem ) && problem )
+				add_problem( problem );
+		}
 		// the world overlay against the scene's depth (#408); without it the
 		// UI draws the overlay whole over the picture.
 		if( m_screen_lines && m_signatures ) {
@@ -825,6 +831,7 @@ namespace p2sr {
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
 		m_demo_player.remove( );
+		m_player_model.remove( );
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
@@ -1111,13 +1118,9 @@ namespace p2sr {
 			client_players( m_client_view_slot, state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
 		} else if( m_server_active ) {
-			std::int32_t local = 0;
-			if( state.m_splitscreen ) {
-				const int slot = m_engine_client->GetActiveSplitScreenPlayerSlot( );
-				local          = slot == 1 ? 1 : 0;
-			}
-			state.m_player  = m_server_players[ local ];
-			state.m_partner = max_clients > 1 ? m_server_players[ 1 - local ] : player_state_t{ };
+			const std::int32_t local = state.m_splitscreen ? controlled_slot( ) : 0;
+			state.m_player           = m_server_players[ local ];
+			state.m_partner          = max_clients > 1 ? m_server_players[ 1 - local ] : player_state_t{ };
 
 			// what every command since the last snapshot held, so a press in
 			// one command (a scroll-wheel jump) is never lost between frames.

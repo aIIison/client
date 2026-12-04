@@ -1,6 +1,9 @@
 #include "coop_logic.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace p2sr {
 
@@ -24,6 +27,44 @@ namespace p2sr {
 	const char* coop_role_name( coop_role_t role ) noexcept {
 		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
 		                                                                       : "none";
+	}
+
+	const char* coop_link_name( coop_link_t link ) noexcept {
+		switch( link ) {
+		case coop_link_t::local:
+			return "local";
+		case coop_link_t::waiting:
+			return "waiting";
+		case coop_link_t::online:
+			return "online";
+		default:
+			return "none";
+		}
+	}
+
+	namespace {
+		// a channel's number as the connection keeps it: 0 for one that
+		// isn't finite or is below 0, at most top.
+		float channel_value( float value, float top ) noexcept {
+			return std::isfinite( value ) ? std::clamp( value, 0.0f, top ) : 0.0f;
+		}
+	}
+
+	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen, sdk::INetChannelInfo* channel ) noexcept {
+		if( role == coop_role_t::none )
+			return { };
+
+		const coop_link_t link = splitscreen ? coop_link_t::local : coop_link_t::online;
+		if( !channel )
+			return { splitscreen ? coop_link_t::local : coop_link_t::waiting, 0.0f, 0.0f, 0.0f };
+
+		// the server's updates go out of the host's channel and into the guest's.
+		using channel_t     = sdk::INetChannelInfo;
+		const bool server   = role == coop_role_t::host && !splitscreen;
+		const int  updates  = server ? channel_t::flow_outgoing : channel_t::flow_incoming;
+		const auto infinity = ( std::numeric_limits< float >::max )( );
+		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ), channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
+		         channel_value( channel->GetAvgChoke( updates ), 1.0f ) };
 	}
 
 	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept {

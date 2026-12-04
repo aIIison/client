@@ -13,7 +13,8 @@
 	with Watch (the run's demo) and Video (its page in the browser). The PB
 	is the better of the player's board time and their local PB; pb_note
 	says which. The PB history shows pb_history, the board's and the local PBs
-	merged (#166). compare_rows is the one choice row, the timer's Compare
+	merged (#166). panel_waiting says which of them still wait for the boards
+	(#643): 1 the PB history, 2 the numbers too. compare_rows is the one choice row, the timer's Compare
 	against setting, with the theme's dropdown (#250). On the board,
 	compare_run(row) makes a run what the splits compare against (#304);
 	compare_line and compare_note say which run and how far its splits got,
@@ -41,12 +42,12 @@
 	</div>
 
 	<div class="detail-body">
-		<div class="row spread" style="align-items: flex-end; gap: 16dp;">
-			<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
+		<div class="row spread" data-class-waiting="panel_waiting == 2" style="align-items: flex-end; gap: 16dp; flex-wrap: wrap;">
+			<div class="stat large" style="flex: 1 0 auto;"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5 late" data-if="pb_note != ''">{{ pb_note }}</div></div>
 			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-				<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
-				<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
-				<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
+				<div class="stat small"><div class="stat-label">World record</div><div class="stat-value late">{{ world_record }}</div></div>
+				<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
+				<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value late">{{ rank }}</div></div>
 			</div>
 		</div>
 
@@ -61,12 +62,19 @@
 			</div>
 			<div data-for="entry : board_rows">
 				<div class="board-gap" data-if="entry.gap_before">···</div>
-				<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
+				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared">
 					<span class="mono board-rank">{{ entry.rank }}</span>
-					<span class="board-name">{{ entry.name }}</span>
-					<span class="mono board-time">{{ entry.time }}</span>
+					<span class="board-name" data-if="!entry.coop">{{ entry.name }}</span>
+					<div class="board-name" data-if="entry.coop">
+						<div class="board-runner" data-class-atlas="entry.roles">{{ entry.runner }}</div>
+						<div class="board-runner" data-class-pbody="entry.roles">{{ entry.partner }}</div>
+					</div>
+					<span class="mono list-time">{{ entry.time }}</span>
 					<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
-					<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
+					<div class="board-link">
+						<div class="button small" data-visible="entry.watch != ''" data-event-click="watch_run(entry.row, 0)">{{ entry.watch }}</div>
+						<div class="button small" data-if="entry.coop" data-visible="entry.watch_partner != ''" data-event-click="watch_run(entry.row, 1)">{{ entry.watch_partner }}</div>
+					</div>
 					<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 				</div>
 			</div>
@@ -93,13 +101,13 @@
 			</div>
 		</div>
 
-		<div class="pb-history swap" data-class-hidden="panel_tab != 1">
+		<div class="pb-history swap" data-class-waiting="panel_waiting != 0" data-class-hidden="panel_tab != 1">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Your PBs, newest first</span>
 				<span class="caption text-5">From the boards and this client</span>
 			</div>
-			<div class="pb-row" data-for="entry : pb_history">
-				<span class="mono pb-time">{{ entry.time }}</span>
+			<div class="pb-row late" data-for="entry : pb_history">
+				<span class="mono list-time">{{ entry.time }}</span>
 				<span class="pb-date">{{ entry.date }}</span>
 				<span class="pb-source">{{ entry.source }}</span>
 			</div>

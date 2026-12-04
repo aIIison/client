@@ -51,7 +51,8 @@ The card's **Verification** block reads it from the selected file:
 - **Watch demo** (W) on the [run-finished panel](challenge-mode.md#when-you-finish) plays the
   demo of the run you just finished.
 - **Watch PB demo** in the chamber browser plays your best run.
-- **Watch** on a row of a chamber's **Board** tab downloads and plays that player's run. Downloaded
+- **Watch** on a row of a chamber's **Board** tab downloads and plays that player's run. On a
+  coop run, **Blue** and **Orange** play it from that player's side. Downloaded
   demos use up to **Demo cache size (MB)** of disk (*Settings > Client > Leaderboards*), the least
   recently watched going first.
 
@@ -110,6 +111,11 @@ seek bar you can click. The buttons:
 | **+5 s** | Right arrow | Forward five seconds |
 | **Frame** | F | One frame forward |
 | **Slower** / **Faster** | Down / Up arrow | Changes the speed, shown between them |
+| **Blue: name** / **Orange: name** | B | A coop run from a board: switches to that player's side |
 | **Stop** | Esc | Ends the demo |
 
 Going back keeps the bar up and shows where the demo now is.
+
+Switching sides goes on from the same moment, paused or not, at the same speed. The other player's
+demo downloads while you watch; if it isn't there yet, the run plays on until it is, and the bar
+says so. If it can't be downloaded, the side you are on stays.

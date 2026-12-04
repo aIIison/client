@@ -138,7 +138,7 @@ namespace p2sr {
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );
-		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s", ghost );
+		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s%s", ghost, m_engine.ghost_model_default( ) ? "; with the game's own model, the player's isn't known" : "" );
 		print( context, line );
 		char cursor[ 160 ];
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
@@ -179,6 +179,11 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   update check: %s%s%s%s", m_update_check.enabled( ) && !m_update_check.done( ) ? "checking" : update_check::UpdateCheck::about_line( release, m_update_check.enabled( ) ).c_str( ),
 		               release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ), release.m_problem.empty( ) ? "" : ")" );
 		print( context, line );
+
+		if( const char* problem = m_practice_tools.cheats_problem( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   practice cheats: not turned on: %s", problem );
+			print( context, line );
+		}
 
 		m_mods.print_status( print, context );
 

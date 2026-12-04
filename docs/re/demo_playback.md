@@ -128,6 +128,21 @@ from 0.
 - **Risks:** a demo that really ends within the window after a seek (a seek past its end) keeps
   the controls up for at most `seek_reload_frames` more frames.
 
+### Switching sides
+
+Issue #667: a coop run's other demo plays on from the same moment.
+
+- **Evidence (files):** every packet starts with the server's tick (message type 4, 6 bits, then 32
+  bits). Both players' demos of a run hold the same ones. A demo's own ticks don't map to them one
+  to one: in a demo of the Doors WR the difference is 109 up to its tick 237 and 68 from 300 on, as
+  the game waited for the start. A guest's demo holds about every third tick.
+- **Evidence (game, Windows, hidden run):** paused at game tick 399 on the blue side, the orange one
+  went on at 398, its nearest packet, and the timer from 1.31 to 1.30. A `demo_gototick` on the
+  demo's first playing frame landed 3 to 6 ticks off, and one issued with `playdemo` was lost, so
+  the seek waits for `switch_settle_ticks`.
+- **Used by:** `demos::demo_tick_at`, `Client::switch_demo`, `PlaybackControls::switch_demo`; the
+  timer counts a coop board run from the server's tick it started at (`watched_run.cpp`).
+
 ### Playing a demo over a challenge mode map
 
 Issue #426: Watch demo on the run-finished panel played nothing.
@@ -258,13 +273,23 @@ goes back to its earlier value. The demo's own console commands are held while t
     in those runs is not known.
   - `sv_alternateticks` read 1 before and after in every run, and `p2sr_status` had no
     `demo start:` line.
+- **After a seek (#646):** `demo_gototick` can land on the other tick of a pair. Read in game
+  (Windows, hidden run of a Bridge Intro board demo, `host_framerate 0.01666667`):
+  - a seek ahead is over within one frame, so `IsSkipping` is never seen: the tick just jumps. A
+    seek back loads the demo again;
+  - playback that runs on in pairs keeps its parity, so a pair that ends on the first packet's
+    parity is the sign of a seek that landed wrong. Frame steps and a paused demo show none;
+  - `sv_alternateticks` takes effect about two frames after its command. At exactly 60 frames a
+    second the hold then lasted two ticks (924, 925, 926, 928, …) and changed nothing. The next
+    try lets go after two frames instead, which shifted the pairs every time (898, 900, 901, 903,
+    …). Above 60 frames a second the first try does.
 - **Status:** Windows done; Linux: signatures read and the aligned start seen in game (#553); the
   held case above is open.
 - **Risks:**
   - A demo paused (`demo_pause`) before its third tick is skipped back after `start_still_frames`
     frames by `demo_resume; demo_gototick 1`, so it plays on from tick 1.
-  - A paused demo left on the first packet's parity finishes unaligned (`sv_alternateticks`
-    goes back at once).
+  - A paused demo left on the first packet's parity counts as started (`sv_alternateticks` goes
+    back at once) and is aligned once it runs on.
   - A seek during the fix releases `sv_alternateticks` and checks the parity again once playback
     is back.
   - At a few frames a second the held tick may never show (#568), and the demo then starts

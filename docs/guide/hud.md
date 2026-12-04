@@ -19,9 +19,31 @@ is *Settings > Client > HUD > HUD*.
 | **Angles** | Where you look: pitch and yaw (roll too, if you turn it on) in degrees |
 | **Velocity** | Your velocity along X, Y and Z in u/s; the Speed element shows its length |
 | **Performance** | Your frame rate; turn on more to see the frame time, the 1% low, the slowest and fastest frames, and graphs of the frame time and frame rate |
+| **Jump stats** | Practice only. Your last jump: the speed you gained or lost in the air, your takeoff speed, and how far and how high it went |
+| **Strafe sync** | Practice only. How well your mouse turns matched your strafe keys during the jump, in percent |
+| **Coop connection** | Coop only. Your ping, packet loss and choke to your partner. It says **Good**, or **Lagging** in orange when the connection is the problem |
 
-Position, Angles, Velocity and Performance are off at first. To add one, open the HUD editor, click
-**Add element** and turn it on.
+Position, Angles, Velocity, Performance, Jump stats and Strafe sync are off at first. To add one,
+open the HUD editor, click **Add element** and turn it on.
+
+### Jump stats and strafe sync
+
+These two help you learn movement, so they only exist in the **Practice** layout: the editor's
+picker lists them only while you edit that layout, and they never show in a run.
+
+A jump starts when you leave the ground going up (walking off a ledge isn't one) and ends when
+you land. **Gain** is your horizontal speed on your last tick in the air minus your **Takeoff**
+speed on your first, in u/s: positive (blue) when air strafing sped you up, negative (orange)
+when you lost speed. **Distance** is how far you landed from where you left the ground,
+measured flat, and **Height** how far above that point you got, both in units. They show once
+you land and stay until the next jump lands.
+
+**Sync** counts every tick in the air where you held a strafe key or turned your view, and
+shows the share of them where you did both the same way: turning left while holding the left
+strafe key, or right with the right one. 100% means every turn had its key and every key its
+turn. It updates live during a jump and keeps the last jump's number after you land.
+
+Both read the game a tick at a time, so they need a frame rate of at least 60 to see every tick.
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
 
@@ -57,9 +79,11 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 | The selected element's name and position | Shows where it is |
 | Arrow keys (**Nudge**) | Move the selected element one pixel, ten with Shift |
 | **Reset** | Puts the selected element back to its default place and options |
+| **All layouts** | Copies the selected element's place, visibility and options into the other two layouts |
 | **Remove** (**Delete**) | Hides the selected element in this layout. Bring it back with **Add element** |
 | **Add element** | Opens the element picker (see below) |
 | **Reset layout** | Puts every element of this layout back |
+| **Share** | Exports this layout or imports someone else's (see below) |
 | **H** (**Hide**) | Hides the bar so you can see the layout. **H** again shows it |
 | **Cancel** | Closes and puts every layout back as it was when you opened the editor |
 | **Done** | Saves and closes |
@@ -74,8 +98,37 @@ Hold **Alt** while dragging to move freely without snapping. **Tab** selects the
 then each mod's under its name, with how many of them are on. Type in the search box to find an
 element by its name or its mod's; scroll the list with the mouse wheel. The switch beside an
 element shows or hides it in the layout you are editing: one you turn on appears where it was
-last placed (its default place the first time) and is selected, ready to drag. **Escape** closes
-the picker.
+last placed (its default place the first time) and is selected, ready to drag. The picker's **All
+layouts** switch makes every row apply to all three layouts instead. **Escape** closes the picker.
+
+### Sharing a layout
+
+**Share** opens a panel over the middle of the screen with two sides.
+
+**Export** names the layout you are editing (its own name, or "Challenge mode layout" and so on
+the first time) and gives it to you two ways:
+
+- **Copy code** puts a short code on the clipboard, one line starting with `p2sr.hud.`. Paste it
+  in a chat or anywhere else.
+- **Save as file** writes the same code to a `.p2sr-hud.txt` file in the `shared` folder of your
+  P2SR Client data folder. **Show folder** opens that folder.
+
+The code holds every element of the layout: whether it shows, where it sits and its options.
+
+**Import** reads a code with **Paste code** (copy it first), or a file: the newest files in the
+`shared` folder are listed, so to import a file someone sent you, put it there and click it.
+The layout you are editing shows the import at once. The panel says how many of its elements
+show, and lets you change its name. **Import** keeps it in the layout you are editing (**Done**
+saves it as usual); **Close** puts back what was there.
+
+What an import never does:
+
+- It changes only the layout you are editing, and only the elements the code names. Your other
+  elements stay as they are, and elements from mods you don't have are left out.
+- Practice-only elements (jump stats and strafe sync) stay hidden outside the **Practice**
+  layout, as they always are.
+- A code that is cut short, changed, made for something else (a trigger set) or made by a newer
+  version of the client is refused, with a line saying why, and nothing changes.
 
 ## Element options
 
@@ -106,6 +159,8 @@ And each one has its own:
 | **Position**, **Velocity** | **X**, **Y**, **Z**, **Decimal places** (0 to 3, 2 by default; Run mode shows at most 2, as the speedrun rules allow), **Title**, **Axis labels**, **Layout** (**Column** or **Row**, all on one line) |
 | **Angles** | **Pitch**, **Yaw**, **Roll** (off by default), and the same **Decimal places**, **Title**, **Axis labels** and **Layout** |
 | **Performance** | **FPS** (on by default), **Frame time**, **1% low**, **Min / max**, **Frame time graph**, **FPS graph**, **Graph length** (2 to 10 s, 5 by default), **Frame time graph top** (20 ms by default), **FPS graph top** (300 by default), **Title**, **Labels**, **Layout** |
+| **Jump stats** | **Speed gain**, **Takeoff speed**, **Distance**, **Height**, **Title**, **Labels**, **Layout** |
+| **Strafe sync** | **Title** |
 
 The Performance element's FPS and frame time average the last half second, and its 1% low (the
 rate of your slowest 1% of frames) and min / max cover the last five seconds. The numbers change

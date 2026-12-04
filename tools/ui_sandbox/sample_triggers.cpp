@@ -1,6 +1,7 @@
 #include "sample_triggers.h"
 
 #include "files.h"
+#include "share/share_code.h"
 #include "text.h"
 #include "triggers/triggers.h"
 #include "ui_backend.h"
@@ -46,6 +47,10 @@ namespace p2sr::sandbox {
 			door.m_kind        = triggers::rule_kind_t::entity;
 			door.m_target_name = "@exit_door";
 			door.m_input_name  = "Open";
+			set.m_rules.push_back( door );
+			door.m_name        = "Lift";
+			door.m_target_name = "lift_button";
+			door.m_input_name  = "Press";
 			set.m_rules.push_back( door );
 			set.m_rules.push_back( zone_rule( "Exit", triggers::rule_kind_t::zone, { { 560.0f, 0.0f, 40.0f }, { 96.0f, 160.0f, 80.0f }, 30.0f } ) );
 			return set;
@@ -95,7 +100,7 @@ namespace p2sr::sandbox {
 		page.m_state     = &m_state;
 		if( !m_page.install( page ) )
 			return false;
-		if( screen != "editor" )
+		if( screen == "page" || screen.empty( ) )
 			return m_page.open( );
 
 		// the editor: practice mode, the chamber loaded, the overlay drawn
@@ -119,6 +124,29 @@ namespace p2sr::sandbox {
 		tools.m_mode = []( void* ) {
 			return run_mode_t::practice;
 		};
+		// the level's entities: the exit door's trigger, and another trigger.
+		// nothing is named like the set's lift, so its rule says so.
+		tools.m_map_entities = []( void*, map_entities_t& entities, const char*& reason ) {
+			const auto add = [ & ]( const char* class_name, const char* name, const vector_t& center, const vector_t& size, std::uint32_t outputs ) {
+				map_entity_t entity{ };
+				copy_text( entity.m_class_name, class_name );
+				copy_text( entity.m_target_name, name );
+				entity.m_bounds       = true;
+				entity.m_center       = center;
+				entity.m_size         = size;
+				entity.m_output_count = outputs;
+				entities.m_entities.push_back( entity );
+			};
+			entities = { };
+			map_output_t open{ };
+			copy_text( open.m_target, "@exit_door" );
+			copy_text( open.m_input, "Open" );
+			entities.m_outputs.push_back( open );
+			add( "trigger_once", "exit_trigger", { 700.0f, -220.0f, 40.0f }, { 80.0f, 120.0f, 80.0f }, 1 );
+			add( "trigger_multiple", "music_trigger", { 800.0f, 240.0f, 40.0f }, { 96.0f, 96.0f, 80.0f }, 0 );
+			reason = "";
+			return true;
+		};
 		tools.m_context = this;
 		if( !m_tools.install( tools ) )
 			return false;
@@ -137,6 +165,19 @@ namespace p2sr::sandbox {
 		m_events.dispatch( entity_input_event_t{ "@exit_door", "prop_testchamber_door", "Open", "", 702 } );
 		m_events.dispatch( entity_input_event_t{ "exit_relay", "logic_relay", "Trigger", "0.5", 705 } );
 		m_tools.drop_zone( );
+
+		// share or import (#616): the Share panel exporting, or previewing
+		// someone's set for this map with a third zone.
+		share::SharePanel& panel = m_tools.share_panel( );
+		if( screen == "share" )
+			panel.open( share::panel_mode_t::exporting );
+		else if( screen == "import" ) {
+			triggers::trigger_set_t theirs = m_tools.editor( ).set( );
+			theirs.m_name                  = "Intro 3, fast route";
+			theirs.m_rules.push_back( zone_rule( "Upper ledge", triggers::rule_kind_t::zone, { { 640.0f, 160.0f, 96.0f }, { 96.0f, 96.0f, 120.0f }, 0.0f } ) );
+			panel.open( share::panel_mode_t::importing );
+			panel.load( share::encode( share::kind_t::trigger_set, triggers::format_version, triggers::write_set( theirs ) ) );
+		}
 
 		return true;
 	}

@@ -2,8 +2,10 @@
 
 #include "commit_field.h"
 #include "files.h"
+#include "find_field.h"
 #include "frame_recorder.h"
 #include "graph_element.h"
+#include "keep_in_view.h"
 #include "os.h"
 #include "screen_input.h"
 #include "text_hit.h"
@@ -327,6 +329,13 @@ namespace p2sr {
 	namespace {
 		// false once the backend's static instance is destroyed at process exit.
 		std::atomic_bool g_backend_alive{ true };
+
+		// a command about one HUD element, named by its id.
+		bool hud_command( ui_command_t::kind_t kind ) noexcept {
+			using kind_t = ui_command_t::kind_t;
+			return kind == kind_t::add_hud || kind == kind_t::remove_hud || kind == kind_t::hud_visible || kind == kind_t::hud_position || kind == kind_t::hud_anchor ||
+			       kind == kind_t::hud_style;
+		}
 	}
 
 	// at process exit the game may never have shut the client down, and this
@@ -384,6 +393,7 @@ namespace p2sr {
 				g_events = new TextHitEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_graph_element( );
+			register_keep_in_view_element( );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {
@@ -668,10 +678,10 @@ namespace p2sr {
 	// handling fades add.
 	//
 	// pages of one screen (Settings' categories: the body's screen-group
-	// attribute) switch in place: a page that opens while another of its
-	// group fades out after closing (the switch closes the one and opens
-	// the other) replaces it at once, with no fade either way, so nothing
-	// behind them shows through (#310).
+	// attribute) cross over in place (#645): the page that closes stays as
+	// it is underneath while the one that opens fades in over it, so nothing
+	// behind them shows through. switching back to a page that is still whole
+	// underneath fades out the pages over it instead.
 	void UiBackend::show_screen( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 		screen.m_document->Show( );
@@ -679,22 +689,27 @@ namespace p2sr {
 		m_backdrop_wanted = true;
 		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
+		const double      now   = ui_clock( );
 		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
-		bool              swap{ };
+		const bool        whole = screen.m_fading && screen.m_fade.opacity( now ) >= 1.0f;
 		for( screen_t& other : m_screens ) {
 			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
 			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
 				continue;
 
-			end_fade( other );
-			swap = true;
+			if( whole ) {
+				other.m_document->PullToFront( );
+				other.m_fade.start( 0.0f, now );
+			} else {
+				other.m_fade.hold( now );
+			}
 		}
 		// a document whose body says p2sr-open="instant" (the loading
 		// screen, #312) is fully opaque on the frame it opens: that frame may
 		// stay on screen for a second, and the first frame of a load already
 		// shows the stock loading screen behind it. it still fades out.
 		const bool instant = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "instant";
-		if( !swap && !instant ) {
+		if( !instant ) {
 			start_fade( screen, 1.0f );
 			return;
 		}
@@ -706,7 +721,12 @@ namespace p2sr {
 	}
 
 	void UiBackend::hide_screen( screen_t& screen ) {
+		// RmlUi gives the focus to the screen behind and pulls that one to the
+		// front, over the screen that has yet to fade out (#644).
+		const Rml::Element* focused = m_context->GetFocusElement( );
 		screen.m_document->Hide( );
+		if( m_context->GetFocusElement( ) != focused )
+			screen.m_document->PullToFront( );
 		screen.m_open = false;
 		m_sounds.request( ui_sound_t::close, ui_clock( ) );
 		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
@@ -731,6 +751,7 @@ namespace p2sr {
 		if( !screen.m_open ) {
 			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
 			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+			screen.m_fade.settle( 0.0f, m_fade_now );
 		}
 		screen.m_fading = false;
 		--m_fading;
@@ -1233,6 +1254,18 @@ namespace p2sr {
 					return;
 				}
 			}
+			// the same for a HUD element removed before it was ever added, so
+			// elements that come and go never fill the queue (#615).
+			if( command.m_kind == ui_command_t::kind_t::remove_hud ) {
+				const auto added = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
+					return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == command.m_name;
+				} );
+				if( added != m_commands.end( ) ) {
+					m_commands.erase( std::remove_if( added, m_commands.end( ), [ & ]( const ui_command_t& queued ) { return hud_command( queued.m_kind ) && queued.m_name == command.m_name; } ),
+					                  m_commands.end( ) );
+					return;
+				}
+			}
 			if( command.m_kind == ui_command_t::kind_t::open )
 				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
 			m_commands.push_back( std::move( command ) );
@@ -1468,8 +1501,8 @@ namespace p2sr {
 
 	void UiBackend::deliver_input( const os::input_event_t& event ) {
 		// a key capture takes presses before RmlUi can act on them, and
-		// the shortcuts before the screens.
-		if( deliver_capture( event ) || deliver_shortcut( event ) )
+		// the shortcuts and a screen's find field before the screens.
+		if( deliver_capture( event ) || deliver_shortcut( event ) || find_field::deliver( *m_context, event ) )
 			return;
 
 		const int modifiers = static_cast< int >( event.m_modifiers );

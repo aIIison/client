@@ -30,6 +30,9 @@ namespace p2sr {
 			sources.m_attempts = &client.m_attempts;
 			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
 			sources.m_triggers = &client.m_triggers;
+			// the coop connection element reads the engine's net channel (#612).
+			sources.m_connection         = member_callback< &Client::m_engine, &EngineBridge::coop_connection >;
+			sources.m_connection_context = &client;
 			return client.m_hud.install( sources );
 		} );
 
@@ -46,7 +49,7 @@ namespace p2sr {
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
-			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 
@@ -110,6 +113,16 @@ namespace p2sr {
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		options.m_changed = member_callback< &Client::option_changed >;
+		// a Settings row's binds show its label and description (#609).
+		options.m_setting_text = []( void* context, const char* setting, const char*& label, const char*& description ) {
+			const Config&         config = static_cast< Client* >( context )->m_config;
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			if( !info )
+				return false;
+			label       = info->m_label;
+			description = info->m_description;
+			return true;
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 

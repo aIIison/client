@@ -191,6 +191,10 @@ them without hand-written rows.
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
   clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
   context, called after a value changes).
+- A stand-in value (#620): `set_override( id, value )` makes a toggle, integer or decimal setting
+  read as another value until `clear_override( id )`, without changing the saved one, which
+  `saved( id )` reads and the setters, `reset` and `save` keep working on. `overridden( id )` says
+  whether there is one. Listeners are called when the value read changes.
 
 Every setting has one value, the same in every game mode; there are no setting profiles (#337).
 What differs by mode is the HUD, through per-mode HUD layouts (#336). A config file written
@@ -234,6 +238,11 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   counts in `chamber( )`'s `m_board_pb_ticks` like `set_board_pbs`' times; `pb_history( )` and
   `recent_pbs( )` return the imported rows with `m_board` set, newest first by when they were set;
   `gold_splits( )` includes the imported golds.
+- Where reset attempts ended (#618, appended): `reset_segments( map, category, counts, capacity )`
+  fills `counts[ n ]` with the reset attempts that reached n splits (run and practice, so they add
+  up to `m_attempts - m_finished`); attempts that reached `capacity - 1` or more count in the last.
+  It returns the furthest segment with a reset plus one (capped at `capacity`), 0 without a reset.
+  From the cache, at most `max_store_splits + 1` entries; no schema change.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

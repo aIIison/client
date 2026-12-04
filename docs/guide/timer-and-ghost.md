@@ -31,7 +31,8 @@ Like in LiveSplit, the splits also show:
   lights up for a moment. Golds are saved only from runs that count (see
   [What counts as a legal run](legal-runs.md)).
 - **Sum of best**: your best segments added up, with this run's golds in it. It shows a dash until
-  every split has a best segment.
+  every split of the route has a best segment. The route is your PB's splits, or the chamber's
+  split triggers while you have no PB.
 
 Each of the three has its own switch in the HUD editor ([The HUD](hud.md)).
 
@@ -54,19 +55,26 @@ The comparison's name is shown on the timer ("vs PB", "WR" and so on). With **Bo
 Board tab says which run it is and how far its splits got. The golds on the run-finished panel are
 splits where you beat your best segment. Your best segments start with the ones the first start
 imported from your board runs (see [Challenge mode](challenge-mode.md#your-times-from-the-boards)),
-so **Best segments** and the sum of best work before you play a chamber here.
+so **Best segments** and the sum of best work before you play a chamber here. After that, the
+splits of your board PB count as best segments too wherever you have no faster one.
 
 In coop, the timer also shows your **Partner**'s delta.
 
 ## The ghost
 
-The ghost races the run your splits compare against. It is drawn in the world as a soft player
-figure with a short trail. With **Personal best** it is your own best run; with **World record** or
-**Board run** it is that run, built from its demo.
+The ghost races the run your splits compare against. It is drawn in the world as a see-through,
+blue player with a short trail, looking as your own player does: Chell, or the robot you play in coop. With **Personal best** it is your own best run; with **World record** or
+**Board run** it is that run, built from its demo. It stays that run through restarts and finishes,
+until you pick another comparison.
 
 - Switch it with **Ghost** in the chamber browser (or press **G** there), or *Settings > Client >
   Challenge mode > Ghost*. It starts off.
+- It stands, runs, crouches and jumps as the run did. A ghost from a board run's demo only stands and
+  runs, as demos don't say more.
 - A ghost is saved from your PB attempt. A very long attempt keeps its first 30 minutes.
+- In coop the ghost is always the robot you play: Atlas races Atlas and P-body races P-body. Each has
+  its own saved ghost, and a board run uses the demo of the player who was that robot. Without one
+  there is no ghost. Your PB time and splits are shared by both.
 - The ghost never changes your run. It is a drawing only.
 
 ## Auto-restart

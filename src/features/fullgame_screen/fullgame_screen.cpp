@@ -156,8 +156,10 @@ namespace p2sr::fullgame {
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
-			const std::size_t                       gold_count  = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
-			const std::int32_t                      sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
+			const std::size_t                       gold_count = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
+			std::array< split_t, max_store_splits > route{ };  // the PB's splits
+			const std::size_t                       route_count = store.pb_splits( category.m_first_map, key, route.data( ), route.size( ) );
+			const std::int32_t                      sum_of_best = timer::sum_of_best( route.data( ), route_count, golds.data( ), gold_count );
 			view.m_has_sum_of_best                              = sum_of_best != no_time;
 			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		} );
@@ -231,7 +233,7 @@ namespace p2sr::fullgame {
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
 		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
-		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store, m_sources.m_resets }, m_model );
+		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );

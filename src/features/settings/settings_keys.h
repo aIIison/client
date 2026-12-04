@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // key settings hold the engine's key code (ButtonCode_t). These map the UI's
 // key events to those codes and the codes to names, without the engine or
@@ -52,4 +53,7 @@ namespace p2sr::settings {
 
 	// the bind without that part; empty when nothing else was in it.
 	std::string bind_without( const char* bind, const char* command );
+
+	// a bind's ';'-separated parts, trimmed, without the empty ones.
+	std::vector< std::string > bind_parts( const char* bind );
 }

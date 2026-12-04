@@ -6,6 +6,7 @@
 #include "hud_layout.h"
 #include "hud_picker.h"
 #include "screen_fade.h"
+#include "share/share_panel.h"
 #include "ui.h"
 
 #include <array>
@@ -34,8 +35,13 @@
 // layout. The options panel (#500) beside the selected element sets its
 // size, opacity and background and its own options, saved in the edited
 // layout as they change. Done saves the config, Cancel puts back every
-// layout as it was when the editor opened. While it is closed nothing of it runs: it
-// listens to frames only while open. Everything on the game thread.
+// layout as it was when the editor opened. Share on the bar (#616,
+// share/share_panel.h) exports the edited layout as a code or a file under
+// a name, and imports one into it: the HUD previews it at once, and Cancel
+// in the panel puts back what was there. Each layout's name is kept in the
+// hidden hud_name.<layout> setting, which the next export starts from. While
+// it is closed nothing of it runs: it listens to frames only while open.
+// Everything on the game thread.
 namespace p2sr::hud {
 	// one element's frame as the editor's document binds it ({{ item.label }}).
 	// an element gets a frame when it first shows while the editor is open
@@ -112,10 +118,11 @@ namespace p2sr::hud {
 		using closed_fn_t = void ( * )( void* context, bool saved );
 
 		struct sources_t {
-			Ui*     m_ui;
-			Config* m_config;  // may be null: Done saves nothing
-			Events* m_events;  // may be null: call refresh( ) every frame yourself
-			Hud*    m_hud;
+			Ui*         m_ui;
+			Config*     m_config;  // may be null: Done saves nothing, and layouts have no names
+			Events*     m_events;  // may be null: call refresh( ) every frame yourself
+			Hud*        m_hud;
+			const char* m_user_data;  // where shared files go; null: none
 		};
 
 		HudEditor( ) = default;
@@ -164,6 +171,29 @@ namespace p2sr::hud {
 		// Remove: hides the selected element.
 		void remove_selected( );
 
+		// copies the selected element's place, visibility and options into
+		// every other layout, so one setup serves all modes. false with no
+		// selection or while dragging.
+		bool apply_all( );
+
+		// shows or hides an element in every layout, copying the edited
+		// layout's place and options when it is shown. A practice-only
+		// element stays hidden in the layouts it isn't allowed in. false for
+		// a bad index or while dragging.
+		bool set_shown_all( std::size_t index, bool shown );
+
+		// the Add element picker's "All layouts" switch: while on, a row's
+		// toggle applies to every layout.
+		void picker_all_toggle( ) noexcept {
+			m_picker_all = !m_picker_all;
+			if( m_sources.m_ui && m_model != invalid_model )
+				m_sources.m_ui->dirty( m_model, "picker_all" );
+		}
+
+		bool picker_all( ) const noexcept {
+			return m_picker_all;
+		}
+
 		// the Add element picker beside the bar: open lists every element
 		// afresh with an empty search. Escape closes it; while it is open the
 		// keys go to its search, not to the elements.
@@ -184,9 +214,12 @@ namespace p2sr::hud {
 		void reset_all( );
 
 		// the options panel: an option of the selected element (its index in
-		// the element's values) stepped by direction (-1 or +1), a choice
-		// picked, or a toggle switched. nothing for an element without options.
-		void step_option( std::size_t option, std::int32_t direction );
+		// the element's values) moved by steps (number_steps.h), a number typed,
+		// a choice picked, or a toggle switched. nothing for an element without
+		// options.
+		void step_option( std::size_t option, double steps );
+		void type_option( std::size_t option, const char* text );
+		void set_option( std::size_t option, std::int32_t value );
 		void pick_option( std::size_t option, std::int32_t choice );
 
 		std::size_t option_count( ) const noexcept {
@@ -213,6 +246,15 @@ namespace p2sr::hud {
 
 		// H: hides the info bar, or brings it back. a hint in a corner says how.
 		void toggle_bar( );
+
+		// the Share panel on the bar: export and import the edited layout.
+		share::SharePanel& share_panel( ) noexcept {
+			return m_share;
+		}
+
+		// a layout's name, as hud_name.<layout> keeps it; the layout's label
+		// and " layout" when it has none.
+		std::string layout_name_text( layout_id_t layout ) const;
 
 		// the elements' sizes again from the UI, and the screen's; the frame
 		// listener calls it while the editor is open.
@@ -276,6 +318,12 @@ namespace p2sr::hud {
 			option_values_t m_values[ layout_count ]{ };
 		};
 
+		// an element in the edited layout before an import's preview.
+		struct before_t {
+			placement_t     m_place{ };
+			option_values_t m_values{ };
+		};
+
 		HudRegistry& registry( ) const noexcept {
 			return m_sources.m_hud->registry( );
 		}
@@ -286,7 +334,14 @@ namespace p2sr::hud {
 		void describe_options( );
 		void describe_picker( );
 		void sync_picker( );
+
+		// the picker's list for the layout edited: every element but the
+		// practice-only ones outside the practice layout (#615).
+		void list_elements( );
 		void show_element( std::size_t index );
+
+		// every element shown again from the registry, after a change to many.
+		void show_all( );
 		void commit( std::size_t index, const box_t& box );
 		void resize( std::size_t index, float scale_before );
 
@@ -306,6 +361,14 @@ namespace p2sr::hud {
 
 		static void on_frame( void* context, const frame_event_t& event );
 
+		// the Share panel's actions (share::panel_actions_t).
+		static void share_name( void* context, std::string& name );
+		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_keep( void* context, const std::string& name, std::string& error );
+		static void share_drop( void* context );
+		static void share_opening( void* context );
+
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };
 		bool         m_installed{ };
@@ -316,6 +379,13 @@ namespace p2sr::hud {
 		void*        m_closed_context{ };
 
 		std::vector< saved_t > m_saved;
+		std::string            m_saved_names[ layout_count ];
+
+		// the Share panel, the edited layout before its preview, and each
+		// layout's name setting (invalid_setting without a config).
+		share::SharePanel       m_share;
+		std::vector< before_t > m_before;
+		setting_id_t            m_name_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
 
 		// the screen in pixels, from the last measure.
 		float m_screen_width{ };
@@ -368,6 +438,7 @@ namespace p2sr::hud {
 
 		// the picker and its bound values.
 		ElementPicker m_picker;
+		bool          m_picker_all{ };  // the picker's rows apply to every layout
 		bool          m_picker_open{ };
 		bool          m_picker_shown{ };  // open, and neither the bar hidden nor an element dragged
 		bool          m_picker_scrolls{ };

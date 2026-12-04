@@ -1,5 +1,7 @@
 #include "clock.h"
 #include "config.h"
+#include "share/share_code.h"
+#include "share/share_panel.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -1339,7 +1341,22 @@ namespace p2sr::tests {
 			// leaving practice mode while editing stops the edit.
 			ok = ok && tools.drop_zone( ) && tools.editor( ).editing( );
 			tools.set_editor_enabled( false );
-			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0;
+			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0 && std::strstr( tools.message( ), "unsaved trigger edits were dropped" );
+
+			// #641: the mode switched to Run and back, twice, with both on: cleared
+			// each time, through a restart too, then the current set only.
+			for( int time = 0; time < 2; ++time ) {
+				tools.set_editor_enabled( true );
+				tools.set_view_enabled( true );
+				ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2 && tools.drop_zone( ) && fixture->m_draw.count( ) == 2 + 2 + 7;
+				tools.set_editor_enabled( false );
+				tools.set_view_enabled( false );
+				ok = ok && !tools.editor( ).editing( ) && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
+				fixture->m_events.dispatch( level_end_event_t{ "sp_test", 300 } );
+				fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+				fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+				ok = ok && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
+			}
 			if( !ok )
 				std::printf( "%s  message: %s\n", fixture->m_printed.c_str( ), tools.message( ) );
 
@@ -1447,7 +1464,11 @@ namespace p2sr::tests {
 			add_entity( chain, "logic_relay", "r3", false, { { "r2", "Trigger" } } );
 			add_entity( chain, "trigger_once", "too_far", true, { { "r3", "Trigger" } } );
 			pick_map_triggers( set, chain, false, picks );
-			return ok && picks.empty( );
+			ok = ok && picks.empty( );
+
+			// #654: a named entity, or one an output names, is in the level.
+			return ok && !missing_from_map( set.m_rules[ 1 ], chain ) && missing_from_map( set.m_rules[ 2 ], chain ) && missing_from_map( set.m_rules[ 3 ], chain ) &&
+			       !missing_from_map( zone, chain ) && !missing_from_map( entity_rule( "Relay", "r2", "", "Trigger" ), chain ) && !missing_from_map( set.m_rules[ 3 ], entities );
 		}
 
 		// #429: the tools read the map's entities once the level starts and draw
@@ -1507,9 +1528,103 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "%s", fixture->m_printed.c_str( ) );
 
+			// #654: the door removes itself. reopened, the editor still lists its
+			// rule and only its trigger's box is gone from the world; removing the
+			// rule leaves nothing of it.
 			tools.set_view_enabled( false );
+			tools.set_editor_enabled( true );
+			fixture->m_entities = { };
+			add_entity( fixture->m_entities, "trigger_once", "other", true );
+			ok = ok && !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) && tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 0;
+			fixture->m_printed.clear( );
+			fixture->command( tools, "list" );
+			ok                  = ok && fixture->m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos;
+			fixture->m_entities = test_map( );
+			tools.edit( );
+			ok = ok && tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) && tools.editor( ).selected( ) == -1 && fixture->m_draw.count( ) == 0;
+			if( !ok )
+				std::printf( "%s", fixture->m_printed.c_str( ) );
+
+			tools.set_editor_enabled( false );
 			tools.remove( );
 			return ok && !tools.installed( );
+		}
+
+		// #660: a click in the world selects the rule whose zone, map trigger or
+		// label is there; the selected zone's handles come first.
+		bool test_trigger_tools_click( ) {
+			TempFolder        root{ "trigger_tools_click" };
+			const std::string folder  = root.path( );
+			auto              fixture = std::make_unique< tools_fixture_t >( );
+			tools_sources_t   sources = fixture->sources( folder.c_str( ) );
+			sources.m_view            = []( void*, view_matrix_t& matrix, float& width, float& height ) {
+                matrix = camera( );
+                width  = 1000.0f;
+                height = 1000.0f;
+                return true;
+			};
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+			trigger_set_t set;
+			set.m_name          = "Click";
+			set.m_maps          = { "sp_test" };
+			const auto add_zone = [ & ]( const char* name, const zone_t& zone ) {
+				rule_t rule;
+				rule.m_name = name;
+				rule.m_kind = rule_kind_t::zone;
+				rule.m_zone = zone;
+				set.m_rules.push_back( rule );
+			};
+			// the camera is at 10, 20, 30 and looks along +x.
+			add_zone( "Room", { { 10.0f, 20.0f, 30.0f }, { 900.0f, 900.0f, 900.0f }, 0.0f } );
+			add_zone( "Far", { { 310.0f, 20.0f, 30.0f }, { 40.0f, 120.0f, 120.0f }, 0.0f } );
+			add_zone( "Near", { { 210.0f, 20.0f, 30.0f }, { 40.0f, 60.0f, 60.0f }, 0.0f } );
+			set.m_rules.push_back( entity_rule( "Door", "door", "", "Open" ) );
+			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
+
+			add_entity( fixture->m_entities, "trigger_once", "door", true );
+			add_entity( fixture->m_entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
+			fixture->m_entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
+			fixture->m_entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+
+			TriggerTools tools;
+			bool         ok = tools.install( sources );
+			fixture->m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture->command( tools, "every", "1" );
+			tools.edit( );
+			const auto click = [ & ]( const vector_t& at, float down = 0.0f ) {
+				float x{ }, y{ };
+				world_to_screen( camera( ), at, 1000.0f, 1000.0f, x, y );
+				tools.press( x, y + down );
+				tools.release( );
+				return tools.editor( ).selected( );
+			};
+
+			// the nearer of two boxes, not the room around them; then the far one's
+			// body past the near one, and the door's trigger.
+			const vector_t near_body{ 190.0f, 35.0f, 15.0f }, far_body{ 290.0f, 70.0f, 5.0f };
+			ok = ok && click( near_body ) == 2 && click( far_body ) == 1 && click( { 210.0f, 100.0f, 30.0f } ) == 3;
+			// a map trigger without a rule selects nothing and says what it is.
+			ok = ok && click( { 210.0f, -60.0f, 30.0f } ) == -1 && std::strstr( tools.selected_detail( ), "trigger_multiple" ) && std::strstr( tools.selected_detail( ), "song PlaySound" );
+			// a label over the boxes behind it.
+			ok = ok && click( { 210.0f, 20.0f, 60.0f }, -19.0f ) == 2;
+			// the selected zone's handle drags it, though another box is in front of it.
+			click( far_body );
+			float x{ }, y{ };
+			world_to_screen( camera( ), handle_point( set.m_rules[ 1 ].m_zone, handle_t::centre ), 1000.0f, 1000.0f, x, y );
+			tools.press( x, y );
+			ok = ok && tools.editor( ).selected( ) == 1;
+			tools.release( );
+
+			// without the room around everything, empty world selects nothing.
+			tools.press( 1.0f, 1.0f );
+			ok = ok && tools.editor( ).selected( ) == 0 && tools.remove_selected( );
+			tools.press( 1.0f, 1.0f );
+			ok = ok && tools.editor( ).selected( ) == -1 && !tools.remove_selected( );
+			tools.remove( );
+			return ok;
 		}
 
 		// #313: the route the HUD lists: the set's split rules in order,
@@ -1546,6 +1661,191 @@ namespace p2sr::tests {
 			return none && route && skipped;
 		}
 
+		// ---- sharing (#616) ------------------------------------------------------------
+
+		// what the share tests put on the clipboard, in place of the player's.
+		std::string g_clipboard;
+
+		bool fake_copy( const char* text ) {
+			g_clipboard = text ? text : "";
+			return true;
+		}
+
+		bool fake_paste( std::string& text ) {
+			text = g_clipboard;
+			return !text.empty( );
+		}
+
+		// a set with a rule of each shape the format writes, for map.
+		trigger_set_t shared_set( const char* name, const char* map ) {
+			trigger_set_t set;
+			set.m_name                    = name;
+			set.m_maps                    = { map, std::string{ map } + "_alias" };
+			set.m_conditions.m_coop       = 0;
+			set.m_conditions.m_categories = { "cm" };
+			set.m_source.m_upstream       = "p2sr/portal2-mtriggers";
+			set.m_source.m_commit         = std::string( 40, 'a' );
+			set.m_source.m_file           = "portal2/sp/test.cfg";
+			const auto rule               = []( const char* name, rule_kind_t kind, action_t action = action_t::inherit ) {
+                rule_t made;
+                made.m_name   = name;
+                made.m_kind   = kind;
+                made.m_action = action;
+                return made;
+			};
+			rule_t start         = rule( "Start", rule_kind_t::load, action_t::force_start );
+			rule_t ledge         = rule( "Ledge \"top\"", rule_kind_t::zone );
+			ledge.m_zone         = { { 10.5f, -20.25f, 64.0f }, { 64.0f, 32.0f, 80.0f }, 15.0f };
+			ledge.m_player       = 1;
+			ledge.m_cycle_start  = 2;
+			ledge.m_cycle_every  = 4;
+			rule_t portal        = rule( "Portal", rule_kind_t::portal );
+			portal.m_zone        = { { 0.0f, 0.0f, 0.0f }, { 128.0f, 1.0f, 128.0f }, 0.0f };
+			portal.m_portal      = 1;
+			portal.m_after       = "Ledge \"top\"";
+			rule_t door          = rule( "Door", rule_kind_t::entity );
+			door.m_target_name   = "exit_door*";
+			door.m_input_name    = "Open";
+			door.m_parameter     = "0.5";
+			door.m_has_parameter = true;
+			rule_t end           = rule( "End", rule_kind_t::end, action_t::stop );
+			set.m_rules          = { start, ledge, portal, door, end };
+			return set;
+		}
+
+		// a trigger set's round trip through a share code gives back the
+		// same set, every field included; a set written by a newer client,
+		// in its code or in its own version, is refused and never read.
+		bool test_trigger_share_round_trip( ) {
+			const trigger_set_t set  = shared_set( "Doors", "sp_test" );
+			const std::string   code = share::encode( share::kind_t::trigger_set, format_version, write_set( set ) );
+			std::string         payload, error;
+			share::kind_t       kind{ };
+			std::int32_t        version{ };
+			trigger_set_t       read;
+			const bool          round = code.rfind( "p2sr.triggers.1.", 0 ) == 0 &&
+			                   share::decode( code, share::kind_t::trigger_set, format_version, payload, kind, version ) == share::decode_t::ok &&
+			                   read_set( payload.data( ), payload.size( ), read, error ) && write_set( read ) == write_set( set ) && read.m_rules.size( ) == 5 &&
+			                   read.m_rules[ 1 ].m_name == "Ledge \"top\"" && read.m_rules[ 2 ].m_portal == 1 && read.m_rules[ 3 ].m_parameter == "0.5";
+
+			// newer: by the code's version, or by the set's own.
+			std::string newer_payload = write_set( set );
+			newer_payload.replace( newer_payload.find( "\"version\": 1" ), 12, "\"version\": 2" );
+			const std::string inner = share::encode( share::kind_t::trigger_set, format_version, newer_payload );
+			const bool        newer = share::decode( share::encode( share::kind_t::trigger_set, format_version + 1, write_set( set ) ), share::kind_t::trigger_set, format_version, payload, kind,
+			                                         version ) == share::decode_t::newer &&
+			                   share::decode( inner, share::kind_t::trigger_set, format_version, payload, kind, version ) == share::decode_t::ok &&
+			                   !read_set( payload.data( ), payload.size( ), read, error ) && error.find( "newer client" ) != std::string::npos;
+			if( !( round && newer ) )
+				std::printf( "round=%d newer=%d error=%s\n", round, newer, error.c_str( ) );
+
+			return round && newer;
+		}
+
+		// the trigger editor's Share panel: export copies the edited set's
+		// code under its name; import previews a set for the loaded map in
+		// the editor at once, Close puts back the set edited, and Import
+		// saves it as the player's own file, which the matcher then uses like
+		// any set the player made, in Run mode too. A set for another map, a
+		// broken one or a newer one is refused and changes nothing, and in
+		// Run mode the editor, the panel's import with it, is off.
+		bool test_trigger_tools_share( ) {
+			TempFolder        root{ "trigger_share" };
+			const std::string folder  = root.path( );
+			auto              fixture = std::make_unique< tools_fixture_t >( );
+			Ui                ui;
+			tools_sources_t   sources = fixture->sources( folder.c_str( ) );
+			sources.m_ui              = &ui;
+			TriggerTools tools;
+			bool         ok = tools.install( sources );
+
+			share::SharePanel& panel = tools.share_panel( );
+			panel.set_clipboard( fake_copy, fake_paste );
+			fixture->m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+			ok                                   = ok && tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1;
+
+			// #661: the fired inputs fill their own panel's rows only while it is open.
+			fixture->m_events.set_available( event_t::entity_input, true );
+			fixture->m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
+			ok = ok && tools.inputs( ).count( ) == 1 && tools.input_rows( ) == 0;
+			tools.show_inputs( true );
+			ok = ok && tools.input_rows( ) == 1;
+
+			// export: named after the set (a new set is named after its map).
+			g_clipboard.clear( );
+			ok = ok && panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting && std::strcmp( panel.name( ), "sp_test" ) == 0;
+			panel.set_name( "My route" );
+			ok = ok && panel.act( "copy" ) && g_clipboard.rfind( "p2sr.triggers.1.", 0 ) == 0;
+			std::string   payload, error;
+			share::kind_t kind{ };
+			std::int32_t  version{ };
+			trigger_set_t exported;
+			ok = ok && share::decode( g_clipboard, share::kind_t::trigger_set, format_version, payload, kind, version ) == share::decode_t::ok &&
+			     read_set( payload.data( ), payload.size( ), exported, error ) && exported.m_name == "My route" && exported.m_rules.size( ) == 1 &&
+			     tools.editor( ).set( ).m_name == "sp_test";
+			const bool exported_ok = ok;
+
+			// import a set for another map, then a broken one: refused, nothing changes.
+			panel.act( "import" );
+			g_clipboard           = share::encode( share::kind_t::trigger_set, format_version, write_set( shared_set( "Elsewhere", "sp_other" ) ) );
+			ok                    = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) && !panel.ready( ) && tools.editor( ).set( ).m_rules.size( ) == 1;
+			g_clipboard           = share::encode( share::kind_t::trigger_set, format_version, "{ \"version\": 1, \"name\": \"x\" }" );
+			ok                    = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "can't be read" ) && tools.editor( ).set( ).m_rules.size( ) == 1;
+			g_clipboard           = share::encode( share::kind_t::hud_layout, 1, "Name\ntimer 1 top_left 0 0\n" );
+			ok                    = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not a trigger set" );
+			const bool refused_ok = ok;
+
+			// a set for this map: previewed at once in the editor, Close puts the edit back.
+			g_clipboard = share::encode( share::kind_t::trigger_set, format_version, write_set( shared_set( "Doors", "sp_test_alias" ) ) );
+			ok          = ok && !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" );
+			g_clipboard = share::encode( share::kind_t::trigger_set, format_version, write_set( shared_set( "Doors", "sp_test" ) ) );
+			ok          = ok && panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 && tools.editor( ).set( ).m_rules.size( ) == 5 &&
+			     tools.editor( ).dirty( ) && std::strstr( panel.summary( ), "5 rules for sp_test" );
+			panel.act( "close" );
+			ok                    = ok && tools.editor( ).set( ).m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test" && !panel.showing( );
+			const bool preview_ok = ok;
+
+			// Import saves it under the name given as the player's own set.
+			panel.act( "import" );
+			ok = ok && panel.act( "paste" );
+			panel.set_name( "Doors, imported" );
+			const int     reloads = fixture->m_reloads;
+			trigger_set_t loaded;
+			ok = ok && panel.act( "keep" ) && !panel.showing( ) && fixture->m_reloads == reloads + 1 && !tools.editor( ).dirty( ) &&
+			     load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_name == "Doors, imported" && loaded.m_rules.size( ) == 5 &&
+			     fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ) ) && !fs::exists( fs::u8path( base_path( folder.c_str( ), "sp_test" ) ) );
+			const bool kept_ok = ok;
+
+			// the matcher reads it as the player's own set, the same in Run mode.
+			Matcher     matcher;
+			const char* names[ 8 ]{ };
+			ok                  = ok && matcher.load_map( folder.c_str( ), "sp_test", false, "cm" ) && matcher.active( ) && matcher.split_names( names, 8 ) == 3;
+			const bool match_ok = ok;
+
+			// Run mode turns the editor off: an import being previewed is
+			// dropped with the edit, and nothing more can be imported.
+			panel.act( "import" );
+			g_clipboard     = share::encode( share::kind_t::trigger_set, format_version, write_set( shared_set( "Later", "sp_test" ) ) );
+			ok              = ok && panel.act( "paste" ) && panel.ready( );
+			fixture->m_mode = run_mode_t::run;
+			tools.set_editor_enabled( false );
+			trigger_set_t after;
+			ok = ok && !panel.showing( ) && !tools.editor( ).editing( ) && load_for_map( folder.c_str( ), "sp_test", after, error ) && after.m_name == "Doors, imported";
+			panel.act( "import" );
+			ok                = ok && !panel.act( "paste" ) && !panel.ready( ) && !tools.editor( ).editing( );
+			const bool run_ok = ok;
+			if( !ok )
+				std::printf( "exported=%d refused=%d preview=%d kept=%d match=%d run=%d note=%s message=%s\n", exported_ok, refused_ok, preview_ok, kept_ok, match_ok, run_ok,
+				             panel.note( ), tools.message( ) );
+			g_clipboard.clear( );
+			tools.remove( );
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "triggers names and numbers", test_names_and_numbers },
 		    { "triggers zones and names", test_zones_and_names },
@@ -1573,7 +1873,10 @@ namespace p2sr::tests {
 		    { "triggers tools", test_trigger_tools },
 		    { "triggers map triggers", test_map_triggers },
 		    { "triggers tools map triggers", test_trigger_tools_map },
+		    { "triggers tools click", test_trigger_tools_click },
 		    { "triggers replay splits", test_replay_splits },
+		    { "triggers share round trip", test_trigger_share_round_trip },
+		    { "triggers tools share", test_trigger_tools_share },
 		};
 	}
 

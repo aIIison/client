@@ -65,7 +65,7 @@ namespace p2sr::cm {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
+		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
 		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
 		             ui.bind_list( m_model, "rows", row_fields, field_count( row_fields ), m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
@@ -79,7 +79,6 @@ namespace p2sr::cm {
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_actions;
-		panel.m_resets   = m_sources.m_resets;
 		bound            = bound && m_panel.bind( panel, m_model ) && ui.bind_toggle( m_model, "needs_partner", &m_needs_partner ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -158,6 +157,7 @@ namespace p2sr::cm {
 			m_selected = map_index( config->text( last ) );
 		}
 
+		m_waiting = true;
 		refresh( );
 		// the store and the game are watched only while it is open.
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
@@ -167,6 +167,7 @@ namespace p2sr::cm {
 
 	void CmScreen::close( ) {
 		m_panel.close( );
+		hold( false );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open      = false;
 		m_searching = false;
@@ -177,7 +178,52 @@ namespace p2sr::cm {
 			publish( );
 	}
 
+	void CmScreen::hold( bool hold ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( actions.m_board_hold )
+			actions.m_board_hold( actions.m_context, hold );
+	}
+
+	// once the listed chambers' first answers are in, the times show together
+	// and later answers wait for the next chapter.
+	void CmScreen::wait_for_boards( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		for( std::size_t row = 0; actions.m_board_pending && row < m_row_count; ++row ) {
+			if( actions.m_board_pending( actions.m_context, cm_maps[ m_rows[ row ].m_index ].m_file, false ) )
+				return;
+		}
+
+		m_waiting = false;
+		hold( true );
+	}
+
+	// the chapters beside the one shown, so switching to one shows its times
+	// at once: one chamber at a time, the next when the boards answered, so
+	// a chapter the player picks meanwhile is never far back in the queue.
+	void CmScreen::ask_ahead( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( !actions.m_board || !actions.m_board_pending || m_search[ 0 ] )
+			return;
+
+		for( std::size_t index = 0; index < cm_map_count; ++index ) {
+			const cm_map_t& map = cm_maps[ index ];
+			if( !( m_chapter > 0 && in_chapter( map, m_chapter - 1 ) ) && !( m_chapter + 1 < chapter_count && in_chapter( map, m_chapter + 1 ) ) )
+				continue;
+
+			board_entry_t entry{ };
+			actions.m_board( actions.m_context, map.m_file, entry );
+			if( actions.m_board_pending( actions.m_context, map.m_file, false ) )
+				return;
+		}
+	}
+
 	void CmScreen::refresh( ) {
+		// other chambers: what waited is let in, and theirs are waited for.
+		if( m_open && ( m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) ) {
+			m_waiting = true;
+			hold( false );
+		}
+
 		const std::uint32_t revision       = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
 		const std::uint32_t board_revision = m_panel.board_revision( );
 		if( !m_built || revision != m_built_revision || board_revision != m_built_board_revision || m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
@@ -188,6 +234,10 @@ namespace p2sr::cm {
 			m_built = true;
 			build_table( );
 		}
+		if( m_waiting )
+			wait_for_boards( );
+		if( !m_waiting )
+			ask_ahead( );
 		build_detail( );
 		m_panel.read_settings( );
 		publish( );

@@ -146,6 +146,27 @@ namespace p2sr::game {
 		// and coop finishes aren't seen.
 		std::int32_t scoreboard_message_type{ -1 };
 
+		// the ghost's player model (#665, docs/re/ghost.md). the client's
+		// temporary models (ITempEnts): the operand at xref_temp_models_global
+		// in temp_models is the global that points to them, and
+		// temp_models_spawn_slot is SpawnTempModel. null or 0: not known on
+		// this OS, and the ghost stays a figure.
+		const char*    temp_models{ };
+		std::ptrdiff_t xref_temp_models_global{ };
+		std::size_t    temp_models_spawn_slot{ };
+		// in a temporary model: when it goes (float), and the slot of
+		// IClientUnknown::GetClientAlphaProperty.
+		std::ptrdiff_t temp_model_die{ };
+		std::size_t    client_unknown_alpha_property_slot{ };
+		// one place in the client that puts an entity somewhere in a named
+		// animation, for the direct calls that do it.
+		const char*    pose_entity{ };
+		std::ptrdiff_t xref_pose_entity_set_origin{ };
+		std::ptrdiff_t xref_pose_entity_set_angles{ };
+		std::ptrdiff_t xref_pose_entity_lookup_sequence{ };
+		std::ptrdiff_t xref_pose_entity_set_sequence{ };
+		std::ptrdiff_t xref_pose_entity_set_cycle{ };
+
 		// server entity fields, as byte offsets into the entity.
 		std::ptrdiff_t entity_class_name{ };       // string_t m_iClassname
 		std::ptrdiff_t entity_flags{ };            // int m_fFlags

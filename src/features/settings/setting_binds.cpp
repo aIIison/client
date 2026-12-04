@@ -1,0 +1,103 @@
+#include "setting_binds.h"
+
+#include "text.h"
+
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <cstring>
+#include <sstream>
+
+namespace p2sr::settings {
+	namespace {
+		struct bind_name_t {
+			bind_kind_t m_kind;
+			const char* m_command;
+			const char* m_label;
+		};
+
+		constexpr bind_name_t bind_names[]{
+		    { bind_kind_t::toggle, toggle_command, "Toggle" },
+		    { bind_kind_t::hold_on, hold_on_command, "On while held" },
+		    { bind_kind_t::hold_off, hold_off_command, "Off while held" },
+		    { bind_kind_t::values, switch_command, "Switch between two values" },
+		};
+
+		bool setting_character( char character ) noexcept {
+			return std::isalnum( static_cast< unsigned char >( character ) ) || character == '_' || character == '.';
+		}
+
+		bool setting_word( const std::string& word ) noexcept {
+			bool ok = !word.empty( );
+			for( const char character : word )
+				ok = ok && setting_character( character );
+			return ok;
+		}
+	}
+
+	std::string value_text( double value ) {
+		char       buffer[ 32 ];
+		const auto end = std::to_chars( buffer, buffer + sizeof( buffer ), static_cast< float >( value ), std::chars_format::general ).ptr;
+
+		return { buffer, end };
+	}
+
+	std::string value_pair( const value_pair_t& pair ) {
+		return pair.m_name + " " + value_text( pair.m_first ) + " " + value_text( pair.m_second );
+	}
+
+	bool parse_value_pair( const std::string& setting, value_pair_t& pair ) {
+		std::istringstream words{ setting };
+		std::string        name, first, second, more;
+		value_pair_t       parsed{ };
+		if( !( words >> name >> first >> second ) || words >> more || !setting_word( name ) || !parse_decimal( first.c_str( ), parsed.m_first ) ||
+		    !parse_decimal( second.c_str( ), parsed.m_second ) )
+			return false;
+
+		parsed.m_name = name;
+		pair          = parsed;
+		return true;
+	}
+
+	double other_value( const value_pair_t& pair, double value ) noexcept {
+		return std::fabs( value - pair.m_first ) <= std::fabs( value - pair.m_second ) ? pair.m_second : pair.m_first;
+	}
+
+	std::string setting_bind( bind_kind_t kind, const char* setting ) {
+		for( const bind_name_t& name : bind_names ) {
+			if( name.m_kind == kind )
+				return std::string{ name.m_command } + " " + ( setting ? setting : "" );
+		}
+
+		return { };
+	}
+
+	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting ) {
+		const std::string text = trim( part ? part : "" );
+		for( const bind_name_t& name : bind_names ) {
+			const std::size_t length = std::strlen( name.m_command );
+			if( text.compare( 0, length, name.m_command ) != 0 || text.size( ) <= length + 1 || text[ length ] != ' ' )
+				continue;
+
+			std::string  word = trim( text.substr( length + 1 ) );
+			value_pair_t pair;
+			if( name.m_kind == bind_kind_t::values ? !parse_value_pair( word, pair ) : !setting_word( word ) )
+				return false;
+
+			kind    = name.m_kind;
+			setting = name.m_kind == bind_kind_t::values ? value_pair( pair ) : word;
+			return true;
+		}
+
+		return false;
+	}
+
+	const char* bind_kind_label( bind_kind_t kind ) noexcept {
+		for( const bind_name_t& name : bind_names ) {
+			if( name.m_kind == kind )
+				return name.m_label;
+		}
+
+		return "";
+	}
+}

@@ -124,7 +124,7 @@ namespace p2sr::tests {
 			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && rows[ 0 ].m_can_watch && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && std::strcmp( rows[ 0 ].m_watch[ 0 ], "Watch" ) == 0 && !rows[ 0 ].m_watch[ 1 ][ 0 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 
@@ -174,7 +174,7 @@ namespace p2sr::tests {
 
 			// the demo id from the board the run came from.
 			const leaderboard::runner_t* runner = boards::demo_runner( entries[ 0 ] );
-			const bool                   demo   = runner && boards::demo_id( *runner, leaderboard::source_t::new_boards ) == 166711 && boards::demo_id( *runner, leaderboard::source_t::old_boards ) == 348449;
+			const bool                   demo   = runner && runner->m_demo_id == 166711;
 
 			char rank[ 32 ];
 			char note[ 96 ];
@@ -198,8 +198,9 @@ namespace p2sr::tests {
 			bool        m_online{ true };
 			int         m_requests{ };
 			std::string m_last_url;
-			std::string m_urls;  // every URL asked for, one per line
-			std::string m_demo;  // what a demo download sends; empty: a few bytes that are no demo
+			std::string m_urls;     // every URL asked for, one per line
+			std::string m_demo;     // what a demo download sends; empty: a few bytes that are no demo
+			std::string m_missing;  // a part of the URL no answer exists for
 			// what /changelog/<m_segments_id>/segments sends; every other run's is "null".
 			std::string m_segments;
 			std::string m_segments_id;
@@ -219,7 +220,9 @@ namespace p2sr::tests {
 
 			const std::string url{ request.m_url };
 			std::string       body;
-			if( url.find( "/map/sp/" ) != std::string::npos )
+			if( !network->m_missing.empty( ) && url.find( network->m_missing ) != std::string::npos )
+				body.clear( );
+			else if( url.find( "/map/sp/" ) != std::string::npos )
 				body = fixture( "map_sp_47458.json" );
 			else if( url.find( "/map/coop/" ) != std::string::npos )
 				body = fixture( "map_coop_47825.json" );
@@ -259,6 +262,7 @@ namespace p2sr::tests {
 		// what the boards asked the client to do.
 		struct boards_log_t {
 			std::string m_played;
+			std::string m_switched;
 			std::string m_title;
 			std::string m_url;
 		};
@@ -328,17 +332,23 @@ namespace p2sr::tests {
 				sources.m_clock       = &board_clock_plain;
 				sources.m_store       = &m_store;
 				sources.m_user_data   = m_folder.path( );
-				sources.m_actions     = { []( void* context, const char* path, const char* title ) {
-                                         auto* log     = static_cast< boards_log_t* >( context );
-                                         log->m_played = path;
-                                         log->m_title  = title;
-                                         return true;
-                                     },
-				                          []( void* context, const char* url ) {
-                                          static_cast< boards_log_t* >( context )->m_url = url;
-                                          return true;
-                                      },
-				                          &m_log };
+				const auto play       = []( void* context, const char* path, const char* title ) {
+                    auto* log     = static_cast< boards_log_t* >( context );
+                    log->m_played = path;
+                    log->m_title  = title;
+                    return true;
+				};
+				const auto change = []( void* context, const char* path, const char* title ) {
+					auto* log       = static_cast< boards_log_t* >( context );
+					log->m_switched = path;
+					log->m_title    = title;
+					return true;
+				};
+				const auto open_url = []( void* context, const char* url ) {
+					static_cast< boards_log_t* >( context )->m_url = url;
+					return true;
+				};
+				sources.m_actions = { play, change, open_url, &m_log };
 				return m_boards.install( sources );
 			}
 		};
@@ -591,7 +601,7 @@ namespace p2sr::tests {
 			if( !wait_revision( rig.m_boards, revision ) )
 				return false;
 
-			const bool started = rig.m_boards.watch( "sp_a1_intro3", 0 ) && rig.m_boards.downloading( ) && !rig.m_boards.watch( "sp_a1_intro3", 1 );
+			const bool started = rig.m_boards.watch( "sp_a1_intro3", 0, 0 ) && rig.m_boards.downloading( ) && !rig.m_boards.watch( "sp_a1_intro3", 1, 0 );
 			for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
 				rig.m_boards.poll( );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
@@ -601,15 +611,80 @@ namespace p2sr::tests {
 			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
 
 			const bool video = rig.m_boards.watch_video( "sp_a1_intro3", 0 ) && rig.m_log.m_url == "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" &&
-			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99 ) && !rig.m_boards.watch( "sp_a1_intro3", -1 );
+			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99 ) && !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
 
 			// a run without a demo can't be watched.
 			auto board                          = long_board( 20 );
 			board[ 1 ].m_runners[ 0 ].m_demo_id = 0;
 			rig.m_boards.set_board( "sp_a1_intro4", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1 );
+			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1, 0 );
 
-			return started && played && video && no_demo;
+			// a coop run: each button plays its runner's demo, and the partner's
+			// follows into the cache.
+			const std::string                         coop = fixture( "map_coop_47825.json" );
+			std::vector< leaderboard::board_entry_t > runs;
+			const bool                                parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const auto plays = [ & ]( std::int32_t runner, const char* file, const char* title ) {
+				if( !rig.m_boards.watch( "mp_coop_doors", 0, runner ) )
+					return false;
+				for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
+					rig.m_boards.poll( );
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+				}
+				return rig.m_log.m_played.find( file ) != std::string::npos && rig.m_log.m_title.find( title ) != std::string::npos;
+			};
+			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
+			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
+
+			// the other side of the run that plays (#667): waited for when its
+			// demo isn't there yet, and the playing one stays when it never comes.
+			char       label[ 96 ];
+			char       note[ 64 ];
+			const auto change = [ & ]( const char* file ) {
+				rig.m_log.m_switched.clear( );
+				return rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] { return !rig.m_log.m_switched.empty( ); } ) &&
+				       rig.m_log.m_switched.find( file ) != std::string::npos;
+			};
+			const bool other = rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "Blue: Rex" ) &&
+			                   !rig.m_boards.other_side( "another.dem", label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "" ) && !rig.m_boards.switch_side( "another.dem" ) &&
+			                   rig.m_boards.watched_ticks( rig.m_log.m_played.c_str( ) ) > 0 && rig.m_boards.watched_ticks( "another.dem" ) == no_time;
+			const bool first   = change( "board_111781.dem" ) && rig.m_log.m_title.find( "Blue: Rex" ) != std::string::npos;
+			rig.m_log.m_played = rig.m_log.m_switched;
+			const bool back    = change( "board_111780.dem" );
+			if( !other || !first || !back )
+				return false;
+
+			runs[ 0 ].m_runners[ 0 ].m_demo_id = 555;
+			runs[ 0 ].m_runners[ 1 ].m_demo_id = 556;
+			rig.m_network.m_missing            = "556";
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			rig.m_log.m_switched.clear( );
+			const bool missing = plays( 0, "board_555.dem", "Blue: Rex" ) && rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] {
+				                     rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) );
+				                     return text_is( note, "The board didn't send the other side's demo" );
+			                     } ) &&
+			                     rig.m_log.m_switched.empty( );
+			if( !missing )
+				return false;
+
+			rig.m_network.m_missing.clear( );
+			runs.clear( );
+			leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			// the ghost's demo is the one of the same robot.
+			const auto ghost = [ & ]( robot_t robot, const char* file ) {
+				char path[ 512 ]{ };
+				return wait_until( rig.m_boards,
+				                   [ & ] {
+					                   return rig.m_boards.run_demo( "mp_coop_doors", timer::comparison_t::world_record, robot, path, sizeof( path ) ) == boards::run_status_t::ready;
+				                   } ) &&
+				       std::strstr( path, file ) != nullptr;
+			};
+			const bool ghosts = ghost( robot_t::blue, "board_111781.dem" ) && ghost( robot_t::orange, "board_111780.dem" );
+
+			return started && played && video && no_demo && sides && ghosts;
 		}
 
 		// --- comparing against a board run (#304) ---
@@ -918,7 +993,7 @@ namespace p2sr::tests {
 			const bool fetched = wait_until( rig.m_boards, [ & ] {
 				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record, wr_ticks, wr_splits, 8 );
 				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 );
-				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::ready;
+				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::ready;
 			} );
 			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
@@ -928,15 +1003,15 @@ namespace p2sr::tests {
 			char       wr_demo[ 512 ]{ };
 			const bool wr = wait_until( rig.m_boards,
 			                            [ & ] {
-				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
+				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
 			                            } ) &&
 			                std::strcmp( wr_demo, demo ) != 0 && rig.m_network.m_urls.find( "/demos/500/file" ) != std::string::npos &&
-			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
+			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
 
 			// someone not on the board has no run there.
 			rig.m_boards.set_steam_id( 99999ULL );
 			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 ) == 0 && own_ticks == no_time &&
-			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
+			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
 
 			if( !( fetched && demo_ok && wr && none ) )
 				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
@@ -1124,6 +1199,27 @@ namespace p2sr::tests {
 			frame( );
 			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
 
+			// the run's other demo plays on from the moment it is told (#667).
+			const std::int32_t shorter = 510;
+			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &shorter, sizeof( shorter ) );
+			const std::string side = folder.file( "side.dem" );
+			std::ofstream{ std::filesystem::u8path( side ), std::ios::binary } << header;
+			commands.clear( );
+			controls.switch_demo( side.c_str( ), "Orange", 220 );
+			const bool switched = commands.empty( ) && controls.length( ) == 510 && controls.position( ) == 220 &&
+			                      controls.paused( ) && controls.speed( ) == boards::normal_speed - 1;
+			state.m_demo_playback = false;
+			frame( );
+			state.m_demo_playback = true;
+			state.m_tick          = 5011;
+			frame( );
+			if( !switched )
+				return false;
+			const bool goes_on = commands == "demo_gototick 220 0 1;" && controls.showing( ) && controls.position( ) == 220 && controls.paused( );
+			frame( );
+			if( !goes_on )
+				return false;
+
 			commands.clear( );
 			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) && !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";
 
@@ -1139,6 +1235,115 @@ namespace p2sr::tests {
 
 			controls.remove( );
 			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && speed_line && events.listener_count( event_t::frame ) == 0;
+		}
+
+		// a chamber's first answer counts as out until it is in, or too late;
+		// while a screen holds its times, answers wait (#643).
+		bool test_boards_hold( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const char*       map = "sp_a1_intro3";
+			cm::board_entry_t entry{ };
+			const bool        quiet = !rig.m_boards.pending( map );
+			rig.m_boards.lookup( map, entry );
+			const bool out = rig.m_boards.pending( map ) && wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( map ); } ) && rig.m_boards.lookup( map, entry );
+
+			// another chamber's answer waits for the release.
+			const char* next = "sp_a1_intro4";
+			rig.m_boards.hold( true );
+			rig.m_boards.lookup( next, entry );
+			const bool held = wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( next ); } ) && !rig.m_boards.lookup( next, entry );
+			rig.m_boards.hold( false );
+			const bool let_in = rig.m_boards.lookup( next, entry );
+
+			// one that takes too long isn't waited for, and the screens hear it.
+			const char* late = "sp_a1_intro5";
+			rig.m_boards.lookup( late, entry );
+			const bool          waits    = rig.m_boards.pending( late );
+			const std::uint32_t revision = rig.m_boards.revision( );
+			g_board_now += boards::Boards::first_answer_limit;
+			const bool gave_up = !rig.m_boards.pending( late );
+			rig.m_boards.poll( );
+			return quiet && out && held && let_in && waits && gave_up && rig.m_boards.revision( ) != revision;
+		}
+
+		// the browser lists a chapter's times once all of them are in, and none
+		// changes after that; the chapters beside it are asked for then.
+		bool test_cm_waits( ) {
+			Ui         ui;
+			Events     events;
+			TempFolder folder{ "cm_waits" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			struct board_t {
+				std::int32_t  m_record{ no_time };
+				bool          m_pending{ true };
+				bool          m_hold{ };
+				std::uint32_t m_revision{ 1 };
+				std::string   m_asked;
+			} board;
+			cm::cm_actions_t actions{ };
+			actions.m_context = &board;
+			actions.m_board   = []( void* context, const char* map, cm::board_entry_t& entry ) {
+                auto& from = *static_cast< board_t* >( context );
+                from.m_asked += std::string{ map } + ";";
+                entry = { from.m_record, 0 };
+                return from.m_record != no_time;
+			};
+			actions.m_board_pending = []( void* context, const char* map, bool ) {
+				// the chapter's last chamber answers last.
+				return static_cast< board_t* >( context )->m_pending && std::strcmp( map, "sp_a1_intro7" ) == 0;
+			};
+			actions.m_board_hold = []( void* context, bool hold ) {
+				static_cast< board_t* >( context )->m_hold = hold;
+			};
+			actions.m_board_revision = []( void* context ) {
+				return static_cast< board_t* >( context )->m_revision;
+			};
+
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store;
+			sources.m_events  = &events;
+			sources.m_actions = actions;
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			const bool waiting = screen.waiting( ) && !board.m_hold && board.m_asked.find( "sp_a2_laser_intro;" ) == std::string::npos;
+
+			game_state_t state{ };
+			state.m_loading  = true;
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+			board.m_record = 600;
+			++board.m_revision;
+			frame( );
+			const bool still = screen.waiting( );
+			board.m_pending  = false;
+			++board.m_revision;
+			frame( );
+			const bool shown = !screen.waiting( ) && board.m_hold && std::strcmp( screen.rows( )[ 0 ].m_world_record, "10.00" ) == 0 && board.m_asked.find( "sp_a2_laser_intro;" ) != std::string::npos;
+
+			// nothing is asked or built while nothing changes.
+			const std::uint32_t builds = screen.builds( );
+			board.m_asked.clear( );
+			frame( );
+			const bool idle = screen.builds( ) == builds && board.m_asked.empty( );
+
+			// a known chapter shows at once; closing lets everything in.
+			screen.select_chapter( 1 );
+			const bool known = !screen.waiting( ) && board.m_hold;
+			screen.close( );
+			const bool closed = !board.m_hold;
+			screen.remove( );
+			store.close( );
+			return waiting && still && shown && idle && known && closed;
 		}
 
 		// the browser's Board tab: the boards' panel for the selected chamber,
@@ -1171,7 +1376,7 @@ namespace p2sr::tests {
 			actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
 				static_cast< log_t* >( context )->m_boards->panel( map, panel );
 			};
-			actions.m_watch_run = []( void* context, const char* map, std::int32_t row ) {
+			actions.m_watch_run = []( void* context, const char* map, std::int32_t row, std::int32_t ) {
 				static_cast< log_t* >( context )->m_log += std::string( "watch:" ) + map + ":" + std::to_string( row ) + ";";
 				return true;
 			};
@@ -1203,7 +1408,7 @@ namespace p2sr::tests {
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
 			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
 
-			const bool actions_ran = screen.panel( ).watch_run( 12 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
+			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
 			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
 			// a newer answer is picked up at the next frame.
@@ -1571,6 +1776,8 @@ namespace p2sr::tests {
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards cm board tab", test_cm_board_tab },
+		    { "boards first answers and hold", test_boards_hold },
+		    { "cm browser waits for its times", test_cm_waits },
 		    { "boards import on the first start", test_boards_import },
 		    { "boards import: a local better time wins", test_boards_import_local_wins },
 		    { "boards import fails closed", test_boards_import_failed },

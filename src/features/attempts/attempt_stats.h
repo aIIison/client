@@ -51,7 +51,7 @@ namespace p2sr::attempts {
 		const std::int32_t* m_history;  // finished run-mode times, oldest first
 		std::size_t         m_history_count;
 		// reset attempts by the number of splits they reached (0 the first
-		// segment); null when the store doesn't say. the last counts every
+		// segment); null without a store. the last counts every
 		// attempt that got further.
 		const std::uint32_t* m_resets;
 		std::size_t          m_reset_segments;
@@ -67,31 +67,21 @@ namespace p2sr::attempts {
 	// the most marked. a chamber without splits has one segment, "End".
 	void build_stats( const stats_input_t& input, stats_view_t& view ) noexcept;
 
-	// where a chamber's reset attempts ended, by the number of splits they
-	// reached, as the store will read it (#618): the number of counts filled.
-	using reset_source_fn_t = std::size_t ( * )( void* context, const char* map, const char* category, std::uint32_t* counts, std::size_t capacity );
-
-	struct reset_source_t {
-		reset_source_fn_t m_read;  // null: the view has no reset map
-		void*             m_context;
-	};
-
 	// the view of a chamber from the store (null: an empty view), map and
 	// category as the store keeps them (a fullgame run under its first
 	// map): its numbers, its history, its PB's splits (else its golds) to
-	// name the segments, and resets' counts when it has a source. cache
+	// name the segments, and where its resets ended. cache
 	// reads only; a screen calls it when it shows the view or the store
 	// changed, never per frame.
-	void read_stats( const Store* store, const reset_source_t& resets, const char* map, const char* category, stats_view_t& view );
+	void read_stats( const Store* store, const char* map, const char* category, stats_view_t& view );
 
 	// the view bound into a screen's model: stats_view, one row of its
 	// numbers, and stats_reset_rows.
 	class StatsView {
 	public:
 		struct sources_t {
-			Ui*            m_ui;
-			const Store*   m_store;  // may be null: an empty view
-			reset_source_t m_resets;
+			Ui*          m_ui;
+			const Store* m_store;  // may be null: an empty view
 		};
 
 		StatsView( )                             = default;

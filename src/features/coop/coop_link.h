@@ -37,6 +37,11 @@ namespace p2sr::coop {
 	// host's line it took. one setting per reset.
 	inline constexpr const char* reset_setting{ "p2sr_coop_reset" };
 
+	// the coop spawn fix's (#624): its setting, "1" while this player's fix
+	// follows the host's schedules, and the kind of the host's lines for it.
+	inline constexpr const char* spawn_setting{ "p2sr_coop_spawn" };
+	inline constexpr const char* spawn_line_kind{ "spawn" };
+
 	// ---- sync lines ----------------------------------------------------------
 
 	// a host line, after "p2sr_coop_sync ":
@@ -217,6 +222,22 @@ namespace p2sr::coop {
 			m_swap_context  = context;
 		}
 
+		// the coop spawn fix (#624, fixes/coop_spawn.h) rides on the link
+		// too, whether or not the link's own row is on: the fix is always on.
+		// the host's half: a line "spawn <message>" to its P2SR guest. each
+		// side's spawn_setting says whether its fix follows schedules; the
+		// host reads the guest's ("" when unknown).
+		bool        send_spawn( const char* message );
+		bool        post_spawn( const char* value );
+		const char* partner_spawn( ) const;
+
+		// the guest's half: gets the words of a host's spawn line after its
+		// kind. null stops; while none listens, the line is refused.
+		void set_spawn_listener( swap_fn_t listener, void* context ) noexcept {
+			m_spawn_listener = listener;
+			m_spawn_context  = context;
+		}
+
 		// the partner's PB for the chamber running, and its time at the
 		// shared attempt's split index; no_time when unknown. the partner's
 		// delta at a split is the attempt's time there minus that.
@@ -255,6 +276,9 @@ namespace p2sr::coop {
 		// the partner runs the client and the link is on, as role.
 		bool linked( coop_role_t role ) const;
 
+		// the partner runs the client, as role, the link on or not.
+		bool connected( coop_role_t role ) const;
+
 		// a role change starts over.
 		void follow_role( );
 
@@ -287,6 +311,8 @@ namespace p2sr::coop {
 		void*            m_reset_context{ };
 		swap_fn_t        m_swap_listener{ };
 		void*            m_swap_context{ };
+		swap_fn_t        m_spawn_listener{ };
+		void*            m_spawn_context{ };
 		coop_role_t      m_role{ coop_role_t::none };
 		std::uint32_t    m_lines{ };
 		std::uint32_t    m_dropped{ };

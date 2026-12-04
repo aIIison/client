@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace p2sr::settings {
 	namespace {
@@ -357,22 +358,33 @@ namespace p2sr::settings {
 
 	std::string bind_without( const char* bind, const char* command ) {
 		std::string result;
-		std::string text = bind ? bind : "";
-		std::size_t start{ };
+		for( const std::string& part : bind_parts( bind ) ) {
+			if( part == command )
+				continue;
+
+			if( !result.empty( ) )
+				result += "; ";
+			result += part;
+		}
+
+		return result;
+	}
+
+	std::vector< std::string > bind_parts( const char* bind ) {
+		std::vector< std::string > parts;
+		const std::string          text = bind ? bind : "";
+		std::size_t                start{ };
 		while( start <= text.size( ) ) {
 			std::size_t end = text.find( ';', start );
 			if( end == std::string::npos )
 				end = text.size( );
 
-			const std::string part = trim( text.substr( start, end - start ) );
-			if( !part.empty( ) && part != command ) {
-				if( !result.empty( ) )
-					result += "; ";
-				result += part;
-			}
+			std::string part = trim( text.substr( start, end - start ) );
+			if( !part.empty( ) )
+				parts.push_back( std::move( part ) );
 			start = end + 1;
 		}
 
-		return result;
+		return parts;
 	}
 }

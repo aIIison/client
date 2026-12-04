@@ -12,7 +12,15 @@ namespace Rml {
 // ev.value)", a number setting's field) instead of change gets it on Enter,
 // or when it loses focus after an edit. while typing, nothing reapplies,
 // clamps or reformats the value under the caret; the handler does that
-// once, on commit.
+// once, on commit. Escape leaves the field and commits nothing, so it shows
+// its value again.
+//
+// every number control has such a field and steps the same way (#650): Up,
+// Down and the page keys in it send the step event, which its handler takes
+// like a press of its - and + buttons (number_steps.h):
+//   data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"
+// a click anywhere on the row around it (the number-row attribute) that isn't
+// on another control starts typing in it.
 namespace p2sr {
 	// what happens in a commit field.
 	enum class field_event_t : std::uint8_t {
@@ -29,6 +37,23 @@ namespace p2sr {
 
 		return event == field_event_t::enter || ( event == field_event_t::left && was_edited );
 	}
+
+	// a key in a commit field.
+	enum class field_key_t : std::uint8_t {
+		typing,   // the field's own (text, Enter, the caret), and no one else's
+		passed,   // the screen's too (Tab, function keys)
+		cancel,   // leaves the field without committing
+		stepped,  // sends the step event
+	};
+
+	struct field_action_t {
+		field_key_t  m_key;
+		std::int32_t m_direction;  // stepped only: -1 or 1
+		bool         m_large;      // a page key: ten steps, as Shift
+	};
+
+	// key is RmlUi's (ui_key); steps is whether the field takes the step event.
+	field_action_t field_key( std::int32_t key, bool steps ) noexcept;
 
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );

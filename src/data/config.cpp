@@ -36,6 +36,13 @@ namespace p2sr {
 			setting_info_t m_info;
 			double         m_value;
 			std::string    m_text;
+			double         m_override;
+			bool           m_overridden;
+
+			// what the getters return: the stand-in while there is one.
+			double read( ) const noexcept {
+				return m_overridden ? m_override : m_value;
+			}
 		};
 
 		struct listener_t {
@@ -121,7 +128,7 @@ namespace p2sr {
 
 		double number( setting_id_t setting, setting_type_t type ) const noexcept {
 			const entry_t* entry = find( setting );
-			return entry && entry->m_info.m_type == type ? entry->m_value : 0.0;
+			return entry && entry->m_info.m_type == type ? entry->read( ) : 0.0;
 		}
 
 		void notify( setting_id_t setting ) {
@@ -153,12 +160,26 @@ namespace p2sr {
 			if( !entry || entry->m_info.m_type != type || !in_range( entry->m_info, value ) )
 				return false;
 
-			if( entry->m_value != value ) {
-				entry->m_value = value;
+			const double before = entry->read( );
+			entry->m_value      = value;
+			if( entry->read( ) != before )
 				notify( setting );
-			}
 
 			return true;
+		}
+
+		// whether a setting of this type can read as the value.
+		static bool can_override( const setting_info_t& info, double value ) noexcept {
+			switch( info.m_type ) {
+			case setting_type_t::toggle:
+				return value == 0.0 || value == 1.0;
+			case setting_type_t::integer:
+				return in_range( info, value ) && value == std::floor( value );
+			case setting_type_t::decimal:
+				return in_range( info, value );
+			default:
+				return false;
+			}
 		}
 
 		static void reset_entry( entry_t& entry ) {
@@ -189,9 +210,9 @@ namespace p2sr {
 				entry.m_value = value;
 		}
 
-		// the value as text, to tell whether a load changed it.
+		// the value read as text, to tell whether a load changed it.
 		static std::string active( const entry_t& entry ) {
-			return stores_text( entry.m_info ) ? entry.m_text : std::to_string( entry.m_value );
+			return stores_text( entry.m_info ) ? entry.m_text : std::to_string( entry.read( ) );
 		}
 
 		// replace every value with the file's (or the defaults, for an empty
@@ -457,6 +478,43 @@ namespace p2sr {
 		for( impl_t::listener_t& slot : m_impl->m_listeners )
 			if( slot.m_function == listener && slot.m_context == context )
 				slot = { };
+	}
+
+	bool Config::set_override( setting_id_t setting, double value ) {
+		impl_t::entry_t* entry = m_impl->find( setting );
+		if( !entry || !impl_t::can_override( entry->m_info, value ) )
+			return false;
+
+		const double before = entry->read( );
+		entry->m_override   = value;
+		entry->m_overridden = true;
+		if( entry->read( ) != before )
+			m_impl->notify( setting );
+
+		return true;
+	}
+
+	bool Config::clear_override( setting_id_t setting ) {
+		impl_t::entry_t* entry = m_impl->find( setting );
+		if( !entry || !entry->m_overridden )
+			return false;
+
+		const double before = entry->read( );
+		entry->m_overridden = false;
+		if( entry->read( ) != before )
+			m_impl->notify( setting );
+
+		return true;
+	}
+
+	bool Config::overridden( setting_id_t setting ) const noexcept {
+		const impl_t::entry_t* entry = m_impl->find( setting );
+		return entry && entry->m_overridden;
+	}
+
+	double Config::saved( setting_id_t setting ) const noexcept {
+		const impl_t::entry_t* entry = m_impl->find( setting );
+		return entry && !impl_t::stores_text( entry->m_info ) ? entry->m_value : 0.0;
 	}
 
 }

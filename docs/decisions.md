@@ -14,6 +14,42 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · PortalRex · Open issues released while the maintainer is away
+**Decision:** every open issue is ready to work on and assigned to PortalRex while the maintainer
+is away for a few days, including work the maintainer had started.
+**Means:** all open issues are labelled `agent-ready`; #612 and #619 continue on their existing
+branches. #387 still waits for verifiers.
+
+### 2026-12-03 · maintainer · Config can return a stand-in value
+**Decision:** the contract change in #620 is approved: `Config` gets `set_override`,
+`clear_override`, `overridden` and `saved` as proposed, append only.
+**Means:** `core/config.h` and its section of docs/contracts.md gain them, so a Settings row's
+condition or hold bind can act on any row without changing the saved value.
+
+### 2026-12-03 · maintainer · UI, trigger editor, split and practice feedback
+**Decision:** after trying the client, the maintainer asked for these fixes and features:
+- **Triggers:** a split rule tied to a map trigger stays in the editor when that map entity is gone; crouch-fly splits need a live event and an editor control; switching Practice to Run always clears the overlay; clicking a trigger in the world selects its rule; the editor's spacing is tidied and the fired-input list moves into its own window.
+- **Settings and menus:** a row's bind can be removed from its own menu; Ctrl+F focuses search on every screen that has one; numeric rows can be typed anywhere and bound to two values, with modifier steps; category and sub-section switches crossfade, and returning to the main menu fades too; long times never overlap each other or the next column; a menu's times are loaded before its list is shown.
+- **Runs and data:** practice never saves golds; golds get a default baseline from the player's board PB splits; sum of best is unknown when any split has no gold; Practice mode turns `sv_cheats` on by itself; the ghost always races the run selected in Compare, not the PB after a finish; single-player demos stay tick-aligned after seeks.
+- **HUD:** an element can be added or configured in every mode layout at once; the type-anywhere, modifier-step and two-value bind rules cover HUD numeric options too.
+- **Ghosts:** the ghost is drawn with the player model (Chell in single player, Atlas and P-body in coop), and in coop only the ghost of the role being played is shown.
+- **Coop demos:** a coop board run offers both the blue and the orange demo from the menu, and the viewer switches between them mid-playback while keeping the time and splits.
+
+**Means:** #641 to #667. The crossfade replaces the "instant category switch" part of the 2026-12-01 decision (#310); the ghost rule clarifies #371; the crouch-fly event needs its own `core/events.h` contract issue. These are filed for scheduling, not `agent-ready` yet, because several share a scope folder.
+
+### 2026-12-03 · maintainer · Coop spawn fix always on, with no pause screen
+**Decision:** the coop spawn fix, after SourceAutoRecord's PR #393, is always on and has no
+setting. The short pause it makes at high ping only holds the game still. It shows no CM board or
+pause screen.
+**Means:** #624 adds `coop_spawn_fix`, an allowed row with no Settings entry. The hold hides the
+pause image on both sides (docs/re/coop_spawn.md). It acts only when the partner's client
+follows the host's schedule; with any other partner the host plays stock (docs/guide/coop.md,
+docs/verification.md).
+
+### 2026-12-03 · maintainer · Store read for where resets end
+**Decision:** the contract change in #618 is approved: `Store::reset_segments` is added as proposed, append only.
+**Means:** `data/store.h` and the `data/store.h` section of docs/contracts.md gain the read; the attempt stats view (#614) reads it directly, its callback is removed, and the reset map shows in game and in the guide.
+
 ### 2026-12-03 · maintainer · New features: setting conditions and binds, search, pre-run check, splits, stats, movement HUD, sharing, coop connection
 **Decision:** the client gets these features:
 - a right-click menu on Settings rows that limits a row to single player or coop, to blue or orange, or to CM, fullgame or practice, and binds any on/off row as a toggle, hold-on or hold-off key;

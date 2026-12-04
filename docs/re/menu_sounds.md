@@ -7,7 +7,7 @@ sound files it plays. No signature and no hook: one interface fetched by name an
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | copy in `research/rea/bin/menu-sounds-584/` |
 | Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | looked at for the stock path; nothing used from it |
-| Linux | `bin/engine.so` | n/a | not analysed; port issue #591 |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | stripped; read in IDA (idalib), #591 |
 
 REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 
@@ -24,8 +24,15 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   sounds, #584.
 - **Signature (Windows):** none; interface `IEngineSoundClient003` from `engine.dll`'s
   `CreateInterface`, slot 12.
-- **Signature (Linux):** none; the same interface name and slot are assumed (the class has no
-  virtual destructor, so GCC's vtable has the same order). Unverified: port issue #591.
+- **Signature (Linux):** none; the same interface name and slot 12, checked (#591). The class
+  has no virtual destructor, so GCC's vtable keeps the same order. In `engine.so` the name
+  string (`0x797059`) has one reference, the registration in the static initialiser `0x25ae50`.
+  It sets the object `0xaafb9c`'s vtable to `0x797100` in place and registers the factory
+  `0x440de0` (`mov eax, 0xaafb9c; ret`) under the name. Slot 12 of that table, `0x441130`, is
+  cdecl `( this, sample, volume, pitch, flags, time )` with the Windows body: a non-zero time
+  made relative to the engine's clock, the sample resolved to the engine's sound entry
+  (`0x2d84a0`), the volume, flags, pitch and time stored into the start parameters, then the
+  start (`0x2da480`).
 - **Matches:** n/a (no pattern). The name string `IEngineSoundClient003` is defined once.
 - **How found:** the string `IEngineSoundClient003` (`0x1034628c`) has one reference, the
   interface's registration at `0x1032aac0` (`push name; push 0x100011d0; mov ecx, reg; call`).
@@ -46,7 +53,13 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 - **Status:** `verified in game` (Windows): `tests/game/menu_sounds.cfg` in a hidden game logged
   `ui sound click: ui/menu_accept.wav at 0.80` and `ui sound back: ui/menu_back.wav at 0.80`
   from the interface call, without a crash; the run is muted, so whether it is heard was not
-  checked by ear. Linux: `unverified: needs the Linux binaries` (#591).
+  checked by ear. Linux (#591): one hidden WSL run of the same script (Xvfb, `-ip 127.0.0.1`,
+  the engine's sound on, SDL's dummy audio driver) logged the same click and back lines, none
+  ending in "not played", and passed. The engine's `snd_print_channels` listed
+  `ui/menu_accept.wav` and `ui/menu_back.wav` on channels with `vol( 204 )` (0.8 of 255),
+  `pitch( 1.00 )` and `ent( -1 )` (no entity): the sample, volume and pitch arrived in their
+  places. They were still listed three seconds after the paused click and back, held by the
+  pause: that is #601.
 - **Risks:** a game update that reorders `IEngineSound` changes the slot; the interface name
   would likely change with it. Without the interface the client plays nothing and `p2sr_status`
   says "menu sounds: on, but the engine's sound interface (IEngineSoundClient003) wasn't found".
@@ -120,9 +133,20 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   matched at the address the `IEngineSoundClient003` vtable's slot 12 holds (no image scan);
   the direct call at `xref_emit_ambient_sound_find` = `0x38` is `find_sound`, which must land in
   the engine. `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02`.
-- **Signature (Linux):** none yet; port issue #601. Without it the menu sounds play as before,
-  and one asked for while paused plays when the game resumes; `p2sr_status` says "menu sounds:
-  on, but held while the game is paused".
+- **Signature (Linux):** `emit_ambient_sound` =
+  `83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C FF B4 24 90 00 00 00 E8`,
+  `xref_emit_ambient_sound_find` = `0x35`, `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02` (#601).
+  Read in IDA (idalib) on the copy of the stripped `engine.so` (SHA-256 `3bdd4bf7...a199`, above).
+  - The pattern is slot 12 (`0x441130`, "EmitAmbientSound" above) from its entry through the
+    start time test to its first call, `0x2d84a0` with the sample.
+  - `0x2d84a0` is the find-or-precache, cdecl with one argument. It returns null while the sound
+    system is off; otherwise it finds or adds the name (`0x2d8170`), loads it (`0x2cb240`) and
+    returns the `CSfxTable*`.
+  - The mark: the engine has one `or byte [reg+0Ch], 2`, in `0x2cb590` (`mov eax, [esp+4]; or
+    byte [eax+0Ch], 2; ret`). Its callers are `0x440e60` and `0x58a3e0`. `0x58a3e0` names
+    `vgui_baseui_interface.cpp`, calls `0x2d84a0` with the name, then `0x2cb590`, then starts the
+    sound on the local player: the stock VGUI path as on Windows. Same byte and bit.
+  - Not found by a byte scan: the mixer's own test of the bit. The game run below shows it.
 - **Matches:** the pattern is checked at one address only, the interface's slot 12.
 - **How found:** `snd_pause_all`'s string (`0x1034bd20`) to its ConVar's registration
   (`0x1032c28f`), its value's one reader (`0x1003163d` in `0x10031540`); the bit it tests to
@@ -137,7 +161,12 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
 - **Status:** `verified in game` (Windows): `tests/game/menu_sounds.ps1` on 2026-12-03 clicked
   in the pause menu and pressed Close in Settings opened from it; the channel list three
   seconds later held no `ui\` sound while the world's sounds stayed held and the game stayed
-  paused. Muted run, so checked by the channels, not by ear. Linux: `unverified` (#601).
+  paused. Muted run, so checked by the channels, not by ear. Linux (#601): one hidden WSL run of
+  `tests/game/menu_sounds.cfg` (Xvfb, `-ip 127.0.0.1`, the engine's sound on, SDL's dummy audio
+  driver) passed. Three seconds after the paused click and the paused back, `snd_print_channels`
+  listed the world's held sounds but no `ui/` sound; the same run without the mark (#591)
+  listed `ui/menu_accept.wav` and `ui/menu_back.wav` then. `p2sr_status` read "menu sounds: on,
+  volume 80%", no longer "held while the game is paused".
 - **Risks:** the mark is on the engine's entry for the file, so a stock sound the client uses
   that the game also plays in the world (`ui/beepclear.wav`, the instructor's) plays through a
   pause from then on, as a stock-menu sound would. A game update that changes slot 12's code
