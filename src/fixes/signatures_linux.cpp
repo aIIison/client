@@ -47,12 +47,6 @@ namespace p2sr::game {
 			                                                     "01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
 			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
 			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
-			signatures.shadow_flashlight_states                = 0x14190;
-			signatures.shadow_flashlight_head                  = 0x1419c;
-			signatures.shadow_single_pass_flashlight           = 0x141b8;
-			signatures.flashlight_state_size                   = 0x300;
-			signatures.flashlight_state_next                   = 0x2f2;
-			signatures.flashlight_material_buckets             = 0x240;
 
 			// shadow depth reuse (#215): CViewRender::Render (its prologue; the
 			// only vtable that holds it is CViewRender's), whose slots 5, 6 and
@@ -66,27 +60,6 @@ namespace p2sr::game {
 			signatures.vmt_update_shadow_depth = 29;
 			signatures.globals_frame           = "A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38";
 			signatures.xref_globals_pointer    = 1;
-			signatures.globals_framecount      = 4;
-			signatures.view_x                  = 0x00;
-			signatures.view_y                  = 0x08;
-			signatures.view_width              = 0x10;
-			signatures.view_height             = 0x18;
-			signatures.view_unscaled_x         = 0x04;
-			signatures.view_unscaled_y         = 0x0c;
-			signatures.view_unscaled_width     = 0x14;
-			signatures.view_unscaled_height    = 0x1c;
-			signatures.view_ortho              = 0x20;
-			signatures.view_ortho_rect         = 0x24;
-			signatures.view_ortho_rect_end     = 0x34;
-			signatures.view_flags              = 0x34;
-			signatures.view_fov                = 0x68;
-			signatures.view_origin             = 0x70;
-			signatures.view_angles             = 0x7c;
-			signatures.view_near_z             = 0x88;
-			signatures.view_far_z              = 0x8c;
-			signatures.view_aspect_ratio       = 0x98;
-			signatures.view_projection_end     = 0xbc;
-			signatures.view_draw_flags         = 0x100;
 
 			// projected shadow cache (#213), client.so: a call that passes the
 			// CClientShadowMgr singleton (0x193b9c0), whose vtable (0x121b548)
@@ -105,7 +78,6 @@ namespace p2sr::game {
 			signatures.shadow_remove_dirty_call          = 0x4e;
 			signatures.flashlight_models                 = "A1 ? ? ? ? 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF";
 			signatures.xref_flashlight_models_global     = 1;
-			signatures.shadow_flashlight_models          = 0x30;
 			signatures.active_shadow_depth_call          = "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 E8 ? ? ? ? 8B 95 ? ? ? ? 83 C4 20";
 			signatures.xref_active_shadow_depth_call     = 14;
 			signatures.active_shadow_depth_list          = "55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00";
@@ -113,8 +85,6 @@ namespace p2sr::game {
 			signatures.xref_active_shadow_manager_global = 18;
 			signatures.depth_slot_capacity               = "8B 83 ? ? 00 00 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? 8B 93 ? ? 00 00";
 			signatures.xref_depth_slot_capacity          = 2;
-			signatures.shadow_entries                    = 0x2c;
-			signatures.shadow_target_entity              = 0xa0;
 
 			// occlusion skip: RecomputeOccluderEdgeList's load of
 			// host_state.worldbrush (the -buildmodelforworld function), the
@@ -124,7 +94,6 @@ namespace p2sr::game {
 			                                            "C7 87 84 01 00 00 00 00 00 00 C7 87 84 02 00 00 00 00 00 00 C7 87 98 02 00 00 00 00 00 00 C7 87 AC 02 00 00 00 00 00 00 "
 			                                            "8B 58 24 8B 50 2C 89 5D ? 8B 58 3C 8B 40 28";
 			signatures.xref_world_brush_pointer       = 1;
-			signatures.world_occluder_count_offset    = 0x28;
 			signatures.occluded_renderables_call      = "8B BD ? ? ? ? 57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50";
 			signatures.xref_occluded_renderables_call = 10;
 			signatures.occluded_renderables           = "55 89 E5 57 56 53 83 EC 1C 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 8B 7D 0C 8B 40 30 85 C0 0F 84";
@@ -234,8 +203,6 @@ namespace p2sr::game {
 			// CViewSetup per slot at +4, 0x104 apart (GetViewSetup, slot 12),
 			// and GetSplitScreenViewPlayer is the same test GCC's way: the
 			// local-slot mask's operand at +19, the remote players' at +28.
-			signatures.view_render_slots              = 4;
-			signatures.view_render_slot_stride        = 0x104;
 			signatures.split_view_player              = "8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3";
 			signatures.xref_split_view_local_mask     = 19;
 			signatures.xref_split_view_remote_players = 28;
@@ -262,7 +229,6 @@ namespace p2sr::game {
 			// renderable's slot 8 here too.
 			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
 			signatures.shadow_add_to_receiver_prologue = 6;
-			signatures.renderable_get_model_slot       = 8;
 
 			// fix_viewmodel (#546, #552): CreateViewModel's check of the
 			// handle it already has; the entity list's address is the operand

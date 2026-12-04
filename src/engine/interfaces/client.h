@@ -87,6 +87,18 @@ namespace p2sr::sdk {
 		}
 	};
 
+	// what the client draws an entity through. its slots are the same on both
+	// compilers (docs/re/viewmodel.md).
+	class IClientRenderable final : public Interface {
+	public:
+		static constexpr std::size_t get_model_slot{ 8 };
+
+		// the engine's model_t; null without one.
+		const void* GetModel( ) {
+			return call_virtual< const void* >( this, get_model_slot );
+		}
+	};
+
 	// VClient016 receives entity lifecycle stages on host and remote clients.
 	class IBaseClientDLL final : public Interface {
 	public:

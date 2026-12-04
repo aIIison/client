@@ -19,6 +19,18 @@ namespace p2sr {
 		void*         m_debug_elements;
 	};
 
+	// tier1 CUtlVector< T >, under the public SDK's field names.
+	template < typename element_t >
+	struct utl_vector_t {
+		element_t* m_pMemory;
+		int        m_nAllocationCount;
+		int        m_nGrowSize;
+		int        m_Size;
+		element_t* m_pElements;  // a debugger's copy of m_pMemory
+	};
+
+	static_assert( sizeof( utl_vector_t< int > ) == 0x14, "CUtlVector ABI changed" );
+
 	// one list node: the element followed by the previous/next indices. a free
 	// node points at itself through m_previous and chains through m_next.
 	template < typename element_t >

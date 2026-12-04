@@ -1,9 +1,7 @@
 #include "viewmodel_shadow.h"
 
 #include "console.h"
-#include "engine_signatures.h"
 #include "fixes_signatures.h"
-#include "vmt.h"
 
 #include <cstring>
 
@@ -22,17 +20,12 @@ namespace p2sr {
 
 	bool ViewmodelShadow::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
 		remove( );
-		const game::fixes_signatures_t*  game    = game::fixes( );
-		const game::profile_t*           profile = game::active( );
-		const game::engine_signatures_t* engine  = profile ? profile->engine : nullptr;
-		if( m_instance || !game || !engine || !modules.m_client || !interfaces.model_info( ) || !game->shadow_add_to_receiver || !game->renderable_get_model_slot ||
-		    !engine->model_info_get_model_name_slot )
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( m_instance || !game || !modules.m_client || !interfaces.model_info( ) || !game->shadow_add_to_receiver )
 			return false;
 
-		m_model_info          = interfaces.model_info( );
-		m_get_model_slot      = game->renderable_get_model_slot;
-		m_get_model_name_slot = engine->model_info_get_model_name_slot;
-		m_function            = modules.m_client.find( game->shadow_add_to_receiver );
+		m_model_info = interfaces.model_info( );
+		m_function   = modules.m_client.find( game->shadow_add_to_receiver );
 		return installed( );
 	}
 
@@ -65,12 +58,12 @@ namespace p2sr {
 		m_original.store( reinterpret_cast< add_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
 	}
 
-	const char* ViewmodelShadow::model_name( void* renderable ) const noexcept {
-		const void* model = renderable ? call_virtual< const void* >( renderable, m_get_model_slot ) : nullptr;
-		return model ? call_virtual< const char*, const void* >( m_model_info, m_get_model_name_slot, model ) : nullptr;
+	const char* ViewmodelShadow::model_name( sdk::IClientRenderable* renderable ) const noexcept {
+		const void* model = renderable ? renderable->GetModel( ) : nullptr;
+		return model ? m_model_info->GetModelName( model ) : nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK ViewmodelShadow::AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, void* renderable, int type ) {
+	void P2SR_THISCALL_HOOK ViewmodelShadow::AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, sdk::IClientRenderable* renderable, int type ) {
 		const add_fn_t original = m_original.load( std::memory_order_acquire );
 		if( !original )
 			return;

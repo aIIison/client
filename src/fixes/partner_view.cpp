@@ -59,8 +59,8 @@ namespace p2sr {
 			return false;
 
 		const Address split_player = modules.m_client.find( game::fixes( )->split_view_player );
-		const Address local_mask   = split_player ? split_player.at< Address >( game::fixes( )->xref_split_view_local_mask ) : Address{ };
-		const Address remote       = split_player ? split_player.at< Address >( game::fixes( )->xref_split_view_remote_players ) : Address{ };
+		const Address local_mask   = split_player ? split_player.operand( game::fixes( )->xref_split_view_local_mask ) : Address{ };
+		const Address remote       = split_player ? split_player.operand( game::fixes( )->xref_split_view_remote_players ) : Address{ };
 		if( !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) ||
 		    !modules.m_client.contains( remote, 2 * sizeof( std::uint32_t ) ) )
 			return false;
@@ -119,17 +119,14 @@ namespace p2sr {
 		invalidate( );
 	}
 
-	int PartnerView::view_slot( const void* self, const void* view ) const noexcept {
+	int PartnerView::view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept {
 		if( !self || !view || !m_local_slot_mask || !m_remote_players )
 			return -1;
 
-		const auto first  = reinterpret_cast< std::uintptr_t >( self ) + game::fixes( )->view_render_slots;
-		const auto offset = reinterpret_cast< std::uintptr_t >( view ) - first;
-		const auto stride = static_cast< std::uintptr_t >( game::fixes( )->view_render_slot_stride );
-		if( reinterpret_cast< std::uintptr_t >( view ) < first || offset % stride != 0 || offset / stride > 1 )
-			return -1;
-
-		return static_cast< int >( offset / stride );
+		for( int slot = 0; slot < 2; ++slot )
+			if( view == &self->m_UserView[ slot ] )
+				return slot;
+		return -1;
 	}
 
 	// a local split-screen player owns its slot outright; a remote slot is one
@@ -175,7 +172,7 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_THISCALL_HOOK PartnerView::RenderView( void* self P2SR_EDX, const void* view, const void* hud_view, int clear_flags, int what_to_draw ) {
+	void P2SR_THISCALL_HOOK PartnerView::RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw ) {
 		PartnerView* instance = m_instance;
 		const auto   original = instance ? instance->m_render_view.previous< render_view_fn_t >( ) : nullptr;
 		if( !original )
@@ -192,12 +189,10 @@ namespace p2sr {
 		// the device calls copy and redraw the slot's finished picture: the
 		// unscaled rect, which with mat_viewportscale below 1 holds the expanded
 		// scene under the HUD RenderView paints into it.
-		const game::fixes_signatures_t* game = game::fixes( );
-		const Address                   setup{ const_cast< void* >( view ) };
-		const auto                      left = static_cast< decltype( RECT::left ) >( setup.at< int >( game->view_unscaled_x ) );
-		const auto                      top  = static_cast< decltype( RECT::top ) >( setup.at< int >( game->view_unscaled_y ) );
-		const RECT                      rect{ left, top, left + setup.at< int >( game->view_unscaled_width ), top + setup.at< int >( game->view_unscaled_height ) };
-		const bool                      reusable = instance->reuse_available( ) && rect.right > rect.left && rect.bottom > rect.top;
+		const auto left = static_cast< decltype( RECT::left ) >( view->m_nUnscaledX );
+		const auto top  = static_cast< decltype( RECT::top ) >( view->m_nUnscaledY );
+		const RECT rect{ left, top, left + view->m_nUnscaledWidth, top + view->m_nUnscaledHeight };
+		const bool reusable = instance->reuse_available( ) && rect.right > rect.left && rect.bottom > rect.top;
 
 		const Qpc::tick_t now      = Qpc::now( );
 		const Qpc::tick_t interval = reusable ? Qpc::frequency( ) / fps : 0;

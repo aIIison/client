@@ -5,6 +5,7 @@
 #include "display_hooks.h"
 #include "abi.h"
 #include "hook.h"
+#include "interfaces/view.h"
 #include "portal2_context.h"
 #include "qpc.h"
 
@@ -70,12 +71,12 @@ namespace p2sr {
 		void run_device_call( bool save, const RECT& rect );
 
 	private:
-		using render_view_fn_t = void( P2SR_THISCALL* )( void*, const void*, const void*, int, int );
+		using render_view_fn_t = void( P2SR_THISCALL* )( sdk::CViewRender*, const sdk::CViewSetup*, const void*, int, int );
 
-		static void P2SR_THISCALL_HOOK RenderView( void* self P2SR_EDX, const void* view, const void* hud_view, int clear_flags, int what_to_draw );
+		static void P2SR_THISCALL_HOOK RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw );
 		static void                    ResetListener( void* context );
 
-		int  view_slot( const void* self, const void* view ) const noexcept;
+		int  view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept;
 		bool slot_is_remote( int slot ) const noexcept;
 		int  partner_slot( ) const noexcept;
 		bool queue_device_call( bool save, const RECT& rect );

@@ -3,7 +3,7 @@
 #include "abi.h"
 #include "address.h"
 #include "hook.h"
-#include "material_buckets.h"
+#include "interfaces/shadow.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -43,7 +43,7 @@ namespace p2sr {
 	private:
 		using remove_all_fn_t = void( P2SR_THISCALL* )( utl_linked_list_t* );
 
-		static void P2SR_THISCALL_HOOK ClearAll( void* shadow_manager P2SR_EDX );
+		static void P2SR_THISCALL_HOOK ClearAll( sdk::CShadowMgr* manager P2SR_EDX );
 
 		// rewrites one inlined copy of the clear; false when it can't.
 		bool patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push );

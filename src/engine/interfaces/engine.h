@@ -300,11 +300,16 @@ namespace p2sr::sdk {
 	};
 
 	// VModelInfoClient004: models by precache index. the interface has a
-	// virtual destructor, so GetModelIndex's slot is per compiler and lives
-	// in engine_signatures_t (model_info_get_model_index_slot).
+	// virtual destructor, so its slots are per compiler and live in
+	// engine_signatures_t.
 	class IVModelInfoClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VModelInfoClient004" };
+
+		// the model's file name, models/... .mdl.
+		const char* GetModelName( const void* model ) {
+			return call_virtual< const char*, const void* >( this, game::portal2_engine_signatures( ).model_info_get_model_name_slot, model );
+		}
 	};
 
 }

@@ -745,9 +745,9 @@ save 1–2%.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
-  (`client_shadow.h`, `client_view.h`, `material_buckets.h`,
-  `material_system.h`, `view_render.h`), timing and math
-  (`math_types.h`, `projected_frustum.*`). Only the fixes use them. The D3D9
+  (`material_system.h`, `view_render.h`) and math (`projected_frustum.*`).
+  Only the fixes use them. The game objects they read are structs in
+  `src/engine/interfaces/` (`view.h`, `shadow.h`). The D3D9
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
   shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).

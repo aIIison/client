@@ -2,7 +2,6 @@
 #include "tests.h"
 
 #include "address.h"
-#include "client_view.h"
 #include "config.h"
 #include "coop_spawn.h"
 #include "detour.h"
@@ -151,41 +150,14 @@ namespace p2sr::tests {
 		}
 
 		bool test_projected_frustum_views( ) {
-			// the Windows CViewSetup offsets, set here so the test runs on every
-			// OS; the wrapper takes them from the signatures it is given.
-			game::fixes_signatures_t signatures{ };
-			signatures.view_fov          = 0x68;
-			signatures.view_origin       = 0x70;
-			signatures.view_angles       = 0x7c;
-			signatures.view_near_z       = 0x88;
-			signatures.view_far_z        = 0x8c;
-			signatures.view_aspect_ratio = 0x98;
-
-			// encode the exact private view fields once, then consume them only
-			// through the build-specific wrapper the shadow cache uses.
-			std::array< std::uint8_t, 0xa0 > bytes{ };
-			auto                             write = [ &bytes ]( std::ptrdiff_t offset, const auto& value ) {
-                std::memcpy( bytes.data( ) + offset, &value, sizeof( value ) );
-			};
-
-			const vec3_t origin{ 0.0f, 0.0f, 0.0f };
-			const vec3_t angles{ 0.0f, 0.0f, 0.0f };
-			const float  near_z = 1.0f;
-			const float  far_z  = 10.0f;
-			const float  fov    = 90.0f;
-			const float  aspect = 1.0f;
-			write( signatures.view_origin, origin );
-			write( signatures.view_angles, angles );
-			write( signatures.view_near_z, near_z );
-			write( signatures.view_far_z, far_z );
-			write( signatures.view_fov, fov );
-			write( signatures.view_aspect_ratio, aspect );
-
-			const client_view_t          client_view{ bytes.data( ), &signatures };
-			const frustum::camera_view_t camera_view{
-			    client_view.origin( ), client_view.angles( ), client_view.near_z( ), client_view.far_z( ), client_view.fov( ), client_view.aspect_ratio( ) };
-			frustum::frustum_t camera{ };
-			if( !client_view || !frustum::camera_frustum( camera_view, camera ) || !frustum::frusta_intersect( camera, camera ) )
+			sdk::CViewSetup view{ };
+			view.zNear           = 1.0f;
+			view.zFar            = 10.0f;
+			view.fov             = 90.0f;
+			view.m_flAspectRatio = 1.0f;
+			const frustum::camera_view_t camera_view{ view.origin, view.angles, view.zNear, view.zFar, view.fov, view.m_flAspectRatio };
+			frustum::frustum_t           camera{ };
+			if( !frustum::camera_frustum( camera_view, camera ) || !frustum::frusta_intersect( camera, camera ) )
 				return false;
 
 			// translating the same finite volume far away must produce a separating axis.
@@ -499,16 +471,11 @@ namespace p2sr::tests {
 			}
 
 			// only a loaded world with zero occluders makes the pass redundant.
-			// the Windows offset stands in where this OS has none yet.
-			const std::ptrdiff_t             offset = game.world_occluder_count_offset ? game.world_occluder_count_offset : 0x28;
-			std::array< std::uint8_t, 0x40 > brush{ };
-			const int                        none = 0;
-			const int                        some = 3;
-			std::memcpy( brush.data( ) + offset, &none, sizeof( none ) );
-			if( !occlusion_pass_redundant( brush.data( ), offset ) || occlusion_pass_redundant( nullptr, offset ) )
+			sdk::worldbrushdata_t brush{ };
+			if( !occlusion_pass_redundant( &brush ) || occlusion_pass_redundant( nullptr ) )
 				return false;
-			std::memcpy( brush.data( ) + offset, &some, sizeof( some ) );
-			return !occlusion_pass_redundant( brush.data( ), offset );
+			brush.numoccluders = 3;
+			return !occlusion_pass_redundant( &brush );
 		}
 
 		// the vgui screen shadow skip's two signatures against each build's
@@ -1394,7 +1361,7 @@ namespace p2sr::tests {
 				return signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) && original == std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } &&
 				       patched == std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } && matches_recorded( game.shadow_add_to_receiver, receiver, sizeof( receiver ) ) &&
 				       game.shadow_add_to_receiver_prologue == 7 &&
-				       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && game.renderable_get_model_slot == 8 && matches_recorded( game.player_create_view_model, create, sizeof( create ) ) &&
+				       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && matches_recorded( game.player_create_view_model, create, sizeof( create ) ) &&
 				       Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 && create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 				       create[ game.xref_server_entity_list - 1 ] == 0x15 && Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u &&
 				       game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
@@ -1406,7 +1373,7 @@ namespace p2sr::tests {
 			return matches_recorded( game.view_model_lag, linux_lag, sizeof( linux_lag ) ) && signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) &&
 			       original == std::vector< std::uint8_t >{ 0x56 } && patched == std::vector< std::uint8_t >{ 0xc3 } &&
 			       matches_recorded( game.shadow_add_to_receiver, linux_receiver, sizeof( linux_receiver ) ) && game.shadow_add_to_receiver_prologue == 6 &&
-			       game.shadow_add_to_receiver_prologue >= Detour::min_prologue && game.renderable_get_model_slot == 8 &&
+			       game.shadow_add_to_receiver_prologue >= Detour::min_prologue &&
 			       matches_recorded( game.player_create_view_model, linux_create, sizeof( linux_create ) ) &&
 			       Address( linux_create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe1c && linux_create[ game.xref_server_entity_list - 2 ] == 0x8b &&
 			       linux_create[ game.xref_server_entity_list - 1 ] == 0x35 && Address( linux_create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x11b0d9cu &&

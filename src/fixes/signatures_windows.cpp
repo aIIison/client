@@ -30,7 +30,6 @@ namespace p2sr::game {
 
 			signatures.flashlight_models             = "6A 00 68 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 83 79 30 00 8D 86 A0 00 00 00";
 			signatures.xref_flashlight_models_global = 15;
-			signatures.shadow_flashlight_models      = 0x30;
 
 			signatures.active_shadow_depth_call          = "8D 4D EC 51 8D 95 88 F6 FF FF 52 68 00 04 00 00 50 8B CE C7 45 EC 00 00 00 00 E8 ? ? ? ? 8B 15";
 			signatures.xref_active_shadow_depth_call     = 26;
@@ -41,18 +40,9 @@ namespace p2sr::game {
 			signatures.depth_slot_capacity      = "23 75 D8 8B 81 ? ? 00 00 3B F0 7D 21 8B 91 ? ? 00 00 80 3C 32 00 75 10 8B 91 ? ? 00 00";
 			signatures.xref_depth_slot_capacity = 5;
 
-			signatures.shadow_entries       = 0x2c;
-			signatures.shadow_target_entity = 0xa0;
-
 			signatures.flashlight_bucket_flush             = "53 8B D9 80 BB B8 41 01 00 00 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 E8 ? ? ? ? 8B CF E8 ? ? ? ? 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3";
 			signatures.xref_flashlight_elements_remove_all = 64;
 			signatures.xref_flashlight_sort_ids_remove_all = 71;
-			signatures.shadow_flashlight_states            = 0x14190;
-			signatures.shadow_flashlight_head              = 0x1419c;
-			signatures.shadow_single_pass_flashlight       = 0x141b8;
-			signatures.flashlight_state_size               = 0x300;
-			signatures.flashlight_state_next               = 0x2f2;
-			signatures.flashlight_material_buckets         = 0x240;
 
 			signatures.xinput_get_state_call         = "8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 ? ? ? ? 85 C0 0F 84";
 			signatures.xref_xinput_get_state_pointer = 13;
@@ -63,7 +53,6 @@ namespace p2sr::game {
 
 			signatures.world_occluder_count           = "A1 ? ? ? ? 8B 50 24 8B 58 2C 89 55 D8 8B 50 3C 8B 40 28 48";
 			signatures.xref_world_brush_pointer       = 1;
-			signatures.world_occluder_count_offset    = 0x28;
 			signatures.occluded_renderables_call      = "8B 55 FC 52 56 50 8B CF E8 ? ? ? ? 8B 8D ? ? ? ? 8B 95";
 			signatures.xref_occluded_renderables_call = 8;
 			signatures.occluded_renderables           = "55 8B EC 83 EC 08 F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 33 C0 39 41 30 75 09 8B 45 08 8B E5 5D C2 0C 00";
@@ -79,31 +68,7 @@ namespace p2sr::game {
 
 			signatures.globals_frame        = "55 8B EC 51 A1 ? ? ? ? 53 56 57 8B F9 8B 48 04 49 89 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11";
 			signatures.xref_globals_pointer = 5;
-			signatures.globals_framecount   = 4;
 
-			signatures.view_x               = 0x00;
-			signatures.view_y               = 0x08;
-			signatures.view_width           = 0x10;
-			signatures.view_height          = 0x18;
-			signatures.view_unscaled_x      = 0x04;
-			signatures.view_unscaled_y      = 0x0c;
-			signatures.view_unscaled_width  = 0x14;
-			signatures.view_unscaled_height = 0x1c;
-			signatures.view_ortho           = 0x20;
-			signatures.view_ortho_rect      = 0x24;
-			signatures.view_ortho_rect_end  = 0x34;
-			signatures.view_flags           = 0x34;
-			signatures.view_fov             = 0x68;
-			signatures.view_origin          = 0x70;
-			signatures.view_angles          = 0x7c;
-			signatures.view_near_z          = 0x88;
-			signatures.view_far_z           = 0x8c;
-			signatures.view_aspect_ratio    = 0x98;
-			signatures.view_projection_end  = 0xbc;
-			signatures.view_draw_flags      = 0x100;
-
-			signatures.view_render_slots              = 4;
-			signatures.view_render_slot_stride        = 0x104;
 			signatures.split_view_player              = "55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3";
 			signatures.xref_split_view_local_mask     = 26;
 			signatures.xref_split_view_remote_players = 46;
@@ -197,7 +162,6 @@ namespace p2sr::game {
 			// to the trampoline. GetModel is the renderable's slot 8.
 			signatures.shadow_add_to_receiver          = "55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C";
 			signatures.shadow_add_to_receiver_prologue = 7;
-			signatures.renderable_get_model_slot       = 8;
 
 			// fix_viewmodel (#546): CreateViewModel up to its "viewmodel"
 			// entity creation; m_hViewModel's offset (0xe04) is the operand at

@@ -27,7 +27,7 @@ namespace p2sr {
 		// SetupCurrentView stores its view id into g_CurrentViewID; the shadow
 		// depth view passes VIEW_SHADOW_DEPTH_TEXTURE.
 		const Address store = modules.m_client.find( game->current_view_id_store );
-		const Address view  = store ? store.at< Address >( game->xref_current_view_id ) : Address{ };
+		const Address view  = store ? store.operand( game->xref_current_view_id ) : Address{ };
 		if( !modules.m_client.contains( view, sizeof( int ) ) )
 			return false;
 

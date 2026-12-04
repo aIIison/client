@@ -26,7 +26,7 @@ namespace p2sr {
 
 		// and the load reads the engine's 1 ms, not some other clamp.
 		const Address match = engine.find( game->frametime_floor );
-		const Address floor = match ? Address{ match.at< std::uintptr_t >( game->xref_frametime_floor ) } : Address{ };
+		const Address floor = match ? Address{ match.operand< std::uintptr_t >( game->xref_frametime_floor ) } : Address{ };
 		double        value{ };
 		if( !engine.contains( floor, sizeof( value ) ) )
 			return false;
