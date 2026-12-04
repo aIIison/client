@@ -214,14 +214,6 @@ namespace p2sr::sdk {
 		int GetActiveSplitScreenPlayerSlot( ) {
 			return call_virtual< int >( this, active_split_screen_slot );
 		}
-
-		Address GetScreenSizeAddress( ) const noexcept {
-			return method( get_screen_size_slot );
-		}
-
-		Address GetMaxClientsAddress( ) const noexcept {
-			return method( get_max_clients_slot );
-		}
 	};
 
 	// VEngineModel016 owns model-instance transfers during ragdoll creation.
@@ -248,14 +240,6 @@ namespace p2sr::sdk {
 		static constexpr std::size_t paint_slot{ 14 };
 		// the public SDK's VGuiPanel_t: the panel every other one is below.
 		static constexpr int panel_root{ 0 };
-
-		Address PaintAddress( ) const noexcept {
-			return method( paint_slot );
-		}
-
-		void** PaintSlot( ) noexcept {
-			return method_slot( paint_slot );
-		}
 
 		VPANEL GetPanel( int type ) {
 			return call_virtual< VPANEL, int >( this, game::portal2_engine_signatures( ).engine_vgui_get_panel_slot, type );

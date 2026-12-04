@@ -214,10 +214,6 @@ namespace p2sr::triggers {
 			return m_drawn;
 		}
 
-		const trigger_set_t& view_set( ) const noexcept {
-			return m_view_set;
-		}
-
 		// the map triggers drawn now, and the server's entities they came from.
 		const std::vector< map_pick_t >& map_picks( ) const noexcept {
 			return m_picks;

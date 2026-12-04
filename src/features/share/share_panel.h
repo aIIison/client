@@ -154,10 +154,6 @@ namespace p2sr::share {
 			return m_code;
 		}
 
-		std::size_t file_count( ) const noexcept {
-			return m_file_count;
-		}
-
 		// for the tests: their own clipboard in place of the bound one, so a
 		// test run never changes the player's.
 		void set_clipboard( bool ( *copy )( const char* text ), bool ( *paste )( std::string& text ) ) noexcept {
