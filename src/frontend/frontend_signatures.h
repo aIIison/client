@@ -58,31 +58,13 @@ namespace p2sr::game {
 		std::size_t engine_vgui_load_finished_slot{ };
 		std::size_t engine_vgui_update_progress_slot{ };
 		// the coop lobby (#143, docs/re/coop_lobby.md): the game's match
-		// framework, reached through matchmaking's CreateInterface, and the
-		// slots of it and its interfaces the lobby calls. a null module
-		// leaves the lobby off, and the stock coop flow stays.
+		// framework comes from matchmaking's CreateInterface, and its
+		// interfaces' vtable slots are named in engine/interfaces/match.h. a
+		// null module leaves the lobby off, and the stock coop flow stays.
 		const char* matchmaking_module{ };
-		const char* match_framework_interface{ };
-		std::size_t match_framework_events_slot{ };   // GetEventsSubscription( )
-		std::size_t match_framework_session_slot{ };  // GetMatchSession( )
-		std::size_t match_framework_create_slot{ };   // CreateSession( settings )
-		std::size_t match_framework_match_slot{ };    // MatchSession( settings )
-		std::size_t match_framework_close_slot{ };    // CloseSession( )
-		// IMatchEventsSubscription.
-		std::size_t match_events_subscribe_slot{ };
-		std::size_t match_events_unsubscribe_slot{ };
-		// IMatchSession.
-		std::size_t match_session_system_data_slot{ };  // GetSessionSystemData( )
-		std::size_t match_session_settings_slot{ };     // GetSessionSettings( )
-		std::size_t match_session_update_slot{ };       // UpdateSessionSettings( update )
-		std::size_t match_session_command_slot{ };      // Command( command )
 		// vstdlib's KeyValues symbol table, through the export that returns
-		// it: GetSymbolForString( name, create ), GetStringForSymbol( symbol )
-		// and GetSymbolForStringCaseSensitive( case_insensitive, name, create ).
+		// it; its slots are in engine/interfaces/key_values_system.h.
 		const char* key_values_system_export{ };
-		std::size_t key_values_symbol_slot{ };
-		std::size_t key_values_name_slot{ };
-		std::size_t key_values_symbol_case_slot{ };
 		// the game's Steam API library; the lobby uses its flat C exports for
 		// invites and the friends list. null: no invites from the lobby.
 		const char* steam_api_module{ };

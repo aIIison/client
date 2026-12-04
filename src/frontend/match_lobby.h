@@ -3,6 +3,8 @@
 #include "abi.h"
 #include "callback.h"
 #include "events.h"
+#include "interfaces/key_values_system.h"
+#include "interfaces/match.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
 
@@ -149,19 +151,16 @@ namespace p2sr {
 		static void                            run_invite( void* self, const void* data );
 		static void                            on_frame( void* context, const frame_event_t& event );
 
-		bool  connect( );
-		void  connect_steam( );
-		void  fail( const char* why );
-		void  on_event( const sdk::key_values_t* event );
-		void  on_invite( std::uint64_t from, std::uint64_t lobby );
-		void  refresh( );
-		void  hold_auto_start( bool hold );
-		void* session( ) const noexcept;
-		// builds settings from KeyValues text and hands them to a framework or
-		// session slot that only reads or copies them.
-		bool call_with( void* object, std::size_t slot, const char* root, const char* text );
-		bool usable( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed ) && m_subscription;
+		bool                connect( );
+		void                connect_steam( );
+		void                fail( const char* why );
+		void                on_event( const sdk::key_values_t* event );
+		void                on_invite( std::uint64_t from, std::uint64_t lobby );
+		void                refresh( );
+		void                hold_auto_start( bool hold );
+		sdk::IMatchSession* session( ) const noexcept;
+		bool                usable( ) const noexcept {
+            return m_enabled.load( std::memory_order_relaxed ) && m_subscription;
 		}
 
 		sources_t        m_sources{ };
@@ -171,13 +170,13 @@ namespace p2sr {
 		bool             m_dirty{ };
 
 		// the game's side.
-		void*              m_framework{ };
-		void*              m_subscription{ };
-		void*              m_key_values_system{ };
-		sdk::key_symbols_t m_symbols{ };
-		void*              m_sink_vmt[ 1 ]{ };
-		sink_t             m_sink{ };
-		bool               m_holding{ };  // ui_lobby_noautostart is 1 because of us
+		sdk::IMatchFramework*          m_framework{ };
+		sdk::IMatchEventsSubscription* m_subscription{ };
+		sdk::IKeyValuesSystem*         m_key_values_system{ };
+		sdk::key_symbols_t             m_symbols{ };
+		void*                          m_sink_vmt[ 1 ]{ };
+		sink_t                         m_sink{ };
+		bool                           m_holding{ };  // ui_lobby_noautostart is 1 because of us
 
 		// Steam's flat API, and the invite callback registered with it.
 		void*            m_friends{ };

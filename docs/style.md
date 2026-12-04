@@ -101,6 +101,7 @@ namespace p2sr {
 | Hook entry points | PascalCase, named after the engine function | `UiLayer::Present`, `UiLayer::Reset` |
 | Console command handlers | `<name>_command` | `status_command`, `restart_command` |
 | Members (also statics and struct fields) | `m_` + snake_case | `m_attempts`, `static Client* m_instance;` |
+| Game-owned fields (typed in `src/engine/interfaces/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
 | Globals | `g_` + snake_case | `g_client` |
 | Constants | snake_case `constexpr`, no `k` prefix, no caps | `max_splits`, `present_slot` |
 | Enums | `enum class`, snake_case values | `mode_t::practice` |
@@ -143,6 +144,7 @@ namespace p2sr {
 - `Address` propagates null, so chains don't need a check at every step.
 - **Features never scan or hook directly.** That belongs to `engine/` or `platform/`. A feature
   asks for an event or a getter.
+- **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/engine/interfaces/`.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
