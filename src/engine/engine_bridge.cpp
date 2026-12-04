@@ -366,7 +366,7 @@ namespace p2sr {
 		// signature must be the HudUpdate the client's vtable points to.
 		const Address hud_update = m_modules.m_client.find( m_signatures->client_hud_update );
 		if( hud_update && hud_update == base_client->HudUpdateAddress( ) )
-			m_client_globals = hud_update.at< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
+			m_client_globals = hud_update.operand< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
 
@@ -422,21 +422,20 @@ namespace p2sr {
 	// still belongs to the engine.
 	void EngineBridge::install_demo_recorder( ) {
 		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
-		const Address load       = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder - 2 ) : Address{ };
 		// `mov ecx, [imm32]` (8B 0D) on Windows, `mov eax, [imm32]` (A1) on
 		// Linux; either way the operand is the recorder pointer's address.
 		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder ) : Address{ };
-		const bool    loads    = ( load && load.at< std::uint16_t >( ) == 0x0d8b ) || ( operand && operand.add( -1 ).at< std::uint8_t >( ) == 0xa1 );
-		void*         recorder = loads ? operand.to< Address >( ).to< void* >( ) : nullptr;
+		const bool    loads    = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b || operand.operand< std::uint8_t >( -1 ) == 0xa1 );
+		auto*         recorder = loads ? operand.to< Address >( ).to< sdk::CDemoRecorder* >( ) : nullptr;
 		void**        methods  = vmt_of( recorder );
 		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
 			return;
 		}
 
-		void** start_slot = vmt_slot( recorder, m_signatures->demo_recorder_start_recording_slot );
-		void** stop_slot  = vmt_slot( recorder, m_signatures->demo_recorder_stop_recording_slot );
-		void** state_slot = vmt_slot( recorder, m_signatures->demo_recorder_set_signon_state_slot );
+		void** start_slot = recorder->StartRecordingSlot( );
+		void** stop_slot  = recorder->StopRecordingSlot( );
+		void** state_slot = recorder->SetSignonStateSlot( );
 		m_original_start_recording.store( reinterpret_cast< start_recording_fn_t >( *start_slot ), std::memory_order_release );
 		m_original_stop_recording.store( reinterpret_cast< stop_recording_fn_t >( *stop_slot ), std::memory_order_release );
 		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ), std::memory_order_release );
@@ -468,7 +467,7 @@ namespace p2sr {
 		// the checks and calls of the engine's DemoRecord, in its order
 		// (docs/re/engine_events.md). the start goes through the hooked slot,
 		// so demo_start fires as for any recording.
-		if( demo_recording( m_demo_recorder ) || ( m_engine_client && m_engine_client->IsPlayingDemo( ) ) )
+		if( m_demo_recorder->IsRecording( ) || ( m_engine_client && m_engine_client->IsPlayingDemo( ) ) )
 			return false;
 
 		// the folder the demo goes to has to be a search path first.
@@ -483,8 +482,8 @@ namespace p2sr {
 		}
 
 		base_client->OnDemoRecordStart( path );
-		call_virtual< int, const char*, bool >( m_demo_recorder, m_signatures->demo_recorder_start_recording_slot, path, false );
-		return demo_recording( m_demo_recorder );
+		m_demo_recorder->StartRecording( path, false );
+		return m_demo_recorder->IsRecording( );
 	}
 
 	bool EngineBridge::allow_writes_to( const char* folder ) {
@@ -557,16 +556,12 @@ namespace p2sr {
 		m_run_save_folder[ 0 ]  = '\0';
 	}
 
-	bool EngineBridge::demo_recording( void* recorder ) const noexcept {
-		return call_virtual< bool >( recorder, m_signatures->demo_recorder_is_recording_slot );
-	}
-
 	void EngineBridge::stop_recording( ) {
 		if( !m_demo_recorder || m_hooks_removed )
 			return;
 
-		if( demo_recording( m_demo_recorder ) )
-			call_virtual< void >( m_demo_recorder, m_signatures->demo_recorder_stop_recording_slot );
+		if( m_demo_recorder->IsRecording( ) )
+			m_demo_recorder->StopRecording( );
 	}
 
 	// ClientCmd_Unrestricted queues the line, so commands like map run where
@@ -594,7 +589,7 @@ namespace p2sr {
 		char command[ 600 ];
 		if( !m_demo_recorder || m_hooks_removed || !play_demo_command( path, command, sizeof( command ) ) )
 			return false;
-		if( demo_recording( m_demo_recorder ) )
+		if( m_demo_recorder->IsRecording( ) )
 			return false;
 		return run_command( command );
 	}
@@ -1313,7 +1308,7 @@ namespace p2sr {
 			bridge->on_game_frame( );
 	}
 
-	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( void* self P2SR_EDX, const char* name, bool continuously ) {
+	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously ) {
 		const int     result = m_original_start_recording.load( std::memory_order_acquire )( self, name, continuously );
 		EngineBridge* bridge = m_instance;
 		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
@@ -1323,7 +1318,7 @@ namespace p2sr {
 		// that starts in a level records nothing until the full update it
 		// asks for arrives, a few ticks later: demo_start fires then
 		// (SetSignonState), with the tick the demo counts from.
-		if( bridge->demo_recording( self ) ) {
+		if( self->IsRecording( ) ) {
 			copy_text( bridge->m_demo_name, name );
 			bridge->m_demo_waiting = true;
 		}
@@ -1331,28 +1326,28 @@ namespace p2sr {
 		return result;
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::SetSignonState( void* self P2SR_EDX, int state ) {
+	void P2SR_THISCALL_HOOK EngineBridge::SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state ) {
 		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
 
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder )
-			bridge->m_demo_recorder_data.signon_state( state, bridge->demo_recording( self ) );
+			bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full && bridge->m_demo_waiting &&
-		    bridge->demo_recording( self ) ) {
+		    self->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
-			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( self ) } );
+			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::StopRecording( void* self P2SR_EDX ) {
+	void P2SR_THISCALL_HOOK EngineBridge::StopRecording( sdk::CDemoRecorder* self P2SR_EDX ) {
 		EngineBridge* bridge = m_instance;
 		bool          was_recording{ };
 		int           ticks{ };
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder ) {
 			// the engine calls this on every disconnect, recording or not.
-			was_recording = bridge->demo_recording( self );
+			was_recording = self->IsRecording( );
 			if( was_recording )
-				ticks = call_virtual< int >( self, bridge->m_signatures->demo_recorder_get_recording_tick_slot );
+				ticks = self->GetRecordingTick( );
 
 			// a recording stopped before its first tick still had a start.
 			if( was_recording && bridge->m_demo_waiting )
@@ -1372,9 +1367,9 @@ namespace p2sr {
 	// the game tick the running recording's first tick is: the recorder
 	// counts the client's ticks from the full update it began with, so the
 	// client's tick less the recording's is that tick (docs/re/engine_events.md).
-	std::int32_t EngineBridge::recording_first_tick( void* recorder ) const noexcept {
+	std::int32_t EngineBridge::recording_first_tick( ) const noexcept {
 		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->m_tick_count : current_tick( );
-		return client - call_virtual< int >( recorder, m_signatures->demo_recorder_get_recording_tick_slot );
+		return client - m_demo_recorder->GetRecordingTick( );
 	}
 
 	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,

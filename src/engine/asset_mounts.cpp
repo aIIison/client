@@ -3,7 +3,6 @@
 #include "engine_signatures.h"
 #include "interfaces/filesystem.h"
 #include "interfaces/materials.h"
-#include "vmt.h"
 
 #include <algorithm>
 #include <climits>
@@ -55,20 +54,10 @@ namespace p2sr {
 		if( !file_system || !material_system || !supported( signatures ) )
 			return false;
 
-		m_add_vpk_slot      = signatures.file_system_add_vpk_file_slot;
-		m_remove_vpk_slot   = signatures.file_system_remove_vpk_file_slot;
-		m_finish_reads_slot = signatures.file_system_async_finish_all_slot;
-		m_reload_files_slot = signatures.material_system_reload_files_slot;
 		// all five or none: textures reload in place only where every
 		// material can be marked changed after them.
-		if( signatures.material_system_first_material_slot && signatures.material_system_next_material_slot && signatures.material_system_invalid_material_slot &&
-		    signatures.material_system_get_material_slot && signatures.material_report_var_changed_slot ) {
-			m_first_material_slot     = signatures.material_system_first_material_slot;
-			m_next_material_slot      = signatures.material_system_next_material_slot;
-			m_invalid_material_slot   = signatures.material_system_invalid_material_slot;
-			m_get_material_slot       = signatures.material_system_get_material_slot;
-			m_report_var_changed_slot = signatures.material_report_var_changed_slot;
-		}
+		m_marks_materials = signatures.material_system_first_material_slot && signatures.material_system_next_material_slot && signatures.material_system_invalid_material_slot &&
+		                    signatures.material_system_get_material_slot && signatures.material_report_var_changed_slot;
 		m_material_system = material_system;
 		m_file_system     = file_system;
 		m_models.install( cvar, signatures );
@@ -80,21 +69,21 @@ namespace p2sr {
 		if( m_file_system && !m_mounted.empty( ) ) {
 			finish_reads( );
 			for( const std::string& base : m_mounted )
-				call_virtual< void, const char* >( m_file_system, m_remove_vpk_slot, base.c_str( ) );
+				m_file_system->RemoveVPKFile( base.c_str( ) );
 		}
 		m_mounted.clear( );
 		m_models.remove( );
 		m_sounds.remove( );
-		m_file_system             = nullptr;
-		m_material_system         = nullptr;
-		m_report_var_changed_slot = 0;
+		m_file_system     = nullptr;
+		m_material_system = nullptr;
+		m_marks_materials = false;
 	}
 
 	void AssetMounts::mount( const char* base ) {
 		if( !m_file_system || !base || !base[ 0 ] )
 			return;
 
-		call_virtual< void, const char*, int >( m_file_system, m_add_vpk_slot, base, vpk_add_to_head );
+		m_file_system->AddVPKFile( base, vpk_add_to_head );
 		if( std::find( m_mounted.begin( ), m_mounted.end( ), base ) == m_mounted.end( ) )
 			m_mounted.emplace_back( base );
 	}
@@ -107,14 +96,14 @@ namespace p2sr {
 		if( mounted == m_mounted.end( ) )
 			return;
 
-		call_virtual< void, const char* >( m_file_system, m_remove_vpk_slot, base );
+		m_file_system->RemoveVPKFile( base );
 		m_mounted.erase( mounted );
 	}
 
 	void AssetMounts::finish_reads( ) {
 		// the argument the file system passes itself: INT_MIN, every priority.
 		if( m_file_system )
-			call_virtual< void, int >( m_file_system, m_finish_reads_slot, INT_MIN );
+			m_file_system->AsyncFinishAll( INT_MIN );
 	}
 
 	void AssetMounts::settle( ) {
@@ -129,7 +118,7 @@ namespace p2sr {
 
 		ReloadGate    gate{ contains, context, textures_reload( ) };
 		sdk::FileList list{ &ReloadGate::contains, &gate };
-		call_virtual< void, void* >( m_material_system, m_reload_files_slot, &list );
+		m_material_system->ReloadFilesInList( &list );
 		// after the textures, before anything draws again.
 		if( gate.reloaded( ) > 0 )
 			mark_materials( );
@@ -152,15 +141,10 @@ namespace p2sr {
 		if( !m_material_system || !textures_reload( ) )
 			return;
 
-		// MaterialHandle_t is an unsigned short.
-		using handle_t         = std::uint16_t;
-		const handle_t invalid = call_virtual< handle_t >( m_material_system, m_invalid_material_slot );
-		for( handle_t handle = call_virtual< handle_t >( m_material_system, m_first_material_slot ); handle != invalid;
-		     handle          = call_virtual< handle_t, handle_t >( m_material_system, m_next_material_slot, handle ) ) {
-			void* material = call_virtual< void*, handle_t >( m_material_system, m_get_material_slot, handle );
-			// ReportVarChanged doesn't read which var: it only counts a change.
-			if( material )
-				call_virtual< void, void* >( material, m_report_var_changed_slot, nullptr );
+		const sdk::material_handle_t invalid = m_material_system->InvalidMaterial( );
+		for( sdk::material_handle_t handle = m_material_system->FirstMaterial( ); handle != invalid; handle = m_material_system->NextMaterial( handle ) ) {
+			if( sdk::IMaterial* material = m_material_system->GetMaterial( handle ) )
+				material->ReportVarChanged( nullptr );
 		}
 	}
 

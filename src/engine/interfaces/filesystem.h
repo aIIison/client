@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
 
 namespace p2sr::sdk {
@@ -22,6 +23,27 @@ namespace p2sr::sdk {
 
 		bool RemoveSearchPath( const char* path, const char* path_id ) {
 			return call_virtual< bool, const char*, const char* >( this, remove_search_path_slot, path, path_id );
+		}
+
+		// the VPK's path without "_dir.vpk" (docs/re/modpacks.md).
+		void AddVPKFile( const char* base, int add_type ) {
+			call_virtual< void, const char*, int >( this, game::portal2_engine_signatures( ).file_system_add_vpk_file_slot, base, add_type );
+		}
+
+		void RemoveVPKFile( const char* base ) {
+			call_virtual< void, const char* >( this, game::portal2_engine_signatures( ).file_system_remove_vpk_file_slot, base );
+		}
+
+		void AsyncFinishAll( int priority ) {
+			call_virtual< void, int >( this, game::portal2_engine_signatures( ).file_system_async_finish_all_slot, priority );
+		}
+
+		bool AsyncSuspend( ) {
+			return call_virtual< bool >( this, game::portal2_engine_signatures( ).file_system_async_suspend_slot );
+		}
+
+		bool AsyncResume( ) {
+			return call_virtual< bool >( this, game::portal2_engine_signatures( ).file_system_async_resume_slot );
 		}
 	};
 

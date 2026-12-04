@@ -4,7 +4,7 @@
 #include "coop_logic.h"
 #include "engine_signatures.h"
 #include "interfaces/engine.h"
-#include "vmt.h"
+#include "interfaces/temp_models.h"
 
 #include <limits>
 
@@ -17,23 +17,8 @@ namespace p2sr {
 		constexpr int   keep_until_dead{ 0x400000 };
 		constexpr float our_time{ 1048577.0f };
 
-		// the game's list of temporary models: the nodes, and the first one.
-		constexpr std::ptrdiff_t temp_list_nodes{ 52 };
-		constexpr std::ptrdiff_t temp_list_head{ 64 };
-		constexpr std::uint16_t  temp_list_end{ 0xffff };
-
-		struct temp_node_t {
-			void*         m_entity;
-			std::uint16_t m_previous;
-			std::uint16_t m_next;
-		};
-
-		// IClientAlphaProperty::SetAlphaModulation and SetRenderFX( effect,
-		// render mode, start, duration ), from the public SDK. the normal
-		// render mode ignores alpha; the see-through one doesn't.
-		constexpr std::size_t set_alpha_modulation_slot{ 1 };
-		constexpr std::size_t set_render_fx_slot{ 2 };
-		constexpr int         see_through_mode{ 2 };
+		// the normal render mode ignores alpha; the see-through one doesn't.
+		constexpr int see_through_mode{ 2 };
 
 		// the player models' pose parameters that the animations blend by,
 		// each kept as 0 to 1 over its range of -1 to 1.
@@ -99,7 +84,7 @@ namespace p2sr {
 		m_model_index                        = recv_prop_offset( table, "m_nModelIndex" );
 		m_render_colour                      = recv_prop_offset( table, "m_clrRender" );
 		m_pose_parameters                    = recv_prop_offset( table, "m_flPoseParameter" );
-		if( m_model_index <= 0 || m_render_colour <= 0 || m_pose_parameters <= 0 ) {
+		if( !m_model_index.known( ) || !m_render_colour.known( ) || !m_pose_parameters.known( ) ) {
 			problem = "ghost: the client's model fields weren't found; the ghost is drawn as a plain figure";
 			return false;
 		}
@@ -110,41 +95,37 @@ namespace p2sr {
 		m_set_sequence    = set_sequence.as< set_sequence_fn_t >( );
 		m_set_cycle       = set_cycle.as< set_cycle_fn_t >( );
 
-		m_model_info           = model_info;
-		m_temp_models          = temp_models.at< void** >( signatures.xref_temp_models_global );
-		m_get_model_index_slot = signatures.model_info_get_model_index_slot;
-		m_get_model_slot       = m_get_model_index_slot - 1;
-		m_alpha_slot           = signatures.client_unknown_alpha_property_slot;
-		m_die                  = signatures.temp_model_die;
-		m_spawn_slot           = signatures.temp_models_spawn_slot;
+		m_model_info  = model_info;
+		m_temp_models = temp_models.operand< sdk::CTempEnts** >( signatures.xref_temp_models_global );
 		return true;
 	}
 
 	void PlayerModel::remove( ) {
 		hide( );
-		m_spawn_slot = 0;
+		m_temp_models = nullptr;
 	}
 
 	bool PlayerModel::alive( ) const noexcept {
-		const Address models{ m_temp_models ? *m_temp_models : nullptr };
+		sdk::CTempEnts* models = m_temp_models ? *m_temp_models : nullptr;
 		if( !m_entity || !models )
 			return false;
 
-		const auto* nodes = models.at< const temp_node_t* >( temp_list_nodes );
-		for( std::uint16_t node = models.at< std::uint16_t >( temp_list_head ); nodes && node != temp_list_end; node = nodes[ node ].m_next ) {
-			if( nodes[ node ].m_entity == m_entity )
-				return Address{ m_entity }.at< float >( m_die ) == our_time;
+		const utl_linked_list_t& list  = models->m_TempEnts( );
+		const auto*              nodes = reinterpret_cast< const utl_list_node_t< sdk::C_LocalTempEntity* >* >( list.m_memory );
+		for( std::uint16_t node = list.m_head; nodes && node != invalid_list_index; node = nodes[ node ].m_next ) {
+			if( nodes[ node ].m_element == m_entity )
+				return m_entity->die( ) == our_time;
 		}
 		return false;
 	}
 
 	const void* PlayerModel::model_for( const void* player, robot_t robot ) {
-		const int   index = player ? Address{ player }.at< std::int16_t >( m_model_index ) : 0;
-		const void* model = index > 0 ? call_virtual< const void* >( m_model_info, m_get_model_slot, index ) : nullptr;
+		const int   index = player ? m_model_index.of( player ) : 0;
+		const void* model = index > 0 ? m_model_info->GetModel( index ) : nullptr;
 		m_default         = !model;
 		if( m_default ) {
-			const int known = call_virtual< int >( m_model_info, m_get_model_index_slot, default_player_model( robot ) );
-			model           = known > 0 ? call_virtual< const void* >( m_model_info, m_get_model_slot, known ) : nullptr;
+			const int known = m_model_info->GetModelIndex( default_player_model( robot ) );
+			model           = known > 0 ? m_model_info->GetModel( known ) : nullptr;
 		}
 		return model;
 	}
@@ -163,13 +144,13 @@ namespace p2sr {
 		const vector_t angles{ 0.0f, pose.m_yaw, 0.0f };
 		if( !there || model != m_model ) {
 			const vector_t still{ };
-			m_entity = call_virtual< void* >( *m_temp_models, m_spawn_slot, model, &pose.m_position, &angles, &still, 1.0f, keep_until_dead );
+			m_entity = ( *m_temp_models )->SpawnTempModel( model, pose.m_position, angles, still, 1.0f, keep_until_dead );
 			m_model  = model;
 			if( !m_entity )
 				return false;
-			*Address{ m_entity }.add( m_die ).as< float* >( ) = our_time;
-			if( void* alpha = call_virtual< void* >( m_entity, m_alpha_slot ) )
-				call_virtual< void, int, int, float, float >( alpha, set_render_fx_slot, 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
+			m_entity->die( ) = our_time;
+			if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
+				alpha->SetRenderFX( 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
 			for( std::size_t animation = 0; animation < static_cast< std::size_t >( player_animation_t::count ); ++animation ) {
 				const auto& names = animation_names[ animation ];
 				int&        found = m_sequences[ animation ];
@@ -187,17 +168,17 @@ namespace p2sr {
 		m_set_sequence( m_entity, m_sequences[ static_cast< std::size_t >( pose.m_animation ) ] );
 		m_set_cycle( m_entity, pose.m_cycle );
 
-		auto* parameters               = Address{ m_entity }.add( m_pose_parameters ).as< float* >( );
+		pose_parameters_t& parameters  = m_pose_parameters.of( m_entity );
 		parameters[ move_x_parameter ] = pose.m_move_x * 0.5f + 0.5f;
 		parameters[ move_y_parameter ] = pose.m_move_y * 0.5f + 0.5f;
 
 		// the tint's alpha goes through the alpha property, so the game draws
 		// the model with the see-through ones.
-		auto* colour = Address{ m_entity }.add( m_render_colour ).as< std::uint8_t* >( );
+		colour_t& colour = m_render_colour.of( m_entity );
 		for( int channel = 0; channel < 3; ++channel )
 			colour[ channel ] = static_cast< std::uint8_t >( pose.m_colour >> ( 16 - channel * 8 ) );
-		if( void* alpha = call_virtual< void* >( m_entity, m_alpha_slot ) )
-			call_virtual< void, std::uint8_t >( alpha, set_alpha_modulation_slot, static_cast< std::uint8_t >( pose.m_colour >> 24 ) );
+		if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
+			alpha->SetAlphaModulation( static_cast< std::uint8_t >( pose.m_colour >> 24 ) );
 		return true;
 	}
 
@@ -205,9 +186,9 @@ namespace p2sr {
 	// invisible.
 	void PlayerModel::hide( ) {
 		if( installed( ) && alive( ) ) {
-			*Address{ m_entity }.add( m_die ).as< float* >( ) = 0.0f;
-			if( void* alpha = call_virtual< void* >( m_entity, m_alpha_slot ) )
-				call_virtual< void, std::uint8_t >( alpha, set_alpha_modulation_slot, std::uint8_t{ 0 } );
+			m_entity->die( ) = 0.0f;
+			if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
+				alpha->SetAlphaModulation( 0 );
 		}
 		m_entity = nullptr;
 		m_model  = nullptr;

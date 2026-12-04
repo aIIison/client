@@ -361,6 +361,16 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VModelInfoClient004" };
 
+		// the slot before GetModelIndex (docs/re/ghost.md).
+		const void* GetModel( int index ) {
+			return call_virtual< const void*, int >( this, game::portal2_engine_signatures( ).model_info_get_model_index_slot - 1, index );
+		}
+
+		// 0 or less for a model the map didn't precache.
+		int GetModelIndex( const char* name ) {
+			return call_virtual< int, const char* >( this, game::portal2_engine_signatures( ).model_info_get_model_index_slot, name );
+		}
+
 		// the model's file name, models/... .mdl.
 		const char* GetModelName( const void* model ) {
 			return call_virtual< const char*, const void* >( this, game::portal2_engine_signatures( ).model_info_get_model_name_slot, model );

@@ -2,9 +2,11 @@
 
 #include "abi.h"
 #include "game_state.h"
+#include "interfaces/entity_field.h"
 #include "portal2_context.h"
 #include "robot.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -16,6 +18,8 @@ namespace p2sr {
 
 	namespace sdk {
 		struct client_class_t;
+		class C_LocalTempEntity;
+		class CTempEnts;
 		class IVModelInfoClient;
 	}
 
@@ -58,7 +62,7 @@ namespace p2sr {
 		void remove( );
 
 		bool installed( ) const noexcept {
-			return m_spawn_slot != 0;
+			return m_temp_models != nullptr;
 		}
 
 		// draws the model of a player entity, so a modded player keeps its
@@ -73,6 +77,8 @@ namespace p2sr {
 		}
 
 	private:
+		using colour_t             = std::array< std::uint8_t, 4 >;
+		using pose_parameters_t    = std::array< float, 24 >;
 		using set_vector_fn_t      = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		using lookup_sequence_fn_t = int( P2SR_THISCALL* )( void* self, const char* name );
 		using set_sequence_fn_t    = void( P2SR_THISCALL* )( void* self, int sequence );
@@ -82,16 +88,11 @@ namespace p2sr {
 		bool        alive( ) const noexcept;
 		const void* model_for( const void* player, robot_t robot );
 
-		sdk::IVModelInfoClient* m_model_info{ };
-		void**                  m_temp_models{ };  // the game's pointer to them
-		std::size_t             m_spawn_slot{ };
-		std::size_t             m_get_model_slot{ };
-		std::size_t             m_get_model_index_slot{ };
-		std::size_t             m_alpha_slot{ };
-		std::ptrdiff_t          m_die{ };
-		std::ptrdiff_t          m_model_index{ };
-		std::ptrdiff_t          m_render_colour{ };
-		std::ptrdiff_t          m_pose_parameters{ };
+		sdk::IVModelInfoClient*                  m_model_info{ };
+		sdk::CTempEnts**                         m_temp_models{ };  // the game's pointer to them
+		sdk::entity_field_t< std::int16_t >      m_model_index;
+		sdk::entity_field_t< colour_t >          m_render_colour;
+		sdk::entity_field_t< pose_parameters_t > m_pose_parameters;
 
 		set_vector_fn_t      m_set_origin{ };
 		set_vector_fn_t      m_set_angles{ };
@@ -99,10 +100,10 @@ namespace p2sr {
 		set_sequence_fn_t    m_set_sequence{ };
 		set_cycle_fn_t       m_set_cycle{ };
 
-		void*       m_entity{ };
-		const void* m_model{ };  // what m_entity shows
-		int         m_sequences[ static_cast< std::size_t >( player_animation_t::count ) ]{ };
-		bool        m_default{ };
+		sdk::C_LocalTempEntity* m_entity{ };
+		const void*             m_model{ };  // what m_entity shows
+		int                     m_sequences[ static_cast< std::size_t >( player_animation_t::count ) ]{ };
+		bool                    m_default{ };
 	};
 
 }

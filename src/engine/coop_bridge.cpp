@@ -357,11 +357,7 @@ namespace p2sr {
 	}
 
 	std::int32_t EngineBridge::end_node_model( ) const noexcept {
-		const std::size_t slot = m_signatures->model_info_get_model_index_slot;
-		if( !m_model_info || !slot )
-			return -1;
-
-		return call_virtual< int >( m_model_info, slot, cm_end_node_model );
+		return m_model_info && m_signatures->model_info_get_model_index_slot ? m_model_info->GetModelIndex( cm_end_node_model ) : -1;
 	}
 
 	void EngineBridge::coop_frame( bool playing ) {
@@ -486,9 +482,8 @@ namespace p2sr {
 
 		const int highest = m_entity_list->GetHighestEntityIndex( );
 		for( int index = 1; index <= highest; ++index ) {
-			void* networkable = m_entity_list->GetClientNetworkable( index );
-			if( !networkable ||
-			    call_virtual< const sdk::client_class_t* >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot ) != fields.m_portal )
+			sdk::IClientNetworkable* networkable = m_entity_list->GetClientNetworkable( index );
+			if( !networkable || networkable->GetClientClass( ) != fields.m_portal )
 				continue;
 			const void* portal = client_entity( index );
 			if( !portal || handle_index( field< std::uint32_t >( portal, fields.m_portal_fired_by ) ) != local || !field< std::uint8_t >( portal, fields.m_portal_activated ) )
@@ -537,9 +532,8 @@ namespace p2sr {
 
 			const int highest = m_entity_list->GetHighestEntityIndex( );
 			for( int index = 1; index <= highest && !m_end_node; ++index ) {
-				void* networkable = m_entity_list->GetClientNetworkable( index );
-				if( !networkable ||
-				    call_virtual< const sdk::client_class_t* >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot ) != fields.m_base_animating )
+				sdk::IClientNetworkable* networkable = m_entity_list->GetClientNetworkable( index );
+				if( !networkable || networkable->GetClientClass( ) != fields.m_base_animating )
 					continue;
 				const void* entity = client_entity( index );
 				if( entity && field< std::int16_t >( entity, fields.m_model_index ) == model ) {

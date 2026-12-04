@@ -196,8 +196,6 @@ namespace p2sr::game {
 			signatures.xref_sound_stop_all_active_count  = 0x77;
 			signatures.xref_sound_stop_all_active_list   = 0x1c6;
 			signatures.xref_sound_stop_all_channels      = 0x129;
-			signatures.sound_channel_size                = 0x14c;
-			signatures.sound_channel_sfx                 = 0x8;
 			signatures.sound_max_channels                = 128;
 			signatures.sound_purge                       = "55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8";
 			signatures.xref_sound_purge_sfx_table        = 0x18;
@@ -205,15 +203,11 @@ namespace p2sr::game {
 			signatures.xref_sound_cache_init_cache       = 0x1b;
 			signatures.sound_wave_cache_flush            = "A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x01;
-			signatures.wave_cache_flush_slot             = 18;
 			signatures.sound_mutex_module                = "libc.so.6";
 			signatures.thread_mutex_lock_export          = "pthread_mutex_lock";
 			signatures.thread_mutex_unlock_export        = "pthread_mutex_unlock";
-			signatures.sfx_get_name_slot                 = 0;
-			signatures.sfx_source                        = 0x8;
 			signatures.audio_source_cache_unload_slot    = 18;
 			signatures.audio_source_delete_slot          = 1;
-			signatures.audio_source_cache_rebuild_slot   = 6;
 			// the menus' sounds while paused (#600, #601): EmitAmbientSound
 			// (slot 12, 0x441130) from its entry through the start time test
 			// to its call of the find-or-precache (0x2d84a0) with the sample;

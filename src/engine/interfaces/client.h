@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
 
 #include <cstddef>
@@ -77,6 +78,15 @@ namespace p2sr::sdk {
 	static_assert( offsetof( bf_read, m_pBufferEnd ) == 0x1c, "bf_read ABI changed" );
 	static_assert( offsetof( bf_read, m_pData ) == 0x20, "bf_read ABI changed" );
 
+	class IClientNetworkable final : public Interface {
+	public:
+		static constexpr std::size_t get_client_class_slot{ 2 };
+
+		const client_class_t* GetClientClass( ) {
+			return call_virtual< const client_class_t* >( this, get_client_class_slot );
+		}
+	};
+
 	// VClientEntityList003: the client's entities by index. no destructor
 	// in the interface, so the slots are the same on both compilers.
 	class IClientEntityList final : public Interface {
@@ -85,12 +95,10 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_client_networkable_slot{ 0 };
 		static constexpr std::size_t get_client_entity_slot{ 3 };
 		static constexpr std::size_t get_highest_entity_index_slot{ 6 };
-		// IClientNetworkable::GetClientClass, on what GetClientNetworkable returns.
-		static constexpr std::size_t networkable_get_client_class_slot{ 2 };
 
-		// the entity's IClientNetworkable; null for a free index.
-		void* GetClientNetworkable( int index ) {
-			return call_virtual< void*, int >( this, get_client_networkable_slot, index );
+		// null for a free index.
+		IClientNetworkable* GetClientNetworkable( int index ) {
+			return call_virtual< IClientNetworkable*, int >( this, get_client_networkable_slot, index );
 		}
 
 		// the entity itself (its C_BaseEntity, where the networked fields are).
@@ -134,6 +142,11 @@ namespace p2sr::sdk {
 		// (docs/re/engine_events.md, "Recording a demo to a path").
 		static constexpr std::size_t can_record_demo_slot{ 50 };
 		static constexpr std::size_t on_demo_record_start_slot{ 51 };
+
+		// lets go of every held button.
+		void IN_ClearStates( ) {
+			call_virtual< void >( this, game::portal2_engine_signatures( ).client_clear_input_slot );
+		}
 
 		void** ShutdownSlot( ) noexcept {
 			return method_slot( shutdown_slot );

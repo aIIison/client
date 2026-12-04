@@ -44,4 +44,31 @@ namespace p2sr {
 
 	inline constexpr std::uint16_t invalid_list_index{ 0xffff };
 
+	// tier1 CUtlMap< key, value > with 16-bit indices, and one node of its
+	// red-black tree (the public SDK's utlrbtree.h).
+	template < typename key_t, typename element_t >
+	struct utl_map_node_t {
+		std::uint16_t m_left;
+		std::uint16_t m_right;
+		std::uint16_t m_parent;
+		std::uint16_t m_tag;
+		key_t         m_key;
+		element_t     m_element;
+	};
+
+	template < typename key_t, typename element_t >
+	struct utl_map_t {
+		void*                               m_less;
+		utl_map_node_t< key_t, element_t >* m_memory;
+		int                                 m_allocation_count;
+		int                                 m_grow_size;
+		std::uint16_t                       m_root;
+		std::uint16_t                       m_element_count;
+	};
+
+	using utl_pointer_map_t = utl_map_t< void*, void* >;
+	static_assert( offsetof( utl_pointer_map_t, m_memory ) == 0x04, "CUtlMap ABI changed" );
+	static_assert( offsetof( utl_pointer_map_t, m_root ) == 0x10, "CUtlMap ABI changed" );
+	static_assert( sizeof( utl_map_node_t< void*, void* > ) == 0x10, "CUtlMap ABI changed" );
+
 }

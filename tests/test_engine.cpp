@@ -129,7 +129,7 @@ namespace p2sr::tests {
 			static_assert( sdk::IClientEntityList::get_client_networkable_slot == 0 );
 			static_assert( sdk::IClientEntityList::get_client_entity_slot == 3 );
 			static_assert( sdk::IClientEntityList::get_highest_entity_index_slot == 6 );
-			static_assert( sdk::IClientEntityList::networkable_get_client_class_slot == 2 );
+			static_assert( sdk::IClientNetworkable::get_client_class_slot == 2 );
 			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
 			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
 			// the coop connection's (#612, docs/re/coop.md "Connection quality").

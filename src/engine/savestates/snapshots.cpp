@@ -9,11 +9,14 @@
 #include "copy_pool.h"
 #include "engine_signatures.h"
 #include "guards.h"
+#include "interfaces/client.h"
+#include "interfaces/filesystem.h"
+#include "interfaces/sound.h"
+#include "interfaces/thread_pool.h"
 #include "module.h"
 #include "os.h"
 #include "rtti.h"
 #include "snapshot_memory.h"
-#include "vmt.h"
 #include "waits.h"
 
 #include <algorithm>
@@ -41,18 +44,18 @@ namespace p2sr::savestates {
 
 		// ---- the engine's side: what is stopped, cleared and kept ----------------
 
-		bool          g_attached{ };
-		const char*   g_drop_reason{ };  // why the last level change took the savestates; null when it didn't
-		char          g_unavailable[ 160 ]{ "instant savestates aren't installed" };
-		void*         g_thread_pool{ };
-		void*         g_file_system{ };
-		void*         g_client{ };
-		void*         g_sound{ };
-		std::uint8_t* g_frame_timing{ };  // CEngine's real-time frame clock
-		std::size_t   g_frame_timing_size{ };
-		std::uint8_t  g_frame_timing_kept[ 64 ]{ };
-		bool          g_pool_suspended{ };
-		bool          g_files_suspended{ };
+		bool                 g_attached{ };
+		const char*          g_drop_reason{ };  // why the last level change took the savestates; null when it didn't
+		char                 g_unavailable[ 160 ]{ "instant savestates aren't installed" };
+		sdk::IThreadPool*    g_thread_pool{ };
+		sdk::IFileSystem*    g_file_system{ };
+		sdk::IBaseClientDLL* g_client{ };
+		sdk::IEngineSound*   g_sound{ };
+		std::uint8_t*        g_frame_timing{ };  // CEngine's real-time frame clock
+		std::size_t          g_frame_timing_size{ };
+		std::uint8_t         g_frame_timing_kept[ 64 ]{ };
+		bool                 g_pool_suspended{ };
+		bool                 g_files_suspended{ };
 
 		const game::engine_signatures_t& signatures( ) noexcept {
 			return game::portal2_engine_signatures( );
@@ -61,23 +64,21 @@ namespace p2sr::savestates {
 		// finish and pause the job pool and the async reads, so no job runs
 		// while memory is copied.
 		void quiesce( ) {
-			const game::engine_signatures_t& game = signatures( );
 			if( g_file_system ) {
-				call_virtual< void, int >( g_file_system, game.file_system_async_finish_all_slot, 0 );
-				g_files_suspended = call_virtual< bool >( g_file_system, game.file_system_async_suspend_slot );
+				g_file_system->AsyncFinishAll( 0 );
+				g_files_suspended = g_file_system->AsyncSuspend( );
 			}
 			if( g_thread_pool ) {
-				call_virtual< int >( g_thread_pool, game.thread_pool_suspend_slot );
+				g_thread_pool->SuspendExecution( );
 				g_pool_suspended = true;
 			}
 		}
 
 		void resume( ) {
-			const game::engine_signatures_t& game = signatures( );
 			if( g_thread_pool && g_pool_suspended )
-				call_virtual< int >( g_thread_pool, game.thread_pool_resume_slot );
+				g_thread_pool->ResumeExecution( );
 			if( g_file_system && g_files_suspended )
-				call_virtual< bool >( g_file_system, game.file_system_async_resume_slot );
+				g_file_system->AsyncResume( );
 			g_pool_suspended = g_files_suspended = false;
 		}
 
@@ -592,11 +593,11 @@ namespace p2sr::savestates {
 		if( !allocator_hook::key_values_installed( ) && !allocator_hook::install_key_values( vstdlib ) )
 			return unavailable( "the engine's KeyValues pool couldn't be taken over" );
 		// vstdlib's job pool; its counts check the vtable layout.
-		void** const pool = vstdlib && game.thread_pool_export ? static_cast< void** >( os::module_export( vstdlib, game.thread_pool_export ) ) : nullptr;
-		g_thread_pool     = pool ? *pool : nullptr;
+		auto* const pool = vstdlib && game.thread_pool_export ? static_cast< sdk::IThreadPool** >( os::module_export( vstdlib, game.thread_pool_export ) ) : nullptr;
+		g_thread_pool    = pool ? *pool : nullptr;
 		if( g_thread_pool ) {
-			const int threads = call_virtual< int >( g_thread_pool, game.thread_pool_threads_slot );
-			const int idle    = call_virtual< int >( g_thread_pool, game.thread_pool_idle_threads_slot );
+			const int threads = g_thread_pool->NumThreads( );
+			const int idle    = g_thread_pool->NumIdleThreads( );
 			if( threads < 0 || threads > 128 || idle < 0 || idle > threads )
 				g_thread_pool = nullptr;
 		}
@@ -727,9 +728,8 @@ namespace p2sr::savestates {
 
 		// 1) let go of the discarded timeline's outside objects while its
 		// owners are intact: its sounds through the engine, then the guards.
-		const game::engine_signatures_t& game = signatures( );
 		if( g_sound )
-			call_virtual< void, bool >( g_sound, game.engine_sound_stop_all_slot, true );
+			g_sound->StopAllSounds( true );
 		guards::before_restore( index );
 		quiesce( );
 		std::memcpy( g_frame_timing_kept, g_frame_timing, g_frame_timing_size );
@@ -771,7 +771,7 @@ namespace p2sr::savestates {
 		g_synced = index;
 		map_segments( index );
 		if( g_client )
-			call_virtual< void >( g_client, game.client_clear_input_slot );
+			g_client->IN_ClearStates( );
 		outcome.m_bytes = slot.m_store_size;
 		outcome.m_ms    = elapsed_ms( started );
 		return true;
