@@ -271,22 +271,28 @@ namespace p2sr {
 		m_end_frame.remove( );
 		if( m_force_single.remove( ) )
 			m_force_single_original.store( nullptr, std::memory_order_release );
-		if( m_private ) {
-			if( m_context_shutdown )
-				m_context_shutdown( m_private );
-			// CreateRenderContext took it from the engine's allocator.
-			if( m_layout->vmt_materials_create_context )
-				call_virtual< void, void* >( *m_mem_alloc, vmt_mem_free, m_private );
-			else
-				::operator delete( m_private, context_alignment );
-			m_private = nullptr;
-		}
+		m_active = false;
+		release_context( );
 		m_contexts  = { };
 		m_jobs      = { };
-		m_active    = false;
 		m_materials = nullptr;
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	void QueuedFrames::release_context( ) {
+		if( !m_private || m_active )
+			return;
+
+		if( m_context_shutdown )
+			m_context_shutdown( m_private );
+		// CreateRenderContext took it from the engine's allocator.
+		if( m_layout->vmt_materials_create_context )
+			call_virtual< void, void* >( *m_mem_alloc, vmt_mem_free, m_private );
+		else
+			::operator delete( m_private, context_alignment );
+		m_private       = nullptr;
+		m_contexts[ 2 ] = nullptr;
 	}
 
 	// the render context this thread records into, as the engine keeps it.

@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// instant savestates (#619, docs/re/savestates.md): a savestate is a copy of
+// the game's memory in RAM, taken and put back between two frames, so a load
+// takes milliseconds and shows no loading screen. what is copied:
+// - the arena (arena.h), the heap every engine allocation goes to from the
+//   moment tier0 is mapped (allocator_hook.h);
+// - the writable sections of the game's modules (game_modules);
+// - the memory the engine reserves itself, above all the hunk
+//   (address_space.h).
+// each savestate goes to page-file backed memory of its own. what the game
+// refers to outside that memory (MP3 decoders, videos, Steam callbacks, open
+// files, Direct3D objects) is kept consistent by the guards (guards.h), which
+// also let a savestate outlive a reload of its map (a death or a restart in
+// challenge mode); a different map drops them. Windows only for now: every
+// call fails on Linux, where the OS layer has none of it. adapted from
+// ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+namespace p2sr::savestates {
+
+	// the slots a savestate can be kept in.
+	inline constexpr std::size_t slot_limit{ 9 };
+
+	// the game's modules: whose writable sections a savestate copies, and
+	// whose calls the hooks count as the game's.
+	inline constexpr const char* game_modules{
+	    "engine.dll client.dll server.dll matchmaking.dll vstdlib.dll materialsystem.dll shaderapivk.dll datacache.dll "
+	    "studiorender.dll stdshader_dx9.dll vphysics.dll vscript.dll vgui2.dll vguimatsurface.dll inputsystem.dll "
+	    "soundsystem.dll soundemittersystem.dll scenefilecache.dll filesystem_stdio.dll localize.dll mdllib.dll "
+	    "vaudio_miles.dll vaudio_speex.dll valve_avi.dll launcher.dll" };
+
+	// the arena's address space, and the least it falls back to.
+	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
+
+	// this OS has them.
+	bool supported( ) noexcept;
+
+	// from the client's start, before the engine is loaded: watch the
+	// modules as they load and hook each one before it runs (tier0's
+	// allocator, the guards), and ntdll's address space and file calls.
+	// false, with why in error, when the OS has none of it or tier0 is
+	// loaded already; nothing is hooked then.
+	bool install_early( char* error, std::size_t size );
+
+	// the engine's objects a savestate stops, clears or asks (all from the
+	// engine bridge's interfaces); null ones are left alone.
+	struct engine_t {
+		void* m_file_system;   // IFileSystem: its async reads are finished and paused
+		void* m_client;        // IBaseClientDLL: held buttons let go after a load
+		void* m_engine_sound;  // IEngineSound: every sound stopped before a load
+	};
+
+	// once the engine runs, on the game thread: the rest of what a savestate
+	// needs. false, with why in error, when instant savestates can't work
+	// in this game session.
+	bool attach( const engine_t& engine, char* error, std::size_t size );
+
+	// install_early and attach both worked.
+	bool available( ) noexcept;
+	// why not; empty when available.
+	const char* unavailable_reason( ) noexcept;
+
+	struct outcome_t {
+		double      m_ms;            // the whole operation
+		std::size_t m_bytes;         // the savestate's store
+		char        m_error[ 192 ];  // why it failed; empty on success
+	};
+
+	// both on the game thread, at the start of a frame, with the engine's
+	// worker threads idle (the bridge forces its threading off first). map:
+	// the map the savestate belongs to; a restore checks it.
+	bool save( std::size_t slot, const char* map, outcome_t& outcome );
+	bool restore( std::size_t slot, const char* map, outcome_t& outcome );
+
+	// slot holds a savestate of map.
+	bool saved( std::size_t slot, const char* map ) noexcept;
+	void drop( std::size_t slot );
+	void drop_all( );
+
+	// the level goes: the savestates stay only if the guards can keep what
+	// they refer to. map_loaded: the savestates of other maps go.
+	void level_shutdown( );
+	void map_loaded( const char* map );
+
+}

@@ -136,6 +136,12 @@ namespace p2sr {
 		// caches whose contents a new map can leave stale.
 		void invalidate_render_caches( ) noexcept;
 
+		// a savestate is about to run (#619): the multicore rendering fix
+		// leaves mat_queue_mode alone until it did.
+		void hold_render_threading( bool hold ) noexcept {
+			m_hold_render_threading = hold;
+		}
+
 		// what one fix has done so far, for p2sr_feature; empty when nothing.
 		void describe( feature_t which, char* out, std::size_t size ) const;
 
@@ -264,6 +270,7 @@ namespace p2sr {
 
 		// the values apply( ) set, read by the per-frame work.
 		bool m_multicore{ };
+		bool m_hold_render_threading{ };
 
 		// the rows p2sr_performance 0 switched off, for p2sr_performance 1.
 		feature_values_t m_performance_saved{ };

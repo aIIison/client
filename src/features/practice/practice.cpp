@@ -223,10 +223,71 @@ namespace p2sr::practice {
 
 	// ---- savestates ---------------------------------------------------------------------
 
+	bool Practice::instant( ) const noexcept {
+		return m_sources.m_instant && !( m_sources.m_instant_problem && m_sources.m_instant_problem( m_sources.m_context ) );
+	}
+
+	void Practice::instant_done( void* context, const instant_done_t& done ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
+			return;
+
+		instant_slot_t& kept = practice.m_instant_slots[ done.m_slot - 1 ];
+		char            line[ 256 ];
+		if( !done.m_ok ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s: %s", static_cast< unsigned >( done.m_slot ), done.m_load ? "load" : "be saved", done.m_error );
+		} else if( !done.m_load ) {
+			// the attempt and the split triggers as they are at the copy.
+			std::snprintf( kept.m_map, sizeof( kept.m_map ), "%s", practice.m_sources.m_state->m_map );
+			kept.m_timer = timer::timer_snapshot_t{ };
+			if( practice.m_sources.m_timer )
+				practice.m_sources.m_timer->save_state( kept.m_timer );
+			kept.m_triggers = triggers::Matcher::progress_t{ };
+			if( practice.m_sources.m_triggers )
+				practice.m_sources.m_triggers->save_progress( kept.m_triggers );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved (%u MB)", static_cast< unsigned >( done.m_slot ), static_cast< unsigned >( done.m_bytes >> 20 ) );
+		} else {
+			if( practice.m_sources.m_timer )
+				practice.m_sources.m_timer->restore_state( kept.m_timer );
+			if( practice.m_sources.m_triggers )
+				practice.m_sources.m_triggers->restore_progress( kept.m_triggers );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms", static_cast< unsigned >( done.m_slot ), done.m_ms );
+		}
+		say( practice.m_instant_print, practice.m_instant_print_context, line );
+	}
+
+	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
+		// the partner's game goes on: its connection wouldn't survive a load.
+		if( m_sources.m_state->m_coop_role != coop_role_t::none ) {
+			say( print, context, "[p2sr] savestates don't work in coop" );
+			return false;
+		}
+		if( !m_sources.m_instant( m_sources.m_context, load, slot ) ) {
+			say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
+			return false;
+		}
+		m_instant_print         = print;
+		m_instant_print_context = context;
+		return true;
+	}
+
 	bool Practice::save_savestate( std::size_t slot, print_fn_t print, void* context ) {
 		char name[ 32 ], command[ 48 ], line[ 64 ];
 		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
 			return false;
+
+		if( instant( ) )
+			return request_instant( false, slot, print, context );
+
+		// the game refuses to save in challenge mode (docs/re/savestates.md).
+		if( m_sources.m_state->m_challenge_mode ) {
+			const char* problem = m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context ) : nullptr;
+			char        refused[ 256 ];
+			std::snprintf( refused, sizeof( refused ), "[p2sr] savestates in challenge mode need Instant savestates: %s",
+			               problem ? problem : "switch it on under Practice in Settings, then start the game again" );
+			say( print, context, refused );
+			return false;
+		}
 
 		// the game saves later in the frame and reports in its own console.
 		std::snprintf( command, sizeof( command ), "save %s", name );
@@ -243,6 +304,16 @@ namespace p2sr::practice {
 		char name[ 32 ], command[ 48 ], line[ 64 ];
 		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
 			return false;
+
+		if( instant( ) ) {
+			// one taken on another map went when that map was left.
+			if( std::strcmp( m_instant_slots[ slot - 1 ].m_map, m_sources.m_state->m_map ) != 0 ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] savestate %u isn't saved on this map", static_cast< unsigned >( slot ) );
+				say( print, context, line );
+				return false;
+			}
+			return request_instant( true, slot, print, context );
+		}
 
 		// a slot that was never saved would only get the game's own error.
 		std::error_code error;
@@ -488,6 +559,10 @@ namespace p2sr::practice {
 	void Practice::on_map( void* context, const map_loaded_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
 		practice.stop_segment( );
+		// another map drops the instant savestates; a reload of this one keeps them.
+		for( instant_slot_t& slot : practice.m_instant_slots )
+			if( std::strcmp( slot.m_map, event.m_map ? event.m_map : "" ) != 0 )
+				slot.m_map[ 0 ] = '\0';
 		if( practice.m_sources.m_mode( practice.m_sources.m_context ) == run_mode_t::practice )
 			practice.refresh_zones( event.m_map );
 		else

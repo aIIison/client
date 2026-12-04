@@ -23,6 +23,7 @@
 #include "hook.h"
 #include "portal2_context.h"
 #include "save_redirect.h"
+#include "savestate_service.h"
 #include "scene_depth.h"
 #include "steam_user.h"
 
@@ -125,6 +126,23 @@ namespace p2sr {
 
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
+
+		// instant savestates (#619, savestate_service.h): a save or load of
+		// slot (0 to savestates::slot_limit - 1) at the start of a later
+		// frame; done runs once it did, on the game thread. the bridge's own
+		// level and challenge mode timer tracking come back with a load.
+		// false when one is waiting already or they aren't available.
+		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
+			return m_savestates.request( op, slot, done, context );
+		}
+
+		bool instant_savestates( ) const noexcept {
+			return m_savestates.available( );
+		}
+
+		const char* instant_savestates_problem( ) const noexcept {
+			return m_savestates.problem( );
+		}
 
 		// a console command line, run at the engine's own point in the frame
 		// as if typed into the console. game thread only; false before the
@@ -511,6 +529,7 @@ namespace p2sr {
 
 		// the per-frame and per-tick work.
 		void         on_frame( );
+		void         savestate_frame( bool in_map );
 		void         refresh_state( bool connected, bool in_game, bool loading );
 		void         release_held_buttons( );
 		void         on_game_frame( );
@@ -659,8 +678,15 @@ namespace p2sr {
 		bool m_guest_source[ event_count ]{ };
 
 		// frame and level state.
-		LevelTracker                          m_level;
-		CmTimerTracker                        m_cm_timer;
+		LevelTracker   m_level;
+		CmTimerTracker m_cm_timer;
+		// instant savestates, and the two trackers as each one saw them.
+		struct savestate_trackers_t {
+			LevelTracker   m_level;
+			CmTimerTracker m_cm_timer;
+		};
+		SavestateService                      m_savestates;
+		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded

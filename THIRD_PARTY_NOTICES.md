@@ -16,6 +16,7 @@ in the files named in each section.
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
+| ChocolateLoading (adapted code) | commit `5a47744` | `src/engine/savestates/` | MIT |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
@@ -234,6 +235,15 @@ GPL-3.0 license.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
 - **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each blurred, downscaled to 512x133 and
   re-encoded by `scripts/chamber_images.py`; the script is the only way they are made.
+
+## ChocolateLoading (adapted code)
+
+- **Source:** https://github.com/Blenderiste09/ChocolateLoading, commit `5a47744`.
+- **Used:** rewritten for the client's instant savestates (#619): `src/engine/savestates/`,
+  `src/engine/savestate_service.*` and `src/os/snapshot_memory*`. It isn't vendored unmodified like the
+  libraries above.
+- **License:** MIT, Copyright (c) 2026 Blenderiste09. The full text is in
+  `src/engine/savestates/arena.h`.
 
 ## Run saves (data)
 

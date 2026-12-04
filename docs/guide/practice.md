@@ -28,6 +28,12 @@ switch on and off in *Settings > Client > Practice* and work only in Practice mo
 | Segment loops | **Restart segment**, **Loop between bookmarks**, **Loop between splits** | Go back to the start of the looping segment; loop from bookmark 1 to bookmark 2; or loop between two split zones |
 | Custom EHM | **Set slot serial** | The next time the entity in the **EHM entity slot** setting is removed, its slot gets the **EHM serial** setting's serial (16384 by default, the one that causes entity handle misinterpretation). The game says which slot changed |
 
+**Instant savestates** (*Settings > Client > Practice*, off by default, Windows only) keeps savestates
+in memory, from the next start of the game. They load in a moment without a loading screen, and they
+work in challenge mode: the timer and the splits go back too. Each one takes about 350 MB of memory
+and lasts until you change the map or quit. While it is on, the run badge says the setup isn't
+verified, because verifiers haven't approved it yet.
+
 **Loop between splits** uses the two split zones named in *Settings > Client > Practice*:
 **Loop start split** (**First split zone** by default) and **Loop end split** (**Next split zone**
 by default). The lists show the current map's splits. The key starts the loop, or ends one that is

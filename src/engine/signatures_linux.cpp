@@ -211,6 +211,8 @@ namespace p2sr::game {
 			signatures.xref_emit_ambient_sound_find = 0x35;
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
+			// instant savestates (mem_alloc_type and the rest): not ported
+			// yet, docs/re/savestates.md "Linux".
 			return signatures;
 		}
 

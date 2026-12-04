@@ -109,11 +109,11 @@ namespace p2sr::tests {
 			std::size_t        count = lines_for( setup, lines );
 			bool               ok    = count == 3 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && lines[ 2 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
 
-			setup.m_dxvk_next_off    = true;
-			setup.m_mods_next_off    = true;
-			setup.m_modpacks_leaving = true;
-			count                    = lines_for( setup, lines );
-			ok                       = ok && count == 3 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) &&
+			setup.m_next_off[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = true;
+			setup.m_mods_next_off                                                   = true;
+			setup.m_modpacks_leaving                                                = true;
+			count                                                                   = lines_for( setup, lines );
+			ok                                                                      = ok && count == 3 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) &&
 			     !lines[ 1 ].m_can_fix && text_is( lines[ 1 ].m_when, "Next start" ) && text_is( lines[ 1 ].m_title, "Newer DXVK" ) && !lines[ 2 ].m_can_fix &&
 			     text_is( lines[ 2 ].m_when, "Leaving the map" );
 
@@ -153,7 +153,7 @@ namespace p2sr::tests {
 						return true;
 					}
 					if( fix == fix_t::feature_off && feature == feature_t::newer_dxvk ) {
-						log.m_setup.m_dxvk_next_off = true;
+						log.m_setup.m_next_off[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = true;
 						log.m_log += "dxvk off;";
 						return true;
 					}

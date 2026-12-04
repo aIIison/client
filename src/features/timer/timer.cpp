@@ -791,6 +791,46 @@ namespace p2sr::timer {
 			timer->end_running( );
 	}
 
+	void Timer::save_state( timer_snapshot_t& snapshot ) const noexcept {
+		snapshot.m_taken = true;
+		snapshot.m_state = m_state;
+		std::memcpy( snapshot.m_map, m_map, sizeof( snapshot.m_map ) );
+		snapshot.m_start_tick  = m_start_tick;
+		snapshot.m_ticks       = m_ticks;
+		snapshot.m_started_at  = m_started_at;
+		snapshot.m_not_legal   = m_not_legal;
+		snapshot.m_following   = m_following;
+		snapshot.m_held_finish = m_held_finish;
+		snapshot.m_splits      = m_splits;
+		snapshot.m_split_count = m_split_count;
+		snapshot.m_path_match  = m_path_match;
+		snapshot.m_pace_tick   = m_pace_tick;
+		snapshot.m_pace        = m_pace;
+	}
+
+	bool Timer::restore_state( const timer_snapshot_t& snapshot ) noexcept {
+		if( !snapshot.m_taken || m_watching || std::strncmp( snapshot.m_map, m_map, sizeof( m_map ) ) != 0 )
+			return false;
+
+		m_state       = snapshot.m_state;
+		m_start_tick  = snapshot.m_start_tick;
+		m_ticks       = snapshot.m_ticks;
+		m_started_at  = snapshot.m_started_at;
+		m_not_legal   = snapshot.m_not_legal;
+		m_following   = snapshot.m_following;
+		m_held_finish = snapshot.m_held_finish;
+		m_splits      = snapshot.m_splits;
+		m_split_count = snapshot.m_split_count;
+		m_path_match  = snapshot.m_path_match;
+		m_pace_tick   = snapshot.m_pace_tick;
+		m_pace        = snapshot.m_pace;
+		// a loaded savestate is practice: the attempt can never be stored.
+		m_practice = true;
+		m_saved    = false;
+		++m_revision;
+		return true;
+	}
+
 	void Timer::start( std::int32_t tick ) {
 		m_state       = timer_state_t::running;
 		m_start_tick  = tick;

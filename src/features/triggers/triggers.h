@@ -391,6 +391,20 @@ namespace p2sr::triggers {
 			return m_revision;
 		}
 
+		// how far the set got, as a savestate saw it (#619): the practice
+		// tools keep one per savestate, and a load puts it back so the rules
+		// that fired after the save fire again.
+		struct progress_t {
+			std::uint32_t m_revision;  // the set it belongs to
+			bool          m_running;
+			std::int32_t  m_start_tick;
+			std::size_t   m_count;
+			bool          m_fired[ max_rules ];
+		};
+		void save_progress( progress_t& progress ) const noexcept;
+		// false, changing nothing, when the set changed since.
+		bool restore_progress( const progress_t& progress ) noexcept;
+
 		// crouch flying isn't an engine event yet; whoever detects it calls this.
 		void crouch_fly( std::int32_t player, std::int32_t tick );
 

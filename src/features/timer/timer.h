@@ -273,6 +273,27 @@ namespace p2sr::timer {
 	// are the route once it finished, and no_time before that.
 	std::int32_t finished_sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept;
 
+	// the attempt as a savestate saw it (#619): the practice tools keep one
+	// per savestate and put it back when that savestate loads, so the timer
+	// runs on from the saved tick with the splits it had. what it is
+	// compared against stays as it is now.
+	struct timer_snapshot_t {
+		bool                                         m_taken;
+		timer_state_t                                m_state;
+		char                                         m_map[ max_store_map ];
+		std::int32_t                                 m_start_tick;
+		std::int32_t                                 m_ticks;
+		std::int64_t                                 m_started_at;
+		std::uint32_t                                m_not_legal;
+		bool                                         m_following;
+		std::int32_t                                 m_held_finish;
+		std::array< live_split_t, max_store_splits > m_splits;
+		std::size_t                                  m_split_count;
+		std::size_t                                  m_path_match;
+		std::int32_t                                 m_pace_tick;
+		std::int32_t                                 m_pace;
+	};
+
 	// the label of a compared board run: "AngerySnek (WR)", "Rex (#2)".
 	inline constexpr std::size_t max_compare_label{ 96 };
 
@@ -537,6 +558,15 @@ namespace p2sr::timer {
 		bool watching( ) const noexcept {
 			return m_watching;
 		}
+
+		// a savestate is taken: the attempt as it is now.
+		void save_state( timer_snapshot_t& snapshot ) const noexcept;
+
+		// a savestate loads: the attempt it saw comes back. it touched
+		// practice, so it never counts; nothing is stored or sent as an
+		// event. false, changing nothing, while a demo's run is watched or
+		// when the snapshot is of another map.
+		bool restore_state( const timer_snapshot_t& snapshot ) noexcept;
 
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );

@@ -17,6 +17,32 @@
 
 namespace p2sr {
 
+	// the engine's memory has to be in the arena from its first allocation:
+	// the hooks go in now, before the game is loaded, or not at all this run.
+	void Client::install_instant_savestates( ) {
+		int& row = m_features[ static_cast< std::size_t >( feature_t::instant_savestates ) ];
+		if( !savestates::supported( ) ) {
+			row                                                                        = 0;
+			m_instant_problem                                                          = "they don't work on this system yet";
+			m_available[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = false;
+			return;
+		}
+
+		require( feature_t::instant_savestates, true, "" );
+		if( !row ) {
+			m_instant_problem = "switch it on under Practice in Settings, then start the game again";
+			return;
+		}
+
+		char error[ 160 ];
+		if( savestates::install_early( error, sizeof( error ) ) )
+			return;
+
+		row               = 0;
+		m_instant_problem = std::string{ "it couldn't start: " } + error;
+		require( false, ( "instant_savestates: " + std::string{ error } ).c_str( ) );
+	}
+
 	void Client::install_run( ) {
 		// a demo the client plays counts as started once its start is
 		// aligned (#545). its frame listener goes before the timer's, so the
@@ -158,7 +184,35 @@ namespace p2sr {
 			const std::size_t index = static_cast< std::size_t >( row );
 			return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
 		};
+		// instant savestates (#619): through the engine bridge, which runs
+		// them at the start of a frame and tells the tools how it went.
+		tool_sources.m_instant = []( void* client, bool load, std::size_t slot ) {
+			auto& self = *static_cast< Client* >( client );
+			// what the fixes keep of the frames before a load isn't the game's
+			// any more.
+			constexpr savestate_done_fn_t done = []( void* context, const savestate_done_t& result ) {
+				auto&      owner  = *static_cast< Client* >( context );
+				const bool loaded = result.m_op == savestate_op_t::load;
+				owner.m_fixes.hold_render_threading( false );
+				if( loaded && result.m_ok )
+					owner.m_fixes.invalidate_render_caches( );
+				practice::Practice::instant_done( &owner.m_practice_tools, practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok, result.m_ms, result.m_bytes, result.m_error } );
+			};
+			if( slot < 1 || !self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, done, client ) )
+				return false;
+			self.m_fixes.hold_render_threading( true );
+			return true;
+		};
+		tool_sources.m_instant_problem = []( void* client ) -> const char* {
+			const auto& self = *static_cast< const Client* >( client );
+			if( !self.m_instant_problem.empty( ) )
+				return self.m_instant_problem.c_str( );
+			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
+		};
+		tool_sources.m_timer      = &m_timer;
+		tool_sources.m_triggers   = &m_triggers;
 		const bool practice_ready = m_practice_tools.install( tool_sources );
+		install_instant_savestates( );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );

@@ -261,6 +261,27 @@ namespace p2sr::triggers {
 		}
 	}
 
+	void Matcher::save_progress( progress_t& progress ) const noexcept {
+		progress.m_revision   = m_revision;
+		progress.m_running    = m_running;
+		progress.m_start_tick = m_start_tick;
+		progress.m_count      = m_states.size( ) < max_rules ? m_states.size( ) : max_rules;
+		for( std::size_t index = 0; index < progress.m_count; ++index )
+			progress.m_fired[ index ] = m_states[ index ].m_fired;
+	}
+
+	bool Matcher::restore_progress( const progress_t& progress ) noexcept {
+		if( progress.m_revision != m_revision || progress.m_count != m_states.size( ) )
+			return false;
+
+		m_running    = progress.m_running;
+		m_start_tick = progress.m_start_tick;
+		for( std::size_t index = 0; index < progress.m_count; ++index )
+			m_states[ index ].m_fired = progress.m_fired[ index ];
+		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
+		return true;
+	}
+
 	void Matcher::crouch_fly( std::int32_t player, std::int32_t tick ) {
 		if( !m_active )
 			return;

@@ -323,6 +323,9 @@ namespace p2sr {
 				add_problem( problem );
 		}
 
+		// instant savestates, when the client hooked the engine as it loaded.
+		m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ) } );
+
 		update_availability( );
 		set_state( bridge_state_t::running );
 	}
@@ -996,6 +999,7 @@ namespace p2sr {
 			const bool connected = m_engine_client->IsConnected( );
 			const bool in_game   = connected && m_engine_client->IsInGame( );
 			const bool loading   = m_engine_client->IsDrawingLoadingImage( );
+			savestate_frame( in_game && !loading );
 			refresh_state( connected, in_game, loading );
 			coop_frame( in_game && !loading );
 
@@ -1026,6 +1030,7 @@ namespace p2sr {
 		}
 
 		m_events->dispatch( frame_event_t{ m_frame++, frame_time, m_game_state } );
+		m_savestates.frame_end( );
 
 		// world drawing: one branch with nothing drawn. while the 3D views
 		// reach the scene depth's call, the shapes are projected there, with
@@ -1047,6 +1052,31 @@ namespace p2sr {
 				m_screen_lines->release( frame );
 			}
 		}
+	}
+
+	// a waiting savestate runs before anything of the frame reads the game,
+	// so the whole frame sees the loaded state.
+	void EngineBridge::savestate_frame( bool in_map ) {
+		// the ghost's model is made again by the ghost: one the game's memory
+		// brings back would stand there with nobody to move it.
+		if( m_savestates.pending( ) )
+			m_player_model.hide( );
+
+		savestate_done_t done{ };
+		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )
+			return;
+
+		if( done.m_ok && done.m_op == savestate_op_t::save ) {
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer };
+		} else if( done.m_ok ) {
+			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
+			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
+			// the players as the last tick left them aren't there any more: a
+			// zone they stood in would fire again.
+			if( m_server_globals )
+				sample_players( m_server_globals->m_tick_count );
+		}
+		m_savestates.finish( done );
 	}
 
 	void EngineBridge::refresh_state( bool connected, bool in_game, bool loading ) {
@@ -1189,6 +1219,7 @@ namespace p2sr {
 		EngineBridge*          bridge   = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
+			bridge->m_savestates.shutdown( );
 			bridge->remove_hooks( );
 		}
 
@@ -1210,6 +1241,8 @@ namespace p2sr {
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
+		// a reload of the same map (a death, a restart) keeps its savestates.
+		bridge->m_savestates.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) );
 	}
 
 	void P2SR_THISCALL_HOOK EngineBridge::LevelShutdown( void* self P2SR_EDX ) {
@@ -1224,6 +1257,8 @@ namespace p2sr {
 			bridge->m_level.level_shutdown( );
 			bridge->m_events->dispatch( level_end_event_t{ map, tick } );
 		}
+		if( bridge && !bridge->m_hooks_removed )
+			bridge->m_savestates.level_shutdown( );
 		if( bridge ) {
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };

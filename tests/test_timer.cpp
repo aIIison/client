@@ -983,6 +983,52 @@ namespace p2sr::tests {
 		// ticks forward, through a seek back (which stops playback and loads
 		// the map again), at 2x and paused, against the chamber's PB, and
 		// none of it is stored or sent as a timer event.
+		// an instant savestate keeps the attempt (#619): loading it brings
+		// back its state and splits, the timer runs on from the game's
+		// restored tick, and the attempt is practice from then on, so it is
+		// never stored. a snapshot of another map changes nothing.
+		bool test_timer_snapshot( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a2_column_blocker" );
+
+			rig.start( 1000 );
+			rig.frame( 1300 );
+			timer::timer_snapshot_t saved{ };
+			const bool              split_a = rig.m_timer.split( "a", 1300 );
+			rig.frame( 1400 );
+			rig.m_timer.save_state( saved );
+
+			// played on past a split to the end: a stored finish.
+			const bool played = rig.m_timer.split( "b", 1600 );
+			rig.stop( 1900, 900, true );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.counts( );
+			if( !split_a || !played || !finished || !rig.flush( folder.path( ) ) )
+				return false;
+
+			// loaded: running again with one split, at the saved time.
+			const bool restored = rig.m_timer.restore_state( saved ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.split_count( ) == 1 &&
+			                      rig.m_timer.ticks( ) == 400 && rig.m_timer.practice( ) && !rig.m_timer.counts( );
+			rig.frame( 1450 );
+			const bool runs_on = rig.m_timer.ticks( ) == 450 && rig.m_timer.split( "b", 1700 ) && rig.m_timer.split_count( ) == 2 &&
+			                     rig.m_timer.splits( )[ 1 ].m_split.m_ticks == 700 && rig.m_timer.splits( )[ 1 ].m_segment == 400;
+			rig.stop( 1950, 950, true );
+			if( !restored || !runs_on || !rig.flush( folder.path( ) ) )
+				return false;
+
+			// only the first finish was stored, and the PB is still its time.
+			chamber_stats_t stats{ };
+			const bool      stored = rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 900;
+
+			// another map's snapshot is refused and nothing changes.
+			rig.load( "sp_a2_laser_intro" );
+			const bool                    other_map = !rig.m_timer.restore_state( saved ) && rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.split_count( ) == 0;
+			const timer::timer_snapshot_t never{ };
+			return stored && other_map && !rig.m_timer.restore_state( never );
+		}
+
 		bool test_timer_watch( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
@@ -1163,6 +1209,7 @@ namespace p2sr::tests {
 		    { "timer match path", test_match_path },
 		    { "timer pace", test_timer_pace },
 		    { "timer watch", test_timer_watch },
+		    { "timer snapshot", test_timer_snapshot },
 		};
 	}
 
