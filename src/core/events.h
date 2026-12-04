@@ -34,6 +34,7 @@ namespace p2sr {
 		client_shutdown,
 		coop_level_resume,
 		coop_level_transition,
+		crouch_fly,
 		count
 	};
 
@@ -61,6 +62,7 @@ namespace p2sr {
 	    "client_shutdown",
 	    "coop_level_resume",
 	    "coop_level_transition",
+	    "crouch_fly",
 	};
 	static_assert( sizeof( event_names ) / sizeof( event_names[ 0 ] ) == event_count, "every event needs a name" );
 
@@ -265,6 +267,15 @@ namespace p2sr {
 		static constexpr event_t type{ event_t::coop_level_transition };
 
 		const char*  m_map;
+		std::int32_t m_tick;
+	};
+
+	// a player started to crouch fly: the game still counts them as in a
+	// funnel's beam, but they are in none. once when it starts, not every tick.
+	struct crouch_fly_event_t {
+		static constexpr event_t type{ event_t::crouch_fly };
+
+		std::int32_t m_player;
 		std::int32_t m_tick;
 	};
 
