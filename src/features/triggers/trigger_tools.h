@@ -158,8 +158,10 @@ namespace p2sr::triggers {
 		// it): the view reads it again.
 		void refresh_view( );
 
-		// the panel's mouse in the world: a press picks a handle of the
-		// selected zone (or selects a zone by its centre), a move drags it.
+		// the panel's mouse in the world. a press picks a handle of the
+		// selected zone, else the rule whose label or box is there, the
+		// nearest one first; a map trigger no rule is tied to only says what
+		// it is, and empty world selects nothing. a move drags the handle.
 		void press( float x, float y );
 		void drag( float x, float y );
 		void release( ) noexcept;
@@ -188,6 +190,11 @@ namespace p2sr::triggers {
 
 		const InputLog& inputs( ) const noexcept {
 			return m_inputs;
+		}
+
+		// the selected rule's place or input, or what the map trigger clicked is.
+		const char* selected_detail( ) const noexcept {
+			return m_zone_text;
 		}
 
 		// the rows in the inputs' panel: filled only while it is open.
@@ -242,6 +249,7 @@ namespace p2sr::triggers {
 		void redraw( );
 		void publish( );
 		void publish_inputs( );
+		void select_at( const view_matrix_t& view, float width, float height, float x, float y );
 		void publish_selection( );
 		void say( const char* text );
 		bool bind_panel( );
@@ -273,6 +281,7 @@ namespace p2sr::triggers {
 		bool                      m_level_running{ };       // between level_start and level_end
 		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
 		std::vector< map_pick_t > m_picks;
+		std::int32_t              m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
 		setting_id_t              m_every_setting{ invalid_setting };
 		bool                      m_every{ };
 		bool                      m_listening{ };  // the setting listener is in
@@ -291,7 +300,7 @@ namespace p2sr::triggers {
 		char                              m_message[ 256 ]{ };
 		char                              m_inputs_reason[ 160 ]{ };
 		char                              m_selected_name[ 64 ]{ };
-		char                              m_selected_kind[ 16 ]{ };
+		char                              m_selected_kind[ 32 ]{ };
 		char                              m_zone_text[ 128 ]{ };
 		std::int32_t                      m_selected_action{ };
 		bool                              m_dirty{ };

@@ -5,6 +5,7 @@
 #include "find_field.h"
 #include "frame_recorder.h"
 #include "graph_element.h"
+#include "keep_in_view.h"
 #include "os.h"
 #include "screen_input.h"
 #include "text_hit.h"
@@ -392,6 +393,7 @@ namespace p2sr {
 				g_events = new TextHitEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_graph_element( );
+			register_keep_in_view_element( );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {

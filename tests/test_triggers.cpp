@@ -1520,6 +1520,83 @@ namespace p2sr::tests {
 			return ok && !tools.installed( );
 		}
 
+		// #660: a click in the world selects the rule whose zone, map trigger or
+		// label is there; the selected zone's handles come first.
+		bool test_trigger_tools_click( ) {
+			TempFolder        root{ "trigger_tools_click" };
+			const std::string folder  = root.path( );
+			auto              fixture = std::make_unique< tools_fixture_t >( );
+			tools_sources_t   sources = fixture->sources( folder.c_str( ) );
+			sources.m_view            = []( void*, view_matrix_t& matrix, float& width, float& height ) {
+                matrix = camera( );
+                width  = 1000.0f;
+                height = 1000.0f;
+                return true;
+			};
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+			trigger_set_t set;
+			set.m_name          = "Click";
+			set.m_maps          = { "sp_test" };
+			const auto add_zone = [ & ]( const char* name, const zone_t& zone ) {
+				rule_t rule;
+				rule.m_name = name;
+				rule.m_kind = rule_kind_t::zone;
+				rule.m_zone = zone;
+				set.m_rules.push_back( rule );
+			};
+			// the camera is at 10, 20, 30 and looks along +x.
+			add_zone( "Room", { { 10.0f, 20.0f, 30.0f }, { 900.0f, 900.0f, 900.0f }, 0.0f } );
+			add_zone( "Far", { { 310.0f, 20.0f, 30.0f }, { 40.0f, 120.0f, 120.0f }, 0.0f } );
+			add_zone( "Near", { { 210.0f, 20.0f, 30.0f }, { 40.0f, 60.0f, 60.0f }, 0.0f } );
+			set.m_rules.push_back( entity_rule( "Door", "door", "", "Open" ) );
+			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
+
+			add_entity( fixture->m_entities, "trigger_once", "door", true );
+			add_entity( fixture->m_entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
+			fixture->m_entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
+			fixture->m_entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+
+			TriggerTools tools;
+			bool         ok = tools.install( sources );
+			fixture->m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture->command( tools, "every", "1" );
+			tools.edit( );
+			const auto click = [ & ]( const vector_t& at, float down = 0.0f ) {
+				float x{ }, y{ };
+				world_to_screen( camera( ), at, 1000.0f, 1000.0f, x, y );
+				tools.press( x, y + down );
+				tools.release( );
+				return tools.editor( ).selected( );
+			};
+
+			// the nearer of two boxes, not the room around them; then the far one's
+			// body past the near one, and the door's trigger.
+			const vector_t near_body{ 190.0f, 35.0f, 15.0f }, far_body{ 290.0f, 70.0f, 5.0f };
+			ok = ok && click( near_body ) == 2 && click( far_body ) == 1 && click( { 210.0f, 100.0f, 30.0f } ) == 3;
+			// a map trigger without a rule selects nothing and says what it is.
+			ok = ok && click( { 210.0f, -60.0f, 30.0f } ) == -1 && std::strstr( tools.selected_detail( ), "trigger_multiple" ) && std::strstr( tools.selected_detail( ), "song PlaySound" );
+			// a label over the boxes behind it.
+			ok = ok && click( { 210.0f, 20.0f, 60.0f }, -19.0f ) == 2;
+			// the selected zone's handle drags it, though another box is in front of it.
+			click( far_body );
+			float x{ }, y{ };
+			world_to_screen( camera( ), handle_point( set.m_rules[ 1 ].m_zone, handle_t::centre ), 1000.0f, 1000.0f, x, y );
+			tools.press( x, y );
+			ok = ok && tools.editor( ).selected( ) == 1;
+			tools.release( );
+
+			// without the room around everything, empty world selects nothing.
+			tools.press( 1.0f, 1.0f );
+			ok = ok && tools.editor( ).selected( ) == 0 && tools.remove_selected( );
+			tools.press( 1.0f, 1.0f );
+			ok = ok && tools.editor( ).selected( ) == -1 && !tools.remove_selected( );
+			tools.remove( );
+			return ok;
+		}
+
 		// #313: the route the HUD lists: the set's split rules in order,
 		// without starts and stops; none without a set that applies; every
 		// change of the set counted.
@@ -1765,6 +1842,7 @@ namespace p2sr::tests {
 		    { "triggers tools", test_trigger_tools },
 		    { "triggers map triggers", test_map_triggers },
 		    { "triggers tools map triggers", test_trigger_tools_map },
+		    { "triggers tools click", test_trigger_tools_click },
 		    { "triggers replay splits", test_replay_splits },
 		    { "triggers share round trip", test_trigger_share_round_trip },
 		    { "triggers tools share", test_trigger_tools_share },

@@ -73,6 +73,25 @@ namespace p2sr::triggers {
 			}
 		}
 
+		// whether a label standing on point covers the screen point x, y: its
+		// pill as the UI draws it (world_labels.cpp) when nothing pushes it up,
+		// its text's width estimated. depth is the point's.
+		bool label_covers( const vector_t& point, const char* text, const view_matrix_t& view, float width, float height, float x, float y, float& depth ) noexcept {
+			float label_x{ };
+			float label_y{ };
+			if( !world_to_screen( view, point, width, height, label_x, label_y, depth ) )
+				return false;
+
+			const float dp   = height / 900.0f;
+			const float half = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp / 2.0f;
+			return x >= label_x - half && x <= label_x + half && y >= label_y - 32.0f * dp && y <= label_y - 6.0f * dp;
+		}
+
+		// a map entity's box as a zone.
+		zone_t entity_zone( const map_entity_t& entity ) noexcept {
+			return { entity.m_center, entity.m_size, entity.m_yaw };
+		}
+
 		// a number from the panel's mouse events (whole pixels).
 		bool argument_float( const char* const* arguments, std::size_t count, std::size_t index, float& value ) noexcept {
 			std::int32_t number{ };
@@ -582,28 +601,60 @@ namespace p2sr::triggers {
 		if( !m_editor.editing( ) || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
 			return;
 
-		// a handle of the selected zone first, else another zone's centre selects it.
+		// a handle of the selected zone first, else what is there is selected.
 		if( const zone_t* zone = m_editor.selected_zone( ) )
 			m_drag = pick_handle( *zone, view, width, height, x, y, handle_pick_radius );
 		if( m_drag != handle_t::count )
 			return;
 
+		select_at( view, width, height, x, y );
+		// on the zone's centre, the same press moves it.
+		const zone_t* zone = m_editor.selected_zone( );
+		if( zone && pick_handle( *zone, view, width, height, x, y, handle_pick_radius ) == handle_t::centre )
+			m_drag = handle_t::centre;
+		redraw( );
+		publish( );
+	}
+
+	void TriggerTools::select_at( const view_matrix_t& view, float width, float height, float x, float y ) {
+		vector_t     origin{ };
+		vector_t     direction{ };
+		const bool   ray = screen_ray( view, x, y, width, height, origin, direction );
+		std::int32_t rule{ -1 };
+		std::int32_t clicked{ -1 };
+		float        nearest{ 1e9f };
+		bool         on_label{ };
+		// labels are drawn over the boxes, so one there wins; then the nearer.
+		const auto consider = [ & ]( const zone_t& box, const char* label, std::int32_t its_rule, std::int32_t entity ) {
+			const vector_t top{ box.m_center.m_x, box.m_center.m_y, box.m_center.m_z + box.m_size.m_z / 2.0f };
+			float          distance{ -1.0f };
+			const bool     labelled = label && label_covers( top, label, view, width, height, x, y, distance );
+			if( !labelled )
+				distance = ray ? zone_distance( box, origin, direction ) : -1.0f;
+			if( distance < 0.0f || ( on_label && !labelled ) || ( on_label == labelled && distance >= nearest ) )
+				return;
+
+			on_label = labelled;
+			nearest  = distance;
+			rule     = its_rule;
+			clicked  = entity;
+		};
+
 		const trigger_set_t& set = m_editor.set( );
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
-			const rule_t& rule = set.m_rules[ index ];
-			float         screen_x{ };
-			float         screen_y{ };
-			if( !has_zone( rule.m_kind ) || !world_to_screen( view, rule.m_zone.m_center, width, height, screen_x, screen_y ) )
-				continue;
-			if( ( screen_x - x ) * ( screen_x - x ) + ( screen_y - y ) * ( screen_y - y ) > handle_pick_radius * handle_pick_radius )
-				continue;
-
-			m_editor.select( static_cast< std::int32_t >( index ) );
-			m_drag = handle_t::centre;
-			redraw( );
-			publish( );
-			return;
+			const rule_t& candidate = set.m_rules[ index ];
+			if( has_zone( candidate.m_kind ) )
+				consider( candidate.m_zone, candidate.m_name.c_str( ), static_cast< std::int32_t >( index ), -1 );
 		}
+		for( const map_pick_t& pick : m_picks ) {
+			const bool tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
+			if( pick.m_entity < m_entities.m_entities.size( ) )
+				consider( entity_zone( m_entities.m_entities[ pick.m_entity ] ), tied ? set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ].m_name.c_str( ) : nullptr,
+				          tied ? pick.m_rule : -1, tied ? -1 : static_cast< std::int32_t >( pick.m_entity ) );
+		}
+
+		m_editor.select( rule );
+		m_clicked = clicked;
 	}
 
 	void TriggerTools::drag( float x, float y ) {
@@ -684,6 +735,7 @@ namespace p2sr::triggers {
 			return;
 
 		const char* reason{ "" };
+		m_clicked         = -1;
 		m_entities_read   = m_sources.m_map_entities( m_sources.m_context, m_entities, reason );
 		m_entities_reason = reason ? reason : "";
 
@@ -705,6 +757,7 @@ namespace p2sr::triggers {
 		m_entities.m_entities.clear( );
 		m_entities.m_outputs.clear( );
 		m_picks.clear( );
+		m_clicked         = -1;
 		m_entities_read   = false;
 		m_entities_reason = "";
 	}
@@ -756,18 +809,28 @@ namespace p2sr::triggers {
 		m_has_selection               = selected >= 0;
 		m_selected_zone               = m_editor.selected_zone( ) != nullptr;
 		m_zone_text[ 0 ]              = '\0';
+		m_selected_name[ 0 ]          = '\0';
+		m_selected_action             = 0;
+		copy_text( m_selected_kind, "Nothing selected" );
 		if( m_has_selection ) {
 			const rule_t&  rule   = set.m_rules[ static_cast< std::size_t >( selected ) ];
 			const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
 			m_selected_action     = static_cast< std::int32_t >( action == action_t::force_start ? action_t::start : action );
 			copy_text( m_selected_name, rule.m_name.c_str( ) );
-			copy_text( m_selected_kind, kind_label( rule.m_kind ) );
+			std::snprintf( m_selected_kind, sizeof( m_selected_kind ), "Selected  \xC2\xB7  %s", kind_label( rule.m_kind ) );
 			if( m_selected_zone ) {
 				const zone_t& zone = rule.m_zone;
 				std::snprintf( m_zone_text, sizeof( m_zone_text ), "%.0f %.0f %.0f  \xC2\xB7  %.0f \xC3\x97 %.0f \xC3\x97 %.0f  \xC2\xB7  %.0f\xC2\xB0", zone.m_center.m_x, zone.m_center.m_y,
 				               zone.m_center.m_z, zone.m_size.m_x, zone.m_size.m_y, zone.m_size.m_z, zone.m_angle );
 			} else if( rule.m_kind == rule_kind_t::entity )
 				std::snprintf( m_zone_text, sizeof( m_zone_text ), "%s %s", rule.m_target_name.empty( ) ? rule.m_class_name.c_str( ) : rule.m_target_name.c_str( ), rule.m_input_name.c_str( ) );
+		} else if( m_clicked >= 0 && static_cast< std::size_t >( m_clicked ) < m_entities.m_entities.size( ) ) {
+			// a map trigger no rule is tied to: what it is, and what it sends.
+			const map_entity_t& entity = m_entities.m_entities[ static_cast< std::size_t >( m_clicked ) ];
+			const bool          sends  = entity.m_output_count != 0 && entity.m_first_output < m_entities.m_outputs.size( );
+			copy_text( m_selected_kind, "Map trigger" );
+			std::snprintf( m_zone_text, sizeof( m_zone_text ), "%s %s%s%s %s", entity.m_target_name, entity.m_class_name, sends ? "  \xC2\xB7  " : "",
+			               sends ? m_entities.m_outputs[ entity.m_first_output ].m_target : "", sends ? m_entities.m_outputs[ entity.m_first_output ].m_input : "" );
 		}
 		m_dirty = m_editor.dirty( );
 		if( m_model == invalid_model )

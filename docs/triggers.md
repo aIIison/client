@@ -97,8 +97,10 @@ settings, `game_options/old_keys.h`).
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
-  the opposite face stays, the centre moves the zone across the floor. Clicking another zone's
-  centre selects it. *Turn left* and *Turn right* rotate the zone by 15 degrees.
+  the opposite face stays, the centre moves the zone across the floor. Clicking
+  another zone, a map trigger a rule is tied to, or a label selects its rule and scrolls the list
+  to it: a label first, then the nearest box (one you stand in counts where the view leaves it). A
+  map trigger without a rule only says what it is and what it sends; empty world selects nothing. *Turn left* and *Turn right* rotate the zone by 15 degrees.
 - *Inputs* opens a panel of its own beside the editor's, with the newest distinct entity inputs
   since the edit started (the button counts them while it is closed, and it stays open or closed
   for the session; Esc closes it first). Clicking one adds an `entity` rule for it (by target name, or by class when the entity has
