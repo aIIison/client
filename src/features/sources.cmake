@@ -8,6 +8,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_stamps.cpp
   src/features/demos/demo_start.cpp
   src/features/demos/demo_timing.cpp
+  src/features/demos/demo_values.cpp
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_player.cpp
   src/features/demos/engine_demo_recorder.cpp

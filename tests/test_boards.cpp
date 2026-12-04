@@ -1312,11 +1312,21 @@ namespace p2sr::tests {
 			commands.clear( );
 			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) && !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";
 
+			// H fades the whole demo UI out and in (#717); the keys still work, and
+			// it is back once playback ends.
+			commands.clear( );
+			controls.key( ui_key::h );
+			const bool clean = controls.clean( ) && controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			controls.key( ui_key::space );
+			const bool still = commands == "demo_togglepause;" && controls.command( "hide", "" ) && !controls.clean( ) && controls.set_clean( true );
+			if( !clean || !still )
+				return false;
+
 			// playback ended: the controls close.
 			state.m_demo_playback = false;
 			state.m_map[ 0 ]      = '\0';
 			frame( );
-			const bool hidden = !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id );
+			const bool hidden = !controls.clean( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id );
 
 			char text[ 64 ];
 			boards::format_speed_command( 0, text, sizeof( text ) );

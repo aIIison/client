@@ -3,6 +3,7 @@
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
 #include "demos/demo_timing.h"
+#include "demos/demo_values.h"
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
@@ -22,6 +23,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -1455,7 +1457,59 @@ namespace p2sr::tests {
 			return installed && waited && other && snapshot && quiet && stopped && entries && summarized;
 		}
 
+		// #717: what the recording player did, from the packets and the user
+		// commands between them.
+		bool test_demo_values( ) {
+			// number, tick, pitch and forward move set, then the buttons.
+			const auto add_command = []( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint32_t buttons ) {
+				std::vector< std::uint8_t > message( 24, 0 );
+				std::size_t                 at{ };
+				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
+                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
+                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+				};
+				for( const bool set : { true, true, true, false, false, true, false, false } ) {
+					put( set ? 1 : 0, 1 );
+					put( 0xFFFFFFFFu, set ? 32 : 0 );
+				}
+				put( buttons ? 1 : 0, 1 );
+				put( buttons, buttons ? 32 : 0 );
+				add_frame( demo, 5, tick );
+				add_int( demo, tick );
+				add_int( demo, static_cast< std::int32_t >( message.size( ) ) );
+				demo.insert( demo.end( ), message.begin( ), message.end( ) );
+			};
+
+			std::vector< std::uint8_t > demo = demo_bytes( "sp_a1_intro2", 100 );
+			add_packet( demo, 2, 2, { 0.0f, 0.0f, 0.0f }, 0 );
+			add_command( demo, 2, button_forward | button_jump );
+			add_command( demo, 3, button_forward );
+			add_packet( demo, 2, 4, { 6.0f, 0.0f, 0.0f }, 0 );
+			add_packet( demo, 2, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
+			add_command( demo, 6, 0 );
+			add_packet( demo, 2, 8, { 900.0f, 0.0f, -3.0f }, 0 );
+			add_frame( demo, 7, 9 );
+
+			TempFolder        folder{ "demo_values" };
+			const std::string path = folder.file( "run.dem" );
+			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary }.write( reinterpret_cast< const char* >( demo.data( ) ), static_cast< std::streamsize >( demo.size( ) ) );
+			demos::DemoValues values;
+			const bool        none = !values.at( 4 ).m_known;
+			values.read( path );
+			const player_state_t walking = values.at( 5 );
+			const player_state_t portal  = values.at( 6 );
+			const player_state_t falling = values.at( 500 );
+			const bool           right   = walking.m_known && walking.m_velocity.m_x == 180.0f && walking.m_buttons == button_forward && walking.m_buttons_seen == ( button_forward | button_jump ) &&
+			                   portal.m_velocity.m_x == 180.0f && portal.m_position.m_x == 900.0f && falling.m_velocity.m_z == -90.0f && falling.m_buttons == 0;
+
+			// before its first moment, and with a file that isn't a demo: nothing.
+			const bool early = !values.at( 1 ).m_known;
+			values.read( folder.file( "missing.dem" ) );
+			return none && right && early && !values.at( 4 ).m_known;
+		}
+
 		constexpr test_t tests[]{
+		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },

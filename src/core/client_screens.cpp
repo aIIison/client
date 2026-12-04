@@ -33,6 +33,12 @@ namespace p2sr {
 			// the coop connection element reads the engine's net channel (#612).
 			sources.m_connection         = member_callback< &Client::m_engine, &EngineBridge::coop_connection >;
 			sources.m_connection_context = &client;
+			// a demo's values come from its file, when the client started it (#717).
+			sources.m_demo_player_context = &client;
+			sources.m_demo_player         = []( void* context ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.m_playback.own_demo( ) ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) ) : player_state_t{ };
+			};
 			return client.m_hud.install( sources );
 		} );
 

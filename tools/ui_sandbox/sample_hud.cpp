@@ -17,6 +17,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleHud::~SampleHud( ) {
+		m_playback.remove( );
 		m_editor.remove( );
 		m_fullgame_hud.remove( );
 		m_hud.remove( );
@@ -133,13 +134,17 @@ namespace p2sr::sandbox {
 		}
 
 		hud::hud_sources_t sources{ };
-		sources.m_ui       = &m_ui;
-		sources.m_config   = &m_config;
-		sources.m_events   = &m_events;
-		sources.m_store    = &m_store;
-		sources.m_timer    = &m_timer;
-		sources.m_attempts = &m_attempts;
-		sources.m_link     = coop ? &m_link : nullptr;
+		sources.m_ui                  = &m_ui;
+		sources.m_config              = &m_config;
+		sources.m_events              = &m_events;
+		sources.m_store               = &m_store;
+		sources.m_timer               = &m_timer;
+		sources.m_attempts            = &m_attempts;
+		sources.m_link                = coop ? &m_link : nullptr;
+		sources.m_demo_player_context = this;
+		sources.m_demo_player         = []( void* context ) {
+            return static_cast< SampleHud* >( context )->m_state.m_player;
+		};
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
@@ -196,6 +201,27 @@ namespace p2sr::sandbox {
 			m_timer.split( "Button", 1292 );
 		}
 		m_state.m_tick = 1000 + ( m_grow ? 288000 : 438 );
+
+		m_clean = layout == "clean";
+		if( m_clean || layout == "demo" ) {
+			boards::PlaybackControls::sources_t playback{ };
+			playback.m_ui      = &m_ui;
+			playback.m_events  = &m_events;
+			playback.m_hud     = &m_hud.registry( );
+			playback.m_command = []( void*, const char* ) {
+				return true;
+			};
+			m_playback.set_demo( nullptr, "Portal Carousel" );
+			m_state.m_demo_playback  = true;
+			m_state.m_demo_recording = false;
+			if( !m_playback.install( playback ) )
+				return false;
+
+			// the demo loads, and the HUD makes room for the bar.
+			m_state.m_loading = true;
+			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
+			m_state.m_loading = false;
+		}
 		return true;
 	}
 
@@ -217,6 +243,10 @@ namespace p2sr::sandbox {
 			m_state.m_tick += 600 * 60;
 			m_state.m_demo_recording = true;
 		}
+		if( m_clean && m_frame == 25 )
+			m_ui.toast( "A notice over the demo" );
+		if( m_clean && m_frame == 30 )
+			m_playback.set_clean( true );
 		if( m_fullgame_run )
 			++m_state.m_tick;
 		// frames around 60 FPS with some jitter and a hitch every two seconds,

@@ -29,8 +29,11 @@ namespace p2sr::hud {
 		// value that grows pushes the element away from its anchor, never off
 		// the screen. The challenge mode timer and the attempt element, both
 		// about one chamber, are hidden in the fullgame layout (#336).
-		constexpr float         margin_x{ 0.025f };
-		constexpr float         margin_y{ 0.044f };
+		constexpr float margin_x{ 0.025f };
+		constexpr float margin_y{ 0.044f };
+
+		// how far the playback bar (playback.rml) reaches past that margin.
+		constexpr float         playback_lift{ 0.165f };
 		constexpr std::uint32_t chamber_only{ layout_bit( layout_id_t::fullgame ) };
 
 		// each element's own options (#500), which its document binds as
@@ -383,7 +386,7 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		return !entry.m_held && allowed( entry, layout ) && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
+		return !m_away && !entry.m_held && allowed( entry, layout ) && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
 	}
 
 	void HudRegistry::show( std::size_t index, const layout_t& layout, bool visible ) {
@@ -395,8 +398,9 @@ namespace p2sr::hud {
 		const char* id = m_elements[ index ].m_element.m_id.c_str( );
 		const float x  = anchor_x( layout.m_anchor );
 		const float y  = anchor_y( layout.m_anchor );
+		const float up = m_lifted && y == 1.0f ? playback_lift : 0.0f;
 		m_ui->set_hud_element_anchor( id, x, y );
-		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ), std::clamp( y + layout.m_y, 0.0f, 1.0f ) );
+		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ), std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
 		style( m_elements[ index ] );
 	}
@@ -436,7 +440,7 @@ namespace p2sr::hud {
 
 		const layout_id_t from = m_layout;
 		m_layout               = layout;
-		if( !fade ) {
+		if( !fade || m_away ) {
 			apply( );
 			return;
 		}
@@ -581,6 +585,24 @@ namespace p2sr::hud {
 			entry_t& entry = m_elements[ index ];
 			save( entry, m_layout, default_placement( entry.m_element, m_layout ), default_values( table( entry ) ) );
 		}
+	}
+
+	void HudRegistry::set_away( bool away ) {
+		if( away == m_away )
+			return;
+
+		m_away = away;
+		if( m_ui )
+			apply( );
+	}
+
+	void HudRegistry::set_lifted( bool lifted ) {
+		if( lifted == m_lifted )
+			return;
+
+		m_lifted = lifted;
+		if( m_ui )
+			apply( );
 	}
 
 	void HudRegistry::hold( const char* id, bool held ) {
@@ -754,7 +776,7 @@ namespace p2sr::hud {
 		             ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) && ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
 		             ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) && ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
 		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
-		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
+		             ui.bind_toggle( m_model, "player_known", &m_reading_known ) && ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
 		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
 		             ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) && ui.bind_text( m_model, "finished", m_finished, sizeof( m_finished ) ) &&
 		             ui.bind_integer( m_model, "resets", &m_resets ) &&
@@ -1190,7 +1212,7 @@ namespace p2sr::hud {
 			push( "movement" );
 	}
 
-	void Hud::update_movement( const game_state_t& state ) {
+	void Hud::update_movement( const player_state_t& player, std::int32_t tick ) {
 		// nothing at all unless an element shows (in Practice: the practice
 		// layout alone shows them); they start afresh each time they come on.
 		const bool shown = m_practice_mode && ( m_registry.visible( m_jump_index ) || m_registry.visible( m_sync_index ) );
@@ -1203,13 +1225,13 @@ namespace p2sr::hud {
 		if( start )
 			m_jumps.clear( );
 		m_movement_live = true;
-		if( m_jumps.sample( state.m_player, state.m_tick ) || start )
+		if( m_jumps.sample( player, tick ) || start )
 			push_movement( start, false );
 	}
 
 	void Hud::update_connection( const game_state_t& state ) {
-		// outside coop the element is held hidden and nothing is read.
-		const bool coop = state.m_coop_role != coop_role_t::none && m_sources.m_connection;
+		// outside coop, and in a demo of it, the element is held hidden and nothing is read.
+		const bool coop = state.m_coop_role != coop_role_t::none && !state.m_demo_playback && m_sources.m_connection;
 		if( coop == m_connection_held ) {
 			m_connection_held = !coop;
 			m_registry.hold( connection_id, m_connection_held );
@@ -1455,6 +1477,11 @@ namespace p2sr::hud {
 	}
 
 	void Hud::update( const game_state_t& state, float frame_time ) {
+		// hidden by the player while a demo plays: everything shows afresh after.
+		if( m_registry.away( ) ) {
+			m_first = true;
+			return;
+		}
 		if( m_model == invalid_model )
 			return;
 
@@ -1485,6 +1512,7 @@ namespace p2sr::hud {
 			m_sources.m_ui->set_hud_visible( visible );
 		}
 		if( !visible ) {
+			m_registry.set_lifted( state.m_demo_playback );
 			m_first            = false;
 			m_performance_live = false;
 			m_movement_live    = false;
@@ -1506,9 +1534,18 @@ namespace p2sr::hud {
 		if( m_sources.m_attempts && m_sources.m_attempts->revision( ) != m_attempts_revision )
 			refresh_attempts( );
 
+		// a demo's values are its recording player's, never someone's here.
+		const player_state_t player = !state.m_demo_playback    ? state.m_player
+		                              : m_sources.m_demo_player ? m_sources.m_demo_player( m_sources.m_demo_player_context )
+		                                                        : player_state_t{ };
+
 		// speed
+		if( player.m_known != m_reading_known || m_first ) {
+			m_reading_known = player.m_known;
+			push( "player_known" );
+		}
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
-		speed_values( state.m_player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
+		speed_values( player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
 		if( total != m_speed || m_first ) {
 			m_speed = total;
 			push( "speed" );
@@ -1527,21 +1564,19 @@ namespace p2sr::hud {
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
-		const player_state_t& player = state.m_player;
-		m_readings                   = { player.m_position, player.m_angles, player.m_velocity };
-		m_reading_known              = player.m_known;
+		m_readings = { player.m_position, player.m_angles, player.m_velocity };
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			if( m_registry.visible( m_readout_index[ readout ] ) )
 				show_readout( readout, false );
 		}
 
-		update_movement( state );
+		update_movement( player, state.m_tick );
 		update_connection( state );
 
 		// inputs: every command's buttons since the last frame, each press
 		// lit for the setting's time at least. m_buttons too, for a state
 		// that doesn't fill m_buttons_seen.
-		const std::uint32_t buttons = state.m_player.m_buttons | state.m_player.m_buttons_seen;
+		const std::uint32_t buttons = player.m_buttons | player.m_buttons_seen;
 		const double        hold    = ( m_hold != invalid_setting ? m_sources.m_config->integer( m_hold ) : default_input_hold_ms ) / 1000.0;
 		for( std::size_t index = 0; index < key_count; ++index ) {
 			const bool lit = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );

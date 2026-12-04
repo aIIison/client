@@ -1,0 +1,4 @@
+/* on every document while the player hid the demo UI: no notices over the demo. */
+.toasts {
+	opacity: 0;
+}

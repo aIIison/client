@@ -248,11 +248,13 @@ namespace p2sr {
 		require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
-		// the game's cursor: the loading screen takes no clicks.
+		// the game's cursor (the loading screen takes no clicks), and so does a
+		// demo with its UI hidden.
 		require( m_menu_cursor.install(
 		             m_events,
 		             []( void* context ) {
-			             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
+			             const auto& client = *static_cast< const Client* >( context );
+			             return UiBackend::instance( ).wants_input( ) && !client.m_loading.covering( ) && !client.m_playback.clean( );
 		             },
 		             this ),
 		         "menu cursor couldn't start" );

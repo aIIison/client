@@ -75,7 +75,7 @@ namespace p2sr {
 			return;
 
 		m_cm_watch.install( { &m_events, member_callback< &Client::play_demo >, member_callback< &Client::m_cm, &cm::CmScreen::open >, this } );
-		// the controls show over any demo; the inputs element steps aside.
+		// the controls show over any demo.
 		boards::PlaybackControls::sources_t playback_sources{ };
 		playback_sources.m_ui      = &m_ui;
 		playback_sources.m_events  = &m_events;
@@ -322,9 +322,12 @@ namespace p2sr {
 	// aligned (#545).
 	bool Client::play_demo( const char* path, const char* title ) {
 		m_playback.set_demo( path, title );
-		const bool played = m_engine.play_demo( demos::even_demo( path, m_user_data + "/demo_cache" ).c_str( ) );
-		if( played )
+		const std::string file   = demos::even_demo( path, m_user_data + "/demo_cache" );
+		const bool        played = m_engine.play_demo( file.c_str( ) );
+		if( played ) {
 			m_demo_start.play( path );
+			m_demo_values.read( file );
+		}
 
 		return played;
 	}
@@ -363,9 +366,14 @@ namespace p2sr {
 		std::vector< demos::server_tick_t > ticks;
 		demos::read_server_ticks_file( path, ticks );
 		const std::int32_t tick = demos::demo_tick_at( ticks, m_game_state.m_tick );
-		if( tick < 0 || !m_engine.play_demo( demos::even_demo( path, m_user_data + "/demo_cache" ).c_str( ) ) )
+		if( tick < 0 )
 			return false;
 
+		const std::string file = demos::even_demo( path, m_user_data + "/demo_cache" );
+		if( !m_engine.play_demo( file.c_str( ) ) )
+			return false;
+
+		m_demo_values.read( file );
 		m_cm_watch.keep( );
 		m_playback.switch_demo( path, title, tick );
 		return true;

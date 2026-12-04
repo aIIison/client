@@ -101,6 +101,16 @@ back. Going back clears the splits the demo hasn't reached yet.
   button, a portal) shows the time and the final comparison, without splits.
 - A watched run is never saved: it doesn't count as an attempt, a PB or a gold.
 
+## The HUD while you watch
+
+The HUD shows the recorded run: speed, position, angles, velocity and inputs come from the demo, not
+from you. A demo doesn't say when the player stood on the ground, so the jump stats and strafe sync
+show "—", and the coop connection stays hidden. A demo started from the console shows "—" for the
+player's values.
+
+To see only the game, press **H** (or **Hide UI** in the playback bar). The demo plays on, the bar's
+keys still work, and **H** brings everything back. So does the end of the demo.
+
 ## The playback bar
 
 While a demo plays, a bar at the bottom shows its title, the elapsed time and the length, with a
@@ -115,6 +125,7 @@ seek bar you can click. The buttons:
 | **Frame** | F | One frame forward |
 | **Slower** / **Faster** | Down / Up arrow | Changes the speed, shown between them |
 | **Blue: name** / **Orange: name** | B | A coop run from a board: switches to that player's side |
+| **Hide UI** | H | Fades out the bar, the HUD and notices; **H** brings them back |
 | **Stop** | Esc | Ends the demo |
 
 Going back keeps the bar up and shows where the demo now is.
