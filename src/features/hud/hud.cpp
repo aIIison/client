@@ -1,5 +1,6 @@
 #include "hud.h"
 
+#include "checkpoints.h"
 #include "cm_maps.h"
 #include "coop/coop_link.h"
 #include "display_format.h"
@@ -216,6 +217,20 @@ namespace p2sr::hud {
 		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count && sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
 		               "one name and one button per key" );
 		static_assert( key_buttons[ Hud::key_jump ] == button_jump, "key_jump is the jump key" );
+
+		// the hit that completed the checkpoint named name; split_count( )
+		// while it isn't reached.
+		std::size_t checkpoint_hit( const timer::Timer& timer, const char* name ) noexcept {
+			std::size_t index = timer.split_count( );
+			while( index > 0 ) {
+				player_split_t player{ };
+				const char*    hit = timer.splits( )[ --index ].m_split.m_name;
+				if( std::strcmp( hit, name ) == 0 || ( player_split( hit, player ) && std::strcmp( player.m_checkpoint, name ) == 0 ) )
+					return index;
+			}
+
+			return timer.split_count( );
+		}
 
 		// the coop partner's delta at the attempt's split index: the shared
 		// run's time there against the partner's PB time at it, worked out
@@ -726,6 +741,7 @@ namespace p2sr::hud {
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
 		    { "save", ui_value_t::text, offsetof( split_row_t, m_save ), sizeof( split_row_t::m_save ) },
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
+		    { "players", ui_value_t::text, offsetof( split_row_t, m_players ), sizeof( split_row_t::m_players ) },
 		};
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
@@ -944,7 +960,35 @@ namespace p2sr::hud {
 		const float         interval      = timer.interval_per_tick( );
 		const bool          running       = timer.state( ) == timer::timer_state_t::running;
 		// after a restart, the last attempt's splits are no hits of this one.
-		const std::size_t live_count = m_hits_stale ? 0 : timer.split_count( );
+		const std::size_t live_count = m_hits_stale ? 0 : timer.checkpoint_count( );
+
+		const char*       rules[ max_splits ];
+		const std::size_t rule_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_splits ) : 0;
+
+		// each player's time at a coop checkpoint, also one only one of them
+		// has reached; both show "-" before, so the row keeps its height.
+		const auto players = [ & ]( const char* name, char* text, std::size_t size ) {
+			char times[ 2 ][ 16 ];
+			copy_text( times[ 0 ], display::missing_text );
+			copy_text( times[ 1 ], display::missing_text );
+			bool pair = std::any_of( rules, rules + rule_count, [ name ]( const char* rule ) {
+				player_split_t player{ };
+				return player_split( rule, player ) && std::strcmp( player.m_checkpoint, name ) == 0;
+			} );
+			for( std::size_t index = 0; !m_hits_stale && index < timer.split_count( ); ++index ) {
+				const split_t& hit = timer.splits( )[ index ].m_split;
+				player_split_t player{ };
+				if( !player_split( hit.m_name, player ) || std::strcmp( player.m_checkpoint, name ) != 0 )
+					continue;
+
+				pair       = true;
+				char* time = times[ player.m_orange ? 1 : 0 ];
+				timer::format_time( hit.m_ticks, time, sizeof( times[ 0 ] ), interval );
+				trim_decimals( time, decimals( ) );
+			}
+			if( pair )
+				std::snprintf( text, size, "Blue %s, Orange %s", times[ 0 ], times[ 1 ] );
+		};
 
 		// one row: a split this attempt reached (live) or one ahead, against
 		// the comparison's split of the same name (reference).
@@ -956,12 +1000,13 @@ namespace p2sr::hud {
             split_row_t& out = m_rows[ count++ ];
             out              = { };
             copy_text( out.m_name, name );
+            players( name, out.m_players, sizeof( out.m_players ) );
             if( !live ) {
                 out.m_current = running && !current;
                 current       = current || out.m_current;
                 copy_text( out.m_time, display::missing_text );
                 display::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
-                display::format_time( timer::time_save( timer.pb_splits( ), timer.pb_split_count( ), timer.golds( ), timer.gold_count( ), name ), out.m_save, sizeof( out.m_save ),
+                display::format_time( timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), name ), out.m_save, sizeof( out.m_save ),
 				                           interval );
                 return;
             }
@@ -978,29 +1023,30 @@ namespace p2sr::hud {
                 out.m_behind = centiseconds > 0;
             } else
                 copy_text( out.m_delta, display::missing_text );
-            partner_values( m_sources.m_link, timer, live_index, out.m_partner_delta, sizeof( out.m_partner_delta ), out.m_partner, out.m_partner_ahead, out.m_partner_behind );
+            partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta, sizeof( out.m_partner_delta ), out.m_partner, out.m_partner_ahead, out.m_partner_behind );
 		};
 		const auto live_index = [ & ]( const char* name ) {
 			std::size_t index = 0;
-			while( index < live_count && std::strcmp( timer.splits( )[ index ].m_split.m_name, name ) != 0 )
+			while( index < live_count && std::strcmp( timer.checkpoints( )[ index ].m_split.m_name, name ) != 0 )
 				++index;
 			return index;
 		};
 
 		// the map's split triggers from its load, hit or not; a split that
 		// isn't in the set (a mod's) follows them.
-		const char*       route[ max_splits ];
-		const std::size_t route_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( route, max_splits ) : 0;
+		std::array< split_t, max_splits > names{ };
+		std::array< split_t, max_splits > route{ };
+		for( std::size_t index = 0; index < rule_count; ++index )
+			copy_text( names[ index ].m_name, rules[ index ] );
+		const std::size_t route_count = fold_checkpoints( names.data( ), rule_count, route.data( ), route.size( ) );
 		for( std::size_t index = 0; index < route_count; ++index ) {
-			const std::size_t live = live_index( route[ index ] );
-			row( route[ index ], live < live_count ? &timer.splits( )[ live ] : nullptr, live, timer::find_split( compare, compare_count, route[ index ] ) );
+			const char*       name = route[ index ].m_name;
+			const std::size_t live = live_index( name );
+			row( name, live < live_count ? &timer.checkpoints( )[ live ] : nullptr, live, timer::find_split( compare, compare_count, name ) );
 		}
 		for( std::size_t index = 0; index < live_count; ++index ) {
-			const timer::live_split_t& live  = timer.splits( )[ index ];
-			bool                       named = false;
-			for( std::size_t step = 0; step < route_count && !named; ++step )
-				named = std::strcmp( route[ step ], live.m_split.m_name ) == 0;
-			if( !named )
+			const timer::live_split_t& live = timer.checkpoints( )[ index ];
+			if( !timer::find_split( route.data( ), route_count, live.m_split.m_name ) )
 				row( live.m_split.m_name, &live, index, timer::find_split( compare, compare_count, live.m_split.m_name ) );
 		}
 
@@ -1235,22 +1281,23 @@ namespace p2sr::hud {
 		    route_revision != m_last_route_revision ) {
 			// a split just reached that set a gold lights its row up (#613);
 			// a restart takes the lit one away.
-			const std::size_t reached = m_last_split_count;
-			const bool        flash   = reached != static_cast< std::size_t >( -1 ) && !m_hits_stale && m_views[ timer_element ][ timer_gold_flash ] != 0;
-			m_flashing                = m_flashing && m_flash_split < timer.split_count( );
-			for( std::size_t index = reached; flash && index < timer.split_count( ); ++index ) {
-				if( !timer.splits( )[ index ].m_new_gold )
+			const std::size_t reached = m_last_checkpoint_count;
+			const bool        flash   = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale && m_views[ timer_element ][ timer_gold_flash ] != 0;
+			m_flashing                = m_flashing && m_flash_split < timer.checkpoint_count( );
+			for( std::size_t index = reached; flash && index < timer.checkpoint_count( ); ++index ) {
+				if( !timer.checkpoints( )[ index ].m_new_gold )
 					continue;
 
 				m_flashing    = true;
 				m_flash_split = index;
 				m_flash_until = m_clock + gold_flash_seconds;
 			}
-			m_last_route_revision = route_revision;
-			m_last_split_count    = timer.split_count( );
-			m_last_timer_state    = timer_state;
-			m_last_partner_pb     = partner_pb;
-			m_last_timer_revision = timer.revision( );
+			m_last_route_revision   = route_revision;
+			m_last_split_count      = timer.split_count( );
+			m_last_checkpoint_count = timer.checkpoint_count( );
+			m_last_timer_state      = timer_state;
+			m_last_partner_pb       = partner_pb;
+			m_last_timer_revision   = timer.revision( );
 			update_splits( );
 
 			// the sum of best with this attempt's golds.
@@ -1261,7 +1308,7 @@ namespace p2sr::hud {
 			// the pace: a finished attempt's time against the comparison's
 			// final time, else the last split's delta against the comparison.
 			const bool                 finished = timer.state( ) == timer::timer_state_t::finished;
-			const timer::live_split_t* last     = timer.split_count( ) && !m_hits_stale ? &timer.splits( )[ timer.split_count( ) - 1 ] : nullptr;
+			const timer::live_split_t* last     = timer.checkpoint_count( ) && !m_hits_stale ? &timer.checkpoints( )[ timer.checkpoint_count( ) - 1 ] : nullptr;
 			const split_t*             compare  = last ? timer::find_split( timer.compare_splits( ), timer.compare_split_count( ), last->m_split.m_name ) : nullptr;
 			std::int64_t               centiseconds{ };
 			m_delta_full[ 0 ] = '\0';
@@ -1292,7 +1339,7 @@ namespace p2sr::hud {
 			// the partner's pace under it, at the same split; pushed only while
 			// shown or just hidden, so without a partner it costs nothing.
 			const bool shown = m_partner;
-			partner_values( last ? m_sources.m_link : nullptr, timer, timer.split_count( ) - 1, m_partner_delta_full, sizeof( m_partner_delta_full ), m_partner, m_partner_ahead,
+			partner_values( last ? m_sources.m_link : nullptr, timer, last ? checkpoint_hit( timer, last->m_split.m_name ) : 0, m_partner_delta_full, sizeof( m_partner_delta_full ), m_partner, m_partner_ahead,
 			                m_partner_behind );
 			trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
 			if( m_partner || shown ) {

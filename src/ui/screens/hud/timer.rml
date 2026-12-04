@@ -42,6 +42,18 @@
 			font-size: 14dp;
 		}
 
+		/* when each coop player reached the checkpoint, a line under it. */
+		.split {
+			flex-wrap: wrap;
+			row-gap: 0dp;
+		}
+
+		.split-players {
+			flex: 0 0 100%;
+			font-size: 12dp;
+			color: #9BA1AB;
+		}
+
 		/* what the deltas are measured against (timer_compare), under the pace. */
 		.split-compare {
 			display: block;
@@ -67,6 +79,7 @@
 					<span class="split-delta partner-delta" data-if="split.partner" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
 				</div>
 				<span class="split-save swap" data-class-hidden="!view.time_save" data-class-gold="split.gold">{{ split.save }}</span>
+				<span class="split-players" data-if="split.players != ''">{{ split.players }}</span>
 			</div>
 		</div>
 		<div class="split swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time">{{ sum_of_best }}</span></div>

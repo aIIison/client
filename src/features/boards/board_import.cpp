@@ -2,6 +2,7 @@
 
 #include "board_maps.h"
 #include "board_runs.h"
+#include "checkpoints.h"
 #include "cm/cm_model.h"
 #include "text.h"
 #include "ticks.h"
@@ -69,38 +70,34 @@ namespace p2sr::boards {
 
 		// a segment is the time from the split before, as the store's golds
 		// count it for a run played here.
-		std::array< split_t, max_store_splits + 1 > splits{ };
-		std::size_t                                 matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
+		std::array< split_t, max_store_splits > splits{ };
+		const std::size_t                       matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
 		if( matched == 0 )
 			return;
 
 		// the segment to the finish is every one after the last split.
-		std::int64_t finish{ };
+		std::int64_t total{ };
 		for( std::size_t index = 0; index < count; ++index )
-			finish += segments[ index ].m_ticks;
-		copy_text( splits[ matched ].m_name, triggers::finish_name( set ) );
-		splits[ matched++ ].m_ticks = static_cast< std::int32_t >( finish );
+			total += segments[ index ].m_ticks;
+		split_t finish{ };
+		copy_text( finish.m_name, triggers::finish_name( set ) );
+		finish.m_ticks = static_cast< std::int32_t >( total );
 
-		std::int32_t previous{ };
-		for( std::size_t index = 0; index < matched; ++index ) {
-			const split_t&     split   = splits[ index ];
-			const std::int32_t segment = split.m_ticks - previous;
-			previous                   = split.m_ticks;
-			if( segment < 0 || !split.m_name[ 0 ] )
-				continue;
-
-			const auto gold = std::find_if( golds.begin( ), golds.end( ), [ & ]( const board_gold_t& known ) {
-				return std::strcmp( known.m_map, map ) == 0 && std::strcmp( known.m_segment.m_name, split.m_name ) == 0;
-			} );
+		std::array< split_t, max_run_segments > bests{ };
+		const std::size_t                       best_count = run_segments( splits.data( ), matched, finish, bests.data( ), bests.size( ) );
+		for( std::size_t index = 0; index < best_count; ++index ) {
+			const split_t& split = bests[ index ];
+			const auto     gold  = std::find_if( golds.begin( ), golds.end( ), [ & ]( const board_gold_t& known ) {
+                return std::strcmp( known.m_map, map ) == 0 && std::strcmp( known.m_segment.m_name, split.m_name ) == 0;
+            } );
 			if( gold != golds.end( ) ) {
-				gold->m_segment.m_ticks = std::min( gold->m_segment.m_ticks, segment );
+				gold->m_segment.m_ticks = std::min( gold->m_segment.m_ticks, split.m_ticks );
 				continue;
 			}
 
 			board_gold_t added{ };
 			copy_text( added.m_map, map );
-			added.m_segment         = split;
-			added.m_segment.m_ticks = segment;
+			added.m_segment = split;
 			golds.push_back( added );
 		}
 	}

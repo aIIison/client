@@ -1,5 +1,6 @@
 #include "attempt_stats.h"
 
+#include "checkpoints.h"
 #include "display_format.h"
 #include "hud/hud.h"
 #include "text.h"
@@ -170,6 +171,14 @@ namespace p2sr::attempts {
 		input.m_split_count = store->pb_splits( map, category, splits.data( ), splits.size( ) );
 		if( input.m_split_count == 0 )
 			input.m_split_count = store->gold_splits( map, category, splits.data( ), splits.size( ) );
+
+		// a coop chamber's golds aren't in the order its splits are reached
+		// (checkpoints.h), so without a PB its segments have no names.
+		player_split_t player{ };
+		if( input.m_chamber.m_pb_ticks == no_time && std::any_of( splits.begin( ), splits.begin( ) + static_cast< std::ptrdiff_t >( input.m_split_count ), [ & ]( const split_t& split ) {
+			    return player_split( split.m_name, player );
+		    } ) )
+			input.m_split_count = 0;
 
 		input.m_resets         = counts.data( );
 		input.m_reset_segments = store->reset_segments( map, category, counts.data( ), counts.size( ) );

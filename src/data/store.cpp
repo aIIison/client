@@ -1,5 +1,6 @@
 #include "store.h"
 
+#include "checkpoints.h"
 #include "clock.h"
 #include "store_database.h"
 #include "store_schema.h"
@@ -732,15 +733,11 @@ namespace p2sr {
 			Statement upsert{ m_database, "insert into golds ( map, category, name, position, ticks ) values ( ?, ?, ?, ?, ? ) "
 			                              "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 0" };
 
-			std::int32_t previous{ };
-			for( std::size_t index = 0; index <= job.m_split_count; ++index ) {
-				const split_t&     split   = index < job.m_split_count ? job.m_splits[ index ] : job.m_finish;
-				const std::int32_t segment = split.m_ticks - previous;
-				previous                   = split.m_ticks;
-				if( segment < 0 || !split.m_name[ 0 ] )
-					continue;
-
-				const std::string name = field( split.m_name, sizeof( split.m_name ) );
+			std::array< split_t, max_run_segments > segments{ };
+			const std::size_t                       count = run_segments( job.m_splits.data( ), job.m_split_count, job.m_finish, segments.data( ), segments.size( ) );
+			for( std::size_t index = 0; index < count; ++index ) {
+				const std::int32_t segment = segments[ index ].m_ticks;
+				const std::string  name    = field( segments[ index ].m_name, sizeof( segments[ index ].m_name ) );
 
 				auto gold = std::find_if( golds.begin( ), golds.end( ), [ & ]( const split_t& existing ) {
 					return name == existing.m_name;
