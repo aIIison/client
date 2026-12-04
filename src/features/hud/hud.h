@@ -256,7 +256,7 @@ namespace p2sr::hud {
 
 		// a coop checkpoint's two players and when each reached it (#723):
 		// "Blue 2.35, Orange -", "" for a split of both.
-		char m_players[ 48 ];
+		char m_players[ 48 ]{ };
 	};
 
 	// how long a split that just set a gold keeps its highlight: the
