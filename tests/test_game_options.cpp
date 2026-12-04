@@ -952,7 +952,24 @@ namespace p2sr::tests {
 			return bound && cleared && once && hidden;
 		}
 
+		// #712: the Binds page's old quick save and load become the game's own
+		// commands; whatever else a key runs stays.
+		bool test_old_commands( ) {
+			fake_game_t game                            = sample_game( );
+			game.m_binds[ settings::key_named( "F6" ) ] = "save_quick";
+			game.m_binds[ settings::key_named( "F9" ) ] = "say hi; load_quick; +jump";
+			const sources_t sources                     = game.sources( );
+			const bool      moved                       = move_old_commands( sources ) == 2 && game.m_binds[ settings::key_named( "F6" ) ] == "save quick" &&
+			                   game.m_binds[ settings::key_named( "F9" ) ] == "say hi; load quick; +jump" && move_old_commands( sources ) == 0;
+
+			GameOptionsModel model( sources );
+			model.refresh( );
+			return moved && value_is( model, "Quick save", "F6" ) && value_is( model, "Quick load", "F9" ) && model.find( "save_quick" ) == GameOptionsModel::option_count( ) &&
+			       model.find( "load_quick" ) == GameOptionsModel::option_count( );
+		}
+
 		constexpr test_t tests[]{
+		    { "game options old commands", test_old_commands },
 		    { "game options binds page", test_binds_page },
 		    { "game options setting binds", test_setting_binds },
 		    { "game options old keys to game binds", test_old_keys },

@@ -36,6 +36,21 @@ namespace p2sr::game_options {
 	    { "console_key", 0, "toggleconsole" },
 	};
 
+	// what the Binds page bound before #712, and the game's own command.
+	struct old_command_t {
+		const char* m_old;
+		const char* m_command;
+	};
+
+	inline constexpr old_command_t old_commands[]{
+	    { "save_quick", "save quick" },
+	    { "load_quick", "load quick" },
+	};
+
+	// gives every key that holds an old command its new one in its place;
+	// the key's other commands stay. returns how many keys it bound again.
+	std::size_t move_old_commands( const sources_t& sources );
+
 	// moves every old key setting that still holds a key into a game bind
 	// through sources' m_binding and m_command, and saves the config when
 	// one was cleared. only once the game has run its config (which starts
