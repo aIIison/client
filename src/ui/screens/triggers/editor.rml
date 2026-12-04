@@ -10,8 +10,9 @@
 		through the left side: a press there picks a drag handle of the
 		selected zone (or a zone's centre), and moving the mouse drags it;
 		the zones themselves are drawn in the world by the overlay. The panel
-		on the right lists the rules, the selected one's controls and the
-		entity inputs that just fired. selected_action is action_t: 1 start,
+		on the right lists the rules and the selected one's controls; its
+		Inputs button opens the entity inputs that just fired in a panel of
+		their own beside it (#661). selected_action is action_t: 1 start,
 		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml,
 		#616) over the world: export the set, or import one for this map.
 	-->
@@ -41,7 +42,6 @@
 			border-radius: 14dp;
 			background-color: #0E0F11E6;
 			border: 1dp #FFFFFF14;
-			overflow-y: auto;
 		}
 
 		.panel-title {
@@ -57,15 +57,20 @@
 			margin-top: 6dp;
 		}
 
+		/* the rules take what the rest of the panel leaves, and scroll. */
 		.rules {
 			display: flex;
 			flex-direction: column;
+			flex: 1 1 0dp;
+			min-height: 80dp;
 			gap: 2dp;
+			overflow-y: auto;
 		}
 
 		.rule {
 			display: flex;
 			flex-direction: row;
+			flex: 0 0 auto;
 			align-items: center;
 			gap: 10dp;
 			padding: 6dp 10dp;
@@ -133,6 +138,28 @@
 			color: #B4B9C1;
 		}
 
+		/* the inputs' own panel, left of the editor's. */
+		.inputs-panel {
+			position: absolute;
+			z-index: 2;
+			top: 24dp;
+			right: 518dp;
+			display: flex;
+			flex-direction: column;
+			width: 340dp;
+			padding: 16dp;
+			gap: 10dp;
+			box-sizing: border-box;
+			border-radius: 14dp;
+			background-color: #0E0F11E6;
+			border: 1dp #FFFFFF14;
+		}
+
+		.inputs {
+			max-height: 420dp;
+			overflow-y: auto;
+		}
+
 		.input {
 			display: flex;
 			flex-direction: column;
@@ -151,6 +178,7 @@
 		}
 
 		.message {
+			min-height: 18dp;
 			font-size: 13dp;
 			color: #FF9A4D;
 		}
@@ -161,10 +189,15 @@
 		}
 
 		/* the Share panel sits over the world, left of the editor panel
-		   (its 440dp and two 24dp margins). */
+		   (506dp with its padding and margin) and of the inputs while they show. */
 		.share-track {
 			width: auto;
-			right: 488dp;
+			right: 506dp;
+			transition: right 0.12s quadratic-out;
+		}
+
+		.share-track.beside {
+			right: 858dp;
 		}
 	</style>
 </head>
@@ -216,28 +249,32 @@
 				</div>
 			</div>
 
-			<div class="section">INPUTS THAT JUST FIRED</div>
-			<span class="reason" data-if="!can_pick">{{ inputs_reason }}</span>
-			<span class="reason" data-if="can_pick &amp;&amp; inputs.size == 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>
-			<div data-if="can_pick">
-				<div data-for="input : inputs">
-					<div class="input" data-event-click="pick(input.index)">
-						<span class="input-name">{{ input.name }}</span><span class="detail">{{ input.detail }}</span>
-					</div>
-				</div>
-			</div>
-
-			<span class="message" data-if="message != ''">{{ message }}</span>
+			<span class="message">{{ message }}</span>
 			<div class="controls">
 				<div class="button small primary" data-event-click="save()">Save and test</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<div class="button small" data-event-click="stop()">Stop editing</div>
+				<div class="button small" data-class-selected="inputs_open" data-event-click="inputs()">Inputs ({{ input_total }})</div>
 				<div class="button small" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
+				<span class="hint"><span class="kbd">Esc</span>Hide; zones stay drawn</span>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Hide; zones stay drawn</span></div>
 		</div>
 	</div>
 
-	<div class="share-track"><template src="p2sr-share-panel"/></div>
+	<div class="inputs-panel reveal" data-class-hidden="!inputs_open">
+		<div class="row spread">
+			<span class="text-strong">Inputs that just fired</span>
+			<div class="button small" data-event-click="inputs()">Close</div>
+		</div>
+		<span class="reason swap" data-class-hidden="can_pick">{{ inputs_reason }}</span>
+		<span class="reason swap" data-class-hidden="!can_pick || input_total != 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>
+		<div class="inputs swap" data-class-hidden="!can_pick || input_total == 0">
+			<div class="input" data-for="input : inputs" data-event-click="pick(input.index)">
+				<span class="input-name">{{ input.name }}</span><span class="detail">{{ input.detail }}</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="share-track" data-class-beside="inputs_open"><template src="p2sr-share-panel"/></div>
 </body>
 </rml>

@@ -140,6 +140,9 @@ namespace p2sr::triggers {
 		// reason in message( ), when inputs can't be seen (a coop guest).
 		bool pick_input( std::size_t index );
 
+		// the fired inputs' own panel, beside the editor's.
+		void show_inputs( bool open );
+
 		// writes the user's file and reloads it into the matcher.
 		bool save( );
 
@@ -185,6 +188,11 @@ namespace p2sr::triggers {
 
 		const InputLog& inputs( ) const noexcept {
 			return m_inputs;
+		}
+
+		// the rows in the inputs' panel: filled only while it is open.
+		std::size_t input_rows( ) const noexcept {
+			return m_input_count;
 		}
 
 		const char* message( ) const noexcept {
@@ -233,6 +241,7 @@ namespace p2sr::triggers {
 		void stop_waiting( );
 		void redraw( );
 		void publish( );
+		void publish_inputs( );
 		void publish_selection( );
 		void say( const char* text );
 		bool bind_panel( );
@@ -275,6 +284,8 @@ namespace p2sr::triggers {
 		std::size_t                       m_rule_count{ };
 		std::vector< editor_input_row_t > m_input_rows;
 		std::size_t                       m_input_count{ };
+		std::int32_t                      m_input_total{ };  // how many are logged, on the Inputs button
+		bool                              m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
 		char                              m_title[ 160 ]{ };
 		char                              m_origin[ 96 ]{ };
 		char                              m_message[ 256 ]{ };
