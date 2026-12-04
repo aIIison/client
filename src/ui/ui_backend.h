@@ -405,12 +405,14 @@ namespace p2sr {
 
 			// what RmlUi reads bound lists through; kept until the model goes.
 			// render thread only.
+			// type-erased so this header doesn't need ui_list.h; shared_ptr keeps each list's own deleter.
 			std::vector< std::shared_ptr< void > > m_lists;
 		};
 
 		// a document's own stylesheets, copied when it loads, so the added
 		// ones can be combined with them and taken off again.
-		using style_t = std::shared_ptr< Rml::StyleSheetContainer >;
+		// RmlUi's own name for the container its factory returns (Rml::SharedPtr is std::shared_ptr).
+		using style_t = Rml::SharedPtr< Rml::StyleSheetContainer >;
 
 		struct screen_t {
 			std::string           m_id;
