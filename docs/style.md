@@ -146,8 +146,8 @@ namespace p2sr {
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
-  `static constexpr const char* version` and `*_slot` constants. A method declares a local
-  `function_t` and calls `invoke< slot, function_t >( ... )`.
+  `static constexpr const char* version` and `*_slot` constants. A method calls
+  `call_virtual< return_t, args_t... >( this, slot, ... )` with its slot constant (see the cross-platform rules).
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
