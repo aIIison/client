@@ -110,7 +110,8 @@ namespace p2sr {
 		double             m_next_seconds{ };
 		bool               m_stop{ };
 
-		// the presenting thread's.
+		// the presenting thread's. shared with the detached writer thread, which takes its own
+		// reference (write_frames), so whichever side lets go last frees the frames.
 		std::shared_ptr< shared_t > m_shared;
 		IDirect3DSurface9*          m_resolve{ };  // a plain target for a multisampled back buffer
 		bool                        m_recording{ };
