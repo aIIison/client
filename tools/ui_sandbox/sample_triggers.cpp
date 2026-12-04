@@ -48,6 +48,10 @@ namespace p2sr::sandbox {
 			door.m_target_name = "@exit_door";
 			door.m_input_name  = "Open";
 			set.m_rules.push_back( door );
+			door.m_name        = "Lift";
+			door.m_target_name = "lift_button";
+			door.m_input_name  = "Press";
+			set.m_rules.push_back( door );
 			set.m_rules.push_back( zone_rule( "Exit", triggers::rule_kind_t::zone, { { 560.0f, 0.0f, 40.0f }, { 96.0f, 160.0f, 80.0f }, 30.0f } ) );
 			return set;
 		}
@@ -119,6 +123,29 @@ namespace p2sr::sandbox {
 		};
 		tools.m_mode = []( void* ) {
 			return run_mode_t::practice;
+		};
+		// the level's entities: the exit door's trigger, and another trigger.
+		// nothing is named like the set's lift, so its rule says so.
+		tools.m_map_entities = []( void*, map_entities_t& entities, const char*& reason ) {
+			const auto add = [ & ]( const char* class_name, const char* name, const vector_t& center, const vector_t& size, std::uint32_t outputs ) {
+				map_entity_t entity{ };
+				copy_text( entity.m_class_name, class_name );
+				copy_text( entity.m_target_name, name );
+				entity.m_bounds       = true;
+				entity.m_center       = center;
+				entity.m_size         = size;
+				entity.m_output_count = outputs;
+				entities.m_entities.push_back( entity );
+			};
+			entities = { };
+			map_output_t open{ };
+			copy_text( open.m_target, "@exit_door" );
+			copy_text( open.m_input, "Open" );
+			entities.m_outputs.push_back( open );
+			add( "trigger_once", "exit_trigger", { 700.0f, -220.0f, 40.0f }, { 80.0f, 120.0f, 80.0f }, 1 );
+			add( "trigger_multiple", "music_trigger", { 800.0f, 240.0f, 40.0f }, { 96.0f, 96.0f, 80.0f }, 0 );
+			reason = "";
+			return true;
 		};
 		tools.m_context = this;
 		if( !m_tools.install( tools ) )

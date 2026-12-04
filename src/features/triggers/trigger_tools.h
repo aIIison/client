@@ -59,6 +59,7 @@ namespace p2sr::triggers {
 		std::int32_t m_index;
 		bool         m_selected;
 		bool         m_zone;
+		bool         m_missing;  // an entity rule whose entity isn't in the level now
 		char         m_name[ 64 ];
 		char         m_kind[ 16 ];
 		char         m_action[ 16 ];
