@@ -41,7 +41,7 @@ namespace p2sr {
 
 	bool EntitySerials::install( const portal2_modules_t& modules, ConsoleCommandRegistry& commands ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_server || !game || !game->entity_list_on_remove || !game->entity_info_size )
+		if( m_instance || installed( ) || !modules.m_server || !game || !game->entity_list_on_remove )
 			return false;
 
 		// OnRemoveEntity has exactly one vtable entry: CGlobalEntityList's
@@ -50,9 +50,6 @@ namespace p2sr {
 		if( !slot )
 			return false;
 
-		m_infos         = game->entity_list_infos;
-		m_info_size     = game->entity_info_size;
-		m_info_serial   = game->entity_info_serial;
 		m_request_count = 0;
 		m_prevented     = 0;
 		m_customized    = 0;
@@ -102,7 +99,7 @@ namespace p2sr {
 		return true;
 	}
 
-	void EntitySerials::removing( std::uint8_t* list, std::int32_t slot ) noexcept {
+	void EntitySerials::removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept {
 		// the slot's own request, taken out of the queue.
 		bool         custom{ };
 		std::int32_t custom_serial{ };
@@ -117,7 +114,7 @@ namespace p2sr {
 			break;
 		}
 
-		auto&              serial = *reinterpret_cast< std::int32_t* >( list + m_infos + slot * m_info_size + m_info_serial );
+		auto&              serial = list.m_EntPtrArray[ slot ].m_SerialNumber;
 		const std::int32_t before = serial;
 		const std::int32_t stored = serial_before_removal( before, m_prevent.load( std::memory_order_relaxed ), custom, custom_serial );
 		if( stored == before )
@@ -134,23 +131,23 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( void* list P2SR_EDX, void* entity, entity_handle_t handle ) {
+	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity, entity_handle_t handle ) {
 		EntitySerials* self     = m_instance;
 		const auto     original = self ? self->m_on_remove.previous< on_remove_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
 		// nothing to do costs one load each: no request waits and prevent is off.
-		const auto slot = static_cast< std::int32_t >( handle.m_value & entity_handle_slot_mask );
-		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) && slot < entity_slot_count )
-			self->removing( static_cast< std::uint8_t* >( list ), slot );
+		const auto slot = static_cast< std::int32_t >( handle.m_value & sdk::entity_handle_slot_mask );
+		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) && slot < sdk::entity_slot_count )
+			self->removing( *list, slot );
 
 		original( list, entity, handle );
 	}
 
 	void EntitySerials::slot_serial_command( const sdk::CCommand& command ) {
 		std::int32_t slot{ }, serial{ };
-		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), 0, entity_slot_count - 1, slot ) ||
+		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), 0, sdk::entity_slot_count - 1, slot ) ||
 		    !parse_bounded( command.Arg( 2 ), 0, entity_serial_mask, serial ) ) {
 			console_print( "[p2sr] usage: p2sr_slot_serial <slot 0-8191> <serial 0-32767>\n" );
 			return;

@@ -55,11 +55,27 @@ namespace p2sr::sdk {
 	static_assert( offsetof( recv_table_t, m_name ) == 0x0c, "Portal 2 RecvTable ABI changed" );
 	static_assert( offsetof( client_class_t, m_next ) == 0x10, "Portal 2 ClientClass ABI changed" );
 
-	// the bf_read the engine hands DispatchUserMessage, freshly started on
-	// the message's own bytes: the data pointer at 0x20 and its size in
-	// bytes at 0x0c (the engine's bf_read StartReading, docs/re/coop.md).
-	inline constexpr std::size_t bit_read_data_bytes{ 0x0c };
-	inline constexpr std::size_t bit_read_data{ 0x20 };
+	// bf_read, under the public SDK's field names (bitbuf.h). the engine hands
+	// DispatchUserMessage one freshly started on the message's own bytes
+	// (docs/re/coop.md); the buffered word's unread bits are at its bottom.
+	struct bf_read {
+		const char*          m_pDebugName;
+		bool                 m_bOverflow;
+		std::int32_t         m_nDataBits;
+		std::uint32_t        m_nDataBytes;
+		std::uint32_t        m_nInBufWord;
+		std::int32_t         m_nBitsAvail;
+		const std::uint32_t* m_pDataIn;
+		const std::uint32_t* m_pBufferEnd;
+		const std::uint8_t*  m_pData;
+	};
+
+	static_assert( offsetof( bf_read, m_nDataBytes ) == 0x0c, "bf_read ABI changed" );
+	static_assert( offsetof( bf_read, m_nInBufWord ) == 0x10, "bf_read ABI changed" );
+	static_assert( offsetof( bf_read, m_nBitsAvail ) == 0x14, "bf_read ABI changed" );
+	static_assert( offsetof( bf_read, m_pDataIn ) == 0x18, "bf_read ABI changed" );
+	static_assert( offsetof( bf_read, m_pBufferEnd ) == 0x1c, "bf_read ABI changed" );
+	static_assert( offsetof( bf_read, m_pData ) == 0x20, "bf_read ABI changed" );
 
 	// VClientEntityList003: the client's entities by index. no destructor
 	// in the interface, so the slots are the same on both compilers.

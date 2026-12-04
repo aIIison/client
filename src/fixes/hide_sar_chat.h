@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "hook.h"
+#include "interfaces/client.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -68,19 +69,15 @@ namespace p2sr {
 		// prefix needs only the first four bytes.
 		static constexpr std::size_t max_text{ 256 };
 
-		using say_text2_fn_t = void( P2SR_THISCALL* )( void*, void* );
+		using say_text2_fn_t = void( P2SR_THISCALL* )( void*, sdk::bf_read* );
 
-		static void P2SR_THISCALL_HOOK SayText2( void* self P2SR_EDX, void* message );
+		static void P2SR_THISCALL_HOOK SayText2( void* self P2SR_EDX, sdk::bf_read* message );
 
 		static HideSarChat* m_instance;
 
-		bool hides( const void* message ) const noexcept;
+		bool hides( const sdk::bf_read& message ) const noexcept;
 
 		VmtHook                      m_say_text2;
-		std::ptrdiff_t               m_word{ };
-		std::ptrdiff_t               m_available{ };
-		std::ptrdiff_t               m_next{ };
-		std::ptrdiff_t               m_end{ };
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint64_t > m_hidden{ };  // lines dropped; the first is logged
 	};

@@ -115,7 +115,7 @@ a string, as on Windows.
 - **Risks:** as above; a failed match leaves SAR's lines in chat, and `p2sr_status` says so. A
   message the fix can't read is shown, as the game would show it.
 
-### `bit_read_word`, `bit_read_available`, `bit_read_next`, `bit_read_end`
+### `bf_read::m_nInBufWord`, `bf_read::m_nBitsAvail`, `bf_read::m_pDataIn`, `bf_read::m_pBufferEnd`
 
 - **Module:** `client.dll` (Windows); the `bf_read` the handler gets.
 - **Function:** the reader's state, as the handler's inlined byte reads and

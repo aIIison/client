@@ -1,10 +1,7 @@
 #include "heavy_entities.h"
 
 #include "console.h"
-#include "engine_signatures.h"
 #include "fixes_signatures.h"
-#include "interfaces/server.h"
-#include "vmt.h"
 
 #include <cstring>
 
@@ -14,7 +11,7 @@ namespace p2sr {
 	std::atomic< HeavyEntities::in_pvs_fn_t > HeavyEntities::m_original{ };
 
 	bool heavy_entity( std::uint32_t edict_flags, const char* class_name ) noexcept {
-		if( !( edict_flags & edict_full_flag ) || !class_name )
+		if( !( edict_flags & sdk::edict_full_flag ) || !class_name )
 			return false;
 
 		for( const char* heavy : heavy_entity_classes ) {
@@ -34,19 +31,14 @@ namespace p2sr {
 	}
 
 	bool HeavyEntities::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t*  game   = game::fixes( );
-		const game::engine_signatures_t* entity = game::active( ) ? game::active( )->engine : nullptr;
-		if( m_instance || installed( ) || !modules.m_server || !game || !game->network_property_in_pvs || !entity || !entity->entity_class_name ||
-		    !entity->server_unknown_get_base_entity_slot )
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( m_instance || installed( ) || !modules.m_server || !game || !game->network_property_in_pvs )
 			return false;
 
 		const Address function = modules.m_server.find( game->network_property_in_pvs );
 		if( !function )
 			return false;
 
-		m_edict_offset      = game->network_property_edict;
-		m_class_name_offset = entity->entity_class_name;
-		m_base_entity_slot  = entity->server_unknown_get_base_entity_slot;
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 		if( !m_in_pvs.install( function.as< void* >( ), game->network_property_in_pvs_prologue, reinterpret_cast< void* >( &IsInPVS ) ) ) {
@@ -65,25 +57,20 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	bool HeavyEntities::heavy( const void* property ) const noexcept {
-		const auto* edict = Address{ property }.at< const std::uint8_t* >( m_edict_offset );
-		if( !edict )
-			return false;
-
+	bool HeavyEntities::heavy( const sdk::CServerNetworkProperty& property ) const noexcept {
 		// only a whole entity has a server entity behind its edict.
-		const auto flags = Address{ edict }.at< std::uint32_t >( );
-		if( !( flags & edict_full_flag ) )
+		const sdk::edict_t* edict = property.m_pPev;
+		if( !edict || !( edict->m_fStateFlags & sdk::edict_full_flag ) || !edict->m_pUnk )
 			return false;
 
-		void* unknown = Address{ edict }.at< void* >( static_cast< std::ptrdiff_t >( sdk::edict_unknown_offset ) );
-		void* entity  = unknown ? call_virtual< void* >( unknown, m_base_entity_slot ) : nullptr;
-		return entity && heavy_entity( flags, Address{ entity }.at< const char* >( m_class_name_offset ) );
+		sdk::CBaseEntity* entity = edict->m_pUnk->GetBaseEntity( );
+		return entity && heavy_entity( edict->m_fStateFlags, entity->m_iClassname( ) );
 	}
 
-	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( void* property P2SR_EDX, const void* info ) {
+	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info ) {
 		const in_pvs_fn_t original = m_original.load( std::memory_order_acquire );
 		HeavyEntities*    self     = m_instance;
-		if( self && self->active( ) && self->heavy( property ) ) {
+		if( self && self->active( ) && self->heavy( *property ) ) {
 			// one line for the game's whole session, the first time; the
 			// game tests read it.
 			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )

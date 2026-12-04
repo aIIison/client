@@ -16,7 +16,6 @@ namespace p2sr::game {
 			signatures.xref_frame_complete   = 17;
 			signatures.frame_complete_length = 8;  // xorps xmm0, xmm0; movss [esi+18h], xmm0
 			signatures.frame_host_register   = offsetof( os::registers_t, m_esi );
-			signatures.frame_accumulator     = 0x18;
 			signatures.frame_target_local    = 8;
 			// fld [esi+18h]; push ecx; fstp [esp]; call <host frame> (#580).
 			signatures.frame_host_call      = "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08";
@@ -125,11 +124,7 @@ namespace p2sr::game {
 
 			// hide_sar_chat (#335): MsgFunc_SayText2's prologue, up to its
 			// first look at the bf_read's bits left (esi is the bf_read).
-			signatures.chat_say_text2     = "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60";
-			signatures.bit_read_word      = 0x10;
-			signatures.bit_read_available = 0x14;
-			signatures.bit_read_next      = 0x18;
-			signatures.bit_read_end       = 0x1C;
+			signatures.chat_say_text2 = "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60";
 
 			// ugc_download_guard (#382): the workshop manager's update, whole:
 			// the test of its byte at +0x144, the file request manager's
@@ -167,12 +162,10 @@ namespace p2sr::game {
 			// entity creation; m_hViewModel's offset (0xe04) is the operand at
 			// 13, the entity list's address the one at 24. m_hActiveWeapon is
 			// 0x85c into the player, SetViewModel the weapons' slot 255.
-			signatures.player_create_view_model   = "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ? 8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? "
-			                                        "56 6A 01 6A FF 68";
-			signatures.xref_player_view_models    = 13;
-			signatures.xref_server_entity_list    = 24;
-			signatures.player_active_weapon       = 0x85c;
-			signatures.weapon_set_view_model_slot = 255;
+			signatures.player_create_view_model = "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ? 8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? "
+			                                      "56 6A 01 6A FF 68";
+			signatures.xref_player_view_models  = 13;
+			signatures.xref_server_entity_list  = 24;
 
 			// send_heavy_entities (#547, docs/re/server_fixes.md): IsInPVS's
 			// frame setup, its first look at the PVS info's second area
@@ -182,7 +175,6 @@ namespace p2sr::game {
 			// at +0xc, as the transmit check reads it.
 			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
 			signatures.network_property_in_pvs_prologue = 5;
-			signatures.network_property_edict           = 0xC;
 
 			// prevent_ehm and custom_ehm (#547): OnRemoveEntity up to its
 			// counter updates (a call through the entity's vtable at +0x14, a
@@ -192,9 +184,6 @@ namespace p2sr::game {
 			// 16 ) | slot as the handle, then stores ( serial + 1 ) & 0x7fff
 			// at +4.
 			signatures.entity_list_on_remove = "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86";
-			signatures.entity_list_infos     = 4;
-			signatures.entity_info_size      = 0x18;
-			signatures.entity_info_serial    = 4;
 
 			// keep_steam_logon (#547): CSteam3Server's deny helper's frame
 			// setup up to its "Steam deny %s" warning; the first 6 bytes (push
@@ -222,27 +211,11 @@ namespace p2sr::game {
 
 			// coop_spawn_fix (#624): CPortal_Player's constructor from its
 			// prologue to the store of its vtable (operand at +0x1a) and the
-			// next field store; the vtable's slots and the player's fields as
-			// PhysicsSimulate, RunCommand and the datamaps use them.
+			// next field store, and the vtable's slots.
 			signatures.portal_player_constructor    = "55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ? C7 86";
 			signatures.xref_portal_player_vtable    = 0x1a;
 			signatures.player_physics_simulate_slot = 108;
 			signatures.player_run_command_slot      = 453;
-			signatures.entity_think_slot            = 51;
-			signatures.entity_next_think            = 0xa4;
-			signatures.player_tick_base             = 0xed0;
-			signatures.player_game_paused           = 0xed4;
-			signatures.player_command_contexts      = 0xc40;
-			signatures.command_context_size         = 0x24;
-			signatures.command_context_commands     = 0x0c;
-			signatures.command_context_count        = 0x14;
-			signatures.command_context_dropped      = 0x1c;
-			signatures.engine_server_net_info_slot  = 21;
-			signatures.engine_server_paused_slot    = 81;
-			signatures.engine_server_pause_slot     = 121;
-			signatures.net_channel_latency_slot     = 10;
-			signatures.net_channel_handler_slot     = 50;
-			signatures.client_force_wait_tick       = 0x204;
 			// CPrediction::PreEntityPacketReceived, and CL_PreprocessEntities
 			// from its first GetBaseLocalClient call: lea of command_ack (+7),
 			// sub of last_command_ack (+20), mov of m_nServerTick (+31), up to

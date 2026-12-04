@@ -230,16 +230,14 @@ namespace p2sr {
 	}
 
 	bool CoopSpawn::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces, ConsoleCommandRegistry& commands ) {
-		const game::fixes_signatures_t*  game   = game::fixes( );
-		const game::engine_signatures_t* entity = game::active( ) ? game::active( )->engine : nullptr;
+		const game::fixes_signatures_t* game = game::fixes( );
 		if( m_instance || installed( ) || !modules.m_server || !modules.m_engine || !modules.m_client || !game || !game->portal_player_constructor ||
-		    !game->client_state_acks || !entity || !entity->server_unknown_get_base_entity_slot || !entity->player_life_state || !entity->entity_flags ||
-		    !interfaces.engine_server( ) || !interfaces.engine_client( ) )
+		    !game->client_state_acks || !interfaces.engine_server( ) || !interfaces.engine_client( ) )
 			return false;
 
 		const Address               constructor = modules.m_server.find( game->portal_player_constructor );
 		const Address               acks        = modules.m_engine.find( game->client_state_acks );
-		auto**                      vtable      = constructor ? constructor.at< void** >( game->xref_portal_player_vtable ) : nullptr;
+		auto**                      vtable      = constructor ? constructor.operand< void** >( game->xref_portal_player_vtable ) : nullptr;
 		const Address               client      = acks.call_target( );
 		const sdk::InterfaceFactory server_factory{ modules.m_server };
 		const sdk::InterfaceFactory client_factory{ modules.m_client };
@@ -253,31 +251,14 @@ namespace p2sr {
 		if( !m_globals )
 			return false;
 
-		m_engine_server    = interfaces.engine_server( );
-		m_engine_client    = interfaces.engine_client( );
-		m_client_state     = client.as< void* (*)( ) >( );
-		m_base_entity_slot = entity->server_unknown_get_base_entity_slot;
-		m_think_slot       = game->entity_think_slot;
-		m_net_info_slot    = game->engine_server_net_info_slot;
-		m_is_paused_slot   = game->engine_server_paused_slot;
-		m_pause_slot       = game->engine_server_pause_slot;
-		m_latency_slot     = game->net_channel_latency_slot;
-		m_handler_slot     = game->net_channel_handler_slot;
-		m_force_wait       = game->client_force_wait_tick;
-		m_life_state       = entity->player_life_state;
-		m_flags            = entity->entity_flags;
-		m_next_think       = game->entity_next_think;
-		m_tick_base        = game->player_tick_base;
-		m_game_paused      = game->player_game_paused;
-		m_contexts         = game->player_command_contexts;
-		m_context_size     = game->command_context_size;
-		m_context_commands = game->command_context_commands;
-		m_context_count    = game->command_context_count;
-		m_context_dropped  = game->command_context_dropped;
-		m_command_ack      = acks.at< std::int32_t >( game->xref_client_state_command_ack );
-		m_last_command_ack = acks.at< std::int32_t >( game->xref_client_state_last_command_ack );
-		m_server_tick      = acks.at< std::int32_t >( game->xref_client_state_server_tick );
-		if( m_command_ack <= 0 || m_last_command_ack <= 0 || m_server_tick <= 0 ) {
+		m_engine_server = interfaces.engine_server( );
+		m_engine_client = interfaces.engine_client( );
+		m_client_state  = client.as< sdk::CClientState* (*)( ) >( );
+		// the engine's own code must agree on where the client state's fields are.
+		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
+		if( acks.operand< std::int32_t >( game->xref_client_state_command_ack ) != engine.client_state_command_ack ||
+		    acks.operand< std::int32_t >( game->xref_client_state_last_command_ack ) != engine.client_state_last_command_ack ||
+		    acks.operand< std::int32_t >( game->xref_client_state_server_tick ) != engine.client_state_server_tick ) {
 			remove( );
 			return false;
 		}
@@ -319,43 +300,35 @@ namespace p2sr {
 		m_role          = coop_role_t::none;
 	}
 
-	void* CoopSpawn::partner( ) const noexcept {
-		return m_follows && m_globals ? sdk::edict_entity( *m_globals, partner_index, m_base_entity_slot ) : nullptr;
+	sdk::CBasePlayer* CoopSpawn::partner( ) const noexcept {
+		return m_follows && m_globals ? static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *m_globals, partner_index ) ) : nullptr;
 	}
 
-	bool CoopSpawn::server_paused( ) const noexcept {
-		return call_virtual< bool >( m_engine_server, m_is_paused_slot );
-	}
-
-	std::int32_t CoopSpawn::waiting_commands( const void* player ) const noexcept {
+	std::int32_t CoopSpawn::waiting_commands( sdk::CBasePlayer& player ) const noexcept {
 		// what PhysicsSimulate collects from the player's command contexts:
 		// each context's commands, and the dropped packets it replays.
-		const Address      vector{ Address{ player }.add( m_contexts ) };
-		const Address      contexts = vector.at< Address >( );
-		const std::int32_t count    = vector.at< std::int32_t >( 0x0c );
-		std::int32_t       waiting{ };
-		for( std::int32_t index = 0; contexts && index < count; ++index ) {
-			const Address context = contexts.add( static_cast< std::ptrdiff_t >( index ) * m_context_size );
-			if( !context.at< std::int32_t >( m_context_commands ) )
+		const utl_vector_t< sdk::CCommandContext >& contexts = player.m_CommandContext( );
+		std::int32_t                                waiting{ };
+		for( std::int32_t index = 0; contexts.m_pMemory && index < contexts.m_Size; ++index ) {
+			const sdk::CCommandContext& context = contexts.m_pMemory[ index ];
+			if( !context.cmds.m_Size )
 				continue;
-			const std::int32_t dropped = context.at< std::int32_t >( m_context_dropped );
-			waiting += context.at< std::int32_t >( m_context_count ) + ( dropped < 24 ? dropped : 0 );
+			waiting += context.numcmds + ( context.dropped_packets < 24 ? context.dropped_packets : 0 );
 		}
 		return waiting;
 	}
 
-	void CoopSpawn::respawn( void* player, std::int32_t tick ) {
+	void CoopSpawn::respawn( sdk::CBasePlayer* player, std::int32_t tick ) {
 		// as the game's RunThink does, with the clock where the server's
 		// tick plus the lead puts it.
 		sdk::server_globals_t& globals = *m_globals;
 		const float            time    = globals.m_cur_time;
 		globals.m_cur_time             = static_cast< float >( m_pacer.think_tick( ) ) * globals.m_interval_per_tick;
-		call_virtual< void >( player, m_think_slot );
+		player->Think( );
 		globals.m_cur_time = time;
 
-		const Address entity{ player };
-		const auto    life = entity.at< std::uint8_t >( m_life_state );
-		m_pacer.thought( life, *entity.add( m_next_think ).as< std::int32_t* >( ) );
+		const std::uint8_t life = player->m_lifeState( );
+		m_pacer.thought( life, player->m_nNextThinkTick( ) );
 		if( life != life_alive )
 			return;
 
@@ -364,20 +337,19 @@ namespace p2sr {
 		console_print( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick, m_pacer.think_tick( ) );
 	}
 
-	spawn_simulate_t CoopSpawn::simulate( void* player ) {
+	spawn_simulate_t CoopSpawn::simulate( sdk::CBasePlayer* player ) {
 		if( !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::host || player != partner( ) )
 			return { };
 
 		const std::int32_t tick       = m_globals->m_tick_count;
-		const bool         simulating = !server_paused( );
+		const bool         simulating = !m_engine_server->IsPaused( );
 		if( simulating && tick != m_last_tick ) {
 			// once a server tick, before the partner's commands.
 			m_last_tick = tick;
-			const Address entity{ player };
-			if( m_pacer.tick( tick, entity.at< std::uint8_t >( m_life_state ), *entity.add( m_next_think ).as< std::int32_t* >( ) ) )
+			if( m_pacer.tick( tick, player->m_lifeState( ), player->m_nNextThinkTick( ) ) )
 				respawn( player, tick );
 
-			if( m_pacer.announce( tick, entity.at< std::uint8_t >( m_life_state ) ) ) {
+			if( m_pacer.announce( tick, player->m_lifeState( ) ) ) {
 				char line[ 64 ];
 				// the test has no remote client to tell; its pacing shows in the log.
 				const bool sent = format_spawn_schedule( m_pacer.schedule( ), line, sizeof( line ) ) && ( send( line ) || m_test );
@@ -387,13 +359,13 @@ namespace p2sr {
 			}
 		}
 
-		const spawn_simulate_t step = m_pacer.simulate( tick, waiting_commands( player ), simulating );
+		const spawn_simulate_t step = m_pacer.simulate( tick, waiting_commands( *player ), simulating );
 		if( m_pacer.take_stop( ) )
 			send( "stop" );
 		return step;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PhysicsSimulate( void* player P2SR_EDX ) {
+	void P2SR_THISCALL_HOOK CoopSpawn::PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX ) {
 		const simulate_fn_t    original = m_original_simulate.load( std::memory_order_acquire );
 		CoopSpawn*             self     = m_instance;
 		const spawn_simulate_t step     = self ? self->simulate( player ) : spawn_simulate_t{ };
@@ -413,7 +385,7 @@ namespace p2sr {
 		sim_ticks = saved;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PlayerRunCommand( void* player P2SR_EDX, void* command, void* move_helper ) {
+	void P2SR_THISCALL_HOOK CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command, void* move_helper ) {
 		const command_fn_t original = m_original_command.load( std::memory_order_acquire );
 		CoopSpawn*         self     = m_instance;
 		if( !original )
@@ -425,7 +397,7 @@ namespace p2sr {
 
 		// commands run while the game is held still would move both
 		// players' clocks, and the challenge mode timer with them.
-		const bool simulating = !self->server_paused( );
+		const bool simulating = !self->m_engine_server->IsPaused( );
 		if( self->m_holding && !simulating )
 			return;
 		if( player != self->partner( ) ) {
@@ -433,34 +405,32 @@ namespace p2sr {
 			return;
 		}
 
-		const Address entity{ player };
-		auto&         tick_base   = *entity.add( self->m_tick_base ).as< std::int32_t* >( );
-		auto&         game_paused = *entity.add( self->m_game_paused ).as< bool* >( );
-		if( !self->m_pacer.command( simulating, tick_base, game_paused ) )
+		std::int32_t& tick_base = player->m_nTickBase( );
+		if( !self->m_pacer.command( simulating, tick_base, player->m_bGamePaused( ) ) )
 			return;
 
 		original( player, command, move_helper );
-		const bool grounded = ( entity.at< std::uint32_t >( self->m_flags ) & sdk::entity_flag_on_ground ) != 0;
-		if( self->m_pacer.ran( self->m_globals->m_tick_count, Address{ command }.at< std::int32_t >( sdk::user_command_number ), grounded, tick_base ) )
+		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
+		if( self->m_pacer.ran( self->m_globals->m_tick_count, command->command_number, grounded, tick_base ) )
 			console_print( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n", self->m_pacer.drop_ticks( ) );
 	}
 
 	void CoopSpawn::correct( int& acknowledged ) {
 		if( !m_following || !m_client_state )
 			return;
-		const Address state{ m_client_state( ) };
+		sdk::CClientState* state = m_client_state( );
 		if( !state )
 			return;
 
-		const std::int32_t server_tick = state.at< std::int32_t >( m_server_tick );
+		const std::int32_t server_tick = state->m_nServerTick( );
 		if( schedule_over( m_schedule, server_tick ) ) {
 			m_following = false;
 			return;
 		}
 
-		auto&              ack = *state.add( m_command_ack ).as< std::int32_t* >( );
+		std::int32_t&      ack = state->command_ack( );
 		const std::int32_t was = ack;
-		if( !correct_acknowledged( m_schedule, server_tick, state.at< std::int32_t >( m_last_command_ack ), ack ) )
+		if( !correct_acknowledged( m_schedule, server_tick, state->last_command_ack( ), ack ) )
 			return;
 
 		// the commands the host held aren't acknowledged: the prediction
@@ -485,8 +455,8 @@ namespace p2sr {
 
 	void CoopSpawn::let_go( ) {
 		// back on the partner's own clock.
-		if( void* player = partner( ); player && m_pacer.held_think( ) )
-			*Address{ player }.add( m_next_think ).as< std::int32_t* >( ) = m_pacer.held_think( );
+		if( sdk::CBasePlayer* player = partner( ); player && m_pacer.held_think( ) )
+			player->m_nNextThinkTick( ) = m_pacer.held_think( );
 		m_pacer.reset( );
 		if( m_pacer.take_stop( ) )
 			send( "stop" );
@@ -537,23 +507,23 @@ namespace p2sr {
 	}
 
 	void CoopSpawn::hold_frame( float frame_time ) {
-		void* player = partner( );
+		sdk::CBasePlayer* player = partner( );
 		if( !player || m_hold_done )
 			return;
 		// the partner is in: its full update is behind it.
-		if( Address{ player }.at< std::uint8_t >( m_life_state ) == life_alive && !m_holding && m_noticed < 0 ) {
+		if( player->m_lifeState( ) == life_alive && !m_holding && m_noticed < 0 ) {
 			m_hold_done = true;
 			return;
 		}
 
-		void* channel = call_virtual< void*, int >( m_engine_server, m_net_info_slot, partner_index );
-		void* handler = channel ? call_virtual< void* >( channel, m_handler_slot ) : nullptr;
+		sdk::INetChannelInfo*   channel = m_engine_server->GetPlayerNetInfo( partner_index );
+		const sdk::CBaseClient* handler = channel ? channel->GetMsgHandler( ) : nullptr;
 		if( !handler )
 			return;
 
-		const bool  waiting = Address{ handler }.at< std::int32_t >( m_force_wait ) > 0;
-		const float latency = call_virtual< float, int >( channel, m_latency_slot, 0 );
-		const bool  paused  = server_paused( );
+		const bool  waiting = handler->m_nForceWaitForTick > 0;
+		const float latency = channel->GetAvgLatency( sdk::INetChannelInfo::flow_outgoing );
+		const bool  paused  = m_engine_server->IsPaused( );
 		if( m_holding )
 			m_hold_seconds += frame_time;
 		switch( spawn_hold_step( waiting, latency, paused, m_holding, m_noticed, m_hold_seconds ) ) {
@@ -565,7 +535,7 @@ namespace p2sr {
 			}
 			break;
 		case spawn_hold_step_t::hold:
-			call_virtual< void, bool, bool >( m_engine_server, m_pause_slot, true, true );
+			m_engine_server->ServerPause( true, true );
 			m_holding      = true;
 			m_hold_seconds = 0.0f;
 			++m_holds;
@@ -586,7 +556,7 @@ namespace p2sr {
 
 	void CoopSpawn::end_hold( bool unpause ) {
 		if( unpause && m_engine_server )
-			call_virtual< void, bool, bool >( m_engine_server, m_pause_slot, false, true );
+			m_engine_server->ServerPause( false, true );
 		if( m_holding || m_noticed >= 0 ) {
 			send( "hold 0" );
 			m_hold_done = true;

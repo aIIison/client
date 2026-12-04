@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "console_commands.h"
 #include "hook.h"
+#include "interfaces/server.h"
 #include "portal2_context.h"
 #include "sdk.h"
 
@@ -14,12 +15,9 @@
 
 namespace p2sr {
 
-	// the server's entity list (docs/re/server_fixes.md): 8192 slots
-	// (NUM_ENT_ENTRIES), a handle holds its slot in the low 16 bits, and a
-	// slot's serial number counts its removals in 15 bits.
-	inline constexpr std::int32_t  entity_slot_count{ 0x2000 };
-	inline constexpr std::uint32_t entity_handle_slot_mask{ 0xffff };
-	inline constexpr std::int32_t  entity_serial_mask{ 0x7fff };
+	// a slot's serial number in the server's entity list counts its removals in
+	// 15 bits (docs/re/server_fixes.md).
+	inline constexpr std::int32_t entity_serial_mask{ 0x7fff };
 
 	// the serial at which a handle to the slot's entity is misread: entity
 	// handle misinterpretation (EHM).
@@ -113,20 +111,20 @@ namespace p2sr {
 
 	private:
 		// OnRemoveEntity( IHandleEntity*, CBaseHandle ).
-		using on_remove_fn_t = void( P2SR_THISCALL* )( void* list, void* entity, entity_handle_t handle );
+		using on_remove_fn_t = void( P2SR_THISCALL* )( sdk::CBaseEntityList* list, void* entity, entity_handle_t handle );
 
 		struct request_t {
 			std::int32_t m_slot{ -1 };
 			std::int32_t m_serial{ };
 		};
 
-		static void P2SR_THISCALL_HOOK OnRemoveEntity( void* list P2SR_EDX, void* entity, entity_handle_t handle );
+		static void P2SR_THISCALL_HOOK OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity, entity_handle_t handle );
 		static void P2SR_CDECL         SlotSerialCommand( const sdk::CCommand& command );
 
 		static EntitySerials* m_instance;
 
 		// the slot's serial, before the game's removal adds one.
-		void removing( std::uint8_t* list, std::int32_t slot ) noexcept;
+		void removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept;
 		void slot_serial_command( const sdk::CCommand& command );
 
 		VmtHook                               m_on_remove;
@@ -136,9 +134,6 @@ namespace p2sr {
 		std::size_t                           m_request_count{ };
 		std::uint32_t                         m_prevented{ };
 		std::uint32_t                         m_customized{ };
-		std::ptrdiff_t                        m_infos{ };
-		std::ptrdiff_t                        m_info_size{ };
-		std::ptrdiff_t                        m_info_serial{ };
 	};
 
 }

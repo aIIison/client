@@ -78,7 +78,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   (the reading loop and the stored counts). Which commands the simulation then runs is
   inferred from the public SDK's `CBasePlayer::PhysicsSimulate`, whose behaviour this code
   matches.
-- **`CUserCmd` stride:** `sdk::user_command_size = 0x60` (`src/engine/interfaces/server.h`),
+- **`CUserCmd` stride:** `sizeof( sdk::CUserCmd ) == 0x60` (`src/engine/interfaces/server.h`),
   from both functions' `0x60` steps. `buttons` is at `+0x24`, as in `m_LastCmd`
   ([engine_events.md](engine_events.md)).
 - **How found (Linux, #152):** IDA 9 (idalib) on `server.so`; REA's Ghidra provider reads only

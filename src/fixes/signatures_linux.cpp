@@ -24,7 +24,6 @@ namespace p2sr::game {
 			signatures.xref_frame_complete   = 0;
 			signatures.frame_complete_length = 7;
 			signatures.frame_host_register   = offsetof( os::registers_t, m_ebx );
-			signatures.frame_accumulator     = 0x18;
 			signatures.frame_target_local    = 0x1c;
 			// push dword [ebx+18h]; call <host frame> (#580, #594): the float
 			// goes on the stack as one dword, a cdecl void (float) as on
@@ -176,11 +175,7 @@ namespace p2sr::game {
 			// hide_sar_chat (#347): MsgFunc_SayText2's prologue, up to its
 			// loads of the bf_read's next word and end (ebx is the bf_read,
 			// the second stack argument). the bf_read fields are Windows'.
-			signatures.chat_say_text2     = "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18";
-			signatures.bit_read_word      = 0x10;
-			signatures.bit_read_available = 0x14;
-			signatures.bit_read_next      = 0x18;
-			signatures.bit_read_end       = 0x1C;
+			signatures.chat_say_text2 = "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18";
 
 			// ugc_download_guard (#364, docs/re/steam_ugc.md): the workshop
 			// manager's update, the same function as on Windows (the query queue
@@ -236,12 +231,10 @@ namespace p2sr::game {
 			// entity creation in a helper it jumps to. m_hActiveWeapon is
 			// 0x874 into the player, SetViewModel the weapons' slot 256 (one
 			// past Windows: GCC's two destructor slots).
-			signatures.player_create_view_model   = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
-			                                        "8B 42 04 85 C0 74 ? 5B 5E C3";
-			signatures.xref_player_view_models    = 19;
-			signatures.xref_server_entity_list    = 3;
-			signatures.player_active_weapon       = 0x874;
-			signatures.weapon_set_view_model_slot = 256;
+			signatures.player_create_view_model = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
+			                                      "8B 42 04 85 C0 74 ? 5B 5E C3";
+			signatures.xref_player_view_models  = 19;
+			signatures.xref_server_entity_list  = 3;
 
 			// send_heavy_entities (#547, #556, docs/re/server_fixes.md): IsInPVS
 			// from its entry through its look at the PVS info's second area
@@ -250,16 +243,12 @@ namespace p2sr::game {
 			// move to the trampoline. the edict is at +0xc, as on Windows.
 			signatures.network_property_in_pvs          = "55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 0F 85";
 			signatures.network_property_in_pvs_prologue = 6;
-			signatures.network_property_edict           = 0xC;
 
 			// prevent_ehm and custom_ehm (#547, #556): OnRemoveEntity, whole up
 			// to its counter updates (+0x3001c and +0x30018). the list's
 			// entries are laid out as on Windows; GCC passes the CBaseHandle
 			// argument through a pointer (entity_handle_t).
 			signatures.entity_list_on_remove = "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01";
-			signatures.entity_list_infos     = 4;
-			signatures.entity_info_size      = 0x18;
-			signatures.entity_info_serial    = 4;
 
 			// keep_steam_logon (#547, #556): CSteam3Server's deny helper's frame
 			// setup and arguments up to its reason switch; the first 7 bytes
@@ -292,31 +281,11 @@ namespace p2sr::game {
 			// constructor where it stores its vtable (operand at 8) and the
 			// next three vtables of its bases; GCC inlines the base
 			// constructors, so the match is in the middle. the vtable's slots
-			// are one past Windows (GCC's two destructor slots); the player's
-			// fields are 0x18 further and m_nNextThinkTick 8 (GCC's member
-			// function pointers are 8 bytes). a command context is laid out as
-			// on Windows.
+			// are one past Windows (GCC's two destructor slots).
 			signatures.portal_player_constructor    = "8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94";
 			signatures.xref_portal_player_vtable    = 8;
 			signatures.player_physics_simulate_slot = 109;
 			signatures.player_run_command_slot      = 454;
-			signatures.entity_think_slot            = 52;
-			signatures.entity_next_think            = 0xac;
-			signatures.player_tick_base             = 0xee8;
-			signatures.player_game_paused           = 0xeec;
-			signatures.player_command_contexts      = 0xc58;
-			signatures.command_context_size         = 0x24;
-			signatures.command_context_commands     = 0x0c;
-			signatures.command_context_count        = 0x14;
-			signatures.command_context_dropped      = 0x1c;
-			// IVEngineServer has no destructor slots, so its slots are
-			// Windows'; the net channel's handler is one past.
-			signatures.engine_server_net_info_slot = 21;
-			signatures.engine_server_paused_slot   = 81;
-			signatures.engine_server_pause_slot    = 121;
-			signatures.net_channel_latency_slot    = 10;
-			signatures.net_channel_handler_slot    = 51;
-			signatures.client_force_wait_tick      = 0x204;
 			// CPrediction::PreEntityPacketReceived, and CL_PreprocessEntities
 			// from its second GetBaseLocalClient call: mov of command_ack
 			// (+7), sub of last_command_ack (+18), mov of m_nServerTick (+29),

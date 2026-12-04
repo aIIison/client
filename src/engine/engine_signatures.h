@@ -127,6 +127,17 @@ namespace p2sr::game {
 		// what ent_teleport calls; null pointers keep that part. one slot
 		// later on Linux, for the same destructor pair.
 		std::size_t base_entity_teleport_slot{ };
+		// CBaseEntity::Think and CBaseCombatWeapon::SetViewModel, the same way
+		// (docs/re/coop_spawn.md, docs/re/viewmodel.md).
+		std::size_t base_entity_think_slot{ };
+		std::size_t weapon_set_view_model_slot{ };
+
+		// INetChannel::GetMsgHandler, after a destructor pair on GCC, and the
+		// engine's CClientState fields (docs/re/coop_spawn.md).
+		std::size_t    net_channel_get_msg_handler_slot{ };
+		std::ptrdiff_t client_state_command_ack{ };       // int command_ack
+		std::ptrdiff_t client_state_last_command_ack{ };  // int last_command_ack
+		std::ptrdiff_t client_state_server_tick{ };       // int m_nServerTick of its clock drift
 
 		// the portal's placement step, which credits the owner's portals
 		// placed statistic when the placement succeeded; detoured too.
@@ -196,6 +207,12 @@ namespace p2sr::game {
 		std::ptrdiff_t entity_abs_origin{ };       // Vector m_vecAbsOrigin
 		std::ptrdiff_t player_life_state{ };       // char m_lifeState
 		std::ptrdiff_t player_last_command{ };     // CUserCmd m_LastCmd
+		std::ptrdiff_t entity_next_think{ };       // int m_nNextThinkTick
+		std::ptrdiff_t player_active_weapon{ };    // EHANDLE m_hActiveWeapon
+		std::ptrdiff_t player_view_model{ };       // EHANDLE m_hViewModel[ ]
+		std::ptrdiff_t player_tick_base{ };        // int m_nTickBase
+		std::ptrdiff_t player_game_paused{ };      // bool m_bGamePaused
+		std::ptrdiff_t player_command_context{ };  // CUtlVector< CCommandContext > m_CommandContext
 		std::ptrdiff_t player_portals_placed{ };   // int, the portals placed statistic
 		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
 		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal

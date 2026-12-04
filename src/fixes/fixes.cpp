@@ -154,21 +154,21 @@ namespace p2sr {
 		// the portal gun's three (#546, Linux #552).
 		const game::fixes_signatures_t& ported = game::portal2_fixes_signatures( );
 		require( m_viewmodel_sway.install( m_modules ), ported.view_model_lag ? "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways as the game has it"
-		                                                                      : "no_weapon_sway: not ported to this OS yet (#552); the portal gun sways as the game has it" );
+		                                                                      : "no_weapon_sway: not ported to this OS yet; the portal gun sways as the game has it" );
 		require( m_viewmodel_shadow.install( m_modules, m_interfaces ), ported.shadow_add_to_receiver
 		                                                                    ? "no_viewmodel_shadow: the shadow manager's AddShadowToReceiver or the model names weren't found on this build; the portal gun takes shadows as the game has it"
-		                                                                    : "no_viewmodel_shadow: not ported to this OS yet (#552); the portal gun takes shadows as the game has it" );
+		                                                                    : "no_viewmodel_shadow: not ported to this OS yet; the portal gun takes shadows as the game has it" );
 		require( m_viewmodel_restore.install( m_modules ), ported.player_create_view_model
 		                                                       ? "fix_viewmodel: the server's CreateViewModel or its globals weren't found on this build; a missing portal gun stays missing"
-		                                                       : "fix_viewmodel: not ported to this OS yet (#552); a missing portal gun stays missing" );
+		                                                       : "fix_viewmodel: not ported to this OS yet; a missing portal gun stays missing" );
 		// the unfocused game's input wait (#563, Linux #565).
 		require( m_no_focus_sleep.install( m_modules ), ported.sleep_until_input_slot
 		                                                    ? "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an unfocused game still slows down"
-		                                                    : "no_focus_sleep: not ported to this OS yet (#565); an unfocused game still slows down" );
+		                                                    : "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" );
 		// the frame time floor above 1000 fps (#579, Linux #581).
 		require( m_frametime_uncap.install( m_modules ), ported.frametime_floor
 		                                                     ? "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps game time runs ahead of real time"
-		                                                     : "frametime_uncap: not ported to this OS yet (#581); above 1000 fps game time runs ahead of real time" );
+		                                                     : "frametime_uncap: not ported to this OS yet; above 1000 fps game time runs ahead of real time" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -178,17 +178,17 @@ namespace p2sr {
 		// removal.
 		const bool server_ported = ported.network_property_in_pvs != nullptr;
 		require( m_heavy_entities.install( m_modules ), server_ported ? "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the game has it"
-		                                                              : "send_heavy_entities: not ported to this OS yet (#556)" );
+		                                                              : "send_heavy_entities: not ported to this OS yet" );
 		require( m_steam_logon.install( m_modules ), server_ported ? "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam logon check drops the player as the game has it"
-		                                                           : "keep_steam_logon: not ported to this OS yet (#556)" );
+		                                                           : "keep_steam_logon: not ported to this OS yet" );
 		const bool serials = m_entity_serials.install( m_modules, m_commands );
 		require( serials, server_ported ? "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count as the game has them"
-		                                : "prevent_ehm: not ported to this OS yet (#556)" );
-		require( serials, server_ported ? "custom_ehm: the server's entity removal wasn't found on this build" : "custom_ehm: not ported to this OS yet (#556)" );
+		                                : "prevent_ehm: not ported to this OS yet" );
+		require( serials, server_ported ? "custom_ehm: the server's entity removal wasn't found on this build" : "custom_ehm: not ported to this OS yet" );
 		// the coop partner's respawn and drop (#624, Linux #630).
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
 		         ported.portal_player_constructor ? "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't found on this build; coop plays as stock"
-		                                          : "coop_spawn_fix: not ported to this OS yet (#630); coop plays as stock" );
+		                                          : "coop_spawn_fix: not ported to this OS yet; coop plays as stock" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -199,7 +199,7 @@ namespace p2sr {
             return signature ? mismatch : not_ported;
 		};
 		require( m_frame_limiter.install( m_modules ),
-		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet (#594)" ) );
+		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
 		require( m_flashlight_buckets.install( m_modules ),
@@ -219,7 +219,7 @@ namespace p2sr {
 			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
 			                                                                       "shadow_depth_reuse: not ported to this OS yet" ) );
 		require( m_queued_frames.install( m_modules, m_interfaces ),
-		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
+		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet" ) );
 		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which aren't installed (see their own status line)" );
 
 		// the partner view and the depth reuse's Reset wait for the display

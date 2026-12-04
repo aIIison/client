@@ -85,7 +85,7 @@ hit then opened in REA (README, "Byte scans").
 - **Confidence:** observed. **Status:** verified (static and the game test below).
 - **Risks:** an update moves it. The fix then fails closed and coop plays as stock.
 
-### player_physics_simulate_slot, player_run_command_slot, entity_think_slot
+### player_physics_simulate_slot, player_run_command_slot, base_entity_think_slot
 
 - **Module:** `server.dll`. Slots of the `CPortal_Player` vtable.
 - **Values (Windows):** 108 `CBasePlayer::PhysicsSimulate` (`0x101f97f0`, VPROF name
@@ -110,7 +110,7 @@ hit then opened in REA (README, "Byte scans").
   `[vtable + 0xd0]` (slot 52), or `0x43bb80`'s body inline when the slot holds it.
 - **Confidence:** observed. **Status:** verified.
 
-### entity_next_think, player_tick_base, player_game_paused, player_command_contexts
+### entity_next_think, player_tick_base, player_game_paused, player_command_context
 
 - **Module:** `server.dll`. Offsets in the player.
 - **Values (Windows):** `m_nNextThinkTick` `0xa4` (datamap FIELD_TICK, and the field
@@ -134,7 +134,7 @@ hit then opened in REA (README, "Byte scans").
   `player_life_state` (`0x23d`) and `entity_flags` (`0xd4`) already exist.
 - **Confidence:** observed. **Status:** verified.
 
-### engine_server_net_info_slot, engine_server_paused_slot, engine_server_pause_slot
+### IVEngineServer::get_player_net_info_slot, IVEngineServer::is_paused_slot, IVEngineServer::server_pause_slot
 
 - **Module:** `engine.dll`. The `CVEngineServer` vtable `0x10379904` (`VEngineServer022`).
 - **Values:** 21 `GetPlayerNetInfo(int)` `0x10140900` (for a 1-based index up to maxclients, it
@@ -150,7 +150,7 @@ hit then opened in REA (README, "Byte scans").
   `sv_pausable` and calls the server's SetPaused.
 - **Confidence:** observed. **Status:** verified.
 
-### net_channel_latency_slot, net_channel_handler_slot, client_force_wait_tick
+### INetChannelInfo::get_avg_latency_slot, net_channel_get_msg_handler_slot, CBaseClient::m_nForceWaitForTick
 
 - **Module:** `engine.dll`. The `CNetChan` vtable `0x1038d95c`.
 - **Values:** 10 `GetAvgLatency(int flow)` `0x101b73d0` (`fld [this + 0x564 + flow * 0x1e2c]`);

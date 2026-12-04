@@ -1,8 +1,8 @@
 #pragma once
 
 #include "abi.h"
-#include "address.h"
 #include "game_state.h"
+#include "interfaces/server.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -51,19 +51,12 @@ namespace p2sr {
 		void level_start( const game_state_t* state );
 
 	private:
-		using create_fn_t = void( P2SR_THISCALL* )( void* player, std::int32_t index );
+		using create_fn_t = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, std::int32_t index );
 
-		create_fn_t m_create{ };
-		// the server entity behind a handle; null for a stale or no handle.
-		void* handle_entity( std::uint32_t handle ) const noexcept;
-
-		std::ptrdiff_t               m_view_models{ };  // m_hViewModel's offset in the player
-		std::ptrdiff_t               m_active_weapon{ };
-		std::size_t                  m_set_view_model_slot{ };
-		void* const*                 m_entity_list{ };  // the server's CBaseEntityList*
-		std::size_t                  m_base_entity_slot{ };
-		const sdk::server_globals_t* m_globals{ };
-		std::atomic_bool             m_enabled{ };
+		create_fn_t                        m_create{ };
+		const sdk::CBaseEntityList* const* m_entity_list{ };
+		const sdk::server_globals_t*       m_globals{ };
+		std::atomic_bool                   m_enabled{ };
 	};
 
 }

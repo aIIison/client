@@ -1,6 +1,5 @@
 #include "hide_sar_chat.h"
 
-#include "address.h"
 #include "console.h"
 #include "fixes_signatures.h"
 
@@ -108,11 +107,7 @@ namespace p2sr {
 		if( !slot )
 			return false;
 
-		m_word      = game->bit_read_word;
-		m_available = game->bit_read_available;
-		m_next      = game->bit_read_next;
-		m_end       = game->bit_read_end;
-		m_instance  = this;
+		m_instance = this;
 		if( !m_say_text2.install( slot, reinterpret_cast< void* >( &SayText2 ) ) ) {
 			m_instance = nullptr;
 			return false;
@@ -128,22 +123,20 @@ namespace p2sr {
 
 	// reads the message's text from a copy of the bf_read's state; a message
 	// that can't be read is shown, as the game would show it.
-	bool HideSarChat::hides( const void* message ) const noexcept {
-		const Address      read{ message };
-		const bit_reader_t reader{ read.at< std::uint32_t >( m_word ), read.at< int >( m_available ), read.at< const std::uint32_t* >( m_next ),
-		                           read.at< const std::uint32_t* >( m_end ) };
+	bool HideSarChat::hides( const sdk::bf_read& message ) const noexcept {
+		const bit_reader_t reader{ message.m_nInBufWord, message.m_nBitsAvail, message.m_pDataIn, message.m_pBufferEnd };
 		char               text[ max_text ]{ };
 		return say_text2_text( reader, text, sizeof( text ) ) && sar_chat_line( text );
 	}
 
-	void P2SR_THISCALL_HOOK HideSarChat::SayText2( void* self P2SR_EDX, void* message ) {
+	void P2SR_THISCALL_HOOK HideSarChat::SayText2( void* self P2SR_EDX, sdk::bf_read* message ) {
 		HideSarChat* hide     = m_instance;
 		const auto   original = hide ? hide->m_say_text2.previous< say_text2_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
 		if( hide->m_enabled.load( std::memory_order_relaxed ) && message ) {
-			if( hide->hides( message ) ) {
+			if( hide->hides( *message ) ) {
 				// one line for the game's whole session, so the console stays
 				// free of SAR's traffic; the game tests read it.
 				if( hide->m_hidden.fetch_add( 1, std::memory_order_relaxed ) == 0 )

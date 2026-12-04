@@ -17,15 +17,14 @@ namespace p2sr::game {
 		// frame limiter: the CEngine::Frame tail that clears the limiter's
 		// accumulated interval; the call site is xref_frame_complete into it,
 		// and the clear is frame_complete_length bytes (the signature holds
-		// them all). frame_accumulator is that float's offset in the host
-		// state, which is in the register at frame_host_register (an offset
-		// into os::registers_t: esi on Windows, ebx on Linux), and
-		// frame_target_local the target interval's local below ebp.
+		// them all). the CEngine holding that interval is in the register at
+		// frame_host_register (an offset into os::registers_t: esi on Windows,
+		// ebx on Linux), and frame_target_local is the target interval's local
+		// below ebp.
 		const char*    frame_complete{ };
 		std::ptrdiff_t xref_frame_complete{ };
 		std::ptrdiff_t frame_complete_length{ };
 		std::ptrdiff_t frame_host_register{ };
-		std::ptrdiff_t frame_accumulator{ };
 		std::ptrdiff_t frame_target_local{ };
 		// the direct call in CEngine::Frame that hands that accumulated
 		// interval to the host frame as its frame time (#580); the call is
@@ -86,7 +85,7 @@ namespace p2sr::game {
 
 		// no_focus_sleep (#563): the input system's interface and
 		// CInputSystem::SleepUntilInput( max sleep ms )'s slot in its vtable,
-		// which the fix replaces. null and 0 on Linux until #565.
+		// which the fix replaces.
 		const char* input_system_interface{ };
 		std::size_t sleep_until_input_slot{ };
 
@@ -208,20 +207,13 @@ namespace p2sr::game {
 		// stock_cm_timer (#492, docs/re/cm_hud.md): the challenge mode timer
 		// panel's draw test, CHUDChallengeStats::ShouldDraw. it is in exactly
 		// one vtable slot (its primary vtable, CHudElement's), which the row
-		// replaces. null on Linux until #514.
+		// replaces.
 		const char* cm_stats_should_draw{ };
 
 		// hide_sar_chat (#335, docs/re/coop_hud.md): CHudChat's handler of
 		// the SayText2 user message, a player's chat line. it is in exactly
-		// one vtable slot (CHudChat's), which the fix replaces. the
-		// handler's bf_read keeps its reading state in four fields: the
-		// buffered word (its unread bits at the bottom), how many bits of it
-		// are left, the next word to load, and the end of the words.
-		const char*    chat_say_text2{ };
-		std::ptrdiff_t bit_read_word{ };
-		std::ptrdiff_t bit_read_available{ };
-		std::ptrdiff_t bit_read_next{ };
-		std::ptrdiff_t bit_read_end{ };
+		// one vtable slot (CHudChat's), which the fix replaces.
+		const char* chat_say_text2{ };
 
 		// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): the stock
 		// game's workshop sync, detoured at a prologue. the workshop
@@ -255,31 +247,20 @@ namespace p2sr::game {
 		// xref_player_view_models is the offset of the player's view model
 		// handles, the one at xref_server_entity_list the server's entity
 		// list it looks them up in. A new view model has no model until the
-		// held weapon's CBaseCombatWeapon::SetViewModel (virtual
-		// weapon_set_view_model_slot) gives it one; the weapon's handle is
-		// m_hActiveWeapon, player_active_weapon into the player.
+		// held weapon's CBaseCombatWeapon::SetViewModel gives it one.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
-		std::ptrdiff_t player_active_weapon{ };
-		std::size_t    weapon_set_view_model_slot{ };
 
 		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
-		// CServerNetworkProperty::IsInPVS, detoured at its prologue, and the
-		// offset in that property of its edict (m_pPev).
-		const char*    network_property_in_pvs{ };
-		std::size_t    network_property_in_pvs_prologue{ };
-		std::ptrdiff_t network_property_edict{ };
+		// CServerNetworkProperty::IsInPVS, detoured at its prologue.
+		const char* network_property_in_pvs{ };
+		std::size_t network_property_in_pvs_prologue{ };
 
 		// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md): the
 		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
-		// slot, which the fix replaces; the list's CEntInfo array (its offset
-		// in the list), the size of one entry and the serial number's offset
-		// in it.
-		const char*    entity_list_on_remove{ };
-		std::ptrdiff_t entity_list_infos{ };
-		std::ptrdiff_t entity_info_size{ };
-		std::ptrdiff_t entity_info_serial{ };
+		// slot, which the fix replaces.
+		const char* entity_list_on_remove{ };
 
 		// keep_steam_logon (#547, docs/re/server_fixes.md): the engine's
 		// CSteam3Server helper that drops a client Steam denied or kicked
@@ -309,34 +290,12 @@ namespace p2sr::game {
 
 		// coop_spawn_fix (#624, docs/re/coop_spawn.md). the server's
 		// CPortal_Player constructor, whose vtable operand is at
-		// xref_portal_player_vtable; that vtable's PhysicsSimulate,
-		// PlayerRunCommand and Think slots, and the player's fields:
-		// m_nNextThinkTick, m_nTickBase, m_bGamePaused right after it, and
-		// m_CommandContext (a CUtlVector of command contexts, each
-		// command_context_size bytes with its commands' m_Size, numcmds and
-		// dropped packets at the offsets named).
+		// xref_portal_player_vtable, and that vtable's PhysicsSimulate and
+		// PlayerRunCommand slots.
 		const char*    portal_player_constructor{ };
 		std::ptrdiff_t xref_portal_player_vtable{ };
 		std::size_t    player_physics_simulate_slot{ };
 		std::size_t    player_run_command_slot{ };
-		std::size_t    entity_think_slot{ };
-		std::ptrdiff_t entity_next_think{ };
-		std::ptrdiff_t player_tick_base{ };
-		std::ptrdiff_t player_game_paused{ };
-		std::ptrdiff_t player_command_contexts{ };
-		std::ptrdiff_t command_context_size{ };
-		std::ptrdiff_t command_context_commands{ };
-		std::ptrdiff_t command_context_count{ };
-		std::ptrdiff_t command_context_dropped{ };
-		// the engine's IVEngineServer slots GetPlayerNetInfo, IsPaused and
-		// ServerPause; the net channel's GetAvgLatency and GetMsgHandler
-		// slots, and m_nForceWaitForTick in the client the handler is.
-		std::size_t    engine_server_net_info_slot{ };
-		std::size_t    engine_server_paused_slot{ };
-		std::size_t    engine_server_pause_slot{ };
-		std::size_t    net_channel_latency_slot{ };
-		std::size_t    net_channel_handler_slot{ };
-		std::ptrdiff_t client_force_wait_tick{ };
 		// the client's CPrediction (VClientPrediction001) slot
 		// PreEntityPacketReceived, and the engine's CL_PreprocessEntities
 		// call site: GetBaseLocalClient's call at its start, and the client
