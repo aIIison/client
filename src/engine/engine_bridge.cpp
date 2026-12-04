@@ -310,6 +310,8 @@ namespace p2sr {
 			install_demo_recorder( );
 			// the demo start fix's view of the demo player (#545).
 			const char* problem{ };
+			if( !m_key_releases.install( m_modules ) )
+				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep some of them held" );
 			if( !m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem ) && problem )
 				add_problem( problem );
 		}
@@ -839,6 +841,7 @@ namespace p2sr {
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
 		m_demo_player.remove( );
+		m_key_releases.remove( );
 		m_player_model.remove( );
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );

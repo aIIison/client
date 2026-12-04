@@ -641,15 +641,14 @@ namespace p2sr::game_options {
 				copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
 			}
 			++row.m_key_count;
-
-			// another action on the same key: both go off together.
-			for( std::size_t position = 0; option_at( position ) != no_option && !row.m_conflict; ++position ) {
-				const std::size_t other = option_at( position );
-				if( other != option && key_option( other ) && settings::bind_has( current, key_command( other ) ) ) {
-					row.m_conflict = true;
-					std::snprintf( row.m_note, sizeof( row.m_note ), "%s also does %s", key_label( code ), key_label_of( other ) );
-				}
-			}
+		}
+		// whatever else its keys do: the game runs all of it.
+		for( const other_command_t& other : others_of( option ) ) {
+			if( row.m_other_count == 0 )
+				copy_text( row.m_shared_key, key_label( other.m_code ) );
+			if( row.m_other_count < static_cast< std::int32_t >( row_others ) )
+				std::snprintf( row.m_others[ row.m_other_count ], sizeof( row.m_others[ 0 ] ), "%s: %s", key_label( other.m_code ), label_of_command( other.m_command ).c_str( ) );
+			++row.m_other_count;
 		}
 		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
 		                                                                        : keys.c_str( ) );
@@ -657,6 +656,53 @@ namespace p2sr::game_options {
 			row.m_conflict = true;
 			copy_text( row.m_note, m_last_note.data( ) );
 		}
+	}
+
+	std::vector< GameOptionsModel::other_command_t > GameOptionsModel::others_of( std::size_t option ) const {
+		std::vector< other_command_t > others;
+		const char*                    command = key_command( option );
+		for( std::int32_t code = 1; command && code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			if( !settings::bind_has( current, command ) )
+				continue;
+
+			for( const std::string& part : settings::bind_parts( current ) ) {
+				if( part != command )
+					others.push_back( { code, part } );
+			}
+		}
+
+		return others;
+	}
+
+	// a command the page has a row for by the row's name, any other as it is.
+	std::string GameOptionsModel::label_of_command( const std::string& command ) const {
+		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
+			const std::size_t option = option_at( position );
+			if( key_option( option ) && command == key_command( option ) )
+				return key_label_of( option );
+		}
+
+		return command;
+	}
+
+	bool GameOptionsModel::remove_other( std::size_t option, std::size_t index ) {
+		const std::vector< other_command_t > others = others_of( option );
+		if( index >= others.size( ) )
+			return false;
+
+		const other_command_t& other   = others[ index ];
+		const char*            current = m_binds.m_commands[ static_cast< std::size_t >( other.m_code ) ].data( );
+		const bool             done    = bind( other.m_code, settings::bind_without( current, other.m_command.c_str( ) ).c_str( ) );
+		relist( );
+		return done;
+	}
+
+	bool GameOptionsModel::clear_shared_key( std::size_t option ) {
+		const std::vector< other_command_t > others = others_of( option );
+		const bool                           done   = !others.empty( ) && bind( others[ 0 ].m_code, "" );
+		relist( );
+		return done;
 	}
 
 	std::size_t GameOptionsModel::find( const char* name ) const noexcept {
@@ -854,7 +900,10 @@ namespace p2sr::game_options {
 		if( !name || !command || std::strchr( command, '"' ) )
 			return false;
 
-		char line[ max_bind_length + 32 ];
+		// a longer line would lose its end.
+		char line[ max_bind_length ];
+		if( std::strlen( command ) + std::strlen( name ) + 16 > sizeof( line ) )
+			return false;
 		if( command[ 0 ] )
 			std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, command );
 		else
@@ -912,23 +961,19 @@ namespace p2sr::game_options {
 			return true;
 		}
 
-		// what the key did before: the actions on it lose it, and the row says so.
-		std::string taken;
-		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
-			const std::size_t other = option_at( position );
-			if( other != index && key_option( other ) && settings::bind_has( previous.c_str( ), key_command( other ) ) ) {
-				if( !taken.empty( ) )
-					taken += ", ";
-				taken += key_label_of( other );
-			}
-		}
-		if( !taken.empty( ) )
-			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s was on %s; that is unbound now", key_label( code ), taken.c_str( ) );
-		else if( !previous.empty( ) )
-			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s ran \"%s\" before", key_label( code ), previous.c_str( ) );
-
-		// the action's other keys stay bound.
-		const bool done = bind( code, command );
+		// added to what the key does already. a held command ("+jump") goes
+		// last: the game runs a bind that starts with one again when the key
+		// goes up, so the rest of it would run twice.
+		std::string bound = previous;
+		if( previous.empty( ) )
+			bound = command;
+		else if( previous[ 0 ] == '+' && command[ 0 ] != '+' )
+			bound = std::string{ command } + "; " + previous;
+		else
+			bound += std::string{ "; " } + command;
+		const bool done = bind( code, bound.c_str( ) );
+		if( !done )
+			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
 		if( done )
 			drop_kept( command );
 		relist( );

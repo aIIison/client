@@ -23,8 +23,11 @@ Each action lists the keys it has. An action can have several.
 - The small **x** on a key removes just that key.
 - **Clear** removes all of the action's keys. A row with none says **Not bound**.
 - A row shows more than four keys as "+N".
-- If a key is already used by another action, a note under the row says which ("W also does
-  Remote view").
+- One key can do several things. Adding a key that is in use keeps what it did, and an **Also** line
+  under the row lists the rest ("W: Remote view"), commands the page doesn't know included. The
+  **x** there takes one of them off the key, and **Clear W** empties the key.
+- The client lets go of every held action when the key goes up. Without the client the game only
+  lets go of the first one.
 
 The search box at the top finds an action by name. The sections on the left jump between the
 groups below.

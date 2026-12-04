@@ -3,6 +3,7 @@
 #include "dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/held_keys.h"
 #include "game_options/old_keys.h"
 #include "game_options/remembered_cvar.h"
 #include "settings/settings_keys.h"
@@ -366,16 +367,16 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			const option_row_t* forward = row_of( model, "Move forward" );
-			const bool          shown   = value_is( model, "Jump", "Space, Wheel Down" ) && value_is( model, "Move back", "Not bound" ) && forward && forward->m_conflict &&
-			                   std::strstr( forward->m_note, "Remote view" ) && row_of( model, "Remote view" )->m_conflict;
+			const bool          shown   = value_is( model, "Jump", "Space, Wheel Down" ) && value_is( model, "Move back", "Not bound" ) && forward && forward->m_other_count == 1 &&
+			                   std::strcmp( forward->m_others[ 0 ], "W: Remote view" ) == 0 && std::strcmp( forward->m_shared_key, "W" ) == 0 && row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
 
 			const std::size_t jump   = model.find( "+jump" );
 			const bool        escape = model.begin_capture( jump ) && value_is( model, "Jump", "Press a key" ) && !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
 			                    game.m_log.empty( ) && value_is( model, "Jump", "Space, Wheel Down" );
 
-			// E did Use: Jump takes it, keeps its other keys, and says what it took.
-			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+jump\";" &&
-			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "Not bound" ) && std::strstr( row_of( model, "Jump" )->m_note, "Use" ) &&
+			// E did Use: it does both now (#710), as one bind, and each row shows the other.
+			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+use; +jump\";" &&
+			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) && std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E: Use" ) == 0 &&
 			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" && row_of( model, "Jump" )->m_key_count == 3 &&
 			                   row_of( model, "Jump" )->m_key_codes[ 1 ] == settings::key_named( "SPACE" ) && std::strcmp( row_of( model, "Jump" )->m_key_names[ 2 ], "Wheel Down" ) == 0;
 			game.m_log.clear( );
@@ -383,25 +384,25 @@ namespace p2sr::tests {
 			// a key the action has already sends nothing.
 			const bool again = model.begin_capture( jump ) && model.capture_key( settings::key_named( "SPACE" ) ) && game.m_log.empty( ) && !model.capturing( );
 
-			// a key bound to something off the list: the row says what it ran.
-			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) && game.m_log == "bind \"1\" \"+use\";" &&
-			                   std::strstr( row_of( model, "Use" )->m_note, "toggle developer" );
+			// a key that runs something off the list keeps it, and the row shows it as text.
+			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) && game.m_log == "bind \"1\" \"toggle developer; +use\";" &&
+			                   std::strcmp( row_of( model, "Use" )->m_others[ 0 ], "1: toggle developer" ) == 0 && row_of( model, "Use" )->m_other_count == 2;
 			game.m_log.clear( );
 
 			// clearing one action of a shared key keeps the other on it.
 			const bool cleared = model.clear_key( model.find( "+forward" ) ) && game.m_log == "bind \"w\" \"+remote_view\";" && value_is( model, "Move forward", "Not bound" ) &&
-			                     value_is( model, "Remote view", "W" ) && !row_of( model, "Remote view" )->m_conflict;
+			                     value_is( model, "Remote view", "W" ) && row_of( model, "Remote view" )->m_other_count == 0;
 			game.m_log.clear( );
 
-			// removing one key unbinds only it; the action keeps the rest.
-			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) && game.m_log == "unbind \"e\";" && value_is( model, "Jump", "Space, Wheel Down" ) &&
+			// removing one key takes the action off only it; the key keeps the rest.
+			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+use\";" && value_is( model, "Jump", "Space, Wheel Down" ) &&
 			                     !model.remove_key( jump, settings::key_named( "e" ) ) && !model.remove_key( jump, settings::key_none );
 
 			// the page reads the engine again when it opens: what it set, and a
 			// bind made in the console since.
 			game.m_binds[ settings::key_named( "q" ) ] = "+jump";
 			model.refresh( );
-			const bool kept = value_is( model, "Jump", "Q, Space, Wheel Down" ) && value_is( model, "Use", "1" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
+			const bool kept = value_is( model, "Jump", "Q, Space, Wheel Down" ) && value_is( model, "Use", "1, E" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
 
 			// more keys than the row shows one by one are still counted.
 			game.m_binds[ settings::key_named( "MOUSE4" ) ] = "+jump";
@@ -982,7 +983,62 @@ namespace p2sr::tests {
 			       model.find( "load_quick" ) == GameOptionsModel::option_count( );
 		}
 
+		// #710: a key runs a game action, a setting bind and a command the page
+		// doesn't know; each can go without the others.
+		bool test_several_commands( ) {
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "k" ) ] = "+jump; say hi";
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			// a command that isn't held goes before one that is: the game runs a
+			// bind that starts with "+" again when the key goes up.
+			const bool mixed = model.begin_capture( model.add_setting_bind( "p2sr_setting_toggle feature_hud" ) ) && model.capture_key( settings::key_named( "k" ) ) &&
+			                   game.m_binds[ settings::key_named( "k" ) ] == "p2sr_setting_toggle feature_hud; +jump; say hi" && model.setting_bind_count( ) == 1 && value_is( model, "Jump", "K" ) &&
+			                   row_of( model, "Jump" )->m_other_count == 2;
+
+			// the row's own remove buttons: the setting bind, then the text.
+			const std::size_t jump = model.find( "+jump" );
+			const bool        one  = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump; say hi" && model.setting_bind_count( ) == 0 && !model.remove_other( jump, 1 );
+			const bool        all  = model.clear_shared_key( jump ) && game.m_binds[ settings::key_named( "k" ) ].empty( ) && !model.clear_shared_key( jump );
+
+			// more than the game's console takes on one line: nothing is lost.
+			const std::string full( 490, 'x' );
+			game.m_binds[ settings::key_named( "k" ) ] = full;
+			model.refresh( );
+			const bool kept = model.begin_capture( jump ) && !model.capture_key( settings::key_named( "k" ) ) && game.m_binds[ settings::key_named( "k" ) ] == full && row_of( model, "Jump" )->m_conflict;
+			return mixed && one && all && kept;
+		}
+
+		// #710: the releases the game leaves out when a key runs several
+		// commands.
+		bool test_held_keys( ) {
+			char       line[ 128 ];
+			const auto missing = [ &line ]( const char* bind ) {
+				return missing_releases( bind, 65, line, sizeof( line ) ) ? line : "";
+			};
+			const bool lines = std::strcmp( missing( "+jump; +use" ), "-use 65" ) == 0 && std::strcmp( missing( "say hi; +jump" ), "-jump" ) == 0 &&
+			                   std::strcmp( missing( "+jump; +use; +duck" ), "-use;-duck 65" ) == 0 && !missing( "+jump" )[ 0 ] && !missing( "say hi; say +1" )[ 0 ] && !missing( "" )[ 0 ] && !missing( nullptr )[ 0 ];
+
+			std::string    log;
+			held_sources_t sources{ };
+			sources.m_binding = []( void*, std::int32_t code ) {
+				return code == 20 ? "+jump; +use" : code == 21 ? "+duck"
+				                                               : "";
+			};
+			sources.m_command = []( void* context, const char* command ) {
+				*static_cast< std::string* >( context ) += command;
+				return true;
+			};
+			sources.m_context = &log;
+			for( std::int32_t code = 19; code < 23; ++code )
+				release_key( sources, code );
+			return lines && log == "-use 20";
+		}
+
 		constexpr test_t tests[]{
+		    { "game options several commands", test_several_commands },
+		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },
 		    { "game options binds page", test_binds_page },
 		    { "game options setting binds", test_setting_binds },

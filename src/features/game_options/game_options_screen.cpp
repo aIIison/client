@@ -32,6 +32,11 @@ namespace p2sr::game_options {
 		    { "value", ui_value_t::text, offsetof( option_row_t, m_value ), sizeof( option_row_t::m_value ) },
 		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
 		    { "key_count", ui_value_t::integer, offsetof( option_row_t, m_key_count ), 0 },
+		    { "other_count", ui_value_t::integer, offsetof( option_row_t, m_other_count ), 0 },
+		    { "other0", ui_value_t::text, offsetof( option_row_t, m_others ) + 0 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
+		    { "other1", ui_value_t::text, offsetof( option_row_t, m_others ) + 1 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
+		    { "other2", ui_value_t::text, offsetof( option_row_t, m_others ) + 2 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
+		    { "shared_key", ui_value_t::text, offsetof( option_row_t, m_shared_key ), sizeof( option_row_t::m_shared_key ) },
 		    { "code0", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 0 * sizeof( std::int32_t ), 0 },
 		    { "code1", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 1 * sizeof( std::int32_t ), 0 },
 		    { "code2", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 2 * sizeof( std::int32_t ), 0 },
@@ -41,7 +46,7 @@ namespace p2sr::game_options {
 		    { "key2", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 2 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
 		    { "key3", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 3 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
 		};
-		static_assert( row_keys == 4, "one code and key field per shown key" );
+		static_assert( row_keys == 4 && row_others == 3, "one code and key field per shown key, one field per other command" );
 
 		const ui_field_t section_fields[]{
 		    { "index", ui_value_t::integer, offsetof( option_section_t, m_index ), 0 },
@@ -167,6 +172,19 @@ namespace p2sr::game_options {
 			std::int32_t       code{ };
 			if( argument_number( arguments, count, code, 1 ) )
 				screen.m_model.remove_key( argument_option( arguments, count ), code );
+			screen.publish( );
+		} );
+		// what else a row's keys do (#710): one of them, or the key's all.
+		event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       index{ };
+			if( argument_number( arguments, count, index, 1 ) && index >= 0 )
+				screen.m_model.remove_other( argument_option( arguments, count ), static_cast< std::size_t >( index ) );
+			screen.publish( );
+		} );
+		event( "clear_shared", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.clear_shared_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and

@@ -66,6 +66,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/update_check/update_check.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
+  src/features/game_options/held_keys.cpp
   src/features/game_options/old_keys.cpp
   src/features/game_options/remembered_cvar.cpp
   src/features/chamber_backdrop.cpp
