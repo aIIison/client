@@ -265,8 +265,13 @@ namespace p2sr::triggers {
 
 	void TriggerTools::set_editor_enabled( bool enabled ) {
 		m_editor_enabled.store( enabled, std::memory_order_relaxed );
-		if( !enabled && m_editor.editing( ) )
-			stop( );
+		if( enabled || !m_editor.editing( ) )
+			return;
+
+		const bool dirty = m_editor.dirty( );
+		stop( );
+		if( dirty )
+			say( "The trigger editor was switched off: unsaved trigger edits were dropped." );
 	}
 
 	void TriggerTools::set_view_enabled( bool enabled ) {

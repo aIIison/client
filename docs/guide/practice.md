@@ -54,6 +54,9 @@ game shows through the left side; the panel on the right has:
 - **Save and test**, **Hide** (the zones stay drawn), **Stop editing** and **Share**. An
   **Unsaved** tag shows while you have changes.
 
+Switching to Run mode closes the editor, drops what you haven't saved and clears the zones from
+the screen.
+
 ### Sharing a trigger set
 
 **Share** opens a panel over the game, like the HUD editor's (see
