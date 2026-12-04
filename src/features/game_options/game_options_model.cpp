@@ -448,23 +448,6 @@ namespace p2sr::game_options {
 		build( );
 	}
 
-	bool GameOptionsModel::matches( std::size_t index ) const noexcept {
-		if( !valid( index ) ) {
-			const setting_bind_row_t& row = m_setting_binds[ index - setting_bind_base ];
-			return !m_query[ 0 ] || contains_without_case( row.m_label, m_query ) || contains_without_case( row.m_description, m_query ) ||
-			       contains_without_case( setting_binds_section, m_query ) || contains_without_case( row.m_command, m_query );
-		}
-
-		const option_t& option = options[ index ];
-		return !m_query[ 0 ] || contains_without_case( option.m_label, m_query ) || contains_without_case( option.m_description, m_query ) ||
-		       contains_without_case( option.m_section, m_query ) || contains_without_case( option.m_variable, m_query );
-	}
-
-	void GameOptionsModel::set_query( const char* query ) {
-		copy_text( m_query, query ? query : "" );
-		build( );
-	}
-
 	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
 		for( std::size_t index = 0; label && index < m_section_count; ++index ) {
 			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) && std::strcmp( m_sections[ index ].m_label, label ) == 0 )
@@ -474,21 +457,10 @@ namespace p2sr::game_options {
 		return -1;
 	}
 
-	std::size_t GameOptionsModel::matching_rows( page_t page ) const noexcept {
-		std::size_t count{ };
-		for( std::size_t index = 0; index < m_count; ++index ) {
-			if( m_rows[ index ].m_page == static_cast< std::int32_t >( page ) && !m_rows[ index ].m_heading )
-				++count;
-		}
-
-		return count;
-	}
-
 	void GameOptionsModel::build( ) {
 		m_count         = 0;
 		m_section_count = 0;
 		const option_t* section_start{ };  // the first shown option of the section being listed
-		const option_t* heading_start{ };  // the same, for the section whose heading is the last one in the rows
 		std::int32_t    page_sections[ page_count ]{ };
 		for( std::size_t index = 0; index < options_size && m_count < max_rows; ++index ) {
 			const option_t& option = options[ index ];
@@ -496,10 +468,10 @@ namespace p2sr::game_options {
 			if( !value.m_present )
 				continue;
 
-			// a sub-section starts with its first shown option, whatever the
-			// search: the navigation lists it all the same.
-			const auto page = static_cast< std::size_t >( option.m_page );
-			if( !section_start || section_start->m_page != option.m_page || std::strcmp( section_start->m_section, option.m_section ) != 0 ) {
+			// a sub-section starts with its first shown option.
+			const auto page        = static_cast< std::size_t >( option.m_page );
+			const bool new_section = !section_start || section_start->m_page != option.m_page || std::strcmp( section_start->m_section, option.m_section ) != 0;
+			if( new_section ) {
 				section_start = &option;
 				if( m_section_count < max_sections ) {
 					option_section_t& section = m_sections[ m_section_count++ ];
@@ -509,13 +481,10 @@ namespace p2sr::game_options {
 					copy_text( section.m_label, option.m_section );
 				}
 			}
-			if( !matches( index ) )
-				continue;
 
 			// a heading goes before the first listed option of its sub-section.
 			const std::int32_t section = page_sections[ page ] - 1;
-			if( heading_start != section_start && m_count < max_rows - 1 ) {
-				heading_start         = section_start;
+			if( new_section && m_count < max_rows - 1 ) {
 				option_row_t& heading = m_rows[ m_count++ ];
 				heading               = { };
 				heading.m_id          = -1;
@@ -598,8 +567,6 @@ namespace p2sr::game_options {
 		bool heading{ };
 		for( std::size_t index = 0; index < m_setting_bind_count && m_count < max_rows; ++index ) {
 			const std::size_t option = setting_bind_base + index;
-			if( !matches( option ) )
-				continue;
 
 			if( !heading && m_count < max_rows - 1 ) {
 				heading             = true;
@@ -703,6 +670,10 @@ namespace p2sr::game_options {
 		const bool                           done   = !others.empty( ) && bind( others[ 0 ].m_code, "" );
 		relist( );
 		return done;
+	}
+
+	const char* GameOptionsModel::name_of( std::size_t option ) const noexcept {
+		return valid( option ) ? options[ option ].m_variable : key_command( option );
 	}
 
 	std::size_t GameOptionsModel::find( const char* name ) const noexcept {

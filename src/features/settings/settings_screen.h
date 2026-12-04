@@ -59,6 +59,12 @@ namespace p2sr::settings {
 		// page's own data model. false when the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
+		// the search's field and matches on that page too (#721): binds "query",
+		// "searching", "results" and "truncated" and the events
+		// "search( text )", "search_key( key )" and "result( index )", which the
+		// document shows as the list does. after bind_navigation.
+		bool bind_search( ui_model_t model );
+
 		// before the page destroys that model.
 		void unbind_navigation( ui_model_t model ) noexcept;
 
@@ -86,14 +92,17 @@ namespace p2sr::settings {
 		// show the section with this label in the list; false when none has it.
 		bool select_section( const char* label );
 
-		// the search (#610): the bar's field on the list searches every
+		// the search (#610): the bar's field on every page (#721) searches every
 		// page's rows and lists the matches by page. a page offers its rows
 		// with a source (by its add_page id, after add_page); a page without
 		// one is found by its name. false for an unknown page.
 		bool add_search_source( const char* id, const search_source_t& source );
 
-		// runs a search (the field's text); an empty one shows the list again.
+		// runs a search (the field's text); an empty one shows the page again.
 		void set_query( const char* query );
+
+		// the page showing changes: a search there is over.
+		void end_search( );
 
 		// opens a match (its result index): its page at its sub-section with
 		// its row highlighted, ending the search. false for no match there.
@@ -173,6 +182,9 @@ namespace p2sr::settings {
 		// pushes everything the document shows after the model changed.
 		void publish( );
 
+		// every model showing the search needs it again.
+		void publish_search( );
+
 		// every model the navigation is bound into needs these again.
 		void publish_navigation( );
 
@@ -216,6 +228,7 @@ namespace p2sr::settings {
 			ui_model_t      m_model;
 			std::int32_t    m_subsection;
 			bool            m_turned;  // flips with each change, replaying .page-turn's fade
+			bool            m_search;  // it shows the search too
 		};
 
 		// the slot a model's navigation is bound in; null for none.

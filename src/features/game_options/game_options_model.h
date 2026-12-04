@@ -168,18 +168,6 @@ namespace p2sr::game_options {
 		// from the next refresh( ) on; none keeps a fixed list of common ones.
 		void set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept;
 
-		// the search: the rows list only the options whose label,
-		// description, sub-section or variable hold it, without case; empty
-		// lists every option. the sub-sections stay as they are.
-		void set_query( const char* query );
-
-		const char* query( ) const noexcept {
-			return m_query;
-		}
-
-		// how many options of a page the rows list now.
-		std::size_t matching_rows( page_t page ) const noexcept;
-
 		// every page's sub-sections, in order, each page's numbered from 0;
 		// one without a shown option is left out.
 		const option_section_t* sections( ) const noexcept {
@@ -224,6 +212,9 @@ namespace p2sr::game_options {
 		// binds' included), for the console's p2sr_options; option_count( )
 		// when there is none.
 		std::size_t find( const char* name ) const noexcept;
+
+		// the other way: what find( ) knows an option by; null for none.
+		const char* name_of( std::size_t option ) const noexcept;
 
 		// key rows: capture waits for the next key; Escape cancels it (the
 		// game ignores binds on Escape: a run of tests/game/options.cfg left
@@ -321,7 +312,6 @@ namespace p2sr::game_options {
 		void drop_kept( const char* command ) noexcept;
 		void build( );
 		void build_key_row( option_row_t& row, std::size_t option );
-		bool matches( std::size_t option ) const noexcept;
 
 		// a key row's command, label and whether the option is one: the
 		// page's own key rows and Setting binds alike.
@@ -357,6 +347,5 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_count{ };
 		std::array< option_section_t, max_sections >                m_sections{ };
 		std::size_t                                                 m_section_count{ };
-		char                                                        m_query[ 64 ]{ };
 	};
 }

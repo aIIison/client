@@ -286,38 +286,6 @@ namespace p2sr::tests {
 			return navigation && every && found && row;
 		}
 
-		// #327: a search lists only the matching options, each under its
-		// sub-section's heading, and leaves the navigation as it was; an
-		// empty one lists everything again.
-		bool test_search( ) {
-			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-			const std::size_t all      = *model.row_count( );
-			const std::size_t sections = *model.section_count( );
-
-			model.set_query( "MUSIC" );
-			const bool volume = model.matching_rows( page_t::audio ) == 1 && model.matching_rows( page_t::video ) == 0 && *model.section_count( ) == sections && row_of( model, "Music volume" ) &&
-			                    !row_of( model, "Master volume" ) && std::strcmp( model.query( ), "MUSIC" ) == 0;
-
-			// by sub-section and by variable too: Binds' Portal gun lists
-			// both of its keys, Video the row named after it.
-			model.set_query( "portal gun" );
-			const bool section = model.matching_rows( page_t::binds ) == 2 && model.matching_rows( page_t::video ) == 0 && row_of( model, "Fire blue portal" );
-			model.set_query( "fps_max" );
-			const bool variable = model.matching_rows( page_t::video ) == 1 && row_of( model, "FPS cap" ) && model.rows( )[ 0 ].m_heading &&
-			                      std::strcmp( model.rows( )[ 0 ].m_label, "Display" ) == 0;
-
-			model.set_query( "nothing like this" );
-			const bool none = *model.row_count( ) == 0;
-			model.set_query( "" );
-			const bool back = *model.row_count( ) == all;
-
-			if( !( volume && section && variable && none && back ) )
-				std::printf( "\n  volume=%d section=%d variable=%d none=%d back=%d\n", volume, section, variable, none, back );
-			return volume && section && variable && none && back;
-		}
-
 		// the display mode isn't known until it is picked; then the size and
 		// the mode go out together, as mat_setvideomode takes them.
 		bool test_video_mode( ) {
@@ -706,6 +674,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+			config.add( { "sample_scale", "client", "Sample", "Sample scale", "A row of the list.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !settings.open( ) )
 				return false;
 
@@ -731,8 +700,29 @@ namespace p2sr::tests {
 
 			screen.select_section( 0 );
 			const bool ended = screen.highlight( ) == -1;
+
+			// #721: a search from one of these pages is the same one: another
+			// page's row, by its variable, then a row of the list.
+			screen.open( page_t::audio );
+			settings.set_query( "fps_max" );
+			const settings::search_result_t* cap   = settings.search( ).first_match( );
+			const bool                       other = cap && std::strcmp( cap->m_label, "FPS cap" ) == 0 && settings.open_result( static_cast< std::size_t >( cap->m_index ) ) &&
+			                   ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) && !ui.showing( GameOptionsScreen::screen_ids[ 1 ] );
+			settings.set_query( "sample scale" );
+			const settings::search_result_t* scale = settings.search( ).first_match( );
+			const bool                       list  = scale && scale->m_page == -1 && settings.open_result( static_cast< std::size_t >( scale->m_index ) ) && ui.showing( settings::SettingsScreen::screen_id ) &&
+			                  !ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) && settings.highlight( ) == static_cast< std::int32_t >( config.find( "sample_scale" ) );
+
+			// picking a sub-section, or leaving the page, ends a search.
+			screen.open( page_t::binds );
+			settings.set_query( "jump" );
+			screen.select_section( 1 );
+			const bool picked = !settings.search( ).searching( );
+			settings.set_query( "jump" );
+			screen.close( );
+			const bool left = !settings.search( ).searching( );
 			screen.remove( );
-			return found && opened && audio && binds && ended;
+			return found && opened && audio && binds && ended && other && list && picked && left;
 		}
 
 		// #249: the FOVs kept in the client's own config, off the Settings
@@ -924,11 +914,7 @@ namespace p2sr::tests {
 			                  value_is( model, "other_row: toggle", "K" ) && model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
 			const bool gone = by_key && by_menu && kept && bind_l( );
 
-			// the search finds them by row and by group.
-			model.set_query( "while held" );
-			const bool found = row_of( model, "HUD: off while held" ) && !row_of( model, "Jump" );
-			model.set_query( "" );
-			return shown && added && cleared && gone && found;
+			return shown && added && cleared && gone;
 		}
 
 		// #424: an old key setting becomes a game bind once, over what the
@@ -1047,7 +1033,6 @@ namespace p2sr::tests {
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },
 		    { "game options sections", test_sections },
-		    { "game options search", test_search },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
 		    { "game options switch value", test_switch_value },
