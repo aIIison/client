@@ -270,19 +270,19 @@ namespace p2sr {
 		console_print( "[p2sr] coop role %s, partner %s, protocol %d, splitscreen %d\n", coop_role_name( bridge->m_role ), coop_partner_name( bridge->m_coop.partner( ) ),
 		               bridge->m_coop.protocol( ), bridge->m_game_state->m_splitscreen ? 1 : 0 );
 		console_print( "[p2sr] coop fields seconds %d portals %d team %d skin %d model %d portal origin %d secondary %d activated %d fired_by %d\n",
-		               fields.m_seconds_taken, fields.m_portals_placed, fields.m_team, fields.m_skin, fields.m_model_index, fields.m_portal_origin,
-		               fields.m_portal_secondary, fields.m_portal_activated, fields.m_portal_fired_by );
+		               fields.m_seconds_taken.offset( ), fields.m_portals_placed.offset( ), fields.m_team.offset( ), fields.m_skin.offset( ), fields.m_model_index.offset( ), fields.m_portal_origin.offset( ),
+		               fields.m_portal_secondary.offset( ), fields.m_portal_activated.offset( ), fields.m_portal_fired_by.offset( ) );
 
 		// the client's own view next to the server's, to compare in splitscreen.
 		const std::int32_t local  = bridge->m_engine_client->GetLocalPlayer( );
 		const void*        player = bridge->client_entity( local );
-		if( player && fields.m_seconds_taken > 0 && fields.m_portals_placed > 0 && fields.m_team > 0 )
-			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n", local, static_cast< double >( Address{ player }.at< float >( fields.m_seconds_taken ) ),
-			               Address{ player }.at< std::int32_t >( fields.m_portals_placed ), Address{ player }.at< std::int32_t >( fields.m_team ), bridge->current_tick( ) );
+		if( player && fields.m_seconds_taken.known( ) && fields.m_portals_placed.known( ) && fields.m_team.known( ) )
+			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n", local, static_cast< double >( fields.m_seconds_taken.of( player ) ),
+			               fields.m_portals_placed.of( player ), fields.m_team.of( player ), bridge->current_tick( ) );
 		if( bridge->m_server_active )
 			console_print( "[p2sr] coop server seconds %.4f tick %d\n", static_cast< double >( bridge->seconds_taken( ) ), bridge->current_tick( ) );
 		console_print( "[p2sr] coop end node model %d entity %d skin %d\n", bridge->end_node_model( ), bridge->m_end_node ? bridge->m_end_node_index : -1,
-		               bridge->m_end_node && fields.m_skin > 0 ? static_cast< int >( Address{ bridge->m_end_node }.at< std::uint8_t >( fields.m_skin ) ) : -1 );
+		               bridge->m_end_node && fields.m_skin.known( ) ? static_cast< int >( fields.m_skin.of( bridge->m_end_node ) ) : -1 );
 		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", bridge->m_scoreboard_portals, bridge->m_scoreboard_centiseconds );
 
 		// the connection the HUD shows (#612), and both channels it may come

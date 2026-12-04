@@ -86,24 +86,24 @@ namespace p2sr {
 		// a table's own fields first, then each nested table in order. the
 		// depth bound keeps a malformed table from recursing forever.
 		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length, std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
-			if( !table || !table->m_props || table->m_prop_count <= 0 || depth > 16 )
+			if( !table || !table->m_pProps || table->m_nProps <= 0 || depth > 16 )
 				return -1;
 
-			for( std::int32_t index = 0; index < table->m_prop_count; ++index ) {
-				const sdk::recv_prop_t& prop = table->m_props[ index ];
-				if( same_name( prop.m_name, part, length ) ) {
+			for( std::int32_t index = 0; index < table->m_nProps; ++index ) {
+				const sdk::recv_prop_t& prop = table->m_pProps[ index ];
+				if( same_name( prop.m_pVarName, part, length ) ) {
 					*found = &prop;
-					return prop.m_offset;
+					return prop.m_Offset;
 				}
 			}
 
-			for( std::int32_t index = 0; index < table->m_prop_count; ++index ) {
-				const sdk::recv_prop_t& prop = table->m_props[ index ];
-				if( !prop.m_data_table )
+			for( std::int32_t index = 0; index < table->m_nProps; ++index ) {
+				const sdk::recv_prop_t& prop = table->m_pProps[ index ];
+				if( !prop.m_pDataTable )
 					continue;
-				const std::int32_t offset = find_prop( prop.m_data_table, part, length, depth + 1, found );
+				const std::int32_t offset = find_prop( prop.m_pDataTable, part, length, depth + 1, found );
 				if( offset >= 0 )
-					return prop.m_offset + offset;
+					return prop.m_Offset + offset;
 			}
 
 			return -1;
@@ -133,7 +133,7 @@ namespace p2sr {
 				return total;
 
 			// the next name is a field of this one's own table.
-			table = prop->m_data_table;
+			table = prop->m_pDataTable;
 			part  = dot + 1;
 			if( !table )
 				return -1;
@@ -146,8 +146,8 @@ namespace p2sr {
 
 		// the list is the client's own; the bound only guards a broken one.
 		std::int32_t steps{ };
-		for( const sdk::client_class_t* entry = head; entry && steps < 4096; entry = entry->m_next, ++steps ) {
-			if( entry->m_network_name && std::strcmp( entry->m_network_name, name ) == 0 )
+		for( const sdk::client_class_t* entry = head; entry && steps < 4096; entry = entry->m_pNext, ++steps ) {
+			if( entry->m_pNetworkName && std::strcmp( entry->m_pNetworkName, name ) == 0 )
 				return entry;
 		}
 

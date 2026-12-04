@@ -80,7 +80,7 @@ namespace p2sr {
 		}
 
 		const sdk::client_class_t* animating = find_client_class( classes, "CBaseAnimating" );
-		const sdk::recv_table_t*   table     = animating ? animating->m_table : nullptr;
+		const sdk::recv_table_t*   table     = animating ? animating->m_pRecvTable : nullptr;
 		m_model_index                        = recv_prop_offset( table, "m_nModelIndex" );
 		m_render_colour                      = recv_prop_offset( table, "m_clrRender" );
 		m_pose_parameters                    = recv_prop_offset( table, "m_flPoseParameter" );

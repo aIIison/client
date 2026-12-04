@@ -5,6 +5,7 @@
 
 namespace p2sr::game_options {
 	namespace {
+		// a string_view: the parts are slices of the bind, with no copy.
 		std::string_view trimmed( std::string_view text ) noexcept {
 			while( !text.empty( ) && ( text.front( ) == ' ' || text.front( ) == '\t' ) )
 				text.remove_prefix( 1 );

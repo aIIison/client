@@ -79,7 +79,7 @@ engine draws its first frame.
 | Line | What it does |
 |---|---|
 | any console command | runs it as if typed into the console (`map sp_a1_intro3`, `sv_cheats 1`) |
-| `p2sr_wait <frames>` | waits that many frames |
+| `p2sr_wait <frames>` | waits that many frames; `game_test.ps1` runs the game at 60 a second unless the test's settings name a rate |
 | `p2sr_wait_seconds <seconds>` | waits that long (an uncapped game runs thousands of frames a second, so frames don't keep time) |
 | `p2sr_wait_event <event> [seconds]` | waits for a game event (`map_loaded`, `level_start`, `cm_timer_start`, ... the names in `events.h`); fails if it doesn't come within the limit (default 60 s) |
 | `p2sr_expect_state map <name>` | fails unless the current map is `<name>` |

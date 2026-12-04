@@ -69,6 +69,11 @@ if ($Installed) {
     $data = $runFolder
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+# the scripts' waits are frames: 60 of them a second, unless the test's own
+# settings name a rate, so that a wait lasts as long on every computer.
+$config = Join-Path $data 'config.ini'
+$settings = if (Test-Path -LiteralPath $config) { [IO.File]::ReadAllText($config).TrimEnd() } else { 'version = 2' }
+if ($settings -notmatch '(?m)^game_options\.fps_max') { [IO.File]::WriteAllText($config, "$settings`ngame_options.fps_max = 60`n") }
 # DXVK's own log (its version, the device it picked) goes with the client's,
 # never into the game folder.
 $gameEnvironment.DXVK_LOG_PATH = (Resolve-Path -LiteralPath (Join-Path $data 'logs')).Path

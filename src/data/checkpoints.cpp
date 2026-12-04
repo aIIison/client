@@ -20,6 +20,7 @@ namespace p2sr {
 		}
 	}
 
+	// string_views: slices of the name, with no terminator and no copy.
 	bool player_split( const char* name, player_split_t& player ) noexcept {
 		constexpr std::string_view players[]{ "Blue", "Orange" };
 		player = { };

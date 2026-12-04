@@ -8,11 +8,11 @@ namespace p2sr::sdk {
 	struct InputEvent {
 		static constexpr int button_released{ 1 };
 
-		int m_type;
-		int m_tick;
-		int m_data;  // the key, by its engine code (ButtonCode_t), for a press or release
-		int m_data2;
-		int m_data3;
+		int m_nType;
+		int m_nTick;
+		int m_nData;  // the key, by its engine code (ButtonCode_t), for a press or release
+		int m_nData2;
+		int m_nData3;
 	};
 	static_assert( sizeof( InputEvent ) == 20 );
 

@@ -51,8 +51,8 @@ namespace p2sr {
 		const int              count  = input->GetEventCount( );
 		const sdk::InputEvent* events = count > 0 ? input->GetEventData( ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
-			if( events[ index ].m_type == sdk::InputEvent::button_released && releases->m_count < releases->m_codes.size( ) )
-				releases->m_codes[ releases->m_count++ ] = events[ index ].m_data;
+			if( events[ index ].m_nType == sdk::InputEvent::button_released && releases->m_count < releases->m_codes.size( ) )
+				releases->m_codes[ releases->m_count++ ] = events[ index ].m_nData;
 		}
 	}
 

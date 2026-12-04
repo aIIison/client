@@ -30,12 +30,6 @@ namespace p2sr {
 
 		// a placement whose portal never shows moving is dropped after this.
 		constexpr std::uint32_t portal_wait_frames{ 120 };
-
-		template < typename value_t >
-		value_t field( const void* entity, std::int32_t offset ) noexcept {
-			return Address{ entity }.at< value_t >( offset );
-		}
-
 	}
 
 	void EngineBridge::install_coop( ) {
@@ -74,30 +68,30 @@ namespace p2sr {
 		const sdk::client_class_t* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
 		fields                                 = client_fields_t{ };
 		if( const sdk::client_class_t* player = find_client_class( classes, "CPortal_Player" ) ) {
-			fields.m_seconds_taken  = recv_prop_offset( player->m_table, "m_StatsThisLevel.fNumSecondsTaken" );
-			fields.m_portals_placed = recv_prop_offset( player->m_table, "m_StatsThisLevel.iNumPortalsPlaced" );
-			fields.m_team           = recv_prop_offset( player->m_table, "m_iTeamNum" );
-			fields.m_local_origin   = recv_prop_offset( player->m_table, "portallocaldata.m_vecOrigin" );
-			fields.m_other_origin   = recv_prop_offset( player->m_table, "portalnonlocaldata.m_vecOrigin" );
-			fields.m_velocity       = recv_prop_offset( player->m_table, "m_vecVelocity[0]" );
-			fields.m_flags          = recv_prop_offset( player->m_table, "m_fFlags" );
+			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
+			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
+			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
+			fields.m_local_origin   = recv_prop_offset( player->m_pRecvTable, "portallocaldata.m_vecOrigin" );
+			fields.m_other_origin   = recv_prop_offset( player->m_pRecvTable, "portalnonlocaldata.m_vecOrigin" );
+			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
+			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
 		}
-		if( fields.m_local_origin <= 0 || fields.m_velocity <= 0 || fields.m_flags <= 0 )
+		if( !fields.m_local_origin.known( ) || !fields.m_velocity.known( ) || !fields.m_flags.known( ) )
 			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone splits stay empty as a guest" );
-		if( fields.m_other_origin <= 0 )
+		if( !fields.m_other_origin.known( ) )
 			add_problem( "coop guest: the client's partner position field wasn't found; the partner's zone rules are off as a guest" );
 		install_client_buttons( );
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {
-			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_table, "m_nSkin" );
-			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_table, "m_nModelIndex" );
+			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
+			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nModelIndex" );
 		}
 		fields.m_portal = find_client_class( classes, "CProp_Portal" );
 		if( fields.m_portal ) {
-			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_table, "m_vecOrigin" );
-			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_table, "m_bIsPortal2" );
-			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_table, "m_bActivated" );
-			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_table, "m_hFiredByPlayer" );
+			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_vecOrigin" );
+			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bIsPortal2" );
+			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bActivated" );
+			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_hFiredByPlayer" );
 		}
 
 		// every user message reaches the client here; ScoreboardTempUpdate
@@ -113,23 +107,23 @@ namespace p2sr {
 
 		// what a guest can fire, and why not.
 		const bool entities                                                     = m_entity_list && m_engine_client;
-		const bool timer                                                        = entities && fields.m_seconds_taken > 0 && m_bonus_challenge;
+		const bool timer                                                        = entities && fields.m_seconds_taken.known( ) && m_bonus_challenge;
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] = timer;
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = timer && scoreboard;
 		if( !timer )
 			add_problem( "coop guest: the client's player statistics weren't found; cm_timer_start and cm_timer_stop are off as a guest" );
 
-		m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] = entities && fields.m_portals_placed > 0 && fields.m_portal && fields.m_portal_origin > 0 &&
-		                                                                         fields.m_portal_secondary > 0 && fields.m_portal_activated > 0 && fields.m_portal_fired_by > 0;
+		m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] = entities && fields.m_portals_placed.known( ) && fields.m_portal && fields.m_portal_origin.known( ) &&
+		                                                                         fields.m_portal_secondary.known( ) && fields.m_portal_activated.known( ) && fields.m_portal_fired_by.known( );
 		if( !m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] )
 			add_problem( "coop guest: the client's portal fields weren't found; portal_placed is off as a guest" );
 
-		const bool node_fields                                            = entities && fields.m_base_animating && fields.m_skin > 0 && fields.m_model_index > 0 && fields.m_team > 0;
+		const bool node_fields                                            = entities && fields.m_base_animating && fields.m_skin.known( ) && fields.m_model_index.known( ) && fields.m_team.known( );
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_flags ) ] = node_fields && m_model_info && m_signatures->model_info_get_model_index_slot;
 		if( !node_fields )
 			add_problem( "coop guest: the client's end node fields weren't found; cm_flags is off as a guest" );
 		else if( !m_model_info || !m_signatures->model_info_get_model_index_slot )
-			add_problem( "coop guest: the model lookup isn't available on this OS yet (#165); cm_flags is off as a guest" );
+			add_problem( "coop guest: the model lookup isn't available on this OS yet; cm_flags is off as a guest" );
 
 		install_coop_level_timing( );
 	}
@@ -215,11 +209,11 @@ namespace p2sr {
 		// online the guest is entity 2 and the host 1; a splitscreen slot's
 		// player is the slot's entity.
 		const std::int32_t local = m_client_view_slot >= 0 ? static_cast< std::int32_t >( index ) + 1 : m_engine_client->GetLocalPlayer( );
-		const void*        own   = names.m_local_origin > 0 && names.m_velocity > 0 && names.m_flags > 0 ? client_entity( local ) : nullptr;
+		const void*        own   = names.m_local_origin.known( ) && names.m_velocity.known( ) && names.m_flags.known( ) ? client_entity( local ) : nullptr;
 		if( own ) {
-			const std::uint32_t flags = field< std::uint32_t >( own, names.m_flags );
-			player.m_position         = field< vector_t >( own, names.m_local_origin );
-			player.m_velocity         = field< vector_t >( own, names.m_velocity );
+			const std::uint32_t flags = names.m_flags.of( own );
+			player.m_position         = names.m_local_origin.of( own );
+			player.m_velocity         = names.m_velocity.of( own );
 			player.m_grounded         = ( flags & sdk::entity_flag_on_ground ) != 0;
 			player.m_ducked           = ( flags & sdk::entity_flag_ducking ) != 0;
 			player.m_known            = true;
@@ -228,9 +222,9 @@ namespace p2sr {
 
 		// the partner: its position only, a snapshot late; its velocity and
 		// buttons never reach this client.
-		const void* other = names.m_other_origin > 0 && ( local == 1 || local == 2 ) ? client_entity( 3 - local ) : nullptr;
+		const void* other = names.m_other_origin.known( ) && ( local == 1 || local == 2 ) ? client_entity( 3 - local ) : nullptr;
 		if( other ) {
-			partner.m_position = field< vector_t >( other, names.m_other_origin );
+			partner.m_position = names.m_other_origin.of( other );
 			partner.m_known    = true;
 		}
 	}
@@ -251,8 +245,8 @@ namespace p2sr {
 		const player_state_t& player = bridge->m_game_state->m_player;
 		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; known %d at %.1f %.1f %.1f velocity %.1f %.1f %.1f "
 		               "grounded %d ducked %d buttons 0x%x seen 0x%x; partner known %d at %.1f %.1f %.1f\n",
-		               bridge->m_client_view_slot, bridge->m_client_fields.m_local_origin, bridge->m_client_fields.m_other_origin, bridge->m_client_fields.m_velocity,
-		               bridge->m_client_fields.m_flags, bridge->m_buttons_wrapped ? "wrapped" : "not wrapped", player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
+		               bridge->m_client_view_slot, bridge->m_client_fields.m_local_origin.offset( ), bridge->m_client_fields.m_other_origin.offset( ), bridge->m_client_fields.m_velocity.offset( ),
+		               bridge->m_client_fields.m_flags.offset( ), bridge->m_buttons_wrapped ? "wrapped" : "not wrapped", player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
 		               static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ), static_cast< double >( player.m_velocity.m_x ),
 		               static_cast< double >( player.m_velocity.m_y ), static_cast< double >( player.m_velocity.m_z ), player.m_grounded ? 1 : 0, player.m_ducked ? 1 : 0,
 		               player.m_buttons, player.m_buttons_seen, bridge->m_game_state->m_partner.m_known ? 1 : 0, static_cast< double >( bridge->m_game_state->m_partner.m_position.m_x ),
@@ -332,8 +326,7 @@ namespace p2sr {
 	// to 0 once the transition fade is over.
 	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen ||
-		    variable != reinterpret_cast< const std::uint8_t* >( bridge->m_primary_fullscreen ) + sdk::ICvar::iconvar_offset )
+		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen || con_var_t::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
 		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->value_integer( ), bridge->coop_level_timed( ) ) )
@@ -394,7 +387,7 @@ namespace p2sr {
 
 		char line[ 64 ];
 		std::snprintf( line, sizeof( line ), "%s %d", coop_hello_command, coop_protocol );
-		m_engine_server->ClientCommand( m_server_globals->m_edicts + guest_client, line );
+		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, line );
 	}
 
 	bool EngineBridge::send_coop_sync( const char* line ) {
@@ -404,7 +397,7 @@ namespace p2sr {
 
 		char command[ max_coop_line + 32 ];
 		std::snprintf( command, sizeof( command ), "%s %s", coop_sync_command, line );
-		m_engine_server->ClientCommand( m_server_globals->m_edicts + guest_client, command );
+		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, command );
 		return true;
 	}
 
@@ -449,7 +442,7 @@ namespace p2sr {
 		if( m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] ) {
 			// the client's tick follows the server tick of the snapshots it
 			// gets, so the tick the count began is this one less the count.
-			const float seconds = field< float >( player, m_client_fields.m_seconds_taken );
+			const float seconds = m_client_fields.m_seconds_taken.of( player );
 			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds, tick, m_game_state->m_interval_per_tick ) );
 		}
 		if( m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] )
@@ -463,7 +456,7 @@ namespace p2sr {
 	// player fired. the entity list is walked only on those frames.
 	void EngineBridge::guest_portals( const void* player, std::int32_t local, std::int32_t tick ) {
 		const client_fields_t& fields = m_client_fields;
-		const std::int32_t     count  = field< std::int32_t >( player, fields.m_portals_placed );
+		const std::int32_t     count  = fields.m_portals_placed.of( player );
 		bool                   prime{ };
 		if( !m_guest_primed || count < m_guest_portals ) {
 			// a new level, or the statistic was reset: what is there now is
@@ -486,10 +479,10 @@ namespace p2sr {
 			if( !networkable || networkable->GetClientClass( ) != fields.m_portal )
 				continue;
 			const void* portal = client_entity( index );
-			if( !portal || handle_index( field< std::uint32_t >( portal, fields.m_portal_fired_by ) ) != local || !field< std::uint8_t >( portal, fields.m_portal_activated ) )
+			if( !portal || handle_index( fields.m_portal_fired_by.of( portal ) ) != local || !fields.m_portal_activated.of( portal ) )
 				continue;
 
-			const vector_t origin = field< vector_t >( portal, fields.m_portal_origin );
+			const vector_t origin = fields.m_portal_origin.of( portal );
 			seen_portal_t* seen   = nullptr;
 			for( seen_portal_t& entry : m_seen_portals ) {
 				if( entry.m_index == index || ( !seen && entry.m_index < 0 ) )
@@ -505,7 +498,7 @@ namespace p2sr {
 			seen->m_origin   = origin;
 			if( !prime && moved && m_guest_pending_portals > 0 ) {
 				--m_guest_pending_portals;
-				m_events->dispatch( portal_placed_event_t{ 0, field< std::uint8_t >( portal, fields.m_portal_secondary ) ? 1 : 0, origin, tick } );
+				m_events->dispatch( portal_placed_event_t{ 0, fields.m_portal_secondary.of( portal ) ? 1 : 0, origin, tick } );
 			}
 		}
 
@@ -536,7 +529,7 @@ namespace p2sr {
 				if( !networkable || networkable->GetClientClass( ) != fields.m_base_animating )
 					continue;
 				const void* entity = client_entity( index );
-				if( entity && field< std::int16_t >( entity, fields.m_model_index ) == model ) {
+				if( entity && fields.m_model_index.of( entity ) == model ) {
 					m_end_node_index = index;
 					m_end_node       = entity;
 				}
@@ -546,8 +539,8 @@ namespace p2sr {
 		}
 
 		cm_end_flags_t     flags{ };
-		const std::int32_t team = field< std::int32_t >( player, fields.m_team );
-		if( !cm_end_flags_from_skin( field< std::uint8_t >( m_end_node, fields.m_skin ), flags ) || ( team != coop_team_first && team != coop_team_second ) )
+		const std::int32_t team = fields.m_team.of( player );
+		if( !cm_end_flags_from_skin( fields.m_skin.of( m_end_node ), flags ) || ( team != coop_team_first && team != coop_team_second ) )
 			return;
 
 		const bool touched[ 2 ]{ team == coop_team_first ? flags.m_first : flags.m_second, team == coop_team_first ? flags.m_second : flags.m_first };

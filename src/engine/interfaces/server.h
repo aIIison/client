@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine_signatures.h"
+#include "game_state.h"
 #include "interface.h"
 #include "math_types.h"
 #include "tier1.h"
@@ -10,46 +11,47 @@
 
 namespace p2sr::sdk {
 
+	struct datamap_t;
 	struct edict_t;
 
 	// the server's CGlobalVars, as the public Alien Swarm SDK lays it out
 	// (globalvars_base.h, edict.h). Portal 2 reads tickcount at 0x18 and
 	// pEdicts at 0x58 itself, which pins the layout (docs/re/engine_events.md).
 	struct server_globals_t {
-		float        m_real_time;
-		std::int32_t m_frame_count;
-		float        m_absolute_frame_time;
-		float        m_cur_time;
-		float        m_frame_time;
-		std::int32_t m_max_clients;
-		std::int32_t m_tick_count;
-		float        m_interval_per_tick;
-		float        m_interpolation_amount;
-		std::int32_t m_sim_ticks_this_frame;
-		std::int32_t m_network_protocol;
-		void*        m_save_data;
-		bool         m_client;
-		std::int32_t m_timestamp_networking_base;
-		std::int32_t m_timestamp_randomize_window;
-		const char*  m_map_name;
-		std::int32_t m_map_version;
-		const char*  m_start_spot;
-		std::int32_t m_load_type;
-		bool         m_map_load_failed;
-		bool         m_deathmatch;
-		bool         m_coop;
-		bool         m_teamplay;
-		std::int32_t m_max_entities;
-		std::int32_t m_server_count;
-		edict_t*     m_edicts;
+		float        realtime;
+		std::int32_t framecount;
+		float        absoluteframetime;
+		float        curtime;
+		float        frametime;
+		std::int32_t maxClients;
+		std::int32_t tickcount;
+		float        interval_per_tick;
+		float        interpolation_amount;
+		std::int32_t simTicksThisFrame;
+		std::int32_t network_protocol;
+		void*        pSaveData;
+		bool         m_bClient;
+		std::int32_t nTimestampNetworkingBase;
+		std::int32_t nTimestampRandomizeWindow;
+		const char*  mapname;
+		std::int32_t mapversion;
+		const char*  startspot;
+		std::int32_t eLoadType;
+		bool         bMapLoadFailed;
+		bool         deathmatch;
+		bool         coop;
+		bool         teamplay;
+		std::int32_t maxEntities;
+		std::int32_t serverCount;
+		edict_t*     pEdicts;
 	};
 
 	// the client's CGlobalVarsBase is the first part of the same layout.
 	using client_globals_t = server_globals_t;
 
-	static_assert( offsetof( server_globals_t, m_tick_count ) == 0x18, "CGlobalVarsBase ABI changed" );
-	static_assert( offsetof( server_globals_t, m_map_name ) == 0x3c, "CGlobalVars ABI changed" );
-	static_assert( offsetof( server_globals_t, m_edicts ) == 0x58, "CGlobalVars ABI changed" );
+	static_assert( offsetof( server_globals_t, tickcount ) == 0x18, "CGlobalVarsBase ABI changed" );
+	static_assert( offsetof( server_globals_t, mapname ) == 0x3c, "CGlobalVars ABI changed" );
+	static_assert( offsetof( server_globals_t, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
 	// CUserCmd, the public SDK's layout (usercmd.h). Portal 2's
 	// CPlayerInfo::GetLastUserCommand copies these fields from the same
@@ -103,8 +105,43 @@ namespace p2sr::sdk {
 			return field< std::uint8_t >( game::portal2_engine_signatures( ).player_life_state );
 		}
 
+		const char* m_iName( ) noexcept {
+			return field< const char* >( game::portal2_engine_signatures( ).entity_target_name );
+		}
+
+		const vector_t& m_vecAbsOrigin( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_origin );
+		}
+
+		const vector_t& m_vecAbsVelocity( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_velocity );
+		}
+
+		const vector_t& m_angAbsRotation( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_angles );
+		}
+
+		// the collision box, in the entity's own axes.
+		const vector_t& m_vecMins( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).entity_collision_mins );
+		}
+
+		const vector_t& m_vecMaxs( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).entity_collision_maxs );
+		}
+
 		std::int32_t& m_nNextThinkTick( ) noexcept {
 			return field< std::int32_t >( game::portal2_engine_signatures( ).entity_next_think );
+		}
+
+		const datamap_t* GetDataDescMap( ) {
+			return call_virtual< const datamap_t* >( this, game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot );
+		}
+
+		// null pointers keep that part.
+		void Teleport( const vector_t* origin, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy ) {
+			call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >( this, game::portal2_engine_signatures( ).base_entity_teleport_slot, origin,
+			                                                                               angles, velocity, slow_high_accuracy );
 		}
 
 		void Think( ) {
@@ -122,6 +159,15 @@ namespace p2sr::sdk {
 
 	class CBasePlayer final : public CBaseEntity {
 	public:
+		const CUserCmd& m_LastCmd( ) noexcept {
+			return field< CUserCmd >( game::portal2_engine_signatures( ).player_last_command );
+		}
+
+		// the portals placed statistic.
+		std::int32_t iNumPortalsPlaced( ) noexcept {
+			return field< std::int32_t >( game::portal2_engine_signatures( ).player_portals_placed );
+		}
+
 		std::uint32_t m_hActiveWeapon( ) noexcept {
 			return field< std::uint32_t >( game::portal2_engine_signatures( ).player_active_weapon );
 		}
@@ -141,6 +187,19 @@ namespace p2sr::sdk {
 
 		const utl_vector_t< CCommandContext >& m_CommandContext( ) noexcept {
 			return field< utl_vector_t< CCommandContext > >( game::portal2_engine_signatures( ).player_command_context );
+		}
+	};
+
+	class CProp_Portal final : public CBaseEntity {
+	public:
+		// the second portal of a pair.
+		bool m_bIsPortal2( ) noexcept {
+			return field< std::uint8_t >( game::portal2_engine_signatures( ).portal_is_secondary ) != 0;
+		}
+
+		// where the placement put the portal.
+		const vector_t& placed_position( ) noexcept {
+			return field< vector_t >( game::portal2_engine_signatures( ).portal_placed_position );
 		}
 	};
 
@@ -170,10 +229,10 @@ namespace p2sr::sdk {
 	// the entity in one edict: null for an index out of range, a free edict
 	// or one without an entity. only while the server runs.
 	inline CBaseEntity* edict_entity( const server_globals_t& globals, std::int32_t index ) noexcept {
-		if( !globals.m_edicts || index < 0 || index >= globals.m_max_entities )
+		if( !globals.pEdicts || index < 0 || index >= globals.maxEntities )
 			return nullptr;
 
-		const edict_t& edict = globals.m_edicts[ index ];
+		const edict_t& edict = globals.pEdicts[ index ];
 		return edict.m_fStateFlags & edict_free_flag || !edict.m_pUnk ? nullptr : edict.m_pUnk->GetBaseEntity( );
 	}
 
@@ -257,6 +316,7 @@ namespace p2sr::sdk {
 		short_type     = 7,
 		character_type = 8,
 		color32_type   = 9,
+		embedded_type  = 10,
 		ehandle_type   = 13,
 		position_type  = 15,
 		time_type      = 16,
@@ -267,15 +327,15 @@ namespace p2sr::sdk {
 	// entity handle and the field type (the public SDK's variant_t.h).
 	struct variant_t {
 		union {
-			bool         m_bool;
-			const char*  m_string;
-			std::int32_t m_integer;
-			float        m_float;
-			float        m_vector[ 3 ];
-			std::uint8_t m_color[ 4 ];
+			bool         bVal;
+			const char*  iszVal;
+			std::int32_t iVal;
+			float        flVal;
+			float        vecVal[ 3 ];
+			std::uint8_t rgbaVal[ 4 ];
 		};
-		std::uint32_t m_entity;
-		field_type_t  m_type;
+		std::uint32_t eVal;
+		field_type_t  fieldType;
 	};
 
 	static_assert( sizeof( variant_t ) == 20, "variant_t ABI changed" );

@@ -24,7 +24,7 @@ if (-not $Game) { $Game = Find-GameRoot }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nfeature_instant_savestates = 0`ngame_options.fps_max = 60`n")
+[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nfeature_instant_savestates = 0`n")
 
 $installBefore = Get-InstallSaveListing $Game
 $watcher = Start-ProfileSaveWatcher

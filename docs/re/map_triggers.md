@@ -65,10 +65,9 @@ strings.
   `fieldType` `+0`, `fieldName` `+4`, `fieldOffset` `+8`, `pSaveRestoreOps` `+0x14`, `td`
   (an embedded field's data map) `+0x1c`. The public Source SDK 2013 `datamap.h` has the same
   order; the sizes are this build's.
-- **Used by:** `src/engine/map_entities.cpp` (`data_map` constants, `type_description_size`,
-  `type_description_map`), #429.
+- **Used by:** `src/engine/map_entities.cpp`, through `engine/interfaces/datamap.h`, #429.
 - **Signature (Windows):** n/a (struct layout).
-- **Signature (Linux):** `type_description_size = 0x40`, `type_description_map = 0x20` (#442).
+- **Signature (Linux):** n/a: the compiler lays the struct out as the game's does (#442).
   The order is the same, but `inputfunc_t` (a member function pointer at `+0x18`) is 8 bytes
   on GCC, so `td` moves to `+0x20` and the entry grows to `0x40`. `fieldType`, `fieldName`,
   `fieldOffset` and `pSaveRestoreOps` stay at `+0`, `+4`, `+8` and `+0x14`, and `datamap_t` is

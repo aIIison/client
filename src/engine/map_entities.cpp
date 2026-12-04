@@ -1,6 +1,5 @@
 #include "map_entities.h"
 
-#include "address.h"
 #include "text.h"
 
 #include <cmath>
@@ -13,66 +12,57 @@ namespace p2sr {
 		constexpr float min_box_size{ 0.5f };
 		constexpr float max_box_size{ 32768.0f };
 
-		template < typename value_t >
-		value_t read( const void* base, std::ptrdiff_t offset ) noexcept {
-			return Address{ base }.at< value_t >( offset );
-		}
+		// how deep embedded fields and base maps are followed, and how many
+		// targets one output may have, so a damaged map can't loop.
+		constexpr std::size_t max_depth{ 32 };
+		constexpr std::size_t max_actions{ 64 };
 
-		const void* field_at( const entity_layout_t& layout, const void* map, std::int32_t index ) noexcept {
-			const auto* fields = read< const std::uint8_t* >( map, data_map::fields );
-			return fields ? fields + static_cast< std::size_t >( index ) * layout.m_field_size : nullptr;
-		}
-
-		std::int32_t field_count( const void* map ) noexcept {
-			const std::int32_t count = read< std::int32_t >( map, data_map::field_count );
+		std::int32_t field_count( const sdk::datamap_t* map ) noexcept {
 			// a data map has a few hundred fields at most.
-			return count > 0 && count < 4096 ? count : 0;
+			return map->dataDesc && map->dataNumFields > 0 && map->dataNumFields < 4096 ? map->dataNumFields : 0;
 		}
 
-		void add_actions( const void* output, map_entities_t& entities ) {
-			const void* action = read< const void* >( output, data_map::output_actions );
-			for( std::size_t count = 0; action && count < data_map::max_actions; ++count ) {
-				const char* target = read< const char* >( action, data_map::action_target );
-				const char* input  = read< const char* >( action, data_map::action_input );
+		void add_actions( const sdk::CBaseEntityOutput& output, map_entities_t& entities ) {
+			const sdk::CEventAction* action = output.m_ActionList;
+			for( std::size_t count = 0; action && count < max_actions; ++count, action = action->m_pNext ) {
+				const char* target = action->m_iTarget;
+				const char* input  = action->m_iTargetInput;
 				if( target && target[ 0 ] && input && input[ 0 ] ) {
 					map_output_t added{ };
 					copy_text( added.m_target, target );
 					copy_text( added.m_input, input );
 					entities.m_outputs.push_back( added );
 				}
-				action = read< const void* >( action, data_map::action_next );
 			}
 		}
 
 		// every output field of map and its base maps, at base (the entity,
 		// or an embedded field inside it).
-		void add_outputs( const entity_layout_t& layout, const std::uint8_t* base, const void* map, const void* outputs, map_entities_t& entities, std::size_t depth ) {
-			for( ; map && depth < data_map::max_depth; map = read< const void* >( map, data_map::base_map ), ++depth ) {
+		void add_outputs( const std::uint8_t* base, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities, std::size_t depth ) {
+			for( ; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
-					const void*         field  = field_at( layout, map, index );
-					const std::int32_t  offset = read< std::int32_t >( field, data_map::field_offset );
-					const std::uint8_t* at     = base + offset;
-					if( read< const void* >( field, data_map::field_operations ) == outputs )
-						add_actions( at, entities );
-					else if( read< std::int32_t >( field, data_map::field_type ) == data_map::field_embedded )
-						add_outputs( layout, at, read< const void* >( field, layout.m_field_map ), outputs, entities, depth + 1 );
+					const sdk::typedescription_t& field = map->dataDesc[ index ];
+					const std::uint8_t*           at    = base + field.fieldOffset;
+					if( field.pSaveRestoreOps == outputs )
+						add_actions( *reinterpret_cast< const sdk::CBaseEntityOutput* >( at ), entities );
+					else if( field.fieldType == sdk::field_type_t::embedded_type )
+						add_outputs( at, field.td, outputs, entities, depth + 1 );
 				}
 			}
 		}
 
 		// the field called name in map or its base maps, when it has that type.
-		const void* find_field( const entity_layout_t& layout, const void* map, const char* name, std::int32_t type ) noexcept {
-			if( layout.m_field_size == 0 || !name )
+		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept {
+			if( !name )
 				return nullptr;
 
-			for( std::size_t depth = 0; map && depth < data_map::max_depth; map = read< const void* >( map, data_map::base_map ), ++depth ) {
+			for( std::size_t depth = 0; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
-					const void* field = field_at( layout, map, index );
-					const char* named = read< const char* >( field, data_map::field_name );
-					if( named && std::strcmp( named, name ) == 0 )
-						return read< std::int32_t >( field, data_map::field_type ) == type ? field : nullptr;
+					const sdk::typedescription_t& field = map->dataDesc[ index ];
+					if( field.fieldName && std::strcmp( field.fieldName, name ) == 0 )
+						return field.fieldType == type ? &field : nullptr;
 				}
 			}
 
@@ -84,61 +74,53 @@ namespace p2sr {
 		}
 	}
 
-	const void* output_operations( const entity_layout_t& layout, const void* map ) noexcept {
-		if( layout.m_field_size == 0 )
-			return nullptr;
-
+	const void* output_operations( const sdk::datamap_t* map ) noexcept {
 		// the root of the chain is CBaseEntity's map.
-		for( std::size_t depth = 0; map && depth < data_map::max_depth; ++depth ) {
-			const void* base = read< const void* >( map, data_map::base_map );
-			if( base ) {
-				map = base;
-				continue;
-			}
-
-			const std::int32_t count = field_count( map );
-			for( std::int32_t index = 0; index < count; ++index ) {
-				const void* field = field_at( layout, map, index );
-				const char* name  = read< const char* >( field, data_map::field_name );
-				if( name && std::strcmp( name, data_map::known_output ) == 0 )
-					return read< const void* >( field, data_map::field_operations );
-			}
+		for( std::size_t depth = 0; map && map->baseMap && depth < max_depth; ++depth )
+			map = map->baseMap;
+		if( !map || map->baseMap )
 			return nullptr;
+
+		const std::int32_t count = field_count( map );
+		for( std::int32_t index = 0; index < count; ++index ) {
+			const sdk::typedescription_t& field = map->dataDesc[ index ];
+			if( field.fieldName && std::strcmp( field.fieldName, known_output ) == 0 )
+				return field.pSaveRestoreOps;
 		}
 
 		return nullptr;
 	}
 
-	std::ptrdiff_t field_offset( const entity_layout_t& layout, const void* map, const char* name, std::int32_t type ) noexcept {
-		const void* field = find_field( layout, map, name, type );
-		return field ? read< std::int32_t >( field, data_map::field_offset ) : -1;
+	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept {
+		const sdk::typedescription_t* field = find_field( map, name, type );
+		return field ? field->fieldOffset : -1;
 	}
 
-	std::ptrdiff_t embedded_field_offset( const entity_layout_t& layout, const void* map, const char* outer, const char* name, std::int32_t type ) noexcept {
-		const void* embedded = find_field( layout, map, outer, data_map::field_embedded );
+	std::ptrdiff_t embedded_field_offset( const sdk::datamap_t* map, const char* outer, const char* name, sdk::field_type_t type ) noexcept {
+		const sdk::typedescription_t* embedded = find_field( map, outer, sdk::field_type_t::embedded_type );
 		if( !embedded )
 			return -1;
 
-		const std::ptrdiff_t inner = field_offset( layout, read< const void* >( embedded, layout.m_field_map ), name, type );
-		return inner < 0 ? -1 : read< std::int32_t >( embedded, data_map::field_offset ) + inner;
+		const std::ptrdiff_t inner = field_offset( embedded->td, name, type );
+		return inner < 0 ? -1 : embedded->fieldOffset + inner;
 	}
 
-	void read_map_entity( const entity_layout_t& layout, const void* entity, const void* map, const void* outputs, map_entities_t& entities ) {
+	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities ) {
 		if( !entity )
 			return;
 
 		map_entity_t added{ };
-		copy_text( added.m_class_name, read< const char* >( entity, layout.m_class_name ) );
-		copy_text( added.m_target_name, read< const char* >( entity, layout.m_target_name ) );
+		copy_text( added.m_class_name, entity->m_iClassname( ) );
+		copy_text( added.m_target_name, entity->m_iName( ) );
 
 		// the box is in the entity's own axes, around its origin, turned by its yaw.
-		const vector_t mins = read< vector_t >( entity, layout.m_collision_mins );
-		const vector_t maxs = read< vector_t >( entity, layout.m_collision_maxs );
+		const vector_t mins = entity->m_vecMins( );
+		const vector_t maxs = entity->m_vecMaxs( );
 		added.m_size        = { maxs.m_x - mins.m_x, maxs.m_y - mins.m_y, maxs.m_z - mins.m_z };
 		added.m_bounds      = sensible( added.m_size.m_x ) && sensible( added.m_size.m_y ) && sensible( added.m_size.m_z );
 		if( added.m_bounds ) {
-			const vector_t origin = read< vector_t >( entity, layout.m_abs_origin );
-			const vector_t angles = read< vector_t >( entity, layout.m_abs_angles );
+			const vector_t origin = entity->m_vecAbsOrigin( );
+			const vector_t angles = entity->m_angAbsRotation( );
 			const vector_t middle{ ( mins.m_x + maxs.m_x ) / 2.0f, ( mins.m_y + maxs.m_y ) / 2.0f, ( mins.m_z + maxs.m_z ) / 2.0f };
 			const float    yaw    = std::isfinite( angles.m_y ) ? angles.m_y : 0.0f;
 			const float    radian = yaw * 3.14159265f / 180.0f;
@@ -149,8 +131,8 @@ namespace p2sr {
 		}
 
 		const std::size_t first = entities.m_outputs.size( );
-		if( outputs && map && layout.m_field_size != 0 )
-			add_outputs( layout, static_cast< const std::uint8_t* >( entity ), map, outputs, entities, 0 );
+		if( outputs && map )
+			add_outputs( reinterpret_cast< const std::uint8_t* >( entity ), map, outputs, entities, 0 );
 		added.m_first_output = static_cast< std::uint32_t >( first );
 		added.m_output_count = static_cast< std::uint32_t >( entities.m_outputs.size( ) - first );
 		if( added.m_bounds || added.m_output_count != 0 )

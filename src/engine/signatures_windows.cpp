@@ -117,8 +117,6 @@ namespace p2sr::game {
 			signatures.entity_abs_angles                  = 0x1d8;
 			signatures.entity_collision_mins              = 0xe8 + 0x8;
 			signatures.entity_collision_maxs              = 0xe8 + 0x14;
-			signatures.type_description_size              = 0x3c;
-			signatures.type_description_map               = 0x1c;
 
 			// docs/re/console.md.
 			signatures.cvar_command_list = 0x30;

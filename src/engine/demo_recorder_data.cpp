@@ -137,8 +137,7 @@ namespace p2sr {
 		if( !recorder || !recorder->m_listener || !variable || os::current_thread_id( ) != recorder->m_game_thread )
 			return;
 
-		// the callback gets the variable's IConVar, iconvar_offset into it.
-		const auto* changed = reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( variable ) - sdk::ICvar::iconvar_offset );
+		const con_var_t* changed = con_var_t::of( variable );
 		if( !changed->m_name || ( changed->m_flags & cvar_flag_dont_record ) )
 			return;
 

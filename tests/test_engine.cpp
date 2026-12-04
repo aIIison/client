@@ -51,7 +51,6 @@ namespace p2sr::tests {
 			static_assert( sdk::ICvar::find_command_slot == 13 );
 			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
 			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
-			static_assert( sizeof( con_command_base_t ) == sdk::ICvar::iconvar_offset );  // con_var_t's second VMT comes right after it
 			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );
@@ -153,8 +152,8 @@ namespace p2sr::tests {
 			if( base_entity != 5 && base_entity != 6 )
 				return false;
 			static_assert( sizeof( sdk::variant_t ) == 20 );
-			static_assert( offsetof( sdk::variant_t, m_type ) == 16 );
-			static_assert( offsetof( sdk::server_globals_t, m_interval_per_tick ) == 0x1c );
+			static_assert( offsetof( sdk::variant_t, fieldType ) == 16 );
+			static_assert( offsetof( sdk::server_globals_t, interval_per_tick ) == 0x1c );
 			return true;
 		}
 
@@ -333,27 +332,27 @@ namespace p2sr::tests {
 		// nested offsets add up, a path walks into an embedded table.
 		bool test_recv_prop_offset( ) {
 			sdk::recv_prop_t stats_props[ 2 ]{ };
-			stats_props[ 0 ].m_name   = "iNumPortalsPlaced";
-			stats_props[ 0 ].m_offset = 4;
-			stats_props[ 1 ].m_name   = "fNumSecondsTaken";
-			stats_props[ 1 ].m_offset = 0xc;
+			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
+			stats_props[ 0 ].m_Offset   = 4;
+			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
+			stats_props[ 1 ].m_Offset   = 0xc;
 			sdk::recv_table_t stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
 
 			sdk::recv_prop_t base_props[ 2 ]{ };
-			base_props[ 0 ].m_name   = "m_iTeamNum";
-			base_props[ 0 ].m_offset = 0xf0;
-			base_props[ 1 ].m_name   = "m_nSkin";
-			base_props[ 1 ].m_offset = 0x200;
+			base_props[ 0 ].m_pVarName = "m_iTeamNum";
+			base_props[ 0 ].m_Offset   = 0xf0;
+			base_props[ 1 ].m_pVarName = "m_nSkin";
+			base_props[ 1 ].m_Offset   = 0x200;
 			sdk::recv_table_t base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
 
 			sdk::recv_prop_t player_props[ 3 ]{ };
-			player_props[ 0 ].m_name       = "baseclass";
-			player_props[ 0 ].m_data_table = &base;
-			player_props[ 1 ].m_name       = "m_StatsThisLevel";
-			player_props[ 1 ].m_data_table = &stats;
-			player_props[ 1 ].m_offset     = 0x23c8;
-			player_props[ 2 ].m_name       = "m_nSkin";
-			player_props[ 2 ].m_offset     = 0x300;
+			player_props[ 0 ].m_pVarName   = "baseclass";
+			player_props[ 0 ].m_pDataTable = &base;
+			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
+			player_props[ 1 ].m_pDataTable = &stats;
+			player_props[ 1 ].m_Offset     = 0x23c8;
+			player_props[ 2 ].m_pVarName   = "m_nSkin";
+			player_props[ 2 ].m_Offset     = 0x300;
 			sdk::recv_table_t player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
 
 			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
@@ -588,38 +587,38 @@ namespace p2sr::tests {
 			char           text[ 64 ];
 			sdk::variant_t value{ };
 
-			value.m_type   = sdk::field_type_t::string_type;
-			value.m_string = "!player";
+			value.fieldType = sdk::field_type_t::string_type;
+			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "!player" ) != 0 )
 				return false;
 
-			value.m_string = nullptr;
+			value.iszVal = nullptr;
 			format_variant( value, text, sizeof( text ) );
 			if( text[ 0 ] )
 				return false;
 
-			value.m_type  = sdk::field_type_t::float_type;
-			value.m_float = 0.5f;
+			value.fieldType = sdk::field_type_t::float_type;
+			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
-			value.m_type    = sdk::field_type_t::integer_type;
-			value.m_integer = -3;
+			value.fieldType = sdk::field_type_t::integer_type;
+			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
-			value.m_type        = sdk::field_type_t::vector_type;
-			value.m_vector[ 0 ] = 1.0f;
-			value.m_vector[ 1 ] = 2.5f;
-			value.m_vector[ 2 ] = -4.0f;
+			value.fieldType   = sdk::field_type_t::vector_type;
+			value.vecVal[ 0 ] = 1.0f;
+			value.vecVal[ 1 ] = 2.5f;
+			value.vecVal[ 2 ] = -4.0f;
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
 				return false;
 
-			value.m_type = sdk::field_type_t::void_type;
+			value.fieldType = sdk::field_type_t::void_type;
 			format_variant( value, text, sizeof( text ) );
 			return text[ 0 ] == '\0';
 		}
@@ -1584,128 +1583,82 @@ namespace p2sr::tests {
 			std::memcpy( base + offset, &value, sizeof( value ) );
 		}
 
+		sdk::typedescription_t data_field( const char* name, sdk::field_type_t type, std::int32_t offset, const sdk::datamap_t* embedded = nullptr, const void* operations = nullptr ) {
+			sdk::typedescription_t field{ };
+			field.fieldType       = type;
+			field.fieldName       = name;
+			field.fieldOffset     = offset;
+			field.pSaveRestoreOps = operations;
+			field.td              = embedded;
+			return field;
+		}
+
 		// #402: a field found by name in a data map or its base maps, only
-		// with the type asked for; GCC's layout (typedescription_t 0x40).
+		// with the type asked for.
 		bool test_field_offset( ) {
-			constexpr std::size_t field_size{ 0x40 };
-			const entity_layout_t layout{ 0, 0, 0, 0, 0, 0, field_size, 0x20 };
+			using sdk::field_type_t;
+			const sdk::typedescription_t root_fields[]{ data_field( "m_takedamage", field_type_t::character_type, 0x23e ), data_field( "m_flGravity", field_type_t::float_type, 0x318 ) };
+			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", &root };
 
-			alignas( 4 ) std::uint8_t root_fields[ 2 * field_size ]{ };
-			put( root_fields, data_map::field_name, "m_takedamage" );
-			put( root_fields, data_map::field_type, data_map::field_character );
-			put( root_fields, data_map::field_offset, std::int32_t{ 0x23e } );
-			put( root_fields + field_size, data_map::field_name, "m_flGravity" );
-			put( root_fields + field_size, data_map::field_type, data_map::field_float );
-			put( root_fields + field_size, data_map::field_offset, std::int32_t{ 0x318 } );
-			alignas( 4 ) std::uint8_t root[ 16 ]{ };
-			put( root, data_map::fields, static_cast< const void* >( root_fields ) );
-			put( root, data_map::field_count, std::int32_t{ 2 } );
-
-			alignas( 4 ) std::uint8_t own_fields[ field_size ]{ };
-			put( own_fields, data_map::field_name, "m_iHealth" );
-			put( own_fields, data_map::field_type, std::int32_t{ 5 } );
-			alignas( 4 ) std::uint8_t own[ 16 ]{ };
-			put( own, data_map::fields, static_cast< const void* >( own_fields ) );
-			put( own, data_map::field_count, std::int32_t{ 1 } );
-			put( own, data_map::base_map, static_cast< const void* >( root ) );
-
-			const bool            found   = field_offset( layout, own, "m_takedamage", data_map::field_character ) == 0x23e && field_offset( layout, own, "m_flGravity", data_map::field_float ) == 0x318;
-			const bool            typed   = field_offset( layout, own, "m_flGravity", data_map::field_character ) == -1;
-			const bool            missing = field_offset( layout, own, "m_nope", data_map::field_float ) == -1 && field_offset( layout, nullptr, "m_flGravity", data_map::field_float ) == -1;
-			const entity_layout_t unknown{ };
-			return found && typed && missing && field_offset( unknown, own, "m_flGravity", data_map::field_float ) == -1;
+			const bool found   = field_offset( &own, "m_takedamage", field_type_t::character_type ) == 0x23e && field_offset( &own, "m_flGravity", field_type_t::float_type ) == 0x318;
+			const bool typed   = field_offset( &own, "m_flGravity", field_type_t::character_type ) == -1;
+			const bool missing = field_offset( &own, "m_nope", field_type_t::float_type ) == -1 && field_offset( nullptr, "m_flGravity", field_type_t::float_type ) == -1;
+			return found && typed && missing;
 		}
 
 		// #653: a field inside an embedded structure, from the entity's start.
 		bool test_embedded_field_offset( ) {
-			constexpr std::size_t    field_size{ 0x40 };
-			constexpr std::ptrdiff_t field_map{ 0x20 };
-			const entity_layout_t    layout{ 0, 0, 0, 0, 0, 0, field_size, field_map };
+			using sdk::field_type_t;
+			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x188 ) };
+			const sdk::datamap_t         inner{ inner_fields, 1, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x13c4, &inner ) };
+			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", nullptr };
 
-			alignas( 4 ) std::uint8_t inner_field[ field_size ]{ };
-			put( inner_field, data_map::field_name, "m_hTractorBeam" );
-			put( inner_field, data_map::field_type, data_map::field_handle );
-			put( inner_field, data_map::field_offset, std::int32_t{ 0x188 } );
-			alignas( 4 ) std::uint8_t inner[ 16 ]{ };
-			put( inner, data_map::fields, static_cast< const void* >( inner_field ) );
-			put( inner, data_map::field_count, std::int32_t{ 1 } );
-
-			alignas( 4 ) std::uint8_t own_field[ field_size ]{ };
-			put( own_field, data_map::field_name, "m_PortalLocal" );
-			put( own_field, data_map::field_type, data_map::field_embedded );
-			put( own_field, data_map::field_offset, std::int32_t{ 0x13c4 } );
-			put( own_field, field_map, static_cast< const void* >( inner ) );
-			alignas( 4 ) std::uint8_t own[ 16 ]{ };
-			put( own, data_map::fields, static_cast< const void* >( own_field ) );
-			put( own, data_map::field_count, std::int32_t{ 1 } );
-
-			const auto offset = [ & ]( const char* outer, const char* name, std::int32_t type ) {
-				return embedded_field_offset( layout, own, outer, name, type );
+			const auto offset = [ & ]( const char* outer, const char* name, field_type_t type ) {
+				return embedded_field_offset( &own, outer, name, type );
 			};
-			return offset( "m_PortalLocal", "m_hTractorBeam", data_map::field_handle ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", data_map::field_float ) == -1 &&
-			       offset( "m_PortalLocal", "m_nope", data_map::field_handle ) == -1 && offset( "m_nope", "m_hTractorBeam", data_map::field_handle ) == -1;
+			return offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::ehandle_type ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::float_type ) == -1 &&
+			       offset( "m_PortalLocal", "m_nope", field_type_t::ehandle_type ) == -1 && offset( "m_nope", "m_hTractorBeam", field_type_t::ehandle_type ) == -1;
 		}
 
 		// #429: an entity's names, box and outputs, read through its data
-		// maps as the server lays them out (32-bit, typedescription_t 0x3c).
+		// maps as the server lays them out.
 		bool test_map_entities( ) {
-			constexpr std::size_t    field_size{ 0x3c };
-			constexpr std::ptrdiff_t field_map{ 0x1c };
-			const entity_layout_t    layout{ 0x10, 0x14, 0x20, 0x2c, 0x40, 0x4c, field_size, field_map };
-			const int                ops{ };  // the output fields' save/restore ops
+			using sdk::field_type_t;
+			const int                        ops{ };  // the output fields' save/restore ops
+			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 
 			// the actions: door_0.Open then relay.Trigger; an embedded output's lift.Enable.
-			alignas( 4 ) std::uint8_t actions[ 3 ][ 0x1c ]{ };
-			put( actions[ 0 ], data_map::action_target, "door_0" );
-			put( actions[ 0 ], data_map::action_input, "Open" );
-			put( actions[ 0 ], data_map::action_next, static_cast< const void* >( actions[ 1 ] ) );
-			put( actions[ 1 ], data_map::action_target, "relay" );
-			put( actions[ 1 ], data_map::action_input, "Trigger" );
-			put( actions[ 2 ], data_map::action_target, "lift" );
-			put( actions[ 2 ], data_map::action_input, "Enable" );
+			sdk::CEventAction relay{ "relay", "Trigger", nullptr, 0.0f, 0, 0, nullptr };
+			sdk::CEventAction door{ "door_0", "Open", nullptr, 0.0f, 0, 0, &relay };
+			sdk::CEventAction lift{ "lift", "Enable", nullptr, 0.0f, 0, 0, nullptr };
 
 			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
 			// an output; the entity's own, embedding that struct, based on the first.
-			alignas( 4 ) std::uint8_t root_fields[ 2 * field_size ]{ };
-			put( root_fields, data_map::field_name, "m_iName" );
-			put( root_fields + field_size, data_map::field_name, data_map::known_output );
-			put( root_fields + field_size, data_map::field_offset, std::int32_t{ 0x100 } );
-			put( root_fields + field_size, data_map::field_operations, static_cast< const void* >( &ops ) );
-			alignas( 4 ) std::uint8_t root[ 16 ]{ };
-			put( root, data_map::fields, static_cast< const void* >( root_fields ) );
-			put( root, data_map::field_count, std::int32_t{ 2 } );
-
-			alignas( 4 ) std::uint8_t inner_fields[ field_size ]{ };
-			put( inner_fields, data_map::field_offset, std::int32_t{ 0x20 } );
-			put( inner_fields, data_map::field_operations, static_cast< const void* >( &ops ) );
-			alignas( 4 ) std::uint8_t inner[ 16 ]{ };
-			put( inner, data_map::fields, static_cast< const void* >( inner_fields ) );
-			put( inner, data_map::field_count, std::int32_t{ 1 } );
-
-			alignas( 4 ) std::uint8_t own_fields[ 2 * field_size ]{ };
-			put( own_fields, data_map::field_type, std::int32_t{ 1 } );
-			put( own_fields + field_size, data_map::field_type, data_map::field_embedded );
-			put( own_fields + field_size, data_map::field_offset, std::int32_t{ 0x180 } );
-			put( own_fields + field_size, field_map, static_cast< const void* >( inner ) );
-			alignas( 4 ) std::uint8_t own[ 16 ]{ };
-			put( own, data_map::fields, static_cast< const void* >( own_fields ) );
-			put( own, data_map::field_count, std::int32_t{ 2 } );
-			put( own, data_map::base_map, static_cast< const void* >( root ) );
+			const sdk::typedescription_t root_fields[]{ data_field( "m_iName", field_type_t::void_type, 0 ), data_field( known_output, field_type_t::void_type, 0x800, nullptr, &ops ) };
+			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			const sdk::typedescription_t inner_fields[]{ data_field( nullptr, field_type_t::void_type, 0x20, nullptr, &ops ) };
+			const sdk::datamap_t         inner{ inner_fields, 1, "inner", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( nullptr, field_type_t::float_type, 0 ), data_field( nullptr, field_type_t::embedded_type, 0x900, &inner ) };
+			const sdk::datamap_t         own{ own_fields, 2, "CTriggerOnce", &root };
 
 			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
-			alignas( 4 ) std::uint8_t entity[ 0x200 ]{ };
-			put( entity, layout.m_class_name, "trigger_once" );
-			put( entity, layout.m_target_name, "door_trigger" );
-			put( entity, layout.m_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
-			put( entity, layout.m_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
-			put( entity, layout.m_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
-			put( entity, layout.m_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
-			put( entity, 0x100 + data_map::output_actions, static_cast< const void* >( actions[ 0 ] ) );
-			put( entity, 0x180 + 0x20 + data_map::output_actions, static_cast< const void* >( actions[ 2 ] ) );
+			alignas( 4 ) std::uint8_t entity[ 0x1000 ]{ };
+			auto*                     trigger = reinterpret_cast< sdk::CBaseEntity* >( entity );
+			put( entity, names.entity_class_name, "trigger_once" );
+			put( entity, names.entity_target_name, "door_trigger" );
+			put( entity, names.entity_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
+			put( entity, names.entity_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
+			put( entity, names.entity_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
+			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
+			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x800 )->m_ActionList        = &door;
+			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x900 + 0x20 )->m_ActionList = &lift;
 
-			const void*    outputs = output_operations( layout, own );
+			const void*    outputs = output_operations( &own );
 			map_entities_t entities;
-			read_map_entity( layout, entity, own, outputs, entities );
+			read_map_entity( trigger, &own, outputs, entities );
 			const auto near = []( float a, float b ) { return std::fabs( a - b ) < 0.01f; };
 			bool       ok   = outputs == &ops && entities.m_entities.size( ) == 1;
 			if( ok ) {
@@ -1718,11 +1671,9 @@ namespace p2sr::tests {
 			}
 
 			// flat, without outputs: nothing to draw or follow, so not kept.
-			put( entity, layout.m_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
-			read_map_entity( layout, entity, own, nullptr, entities );
-			// no field size (not known on this OS): no outputs either.
-			const bool unknown = output_operations( entity_layout_t{ }, own ) == nullptr;
-			return ok && entities.m_entities.size( ) == 1 && unknown;
+			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
+			read_map_entity( trigger, &own, nullptr, entities );
+			return ok && entities.m_entities.size( ) == 1;
 		}
 
 		constexpr test_t tests[]{

@@ -42,34 +42,34 @@ namespace p2sr {
 			return;
 
 		out[ 0 ] = '\0';
-		switch( value.m_type ) {
+		switch( value.fieldType ) {
 		case sdk::field_type_t::string_type:
-			std::snprintf( out, size, "%s", value.m_string ? value.m_string : "" );
+			std::snprintf( out, size, "%s", value.iszVal ? value.iszVal : "" );
 			break;
 		case sdk::field_type_t::float_type:
 		case sdk::field_type_t::time_type:
-			std::snprintf( out, size, "%g", static_cast< double >( value.m_float ) );
+			std::snprintf( out, size, "%g", static_cast< double >( value.flVal ) );
 			break;
 		case sdk::field_type_t::integer_type:
 		case sdk::field_type_t::tick_type:
-			std::snprintf( out, size, "%d", static_cast< int >( value.m_integer ) );
+			std::snprintf( out, size, "%d", static_cast< int >( value.iVal ) );
 			break;
 		case sdk::field_type_t::short_type:
-			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int16_t >( value.m_integer ) ) );
+			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int16_t >( value.iVal ) ) );
 			break;
 		case sdk::field_type_t::character_type:
-			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int8_t >( value.m_integer ) ) );
+			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int8_t >( value.iVal ) ) );
 			break;
 		case sdk::field_type_t::boolean_type:
-			std::snprintf( out, size, "%d", value.m_bool ? 1 : 0 );
+			std::snprintf( out, size, "%d", value.bVal ? 1 : 0 );
 			break;
 		case sdk::field_type_t::vector_type:
 		case sdk::field_type_t::position_type:
-			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.m_vector[ 0 ] ), static_cast< double >( value.m_vector[ 1 ] ),
-			               static_cast< double >( value.m_vector[ 2 ] ) );
+			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.vecVal[ 0 ] ), static_cast< double >( value.vecVal[ 1 ] ),
+			               static_cast< double >( value.vecVal[ 2 ] ) );
 			break;
 		case sdk::field_type_t::color32_type:
-			std::snprintf( out, size, "%u %u %u %u", value.m_color[ 0 ], value.m_color[ 1 ], value.m_color[ 2 ], value.m_color[ 3 ] );
+			std::snprintf( out, size, "%u %u %u %u", value.rgbaVal[ 0 ], value.rgbaVal[ 1 ], value.rgbaVal[ 2 ], value.rgbaVal[ 3 ] );
 			break;
 		default:
 			// no value, or an entity handle: inputs that carry one have no

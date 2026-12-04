@@ -136,8 +136,6 @@ namespace p2sr::game {
 			signatures.entity_abs_angles                  = 0x1e0;
 			signatures.entity_collision_mins              = 0xf0 + 0x8;
 			signatures.entity_collision_maxs              = 0xf0 + 0x14;
-			signatures.type_description_size              = 0x40;
-			signatures.type_description_map               = 0x20;
 
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).
