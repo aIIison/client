@@ -75,13 +75,11 @@ namespace p2sr {
 	}
 
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context ) {
-		const std::ptrdiff_t offset = game::portal2_engine_signatures( ).cvar_command_list;
-		if( !cvar || !cvar->valid( ) || !visit || offset <= 0 )
+		if( !cvar || !cvar->valid( ) || !visit || game::portal2_engine_signatures( ).cvar_command_list <= 0 )
 			return false;
 
-		const auto* head = *reinterpret_cast< con_command_base_t* const* >( reinterpret_cast< const std::uint8_t* >( cvar ) + offset );
 		std::size_t count{ };
-		for( const con_command_base_t* command = head; command && count < max_commands; command = command->m_next, ++count ) {
+		for( const con_command_base_t* command = cvar->m_pConCommandList( ); command && count < max_commands; command = command->m_next, ++count ) {
 			if( command->m_name && command->m_name[ 0 ] )
 				visit( context, command->m_name, command->m_help ? command->m_help : "", command->m_flags );
 		}

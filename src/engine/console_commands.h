@@ -58,6 +58,11 @@ namespace p2sr {
 		float       m_float;
 		int         m_integer;
 
+		// the variable the engine's IConVar is part of: its second VMT.
+		static const con_var_t* of( const void* iconvar ) noexcept {
+			return reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( iconvar ) - sizeof( con_command_base_t ) );
+		}
+
 		float value_float( ) const noexcept {
 			return m_parent ? m_parent->m_float : m_float;
 		}

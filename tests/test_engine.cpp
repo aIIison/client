@@ -51,7 +51,6 @@ namespace p2sr::tests {
 			static_assert( sdk::ICvar::find_command_slot == 13 );
 			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
 			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
-			static_assert( sizeof( con_command_base_t ) == sdk::ICvar::iconvar_offset );  // con_var_t's second VMT comes right after it
 			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );

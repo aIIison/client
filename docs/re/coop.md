@@ -1023,8 +1023,8 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   vtable `0x107bcd84` (a data-update handler, inferred). So each client sets it itself, on a
   guest too.
 - **Used by:** `EngineBridge::ConVarChanged`, a global change callback; it matches the
-  variable by its `IConVar` address (the ConVar from `ICvar::FindVar` plus
-  `ICvar::iconvar_offset`) and fires `coop_level_resume` the first time it reads 0 after the
+  variable by its `IConVar` address (`con_var_t::of`, 24 bytes into the ConVar from
+  `ICvar::FindVar`) and fires `coop_level_resume` the first time it reads 0 after the
   fadeout in this level.
 - **Why every set is seen:** `client.dll`'s `ConVar::InternalSetValue(const char*)`
   (`0x10632490`) doesn't return early on an unchanged value, and `ChangeStringValue`
@@ -1038,7 +1038,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `event coop_level_resume map=mp_coop_doors tick=199`, once.
 - **Linux:** the ConVar `0x198fec0`, registered at `0x6f8498` (name `0x142650b`, flags 0, own
   change callback `0xd7fca0`) through the constructor `0xdc4290`, which sets the vtable
-  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same `iconvar_offset`. The string
+  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same place `con_var_t::of` uses. The string
   setter (vtable slot 19, `0xdc3420`) doesn't return early on an unchanged value and always calls
   slot 24 (`0xdc22d0`, the change step). That calls the variable's own callbacks with `this + 24`
   and then `g_pCVar` `+84` (slot 21) with the ConVar, the old string and the old float, every
@@ -1055,8 +1055,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `CallGlobalChangeCallbacks`) calls each one as cdecl with the variable's `IConVar` (ConVar
   `+0x18`), the old string and the old float (`add esp, 0xc` after the call).
 - **Used by:** `sdk::ICvar::InstallGlobalChangeCallback` / `RemoveGlobalChangeCallback`
-  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `iconvar_offset` (24, checked against
-  `sizeof( con_command_base_t )` in `tests/test_engine.cpp`).
+  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `con_var_t::of` (24 bytes, `sizeof( con_command_base_t )`).
 - **Evidence:** `ev_036d7fe5` (slot 19), `ev_6ec9b41f` (slot 20), `ev_682d4af7` (remove
   helper), `ev_58928c62` and `ev_12b2de5a` (slot 21 pseudocode and assembly), `ev_db1e75de`
   (vtable bytes).

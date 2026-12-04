@@ -123,7 +123,7 @@ namespace p2sr {
 		if( !node_fields )
 			add_problem( "coop guest: the client's end node fields weren't found; cm_flags is off as a guest" );
 		else if( !m_model_info || !m_signatures->model_info_get_model_index_slot )
-			add_problem( "coop guest: the model lookup isn't available on this OS yet (#165); cm_flags is off as a guest" );
+			add_problem( "coop guest: the model lookup isn't available on this OS yet; cm_flags is off as a guest" );
 
 		install_coop_level_timing( );
 	}
@@ -326,8 +326,7 @@ namespace p2sr {
 	// to 0 once the transition fade is over.
 	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen ||
-		    variable != reinterpret_cast< const std::uint8_t* >( bridge->m_primary_fullscreen ) + sdk::ICvar::iconvar_offset )
+		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen || con_var_t::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
 		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->value_integer( ), bridge->coop_level_timed( ) ) )

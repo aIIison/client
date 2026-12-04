@@ -1,6 +1,11 @@
 #pragma once
 
+#include "engine_signatures.h"
 #include "interface.h"
+
+namespace p2sr {
+	struct con_command_base_t;
+}
 
 namespace p2sr::sdk {
 
@@ -21,11 +26,9 @@ namespace p2sr::sdk {
 		static constexpr std::size_t install_console_display_func_slot{ 22 };
 		static constexpr std::size_t remove_console_display_func_slot{ 23 };
 
-		// a global change callback gets the variable's IConVar: the ConVar
-		// plus iconvar_offset, where con_var_t's second VMT is. then its old
-		// text and its old value.
+		// a global change callback gets the variable's IConVar
+		// (con_var_t::of), then its old text and its old value.
 		using change_callback_fn_t = void( P2SR_CDECL* )( void* variable, const char* old_text, float old_value );
-		static constexpr std::size_t iconvar_offset{ 24 };
 
 		void RegisterCommand( void* command ) {
 			call_virtual< void, void* >( this, register_command_slot, command );
@@ -42,6 +45,12 @@ namespace p2sr::sdk {
 		// the variable of that name; null for a command or an unknown name.
 		void* FindVar( const char* name ) {
 			return call_virtual< void*, const char* >( this, find_var_slot, name );
+		}
+
+		// the first of every registered command and variable, where
+		// cvar_command_list is known.
+		const con_command_base_t* m_pConCommandList( ) noexcept {
+			return field< const con_command_base_t* >( game::portal2_engine_signatures( ).cvar_command_list );
 		}
 
 		void InstallGlobalChangeCallback( change_callback_fn_t callback ) {
