@@ -1,6 +1,5 @@
 #include "patches.h"
 
-#include "detour.h"
 #include "hook.h"
 #include "os.h"
 #include "x86.h"

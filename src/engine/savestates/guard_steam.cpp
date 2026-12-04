@@ -45,13 +45,13 @@ namespace p2sr::savestates::guards::steam {
 		constexpr std::size_t max_callbacks{ 4096 };
 		constexpr std::size_t max_call_results{ 1024 };
 
-		Detour     g_register;
-		Detour     g_unregister;
-		Detour     g_register_result;
-		Detour     g_unregister_result;
-		bool       g_hooked{ };
-		bool       g_overflow{ };
-		std::mutex g_mutex;
+		function_hook_t g_register;
+		function_hook_t g_unregister;
+		function_hook_t g_register_result;
+		function_hook_t g_unregister_result;
+		bool            g_hooked{ };
+		bool            g_overflow{ };
+		std::mutex      g_mutex;
 
 		// what the current timeline has registered. call results delivered by
 		// steam_api never leave the list, so the oldest are forgotten when it
@@ -89,7 +89,7 @@ namespace p2sr::savestates::guards::steam {
 		}
 
 		void P2SR_CDECL register_callback( void* object, int id ) {
-			reinterpret_cast< register_fn_t >( g_register.trampoline( ) )( object, id );
+			reinterpret_cast< register_fn_t >( g_register.original( ) )( object, id );
 			// steam_api registers objects of its own too.
 			if( !object || !call_site::game_caller( ) )
 				return;
@@ -113,11 +113,11 @@ namespace p2sr::savestates::guards::steam {
 						++index;
 				}
 			}
-			reinterpret_cast< unregister_fn_t >( g_unregister.trampoline( ) )( object );
+			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( object );
 		}
 
 		void P2SR_CDECL register_result( void* object, std::uint64_t call ) {
-			reinterpret_cast< call_result_fn_t >( g_register_result.trampoline( ) )( object, call );
+			reinterpret_cast< call_result_fn_t >( g_register_result.original( ) )( object, call );
 			if( !object || !call_site::game_caller( ) )
 				return;
 
@@ -138,7 +138,7 @@ namespace p2sr::savestates::guards::steam {
 					std::memmove( g_results + index, g_results + index + 1, ( g_result_count - index ) * sizeof( call_result_t ) );
 				}
 			}
-			reinterpret_cast< call_result_fn_t >( g_unregister_result.trampoline( ) )( object, call );
+			reinterpret_cast< call_result_fn_t >( g_unregister_result.original( ) )( object, call );
 		}
 
 		bool valid( std::size_t slot ) {
@@ -151,18 +151,11 @@ namespace p2sr::savestates::guards::steam {
 		if( g_hooked )
 			return true;
 
-		void* functions[ 4 ]{ };
-		for( std::size_t index = 0; index < 4; ++index ) {
-			functions[ index ] = os::module_export( base, exports[ index ] );
-			if( !functions[ index ] )
-				return false;
-		}
-
 		// the hooks made so far only track; nothing acts until all are in.
-		g_hooked = detour( g_register, functions[ 0 ], reinterpret_cast< void* >( &register_callback ) ) &&
-		           detour( g_unregister, functions[ 1 ], reinterpret_cast< void* >( &unregister_callback ) ) &&
-		           detour( g_register_result, functions[ 2 ], reinterpret_cast< void* >( &register_result ) ) &&
-		           detour( g_unregister_result, functions[ 3 ], reinterpret_cast< void* >( &unregister_result ) );
+		g_hooked = g_register.install( base, exports[ 0 ], reinterpret_cast< void* >( &register_callback ) ) &&
+		           g_unregister.install( base, exports[ 1 ], reinterpret_cast< void* >( &unregister_callback ) ) &&
+		           g_register_result.install( base, exports[ 2 ], reinterpret_cast< void* >( &register_result ) ) &&
+		           g_unregister_result.install( base, exports[ 3 ], reinterpret_cast< void* >( &unregister_result ) );
 		return g_hooked;
 	}
 
@@ -210,9 +203,9 @@ namespace p2sr::savestates::guards::steam {
 
 		// the objects still hold their current state, which steam_api reads to find them.
 		for( std::size_t index = 0; index < results; ++index )
-			reinterpret_cast< call_result_fn_t >( g_unregister_result.trampoline( ) )( g_work_results[ index ].m_object, g_work_results[ index ].m_call );
+			reinterpret_cast< call_result_fn_t >( g_unregister_result.original( ) )( g_work_results[ index ].m_object, g_work_results[ index ].m_call );
 		for( std::size_t index = 0; index < callbacks; ++index )
-			reinterpret_cast< unregister_fn_t >( g_unregister.trampoline( ) )( g_work_callbacks[ index ].m_object );
+			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( g_work_callbacks[ index ].m_object );
 	}
 
 	void after_restore( std::size_t slot ) {
@@ -234,7 +227,7 @@ namespace p2sr::savestates::guards::steam {
 
 		// registered in the restored timeline but not any more.
 		for( std::size_t index = 0; index < again; ++index )
-			reinterpret_cast< register_fn_t >( g_register.trampoline( ) )( g_work_callbacks[ index ].m_object, g_work_callbacks[ index ].m_id );
+			reinterpret_cast< register_fn_t >( g_register.original( ) )( g_work_callbacks[ index ].m_object, g_work_callbacks[ index ].m_id );
 	}
 
 	void on_drop( std::size_t slot ) {

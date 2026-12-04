@@ -21,4 +21,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/dxvk_linux.cpp
   src/os/snapshot_memory_windows.cpp
   src/os/snapshot_memory_linux.cpp
+  src/os/elf_imports_linux.cpp
 )

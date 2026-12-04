@@ -17,7 +17,11 @@ namespace p2sr::savestates::guards {
 	// it hooks it now, before anything of it exists.
 	void library_loaded( const char* name, std::uintptr_t base, std::size_t size );
 
-	// the game's file handles, hooked in ntdll before the engine opens one.
+	// every module has initialised itself: the guards that couldn't hook
+	// theirs as it was mapped (Linux, where a vtable isn't there yet then).
+	void modules_ready( );
+
+	// the game's file handles, hooked before the engine opens one.
 	bool install_files( );
 
 	void on_save( std::size_t slot );         // with the other threads running

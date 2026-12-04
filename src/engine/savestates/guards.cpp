@@ -37,6 +37,12 @@ namespace p2sr::savestates::guards {
 			video::hook( base );
 	}
 
+	void modules_ready( ) {
+		const char* const audio = game::portal2_engine_signatures( ).audio_module;
+		if( const std::uintptr_t base = audio ? os::find_module( audio ) : 0 )
+			sound::hook( base, 0 );
+	}
+
 	bool install_files( ) {
 		return files::install( );
 	}

@@ -3,10 +3,9 @@
 // THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
-#include "abi.h"
 #include "call_site.h"
+#include "file_hooks.h"
 #include "os.h"
-#include "patches.h"
 #include "pin_set.h"
 #include "snapshot_memory.h"
 
@@ -28,27 +27,13 @@ namespace p2sr::savestates::guards::files {
 	// (a demo), the size they had at save time, and closes the others.
 	namespace {
 
-		// ntdll's exports, NTAPI: NtCreateFile( handle*, access, attributes,
-		// status block, allocation size, file attributes, share, disposition,
-		// options, ea, ea length ), NtOpenFile( handle*, access, attributes,
-		// status block, share, options ), NtClose( handle ).
-		using create_fn_t = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status, void* allocation, unsigned long file_attributes, unsigned long share, unsigned long disposition, unsigned long options, void* ea, unsigned long ea_length );
-		using open_fn_t   = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status, unsigned long share, unsigned long options );
-		using close_fn_t  = long( P2SR_STDCALL* )( void* file );
-
-		// FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_ALL, GENERIC_WRITE.
-		constexpr unsigned long write_access{ 0x2 | 0x4 | 0x10000000 | 0x40000000 };
-
-		Detour     g_create;
-		Detour     g_open;
-		Detour     g_close;
 		bool       g_installed{ };
 		bool       g_overflow{ };
-		std::mutex g_mutex;  // the writers; NtClose's fast path reads without it
+		std::mutex g_mutex;  // the writers; a close's fast path reads without it
 
-		// the game's open files by handle value, open addressing. NtClose runs
-		// for every handle of the process, also while the other threads are
-		// stopped, so it looks a handle up without the lock: entries never
+		// the game's open files by handle value, open addressing. on Windows a
+		// close runs for every handle of the process, also while the other
+		// threads are stopped, so it looks a handle up without the lock: entries never
 		// move. a removed one becomes a tombstone, and when they pile up the
 		// live entries go to a fresh table. a reader may still be scanning the
 		// old one, so it is freed only a few rebuilds later.
@@ -136,8 +121,7 @@ namespace p2sr::savestates::guards::files {
 			g_retired[ retired_tables - 1 ] = old;
 		}
 
-		void add( std::uintptr_t handle, unsigned long access ) {
-			const bool                    writable = ( access & write_access ) != 0;
+		void add( std::uintptr_t handle, bool writable ) {
 			std::lock_guard< std::mutex > guard{ g_mutex };
 			if( entry_t* const entry = find( handle ) ) {
 				// a stale entry, closed behind our back: this is a new file.
@@ -187,7 +171,7 @@ namespace p2sr::savestates::guards::files {
 				} );
 			}
 			for( std::size_t index = 0; index < count; ++index )
-				reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( reinterpret_cast< void* >( doomed[ index ] ) );
+				close_file( doomed[ index ] );
 		}
 
 		// where each file was when a savestate was taken; size < 0: not a
@@ -224,49 +208,34 @@ namespace p2sr::savestates::guards::files {
 			os::set_file_position( saved.m_handle, saved.m_position );
 		}
 
-		long P2SR_STDCALL create( void** file, unsigned long access, void* attributes, void* status, void* allocation, unsigned long file_attributes, unsigned long share, unsigned long disposition, unsigned long options, void* ea, unsigned long ea_length ) {
-			const long result = reinterpret_cast< create_fn_t >( g_create.trampoline( ) )( file, access, attributes, status, allocation, file_attributes, share, disposition, options, ea, ea_length );
-			if( result >= 0 && file && *file && call_site::game_caller( ) )
-				add( reinterpret_cast< std::uintptr_t >( *file ), access );
-			return result;
-		}
-
-		long P2SR_STDCALL open( void** file, unsigned long access, void* attributes, void* status, unsigned long share, unsigned long options ) {
-			const long result = reinterpret_cast< open_fn_t >( g_open.trampoline( ) )( file, access, attributes, status, share, options );
-			if( result >= 0 && file && *file && call_site::game_caller( ) )
-				add( reinterpret_cast< std::uintptr_t >( *file ), access );
-			return result;
-		}
-
-		long P2SR_STDCALL close( void* file ) {
-			const std::uintptr_t handle = reinterpret_cast< std::uintptr_t >( file );
-			if( maybe_tracked( handle ) ) {
-				std::unique_lock< std::mutex > guard{ g_mutex };
-				if( entry_t* const entry = find( handle ) ) {
-					if( entry->m_mask && ( !entry->m_alive || call_site::game_caller( ) ) ) {
-						// a savestate still refers to it: keep it open, report success.
-						entry->m_alive = false;
-						return 0;
-					}
-					remove( *entry );
-				}
-			}
-			return reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( file );
-		}
-
 		bool valid( std::size_t slot ) noexcept {
 			return g_installed && slot < max_slots;
 		}
 
 	}
 
+	void opened( std::uintptr_t handle, bool writable ) {
+		add( handle, writable );
+	}
+
+	bool closing( std::uintptr_t handle ) {
+		if( !maybe_tracked( handle ) )
+			return true;
+
+		std::lock_guard< std::mutex > guard{ g_mutex };
+		if( entry_t* const entry = find( handle ) ) {
+			if( entry->m_mask && ( !entry->m_alive || call_site::game_caller( ) ) ) {
+				entry->m_alive = false;
+				return false;
+			}
+			remove( *entry );
+		}
+		return true;
+	}
+
 	bool install( ) {
 		if( g_installed )
 			return true;
-
-		const std::uintptr_t ntdll = os::find_module( "ntdll.dll" );
-		if( !ntdll )
-			return false;
 
 		if( !g_table.load( ) ) {
 			auto* const table = static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
@@ -274,14 +243,7 @@ namespace p2sr::savestates::guards::files {
 				return false;
 			g_table.store( table );
 		}
-
-		void* const create_function = os::module_export( ntdll, "NtCreateFile" );
-		void* const open_function   = os::module_export( ntdll, "NtOpenFile" );
-		void* const close_function  = os::module_export( ntdll, "NtClose" );
-		// NtClose first: until it is hooked nothing is tracked, so no close is missed.
-		g_installed = create_function && open_function && close_function && detour( g_close, close_function, reinterpret_cast< void* >( &close ) ) &&
-		              detour( g_create, create_function, reinterpret_cast< void* >( &create ) ) &&
-		              detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
+		g_installed = install_hooks( );
 		return g_installed;
 	}
 

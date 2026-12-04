@@ -173,6 +173,10 @@ namespace p2sr::game {
 			signatures.xref_view_models_call = 31;
 
 			// instant savestates, docs/re/savestates.md.
+			signatures.game_modules =
+			    " engine.dll client.dll server.dll matchmaking.dll vstdlib.dll materialsystem.dll shaderapivk.dll datacache.dll "
+			    "studiorender.dll stdshader_dx9.dll vphysics.dll vscript.dll vgui2.dll vguimatsurface.dll inputsystem.dll soundsystem.dll "
+			    "soundemittersystem.dll scenefilecache.dll filesystem_stdio.dll localize.dll mdllib.dll vaudio_miles.dll vaudio_speex.dll valve_avi.dll launcher.dll ";
 			signatures.mem_alloc_type                    = ".?AVCStdMemAlloc@@";
 			signatures.mem_alloc_alloc_debug_slot        = 0;
 			signatures.mem_alloc_alloc_slot              = 1;
@@ -204,6 +208,7 @@ namespace p2sr::game {
 			signatures.audio_type                        = ".?AVCVAudio@@";
 			signatures.audio_create_decoder_slot         = 1;
 			signatures.audio_destroy_decoder_slot        = 2;
+			signatures.audio_decoder_popped_bytes        = 4;
 			signatures.bink_module                       = "binkw32.dll";
 			signatures.bink_open_export                  = "_BinkOpen@8";
 			signatures.bink_close_export                 = "_BinkClose@4";

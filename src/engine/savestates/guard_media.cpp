@@ -60,9 +60,10 @@ namespace p2sr::savestates::guards {
 				return true;
 
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			void** const                     vtable     = rtti::find_msvc_vtable( Module{ Address{ base } }, signatures.audio_type );
-			if( !vtable || x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != 4 ||
-			    x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != 4 )
+			void** const                     vtable     = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
+			const int                        popped     = signatures.audio_decoder_popped_bytes;
+			if( !vtable || ( popped >= 0 && ( x86::popped_bytes( vtable[ signatures.audio_create_decoder_slot ] ) != popped ||
+			                                  x86::popped_bytes( vtable[ signatures.audio_destroy_decoder_slot ] ) != popped ) ) )
 				return false;
 
 			static PinSet< 512 > decoders;
@@ -108,7 +109,7 @@ namespace p2sr::savestates::guards {
 
 		namespace {
 
-			// binkw32's exports, __stdcall: HBINK BinkOpen( name, flags ), void BinkClose( HBINK ).
+			// Bink's exports, __stdcall on Windows: HBINK BinkOpen( name, flags ), void BinkClose( HBINK ).
 			using open_fn_t  = void*(P2SR_STDCALL*)( const char* name, std::uint32_t flags );
 			using close_fn_t = void( P2SR_STDCALL* )( void* video );
 
@@ -140,8 +141,8 @@ namespace p2sr::savestates::guards {
 				return true;
 
 			const game::engine_signatures_t& signatures     = game::portal2_engine_signatures( );
-			void* const                      open_function  = os::module_export( base, signatures.bink_open_export );
-			void* const                      close_function = os::module_export( base, signatures.bink_close_export );
+			void* const                      open_function  = exported( base, signatures.bink_open_export );
+			void* const                      close_function = exported( base, signatures.bink_close_export );
 			static PinSet< 256 >             videos;
 			g_videos = &videos;
 			// close first: it must know the videos before open tracks them.

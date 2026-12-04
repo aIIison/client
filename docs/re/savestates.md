@@ -14,6 +14,13 @@ Task #619. Format: [README](README.md). How the game's own savestates are kept i
 | Windows | `bin/binkw32.dll` | `d88739e35a08210a` | exports only |
 | Windows | `bin/filesystem_stdio.dll` | `96150e5d9e605a65` | |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c912` | |
+| Linux | `bin/linux32/libtier0.so` | `071273d86d2e4c82` | |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` | |
+| Linux | `bin/linux32/libvstdlib.so` | `e75a31ddabdd225d` | |
+| Linux | `bin/linux32/vaudio_miles.so` | `0d3a96c0f9c0e5ed` | |
+| Linux | `bin/linux32/valve_avi.so` | `097fd16ed9726368` | |
+| Linux | `bin/linux32/filesystem_stdio.so` | `44a6ccc76805199c` | |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9` | |
 
 ## Why not the game's own save
 
@@ -91,5 +98,35 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 
 ## Linux
 
-Not ported (#706). `src/os/snapshot_memory_linux.cpp` fails closed, no slot is known, and the
-`instant_savestates` row is unavailable.
+Task #706. The design is the same; what it hooks and how differs (the `*_linux.cpp` files of
+`src/engine/savestates/` and `src/os/`):
+
+- **Hooks are imports.** The game's modules import `malloc`, `free`, `fopen`, `sem_init` and the like
+  from the C library. As the dynamic loader maps one of them (its debugger hook, `_r_debug.r_brk`,
+  says so), those imports are pointed at ours; no other module is affected.
+- **The heap.** tier0's `CStdMemAlloc` takes its memory from `malloc`, and modules also call that
+  directly, so the arena stands in for the C library's allocator. No module reserves memory itself.
+- **Threads** are stopped with a spare real-time signal. Those that block every signal (the graphics
+  driver's) go on; they don't touch the game's memory.
+- **Waits.** A condition variable or semaphore keeps its current state across a load (`waits.h`): a
+  restored one would disagree with the thread that waits on it. Windows keeps these in the kernel.
+- **No write watch:** every load copies the whole arena back.
+- **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
+  can't change, so they aren't copied.
+
+Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
+after that. Slots were matched to the Windows ones above by their bodies.
+
+| Field | Where | What is there |
+|---|---|---|
+| `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10, as on Windows |
+| `file_system_async_*_slot` | filesystem_stdio | slots 47 and 48 |
+| `client_clear_input_slot` | client | slot 18 |
+| `engine_sound_stop_all_slot` | engine | slot 9 |
+| `engine_frame_timing` | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |
+| `audio_*_slot` | vaudio_miles, `7CVAudio` vtable `0x2533c` | slots 2 and 3, after GCC's two destructors: `0x89a0` makes a 64 byte MP3 decoder, `0x8940` deletes one |
+| `bink_*_export` | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
+
+- **Status:** verified in game (`tests/game/cm_savestates.cfg`, with and without sound, and in
+  sp_a2_laser_intro with its elevator video playing). Loads take 0.24 to 0.4 s under WSL's software
+  renderer, and a savestate about 490 to 630 MB.

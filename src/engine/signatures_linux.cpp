@@ -211,8 +211,31 @@ namespace p2sr::game {
 			signatures.xref_emit_ambient_sound_find = 0x35;
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
-			// instant savestates (mem_alloc_type and the rest): not ported
-			// yet, docs/re/savestates.md "Linux".
+			// instant savestates, docs/re/savestates.md "Linux".
+			signatures.game_modules =
+			    " engine.so client.so server.so matchmaking.so libvstdlib.so materialsystem.so shaderapivk.so datacache.so "
+			    "studiorender.so stdshader_dx9.so vphysics.so vscript.so vgui2.so vguimatsurface.so inputsystem.so "
+			    "soundemittersystem.so scenefilecache.so filesystem_stdio.so localize.so vaudio_miles.so vaudio_speex.so "
+			    "valve_avi.so launcher.so ";
+			signatures.thread_pool_export             = "g_pThreadPool";
+			signatures.thread_pool_threads_slot       = 7;
+			signatures.thread_pool_idle_threads_slot  = 8;
+			signatures.thread_pool_suspend_slot       = 9;
+			signatures.thread_pool_resume_slot        = 10;
+			signatures.file_system_async_suspend_slot = 47;
+			signatures.file_system_async_resume_slot  = 48;
+			signatures.client_clear_input_slot        = 18;
+			signatures.engine_sound_stop_all_slot     = 9;
+			signatures.engine_type                    = "7CEngine";
+			signatures.engine_frame_timing            = 0x10;
+			signatures.engine_frame_timing_size       = 0x18;
+			signatures.audio_module                   = "vaudio_miles.so";
+			signatures.audio_type                     = "7CVAudio";
+			signatures.audio_create_decoder_slot      = 2;
+			signatures.audio_destroy_decoder_slot     = 3;
+			signatures.bink_module                    = "valve_avi.so";
+			signatures.bink_open_export               = "BinkOpen";
+			signatures.bink_close_export              = "BinkClose";
 			return signatures;
 		}
 

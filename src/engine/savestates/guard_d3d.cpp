@@ -506,12 +506,12 @@ namespace p2sr::savestates::guards::graphics {
 		// one hook per runtime that may be loaded: d3d9.dll and DXVK's.
 		using create9_fn_t = void*(P2SR_STDCALL*)( unsigned version );
 		constexpr std::size_t max_runtimes{ 2 };
-		Detour                g_create9[ max_runtimes ];
+		function_hook_t       g_create9[ max_runtimes ];
 		std::size_t           g_runtimes{ };
 
 		template < std::size_t runtime >
 		void* P2SR_STDCALL direct3d_create9( unsigned version ) {
-			void* const d3d = reinterpret_cast< create9_fn_t >( g_create9[ runtime ].trampoline( ) )( version );
+			void* const d3d = reinterpret_cast< create9_fn_t >( g_create9[ runtime ].original( ) )( version );
 			created_d3d( d3d );
 			return d3d;
 		}
@@ -528,8 +528,7 @@ namespace p2sr::savestates::guards::graphics {
 		if( !g_table || !g_work || g_runtimes == max_runtimes )
 			return false;
 
-		void* const function = os::module_export( base, "Direct3DCreate9" );
-		if( !function || !detour( g_create9[ g_runtimes ], function, create9_hooks[ g_runtimes ] ) )
+		if( !g_create9[ g_runtimes ].install( base, "Direct3DCreate9", create9_hooks[ g_runtimes ] ) )
 			return false;
 		++g_runtimes;
 		return true;

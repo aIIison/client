@@ -92,6 +92,10 @@ namespace p2sr::os {
 		return VirtualAlloc( nullptr, size, MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE );
 	}
 
+	bool writes_watched( ) noexcept {
+		return true;
+	}
+
 	std::size_t written_pages( const void* start, std::size_t size, std::uintptr_t* out, std::size_t max, bool& overflow ) noexcept {
 		ULONG_PTR count{ max };
 		DWORD     granularity{ };

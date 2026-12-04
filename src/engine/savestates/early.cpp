@@ -8,7 +8,9 @@
 #include "engine_signatures.h"
 #include "guards.h"
 #include "os.h"
+#include "patches.h"
 #include "snapshot_memory.h"
+#include "waits.h"
 
 #include <cstdio>
 #include <cstring>
@@ -35,6 +37,7 @@ namespace p2sr::savestates {
 				allocator_hook::install_key_values( g_vstdlib );
 			}
 			guards::library_loaded( name, base, size );
+			module_mapped( name, base );
 		}
 
 		void hook_loaded( const char* name ) {
@@ -45,24 +48,16 @@ namespace p2sr::savestates {
 
 	}
 
-	bool supported( ) noexcept {
-		return game::portal2_engine_signatures( ).mem_alloc_type != nullptr;
-	}
-
 	bool install_early( char* error, std::size_t size ) {
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		if( !supported( ) ) {
-			std::snprintf( error, size, "not supported on this OS yet" );
-			return false;
-		}
 		if( os::find_module( signatures.tier0_module ) ) {
 			std::snprintf( error, size, "the engine was loaded before the client" );
 			return false;
 		}
 
-		// ntdll first: the engine's reservations and files from its start.
-		if( !address_space::install( game_modules ) || !guards::install_files( ) ) {
-			std::snprintf( error, size, "ntdll's memory and file calls couldn't be hooked" );
+		// first what the engine does from its start: reservations, files, events.
+		if( !address_space::install( signatures.game_modules ) || !guards::install_files( ) || !waits::install( ) ) {
+			std::snprintf( error, size, "the system's memory and file calls couldn't be hooked" );
 			return false;
 		}
 		if( !os::watch_library_loads( &library_loaded, nullptr ) ) {
