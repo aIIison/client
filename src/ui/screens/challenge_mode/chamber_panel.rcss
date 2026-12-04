@@ -182,8 +182,12 @@
 	color: #5E646E;
 }
 
+.board-row .list-time {
+	flex-basis: 56dp;
+}
+
 .board-rank {
-	width: 40dp;
+	width: 32dp;
 	color: #868C96;
 }
 
@@ -195,6 +199,32 @@
 	white-space: nowrap;
 }
 
+/* a coop run's players take a line each, in their robot's colour, beside
+   the button for their demo. */
+.board-row.coop {
+	height: 62dp;
+}
+
+.board-runner {
+	height: 28dp;
+	line-height: 28dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.board-runner.atlas {
+	color: #7FB2FF;
+}
+
+.board-runner.pbody {
+	color: #F0A35E;
+}
+
+.board-row.coop .board-link .button {
+	margin: 1dp 0dp;
+}
+
 .board-row .button.small {
 	height: 26dp;
 	line-height: 26dp;
@@ -202,7 +232,7 @@
 }
 
 .board-link {
-	width: 64dp;
+	width: 68dp;
 }
 
 .board-compare {

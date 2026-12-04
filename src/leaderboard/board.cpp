@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace p2sr::leaderboard {
 	namespace {
@@ -73,6 +74,12 @@ namespace p2sr::leaderboard {
 				entry.m_portals      = static_cast< std::int32_t >( json::integer( *data, "portals1", -1 ) );
 				read_runner( *data, "1", entry.m_runners[ 0 ] );
 				read_runner( *data, "2", entry.m_runners[ 1 ] );
+
+				// the host comes first; older runs don't say who it was.
+				const json::value_t* host = json::member( *data, "p1_is_host" );
+				entry.m_roles             = host && host->m_type == json::type_t::boolean;
+				if( entry.m_roles && !host->m_boolean )
+					std::swap( entry.m_runners[ 0 ], entry.m_runners[ 1 ] );
 			} else {
 				entry.m_runner_count = 1;
 				entry.m_portals      = static_cast< std::int32_t >( json::integer( *data, "portals", -1 ) );
@@ -331,7 +338,9 @@ namespace p2sr::leaderboard {
 				copy_text( runner.m_name, sizeof( runner.m_name ), json::text( *user, "boardname" ) );
 			copy_text( runner.m_youtube_id, sizeof( runner.m_youtube_id ), json::text( *score, "youtubeID" ) );
 			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ), json::text( *score, "autorender_id" ) );
+			// the old boards serve a run's demo by its changelog id.
 			runner.m_changelog_id = json::integer( *score, "changelogId" );
+			runner.m_demo_id      = runner.m_changelog_id;
 
 			// the old boards date runs as "2026-06-12T17:42:44Z"; drop the zone
 			// so both boards read the same.

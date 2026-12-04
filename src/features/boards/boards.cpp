@@ -98,6 +98,7 @@ namespace p2sr::boards {
 		cancel_import( );
 		cancel_download( );
 		if( Leaderboard* source = m_sources.m_leaderboard ) {
+			source->cancel( m_partner_download );
 			for( const map_board_t& board : m_boards ) {
 				source->cancel( board.m_request );
 				source->cancel( board.m_changes_request );
@@ -113,8 +114,9 @@ namespace p2sr::boards {
 		m_ghost_demo_failure = run_status_t::ready;
 		for( map_board_t& board : m_boards )
 			board = { };
-		m_scores_request = invalid_board_request;
-		m_hold           = false;
+		m_partner_download = invalid_board_request;
+		m_scores_request   = invalid_board_request;
+		m_hold             = false;
 		m_held.clear( );
 		forget_player( );
 		m_pending          = 0;
@@ -478,9 +480,9 @@ namespace p2sr::boards {
 		compare_panel( index, comparison, panel );
 	}
 
-	bool Boards::watch( const char* map, std::int32_t row ) {
+	bool Boards::watch( const char* map, std::int32_t row, std::int32_t runner ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
-		if( !board || !board->m_known || downloading( ) || row < 0 || !m_sources.m_leaderboard )
+		if( !board || !board->m_known || downloading( ) || row < 0 || runner < 0 || runner > 1 || !m_sources.m_leaderboard )
 			return false;
 
 		std::array< board_row_t, max_panel_rows > rows{ };
@@ -488,22 +490,30 @@ namespace p2sr::boards {
 		if( static_cast< std::size_t >( row ) >= count )
 			return false;
 
-		const board_row_t&                picked = rows[ static_cast< std::size_t >( row ) ];
-		const leaderboard::board_entry_t& entry  = board->m_entries[ static_cast< std::size_t >( picked.m_entry ) ];
-		const leaderboard::runner_t*      runner = demo_runner( entry );
-		if( !runner )
-			return false;
-
-		const board_request_id_t request = m_sources.m_leaderboard->request_demo( demo_id( *runner, board->m_source ), board->m_source );
+		const board_row_t&                picked  = rows[ static_cast< std::size_t >( row ) ];
+		const leaderboard::board_entry_t& entry   = board->m_entries[ static_cast< std::size_t >( picked.m_entry ) ];
+		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ runner ].m_demo_id, board->m_source );
 		if( request == invalid_board_request )
 			return false;
+
+		// the partner of the run watched before is no longer needed, unless it
+		// is the one picked now.
+		if( m_partner_demo != entry.m_runners[ runner ].m_demo_id )
+			m_sources.m_leaderboard->cancel( m_partner_download );
+		m_partner_demo   = entry.m_runners[ 1 - runner ].m_demo_id;
+		m_partner_source = board->m_source;
 
 		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
 		m_download              = request;
 		m_download_map          = static_cast< std::int32_t >( index );
 		m_download_percent      = 0;
 		m_download_note[ 0 ]    = '\0';
-		std::snprintf( m_download_title, sizeof( m_download_title ), "%s \xC2\xB7 %s \xC2\xB7 %s (#%s)", cm_maps[ index ].m_name, picked.m_name, picked.m_time, picked.m_rank );
+
+		// "Doors · a & b · 12.34 (#1) · Blue: a".
+		char view[ leaderboard::max_name + 16 ]{ };
+		if( picked.m_coop )
+			std::snprintf( view, sizeof( view ), " \xC2\xB7 %s%s%s", picked.m_roles ? runner_colour( static_cast< std::size_t >( runner ) ) : "", picked.m_roles ? ": " : "", picked.m_runners[ runner ] );
+		std::snprintf( m_download_title, sizeof( m_download_title ), "%s \xC2\xB7 %s \xC2\xB7 %s (#%s)%s", cm_maps[ index ].m_name, picked.m_name, picked.m_time, picked.m_rank, view );
 		++m_revision;
 		return true;
 	}
@@ -666,12 +676,14 @@ namespace p2sr::boards {
 		const boards_actions_t& actions = m_sources.m_actions;
 		if( !actions.m_play || !actions.m_play( actions.m_context, result.m_demo_path.c_str( ), m_download_title ) )
 			copy_text( m_download_note, "The demo couldn't play" );
+		else if( m_partner_demo > 0 )
+			m_partner_download = m_sources.m_leaderboard->request_demo( m_partner_demo, m_partner_source );
 	}
 
 	void Boards::poll( ) {
 		Leaderboard* source   = m_sources.m_leaderboard;
 		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo != invalid_board_request;
-		if( !source || ( m_pending == 0 && !downloading( ) && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
+		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
 		// a board run's splits the worker worked out.
@@ -696,6 +708,8 @@ namespace p2sr::boards {
 			if( result.m_request == board_request_t::demo ) {
 				if( result.m_id == m_download )
 					finish_download( result );
+				else if( result.m_id == m_partner_download )
+					m_partner_download = invalid_board_request;
 				else if( result.m_id == m_compare_fetch.m_request )
 					finish_run_download( result, m_compare_fetch );
 				else if( result.m_id == m_own_fetch.m_request )

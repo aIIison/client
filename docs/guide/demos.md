@@ -51,7 +51,8 @@ The card's **Verification** block reads it from the selected file:
 - **Watch demo** (W) on the [run-finished panel](challenge-mode.md#when-you-finish) plays the
   demo of the run you just finished.
 - **Watch PB demo** in the chamber browser plays your best run.
-- **Watch** on a row of a chamber's **Board** tab downloads and plays that player's run. Downloaded
+- **Watch** on a row of a chamber's **Board** tab downloads and plays that player's run. On a
+  coop run, **Blue** and **Orange** play it from that player's side. Downloaded
   demos use up to **Demo cache size (MB)** of disk (*Settings > Client > Leaderboards*), the least
   recently watched going first.
 

@@ -416,7 +416,7 @@ namespace p2sr::boards {
 		// that runner's changelog id.
 		run_key_t entry_key( std::size_t index, const leaderboard::board_entry_t& entry, leaderboard::source_t source ) noexcept {
 			const leaderboard::runner_t* runner = demo_runner( entry );
-			return { static_cast< std::int32_t >( index ), runner ? demo_id( *runner, source ) : 0, source, runner ? runner->m_changelog_id : 0 };
+			return { static_cast< std::int32_t >( index ), runner ? runner->m_demo_id : 0, source, runner ? runner->m_changelog_id : 0 };
 		}
 
 		// runs without a demo share their key, so their row tells them apart.

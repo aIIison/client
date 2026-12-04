@@ -20,7 +20,7 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// the mockup's chapter 1: PB and WR in seconds (0 for none), attempts and board rank.
+		// the mockup's chapter 1, and a coop chamber: PB and WR in seconds (0 for none), attempts and board rank.
 		struct sample_chamber_t {
 			const char*  m_map;
 			double       m_pb;
@@ -39,6 +39,7 @@ namespace p2sr::sandbox {
 		    { "sp_a1_intro7", 8.04, 7.60, 162, 121 },
 		    { "sp_a1_wakeup", 0.0, 52.70, 0, 0 },
 		    { "sp_a2_intro", 18.92, 17.21, 22, 266 },
+		    { "mp_coop_doors", 24.10, 17.56, 31, 4 },
 		};
 
 		// the player's own board times (#166): Container Ride is better on the
@@ -266,6 +267,13 @@ namespace p2sr::sandbox {
 				}
 				// most runs have a demo; some a video too.
 				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
+				// coop runs have two, whose host older ones don't name.
+				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
+					entry.m_runner_count = 2;
+					entry.m_roles        = place % 5 != 4;
+					std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), "Partner %d", static_cast< int >( place + 1 ) );
+					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
+				}
 				if( place % 3 == 0 )
 					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );
 			}
@@ -362,15 +370,15 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row ) {
+	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
 		auto*                 sample = static_cast< SampleChambers* >( context );
 		boards::board_panel_t panel{ };
 		sample->m_boards.panel( map, panel );
-		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_can_watch )
+		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_watch[ runner ][ 0 ] )
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
+		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_runners[ runner ] );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}

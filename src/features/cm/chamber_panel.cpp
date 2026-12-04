@@ -35,7 +35,12 @@ namespace p2sr::cm {
 		    { "time", ui_value_t::text, offsetof( boards::board_row_t, m_time ), sizeof( boards::board_row_t::m_time ) },
 		    { "you", ui_value_t::toggle, offsetof( boards::board_row_t, m_you ), 0 },
 		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
-		    { "can_watch", ui_value_t::toggle, offsetof( boards::board_row_t, m_can_watch ), 0 },
+		    { "coop", ui_value_t::toggle, offsetof( boards::board_row_t, m_coop ), 0 },
+		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
+		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
+		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ), sizeof( boards::board_row_t::m_runners[ 1 ] ) },
+		    { "watch", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 0 ] ), sizeof( boards::board_row_t::m_watch[ 0 ] ) },
+		    { "watch_partner", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 1 ] ), sizeof( boards::board_row_t::m_watch[ 1 ] ) },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};
@@ -188,8 +193,9 @@ namespace p2sr::cm {
 		} );
 		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) )
-				static_cast< ChamberPanel* >( context )->watch_run( row );
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< ChamberPanel* >( context )->watch_run( row, runner );
 		} );
 		event( "watch_video", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -377,14 +383,14 @@ namespace p2sr::cm {
 			show_tab( stats ? panel_tab_t::stats : panel_tab_t::runs );
 	}
 
-	bool ChamberPanel::watch_run( std::int32_t row ) {
+	bool ChamberPanel::watch_run( std::int32_t row, std::int32_t runner ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		if( m_index < 0 || !actions.m_watch_run )
 			return false;
 
-		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row );
+		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row, runner );
 		if( !started )
-			notice( m_panel.m_downloading ? "A demo is downloading already" : "This run has no demo to watch" );
+			notice( m_panel.m_downloading ? "Another demo is still downloading" : "This run has no demo to watch" );
 		build_board( );
 		publish( );
 		return started;
