@@ -121,9 +121,9 @@ namespace p2sr::sandbox {
             setup.m_mode       = sample.m_mode;
             setup.m_values     = sample.m_values;
             setup.m_available.fill( true );
-            setup.m_render_scale  = sample.m_render_scale;
-            setup.m_dxvk_next_off = sample.m_dxvk_off;
-            setup.m_mods_next_off = sample.m_mods_off;
+            setup.m_render_scale                                                          = sample.m_render_scale;
+            setup.m_next_off[ static_cast< std::size_t >( p2sr::feature_t::newer_dxvk ) ] = sample.m_dxvk_off;
+            setup.m_mods_next_off                                                         = sample.m_mods_off;
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
 			auto& sample = *static_cast< SamplePause* >( context );

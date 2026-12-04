@@ -78,8 +78,9 @@ namespace p2sr::savestates::guards::files {
 		}
 
 		bool maybe_tracked( std::uintptr_t handle ) noexcept {
+			// the game also closes null handles, which would match a free entry.
 			const entry_t* const table = g_table.load( std::memory_order_acquire );
-			if( !table )
+			if( !table || handle == empty || handle == tombstone )
 				return false;
 			for( std::size_t index = home( handle ), seen = 0; seen < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
 				const std::uintptr_t value = table[ index ].m_handle.load( std::memory_order_acquire );

@@ -45,8 +45,7 @@ namespace p2sr {
 		if( m_pending || slot >= savestates::slot_limit || !available( ) )
 			return false;
 
-		// already off: the threads are drained, the next frame can run it.
-		m_wait    = m_forced ? 1 : drain_frames;
+		m_wait    = drain_frames;
 		m_op      = op;
 		m_slot    = slot;
 		m_done    = done;
@@ -57,16 +56,14 @@ namespace p2sr {
 	}
 
 	bool SavestateService::frame_start( bool in_map, const char* map, savestate_done_t& result ) {
-		if( !m_pending ) {
-			if( m_forced )
-				force_threading( false );
+		if( !m_pending )
 			return false;
-		}
 
 		// a menu or a load: the request goes.
 		if( !in_map ) {
 			result    = savestate_done_t{ m_op, m_slot, false, 0.0, 0, "it only works in a map" };
 			m_pending = false;
+			force_threading( false );
 			return true;
 		}
 		force_threading( true );
@@ -75,7 +72,8 @@ namespace p2sr {
 
 		m_pending     = false;
 		const bool ok = m_op == savestate_op_t::save ? savestates::save( m_slot, map, m_outcome ) : savestates::restore( m_slot, map, m_outcome );
-		result        = savestate_done_t{ m_op, m_slot, ok, m_outcome.m_ms, m_outcome.m_bytes, m_outcome.m_error };
+		force_threading( false );
+		result = savestate_done_t{ m_op, m_slot, ok, m_outcome.m_ms, m_outcome.m_bytes, m_outcome.m_error };
 		return true;
 	}
 
@@ -95,12 +93,16 @@ namespace p2sr {
 	void SavestateService::level_shutdown( ) {
 		if( m_pending ) {
 			m_pending = false;
+			force_threading( false );
 			finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, "the level changed" } );
 		}
-		if( m_forced )
-			force_threading( false );
 		if( available( ) )
 			savestates::level_shutdown( );
+	}
+
+	void SavestateService::shutdown( ) {
+		if( available( ) )
+			savestates::drop_all( );
 	}
 
 	void SavestateService::map_loaded( const char* map ) {

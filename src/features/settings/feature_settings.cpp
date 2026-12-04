@@ -35,6 +35,7 @@ namespace p2sr::settings {
 		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
 		    { feature_t::load_removal, "Fullgame", "Load removal" },
 		    { feature_t::savestates, "Practice", "Savestates" },
+		    { feature_t::instant_savestates, "Practice", "Instant savestates" },
 		    { feature_t::teleports, "Practice", "Bookmarks" },
 		    { feature_t::noclip, "Practice", "Noclip" },
 		    { feature_t::timescale, "Practice", "Timescale" },
@@ -82,10 +83,9 @@ namespace p2sr::settings {
 		}
 
 		// a row that can be limited to where it acts, and held by a bind
-		// when it is on/off: every listed row but Newer DXVK, which loads
-		// at the start only.
+		// when it is on/off: every listed row but those read at the start only.
 		bool conditional_row( feature_t which ) noexcept {
-			return which != feature_t::newer_dxvk;
+			return !start_only( which );
 		}
 
 		// rows that say how much is kept on disk: a stand-in value, lower than

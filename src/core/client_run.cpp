@@ -17,28 +17,30 @@
 
 namespace p2sr {
 
-	namespace {
-		// the bridge's answer, for the practice tools (#619).
-		void instant_savestate_done( void* practice, const savestate_done_t& done ) {
-			practice::Practice::instant_done( practice, practice::instant_done_t{ done.m_op == savestate_op_t::load, done.m_slot + 1, done.m_ok, done.m_ms, done.m_bytes, done.m_error } );
-		}
-	}
-
 	// the engine's memory has to be in the arena from its first allocation:
 	// the hooks go in now, before the game is loaded, or not at all this run.
 	void Client::install_instant_savestates( ) {
-		m_instant_started = false;
-		if( !m_practice_tools.instant_wanted( ) ) {
+		int& row = m_features[ static_cast< std::size_t >( feature_t::instant_savestates ) ];
+		if( !savestates::supported( ) ) {
+			row               = 0;
+			m_instant_problem = "they don't work on this system yet";
+			require( feature_t::instant_savestates, false, "not on this system yet" );
+			return;
+		}
+
+		require( feature_t::instant_savestates, true, "" );
+		if( !row ) {
 			m_instant_problem = "switch it on under Practice in Settings, then start the game again";
 			return;
 		}
 
 		char error[ 160 ];
-		m_instant_started = savestates::install_early( error, sizeof( error ) );
-		if( !m_instant_started ) {
-			m_instant_problem = std::string{ "it couldn't start: " } + error;
-			m_errors.emplace_back( "instant savestates unavailable: " + std::string{ error } );
-		}
+		if( savestates::install_early( error, sizeof( error ) ) )
+			return;
+
+		row               = 0;
+		m_instant_problem = std::string{ "it couldn't start: " } + error;
+		require( false, ( "instant_savestates: " + std::string{ error } ).c_str( ) );
 	}
 
 	void Client::install_run( ) {
@@ -186,11 +188,24 @@ namespace p2sr {
 		// them at the start of a frame and tells the tools how it went.
 		tool_sources.m_instant = []( void* client, bool load, std::size_t slot ) {
 			auto& self = *static_cast< Client* >( client );
-			return slot >= 1 && self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, &instant_savestate_done, &self.m_practice_tools );
+			// what the fixes keep of the frames before a load isn't the game's
+			// any more.
+			constexpr savestate_done_fn_t done = []( void* context, const savestate_done_t& result ) {
+				auto&      owner  = *static_cast< Client* >( context );
+				const bool loaded = result.m_op == savestate_op_t::load;
+				owner.m_fixes.hold_render_threading( false );
+				if( loaded && result.m_ok )
+					owner.m_fixes.invalidate_render_caches( );
+				practice::Practice::instant_done( &owner.m_practice_tools, practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok, result.m_ms, result.m_bytes, result.m_error } );
+			};
+			if( slot < 1 || !self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, done, client ) )
+				return false;
+			self.m_fixes.hold_render_threading( true );
+			return true;
 		};
 		tool_sources.m_instant_problem = []( void* client ) -> const char* {
 			const auto& self = *static_cast< const Client* >( client );
-			if( !self.m_instant_started )
+			if( !self.m_instant_problem.empty( ) )
 				return self.m_instant_problem.c_str( );
 			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
 		};

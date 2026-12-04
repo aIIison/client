@@ -1057,6 +1057,11 @@ namespace p2sr {
 	// a waiting savestate runs before anything of the frame reads the game,
 	// so the whole frame sees the loaded state.
 	void EngineBridge::savestate_frame( bool in_map ) {
+		// the ghost's model is made again by the ghost: one the game's memory
+		// brings back would stand there with nobody to move it.
+		if( m_savestates.pending( ) )
+			m_player_model.hide( );
+
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )
 			return;
@@ -1066,6 +1071,10 @@ namespace p2sr {
 		} else if( done.m_ok ) {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
+			// the players as the last tick left them aren't there any more: a
+			// zone they stood in would fire again.
+			if( m_server_globals )
+				sample_players( m_server_globals->m_tick_count );
 		}
 		m_savestates.finish( done );
 	}
@@ -1210,6 +1219,7 @@ namespace p2sr {
 		EngineBridge*          bridge   = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
+			bridge->m_savestates.shutdown( );
 			bridge->remove_hooks( );
 		}
 

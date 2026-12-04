@@ -399,8 +399,7 @@ namespace p2sr {
 		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
 		practice::Practice        m_practice_tools;                 // bookmarks, savestates, noclip, timescale, segment loops (3.6)
 		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
-		bool                      m_instant_started{ };             // instant savestates hooked the engine as it loaded (#619)
-		std::string               m_instant_problem;                // why not, for the player
+		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts

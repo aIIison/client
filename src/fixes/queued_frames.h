@@ -37,6 +37,12 @@ namespace p2sr {
 		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
 		void remove( );
 
+		// frees the third context once no frame is queued; the next queued
+		// frame makes it again. it refers to the engine's memory, so a
+		// savestate (#619) that brings an older state of it back can't keep it.
+		// game thread only.
+		void release_context( );
+
 		// frames in flight on the render thread: 1 is the engine's behaviour.
 		void set_depth( int depth ) noexcept {
 			m_depth.store( depth < 1 ? 1 : ( depth > 2 ? 2 : depth ), std::memory_order_relaxed );

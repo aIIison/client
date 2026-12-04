@@ -45,9 +45,13 @@ namespace p2sr::savestates {
 
 	}
 
+	bool supported( ) noexcept {
+		return game::portal2_engine_signatures( ).mem_alloc_type != nullptr;
+	}
+
 	bool install_early( char* error, std::size_t size ) {
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		if( !signatures.mem_alloc_type || !signatures.tier0_module ) {
+		if( !supported( ) ) {
 			std::snprintf( error, size, "not supported on this OS yet" );
 			return false;
 		}

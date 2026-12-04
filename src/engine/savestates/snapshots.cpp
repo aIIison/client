@@ -41,6 +41,7 @@ namespace p2sr::savestates {
 		// ---- the engine's side: what is stopped, cleared and kept ----------------
 
 		bool          g_attached{ };
+		const char*   g_drop_reason{ };  // why the last level change took the savestates; null when it didn't
 		char          g_unavailable[ 160 ]{ "instant savestates aren't installed" };
 		void*         g_thread_pool{ };
 		void*         g_file_system{ };
@@ -691,7 +692,7 @@ namespace p2sr::savestates {
 		outcome                           = outcome_t{ };
 		const clock_t::time_point started = clock_t::now( );
 		if( !g_attached || !saved( index, map ) ) {
-			fail( outcome, !g_attached ? g_unavailable : "that savestate isn't saved on this map" );
+			fail( outcome, !g_attached ? g_unavailable : ( g_drop_reason ? g_drop_reason : "that savestate isn't saved on this map" ) );
 			return false;
 		}
 
@@ -769,7 +770,8 @@ namespace p2sr::savestates {
 	}
 
 	void level_shutdown( ) {
-		if( guards::level_change_blocker( ) )
+		g_drop_reason = guards::level_change_blocker( );
+		if( g_drop_reason )
 			drop_all( );
 	}
 

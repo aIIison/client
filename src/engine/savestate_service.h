@@ -71,6 +71,10 @@ namespace p2sr {
 		void level_shutdown( );
 		void map_loaded( const char* map );
 
+		// the game quits: a savestate's graphics objects would keep the
+		// device's threads running after its module is gone.
+		void shutdown( );
+
 	private:
 		static constexpr std::size_t thread_variable_count{ 4 };
 		// frames the worker threads get to drain after the cvars go off.

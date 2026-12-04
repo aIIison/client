@@ -457,7 +457,7 @@ namespace p2sr {
 	// client-command path so the change callback always runs; the per-frame
 	// check re-asserts the mode after any map or device reset overrides it.
 	void Fixes::enforce_render_threading( ) noexcept {
-		if( !m_multicore || !m_queue_mode || m_queue_mode->value_integer( ) >= 2 )
+		if( !m_multicore || m_hold_render_threading || !m_queue_mode || m_queue_mode->value_integer( ) >= 2 )
 			return;
 
 		if( sdk::IVEngineClient* engine_client = m_interfaces.engine_client( ) ) {
@@ -623,6 +623,11 @@ namespace p2sr {
 		const bool       loading = event.m_state->m_loading || ( hooks && hooks->loading( ) );
 		fixes->m_load_uncap.frame( loading, event.m_state->m_demo_playback );
 		fixes->m_frametime_uncap.frame( loading );
+
+		// a savestate waits for the engine's threads: the fix that lets frames
+		// queue hands back what it keeps of them.
+		if( fixes->m_hold_render_threading )
+			fixes->m_queued_frames.release_context( );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.

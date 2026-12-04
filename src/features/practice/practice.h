@@ -36,8 +36,6 @@ namespace p2sr::practice {
 	// #309: a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
-	// #619: savestates kept in memory, from the next start.
-	inline constexpr const char* instant_savestates_setting{ "instant_savestates" };
 	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
@@ -129,9 +127,6 @@ namespace p2sr::practice {
 			return m_loop.running( );
 		}
 
-		// Instant savestates is switched on for the next start.
-		bool instant_wanted( ) const noexcept;
-
 		// an instant savestate's save or load ran (m_instant): the timer and
 		// the split triggers are kept with it, or put back.
 		static void instant_done( void* context, const instant_done_t& done );
@@ -167,6 +162,7 @@ namespace p2sr::practice {
 		// m_instant is on: what a savestate does instead of the game's save
 		// and load; false when it isn't (the game's save and load go on).
 		bool instant( ) const noexcept;
+		bool request_instant( bool load, std::size_t slot, print_fn_t print, void* context );
 		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
 		// the loop between the zone rules named start and end (or the
@@ -198,7 +194,6 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_instant_setting{ invalid_setting };
 
 		// each instant savestate's map, timer and split triggers (#619).
 		struct instant_slot_t {

@@ -127,8 +127,8 @@ namespace p2sr {
 		feature_sources.m_context = this;
 		feature_sources.m_apply   = []( void* context, feature_t which, int value, bool chosen ) {
             auto& client = *static_cast< Client* >( context );
-            // newer_dxvk's row is what this run loaded; its setting waits for the next start.
-            if( which == feature_t::newer_dxvk && client.m_started )
+            // these rows are what this run loaded; their setting waits for the next start.
+            if( settings::start_only( which ) && client.m_started )
                 return;
             // the row's effective value (#609): a condition or a hold bind
             // may stand in for the player's, and Run mode applies after it.
@@ -507,9 +507,9 @@ namespace p2sr {
 		if( value && !m_available[ index ] )
 			return false;
 
-		// newer_dxvk loads at start only: its setting changes, its row stays
-		// what this run has.
-		if( which == feature_t::newer_dxvk )
+		// loaded at the start only: the setting changes, the row stays what
+		// this run has.
+		if( settings::start_only( which ) )
 			return m_feature_settings.set( which, value );
 
 		m_features[ index ] = value;

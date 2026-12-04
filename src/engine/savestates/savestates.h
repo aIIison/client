@@ -34,6 +34,9 @@ namespace p2sr::savestates {
 	// the arena's address space, and the least it falls back to.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
 
+	// this OS has them.
+	bool supported( ) noexcept;
+
 	// from the client's start, before the engine is loaded: watch the
 	// modules as they load and hook each one before it runs (tier0's
 	// allocator, the guards), and ntdll's address space and file calls.

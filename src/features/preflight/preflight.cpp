@@ -16,6 +16,7 @@ namespace p2sr::preflight {
 
 		constexpr pending_row_t pending_rows[]{
 		    { feature_t::newer_dxvk, "Newer DXVK", "Renders through a newer build of the game's graphics layer, which verifiers haven't approved yet. Times still count." },
+		    { feature_t::instant_savestates, "Instant savestates", "Replaces the game's memory manager while it runs, which verifiers haven't approved yet. Times still count." },
 		    { feature_t::no_viewmodel_shadow, "No shadows on the portal gun", "Changes only how the gun looks to you, but verifiers haven't approved it yet. Times still count." },
 		};
 
@@ -90,8 +91,8 @@ namespace p2sr::preflight {
                                            row ? row->m_note : "Verifiers haven't approved it yet. Times still count.", "Turn off" );
 				if( line )
 					line->m_feature = static_cast< std::int32_t >( index );
-				if( which == feature_t::newer_dxvk && setup.m_dxvk_next_off )
-					wait( line, "Switched off: the game's own DXVK runs from the next start. Times still count.", next_start );
+				if( setup.m_next_off[ index ] )
+					wait( line, which == feature_t::newer_dxvk ? "Switched off: the game's own DXVK runs from the next start. Times still count." : "Switched off from the next start. Times still count.", next_start );
 			}
 			if( setup.m_render_scale < 1.0f )
 				writer.add( fix_t::render_scale, false, "Render scale below 100%", "Verifiers haven't approved rendering at a lower scale yet. Times still count.", "Set to 100%" );

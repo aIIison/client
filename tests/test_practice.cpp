@@ -377,6 +377,49 @@ namespace p2sr::tests {
 			return started && timed && cheap && stopped;
 		}
 
+		// #619: instant savestates go to the bridge instead of the game's save,
+		// never in coop; without them challenge mode says what to switch on.
+		bool test_practice_instant_savestates( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_mode              = run_mode_t::practice;
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
+                static_cast< fake_engine_t* >( context )->m_commands.emplace_back( ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+                return true;
+			};
+			sources.m_instant_problem = []( void* context ) -> const char* {
+				return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr : "switched off";
+			};
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
+			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
+			engine.m_timescale              = 1.0f;
+			engine.m_state.m_challenge_mode = true;
+			practice.savestate( 3, load, &collect, &engine );
+			bool ok = engine.m_commands.empty( ) && engine.said( "isn't saved on this map" );
+			practice.savestate( 3, save, &collect, &engine );
+			Practice::instant_done( &practice, instant_done_t{ false, 2, true, 40.0, 1024, "" } );
+			practice.savestate( 3, load, &collect, &engine );
+			ok = ok && engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" };
+
+			engine.m_state.m_coop_role = coop_role_t::host;
+			practice.savestate( 3, save, &collect, &engine );
+			practice.savestate( 3, load, &collect, &engine );
+			ok = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in coop" );
+
+			engine.m_state.m_coop_role = coop_role_t::none;
+			engine.m_timescale         = 2.0f;
+			practice.savestate( 3, save, &collect, &engine );
+			practice.remove( );
+			return ok && engine.m_commands.size( ) == 2 && engine.said( "need Instant savestates: switched off" );
+		}
+
 		// #208: savestates are the game's own save and load under the slot's
 		// savestate name; a load needs the file in the savestates folder, run
 		// mode and a switched-off row refuse, and the binds use the slot setting.
@@ -543,6 +586,7 @@ namespace p2sr::tests {
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },
 		    { "practice tools savestates", test_practice_savestates },
+		    { "practice instant savestates", test_practice_instant_savestates },
 		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },

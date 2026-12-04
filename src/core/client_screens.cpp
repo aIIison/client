@@ -276,9 +276,12 @@ namespace p2sr {
             float scale{ 1.0f };
             setup.m_render_scale = client.variable_value( "mat_viewportscale", scale ) ? scale : 1.0f;
             setup.m_intensity    = client.m_display.installed( ) ? client.m_display.intensity( ) : 1.0f;
-            // newer_dxvk's row is what this run loaded; its setting is the next start's.
-            const setting_id_t dxvk = client.m_config.find( "feature_newer_dxvk" );
-            setup.m_dxvk_next_off   = client.m_features[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] && dxvk != invalid_setting && !client.m_config.toggle( dxvk );
+            // these rows are what this run loaded; their setting is the next start's.
+            for( const feature_t which : { feature_t::newer_dxvk, feature_t::instant_savestates } ) {
+                const auto         row     = static_cast< std::size_t >( which );
+                const setting_id_t setting = client.m_config.find( ( std::string{ "feature_" } + feature_info( which ).m_name ).c_str( ) );
+                setup.m_next_off[ row ]    = client.m_features[ row ] && setting != invalid_setting && !client.m_config.toggle( setting );
+            }
             bool unverified{ };
             bool switched_on{ };
             for( const mods::mod_status_t& mod : client.m_mods.status( ) ) {

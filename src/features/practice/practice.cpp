@@ -85,12 +85,7 @@ namespace p2sr::practice {
 		m_ehm_serial_setting = find_or_add( { ehm_serial_setting, "client", "Practice", "EHM serial",
 		                                      "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.",
 		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
-		// #619: read at the client's start, before the game loads.
-		m_instant_setting = find_or_add( { instant_savestates_setting, "client", "Practice", "Instant savestates",
-		                                   "Keep savestates in memory instead of save files, from the next start: they load in a moment without a loading screen and work "
-		                                   "in challenge mode, timer and splits included. The game uses more memory.",
-		                                   setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_instant_setting };
+		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting };
 		for( const setting_id_t setting : settings )
 			ok = ok && setting != invalid_setting;
 		m_installed = true;
@@ -228,10 +223,6 @@ namespace p2sr::practice {
 
 	// ---- savestates ---------------------------------------------------------------------
 
-	bool Practice::instant_wanted( ) const noexcept {
-		return m_installed && m_instant_setting != invalid_setting && m_sources.m_config->toggle( m_instant_setting );
-	}
-
 	bool Practice::instant( ) const noexcept {
 		return m_sources.m_instant && !( m_sources.m_instant_problem && m_sources.m_instant_problem( m_sources.m_context ) );
 	}
@@ -265,20 +256,29 @@ namespace p2sr::practice {
 		say( practice.m_instant_print, practice.m_instant_print_context, line );
 	}
 
+	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
+		// the partner's game goes on: its connection wouldn't survive a load.
+		if( m_sources.m_state->m_coop_role != coop_role_t::none ) {
+			say( print, context, "[p2sr] savestates don't work in coop" );
+			return false;
+		}
+		if( !m_sources.m_instant( m_sources.m_context, load, slot ) ) {
+			say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
+			return false;
+		}
+		m_instant_print         = print;
+		m_instant_print_context = context;
+		return true;
+	}
+
 	bool Practice::save_savestate( std::size_t slot, print_fn_t print, void* context ) {
 		char name[ 32 ], command[ 48 ], line[ 64 ];
 		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
 			return false;
 
-		if( instant( ) ) {
-			if( !m_sources.m_instant( m_sources.m_context, false, slot ) ) {
-				say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
-				return false;
-			}
-			m_instant_print         = print;
-			m_instant_print_context = context;
-			return true;
-		}
+		if( instant( ) )
+			return request_instant( false, slot, print, context );
+
 		// the game refuses to save in challenge mode (docs/re/savestates.md).
 		if( m_sources.m_state->m_challenge_mode ) {
 			const char* problem = m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context ) : nullptr;
@@ -312,13 +312,7 @@ namespace p2sr::practice {
 				say( print, context, line );
 				return false;
 			}
-			if( !m_sources.m_instant( m_sources.m_context, true, slot ) ) {
-				say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
-				return false;
-			}
-			m_instant_print         = print;
-			m_instant_print_context = context;
-			return true;
+			return request_instant( true, slot, print, context );
 		}
 
 		// a slot that was never saved would only get the game's own error.
