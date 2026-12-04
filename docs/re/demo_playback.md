@@ -346,6 +346,29 @@ to 0.328 on the same scale; the view turning is most of what is left.
 - **Status:** Windows measured. Linux plays through the same code (the demo format is the same); not
   measured there.
 
+### A demo's user commands
+
+Issue #717: while a demo plays the game has no player to read (in coop, one with the viewer's own
+buttons), so the HUD's values come from the demo file.
+
+- **Format:** a `dem_usercmd` frame (command 5) holds the command's number and a length-prefixed
+  body, read bit by bit, lowest first. Every field follows a bit that says whether it is there:
+  number 32, tick 32, the three view angles and the forward, side and up moves (32-bit floats),
+  buttons 32, impulse 8, weapon 11 (then its subtype 6), mouse x and y 16 each. Only the buttons are
+  read. They are the game state's `button_*` bits.
+- **Position and angles:** the first command info of each packet (`dem_packet`): the view origin at
+  +4, which is the player's origin, and the view angles at +16, the same as the user command's. The
+  velocity is the positions' difference; across a portal the one before it stays.
+- **Not in a demo:** whether the player stood on the ground.
+- **Ticks:** the demo's own (`GetDemoPlaybackTick`). A single-player demo's packets don't start with
+  the server's tick, so that can't be used as in "Switching sides".
+- **Used by:** `src/features/demos/demo_values.cpp`.
+- **How found:** decoding user commands of single-player board demos and comparing them with the
+  packets around them: the angles match, the bits end where the fields do, and walking gives 175 u/s.
+- **Behaviour in game (Windows):** `tests/game/demo_ui.cfg`: the live run walked back at 185 to
+  225 u/s with the back key held; its demo shows 179 u/s and the back key at that moment.
+- **Confidence:** observed. **Status:** Windows done; the same code on Linux, not run there.
+
 ### Blocking a demo's commands
 
 Issue #548: a demo runs the console commands its recording ran (`dem_consolecmd`, see "Held

@@ -186,6 +186,18 @@ namespace p2sr::hud {
 		// puts the saved state back.
 		void show( std::size_t index, const layout_t& layout, bool visible );
 
+		// every element faded out, whatever the layout says, and back in (a
+		// demo's hidden UI, #717).
+		void set_away( bool away );
+
+		bool away( ) const noexcept {
+			return m_away;
+		}
+
+		// the elements at the bottom edge moved up, clear of the playback bar,
+		// or back in their places; at once, so only while the HUD is hidden.
+		void set_lifted( bool lifted );
+
 		// an element kept hidden whatever the layout says, while its owner
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
@@ -225,6 +237,8 @@ namespace p2sr::hud {
 		bool                   m_listening{ };
 		layout_id_t            m_layout{ layout_id_t::challenge_mode };
 		bool                   m_switching{ };
+		bool                   m_away{ };
+		bool                   m_lifted{ };
 		double                 m_switch_at{ };
 		std::vector< entry_t > m_elements;
 	};
@@ -328,6 +342,10 @@ namespace p2sr::hud {
 		// may be null: the coop connection element stays hidden.
 		connection_fn_t m_connection;
 		void*           m_connection_context;
+		// the recording player at this moment while a demo plays (#717);
+		// m_known false, or null here, and the HUD shows no values of theirs.
+		player_state_t ( *m_demo_player )( void* context ){ };
+		void* m_demo_player_context{ };
 	};
 
 	class Hud {
@@ -541,7 +559,7 @@ namespace p2sr::hud {
 		// the movement stats: the jumps followed from the player's ticks
 		// while either element shows in Practice, pushed when they read
 		// differently.
-		void update_movement( const game_state_t& state );
+		void update_movement( const player_state_t& player, std::int32_t tick );
 
 		// the movement stats' values from the tracker (show_movement), with
 		// force all of them; with sample, a sample jump where none was made

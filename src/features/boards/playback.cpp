@@ -19,8 +19,9 @@ namespace p2sr::boards {
 		    { "played", ui_value_t::toggle, offsetof( PlaybackControls::segment_t, m_played ), 0 },
 		};
 
-		// the HUD element a demo has no values for.
-		constexpr const char* inputs_element = "inputs";
+		// hides the notices while the demo UI is hidden.
+		constexpr const char* clean_style_id = "playback_clean";
+		constexpr const char* clean_style    = "screens/playback/clean.rcss";
 
 		// a seek has arrived this close to its tick.
 		constexpr std::int32_t seek_near_ticks{ 30 };
@@ -76,7 +77,7 @@ namespace p2sr::boards {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
-		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
 		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -109,6 +110,9 @@ namespace p2sr::boards {
 		} );
 		event( "side", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->switch_side( );
+		} );
+		event( "hide", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->set_clean( true );
 		} );
 		event( "stop", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->stop( );
@@ -156,6 +160,21 @@ namespace p2sr::boards {
 
 	bool PlaybackControls::switch_side( ) {
 		return m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side && m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+	}
+
+	bool PlaybackControls::set_clean( bool clean ) {
+		if( !m_showing || clean == m_clean )
+			return false;
+
+		m_clean = clean;
+		if( m_sources.m_hud )
+			m_sources.m_hud->set_away( clean );
+		if( clean )
+			m_sources.m_ui->add_stylesheet( clean_style_id, clean_style );
+		else
+			m_sources.m_ui->remove_stylesheet( clean_style_id );
+		publish( );
+		return true;
 	}
 
 	void PlaybackControls::read_side( ) {
@@ -279,6 +298,9 @@ namespace p2sr::boards {
 		case ui_key::r:
 			restart( );
 			break;
+		case ui_key::h:
+			set_clean( !m_clean );
+			break;
 		case ui_key::b:
 			switch_side( );
 			break;
@@ -311,6 +333,8 @@ namespace p2sr::boards {
 			return numeric && set_speed( number );
 		if( std::strcmp( control, "stop" ) == 0 )
 			return stop( );
+		if( std::strcmp( control, "hide" ) == 0 )
+			return set_clean( !m_clean );
 		if( std::strcmp( control, "side" ) == 0 )
 			return switch_side( );
 
@@ -333,8 +357,7 @@ namespace p2sr::boards {
 		read_side( );
 	}
 
-	// a demo started playing: the controls open at normal speed, and the
-	// inputs element, which would show nothing, steps aside.
+	// a demo started playing: the controls open at normal speed.
 	void PlaybackControls::show( const game_state_t& state ) {
 		m_showing     = true;
 		m_paused      = false;
@@ -351,21 +374,17 @@ namespace p2sr::boards {
 		run( command );
 
 		update( state.m_tick );
-		if( m_sources.m_hud )
-			m_sources.m_ui->set_hud_element_visible( inputs_element, false );
 		m_sources.m_ui->open( screen_id );
 	}
 
 	void PlaybackControls::hide( ) {
+		if( m_sources.m_ui ) {
+			set_clean( false );
+			m_sources.m_ui->close( screen_id );
+		}
 		m_showing     = false;
 		m_seek_frames = 0;
 		m_switch_tick = -1;
-		if( !m_sources.m_ui )
-			return;
-
-		m_sources.m_ui->close( screen_id );
-		if( m_sources.m_hud )
-			m_sources.m_hud->apply( );
 	}
 
 	void PlaybackControls::update( std::int32_t tick ) {

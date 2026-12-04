@@ -1,6 +1,7 @@
 #pragma once
 
 #include "attempts/attempts.h"
+#include "boards/playback.h"
 #include "config.h"
 #include "coop/coop_link.h"
 #include "events.h"
@@ -27,7 +28,9 @@
 // mid-run and every element has to stay at its anchor (#261). --hud cm (the
 // default), fullgame or practice runs in that mode, so the HUD shows that
 // mode's layout (#336): fullgame plays a single player run in its third map
-// with the fullgame timer, practice switches to practice mode.
+// with the fullgame timer, practice switches to practice mode. --hud demo
+// watches the run as a demo, with the playback controls (#717); clean hides
+// the demo UI half a second in, with a notice up, so only the game is left.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -74,25 +77,27 @@ namespace p2sr::sandbox {
 		bool element_centre( const std::string& id, float& x, float& y );
 
 	private:
-		Ui&                    m_ui;
-		Config&                m_config;
-		Events                 m_events;
-		Store                  m_store;
-		attempts::SessionStats m_attempts;
-		timer::Timer           m_timer;
-		coop::Link             m_link;
-		std::string            m_partner_pb;  // the partner's p2sr_coop_pb
-		hud::Hud               m_hud;
-		hud::HudEditor         m_editor;
-		fullgame::Timer        m_fullgame;
-		fullgame::FullgameHud  m_fullgame_hud;
-		bool                   m_edit{ };
-		bool                   m_grow{ };
-		bool                   m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
-		std::string            m_edit_state;
-		std::string            m_select{ "timer" };  // --hud-editor options: the element selected
-		game_state_t           m_state{ };
-		std::string            m_folder;
-		std::uint64_t          m_frame{ };
+		Ui&                      m_ui;
+		Config&                  m_config;
+		Events                   m_events;
+		Store                    m_store;
+		attempts::SessionStats   m_attempts;
+		timer::Timer             m_timer;
+		coop::Link               m_link;
+		std::string              m_partner_pb;  // the partner's p2sr_coop_pb
+		hud::Hud                 m_hud;
+		hud::HudEditor           m_editor;
+		boards::PlaybackControls m_playback;
+		fullgame::Timer          m_fullgame;
+		fullgame::FullgameHud    m_fullgame_hud;
+		bool                     m_edit{ };
+		bool                     m_grow{ };
+		bool                     m_clean{ };         // --hud clean
+		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
+		std::string              m_edit_state;
+		std::string              m_select{ "timer" };  // --hud-editor options: the element selected
+		game_state_t             m_state{ };
+		std::string              m_folder;
+		std::uint64_t            m_frame{ };
 	};
 }

@@ -10,6 +10,7 @@
 #include "demos/demo_stamps.h"
 #include "demos/demos.h"
 #include "demos/demo_start.h"
+#include "demos/demo_values.h"
 #include "demos/engine_demo_player.h"
 #include "demos/engine_demo_recorder.h"
 #include "demos/watched_run.h"
@@ -388,6 +389,7 @@ namespace p2sr {
 		// pairs (#545); the watched run and the playback controls wait for it.
 		demos::EngineStartFix    m_demo_start_engine;
 		demos::DemoStart         m_demo_start;
+		demos::DemoValues        m_demo_values;
 		demos::CommandBlock      m_demo_commands;  // what a playing demo's commands may change (#548)
 		restart::Restart         m_restart;        // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;

@@ -2832,7 +2832,64 @@ namespace p2sr::tests {
 			return exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled;
 		}
 
+		// #717: a demo's values are its recording player's, never the viewer's;
+		// with the demo UI hidden nothing is pushed, and it all comes back after.
+		bool test_demo_playback( ) {
+			Events             events;
+			Ui                 ui;
+			hud::Hud           hud;
+			player_state_t     recorded{ };
+			hud::hud_sources_t sources{ };
+			recorded.m_known              = true;
+			recorded.m_velocity           = { 300.0f, 0.0f, 0.0f };
+			recorded.m_buttons            = button_jump;
+			sources.m_ui                  = &ui;
+			sources.m_events              = &events;
+			sources.m_demo_player_context = &recorded;
+			sources.m_demo_player         = []( void* context ) {
+                return *static_cast< player_state_t* >( context );
+			};
+			if( !hud.install( sources ) )
+				return false;
+
+			game_state_t state{ };
+			state.m_map[ 0 ]          = 'x';
+			state.m_demo_playback     = true;
+			state.m_player.m_known    = true;
+			state.m_player.m_velocity = { 10.0f, 0.0f, 0.0f };
+			state.m_player.m_buttons  = button_forward;
+			const auto frame          = [ & ] {
+                events.dispatch( frame_event_t{ 0, 1.0f, &state } );
+			};
+			const auto keys = [ & ] {
+				std::size_t lit{ };
+				for( std::size_t key = 0; key < hud::Hud::key_count; ++key )
+					lit += hud.key( key ) ? 1 : 0;
+				return lit;
+			};
+			frame( );
+			const bool shown = hud.speed( ) == 300 && keys( ) == 1;
+
+			hud.registry( ).set_away( true );
+			recorded.m_velocity        = { 400.0f, 0.0f, 0.0f };
+			const std::uint64_t pushed = hud.pushes( );
+			frame( );
+			const bool away = hud.pushes( ) == pushed && hud.speed( ) == 300;
+			hud.registry( ).set_away( false );
+			frame( );
+			const bool back = hud.speed( ) == 400 && hud.pushes( ) > pushed;
+
+			// a demo nothing is known of shows nothing of the player here.
+			recorded = { };
+			frame( );
+			frame( );
+			const bool unknown = hud.speed( ) == 0 && keys( ) == 0;
+			hud.remove( );
+			return shown && away && back && unknown;
+		}
+
 		constexpr test_t tests[]{
+		    { "hud demo playback", test_demo_playback },
 		    { "jump_tracker", test_jump_tracker },
 		    { "movement_format", test_movement_format },
 		    { "movement_practice_only", test_movement_practice_only },

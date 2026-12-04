@@ -1326,6 +1326,7 @@
 	flex-direction: column;
 	align-items: flex-end;
 	gap: 8dp;
+	transition: opacity 0.12s quadratic-out;
 }
 
 .toast {

@@ -23,6 +23,8 @@ is *Settings > Client > HUD > HUD*.
 | **Strafe sync** | Practice only. How well your mouse turns matched your strafe keys during the jump, in percent |
 | **Coop connection** | Coop only. Your ping, packet loss and choke to your partner. It says **Good**, or **Lagging** in orange when the connection is the problem |
 
+While a demo plays, the HUD shows the recorded run ([Demos](demos.md#the-hud-while-you-watch)).
+
 Position, Angles, Velocity, Performance, Jump stats and Strafe sync are off at first. To add one,
 open the HUD editor, click **Add element** and turn it on.
 

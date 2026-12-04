@@ -21,10 +21,9 @@ namespace p2sr::hud {
 // game's tick while it plays, which is the demo's own tick, so it holds
 // when a seek back plays the demo again from its start (#426); the
 // controls stay up through that. The length comes from the demo's header when
-// the demo was played through the client. While a demo plays the inputs
-// element is hidden: playback doesn't hand the runner's buttons to the game
-// state (they come from the server's user commands, which a demo doesn't
-// run). Everything on the game thread.
+// the demo was played through the client. The whole demo UI (the controls,
+// the HUD and notices) can fade out while the demo plays on (#717); the keys
+// still work. Everything on the game thread.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -65,7 +64,7 @@ namespace p2sr::boards {
 		struct sources_t {
 			Ui*               m_ui;
 			Events*           m_events;
-			hud::HudRegistry* m_hud;  // may be null: the inputs element isn't touched
+			hud::HudRegistry* m_hud;  // may be null: the HUD stays when the demo UI hides
 			// a console command line (EngineBridge::run_command).
 			bool ( *m_command )( void* context, const char* command );
 			void* m_context;
@@ -116,6 +115,16 @@ namespace p2sr::boards {
 			return m_showing;
 		}
 
+		// the playing demo is the last one the client was told of (set_demo).
+		bool own_demo( ) const noexcept {
+			return m_showing && !m_path.empty( );
+		}
+
+		// the player hid the demo UI.
+		bool clean( ) const noexcept {
+			return m_clean;
+		}
+
 		bool paused( ) const noexcept {
 			return m_paused;
 		}
@@ -148,8 +157,11 @@ namespace p2sr::boards {
 		bool stop( );
 		bool switch_side( );
 
+		// the whole demo UI faded out, or back in.
+		bool set_clean( bool clean );
+
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
-		// step, R back to the start, Escape stop.
+		// step, R back to the start, H the demo UI, Escape stop.
 		void key( std::int32_t key );
 
 		// p2sr_playback <control>: the same controls from the console, for
@@ -193,6 +205,7 @@ namespace p2sr::boards {
 
 		// bound values.
 		bool                                   m_paused{ };
+		bool                                   m_clean{ };
 		std::int32_t                           m_speed{ normal_speed };
 		std::int32_t                           m_position{ };
 		bool                                   m_has_length{ };
