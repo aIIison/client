@@ -146,8 +146,8 @@ namespace p2sr {
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
-  `static constexpr const char* version` and `*_slot` constants. A method declares a local
-  `function_t` and calls `invoke< slot, function_t >( ... )`.
+  `static constexpr const char* version` and `*_slot` constants. A method calls
+  `call_virtual< return_t, args_t... >( this, slot, ... )` with its slot constant (see the cross-platform rules).
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
@@ -208,8 +208,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),
   the one place macros are allowed besides build defines. Never write `__thiscall` directly.
   On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
-- **Virtual calls on engine objects** go through `call_virtual< return_t, args_t... >( object, slot, arguments... )`
-  from `memory/vmt.h`: no per-file `fn_t` alias and no `vfunc` at a call site. Only a hook that
+- **Virtual calls on engine objects** are written only inside the interface classes in `src/engine/interfaces/`, with `call_virtual< return_t, args_t... >( object, slot, arguments... )`
+  from `memory/vmt.h`. Other code calls that class's named methods: no per-file `fn_t` alias, and no `vfunc` or raw slot at a call site. Only a hook that
   needs the raw slot pointer (a detour's original) keeps its own alias.
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling

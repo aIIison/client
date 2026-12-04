@@ -295,7 +295,7 @@ test run; hiding its parent covers it whenever it opens.
   shows `menu cursor: shown for a client screen`, `the game's`, or `unavailable, <why>`, and
   each change logs `[p2sr] menu cursor: shown` or `[p2sr] menu cursor: back to the game`.
 
-#### `input_stack_interface`, `input_stack_push_slot` (8), `input_stack_enable_slot` (10), `input_stack_set_cursor_visible_slot` (11), `input_stack_set_mouse_capture_slot` (13)
+#### `IInputStackSystem` in `src/engine/interfaces/input_stack.h`: push (8), enable (10), set cursor visible (11), set mouse capture (13)
 
 - **Module:** `inputsystem.dll`; Linux `inputsystem.so`.
 - **Function:** `CInputStackSystem`, registered as `InputStackSystemVersion001` (string
