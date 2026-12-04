@@ -27,7 +27,8 @@ namespace p2sr::triggers {
 
 		const bool added = events.add_listener< level_start_event_t >( &on_level_start_event, this ) && events.add_listener< level_end_event_t >( &on_level_end_event, this ) &&
 		                   events.add_listener< entity_input_event_t >( &on_entity_input_event, this ) && events.add_listener< portal_placed_event_t >( &on_portal_event, this ) &&
-		                   events.add_listener< cm_flags_event_t >( &on_flags_event, this ) && events.add_listener< frame_event_t >( &on_frame_event, this );
+		                   events.add_listener< cm_flags_event_t >( &on_flags_event, this ) && events.add_listener< frame_event_t >( &on_frame_event, this ) &&
+		                   events.add_listener< crouch_fly_event_t >( &on_crouch_fly_event, this );
 		if( !added )
 			remove( );
 
@@ -334,6 +335,10 @@ namespace p2sr::triggers {
 
 	void Matcher::on_flags_event( void* context, const cm_flags_event_t& event ) {
 		static_cast< Matcher* >( context )->on_flags( event.m_player, event.m_tick );
+	}
+
+	void Matcher::on_crouch_fly_event( void* context, const crouch_fly_event_t& event ) {
+		static_cast< Matcher* >( context )->crouch_fly( event.m_player, event.m_tick );
 	}
 
 	void Matcher::on_frame_event( void* context, const frame_event_t& event ) {

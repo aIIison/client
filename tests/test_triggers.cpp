@@ -464,9 +464,9 @@ namespace p2sr::tests {
 			standing.m_player.m_buttons = button_jump;
 			matcher.on_state( standing );
 
-			matcher.on_flags( 0, 41 );    // cycle 4: moves to the next tick ending a cycle, 43
-			matcher.crouch_fly( 0, 50 );  // the wrong player
-			matcher.crouch_fly( 1, 51 );
+			matcher.on_flags( 0, 41 );                       // cycle 4: moves to the next tick ending a cycle, 43
+			events.dispatch( crouch_fly_event_t{ 0, 50 } );  // the wrong player
+			events.dispatch( crouch_fly_event_t{ 1, 51 } );
 			matcher.on_portal( 0, 0, { 0.0f, 0.0f, 0.0f }, 60 );  // blue: the rule wants orange
 			matcher.on_portal( 0, 1, { 0.0f, 0.0f, 0.0f }, 61 );
 			matcher.on_level_end( 70 );
@@ -1091,12 +1091,18 @@ namespace p2sr::tests {
 			ok = ok && editor.remove( 0 ) && rules[ 0 ].m_name == "Split 3" && rules[ 0 ].m_after.empty( ) && rules.size( ) == 5 && editor.select( 4 ) && editor.remove( 4 ) &&
 			     editor.selected( ) == 3 && !editor.remove( 9 );
 
+			// a crouch fly split takes the first free number too (#653).
+			const std::size_t before = rules.size( );
+			ok                       = ok && editor.add_crouch_fly( ) && editor.add_crouch_fly( ) && rules.size( ) == before + 2 && rules[ before ].m_name == "Crouch fly 1" &&
+			     rules[ before + 1 ].m_name == "Crouch fly 2" && rules[ before ].m_kind == rule_kind_t::crouch_fly && rules[ before ].m_action == action_t::split && rules[ before ].m_player == 0 &&
+			     rules[ before ].m_after.empty( ) && editor.remove( before ) && editor.remove( before ) && rules.size( ) == before;
+
 			// a full set takes no more.
 			Editor full;
 			full.begin( "sp_test", nullptr, set_origin_t::none );
 			for( std::size_t index = 0; index < Matcher::max_rules; ++index )
 				full.add_zone( { 0.0f, 0.0f, 0.0f } );
-			ok = ok && full.set( ).m_rules.size( ) == Matcher::max_rules && !full.add_zone( { } ) && !full.add_input( input_of( "a", "b", "c" ) );
+			ok = ok && full.set( ).m_rules.size( ) == Matcher::max_rules && !full.add_zone( { } ) && !full.add_crouch_fly( ) && !full.add_input( input_of( "a", "b", "c" ) );
 
 			editor.end( );
 			return ok && !editor.editing( ) && editor.set( ).m_rules.empty( );
@@ -1305,6 +1311,12 @@ namespace p2sr::tests {
 			std::string   error;
 			ok = ok && fixture->m_reloads == 1 && load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
 			     loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( );
+
+			// a crouch fly split is saved and loaded (#653).
+			fixture->command( tools, "crouchfly" );
+			fixture->command( tools, "save" );
+			ok = ok && load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 && loaded.m_rules[ 1 ].m_kind == rule_kind_t::crouch_fly &&
+			     loaded.m_rules[ 1 ].m_name == "Crouch fly 1" && tools.remove_selected( );
 
 			// entity inputs are picked while they can be seen; a coop guest can't see them.
 			fixture->m_events.set_available( event_t::entity_input, true );

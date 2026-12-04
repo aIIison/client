@@ -644,7 +644,7 @@ namespace p2sr {
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop           %s, partner %s", coop_role_name( m_role ), coop_partner_name( m_coop.partner( ) ) );
 		print( context, line );
 		if( m_role == coop_role_t::guest )
-			print( context, "[p2sr]   coop guest     entity_input and player_spawn need the server, so they are off as a guest" );
+			print( context, "[p2sr]   coop guest     entity_input, player_spawn and crouch_fly need the server, so they are off as a guest" );
 	}
 
 }

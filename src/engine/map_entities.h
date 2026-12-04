@@ -66,6 +66,7 @@ namespace p2sr {
 		inline constexpr std::int32_t field_embedded{ 10 };  // FIELD_EMBEDDED
 		inline constexpr std::int32_t field_float{ 1 };      // FIELD_FLOAT
 		inline constexpr std::int32_t field_character{ 8 };  // FIELD_CHARACTER
+		inline constexpr std::int32_t field_handle{ 13 };    // FIELD_EHANDLE
 
 		inline constexpr std::ptrdiff_t output_actions{ 0x14 };  // CBaseEntityOutput::m_ActionList
 		inline constexpr std::ptrdiff_t action_target{ 0x0 };    // CEventAction::m_iTarget
@@ -89,6 +90,10 @@ namespace p2sr {
 	// the offset of the field called name in map or its base maps (not in
 	// embedded fields), when it has that type; -1 when there is none (#402).
 	std::ptrdiff_t field_offset( const entity_layout_t& layout, const void* map, const char* name, std::int32_t type ) noexcept;
+
+	// the same for a field of the structure embedded in map as outer, from
+	// the start of what map describes (#653).
+	std::ptrdiff_t embedded_field_offset( const entity_layout_t& layout, const void* map, const char* outer, const char* name, std::int32_t type ) noexcept;
 
 	// appends entity, whose data map is map, to entities: its names, its
 	// collision box (turned by its yaw) when it has one of a sensible size,

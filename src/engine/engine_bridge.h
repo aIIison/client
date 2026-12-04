@@ -534,6 +534,7 @@ namespace p2sr {
 		void         release_held_buttons( );
 		void         on_game_frame( );
 		void         sample_players( std::int32_t tick );
+		void         sample_crouch_fly( std::int32_t number, const void* player, std::int32_t tick );
 		void         apply_cm_timer( const cm_timer_change_t& change );
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
@@ -694,6 +695,8 @@ namespace p2sr {
 		coop_role_t                           m_role{ coop_role_t::none };
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
+		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
+		std::ptrdiff_t                        m_beam_handle_offset{ };  // the player's m_PortalLocal.m_hTractorBeam; 0 until looked for
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };

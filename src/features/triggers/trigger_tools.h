@@ -129,6 +129,9 @@ namespace p2sr::triggers {
 		// drops a split zone at the player, starting an edit when none runs.
 		bool drop_zone( );
 
+		// adds a split on the player's crouch fly, starting an edit when none runs.
+		bool add_crouch_fly( );
+
 		// the selected rule.
 		bool rename( const char* name );
 		bool set_action( action_t action );
@@ -177,7 +180,7 @@ namespace p2sr::triggers {
 		// whether entity inputs can be picked; reason says why not.
 		bool inputs_available( const char*& reason ) const noexcept;
 
-		// p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
+		// p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename <name>|action
 		// start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state
 		// (every: the "Show every map trigger" setting; state: what the view
 		// holds and draws; both for the game tests).
@@ -251,6 +254,8 @@ namespace p2sr::triggers {
 		void publish_inputs( );
 		void select_at( const view_matrix_t& view, float width, float height, float x, float y );
 		void publish_selection( );
+		// tells which rule was just added, and draws and lists it.
+		void show_added( const char* where );
 		void say( const char* text );
 		bool bind_panel( );
 

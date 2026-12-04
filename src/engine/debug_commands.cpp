@@ -39,6 +39,10 @@ namespace p2sr {
 			std::snprintf( out, size, "player=%d tick=%d", event.m_player, event.m_tick );
 		}
 
+		void describe( const crouch_fly_event_t& event, char* out, std::size_t size ) {
+			std::snprintf( out, size, "player=%d tick=%d", event.m_player, event.m_tick );
+		}
+
 		void describe( const restart_event_t& event, char* out, std::size_t size ) {
 			std::snprintf( out, size, "map=%s tick=%d", event.m_map, event.m_tick );
 		}
@@ -232,6 +236,7 @@ namespace p2sr {
 		m_events->add_listener< cm_timer_start_event_t >( &debug_listener< cm_timer_start_event_t >, context );
 		m_events->add_listener< cm_timer_stop_event_t >( &debug_listener< cm_timer_stop_event_t >, context );
 		m_events->add_listener< player_spawn_event_t >( &debug_listener< player_spawn_event_t >, context );
+		m_events->add_listener< crouch_fly_event_t >( &debug_listener< crouch_fly_event_t >, context );
 		m_events->add_listener< restart_event_t >( &debug_listener< restart_event_t >, context );
 		m_events->add_listener< demo_start_event_t >( &debug_listener< demo_start_event_t >, context );
 		m_events->add_listener< demo_stop_event_t >( &debug_listener< demo_stop_event_t >, context );

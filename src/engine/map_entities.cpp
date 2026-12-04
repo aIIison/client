@@ -61,6 +61,24 @@ namespace p2sr {
 			}
 		}
 
+		// the field called name in map or its base maps, when it has that type.
+		const void* find_field( const entity_layout_t& layout, const void* map, const char* name, std::int32_t type ) noexcept {
+			if( layout.m_field_size == 0 || !name )
+				return nullptr;
+
+			for( std::size_t depth = 0; map && depth < data_map::max_depth; map = read< const void* >( map, data_map::base_map ), ++depth ) {
+				const std::int32_t count = field_count( map );
+				for( std::int32_t index = 0; index < count; ++index ) {
+					const void* field = field_at( layout, map, index );
+					const char* named = read< const char* >( field, data_map::field_name );
+					if( named && std::strcmp( named, name ) == 0 )
+						return read< std::int32_t >( field, data_map::field_type ) == type ? field : nullptr;
+				}
+			}
+
+			return nullptr;
+		}
+
 		bool sensible( float size ) noexcept {
 			return size >= min_box_size && size <= max_box_size;
 		}
@@ -92,20 +110,17 @@ namespace p2sr {
 	}
 
 	std::ptrdiff_t field_offset( const entity_layout_t& layout, const void* map, const char* name, std::int32_t type ) noexcept {
-		if( layout.m_field_size == 0 || !name )
+		const void* field = find_field( layout, map, name, type );
+		return field ? read< std::int32_t >( field, data_map::field_offset ) : -1;
+	}
+
+	std::ptrdiff_t embedded_field_offset( const entity_layout_t& layout, const void* map, const char* outer, const char* name, std::int32_t type ) noexcept {
+		const void* embedded = find_field( layout, map, outer, data_map::field_embedded );
+		if( !embedded )
 			return -1;
 
-		for( std::size_t depth = 0; map && depth < data_map::max_depth; map = read< const void* >( map, data_map::base_map ), ++depth ) {
-			const std::int32_t count = field_count( map );
-			for( std::int32_t index = 0; index < count; ++index ) {
-				const void* field = field_at( layout, map, index );
-				const char* named = read< const char* >( field, data_map::field_name );
-				if( named && std::strcmp( named, name ) == 0 )
-					return read< std::int32_t >( field, data_map::field_type ) == type ? read< std::int32_t >( field, data_map::field_offset ) : -1;
-			}
-		}
-
-		return -1;
+		const std::ptrdiff_t inner = field_offset( layout, read< const void* >( embedded, layout.m_field_map ), name, type );
+		return inner < 0 ? -1 : read< std::int32_t >( embedded, data_map::field_offset ) + inner;
 	}
 
 	void read_map_entity( const entity_layout_t& layout, const void* entity, const void* map, const void* outputs, map_entities_t& entities ) {
