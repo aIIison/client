@@ -1018,14 +1018,21 @@ namespace p2sr::tests {
 		bool test_command_settings( ) {
 			Config              config;
 			demos::CommandBlock block;
-			const bool          installed = block.install( config ) && block.mode( ) == demos::command_block_t::list &&
+			const bool          installed = block.install( config ) && block.mode( ) == demos::command_block_t::all &&
 			                       block.list( ) == demos::parse_command_list( demos::default_blocked_commands ) && !block.list( ).empty( );
 			const setting_id_t      mode = config.find( demos::CommandBlock::mode_setting );
 			const setting_id_t      list = config.find( demos::CommandBlock::list_setting );
 			settings::SettingsModel model( config );
 
+			// all by default (#719): only input and what coop timing needs run.
 			const char* exec       = "exec autoexec";
-			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" ) == std::string_view( "echo hi" );
+			const char* timing     = "stop_transition_videos_fadeout 1";
+			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' && block.filter( "+jump" ) == std::string_view( "+jump" ) &&
+			                        block.filter( timing ) == timing;
+
+			// a saved choice stays what it was.
+			const bool listed = model.choose( mode, 1 ) && block.mode( ) == demos::command_block_t::list && block.filter( "echo hi" ) == std::string_view( "echo hi" ) &&
+			                    block.install( config ) && block.mode( ) == demos::command_block_t::list;
 
 			// the player edits the list: an entry added, one taken out.
 			const bool edited = model.set_value( list, "Echo, bind  ,+jump" ) && block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
@@ -1045,10 +1052,10 @@ namespace p2sr::tests {
 			demos::CommandBlock again;
 			const bool          kept = again.install( config ) && again.mode( ) == demos::command_block_t::off;
 
-			if( !( installed && default_on && edited && shown && reset && modes && removed && kept ) )
+			if( !( installed && default_on && listed && edited && shown && reset && modes && removed && kept ) )
 				std::printf( "  installed=%d default_on=%d edited=%d shown=%d reset=%d modes=%d removed=%d kept=%d\n", installed, default_on, edited, shown, reset, modes,
 				             removed, kept );
-			return installed && default_on && edited && shown && reset && modes && removed && kept;
+			return installed && default_on && listed && edited && shown && reset && modes && removed && kept;
 		}
 
 		// ---- verification stamps (#583) -------------------------------------------
