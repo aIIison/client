@@ -297,7 +297,8 @@ namespace p2sr::os {
 	}
 
 	void* create_store( std::size_t size ) noexcept {
-		const int file = static_cast< int >( syscall( SYS_memfd_create, "p2sr savestate", 1u /* MFD_CLOEXEC */ ) );
+		// memfd_create's MFD_CLOEXEC (1): the file is closed across exec.
+		const int file = static_cast< int >( syscall( SYS_memfd_create, "p2sr savestate", 1u ) );
 		if( file < 0 )
 			return nullptr;
 		if( ftruncate64( file, static_cast< off64_t >( size ) ) != 0 ) {
