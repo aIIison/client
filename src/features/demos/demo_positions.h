@@ -17,6 +17,8 @@
 // command: packets and sign-on data carry two command infos (76 bytes each,
 // the view origin at +4), two sequence numbers and a length-prefixed body.
 namespace p2sr::demos {
+	struct frame_t;  // demo_reader.h
+
 	struct demo_position_t {
 		std::int32_t m_tick;
 		vector_t     m_origin;
@@ -56,6 +58,10 @@ namespace p2sr::demos {
 		std::int32_t m_tick;
 		std::int32_t m_server;
 	};
+
+	// the server's tick in a packet frame; false when the packet starts with
+	// another message.
+	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept;
 
 	// every packet's, in file order; empty for a demo that can't be read. the
 	// file version reads the whole file: never per frame.

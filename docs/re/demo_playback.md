@@ -303,6 +303,49 @@ goes back to its earlier value. The demo's own console commands are held while t
     unaligned at tick 188`, all with `sv_alternateticks` back at 1. At a normal frame rate the
     parity flips on the frame after the hold, as the Windows run above shows.
 
+### Coop demos play evenly
+
+Issue #715: coop demos still looked laggy. Tick pairs aren't the cause: logged on every frame of a
+hidden run (`host_framerate 0.01666667`), three coop demos moved exactly one tick a frame from start
+to end, and stayed on the recorded ticks. What is uneven is in the recordings. The playback moves the
+camera from one packet's view position to the next over the ticks between them, so it shows every
+unevenness of those.
+
+- **Packets in clumps.** A demo keeps each packet at the recording client's tick, and over a network
+  they arrive two on one tick and none on the next. Of 150 random coop demos from the boards, 94 had
+  more than 5% of their packets off their usual spacing. The server's tick that each packet starts
+  with (`NET_Tick`) goes up evenly.
+- **The joining player's view steps.** Their recordings have a packet about every three ticks (91 of
+  200 demos), and the view position in them moves in steps of its own, so a steady walk reads 8.4, 17.2,
+  21.5, 10.3, 10.0, 19.0 units a packet. The view's angles don't have it: they fit the recorded ticks.
+
+`src/features/demos/demo_timing.cpp` evens both out in a copy the game plays (`demo_cache/playing_1.dem`
+and `playing_2.dem` by turns). The frames of a demo with a packet a tick get ticks that follow the
+server's. For the others it works out the ticks at which the view position was really taken (of all ways
+to shift each by up to two ticks, the one with the smallest changes of velocity), and writes the position
+the view had at each packet's own tick; the packets keep their ticks. A step too large to be movement
+(a portal, a drop) stays as recorded.
+
+Unevenness is the sum of the changes of the camera's velocity over the sum of its speed:
+
+| | recorded | evened out |
+|---|---|---|
+| 108 random demos with a packet a tick, from the files | 0.138 | 0.063 |
+| 25 random demos with fewer packets, from the files | 0.654 | 0.205 |
+| in game, even recording (Catapult Wall, 1131 ticks) | 0.077 | 0.082 |
+| in game, clumped packets (Funnel Catch, its first 400 ticks; the rest has screen shake) | 0.474 | 0.097 |
+| in game, the joining player's (Cooperative Funnels, 2500 ticks) | 0.255 | 0.114 |
+
+The picture's change from frame to frame, over 120 captured frames of the second demo, went from 0.389
+to 0.328 on the same scale; the view turning is most of what is left.
+
+- **Used by:** `Client::play_demo` and `Client::switch_demo`. `playdemo` typed in the console plays the
+  file as it is.
+- **Confidence:** observed in game for the effect. Why the joining player's view moves in steps isn't
+  traced in the binaries.
+- **Status:** Windows measured. Linux plays through the same code (the demo format is the same); not
+  measured there.
+
 ### Blocking a demo's commands
 
 Issue #548: a demo runs the console commands its recording ran (`dem_consolecmd`, see "Held

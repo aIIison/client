@@ -1,6 +1,8 @@
 #include "boards/board_runs.h"
 #include "demos/demo_commands.h"
 #include "demos/demo_positions.h"
+#include "demos/demo_reader.h"
+#include "demos/demo_timing.h"
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
@@ -16,6 +18,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -97,6 +100,137 @@ namespace p2sr::tests {
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
+		// a packet that starts with the server's tick.
+		void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& origin ) {
+			add_packet( bytes, 2, tick, origin, 8 );
+			const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+			for( std::size_t index = 0; index < 8; ++index )
+				bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
+		}
+
+		// the sign-on that gives the recording player their slot.
+		void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
+			std::vector< std::uint8_t > message( 64, 0 );
+			std::size_t                 at{ };
+			const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
+                for( std::size_t bit = 0; bit < count; ++bit, ++at )
+                    message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+			};
+			put( 16, 6 );
+			put( 'H', 8 );
+			put( 'i', 8 );
+			put( 0, 8 );
+			put( 8, 6 );
+			at += 162;
+			put( slot, 8 );
+			put( players, 8 );
+
+			add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
+			std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+		}
+
+		// #715: a coop demo whose packets came in clumps plays them at the
+		// server's pace, and one whose view moves once per pair of the server's
+		// ticks, with a packet every three, moves evenly too.
+		bool test_even_playback( ) {
+			struct view_t {
+				std::int32_t m_tick;
+				float        m_x;
+			};
+			const auto played = []( const std::vector< std::uint8_t >& demo ) {
+				std::vector< demos::demo_position_t > positions;
+				std::vector< view_t >                 views;
+				demos::read_positions( demo.data( ), demo.size( ), positions );
+				for( const demos::demo_position_t& position : positions )
+					views.push_back( { position.m_tick, position.m_origin.m_x } );
+				return views;
+			};
+			// the packets the view's speed changes at; every one without a demo.
+			const auto changes = []( const std::vector< view_t >& views ) {
+				std::size_t count{ views.empty( ) ? std::size_t{ 1000 } : 0 };
+				for( std::size_t at = 2; at < views.size( ); ++at ) {
+					const float moved  = ( views[ at ].m_x - views[ at - 1 ].m_x ) * static_cast< float >( views[ at - 1 ].m_tick - views[ at - 2 ].m_tick );
+					const float before = ( views[ at - 1 ].m_x - views[ at - 2 ].m_x ) * static_cast< float >( views[ at ].m_tick - views[ at - 1 ].m_tick );
+					count += std::fabs( moved - before ) > 0.1f ? 1 : 0;
+				}
+				return count;
+			};
+			const auto recorded = []( std::uint32_t players ) {
+				std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
+				add_player( demo, 0, players );
+				add_frame( demo, 3, 0 );
+				return demo;
+			};
+
+			// two packets on a tick, then none; a user command with each.
+			const auto clumped = [ & ]( std::uint32_t players ) {
+				std::vector< std::uint8_t > demo = recorded( players );
+				for( std::int32_t tick = 1; tick <= 200; ++tick ) {
+					add_server_packet( demo, tick + tick % 2, static_cast< std::uint32_t >( 5000 + tick ), { static_cast< float >( tick ) * 4.0f, 0.0f, 0.0f } );
+					add_frame( demo, 5, tick + tick % 2 );
+					add_int( demo, tick );
+					add_int( demo, 0 );
+				}
+				add_frame( demo, 7, 201 );
+				return demo;
+			};
+			std::vector< std::uint8_t > host   = clumped( 2 );
+			const std::size_t           before = changes( played( host ) );
+			const bool                  evened = demos::even_playback( host.data( ), host.size( ) ) && before > 100 && changes( played( host ) ) <= 2;
+
+			// every frame stays in order, and near where it was.
+			std::int32_t last{ };
+			bool         ordered{ true };
+			demos::walk_frames( host.data( ), host.size( ), demos::header_size, false, [ & ]( const demos::frame_t& frame ) {
+				if( frame.m_tick > 0 ) {
+					ordered = ordered && frame.m_tick >= last && frame.m_tick <= 202;
+					last    = frame.m_tick;
+				}
+				return true;
+			} );
+
+			std::vector< std::uint8_t > guest = recorded( 2 );
+			for( std::int32_t tick = 3; tick <= 300; tick += 3 )
+				add_server_packet( guest, tick, static_cast< std::uint32_t >( 5000 + tick ), { static_cast< float >( tick / 2 ) * 8.0f, 0.0f, 0.0f } );
+			const std::size_t stepped = changes( played( guest ) );
+			const bool        paired  = demos::even_playback( guest.data( ), guest.size( ) ) && stepped > 90 && changes( played( guest ) ) <= 2;
+
+			// a single-player demo, one without packets and no demo: untouched.
+			std::vector< std::uint8_t >       alone = clumped( 1 );
+			std::vector< std::uint8_t >       empty = recorded( 2 );
+			const std::vector< std::uint8_t > same  = alone;
+			const bool                        left  = !demos::even_playback( alone.data( ), alone.size( ) ) && alone == same && !demos::even_playback( empty.data( ), empty.size( ) ) &&
+			                  !demos::even_playback( nullptr, 0 );
+			if( !( evened && ordered && paired && left ) )
+				std::printf( "even playback: evened=%d ordered=%d paired=%d left=%d\n", evened, ordered, paired, left );
+			return evened && ordered && paired && left;
+		}
+
+		// the file played: an even copy for a coop demo, by turns two of them,
+		// and the demo itself for any other.
+		bool test_even_demo( ) {
+			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_even_demo";
+			std::error_code error;
+			fs::remove_all( folder, error );
+			fs::create_directories( folder, error );
+			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 2 );
+			add_player( coop, 1, 2 );
+			add_frame( coop, 3, 0 );
+			add_server_packet( coop, 1, 100, { } );
+			add_server_packet( coop, 2, 101, { } );
+			add_frame( coop, 7, 2 );
+			const std::string path  = ( folder / "coop.dem" ).u8string( );
+			const std::string alone = ( folder / "alone.dem" ).u8string( );
+			const bool        wrote = write_file( path, std::string( coop.begin( ), coop.end( ) ) ) && write_file( alone, walking_demo( "sp_a1_intro2" ) );
+
+			const std::string first  = demos::even_demo( path, folder.u8string( ) );
+			const std::string second = demos::even_demo( path, folder.u8string( ) );
+			const bool        copies = first != path && second != path && first != second && fs::exists( fs::u8path( first ), error ) && fs::exists( fs::u8path( second ), error );
+			const bool        plain  = demos::even_demo( alone, folder.u8string( ) ) == alone && demos::even_demo( path, ( folder / "none" ).u8string( ) ) == path;
+			fs::remove_all( folder, error );
+			return wrote && copies && plain;
+		}
+
 		// a coop demo: the run is its last final_ticks, and the sign-on names
 		// the recording player's slot after the server's text.
 		bool test_coop_demo( ) {
@@ -116,43 +250,21 @@ namespace p2sr::tests {
 			const bool late = run.size( ) == positions.size( ) + 1 && run[ 0 ].m_tick == -600 && run[ 1 ].m_tick == 0 && run[ 0 ].m_origin.m_x == 0.0f;
 
 			// the server's ticks: the demo's own skip where its game waited.
-			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 30 );
-			const auto                  say  = [ & ]( std::int32_t tick, std::uint32_t server_tick ) {
-                add_packet( demo, 2, tick, { }, 8 );
-                const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
-                for( std::size_t index = 0; index < 8; ++index )
-                    demo[ demo.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
-			};
+			std::vector< std::uint8_t >         demo = demo_bytes( "mp_coop_doors", 30 );
 			std::vector< demos::server_tick_t > ticks;
 			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
 			const bool silent = ticks.empty( ) && demos::demo_tick_at( ticks, 100 ) == -1;
-			say( 0, 109 );
-			say( 3, 112 );
-			say( 60, 130 );
+			add_server_packet( demo, 0, 109, { } );
+			add_server_packet( demo, 3, 112, { } );
+			add_server_packet( demo, 60, 130, { } );
 			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
 			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0;
 			if( !silent || !told )
 				return false;
 
 			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
-				std::vector< std::uint8_t > message( 64, 0 );
-				std::size_t                 at{ };
-				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
-				};
-				put( 16, 6 );
-				put( 'H', 8 );
-				put( 'i', 8 );
-				put( 0, 8 );
-				put( 8, 6 );
-				at += 162;
-				put( slot, 8 );
-				put( players, 8 );
-
 				std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
-				add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
-				std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+				add_player( bytes, slot, players );
 				add_frame( bytes, 7, 10 );
 				return demos::recorded_robot( bytes.data( ), bytes.size( ) );
 			};
@@ -1358,6 +1470,8 @@ namespace p2sr::tests {
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
 		    { "demos first packet tick", test_first_packet_tick },
+		    { "demos even playback", test_even_playback },
+		    { "demos even demo", test_even_demo },
 		    { "demos start fix parity", test_start_fix_parity },
 		    { "demos start fix stop", test_start_fix_stop },
 		    { "demos start fix seek", test_start_fix_seek },

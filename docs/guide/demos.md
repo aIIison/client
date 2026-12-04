@@ -63,7 +63,9 @@ runs".
 Single-player demos play smoothly. The game runs single player in steps of two ticks, and a demo
 that starts on the wrong tick of a step looks choppy, so the client lines it up first: right after
 the demo loads it jumps back to the start once and takes one step a tick at a time. This takes a
-moment, and the playback bar and the timer appear once it's done. Coop demos play as they are.
+moment, and the playback bar and the timer appear once it's done. Coop demos of online games
+are evened out as they start: their recordings hold the network's unevenness, which would show as a
+stuttering camera. The recording itself doesn't change.
 Nothing is needed from you: it happens for every demo you watch through the client, and the game's
 own settings are back as they were afterwards.
 
