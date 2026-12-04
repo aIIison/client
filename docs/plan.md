@@ -278,7 +278,7 @@ p2boost's fixes (frame limiter overshoot, projected shadow cache, flashlight buc
 throttle, occlusion skip, partner view, queued frames, shadow depth reuse, multicore rendering,
 and the rest) are **ported into `src/fixes/`**. They keep p2boost's design:
 each fix is one class, one feature-table row, signature-checked and fail-closed. p2boost's
-`docs/technical.md` comes along as `docs/performance.md`.
+`technical.md` comes along as `docs/performance.md`.
 
 - **Windows first, then Linux.** The fixes are proven on Windows. Each one gets Linux signatures
   through its own REA-backed task.
