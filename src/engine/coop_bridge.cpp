@@ -276,9 +276,9 @@ namespace p2sr {
 	}
 
 	// the rules time coop levels this way only in a coop session out of
-	// challenge mode; splitscreen is a coop session too.
+	// challenge mode; splitscreen is a coop session too. a demo of one isn't.
 	bool EngineBridge::coop_level_timed( ) const noexcept {
-		return m_role != coop_role_t::none && !challenge_mode( );
+		return m_role != coop_role_t::none && !m_game_state->m_demo_playback && !challenge_mode( );
 	}
 
 	// playvideo_end_level_transition <video> <time>: the server sends it to
@@ -347,10 +347,12 @@ namespace p2sr {
 
 		// the host sees its guest's player on the server; a guest only
 		// counts the time it plays.
-		const bool present = m_role == coop_role_t::host ? m_server_players[ 1 ].m_known : playing;
-		m_coop.frame( m_role, m_game_state->m_splitscreen, present, now );
+		// a coop demo looks like a guest's game, but nobody plays it.
+		const coop_role_t role    = m_game_state->m_demo_playback ? coop_role_t::none : m_role;
+		const bool        present = role == coop_role_t::host ? m_server_players[ 1 ].m_known : playing;
+		m_coop.frame( role, m_game_state->m_splitscreen, present, now );
 
-		if( m_role == coop_role_t::guest && playing )
+		if( role == coop_role_t::guest && playing )
 			guest_frame( );
 	}
 
