@@ -169,7 +169,8 @@ namespace p2sr {
 	}
 
 	void register_graph_element( ) {
-		static Rml::ElementInstancerGeneric< GraphElement > instancer;
-		Rml::Factory::RegisterElementInstancer( "graph", &instancer );
+		// never destroyed: the UI shuts down after this file's statics are gone.
+		static auto* const instancer = new Rml::ElementInstancerGeneric< GraphElement >;
+		Rml::Factory::RegisterElementInstancer( "graph", instancer );
 	}
 }

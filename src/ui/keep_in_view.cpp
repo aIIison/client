@@ -37,7 +37,8 @@ namespace p2sr {
 	}
 
 	void register_keep_in_view_element( ) {
-		static Rml::ElementInstancerGeneric< KeepInView > instancer;
-		Rml::Factory::RegisterElementInstancer( "keep-in-view", &instancer );
+		// never destroyed: the UI shuts down after this file's statics are gone.
+		static auto* const instancer = new Rml::ElementInstancerGeneric< KeepInView >;
+		Rml::Factory::RegisterElementInstancer( "keep-in-view", instancer );
 	}
 }
