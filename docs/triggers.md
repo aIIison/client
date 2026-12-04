@@ -280,7 +280,8 @@ takes that run's split times from the first of these that has them:
    " - "), matches it exactly to a split rule of the chamber's set, and gives that
    rule the segments' running total. Each rule is matched once; segments named for rules the
    set doesn't have (an older or newer mtriggers file, the closing "Flags") only add their
-   ticks. When no name matches but there is one segment per split rule plus the closing one,
+   ticks. An import of the player's runs also keeps the time from the last split to the finish, as a
+   best segment named after the set's stop rule, so a run's best segments add up to its time. When no name matches but there is one segment per split rule plus the closing one,
    they are taken in order. Older runs and runs without SAR data answer `null`.
 2. **The run's demo**, replayed with the zone rules (below).
 3. **The run's path.** A demo that replays no split still says where the runner was on each

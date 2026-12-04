@@ -76,6 +76,7 @@ namespace p2sr {
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
+			split_t                                 m_finish;  // the segment to the finish, its name empty without one (record_attempt)
 			demo_t                                  m_demo;    // forget_demo uses m_file only
 			std::string                             m_owner;   // board key, mod id, or the imported category
 			std::string                             m_key;     // mod key
@@ -732,8 +733,8 @@ namespace p2sr {
 			                              "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 0" };
 
 			std::int32_t previous{ };
-			for( std::size_t index = 0; index < job.m_split_count; ++index ) {
-				const split_t&     split   = job.m_splits[ index ];
+			for( std::size_t index = 0; index <= job.m_split_count; ++index ) {
+				const split_t&     split   = index < job.m_split_count ? job.m_splits[ index ] : job.m_finish;
 				const std::int32_t segment = split.m_ticks - previous;
 				previous                   = split.m_ticks;
 				if( segment < 0 || !split.m_name[ 0 ] )
@@ -1015,8 +1016,17 @@ namespace p2sr {
 		if( !attempt.m_map[ 0 ] || !attempt.m_category[ 0 ] || attempt.m_ticks < 0 || ( split_count && !splits ) )
 			return;
 
+		// a finished attempt's last split without a time of its own is the
+		// finish: no split, but the segment up to it has a gold (#722).
+		split_t finish{ };
+		if( split_count > 1 && splits[ split_count - 1 ].m_ticks == no_time && attempt.m_result == attempt_result_t::finished ) {
+			finish         = splits[ --split_count ];
+			finish.m_ticks = attempt.m_ticks;
+		}
+
 		const std::size_t count = std::min( split_count, max_store_splits );
 		m_impl->enqueue( impl_t::job_kind_t::attempt, [ & ]( impl_t::job_t& job ) {
+			job.m_finish  = count == split_count ? finish : split_t{ };
 			job.m_attempt = attempt;
 			std::copy( splits, splits + count, job.m_splits.begin( ) );
 			job.m_split_count = count;

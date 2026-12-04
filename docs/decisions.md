@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-04 · maintainer · The sum of best includes the way to the finish
+**Decision:** the time from the last split to the finish is a segment like any other: it has a gold,
+named after the chamber's stop rule, and counts in the sum of best.
+**Means:** [#722](https://github.com/aIIison/client/issues/722): imports and finished attempts store it;
+it isn't a split, so the split rows stay as they are. docs/triggers.md and the timer guide say so.
+
 ### 2026-12-04 · maintainer · Savestates are instant by default
 **Decision:** savestates use the in-memory kind without a setting to find, at about 350 MB each. The
 game's own save files stay as the fallback. Savestates still work in Practice mode only.
