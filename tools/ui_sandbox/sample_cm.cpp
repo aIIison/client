@@ -175,7 +175,7 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board ) {
 		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
@@ -204,7 +204,9 @@ namespace p2sr::sandbox {
 		if( !m_screen.open( ) )
 			return false;
 
-		if( !stats.empty( ) )
+		if( board )
+			m_screen.panel( ).show_board( true );
+		else if( !stats.empty( ) )
 			m_screen.panel( ).show_stats( true );
 		return true;
 	}
@@ -271,7 +273,7 @@ namespace p2sr::sandbox {
 				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
 					entry.m_runner_count = 2;
 					entry.m_roles        = place % 5 != 4;
-					std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), "Partner %d", static_cast< int >( place + 1 ) );
+					std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
 					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
 				}
 				if( place % 3 == 0 )
@@ -374,7 +376,7 @@ namespace p2sr::sandbox {
 		auto*                 sample = static_cast< SampleChambers* >( context );
 		boards::board_panel_t panel{ };
 		sample->m_boards.panel( map, panel );
-		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_watch[ runner ][ 0 ] )
+		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_has_demo[ runner ] )
 			return false;
 
 		char text[ 160 ];

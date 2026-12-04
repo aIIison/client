@@ -67,10 +67,12 @@ namespace p2sr::sandbox {
 					options.m_cm_long = true;
 					++index;
 				}
-				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
-				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
+				// --cm stats [map] or board [map]: that tab, on Portal Carousel or the map.
+				const std::string tab = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( tab == "stats" || tab == "board" ) {
 					++index;
-					options.m_stats = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
+					options.m_cm_board = tab == "board";
+					options.m_stats    = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
 				}
 			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
@@ -271,7 +273,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )

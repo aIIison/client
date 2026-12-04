@@ -90,10 +90,11 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; imported: the store holds
 		// only what the first start imported from the boards (--cm imported);
-		// stats: a map whose Stats tab opens (--cm stats [map]), or empty;
+		// stats: a map whose Stats tab opens (--cm stats [map]), its Board tab
+		// with board (--cm board [map]), or empty;
 		// long_times: hour-long times (--cm long); loading: the boards answer
 		// half a second later (--cm loading).
-		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading );
+		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board );
 
 		// the browser's frame, as the game sends it.
 		void frame( );
