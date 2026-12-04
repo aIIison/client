@@ -904,10 +904,24 @@ namespace p2sr::tests {
 			                   model.add_setting_bind( "+jump" ) == GameOptionsModel::no_option;
 			game.m_log.clear( );
 
-			// cleared: a kept row stays, one only the game held goes at the next read.
-			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) && game.m_log == "unbind \"k\";" && model.clear_key( model.find( "+p2sr_setting_off feature_hud" ) );
-			model.refresh( );
-			const bool gone = model.setting_bind_count( ) == 2 && !row_of( model, "HUD: on while held" ) && value_is( model, "HUD: off while held", "Not bound" );
+			// #711: clearing a row's last key takes the row away at once, and only
+			// that kind's; binding it again brings it back.
+			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) && game.m_log == "unbind \"k\";" && model.setting_bind_count( ) == 2 &&
+			                     !row_of( model, "HUD: on while held" ) && model.find( "+p2sr_setting_on feature_hud" ) == GameOptionsModel::option_count( ) && value_is( model, "HUD: off while held", "L" );
+			const bool by_key = model.remove_key( model.find( "+p2sr_setting_off feature_hud" ), settings::key_named( "l" ) ) && model.setting_bind_count( ) == 1;
+			const auto bind_l = [ & ] {
+				return model.begin_capture( model.add_setting_bind( "+p2sr_setting_off feature_hud" ) ) && model.capture_key( settings::key_named( "l" ) ) && value_is( model, "HUD: off while held", "L" );
+			};
+
+			// so does the Settings row menu's Remove.
+			const bool by_menu = bind_l( ) && model.clear_command( "+p2sr_setting_off feature_hud" ) && model.setting_bind_count( ) == 1 && !row_of( model, "HUD: off while held" );
+
+			// a capture that waits keeps its row when one above it goes.
+			const std::size_t first   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
+			const std::size_t waiting = model.add_setting_bind( "p2sr_setting_toggle other_row" );
+			const bool        kept    = first < waiting && model.begin_capture( waiting ) && model.clear_key( first ) && model.capturing( ) && model.capture_key( settings::key_named( "k" ) ) &&
+			                  value_is( model, "other_row: toggle", "K" ) && model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
+			const bool gone = by_key && by_menu && kept && bind_l( );
 
 			// the search finds them by row and by group.
 			model.set_query( "while held" );

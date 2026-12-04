@@ -245,6 +245,14 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return;
 
+		// Setting binds is the Binds page's last sub-section, and goes with its
+		// last row (#711): back to the first rather than an empty list.
+		std::int32_t sections{ };
+		for( std::size_t index = 0; index < *m_model.section_count( ); ++index )
+			sections += m_model.sections( )[ index ].m_page == m_page ? 1 : 0;
+		if( sections > 0 && m_settings->subsection( m_handle ) >= sections )
+			m_settings->set_subsection( m_handle, 0 );
+
 		m_capturing = m_model.capturing( );
 		m_matches   = static_cast< std::int32_t >( m_model.matching_rows( static_cast< page_t >( m_page ) ) );
 		copy_text( m_query, m_model.query( ) );
