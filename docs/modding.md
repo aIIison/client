@@ -166,7 +166,7 @@ record (`p2sr_mod_t`). The mod registers what it provides and keeps the table po
 The mod counts jumps in the current attempt and in total, shows them in a HUD element, adds a
 setting to hide it and a command to reset the total.
 
-`src/jump_counter.c`:
+The source is shown here as a walkthrough; the repo doesn't ship it. The shipped examples are in `examples/mods/`:
 
 ```c
 #include "p2sr_mod.h"
