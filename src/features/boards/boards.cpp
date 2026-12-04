@@ -492,16 +492,16 @@ namespace p2sr::boards {
 
 		const board_row_t&                picked  = rows[ static_cast< std::size_t >( row ) ];
 		const leaderboard::board_entry_t& entry   = board->m_entries[ static_cast< std::size_t >( picked.m_entry ) ];
-		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ runner ].m_demo_id, board->m_source );
+		const auto                        side    = static_cast< std::size_t >( runner );
+		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board->m_source );
 		if( request == invalid_board_request )
 			return false;
 
-		// the partner of the run watched before is no longer needed, unless it
-		// is the one picked now.
-		if( m_partner_demo != entry.m_runners[ runner ].m_demo_id )
-			m_sources.m_leaderboard->cancel( m_partner_download );
-		m_partner_demo   = entry.m_runners[ 1 - runner ].m_demo_id;
-		m_partner_source = board->m_source;
+		// the partner's demo of the run watched before isn't needed any more.
+		m_sources.m_leaderboard->cancel( m_partner_download );
+		m_partner_download  = invalid_board_request;
+		m_partner_wanted    = false;
+		m_partner_note[ 0 ] = '\0';
 
 		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
 		m_download              = request;
@@ -509,13 +509,98 @@ namespace p2sr::boards {
 		m_download_percent      = 0;
 		m_download_note[ 0 ]    = '\0';
 
-		// "Doors · a & b · 12.34 (#1) · Blue: a".
-		char view[ leaderboard::max_name + 16 ]{ };
-		if( picked.m_coop )
-			std::snprintf( view, sizeof( view ), " \xC2\xB7 %s%s%s", picked.m_roles ? runner_colour( static_cast< std::size_t >( runner ) ) : "", picked.m_roles ? ": " : "", picked.m_runners[ runner ] );
-		std::snprintf( m_download_title, sizeof( m_download_title ), "%s \xC2\xB7 %s \xC2\xB7 %s (#%s)%s", cm_maps[ index ].m_name, picked.m_name, picked.m_time, picked.m_rank, view );
+		m_watched_side   = side;
+		m_watched_source = board->m_source;
+		m_watched_ticks  = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
+		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + picked.m_name + " \xC2\xB7 " + picked.m_time + " (#" + picked.m_rank + ")";
+		for( std::size_t player = 0; player < m_watched.size( ); ++player ) {
+			m_watched[ player ]         = { };
+			m_watched[ player ].m_demo  = entry.m_runners[ player ].m_demo_id;
+			m_watched[ player ].m_robot = runner_robot( entry, player );
+			if( picked.m_coop )
+				copy_text( m_watched[ player ].m_name, entry.m_runners[ player ].m_name );
+		}
 		++m_revision;
 		return true;
+	}
+
+	namespace {
+		// "Blue: hero", or only the name while it isn't known who was which;
+		// empty in single player.
+		std::string side_label( robot_t robot, const char* name ) {
+			return robot == robot_t::none ? name : std::string{ robot_label( robot ) } + ": " + name;
+		}
+	}
+
+	std::string Boards::watched_title( ) const {
+		const watched_demo_t& side = m_watched[ m_watched_side ];
+		return side.m_name[ 0 ] ? m_watched_run + " \xC2\xB7 " + side_label( side.m_robot, side.m_name ) : m_watched_run;
+	}
+
+	const Boards::watched_demo_t* Boards::watched_partner( const char* path ) const noexcept {
+		const watched_demo_t& partner = m_watched[ 1 - m_watched_side ];
+		return path && path[ 0 ] && m_watched[ m_watched_side ].m_path == path && partner.m_demo > 0 ? &partner : nullptr;
+	}
+
+	bool Boards::other_side( const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ) const {
+		const watched_demo_t* partner = watched_partner( path );
+		copy_text( label, label_size, partner ? side_label( partner->m_robot, partner->m_name ).c_str( ) : "" );
+		copy_text( note, note_size, partner ? m_partner_note : "" );
+		return partner != nullptr;
+	}
+
+	std::int32_t Boards::watched_ticks( const char* path ) const {
+		return path && path[ 0 ] && m_watched[ m_watched_side ].m_path == path ? m_watched_ticks : no_time;
+	}
+
+	bool Boards::switch_side( const char* path ) {
+		const watched_demo_t* partner = watched_partner( path );
+		if( !partner || !m_sources.m_actions.m_switch )
+			return false;
+
+		++m_revision;
+		if( partner->m_path.empty( ) ) {
+			m_partner_wanted = true;
+			fetch_partner( );
+			copy_text( m_partner_note, m_partner_download != invalid_board_request ? "Downloading the other side's demo" : "The other side's demo can't be downloaded" );
+			return true;
+		}
+
+		m_partner_wanted    = false;
+		m_partner_note[ 0 ] = '\0';
+		m_watched_side      = 1 - m_watched_side;
+		if( m_sources.m_actions.m_switch( m_sources.m_actions.m_context, partner->m_path.c_str( ), watched_title( ).c_str( ) ) )
+			return true;
+
+		m_watched_side = 1 - m_watched_side;
+		copy_text( m_partner_note, "The other side's demo couldn't play" );
+		return false;
+	}
+
+	void Boards::fetch_partner( ) {
+		const watched_demo_t& partner = m_watched[ 1 - m_watched_side ];
+		if( m_partner_download == invalid_board_request && partner.m_demo > 0 && partner.m_path.empty( ) )
+			m_partner_download = m_sources.m_leaderboard->request_demo( partner.m_demo, m_watched_source );
+	}
+
+	// switched to at once when the player already asked for it, if the run
+	// still plays.
+	void Boards::finish_partner( const board_result_t& result ) {
+		m_partner_download = invalid_board_request;
+		const bool wanted  = std::exchange( m_partner_wanted, false );
+		if( result.m_status == board_status_t::cancelled )
+			return;
+
+		++m_revision;
+		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) ) {
+			if( wanted )
+				copy_text( m_partner_note, result.m_status == board_status_t::offline ? "The other side's demo couldn't be downloaded: offline" : "The board didn't send the other side's demo" );
+			return;
+		}
+
+		m_watched[ 1 - m_watched_side ].m_path = result.m_demo_path;
+		if( wanted )
+			switch_side( m_watched[ m_watched_side ].m_path.c_str( ) );
 	}
 
 	bool Boards::watch_video( const char* map, std::int32_t row ) {
@@ -673,11 +758,21 @@ namespace p2sr::boards {
 			return;
 		}
 
+		// the demo knows who recorded it, where the board doesn't.
+		watched_demo_t& watched = m_watched[ m_watched_side ];
+		watched.m_path          = result.m_demo_path;
+		if( watched.m_name[ 0 ] && watched.m_robot == robot_t::none ) {
+			learn_robots( m_download_map, watched.m_demo, watched.m_path );
+			watched.m_robot = demos::recorded_robot_file( watched.m_path );
+			if( watched.m_robot != robot_t::none )
+				m_watched[ 1 - m_watched_side ].m_robot = watched.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+		}
+
 		const boards_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_play || !actions.m_play( actions.m_context, result.m_demo_path.c_str( ), m_download_title ) )
+		if( !actions.m_play || !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
 			copy_text( m_download_note, "The demo couldn't play" );
-		else if( m_partner_demo > 0 )
-			m_partner_download = m_sources.m_leaderboard->request_demo( m_partner_demo, m_partner_source );
+		else
+			fetch_partner( );
 	}
 
 	void Boards::poll( ) {
@@ -709,7 +804,7 @@ namespace p2sr::boards {
 				if( result.m_id == m_download )
 					finish_download( result );
 				else if( result.m_id == m_partner_download )
-					m_partner_download = invalid_board_request;
+					finish_partner( result );
 				else if( result.m_id == m_compare_fetch.m_request )
 					finish_run_download( result, m_compare_fetch );
 				else if( result.m_id == m_own_fetch.m_request )

@@ -206,8 +206,8 @@ namespace p2sr::boards {
 		}
 	}
 
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, split_t* splits, std::size_t capacity, std::size_t& count,
-	                          std::vector< timer::path_point_t >& run_path ) {
+	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
+	                          std::size_t& count, std::vector< timer::path_point_t >& run_path ) {
 		count = 0;
 		run_path.clear( );
 		if( !path || !user_data || !map || !splits )
@@ -216,6 +216,8 @@ namespace p2sr::boards {
 		std::vector< demos::demo_position_t > positions;
 		if( !demos::read_positions_file( path, positions ) || positions.empty( ) )
 			return run_status_t::unreadable;
+
+		demos::keep_run( positions, final_ticks );
 
 		// without split triggers (or with ones positions can't replay), the
 		// pace against the run's path is what is left.
@@ -275,17 +277,17 @@ namespace p2sr::boards {
 		m_user_data.clear( );
 	}
 
-	bool RunReader::read( const run_key_t& key, std::string& path ) {
+	bool RunReader::read( const run_key_t& key, std::string& path, std::int32_t final_ticks ) {
 		std::vector< leaderboard::segment_t > none;
-		return !path.empty( ) && queue( key, path, none );
+		return !path.empty( ) && queue( key, path, none, final_ticks );
 	}
 
 	bool RunReader::match( const run_key_t& key, std::vector< leaderboard::segment_t >& segments ) {
 		std::string none;
-		return !segments.empty( ) && queue( key, none, segments );
+		return !segments.empty( ) && queue( key, none, segments, no_time );
 	}
 
-	bool RunReader::queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments ) {
+	bool RunReader::queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments, std::int32_t final_ticks ) {
 		if( m_user_data.empty( ) )
 			return false;
 
@@ -317,8 +319,9 @@ namespace p2sr::boards {
 			free->m_key = key;
 			free->m_path.swap( path );
 			free->m_segments.swap( segments );
-			free->m_state = slot_t::queued;
-			free->m_order = ++m_order;
+			free->m_final_ticks = final_ticks;
+			free->m_state       = slot_t::queued;
+			free->m_order       = ++m_order;
 		}
 		++m_pending;
 		m_wake.notify_one( );
@@ -394,7 +397,7 @@ namespace p2sr::boards {
 					if( job->m_path.empty( ) )
 						status = board_splits( m_user_data.c_str( ), file, job->m_segments.data( ), job->m_segments.size( ), job->m_splits.data( ), job->m_splits.size( ), count );
 					else
-						status = replay_demo( job->m_path.c_str( ), m_user_data.c_str( ), file, job->m_splits.data( ), job->m_splits.size( ), count, job->m_run_path );
+						status = replay_demo( job->m_path.c_str( ), m_user_data.c_str( ), file, job->m_final_ticks, job->m_splits.data( ), job->m_splits.size( ), count, job->m_run_path );
 				}
 			} catch( const std::bad_alloc& ) {
 				status = job->m_path.empty( ) ? run_status_t::unmatched : run_status_t::unreadable;
@@ -544,7 +547,7 @@ namespace p2sr::boards {
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) )
 			run.m_status = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
 		else
-			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path ) ? run_status_t::reading : run_status_t::unreadable;
+			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path, coop_ticks( fetch.m_key ) ) ? run_status_t::reading : run_status_t::unreadable;
 	}
 
 	// a job the worker finished: segments that named none of the split
@@ -582,6 +585,11 @@ namespace p2sr::boards {
 		}
 
 		return nullptr;
+	}
+
+	std::int32_t Boards::coop_ticks( const run_key_t& key ) {
+		const leaderboard::board_entry_t* entry = key.m_map >= 0 ? demo_entry( static_cast< std::size_t >( key.m_map ), key.m_demo ) : nullptr;
+		return entry && entry->m_runner_count > 1 ? ticks_from_centiseconds( entry->m_score, default_interval_per_tick ) : no_time;
 	}
 
 	void Boards::learn_robots( std::int32_t map, std::int64_t demo, const std::string& path ) {

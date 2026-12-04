@@ -198,8 +198,9 @@ namespace p2sr::tests {
 			bool        m_online{ true };
 			int         m_requests{ };
 			std::string m_last_url;
-			std::string m_urls;  // every URL asked for, one per line
-			std::string m_demo;  // what a demo download sends; empty: a few bytes that are no demo
+			std::string m_urls;     // every URL asked for, one per line
+			std::string m_demo;     // what a demo download sends; empty: a few bytes that are no demo
+			std::string m_missing;  // a part of the URL no answer exists for
 			// what /changelog/<m_segments_id>/segments sends; every other run's is "null".
 			std::string m_segments;
 			std::string m_segments_id;
@@ -219,7 +220,9 @@ namespace p2sr::tests {
 
 			const std::string url{ request.m_url };
 			std::string       body;
-			if( url.find( "/map/sp/" ) != std::string::npos )
+			if( !network->m_missing.empty( ) && url.find( network->m_missing ) != std::string::npos )
+				body.clear( );
+			else if( url.find( "/map/sp/" ) != std::string::npos )
 				body = fixture( "map_sp_47458.json" );
 			else if( url.find( "/map/coop/" ) != std::string::npos )
 				body = fixture( "map_coop_47825.json" );
@@ -259,6 +262,7 @@ namespace p2sr::tests {
 		// what the boards asked the client to do.
 		struct boards_log_t {
 			std::string m_played;
+			std::string m_switched;
 			std::string m_title;
 			std::string m_url;
 		};
@@ -328,17 +332,23 @@ namespace p2sr::tests {
 				sources.m_clock       = &board_clock_plain;
 				sources.m_store       = &m_store;
 				sources.m_user_data   = m_folder.path( );
-				sources.m_actions     = { []( void* context, const char* path, const char* title ) {
-                                         auto* log     = static_cast< boards_log_t* >( context );
-                                         log->m_played = path;
-                                         log->m_title  = title;
-                                         return true;
-                                     },
-				                          []( void* context, const char* url ) {
-                                          static_cast< boards_log_t* >( context )->m_url = url;
-                                          return true;
-                                      },
-				                          &m_log };
+				const auto play       = []( void* context, const char* path, const char* title ) {
+                    auto* log     = static_cast< boards_log_t* >( context );
+                    log->m_played = path;
+                    log->m_title  = title;
+                    return true;
+				};
+				const auto change = []( void* context, const char* path, const char* title ) {
+					auto* log       = static_cast< boards_log_t* >( context );
+					log->m_switched = path;
+					log->m_title    = title;
+					return true;
+				};
+				const auto open_url = []( void* context, const char* url ) {
+					static_cast< boards_log_t* >( context )->m_url = url;
+					return true;
+				};
+				sources.m_actions = { play, change, open_url, &m_log };
 				return m_boards.install( sources );
 			}
 		};
@@ -626,6 +636,42 @@ namespace p2sr::tests {
 			};
 			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
 			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
+
+			// the other side of the run that plays (#667): waited for when its
+			// demo isn't there yet, and the playing one stays when it never comes.
+			char       label[ 96 ];
+			char       note[ 64 ];
+			const auto change = [ & ]( const char* file ) {
+				rig.m_log.m_switched.clear( );
+				return rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] { return !rig.m_log.m_switched.empty( ); } ) &&
+				       rig.m_log.m_switched.find( file ) != std::string::npos;
+			};
+			const bool other = rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "Blue: Rex" ) &&
+			                   !rig.m_boards.other_side( "another.dem", label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "" ) && !rig.m_boards.switch_side( "another.dem" ) &&
+			                   rig.m_boards.watched_ticks( rig.m_log.m_played.c_str( ) ) > 0 && rig.m_boards.watched_ticks( "another.dem" ) == no_time;
+			const bool first   = change( "board_111781.dem" ) && rig.m_log.m_title.find( "Blue: Rex" ) != std::string::npos;
+			rig.m_log.m_played = rig.m_log.m_switched;
+			const bool back    = change( "board_111780.dem" );
+			if( !other || !first || !back )
+				return false;
+
+			runs[ 0 ].m_runners[ 0 ].m_demo_id = 555;
+			runs[ 0 ].m_runners[ 1 ].m_demo_id = 556;
+			rig.m_network.m_missing            = "556";
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			rig.m_log.m_switched.clear( );
+			const bool missing = plays( 0, "board_555.dem", "Blue: Rex" ) && rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] {
+				                     rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) );
+				                     return text_is( note, "The board didn't send the other side's demo" );
+			                     } ) &&
+			                     rig.m_log.m_switched.empty( );
+			if( !missing )
+				return false;
+
+			rig.m_network.m_missing.clear( );
+			runs.clear( );
+			leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
 
 			// the ghost's demo is the one of the same robot.
 			const auto ghost = [ & ]( robot_t robot, const char* file ) {
@@ -1152,6 +1198,27 @@ namespace p2sr::tests {
 			state.m_tick    = 5010;
 			frame( );
 			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
+
+			// the run's other demo plays on from the moment it is told (#667).
+			const std::int32_t shorter = 510;
+			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &shorter, sizeof( shorter ) );
+			const std::string side = folder.file( "side.dem" );
+			std::ofstream{ std::filesystem::u8path( side ), std::ios::binary } << header;
+			commands.clear( );
+			controls.switch_demo( side.c_str( ), "Orange", 220 );
+			const bool switched = commands.empty( ) && controls.length( ) == 510 && controls.position( ) == 220 &&
+			                      controls.paused( ) && controls.speed( ) == boards::normal_speed - 1;
+			state.m_demo_playback = false;
+			frame( );
+			state.m_demo_playback = true;
+			state.m_tick          = 5011;
+			frame( );
+			if( !switched )
+				return false;
+			const bool goes_on = commands == "demo_gototick 220 0 1;" && controls.showing( ) && controls.position( ) == 220 && controls.paused( );
+			frame( );
+			if( !goes_on )
+				return false;
 
 			commands.clear( );
 			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) && !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";

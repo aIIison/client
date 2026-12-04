@@ -959,6 +959,7 @@ namespace p2sr::timer {
 		m_watch_offset       = 0;
 		m_watch_ticks        = no_time;
 		m_watch_split_count  = 0;
+		m_watch_start        = no_time;
 		m_watch_poll         = poll;
 		m_watch_poll_context = poll_context;
 		m_saved              = false;
@@ -980,6 +981,7 @@ namespace p2sr::timer {
 
 		m_watch_offset      = run.m_offset;
 		m_watch_ticks       = run.m_ticks;
+		m_watch_start       = run.m_start_tick;
 		m_watch_split_count = run.m_splits ? std::min( run.m_split_count, m_watch_splits.size( ) ) : 0;
 		std::copy_n( run.m_splits, m_watch_split_count, m_watch_splits.data( ) );
 
@@ -1027,7 +1029,7 @@ namespace p2sr::timer {
 			m_watch_base = state.m_tick;
 		}
 		const std::int32_t position = state.m_tick - m_watch_base;
-		show_watched( ( position > 0 ? position : 0 ) + m_watch_offset );
+		show_watched( m_watch_start != no_time ? state.m_tick - m_watch_start : ( position > 0 ? position : 0 ) + m_watch_offset );
 	}
 
 	void Timer::show_watched( std::int32_t ticks ) {

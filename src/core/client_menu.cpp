@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "cm_maps.h"
 #include "console.h"
+#include "demos/demo_positions.h"
 #include "os.h"
 #include "shell.h"
 #include "text.h"
@@ -81,8 +82,11 @@ namespace p2sr {
 		playback_sources.m_context = this;
 		playback_sources.m_command = member_callback< &Client::run_command >;
 		// they wait for a demo's start to be aligned (#545), and open at its tick.
-		playback_sources.m_starting  = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
-		playback_sources.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		playback_sources.m_starting        = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
+		playback_sources.m_demo_tick       = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		playback_sources.m_other_side      = member_callback< &Client::m_boards, &boards::Boards::other_side >;
+		playback_sources.m_switch_side     = member_callback< &Client::m_boards, &boards::Boards::switch_side >;
+		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
 		cm::cm_actions_t cm_actions{ };
@@ -326,6 +330,20 @@ namespace p2sr {
 			m_demo_start.play( path );
 
 		return played;
+	}
+
+	// the same run from its coop partner's side, on from the same moment: the
+	// controls, the timer and the browser behind them stay with the run.
+	bool Client::switch_demo( const char* path, const char* title ) {
+		std::vector< demos::server_tick_t > ticks;
+		demos::read_server_ticks_file( path, ticks );
+		const std::int32_t tick = demos::demo_tick_at( ticks, m_game_state.m_tick );
+		if( tick < 0 || !m_engine.play_demo( path ) )
+			return false;
+
+		m_cm_watch.keep( );
+		m_playback.switch_demo( path, title, tick );
+		return true;
 	}
 
 }

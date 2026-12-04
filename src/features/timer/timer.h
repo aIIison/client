@@ -216,6 +216,9 @@ namespace p2sr::timer {
 		std::int32_t   m_ticks;        // its final time; no_time when the demo doesn't finish the run
 		const split_t* m_splits;       // cumulative, in the run's time, in route order; may be null
 		std::size_t    m_split_count;  // 0 while they aren't read yet
+		// the game's tick at the run's start, which then says the time;
+		// no_time: it is counted from the first frame shown.
+		std::int32_t m_start_tick{ no_time };
 	};
 
 	// frames without playback (loading ones not counted) before a watch ends:
@@ -666,5 +669,6 @@ namespace p2sr::timer {
 		std::size_t                             m_watch_split_count{ };
 		watched_poll_fn_t                       m_watch_poll{ };
 		void*                                   m_watch_poll_context{ };
+		std::int32_t                            m_watch_start{ no_time };  // watched_run_t::m_start_tick
 	};
 }

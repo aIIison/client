@@ -301,6 +301,7 @@ namespace p2sr {
 		// playback controls showing title: the Demos screen, the CM browser's
 		// PB demo and board runs.
 		bool play_demo( const char* path, const char* title );
+		bool switch_demo( const char* path, const char* title );
 
 		// client_screens.cpp: the HUD, Settings and the HUD layout editor;
 		// the game options and Mods pages; the pause menu, the coop lobby and

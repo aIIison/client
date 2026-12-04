@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr::hud {
 	class HudRegistry;
@@ -75,6 +76,12 @@ namespace p2sr::boards {
 			// is the demo's (a demo started aligned is a few ticks in). null:
 			// they open at 0.
 			std::int32_t ( *m_demo_tick )( void* context ){ };
+			// the coop partner's side of the playing run (Boards::other_side,
+			// switch_side), asked for again when the revision moves. null: no demo
+			// has one.
+			bool ( *m_other_side )( void* context, const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ){ };
+			bool ( *m_switch_side )( void* context, const char* path ){ };
+			std::uint32_t ( *m_boards_revision )( void* context ){ };
 		};
 
 		// one step of the seek bar, as RML binds it.
@@ -100,6 +107,10 @@ namespace p2sr::boards {
 		// from the header. a demo started any other way shows "Demo" and no
 		// length.
 		void set_demo( const char* path, const char* title );
+
+		// another demo of the same run starts instead of the playing one: once
+		// it plays it goes on from tick, paused or not, at the same speed.
+		void switch_demo( const char* path, const char* title, std::int32_t tick );
 
 		bool showing( ) const noexcept {
 			return m_showing;
@@ -135,6 +146,7 @@ namespace p2sr::boards {
 		bool restart( );
 		bool set_speed( std::int32_t speed );
 		bool stop( );
+		bool switch_side( );
 
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
 		// step, R back to the start, Escape stop.
@@ -152,6 +164,8 @@ namespace p2sr::boards {
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
 		void publish( );
+		void read_side( );
+		void take_demo( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -164,20 +178,27 @@ namespace p2sr::boards {
 
 		// the position: the game's tick at the demo's start, and an absolute
 		// seek that waits for the tick to move before it re-bases.
-		std::int32_t m_base_tick{ };
-		std::int32_t m_last_tick{ };
-		std::int32_t m_seek_target{ -1 };
-		std::int32_t m_seek_frames{ };  // frames left in which a stop is a seek going back
-		std::int32_t m_total{ };        // ticks; 0 unknown
-		std::int32_t m_next_total{ };
-		char         m_next_title[ 160 ]{ };
+		std::int32_t  m_base_tick{ };
+		std::int32_t  m_last_tick{ };
+		std::int32_t  m_seek_target{ -1 };
+		std::int32_t  m_seek_frames{ };  // frames left in which a stop is a seek going back
+		std::int32_t  m_total{ };        // ticks; 0 unknown
+		std::int32_t  m_next_total{ };
+		char          m_next_title[ 256 ]{ };
+		std::string   m_next_path;
+		std::string   m_path;  // the playing demo's; empty when the client didn't start it
+		std::uint32_t m_boards_revision{ };
+		std::int32_t  m_switch_tick{ -1 };  // where the demo switched to goes on; -1: none
+		bool          m_switch_loading{ };  // the demo before it stopped
 
 		// bound values.
 		bool                                   m_paused{ };
 		std::int32_t                           m_speed{ normal_speed };
 		std::int32_t                           m_position{ };
 		bool                                   m_has_length{ };
-		char                                   m_title[ 160 ]{ };
+		char                                   m_title[ 256 ]{ };
+		char                                   m_side[ 96 ]{ };  // "Orange: hero"; empty without another side
+		char                                   m_side_note[ 64 ]{ };
 		char                                   m_elapsed[ 16 ]{ };
 		char                                   m_length[ 16 ]{ };
 		char                                   m_speed_text[ 16 ]{ };

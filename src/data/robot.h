@@ -11,7 +11,12 @@ namespace p2sr {
 		orange,
 	};
 
-	// "blue" or "orange"; empty for none.
+	// as a label: "Blue" or "Orange"; empty for none.
+	constexpr const char* robot_label( robot_t robot ) noexcept {
+		return robot == robot_t::blue ? "Blue" : ( robot == robot_t::orange ? "Orange" : "" );
+	}
+
+	// in a sentence: "blue" or "orange"; empty for none.
 	constexpr const char* robot_name( robot_t robot ) noexcept {
 		return robot == robot_t::blue ? "blue" : ( robot == robot_t::orange ? "orange" : "" );
 	}

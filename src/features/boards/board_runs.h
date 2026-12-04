@@ -130,10 +130,11 @@ namespace p2sr::boards {
 	// works out a demo's split times for a map: reads where the player was
 	// on each tick (demos::read_positions_file) and replays the map's split set (user file, else base, as
 	// triggers::load_for_map) for challenge mode. when no split can be
-	// replayed, path gets the run's path (path_only). reads files: never on
-	// the game thread.
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, split_t* splits, std::size_t capacity, std::size_t& count,
-	                          std::vector< timer::path_point_t >& run_path );
+	// replayed, path gets the run's path (path_only). final_ticks is a coop
+	// run's time, whose demo starts before it does (demos::keep_run); no_time
+	// for any other. reads files: never on the game thread.
+	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
+	                          std::size_t& count, std::vector< timer::path_point_t >& run_path );
 
 	// matches the boards' segments and reads and replays downloaded demos
 	// on its own thread, one at a time, in order. the game thread never
@@ -153,9 +154,9 @@ namespace p2sr::boards {
 		void stop( );
 
 		// queues a demo of a run; path is swapped into the queue, so it isn't
-		// copied. false when not started, the queue is full or the thread
-		// can't start.
-		bool read( const run_key_t& key, std::string& path );
+		// copied. final_ticks as for replay_demo. false when not started, the
+		// queue is full or the thread can't start.
+		bool read( const run_key_t& key, std::string& path, std::int32_t final_ticks );
 
 		// queues the boards' segments of a run to match with the map's
 		// split rules; swapped in like read's path.
@@ -185,13 +186,14 @@ namespace p2sr::boards {
 			run_key_t                               m_key;
 			std::string                             m_path;      // a demo to read; empty for segments
 			std::vector< leaderboard::segment_t >   m_segments;  // the boards' segments to match
+			std::int32_t                            m_final_ticks;
 			run_status_t                            m_status;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_count;
 			std::vector< timer::path_point_t >      m_run_path;
 		};
 
-		bool queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments );
+		bool queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments, std::int32_t final_ticks );
 		void work( );
 
 		std::string                     m_user_data;

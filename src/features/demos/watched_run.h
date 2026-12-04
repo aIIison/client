@@ -30,10 +30,10 @@ namespace p2sr::demos {
 	bool challenge_mode_demo( const char* map, const std::string& index_name ) noexcept;
 
 	// the watched run's times, before its splits are read: final_ticks is
-	// the run's time from the demo index (no_time when unknown), and the
+	// the run's time from the demo index or the board (no_time when unknown), and the
 	// demo holds demo_ticks. a demo starts recording a few ticks after the
 	// challenge mode timer, so the run's time at its first tick is the
-	// difference; without the index the demo's end is the finish. a reset
+	// difference; without a time the demo's end is the finish. a reset
 	// demo has no final time.
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
 
@@ -42,6 +42,10 @@ namespace p2sr::demos {
 		const Store*  m_store;      // may be null: the run's time is the demo's length
 		std::string   m_folder;     // <user data>/demos
 		std::string   m_user_data;  // the trigger sets the splits are replayed with
+		// the time of a board run's demo, as the board has it; no_time for any
+		// other. null: none is known.
+		std::int32_t ( *m_board_ticks )( void* context, const char* path ){ };
+		void* m_context{ };
 	};
 
 	class WatchedRun {
@@ -86,6 +90,7 @@ namespace p2sr::demos {
 		std::string                             m_map;
 		timer::watched_run_t                    m_run{ };    // the timer's: its offset counts from start_tick
 		std::int32_t                            m_shift{ };  // watch( )'s start_tick
+		bool                                    m_coop{ };   // a coop board run's: timed by the server's ticks
 		std::array< split_t, max_store_splits > m_splits{ };
 	};
 }

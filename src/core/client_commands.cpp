@@ -218,7 +218,7 @@ namespace p2sr {
 		// playback controls and the CM browser's watch flow, for the game
 		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
 		// prints what the controls show, with the game's tick.
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop|state.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|stop|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
 				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",

@@ -50,7 +50,7 @@ namespace p2sr {
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// a challenge mode demo the client plays shows its run on the timer
 		// (#530): read from the file, never stored.
-		require( m_watched_run.install( { &m_timer, &m_store, m_demo_folder, m_user_data } ), "watched demos' runs unavailable: no timer" );
+		require( m_watched_run.install( { &m_timer, &m_store, m_demo_folder, m_user_data, member_callback< &Client::m_boards, &boards::Boards::watched_ticks >, this } ), "watched demos' runs unavailable: no timer" );
 
 		// the game's own leaderboard upload runs only for a finish that
 		// counts, and never in test mode (#326). not a row: it can't be
@@ -268,6 +268,7 @@ namespace p2sr {
 		boards_sources.m_events      = &m_events;
 		boards_sources.m_config      = &m_config;
 		boards_sources.m_actions     = { member_callback< &Client::m_cm_watch, &boards::DemoWatch::play >,
+		                                 member_callback< &Client::switch_demo >,
 		                                 []( void*, const char* url ) {
                                          return os::open_url( url );
                                      },
