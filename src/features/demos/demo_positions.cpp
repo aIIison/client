@@ -111,12 +111,21 @@ namespace p2sr::demos {
 		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), static_cast< std::size_t >( file.gcount( ) ) );
 	}
 
+	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept {
+		message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
+		if( frame.m_command != command_packet || message.read( message_type_bits ) != message_tick )
+			return false;
+
+		tick = static_cast< std::int32_t >( message.read( 32 ) );
+		return true;
+	}
+
 	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks ) {
 		ticks.clear( );
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
-			message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
-			if( frame.m_command == command_packet && frame.m_tick >= 0 && message.read( message_type_bits ) == message_tick )
-				ticks.push_back( { frame.m_tick, static_cast< std::int32_t >( message.read( 32 ) ) } );
+			std::int32_t server{ };
+			if( frame.m_tick >= 0 && packet_server_tick( frame, server ) )
+				ticks.push_back( { frame.m_tick, server } );
 			return true;
 		} );
 	}

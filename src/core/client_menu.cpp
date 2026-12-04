@@ -4,6 +4,7 @@
 #include "cm_maps.h"
 #include "console.h"
 #include "demos/demo_positions.h"
+#include "demos/demo_timing.h"
 #include "os.h"
 #include "shell.h"
 #include "text.h"
@@ -321,7 +322,7 @@ namespace p2sr {
 	// aligned (#545).
 	bool Client::play_demo( const char* path, const char* title ) {
 		m_playback.set_demo( path, title );
-		const bool played = m_engine.play_demo( path );
+		const bool played = m_engine.play_demo( demos::even_demo( path, m_user_data + "/demo_cache" ).c_str( ) );
 		if( played )
 			m_demo_start.play( path );
 
@@ -362,7 +363,7 @@ namespace p2sr {
 		std::vector< demos::server_tick_t > ticks;
 		demos::read_server_ticks_file( path, ticks );
 		const std::int32_t tick = demos::demo_tick_at( ticks, m_game_state.m_tick );
-		if( tick < 0 || !m_engine.play_demo( path ) )
+		if( tick < 0 || !m_engine.play_demo( demos::even_demo( path, m_user_data + "/demo_cache" ).c_str( ) ) )
 			return false;
 
 		m_cm_watch.keep( );

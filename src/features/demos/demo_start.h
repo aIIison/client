@@ -18,7 +18,7 @@
 // flip, when the demo starts unaligned. Meanwhile the demo's own console commands are
 // held, and nothing treats the demo as started (the timer, the CM HUD, the
 // playback controls, test captures) until the fix is done. Coop demos
-// (no tick pairs there) and a game whose sv_alternateticks is 0 are left
+// (one tick a frame there, measured for #715; demo_timing.h evens those out) and a game whose sv_alternateticks is 0 are left
 // alone. sv_alternateticks always goes back to its value from before.
 //
 // a seek (any demo_gototick, back, ahead or a frame step) can land on the
