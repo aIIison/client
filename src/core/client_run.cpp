@@ -22,8 +22,8 @@ namespace p2sr {
 	void Client::install_instant_savestates( ) {
 		int& row = m_features[ static_cast< std::size_t >( feature_t::instant_savestates ) ];
 		if( !savestates::supported( ) ) {
-			row               = 0;
-			m_instant_problem = "they don't work on this system yet";
+			row                                                                        = 0;
+			m_instant_problem                                                          = "they don't work on this system yet";
 			m_available[ static_cast< std::size_t >( feature_t::instant_savestates ) ] = false;
 			return;
 		}
