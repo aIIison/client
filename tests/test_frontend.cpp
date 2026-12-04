@@ -1,6 +1,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
+#include "interfaces/input_stack.h"
 #include "map_from_challenge.h"
 #include "menu_cursor.h"
 #include "os.h"
@@ -362,11 +363,80 @@ namespace p2sr::tests {
 			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
 		}
 
+		// the menu cursor's four input stack calls as the game's object gets them: each slot
+		// records its context and flag, in order.
+		struct input_stack_call_t {
+			int   m_slot;
+			void* m_context;
+			bool  m_value;
+		};
+
+		struct input_stack_fake_t {
+			void**                                          m_vmt;
+			static inline int                               pushed{ };
+			static inline std::vector< input_stack_call_t > calls;
+
+			static void* P2SR_THISCALL_HOOK push( void* P2SR_EDX ) {
+				calls.push_back( { 8, nullptr, false } );
+				return &pushed;
+			}
+
+			static void P2SR_THISCALL_HOOK enable( void* P2SR_EDX, void* context, bool value ) {
+				calls.push_back( { 10, context, value } );
+			}
+
+			static void P2SR_THISCALL_HOOK cursor_visible( void* P2SR_EDX, void* context, bool value ) {
+				calls.push_back( { 11, context, value } );
+			}
+
+			static void P2SR_THISCALL_HOOK mouse_capture( void* P2SR_EDX, void* context, bool value ) {
+				calls.push_back( { 13, context, value } );
+			}
+		};
+
+		// the calls reach their slots in the order they are made, with the context they were given.
+		bool test_input_stack_calls( ) {
+			void* table[ 16 ]{ };
+			table[ 8 ]  = reinterpret_cast< void* >( &input_stack_fake_t::push );
+			table[ 10 ] = reinterpret_cast< void* >( &input_stack_fake_t::enable );
+			table[ 11 ] = reinterpret_cast< void* >( &input_stack_fake_t::cursor_visible );
+			table[ 13 ] = reinterpret_cast< void* >( &input_stack_fake_t::mouse_capture );
+			input_stack_fake_t stack{ table };
+			input_stack_fake_t::calls.clear( );
+
+			auto* input   = reinterpret_cast< sdk::IInputStackSystem* >( &stack );
+			void* context = input->PushInputContext( );
+			input->SetCursorVisible( context, true );
+			input->SetMouseCapture( context, false );
+			input->EnableInputContext( context, false );
+			input->EnableInputContext( context, true );
+
+			const input_stack_call_t expected[]{
+			    { 8, nullptr, false },
+			    { 11, context, true },
+			    { 13, context, false },
+			    { 10, context, false },
+			    { 10, context, true },
+			};
+			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::calls;
+			if( context != &input_stack_fake_t::pushed || calls.size( ) != sizeof( expected ) / sizeof( expected[ 0 ] ) )
+				return false;
+
+			for( std::size_t index = 0; index < calls.size( ); ++index ) {
+				if( calls[ index ].m_slot != expected[ index ].m_slot || calls[ index ].m_context != expected[ index ].m_context ||
+				    calls[ index ].m_value != expected[ index ].m_value )
+					return false;
+			}
+
+			return true;
+		}
+
 		constexpr test_t tests[]{
 		    { "menu cursor step", test_menu_cursor_step },
 		    { "menu cursor transitions", test_menu_cursor_transitions },
 		    { "menu cursor screens", test_menu_cursor_screens },
 		    { "menu cursor fail closed", test_menu_cursor_fail_closed },
+		    { "input stack calls", test_input_stack_calls },
 		    { "cm popup lines", test_cm_popup_lines },
 		    { "cm popup wrap", test_cm_popup_wrap },
 		    { "cm popup fail closed", test_cm_popup_fail_closed },

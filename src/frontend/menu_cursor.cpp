@@ -1,11 +1,9 @@
 #include "menu_cursor.h"
 
-#include "abi.h"
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "vmt.h"
+#include "interfaces/input_stack.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -20,9 +18,8 @@ namespace p2sr {
 	}
 
 	bool MenuCursor::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.input_stack_interface && names.input_stack_push_slot && names.input_stack_enable_slot && names.input_stack_set_cursor_visible_slot &&
-		       names.input_stack_set_mouse_capture_slot;
+		// the input system's slots and version are the same on every OS we build for.
+		return true;
 	}
 
 	MenuCursor::~MenuCursor( ) {
@@ -56,15 +53,14 @@ namespace p2sr {
 	// all of its contexts while it starts, before any client screen opens,
 	// so ours is the topmost, and it pops only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
-		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
-		m_input_stack                             = frontend::create_interface( engine.input_system_module, names.input_stack_interface );
+		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
+		m_input_stack                           = static_cast< sdk::IInputStackSystem* >( frontend::create_interface( engine.input_system_module, sdk::IInputStackSystem::version ) );
 		if( !m_input_stack ) {
 			m_problem = "the input system's InputStackSystemVersion001 wasn't found";
 			return false;
 		}
 
-		m_input_context = call_virtual< void* >( m_input_stack, names.input_stack_push_slot );
+		m_input_context = m_input_stack->PushInputContext( );
 		if( !m_input_context ) {
 			m_input_stack = nullptr;
 			m_problem     = "the input system didn't give it an input context";
@@ -73,9 +69,9 @@ namespace p2sr {
 
 		// a new context is enabled with the arrow cursor and no capture; it
 		// is switched on only while a screen is open.
-		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_set_cursor_visible_slot, m_input_context, true );
-		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_set_mouse_capture_slot, m_input_context, false );
-		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_enable_slot, m_input_context, false );
+		m_input_stack->SetCursorVisible( m_input_context, true );
+		m_input_stack->SetMouseCapture( m_input_context, false );
+		m_input_stack->EnableInputContext( m_input_context, false );
 		return true;
 	}
 
@@ -83,8 +79,7 @@ namespace p2sr {
 		if( !m_input_context )
 			return;
 
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_enable_slot, m_input_context, enabled );
+		m_input_stack->EnableInputContext( m_input_context, enabled );
 	}
 
 	void MenuCursor::status( char* buffer, std::size_t size ) const noexcept {

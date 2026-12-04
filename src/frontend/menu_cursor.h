@@ -18,6 +18,10 @@ namespace p2sr {
 	// input, shown while the client's cursor is on.
 	menu_cursor_step_t menu_cursor_step( bool wanted, bool shown ) noexcept;
 
+	namespace sdk {
+		class IInputStackSystem;
+	}
+
 	// menu_cursor: the OS cursor in the client's menus. Portal 2 decides the
 	// cursor through the input system's stack of input contexts: the topmost
 	// enabled one sets the cursor's visibility and whether the mouse is
@@ -67,13 +71,13 @@ namespace p2sr {
 		bool connect( ) noexcept;
 		void enable( bool enabled ) noexcept;
 
-		Events*     m_events{ };
-		wanted_fn_t m_wanted{ };
-		void*       m_wanted_context{ };
-		void*       m_input_stack{ };    // the input system's IInputStackSystem
-		void*       m_input_context{ };  // our context on its stack
-		const char* m_problem{ };        // set once connecting failed: stays off
-		bool        m_shown{ };
+		Events*                 m_events{ };
+		wanted_fn_t             m_wanted{ };
+		void*                   m_wanted_context{ };
+		sdk::IInputStackSystem* m_input_stack{ };    // the input system's IInputStackSystem
+		void*                   m_input_context{ };  // our context on its stack
+		const char*             m_problem{ };        // set once connecting failed: stays off
+		bool                    m_shown{ };
 	};
 
 }

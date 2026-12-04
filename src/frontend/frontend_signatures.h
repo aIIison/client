@@ -5,7 +5,7 @@
 namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
-	// 2.6), the menu cursor (#177), the pause menu's takeover (task 3.14),
+	// 2.6), the pause menu's takeover (task 3.14),
 	// the load hooks (#172), the coop lobby (#143) and the console's
 	// takeover (#276). the values for the
 	// running OS are in frontend/signatures_windows.cpp
@@ -28,16 +28,6 @@ namespace p2sr::game {
 		std::size_t panel_get_child_slot{ };
 		std::size_t panel_get_name_slot{ };
 
-		// the input system's IInputStackSystem: a stack of input contexts,
-		// each with its own cursor visibility and mouse capture; the topmost
-		// enabled one decides the cursor. the menu cursor pushes one of its
-		// own (visible, not captured) and enables it while a client screen
-		// is open.
-		const char* input_stack_interface{ };
-		std::size_t input_stack_push_slot{ };
-		std::size_t input_stack_enable_slot{ };
-		std::size_t input_stack_set_cursor_visible_slot{ };
-		std::size_t input_stack_set_mouse_capture_slot{ };
 		// the pause menu (task 3.14). CBaseModPanel::OnGameUIActivated in the
 		// client module: the GameUI's last step on Esc, which opens the
 		// stock in-game menu once the game has paused. its first
