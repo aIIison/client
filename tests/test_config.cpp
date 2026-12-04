@@ -359,6 +359,61 @@ namespace p2sr::tests {
 			return hidden && shown && removed && read_text( folder.file( config_file_name ) ).find( "timer_compare = \"golds\"\n" ) != std::string::npos;
 		}
 
+		// an override is what the getters return, while the saved value keeps
+		// taking writes; listeners hear only what changes the value read.
+		bool test_config_override( ) {
+			TempFolder folder{ "config_override" };
+			Config     config;
+			if( !config.load( folder.path( ) ) )
+				return false;
+
+			const file_settings_t settings = add_file_settings( config );
+			changes_t             changes;
+			config.add_listener( &count_change, &changes );
+
+			if( !config.set_override( settings.m_timer, 0.0 ) || config.toggle( settings.m_timer ) || config.saved( settings.m_timer ) != 1.0 ||
+			    !config.overridden( settings.m_timer ) || changes.m_calls != 1 || changes.m_last != settings.m_timer )
+				return false;
+
+			// the same value again, and one equal to the saved value, change nothing.
+			if( !config.set_override( settings.m_timer, 0.0 ) || !config.set_override( settings.m_limit, 50.0 ) || changes.m_calls != 1 )
+				return false;
+
+			// writes, resets and a load go to the saved value behind it.
+			if( !config.set_integer( settings.m_limit, 7 ) || config.integer( settings.m_limit ) != 50 || config.saved( settings.m_limit ) != 7.0 ||
+			    !config.reset( settings.m_timer ) || config.toggle( settings.m_timer ) || changes.m_calls != 1 )
+				return false;
+
+			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 1\ndemo_limit = 9\n" );
+			if( !config.load( folder.path( ) ) || config.integer( settings.m_limit ) != 50 || config.saved( settings.m_limit ) != 9.0 || changes.m_calls != 1 )
+				return false;
+
+			// cleared, the saved value is read again.
+			if( !config.clear_override( settings.m_limit ) || config.clear_override( settings.m_limit ) || config.overridden( settings.m_limit ) ||
+			    config.integer( settings.m_limit ) != 9 || changes.m_calls != 2 || changes.m_last != settings.m_limit )
+				return false;
+
+			return config.set_override( settings.m_opacity, 0.25 ) && config.decimal( settings.m_opacity ) == 0.25f && !config.set_override( settings.m_opacity, 1.5 ) &&
+			       !config.set_override( settings.m_timer, 2.0 ) && !config.set_override( settings.m_limit, 1.5 ) && !config.set_override( settings.m_key, 1.0 ) &&
+			       !config.set_override( settings.m_url, 0.0 ) && !config.set_override( invalid_setting, 0.0 ) && !config.clear_override( invalid_setting ) &&
+			       config.saved( settings.m_url ) == 0.0 && config.saved( invalid_setting ) == 0.0;
+		}
+
+		// the file holds the saved value, not the override.
+		bool test_config_override_not_saved( ) {
+			TempFolder folder{ "config_override_file" };
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+
+				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+				if( !config.set_override( timer, 0.0 ) || !config.save( ) )
+					return false;
+			}
+			return read_text( folder.file( config_file_name ) ).find( "hud_timer = 1\n" ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "config_defaults", test_config_defaults },
 		    { "config_listeners", test_config_listeners },
@@ -371,6 +426,8 @@ namespace p2sr::tests {
 		    { "config_load_notifies", test_config_load_notifies },
 		    { "config_format", test_config_format },
 		    { "config_choice", test_config_choice },
+		    { "config_override", test_config_override },
+		    { "config_override_not_saved", test_config_override_not_saved },
 		};
 	}
 

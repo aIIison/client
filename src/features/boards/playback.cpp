@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace p2sr::boards {
 	namespace {
@@ -20,6 +21,13 @@ namespace p2sr::boards {
 
 		// the HUD element a demo has no values for.
 		constexpr const char* inputs_element = "inputs";
+
+		// a seek has arrived this close to its tick.
+		constexpr std::int32_t seek_near_ticks{ 30 };
+
+		// a demo switched to plays this far before it seeks: a seek on its first
+		// ticks lands a few off (docs/re/demo_playback.md, "Switching sides").
+		constexpr std::int32_t switch_settle_ticks{ 10 };
 	}
 
 	void format_seek_command( std::int32_t ticks, bool relative, bool pause, char* buffer, std::size_t size ) noexcept {
@@ -68,7 +76,7 @@ namespace p2sr::boards {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
-		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
 		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -98,6 +106,9 @@ namespace p2sr::boards {
 			std::int32_t step{ };
 			if( argument_number( arguments, count, step ) )
 				controls->set_speed( controls->m_speed + ( step < 0 ? -1 : 1 ) );
+		} );
+		event( "side", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->switch_side( );
 		} );
 		event( "stop", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->stop( );
@@ -132,6 +143,28 @@ namespace p2sr::boards {
 		demos::demo_header_t header{ };
 		m_next_total = path && demos::read_header( path, header ) && header.m_ticks > 0 ? header.m_ticks : 0;
 		copy_text( m_next_title, title && title[ 0 ] ? title : "" );
+		m_next_path = path ? path : "";
+	}
+
+	void PlaybackControls::switch_demo( const char* path, const char* title, std::int32_t tick ) {
+		set_demo( path, title );
+		take_demo( );
+		m_switch_tick    = playback_position( tick, 0, m_total );
+		m_switch_loading = false;
+		seeking( m_switch_tick );
+	}
+
+	bool PlaybackControls::switch_side( ) {
+		return m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side && m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+	}
+
+	void PlaybackControls::read_side( ) {
+		if( !m_sources.m_other_side )
+			return;
+
+		m_boards_revision = m_sources.m_boards_revision ? m_sources.m_boards_revision( m_sources.m_context ) : 0;
+		m_sources.m_other_side( m_sources.m_context, m_path.c_str( ), m_side, sizeof( m_side ), m_side_note, sizeof( m_side_note ) );
+		publish( );
 	}
 
 	bool PlaybackControls::run( const char* command ) {
@@ -246,6 +279,9 @@ namespace p2sr::boards {
 		case ui_key::r:
 			restart( );
 			break;
+		case ui_key::b:
+			switch_side( );
+			break;
 		case ui_key::escape:
 			stop( );
 			break;
@@ -275,8 +311,26 @@ namespace p2sr::boards {
 			return numeric && set_speed( number );
 		if( std::strcmp( control, "stop" ) == 0 )
 			return stop( );
+		if( std::strcmp( control, "side" ) == 0 )
+			return switch_side( );
 
 		return false;
+	}
+
+	// the demo set_demo named plays now; without one, some demo.
+	void PlaybackControls::take_demo( ) {
+		m_total      = m_next_total;
+		m_has_length = m_total > 0;
+		m_path       = m_next_path;
+		copy_text( m_title, m_next_title[ 0 ] ? m_next_title : "Demo" );
+		m_next_total      = 0;
+		m_next_title[ 0 ] = '\0';
+		m_next_path.clear( );
+		if( m_has_length )
+			timer::format_time( m_total, m_length, sizeof( m_length ) );
+		else
+			m_length[ 0 ] = '\0';
+		read_side( );
 	}
 
 	// a demo started playing: the controls open at normal speed, and the
@@ -289,16 +343,8 @@ namespace p2sr::boards {
 		m_last_tick   = state.m_tick;
 		m_seek_target = -1;
 		m_seek_frames = 0;
-		m_total       = m_next_total;
-		m_has_length  = m_total > 0;
-		copy_text( m_title, m_next_title[ 0 ] ? m_next_title : "Demo" );
-		m_next_total      = 0;
-		m_next_title[ 0 ] = '\0';
+		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
-		if( m_has_length )
-			timer::format_time( m_total, m_length, sizeof( m_length ) );
-		else
-			m_length[ 0 ] = '\0';
 		// a speed left from another demo would carry over otherwise.
 		char command[ 64 ];
 		format_speed_command( m_speed, command, sizeof( command ) );
@@ -313,6 +359,7 @@ namespace p2sr::boards {
 	void PlaybackControls::hide( ) {
 		m_showing     = false;
 		m_seek_frames = 0;
+		m_switch_tick = -1;
 		if( !m_sources.m_ui )
 			return;
 
@@ -322,7 +369,15 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::update( std::int32_t tick ) {
-		if( m_seek_target >= 0 && tick != m_last_tick ) {
+		// the demo's own tick says where it is; a seek still on its way there
+		// keeps showing where it goes.
+		if( m_sources.m_demo_tick ) {
+			const std::int32_t demo_tick = std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 );
+			if( m_seek_target >= 0 && m_seek_frames > 0 && std::abs( demo_tick - m_seek_target ) > seek_near_ticks )
+				return;
+			m_base_tick   = tick - demo_tick;
+			m_seek_target = -1;
+		} else if( m_seek_target >= 0 && tick != m_last_tick ) {
 			m_base_tick   = tick - m_seek_target;
 			m_seek_target = -1;
 		}
@@ -351,6 +406,8 @@ namespace p2sr::boards {
 		const bool          enabled  = controls->m_enabled.load( std::memory_order_relaxed );
 		const bool          starting = controls->m_sources.m_starting && controls->m_sources.m_starting( controls->m_sources.m_context );
 		const bool          playing  = state.m_demo_playback && !state.m_loading && enabled && !starting;
+		if( !playing && controls->m_switch_tick >= 0 )
+			controls->m_switch_loading = true;
 		// shortly after a seek, playback stopping and the map loading are
 		// the demo going back (seeking( )): the controls stay as they are.
 		if( controls->m_seek_frames > 0 ) {
@@ -358,6 +415,13 @@ namespace p2sr::boards {
 				--controls->m_seek_frames;
 			if( !playing && controls->m_showing && enabled && ( state.m_loading || controls->m_seek_frames > 0 ) )
 				return;
+		}
+		// the demo switched to started: on to the moment the other one was at.
+		if( playing && controls->m_switch_tick >= 0 ) {
+			const bool settled = !controls->m_sources.m_demo_tick || controls->m_sources.m_demo_tick( controls->m_sources.m_context ) >= switch_settle_ticks;
+			if( ( controls->m_switch_loading && settled ) || controls->m_seek_frames == 0 )
+				controls->seek_to( std::exchange( controls->m_switch_tick, -1 ) );
+			return;
 		}
 		if( playing != controls->m_showing ) {
 			if( playing )
@@ -370,5 +434,7 @@ namespace p2sr::boards {
 		// the shown time changes only when the tick does.
 		if( playing && state.m_tick != controls->m_last_tick )
 			controls->update( state.m_tick );
+		if( playing && controls->m_sources.m_boards_revision && controls->m_sources.m_boards_revision( controls->m_sources.m_context ) != controls->m_boards_revision )
+			controls->read_side( );
 	}
 }

@@ -37,6 +37,7 @@ namespace p2sr {
 		// its splits or path arrive (#356).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config         = &m_config;
+		timer_sources.m_triggers       = &m_triggers;
 		timer_sources.m_board_run      = member_callback< &Client::m_boards, &boards::Boards::board_run >;
 		timer_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
 		// an attempt counts only while run mode's badge is legal (#326);
@@ -49,7 +50,7 @@ namespace p2sr {
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// a challenge mode demo the client plays shows its run on the timer
 		// (#530): read from the file, never stored.
-		require( m_watched_run.install( { &m_timer, &m_store, m_demo_folder, m_user_data } ), "watched demos' runs unavailable: no timer" );
+		require( m_watched_run.install( { &m_timer, &m_store, m_demo_folder, m_user_data, member_callback< &Client::m_boards, &boards::Boards::watched_ticks >, this } ), "watched demos' runs unavailable: no timer" );
 
 		// the game's own leaderboard upload runs only for a finish that
 		// counts, and never in test mode (#326). not a row: it can't be
@@ -148,11 +149,14 @@ namespace p2sr {
 		tool_sources.m_toast = []( void* client, const char* text ) {
 			static_cast< Client* >( client )->m_ui.toast( text, toast_t::success );
 		};
-		tool_sources.m_mode = member_callback< &Client::mode >;
-		tool_sources.m_row  = []( void* client, feature_t row ) {
-            const auto&       self  = *static_cast< Client* >( client );
-            const std::size_t index = static_cast< std::size_t >( row );
-            return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
+		tool_sources.m_mode        = member_callback< &Client::mode >;
+		tool_sources.m_keep_cheats = []( void* client ) {
+			return static_cast< const Client* >( client )->solo_coop_run( );
+		};
+		tool_sources.m_row = []( void* client, feature_t row ) {
+			const auto&       self  = *static_cast< Client* >( client );
+			const std::size_t index = static_cast< std::size_t >( row );
+			return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
 		};
 		const bool practice_ready = m_practice_tools.install( tool_sources );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
@@ -175,8 +179,8 @@ namespace p2sr {
 		// boards' demo of it unless it is the local PB (#360, #371; the boards
 		// install later, before any frame).
 		ghost::ghost_sources_t ghost_sources{ &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr };
-		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ) {
-			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, path, size ) ) {
+		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ) {
+			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, robot, path, size ) ) {
 			case boards::run_status_t::ready:
 				return ghost::demo_state_t::ready;
 			case boards::run_status_t::downloading:
@@ -190,6 +194,7 @@ namespace p2sr {
 			}
 		};
 		ghost_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
+		ghost_sources.m_robot          = member_callback< &Client::m_engine, &EngineBridge::robot >;
 		ghost_sources.m_context        = this;
 		require( feature_t::pb_ghost, timer_ready && m_ghost.install( ghost_sources ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
@@ -211,8 +216,18 @@ namespace p2sr {
 		link_sources.m_fullgame = &m_fullgame;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
-		if( feature_available( feature_t::coop_link ) )
+		if( feature_available( feature_t::coop_link ) ) {
 			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
+			// the coop spawn fix (#624) talks to orange's client through the
+			// link, whether or not the link's own row is on.
+			coop_spawn_link_t spawn{ };
+			spawn.m_send    = member_callback< &Client::m_coop_link, &coop::Link::send_spawn >;
+			spawn.m_post    = member_callback< &Client::m_coop_link, &coop::Link::post_spawn >;
+			spawn.m_partner = member_callback< &Client::m_coop_link, &coop::Link::partner_spawn >;
+			spawn.m_context = this;
+			m_fixes.coop_spawn( ).set_link( spawn );
+			m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &m_fixes.coop_spawn( ) );
+		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );
@@ -253,6 +268,7 @@ namespace p2sr {
 		boards_sources.m_events      = &m_events;
 		boards_sources.m_config      = &m_config;
 		boards_sources.m_actions     = { member_callback< &Client::m_cm_watch, &boards::DemoWatch::play >,
+		                                 member_callback< &Client::switch_demo >,
 		                                 []( void*, const char* url ) {
                                          return os::open_url( url );
                                      },

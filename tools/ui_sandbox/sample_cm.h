@@ -28,10 +28,17 @@ namespace p2sr::sandbox {
 		// imported: a player new to the client (#523), whose store holds
 		// only what the first start's import brought from the boards: the
 		// chambers' board PBs and Portal Carousel's PB history, no attempts.
-		bool start( Events& events, bool imported = false );
+		// long_times: every time is an hour or more longer (#652).
+		bool start( Events& events, bool imported = false, bool long_times = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.
 		cm::cm_actions_t actions( );
+
+		// the boards answer only after this many of the browser's frames
+		// (--cm loading, #643).
+		void answer_after( std::int32_t frames ) noexcept {
+			m_frames_left = frames;
+		}
 
 		Store& store( ) noexcept {
 			return m_store;
@@ -46,10 +53,11 @@ namespace p2sr::sandbox {
 		static int           feature( void* context, feature_t which, bool& available );
 		static bool          set_feature( void* context, feature_t which, int value );
 		static void          panel( void* context, const char* map, boards::board_panel_t& panel );
-		static bool          watch_run( void* context, const char* map, std::int32_t row );
+		static bool          watch_run( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		static bool          watch_video( void* context, const char* map, std::int32_t row );
 		static bool          compare_run( void* context, const char* map, std::int32_t row );
 		static std::uint32_t revision( void* context );
+		static bool          pending( void* context, const char* map, bool changes );
 		static std::size_t   history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity );
 
 		// the fake boards of the chambers above; own_times also gives the
@@ -67,6 +75,8 @@ namespace p2sr::sandbox {
 		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
+		double           m_longer{ };  // seconds on top of every time
+		std::int32_t     m_frames_left{ };
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
@@ -80,8 +90,13 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; imported: the store holds
 		// only what the first start imported from the boards (--cm imported);
-		// stats: a map whose Stats tab opens (--cm stats [map]), or empty.
-		bool start( const std::string& badge, bool imported, const std::string& stats );
+		// stats: a map whose Stats tab opens (--cm stats [map]), or empty;
+		// long_times: hour-long times (--cm long); loading: the boards answer
+		// half a second later (--cm loading).
+		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading );
+
+		// the browser's frame, as the game sends it.
+		void frame( );
 
 	private:
 		static bool play( void* context, const char* map );
@@ -92,5 +107,6 @@ namespace p2sr::sandbox {
 		Events         m_events;
 		SampleChambers m_chambers;
 		cm::CmScreen   m_screen;
+		game_state_t   m_state{ };
 	};
 }

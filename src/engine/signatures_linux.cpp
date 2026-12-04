@@ -188,8 +188,16 @@ namespace p2sr::game {
 			signatures.audio_source_cache_unload_slot    = 18;
 			signatures.audio_source_delete_slot          = 1;
 			signatures.audio_source_cache_rebuild_slot   = 6;
-			// the menus' sounds while paused (emit_ambient_sound): not known
-			// yet, #601.
+			// the menus' sounds while paused (#600, #601): EmitAmbientSound
+			// (slot 12, 0x441130) from its entry through the start time test
+			// to its call of the find-or-precache (0x2d84a0) with the sample;
+			// the engine's VGUI sound path (0x58a3e0) marks the same way,
+			// or byte [sfx+0xc], 2 (0x2cb590), as on Windows.
+			signatures.emit_ambient_sound           = "83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C "
+			                                          "FF B4 24 90 00 00 00 E8";
+			signatures.xref_emit_ambient_sound_find = 0x35;
+			signatures.sfx_flags                    = 0xc;
+			signatures.sfx_ui_sound                 = 0x2;
 			return signatures;
 		}
 

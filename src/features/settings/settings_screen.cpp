@@ -1,5 +1,6 @@
 #include "settings_screen.h"
 
+#include "number_steps.h"
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
@@ -129,6 +130,8 @@ namespace p2sr::settings {
 		if( m_model.capturing( ) ) {
 			m_model.cancel_capture( );
 			publish( );
+		} else if( m_values.showing( ) ) {
+			m_values.close( );
 		} else if( m_search.searching( ) ) {
 			set_query( "" );
 		} else {
@@ -226,9 +229,9 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, subsection ) )
 				slot.m_screen->set_subsection( slot.m_model, subsection );
 		};
-		*slot            = { this, invalid_model, 0 };
+		*slot            = { this, invalid_model, 0, false };
 		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
-		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_event( model, "settings", open_list, this ) &&
+		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
 		                   m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
 		if( bound )
 			slot->m_model = model;
@@ -247,8 +250,19 @@ namespace p2sr::settings {
 		if( !slot || subsection < 0 )
 			return;
 
+		if( slot->m_subsection != subsection )
+			turn_page( model );
 		slot->m_subsection = subsection;
 		m_ui.dirty( model, "subsection" );
+	}
+
+	void SettingsScreen::turn_page( ui_model_t model ) {
+		navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
+		if( !slot )
+			return;
+
+		slot->m_turned = !slot->m_turned;
+		m_ui.dirty( model, "turned" );
 	}
 
 	std::int32_t SettingsScreen::subsection( ui_model_t model ) noexcept {
@@ -261,6 +275,7 @@ namespace p2sr::settings {
 			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
 				m_search.clear( );
 				m_highlight = -1;
+				turn_page( m_handle );
 				publish( );
 				return true;
 			}
@@ -278,9 +293,13 @@ namespace p2sr::settings {
 			m_ui.close( m_pages[ index ].m_screen );
 		// every page's model, since the navigation doesn't say which model is
 		// which page's: a page left behind starts at its first one again.
-		for( const navigation_t& slot : m_navigation ) {
-			if( slot.m_model != m_handle )
-				set_subsection( slot.m_model, subsection );
+		// the page itself fades in, so its rows don't as well.
+		for( navigation_t& slot : m_navigation ) {
+			if( slot.m_model == invalid_model || slot.m_model == m_handle || subsection < 0 )
+				continue;
+
+			slot.m_subsection = subsection;
+			m_ui.dirty( slot.m_model, "subsection" );
 		}
 
 		return page < 0 ? open( ) : m_ui.open( m_pages[ static_cast< std::size_t >( page ) ].m_screen );
@@ -327,7 +346,7 @@ namespace p2sr::settings {
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             m_ui.bind_toggle( m_handle, "searching", &m_searching ) && m_ui.bind_toggle( m_handle, "truncated", &m_truncated ) &&
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle );
+		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -354,6 +373,7 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, section ) && section >= 0 && screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
 				screen->m_search.clear( );
 				screen->m_highlight = -1;
+				screen->turn_page( screen->m_handle );
 				screen->publish( );
 			}
 		} );
@@ -369,10 +389,8 @@ namespace p2sr::settings {
 			screen->publish( );
 		} );
 		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t direction{ };
-			if( argument_number( arguments, count, direction, 1 ) )
-				screen->m_model.step( argument_setting( arguments, count ), direction );
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.step( argument_setting( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen->publish( );
 		} );
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -470,7 +488,23 @@ namespace p2sr::settings {
 		m_model.cancel_capture( );
 		m_dropdown.close( );
 		m_menu.close( );
+		m_values.close( );
 		m_ui.close( screen_id );
+	}
+
+	void SettingsScreen::edit_values( setting_id_t setting ) {
+		const setting_info_t* info = m_config.info( setting );
+		if( info && ( m_model.offers( setting ) & row_offer::value_bind ) )
+			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, m_config.saved( setting ), info->m_type == setting_type_t::integer } );
+	}
+
+	bool SettingsScreen::switch_value( const value_pair_t& pair ) {
+		const setting_id_t id   = m_config.find( pair.m_name.c_str( ) );
+		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::value_bind ) &&
+		                  m_model.set_value( id, value_text( other_value( pair, m_config.saved( id ) ) ).c_str( ) );
+		if( done && m_handle != invalid_model )
+			publish( );
+		return done;
 	}
 
 	bool SettingsScreen::toggle( const char* setting ) {

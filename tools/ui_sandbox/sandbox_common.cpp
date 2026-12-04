@@ -57,6 +57,16 @@ namespace p2sr::sandbox {
 					options.m_cm_imported = true;
 					++index;
 				}
+				// --cm loading: the times come half a second late (#643).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "loading" ) {
+					options.m_cm_loading = true;
+					++index;
+				}
+				// --cm long: hour-long times (#652).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "long" ) {
+					options.m_cm_long = true;
+					++index;
+				}
 				// --cm stats [map]: the Stats tab, on Portal Carousel or the map.
 				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -116,6 +126,8 @@ namespace p2sr::sandbox {
 					options.m_coop_lobby_screen = arguments[ ++index ];
 			} else if( argument == "--mid" && index + 1 < count ) {
 				options.m_mid = arguments[ ++index ];
+				if( options.m_mid == "section" && index + 1 < count )
+					options.m_mid_section = arguments[ ++index ];
 				if( options.m_mid == "hover" && index + 2 < count ) {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
@@ -259,7 +271,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
@@ -392,6 +404,10 @@ namespace p2sr::sandbox {
 			open_dropdown( );
 		else if( m_options.m_mid == "toast" )
 			m_ui.toast( "Saved: Portal Carousel 9.41, a new personal best", toast_t::success );
+		else if( m_options.m_mid == "close" )
+			m_settings.close( );
+		else if( m_options.m_mid == "section" )
+			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "hover" ) {
 			os::input_event_t move{ };
 			move.m_kind = os::input_kind_t::mouse_move;
@@ -460,6 +476,8 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 		if( m_options.m_pause )
 			m_pause.frame( );
+		if( m_options.m_cm )
+			m_cm.frame( );
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
 		if( m_options.m_coop_lobby )

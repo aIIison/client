@@ -1,5 +1,6 @@
 #include "game_options_model.h"
 
+#include "number_steps.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -292,6 +293,24 @@ namespace p2sr::game_options {
 		return find( text.c_str( ) );
 	}
 
+	bool GameOptionsModel::value_row( std::size_t index, settings::value_row_t& row ) const {
+		if( !valid( index ) || options[ index ].m_kind != option_kind_t::number || !m_values[ index ].m_present )
+			return false;
+
+		const option_t& option = options[ index ];
+		const double    scale  = option.m_percent ? 100.0 : 1.0;
+		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0 };
+		return true;
+	}
+
+	bool GameOptionsModel::switch_value( const settings::value_pair_t& pair ) {
+		// the value now: the page may never have been open.
+		read( );
+		settings::value_row_t row{ };
+		const std::size_t     index = find( pair.m_name.c_str( ) );
+		return value_row( index, row ) && set_value( index, settings::value_text( settings::other_value( pair, row.m_value ) ).c_str( ) );
+	}
+
 	void GameOptionsModel::read_setting_binds( ) {
 		// the kept rows, then every setting bind on a key, once each.
 		std::size_t count{ };
@@ -325,13 +344,21 @@ namespace p2sr::game_options {
 			settings::bind_kind_t kind{ };
 			std::string           setting;
 			settings::parse_setting_bind( row.m_command, kind, setting );
-			const char* label       = nullptr;
-			const char* description = nullptr;
-			if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
+			settings::value_pair_t pair;
+			const bool             values = kind == settings::bind_kind_t::values && settings::parse_value_pair( setting, pair );
+			if( values )
+				setting = pair.m_name;
+			const std::size_t option      = find( setting.c_str( ) );
+			const char*       label       = nullptr;
+			const char*       description = nullptr;
+			if( valid( option ) ) {
+				label       = options[ option ].m_label;
+				description = options[ option ].m_description;
+			} else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
 				label       = setting.c_str( );
 				description = "";
 			}
-			std::string kind_label = settings::bind_kind_label( kind );
+			std::string kind_label = values ? settings::value_text( pair.m_first ) + " / " + settings::value_text( pair.m_second ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
 			copy_text( row.m_description, description ? description : "" );
@@ -670,18 +697,15 @@ namespace p2sr::game_options {
 		return apply( index, same( value, 0.0f ) ? 1.0f : 0.0f );
 	}
 
-	bool GameOptionsModel::step( std::size_t index, std::int32_t direction ) {
-		if( !valid( index ) || !m_values[ index ].m_present || direction == 0 )
+	bool GameOptionsModel::step( std::size_t index, double steps ) {
+		if( !valid( index ) || !m_values[ index ].m_present || steps == 0.0 )
 			return false;
 
 		const option_t& option = options[ index ];
 		const float     value  = m_values[ index ].m_value;
 		if( option.m_kind == option_kind_t::number ) {
-			// to the next whole step, so a typed 0.42 steps to 0.45, not 0.47.
-			const float steps = direction > 0 ? std::floor( value / option.m_step + 0.001f ) + 1.0f : std::ceil( value / option.m_step - 0.001f ) - 1.0f;
-			float       next  = steps * option.m_step;
-			next              = next < option.m_minimum ? option.m_minimum : next > option.m_maximum ? option.m_maximum
-			                                                                                         : next;
+			const double finest = option.m_percent ? 0.01 : std::pow( 10.0, -option.m_decimals );
+			const float  next   = std::clamp( static_cast< float >( stepped( value, steps, 0.0, option.m_step, finest ) ), option.m_minimum, option.m_maximum );
 			// a step that rounds to the same float stays.
 			return !same( next, value ) && apply( index, next );
 		}
@@ -695,8 +719,8 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::size_t current = current_choice( index );
-		const std::size_t next    = current >= count ? ( direction > 0 ? 0 : count - 1 ) : direction > 0 ? ( current + 1 ) % count
-		                                                                                                 : ( current + count - 1 ) % count;
+		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 ) : steps > 0.0 ? ( current + 1 ) % count
+		                                                                                             : ( current + count - 1 ) % count;
 		return choose( index, next );
 	}
 
@@ -915,6 +939,27 @@ namespace p2sr::game_options {
 		}
 		build( );
 		return done;
+	}
+
+	bool GameOptionsModel::clear_command( const char* command ) {
+		if( !command || !command[ 0 ] )
+			return false;
+
+		bool found{ };
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			// read the engine's bind when it is there: the Binds page may
+			// never have opened, so m_binds can still be empty.
+			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			if( !settings::bind_has( current, command ) )
+				continue;
+
+			found = true;
+			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
+				return false;
+		}
+		if( found )
+			build( );
+		return found;
 	}
 
 	std::size_t GameOptionsModel::mismatches( ) const {

@@ -45,6 +45,12 @@ namespace p2sr::triggers {
 	// entity with a box. picks is replaced.
 	void pick_map_triggers( const trigger_set_t& set, const map_entities_t& entities, bool every, std::vector< map_pick_t >& picks );
 
+	// whether rule names an entity the level doesn't hold (#654): one that
+	// removed itself, or a rule from another map. entities without an edict
+	// (most relays) are never listed, so a name some output sends to counts
+	// as there.
+	bool missing_from_map( const rule_t& rule, const map_entities_t& entities ) noexcept;
+
 	// adds the picked boxes to draw's triggers layer after the set's zones:
 	// a rule's in the accent, labelled with the rule's name (in focus when
 	// the rule is selected), the others quieter and without a label, so

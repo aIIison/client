@@ -73,8 +73,9 @@
 		.finish-splits .split-time,
 		.finish-splits .split-save,
 		.finish-splits .column-head {
-			width: 88dp;
+			min-width: 88dp;
 			text-align: right;
+			white-space: nowrap;
 		}
 	</style>
 </head>

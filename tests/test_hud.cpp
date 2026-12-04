@@ -824,6 +824,19 @@ namespace p2sr::tests {
 			editor.reset_all( );
 			const bool reset = !registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
 
+			// Apply to all layouts: the fullgame setup of one element becomes
+			// the place and options of the other two.
+			editor.select( chip );
+			registry.set_layout( chip, { hud::anchor_t::bottom_left, -0.2f, -0.2f } );
+			const bool applied = editor.apply_all( ) && hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ), registry.placement( chip, layout_id_t::fullgame ) ) &&
+			                     hud::same_placement( registry.placement( chip, layout_id_t::practice ), registry.placement( chip, layout_id_t::fullgame ) );
+
+			// Add for all layouts: the hidden timer is shown in every one, from
+			// the edited layout's place.
+			const bool shown_all = editor.set_shown_all( timer, true ) && registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                       registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( timer, layout_id_t::practice ).m_visible &&
+			                       hud::same_placement( registry.placement( timer, layout_id_t::practice ), registry.placement( timer, layout_id_t::fullgame ) );
+
 			// a change kept with Done; the HUD shows the CM layout again.
 			editor.select( static_cast< std::int32_t >( chip ) );
 			editor.key( ui_key::right, true );
@@ -841,7 +854,7 @@ namespace p2sr::tests {
 			editor.cancel( );
 			const bool cancelled = again && changed && hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) && registry.selected( ) == layout_id_t::challenge_mode;
 
-			return opened && picked && faded && edited && reset && done && cancelled;
+			return opened && picked && faded && edited && reset && applied && shown_all && done && cancelled;
 		}
 
 		// the picker's list (#585): groups the client's first and then the
@@ -1460,7 +1473,10 @@ namespace p2sr::tests {
 
 			const option_t& count = sample_options[ 1 ];
 			const option_t& style = sample_options[ 2 ];
-			const bool      steps = hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
+			std::int32_t    typed{ };
+			const bool      number = hud::parse_number( count, "5.9 lines", typed ) && typed == 6 && hud::parse_number( count, "99", typed ) && typed == 8 && !hud::parse_number( count, "", typed ) &&
+			                    typed == 8 && hud::step_value( count, 2, 10 ) == 8 && hud::step_value( count, 2, 0.1 ) == 4;
+			const bool steps = number && hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
 			                   hud::step_value( style, 0, 1 ) == 1 && hud::step_value( style, 1, 1 ) == 1 && hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 &&
 			                   hud::valid_value( count, 6 ) && !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) && !hud::valid_value( style, 2 );
 

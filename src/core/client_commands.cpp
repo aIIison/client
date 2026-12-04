@@ -218,7 +218,7 @@ namespace p2sr {
 		// playback controls and the CM browser's watch flow, for the game
 		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
 		// prints what the controls show, with the game's tick.
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop|state.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|stop|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
 				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
@@ -264,6 +264,12 @@ namespace p2sr {
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
 			if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
+		} );
+		// a number's two values (#662): a Settings row, or a game option.
+		client.m_engine.add_command( settings::switch_command, "Switch a number between two values: p2sr_setting_switch <setting> <a> <b>.", []( const sdk::CCommand& command ) {
+			settings::value_pair_t pair;
+			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) || ( !g_client.m_settings.switch_value( pair ) && !g_client.m_game_options.switch_value( pair ) ) )
+				console_print( "[p2sr] %s: %s isn't a number that can change now\n", settings::switch_command, command.Arg( 1 ) );
 		} );
 		// +p2sr_setting_on/off holds a row while its key is down; the engine
 		// runs the '-' command with the same setting when the key goes up. a

@@ -3,6 +3,7 @@
 	<title>Settings</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
@@ -130,15 +131,16 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-event-click="close()">Close</div>
+				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
 					<div class="button small" data-event-click="cancel()">Cancel</div>
 				</div>
 			</div>
 
-			<div class="settings-list">
+			<div class="settings-list page-turn" data-class-turned="turned">
 				<div class="search-results swap" data-class-hidden="!searching">
 					<div class="empty-state swap" data-class-hidden="results.size != 0">No settings match your search.</div>
 					<div data-for="result : results">
@@ -165,7 +167,7 @@
 						<span class="eyebrow">{{ row.label }}</span>
 						<div class="button small" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 					</div>
-					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight" data-event-mousedown="menu_press(row.id, ev.button)">
+					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight" data-event-mousedown="menu_press(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label">{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
 							<div class="setting-description">{{ row.description }}</div>
@@ -173,9 +175,9 @@
 						</div>
 						<div class="setting-controls">
 							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
-							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">-</div>
+							<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
 							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>

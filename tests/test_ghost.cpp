@@ -223,6 +223,64 @@ namespace p2sr::tests {
 			return !rig.m_ghost.has_ghost( ) && rig.m_ghost.drawn( ) == draws && rig.m_racing_shapes == 0 && std::strstr( status, "no ghost for sp_a1_intro4" ) != nullptr;
 		}
 
+		// coop: each robot races its own ghost, never the other's; an attempt
+		// that controlled both (splitscreen) leaves none.
+		bool test_robot_ghosts( ) {
+			const TempFolder folder{ "ghost_robots" };
+			robot_t          robot{ robot_t::blue };
+			ghost_sources_t  sources{ };
+			sources.m_context = &robot;
+			sources.m_robot   = []( void* context ) {
+                return *static_cast< robot_t* >( context );
+			};
+			rig_t rig;
+			if( !rig.install( folder.path( ), sources ) )
+				return false;
+
+			const auto exists = [ & ]( robot_t whose ) {
+				return fs::exists( fs::u8path( ghost_path( folder.path( ), "mp_coop_doors", "cm", whose ) ) );
+			};
+			const auto status = [ & ]( const char* text ) {
+				char line[ 200 ];
+				rig.m_ghost.status( line, sizeof( line ) );
+				return std::strstr( line, text ) != nullptr;
+			};
+			const auto play_as = [ & ]( robot_t next ) {
+				robot = next;
+				rig.frame( );
+				rig.settle( );
+			};
+
+			rig.load( "mp_coop_doors" );
+			rig.attempt( 1000, 600, true );
+			const bool blue = exists( robot_t::blue ) && !exists( robot_t::orange ) && !exists( robot_t::none ) && status( "blue PB ghost for" );
+
+			// orange has none yet, then its own; blue's is still there.
+			play_as( robot_t::orange );
+			const bool none = !rig.m_ghost.has_ghost( ) && status( "no orange ghost for" );
+			rig.attempt( 3000, 500, true );
+			const bool orange = exists( robot_t::orange ) && rig.m_ghost.ghost_header( ).m_ticks == 500;
+			play_as( robot_t::blue );
+			const bool back = rig.m_ghost.ghost_header( ).m_ticks == 600 && rig.m_ghost.has_ghost( );
+
+			// control changes hands mid-attempt: the other's ghost joins, and
+			// the faster time saves no ghost.
+			rig.m_events.dispatch( cm_timer_start_event_t{ 5000 } );
+			rig.m_state.m_tick = 5010;
+			rig.frame( );
+			play_as( robot_t::orange );
+			rig.m_state.m_tick = 5020;
+			rig.frame( );
+			const bool switched = rig.m_ghost.ghost_header( ).m_ticks == 500;
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 5400, 400, true } );
+			rig.settle( );
+			const bool mixed = rig.m_ghost.ghost_header( ).m_ticks == 500;
+
+			if( !( blue && none && orange && back && switched && mixed ) )
+				std::printf( "  blue=%d none=%d orange=%d back=%d switched=%d mixed=%d\n", blue, none, orange, back, switched, mixed );
+			return blue && none && orange && back && switched && mixed;
+		}
+
 		// practice attempts are never PBs; switched off, nothing records; a
 		// damaged file is ignored with its reason in the status.
 		bool test_ghost_rules( ) {
@@ -336,7 +394,7 @@ namespace p2sr::tests {
 			const TempFolder folder{ "ghost_races" };
 			fake_boards_t    boards;
 			ghost_sources_t  sources{ };
-			sources.m_run_demo = []( void* context, const char*, timer::comparison_t comparison, char* path, std::size_t size ) {
+			sources.m_run_demo = []( void* context, const char*, timer::comparison_t comparison, robot_t, char* path, std::size_t size ) {
 				auto& fake   = *static_cast< fake_boards_t* >( context );
 				fake.m_asked = comparison;
 				if( fake.m_state == demo_state_t::ready )
@@ -381,6 +439,21 @@ namespace p2sr::tests {
 			const bool kept = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30 &&
 			                  fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a2_ricochet", "cm" ) ) );
 
+			// restarts (the map loads again) and a practice finish keep it too
+			// (#659), and so does a reset.
+			rig.load( "sp_a2_ricochet" );
+			rig.attempt( 1200, 60, false );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.load( "sp_a2_ricochet" );
+			rig.attempt( 1400, 50, true );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool restarted = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30;
+
+			// another chamber and back: the WR from the first attempt on.
+			rig.load( "sp_a1_intro4" );
+			rig.load( "sp_a2_ricochet" );
+			const bool back = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.has_ghost( ) && rig.m_ghost.ghost_samples( ) == 30;
+
 			// switched mid-attempt to best segments: the WR races on to the
 			// attempt's end, then the local PB (best segments race the PB).
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
@@ -402,9 +475,9 @@ namespace p2sr::tests {
 			const bool missing = !rig.m_ghost.has_ghost( ) && boards.m_asked == timer::comparison_t::board_run &&
 			                     std::strcmp( status, "no board run ghost for sp_a2_ricochet: it has no demo on the board" ) == 0;
 
-			if( !( waiting && wr && kept && held && pb && missing ) )
-				std::printf( "  waiting=%d wr=%d kept=%d held=%d pb=%d missing=%d status='%s'\n", waiting, wr, kept, held, pb, missing, status );
-			return waiting && wr && kept && held && pb && missing;
+			if( !( waiting && wr && kept && restarted && back && held && pb && missing ) )
+				std::printf( "  waiting=%d wr=%d kept=%d restarted=%d back=%d held=%d pb=%d missing=%d status='%s'\n", waiting, wr, kept, restarted, back, held, pb, missing, status );
+			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
 		constexpr test_t tests[]{
@@ -415,6 +488,7 @@ namespace p2sr::tests {
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },
 		    { "ghost pb", test_pb_ghost },
+		    { "ghost robots", test_robot_ghosts },
 		    { "ghost local feet", test_local_feet },
 		    { "ghost rules", test_ghost_rules },
 		};

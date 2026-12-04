@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display.h"
+#include "settings/value_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -189,7 +190,7 @@ namespace p2sr::game_options {
 		// option, a wrong kind or a value the option can't take. a typed
 		// number past an end of its range is moved to that end.
 		bool toggle( std::size_t option );
-		bool step( std::size_t option, std::int32_t direction );
+		bool step( std::size_t option, double steps );
 		bool set_value( std::size_t option, const char* text );
 
 		// a choice row's list, for its dropdown: how many entries it has (0
@@ -231,6 +232,10 @@ namespace p2sr::game_options {
 		bool remove_key( std::size_t option, std::int32_t engine_code );
 		bool clear_key( std::size_t option );
 
+		// takes command off every key it is bound to; false when no key had
+		// it. The Settings row menu's Remove uses this (#655).
+		bool clear_command( const char* command );
+
 		bool capturing( ) const noexcept {
 			return m_capturing != no_option;
 		}
@@ -241,6 +246,13 @@ namespace p2sr::game_options {
 		// option id, or no_option for a command that isn't a setting bind
 		// or a full list.
 		std::size_t add_setting_bind( const char* command );
+
+		// a number option as its row shows it, for binding a key to two values
+		// (#662); false for any other.
+		bool value_row( std::size_t option, settings::value_row_t& row ) const;
+
+		// that bind's press, for a game option: its other value, as typing it.
+		bool switch_value( const settings::value_pair_t& pair );
 
 		std::size_t setting_bind_count( ) const noexcept {
 			return m_setting_bind_count;

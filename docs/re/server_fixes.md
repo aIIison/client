@@ -13,8 +13,21 @@ below were found in REA and the code is our own (`src/fixes/heavy_entities.cpp`,
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | build 23973718, image base `0x10000000`; a copy in `research/rea/bin/server-fixes-547/` opened in REA (Ghidra) |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000`; a copy in the same folder opened in REA (Ghidra) |
 
-Linux: none yet. The port is #556; until then the four rows are unavailable on Linux and
-`p2sr_status` says so.
+| Linux | `portal2/bin/linux32/server.so` | `cf5326a75931256500afc870af767c5a4bf2fc9e41ced337171e1e13cd96b6f0` | #556 |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | #556 |
+
+Linux (#556): found with IDA (idalib) on copies of the Linux binaries, as in
+`docs/re/fixes.md` ("Linux"): the REA host here reads only PE files, so the Linux evidence is the
+addresses and bytes below. Each Linux signature matches once in its module (IDA byte scan). Both
+modules are GCC builds: member functions are cdecl with `this` first. That changes two things
+beyond the bytes:
+- `CBaseHandle` has a user-written copy constructor, so GCC (the Itanium C++ ABI) passes it to
+  `OnRemoveEntity` as a hidden pointer to a copy the caller made, where MSVC passes the 32-bit
+  value itself. The hook takes `entity_handle_t`, a class of the same shape, so each compiler
+  passes it as the game's own build does (`src/fixes/entity_serials.h`).
+- GCC keeps overloaded virtuals in declaration order and MSVC reverses them, so a Steam
+  callback's `Run( param )` is slot 0 on Linux and 1 on Windows, as in
+  `src/frontend/signatures_linux.cpp`.
 
 REA evidence: `research/rea/server_fixes-547.json` (the engine session's records). The
 server.dll Evidence IDs below come from the same investigation's earlier session and are cited
@@ -55,8 +68,14 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D`;
   the prologue `55 8B EC 51 53` is 5 bytes (`network_property_in_pvs_prologue = 5`), no relative
   instruction in it.
-- **Signature (Linux):** none yet, port issue #556.
-- **Matches:** 1 in the analysed server.dll.
+- **Signature (Linux):** `55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10
+  20 00 00 89 C2 0F 85`, `server.so` `0xa84690`, cdecl `( this, info )`: the same `+0x1a` test and
+  `+0x2010` read. Prologue 6 bytes (`push ebp; push edi; push esi; push ebx; xor ebx, ebx`), no
+  relative instruction.
+- **Matches:** 1 in the analysed server.dll; 1 in `server.so`.
+- **How found (Linux):** the `+0x2010` operand (`10 20 00 00`) in a function that also reads
+  `+0x1a`. Its callers are both in the transmit check (`0x8043b0`): the entity itself and, in
+  the parent walk, each parent.
 - **How found:** the PVS test reads the property's `areanum2` (`+0x1a`) and compares the
   transmit info's networked area count (`+0x2010`), then walks `clustercount` (`+0x12`) and the
   clusters (`+0x14`), falling back to the headnode (`+0x10`). Its only caller is the server's
@@ -71,14 +90,16 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ### network_property_edict
 
-- **Module:** `server.dll`
-- **Function:** the property's `CBaseEdict*` member, at `+0xc` (`network_property_edict = 0xc`).
+- **Module:** `server.dll`, `server.so`
+- **Function:** the property's `CBaseEdict*` member, at `+0xc` (`network_property_edict = 0xc`) on both.
 - **Used by:** `heavy_entities.cpp`: reads the edict's flags (`FL_EDICT_FULL`) and its
   `m_pUnk` (`sdk::edict_unknown_offset`), then the base entity and class name through the
   engine's existing `server_unknown_get_base_entity_slot` and `entity_class_name`.
 - **Signature:** n/a, an offset.
 - **How found:** the transmit check sets ECX to the edict's networkable and IsInPVS's caller
   reads the edict back through `+0xc`; `NetworkParent` (`0x10245610`) reads the same layout.
+  Linux: the transmit check's parent walk reads the parent property's edict at `+0xc` and turns
+  it back into an edict index.
 - **Evidence:** `ev_725fdf88…`, `ev_10e2a13d…`.
 - **Confidence:** observed.
 - **Status:** verified (static).
@@ -86,7 +107,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ### entity_list_on_remove, entity_list_infos, entity_info_size, entity_info_serial
 
-- **Module:** `server.dll`
+- **Module:** `server.dll`, `server.so` (Linux)
 - **Function:** `CGlobalEntityList::OnRemoveEntity(entity, handle)`, thiscall, `ret 8`,
   `0x1013c1b0` (RVA `0x13c1b0`). It is slot 1 of `CGlobalEntityList`'s vtable (`0x105d35ec`),
   and the address is stored only once, at `0x105d35f0`.
@@ -95,8 +116,16 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86`.
   The entity info array starts at `list + 4` (`entity_list_infos`), each info is `0x18` bytes
   (`entity_info_size`) with the serial at `+4` (`entity_info_serial`).
-- **Signature (Linux):** none yet, #556.
-- **Matches:** 1.
+- **Signature (Linux):** `53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40
+  24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01`, `server.so` `0x7ac6f0`, whole up to its
+  two counter decrements. It is slot 1 of `CGlobalEntityList`'s vtable (`0xd73efc`, typeinfo
+  name `17CGlobalEntityList`; slot 0 is OnAddEntity `0x7ac650`), stored once (`0xd73f00`). The
+  list's constructor (`0x4ca870`) lays out the same array: entries from `+4`, `0x18` bytes, the
+  serial at `+4`, up to `+0x30004`. The removal (`0x4cab00`) builds `( serial << 16 ) | slot` in
+  a stack slot, calls OnRemoveEntity through `vtable + 4` with that slot's address
+  (`lea eax, [esp + ...]; push eax; push entity; push list`), and then stores
+  `( serial + 1 ) & 0x7fff`.
+- **Matches:** 1; 1 in `server.so`.
 - **How found:** RTTI: the type descriptor `.?AVCGlobalEntityList@@` (`0x10737b30`), its complete
   object locator (`0x106e2c60`) and the vtable after it; slot 0 is OnAddEntity (`0x1013c130`),
   slot 1 OnRemoveEntity. The base list's removal (`0x1013dac0`) takes the info at
@@ -111,7 +140,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ### steam_server_deny
 
-- **Module:** `engine.dll`
+- **Module:** `engine.dll`, `engine.so` (Linux)
 - **Function:** the host's Steam deny helper on `CSteam3Server`, thiscall `(client, reason,
   text)`, `ret 0xc`, `0x1013c7e0` (RVA `0x13c7e0`). Reasons 3, 11 and 12 drop the client with
   "No Steam logon" (unless the server's `+0xac` is 1), 13 with "Client timed out"; 14 only
@@ -119,8 +148,17 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Used by:** `src/fixes/steam_logon.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68`;
   prologue 6 bytes (`steam_server_deny_prologue`), before the relative call.
-- **Signature (Linux):** none yet, #556.
-- **Matches:** 1.
+- **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ?
+  ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87`, `engine.so` `0x56f5d0`, cdecl `( this,
+  client, reason, text )`, up to the switch on the reason. Prologue 7 bytes (`push ebp; push
+  edi; push esi; push ebx; sub esp, 0x2c`), before the relative call. The server's flag the
+  "No Steam logon" cases test is at `+0xc8` here.
+- **Matches:** 1; 1 in `engine.so`.
+- **How found (Linux):** `No Steam logon
+` (`0x7b04f1`) is used here and in `0x5242e0` (the
+  client's disconnect text check); `Steam deny %s
+` (`0x7b79c3`) only here. Its callers are
+  `0x56f8f0` and `0x56f940`, the kick and deny handlers.
 - **How found:** the string `No Steam logon\n` (`0x103790c8`) has two uses. This helper is one;
   its callers are the GSClientKick (`0x1013d660`) and GSClientDeny (`0x1013d6a0`) callback
   handlers. The other use (`0x101e68c0`) only classifies a disconnect's text on the client and
@@ -135,7 +173,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ### steam_client_deny_callback, xref_steam_client_deny_vtable, steam_callback_run_slot
 
-- **Module:** `engine.dll`
+- **Module:** `engine.dll`, `engine.so` (Linux)
 - **Function:** the guest's `CSteam3Client` handler for the server deny callback (`0x1009f790`);
   its reason is at `param + 0xc`, and 3, 11 and 12 disconnect the player's own game. Its prologue
   starts with a relative call, so it can't be detoured. Instead the hook replaces `Run(param)`
@@ -147,8 +185,17 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   `+2` (`xref_steam_client_deny_vtable`). `6A 71` pushes the callback id 113. Slot 0 is the
   three-argument `Run`, slot 1 `Run(param)` (`steam_callback_run_slot = 1`), slot 2 the size
   `0x10`.
-- **Signature (Linux):** none yet, #556.
-- **Matches:** 1. The vtable address is stored once (`0x1009fc24`).
+- **Signature (Linux):** `C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00
+  00 85 DB 0F 84 ? ? ? ? 8D 43 5C 83 EC 08 89 5B 68 C7 43 6C ? ? ? ? 6A 71`, `engine.so`
+  `0x3c6042` in CSteam3Client's constructor (`0x3c6020`): it stores the callback's vtable
+  (`0x777bc8`, operand at `+3`), the handler (`0x3c5b20`, at `+0x6c`) and registers callback
+  113. `steam_callback_run_slot = 0`: slot 0 (`0x3c6490`) calls the handler with the param,
+  slot 1 (`0x3c6a70`) is the three-argument `Run`, which forwards to slot 0, and slot 2
+  returns the size `0x10`. The handler reads the reason at `param + 0xc`, as on Windows.
+- **Matches:** 1. The vtable address is stored once (`0x1009fc24`). Linux: 1; the vtable
+  address is stored once (`0x3c6042`).
+- **How found (Linux):** the vtable through its typeinfo name
+  `9CCallbackI13CSteam3Client22ClientGameServerDeny_tLb0EE` (`0x777900`).
 - **How found:** the handler's xrefs lead to its callback object's vtable and to the one
   constructor that stores it. The code checks that the vtable lies inside engine.dll before
   replacing the slot.
@@ -165,3 +212,10 @@ rows as unavailable; `sp_a1_intro3` (single player) sends no heavy entity withou
 16383` each log their custom serial at the restart's removal; then with `prevent_ehm` on, the
 next restart logs slot 1 skipping 16384; then splitscreen coop on `mp_coop_doors` (this game
 hosts, so blue is local) logs a heavy entity sent without a PVS test.
+
+Linux (#556): the same script, one hidden run under Xvfb, passes with the same results: all four
+rows install, slot 0 and slot 1 log their custom serials (16384 and 16383) at the restart's
+removal, prevent_ehm logs slot 1 going to 16385, and the coop part logs a heavy entity sent
+without a PVS test. That also shows the handle arrives right through GCC's hidden pointer: each
+custom serial landed on the slot it was asked for. keep_steam_logon installs; as on Windows,
+seeing it take effect needs a real Steam failure.

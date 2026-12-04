@@ -180,6 +180,11 @@ namespace p2sr {
 		               release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ), release.m_problem.empty( ) ? "" : ")" );
 		print( context, line );
 
+		if( const char* problem = m_practice_tools.cheats_problem( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   practice cheats: not turned on: %s", problem );
+			print( context, line );
+		}
+
 		m_mods.print_status( print, context );
 
 		// the display adjustments' passes (#497): the gamma pass counts every

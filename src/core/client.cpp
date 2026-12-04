@@ -8,9 +8,14 @@
 #include "ui_backend.h"
 #include "user_data.h"
 #include "os.h"
+#include "settings/setting_binds.h"
+#include "settings/settings_keys.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <string>
 #include <system_error>
+#include <vector>
 
 namespace p2sr {
 
@@ -30,6 +35,34 @@ namespace p2sr {
 			play.m_challenge_mode = state.m_challenge_mode;
 			play.m_practice       = mode == run_mode_t::practice;
 			return play;
+		}
+
+		// the commands of one kind a setting has on keys now: one at most,
+		// or for two values (#662) one a pair. names gets their keys.
+		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting, std::string* names = nullptr ) {
+			std::vector< std::string > commands;
+			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
+				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
+					settings::bind_kind_t  found{ };
+					settings::value_pair_t pair{ };
+					std::string            name;
+					if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
+						continue;
+					if( kind == settings::bind_kind_t::values ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting : name != setting )
+						continue;
+
+					const std::string command = settings::setting_bind( kind, name.c_str( ) );
+					if( std::find( commands.begin( ), commands.end( ), command ) == commands.end( ) )
+						commands.push_back( command );
+					if( names ) {
+						const char* key = settings::key_display_name( code );
+						*names += names->empty( ) ? "" : ", ";
+						*names += key ? key : "?";
+					}
+				}
+			}
+
+			return commands;
 		}
 	}
 
@@ -129,10 +162,38 @@ namespace p2sr {
 		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
             auto&                 client = *static_cast< Client* >( context );
             const setting_info_t* info   = client.m_config.info( setting );
-            if( info )
+            if( kind == settings::bind_kind_t::values )
+                client.m_settings.edit_values( setting );
+            else if( info )
                 client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
+		// the row's menu can remove a bind it made (#655), instead of
+		// sending the player to the Binds page for it.
+		row_menu.m_bound = []( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			if( !info )
+				return false;
+
+			std::string names;
+			row_binds( client.m_engine, kind, info->m_name, &names );
+			if( names.empty( ) )
+				return false;
+
+			copy_text( keys, size, names );
+			return true;
+		};
+		row_menu.m_unbind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			bool                  done{ };
+			for( const std::string& command : info ? row_binds( client.m_engine, kind, info->m_name ) : std::vector< std::string >{ } )
+				done = client.m_game_options.clear_setting_bind( command.c_str( ) ) || done;
+
+			return done;
+		};
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
 		// the rows' conditions follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
 		// feature already acts on the row's value when its own listener runs.
@@ -202,6 +263,7 @@ namespace p2sr {
 		install_preflight( );
 		install_trigger_tools( );
 		install_about_page( );
+		m_feature_settings.rows_added( );
 	}
 
 	// a mod that fails is listed in p2sr_status and on the Mods page and
@@ -349,6 +411,7 @@ namespace p2sr {
 		// stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
 		m_coop_link.set_swap_listener( nullptr, nullptr );
+		m_coop_link.set_spawn_listener( nullptr, nullptr );
 		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.

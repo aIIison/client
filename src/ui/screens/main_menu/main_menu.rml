@@ -107,10 +107,10 @@
 					<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">{{ continue_name }}</div><div class="card-subtitle">{{ continue_detail }}</div></div>
 					<div class="button primary medium" data-event-click="select(6)">Resume<span class="kbd on-accent" data-if="focus == 6">Enter</span></div>
 				</div>
-				<div class="card-section">
-					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
-					<div class="stat"><div class="stat-label">World record</div><div class="stat-value" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
-					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
+				<div class="card-section" data-class-waiting="waiting">
+					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
+					<div class="stat"><div class="stat-label">World record</div><div class="stat-value late" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
+					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
 					<div class="stat"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
 				</div>
 			</div>

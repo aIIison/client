@@ -18,6 +18,11 @@ it. Pick one to show it.
 - Click a match, or move to it with Tab or the arrow keys and press Enter, to open its page at its
   section. The row stays highlighted until you pick another section or page. Enter in the search
   box opens the first match. **Esc** clears the search; with no search, it goes back.
+- **Numbers** can be typed: click anywhere on the row. Enter or clicking away keeps the number, **Esc**
+  puts the old one back. **Up** and **Down** step it like **-** and **+**; hold **Shift** (or use
+  **Page Up** and **Page Down**) for ten steps at once, **Alt** for a tenth of one. The HUD layout
+  editor's numbers work the same way.
+- **Ctrl+F** jumps to the search box, here and on every other screen that has one.
 - The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
   filters that page.
 - A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
@@ -56,14 +61,20 @@ only the mode is known, so the colour and player ticks wait for the level to loa
 - **On while held** keeps the row on for as long as the key is down.
 - **Off while held** keeps the row off for as long as the key is down.
 
+A number row has one bind instead, **Switch between two values**: type the two values, then press
+the key. Each press changes the row to the other value, and it stays there. The number rows on the
+game option pages, such as the field of view, have it too, as a **Bind** button.
+
 Picking one opens [Binds](binds.md) at **Setting binds**, already waiting for the key. Those keys
-are listed there with every other key, so you can change or clear them later. A held key wins over
+are listed there with every other key, so you can change or clear them later. A bound row's menu
+shows its keys too, with a **Remove** entry for each one and **Remove all binds** when there are
+several. A held key wins over
 the row's limit. It never wins over Run mode: a practice-only row stays off in Run mode whatever
 you hold, and a run's demo records what was really on.
 
-**Newer DXVK** has no menu, because it applies at the next start. Some rows are settings rather
-than the client's features. For now, an on/off row of that kind offers only **Toggle**, and a
-number or text row of that kind has no menu.
+Some rows have a smaller menu or none. **Newer DXVK** has none, because it applies at the next
+start. **Demos to keep** and **Demo cache size (MB)** have none, because a limit could delete
+demos. Choice and text rows have none either. **All performance fixes** offers only **Toggle**.
 
 ## Client
 

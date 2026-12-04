@@ -3,6 +3,7 @@
 #include "demos/demo_positions.h"
 #include "events.h"
 #include "game_state.h"
+#include "robot.h"
 #include "store.h"
 #include "ticks.h"
 #include "timer/timer.h"
@@ -72,8 +73,9 @@ namespace p2sr::ghost {
 	bool read_ghost( const std::string& bytes, ghost_header_t& header, std::vector< sample_t >& samples, std::string& error );
 
 	// <user data>/ghosts/<category>/<map>.ghost; '/' and '\' in a map name
-	// (workshop maps) become '_'.
-	std::string ghost_path( const char* user_data, const char* map, const char* category );
+	// (workshop maps) become '_'. each robot has its own in coop:
+	// <map>.blue.ghost and <map>.orange.ghost.
+	std::string ghost_path( const char* user_data, const char* map, const char* category, robot_t robot = robot_t::none );
 
 	// a board run's demo as ghost samples (#360): ticks from its first
 	// position (a demo's view origin is the player's origin, the feet, whether
@@ -155,8 +157,11 @@ namespace p2sr::ghost {
 		// (the boards' run_demo): the player's own for personal_best, the WR
 		// for world_record, the chosen run for board_run. path gets the
 		// downloaded file when it is ready; the first ask starts the
-		// download. null: only the local PB's ghost.
-		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ){ };
+		// download. null: only the local PB's ghost. a coop run's demo is the
+		// one of the player who was that robot.
+		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ){ };
+		// the robot the player controls; null: none, as in single player.
+		robot_t ( *m_robot )( void* context ){ };
 		// moves when a board demo may have arrived; asked once per frame.
 		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
@@ -212,6 +217,7 @@ namespace p2sr::ghost {
 	private:
 		struct job_t {
 			bool                    m_write{ };
+			bool                    m_coop{ };  // load: a coop run's demo, which starts before the run
 			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
 			race_t                  m_race{ };  // load: the run it is
 			std::string             m_path;
@@ -239,6 +245,8 @@ namespace p2sr::ghost {
 		void drop( ) noexcept;
 		void frame( const game_state_t& state );
 		void hide( ) noexcept;
+		// the player became the other robot: its own ghost races.
+		void set_robot( robot_t robot );
 
 		std::atomic_bool m_enabled{ };
 		ghost_sources_t  m_sources{ };
@@ -249,6 +257,8 @@ namespace p2sr::ghost {
 		std::vector< sample_t > m_record;
 		bool                    m_recording{ };
 		bool                    m_practice{ };       // this attempt touched practice mode
+		robot_t                 m_robot{ };          // who the player controls, whose ghost races
+		bool                    m_robots_mixed{ };   // this attempt controlled both (splitscreen)
 		bool                    m_practice_mode{ };  // the mode right now is practice
 		std::int32_t            m_start_tick{ };
 		char                    m_map[ max_store_map ]{ };

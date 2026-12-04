@@ -23,6 +23,8 @@
 #include "settings/settings_screen.h"
 #include "commit_field.h"
 #include "dropdown.h"
+#include "find_field.h"
+#include "number_steps.h"
 #include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
@@ -375,6 +377,52 @@ namespace p2sr::tests {
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
 		}
 
+		// number controls step alike (#650): from typed values to the grid,
+		// ten steps with Shift, a tenth with Alt but never finer than shown.
+		bool test_number_steps( ) {
+			const auto close_to = []( double value, double wanted ) {
+				return std::fabs( value - wanted ) < 1e-9;
+			};
+			const char* const plain[]{ "4", "-1", "0", "0" };
+			const char* const shift[]{ "4", "1", "1", "0" };
+			const char* const alt[]{ "4", "-1.000000", "0", "1" };
+			const bool        asked = argument_steps( plain, 4, 1 ) == -1.0 && argument_steps( shift, 4, 1 ) == 10.0 && close_to( argument_steps( alt, 4, 1 ), -0.1 ) &&
+			                   argument_steps( plain, 2, 1 ) == -1.0 && argument_steps( plain, 1, 1 ) == 0.0;
+			const bool plainly = close_to( stepped( 0.42, 1.0, 0.0, 0.05, 0.01 ), 0.45 ) && close_to( stepped( 0.42, -1.0, 0.0, 0.05, 0.01 ), 0.4 ) && close_to( stepped( 90.0, 1.0, 0.0, 5.0, 1.0 ), 95.0 );
+			const bool large   = close_to( stepped( 90.0, 10.0, 0.0, 1.0, 1.0 ), 100.0 ) && close_to( stepped( 0.5, -10.0, 0.0, 0.05, 0.01 ), 0.0 );
+			const bool fine    = close_to( stepped( 0.4, 0.1, 0.0, 0.05, 0.01 ), 0.41 ) && close_to( stepped( 90.0, -0.1, 0.0, 5.0, 1.0 ), 89.0 ) && close_to( stepped( 3.0, 0.1, 0.0, 1.0, 1.0 ), 4.0 );
+
+			// in the field: what it keeps, what the screen gets too.
+			const field_action_t up = field_key( ui_key::up, true ), page = field_key( ui_key::page_down, true );
+			const bool           keys = up.m_key == field_key_t::stepped && up.m_direction == 1 && !up.m_large && page.m_direction == -1 && page.m_large &&
+			                  field_key( ui_key::up, false ).m_key == field_key_t::typing && field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
+			                  field_key( ui_key::del, true ).m_key == field_key_t::typing && field_key( ui_key::tab, true ).m_key == field_key_t::passed &&
+			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
+
+			return asked && plainly && large && fine && keys;
+		}
+
+		// Ctrl+F finds a screen's search, Escape empties it before it leaves
+		// the screen, and every other key goes where it went (#642).
+		bool test_find_field( ) {
+			using find_field::action_t;
+			const auto press = []( os::key_t key, std::uint32_t modifiers, bool filled ) {
+				os::input_event_t event{ };
+				event.m_kind      = os::input_kind_t::key_down;
+				event.m_key       = key;
+				event.m_modifiers = modifiers;
+				return find_field::action_for( event, filled );
+			};
+			os::input_event_t released{ };
+			released.m_kind      = os::input_kind_t::key_up;
+			released.m_key       = os::key_t::f;
+			released.m_modifiers = os::modifier_control;
+
+			return press( os::key_t::f, os::modifier_control, false ) == action_t::focus && press( os::key_t::f, os::modifier_control, true ) == action_t::focus &&
+			       press( os::key_t::f, 0, true ) == action_t::none && press( os::key_t::escape, 0, true ) == action_t::clear &&
+			       press( os::key_t::escape, 0, false ) == action_t::none && find_field::action_for( released, true ) == action_t::none;
+		}
+
 		// a screen fades in over screen_fade_seconds, eased out, and back
 		// out the same way; turned round midway it starts where it is and
 		// takes only the share of the time that is left to cover.
@@ -408,12 +456,28 @@ namespace p2sr::tests {
 			fade.start( 1.0f, 30.0 );
 			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			// a page switched to inside its screen group (#310) is shown at
-			// once, even halfway through a fade out.
+			// a page left inside its screen group (#645) stays as it is while
+			// the next one fades in over it, and is gone only then; opened
+			// again meanwhile, it is whole at once.
+			screen_fade_t next;
 			fade.start( 0.0f, 40.0 );
-			fade.settle( 1.0f, 40.0 + length * 0.5 );
+			fade.hold( 40.0 );
+			next.start( 1.0f, 40.0 );
+			for( const double share : { 0.0, 0.3, 0.6, 0.99 } ) {
+				if( fade.done( 40.0 + length * share ) || fade.opacity( 40.0 + length * share ) != 1.0f )
+					return false;
+			}
+			const double crossed = 40.0 + length + 1e-9;
+			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
+			fade.hold( 50.0 );
+			fade.start( 1.0f, 50.0 + length * 0.5 );
 
-			return still && fade.done( 40.0 + length * 0.5 ) && fade.opacity( 40.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
+			// shown at once, even halfway through a fade out (p2sr-open="instant").
+			next.start( 0.0f, 60.0 );
+			next.settle( 1.0f, 60.0 + length * 0.5 );
+
+			return still && swapped && fade.done( 50.0 + length * 0.5 ) && next.done( 60.0 + length * 0.5 ) && next.opacity( 60.0 + length * 0.5 ) == 1.0f && length >= 0.1 &&
+			       length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
@@ -1387,7 +1451,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 18;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 19;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
@@ -2618,6 +2682,8 @@ namespace p2sr::tests {
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
+		    { "ui find field keys", test_find_field },
+		    { "ui number steps", test_number_steps },
 		    { "ui without device", test_ui_without_device },
 		    { "ui events cross threads in order", test_ui_events_cross_thread },
 		    { "ui events of a destroyed model", test_ui_events_destroyed_model },

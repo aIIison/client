@@ -3,6 +3,7 @@
 #include "settings_model.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -85,6 +86,12 @@ namespace p2sr::settings {
 		// at the start only.
 		bool conditional_row( feature_t which ) noexcept {
 			return which != feature_t::newer_dxvk;
+		}
+
+		// rows that say how much is kept on disk: a stand-in value, lower than
+		// the player's, would delete demos.
+		bool keeps_files( const char* setting ) noexcept {
+			return std::strcmp( setting, "demos_keep" ) == 0 || std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
 		}
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
@@ -172,6 +179,7 @@ namespace p2sr::settings {
 		m_ids.fill( invalid_setting );
 		m_conditions.fill( only_in::anywhere );
 		m_holds.fill( hold_t::none );
+		m_plain_holds.clear( );
 		m_performance = invalid_setting;
 		bool ok       = true;
 
@@ -272,6 +280,49 @@ namespace p2sr::settings {
 			m_conditions[ index ] = find_condition( list, setting_names[ index ] );
 			reapply( index );
 		}
+		apply_plain_rows( );
+	}
+
+	bool FeatureSettings::plain_row( setting_id_t setting ) const {
+		const setting_info_t* info = m_config->info( setting );
+		if( !info || setting == m_performance || feature_of( setting ) != feature_t::count || !SettingsModel::listed( *info ) ||
+		    keeps_files( info->m_name ) )
+			return false;
+
+		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer || info->m_type == setting_type_t::decimal;
+	}
+
+	hold_t FeatureSettings::plain_hold( setting_id_t setting ) const noexcept {
+		for( const plain_hold_t& held : m_plain_holds ) {
+			if( held.m_setting == setting )
+				return held.m_hold;
+		}
+
+		return hold_t::none;
+	}
+
+	void FeatureSettings::apply_plain( setting_id_t setting ) {
+		if( !plain_row( setting ) )
+			return;
+
+		const setting_info_t& info = *m_config->info( setting );
+		const hold_t          hold = plain_hold( setting );
+		if( hold != hold_t::none )
+			m_config->set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
+		else if( !condition_holds( condition( setting ), m_possible ) )
+			m_config->set_override( setting, info.m_type == setting_type_t::toggle ? 0.0 : info.m_default );
+		else
+			m_config->clear_override( setting );
+	}
+
+	void FeatureSettings::apply_plain_rows( ) {
+		for( std::size_t index = 0; index < m_config->count( ); ++index )
+			apply_plain( static_cast< setting_id_t >( index ) );
+	}
+
+	void FeatureSettings::rows_added( ) {
+		if( m_installed )
+			apply_plain_rows( );
 	}
 
 	void FeatureSettings::set_context( condition_t possible ) {
@@ -283,20 +334,24 @@ namespace p2sr::settings {
 			if( m_conditions[ index ] != only_in::anywhere )
 				reapply( index );
 		}
+		apply_plain_rows( );
 	}
 
 	condition_t FeatureSettings::condition( setting_id_t setting ) const noexcept {
 		const feature_t which = feature_of( setting );
-		return which == feature_t::count ? only_in::anywhere : m_conditions[ static_cast< std::size_t >( which ) ];
+		if( which != feature_t::count )
+			return m_conditions[ static_cast< std::size_t >( which ) ];
+
+		return m_installed && plain_row( setting ) ? find_condition( m_config->text( m_conditions_id ), m_config->info( setting )->m_name ) : only_in::anywhere;
 	}
 
 	bool FeatureSettings::set_condition( setting_id_t setting, condition_t condition ) {
 		const feature_t which = feature_of( setting );
-		if( !m_installed || which == feature_t::count || !conditional_row( which ) || m_conditions_id == invalid_setting )
+		if( !m_installed || m_conditions_id == invalid_setting || !( which == feature_t::count ? plain_row( setting ) : conditional_row( which ) ) )
 			return false;
 
 		// the listener reads the list back and applies what changed.
-		const std::string list = with_condition( m_config->text( m_conditions_id ), setting_names[ static_cast< std::size_t >( which ) ], condition );
+		const std::string list = with_condition( m_config->text( m_conditions_id ), m_config->info( setting )->m_name, condition );
 		if( !m_config->set_text( m_conditions_id, list.c_str( ) ) )
 			return false;
 
@@ -305,9 +360,20 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::hold( setting_id_t setting, hold_t hold ) {
-		const feature_t which = feature_of( setting );
-		if( !m_installed || which == feature_t::count || !( offers( setting ) & row_offer::hold_binds ) )
+		if( !( offers( setting ) & row_offer::hold_binds ) )
 			return false;
+
+		const feature_t which = feature_of( setting );
+		if( which == feature_t::count ) {
+			m_plain_holds.erase( std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ), [ & ]( const plain_hold_t& held ) {
+				                     return held.m_setting == setting;
+			                     } ),
+			                     m_plain_holds.end( ) );
+			if( hold != hold_t::none )
+				m_plain_holds.push_back( { setting, hold } );
+			apply_plain( setting );
+			return true;
+		}
 
 		const auto index = static_cast< std::size_t >( which );
 		m_holds[ index ] = hold;
@@ -323,6 +389,11 @@ namespace p2sr::settings {
 			m_holds[ index ] = hold_t::none;
 			reapply( index );
 		}
+
+		if( !m_plain_holds.empty( ) ) {
+			m_plain_holds.clear( );
+			apply_plain_rows( );
+		}
 	}
 
 	std::uint32_t FeatureSettings::offers( setting_id_t setting ) const {
@@ -335,13 +406,19 @@ namespace p2sr::settings {
 				return 0;
 
 			const bool toggle = feature_info( which ).m_maximum <= 1;
-			return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : 0u );
+			return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : row_offer::value_bind );
 		}
 
-		// any other on/off row the list shows can be toggled by a key; its
-		// condition and hold binds wait on the config (#620).
-		const setting_info_t* info = m_config->info( setting );
-		return info && info->m_type == setting_type_t::toggle && SettingsModel::listed( *info ) ? row_offer::toggle_bind : 0u;
+		// the switch for all performance rows has no value of its own to limit.
+		if( setting == m_performance && setting != invalid_setting )
+			return row_offer::toggle_bind;
+		if( !plain_row( setting ) )
+			return 0;
+
+		const setting_type_t type   = m_config->info( setting )->m_type;
+		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
+		return row_offer::conditions | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds : number ? row_offer::value_bind
+		                                                                                                                          : 0u );
 	}
 
 	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {
@@ -432,9 +509,24 @@ namespace p2sr::settings {
 			return unavailable( feature_t::frame_limiter );
 		}
 
+		// where its condition doesn't hold (#609), the row says it is off here.
+		const auto elsewhere = [ & ]( bool toggle ) {
+			const condition_t condition = self.condition( setting );
+			if( condition_holds( condition, self.m_possible ) )
+				return false;
+
+			char tag[ 96 ]{ };
+			condition_tag( condition, tag, sizeof( tag ) );
+			std::snprintf( note, size, "%s here: it acts only in %s", toggle ? "Off" : "At its default", tag );
+			return true;
+		};
+
 		const feature_t which = self.feature_of( setting );
-		if( which == feature_t::count )
+		if( which == feature_t::count ) {
+			const setting_info_t* info = self.m_config->info( setting );
+			elsewhere( info && info->m_type == setting_type_t::toggle );
 			return false;
+		}
 
 		if( sources.m_available && !sources.m_available( sources.m_context, which ) )
 			return unavailable( which );
@@ -452,14 +544,8 @@ namespace p2sr::settings {
 			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum, minimum - 1 );
 			return false;
 		}
-		// where its condition doesn't hold (#609), the row says it is off here.
-		const auto index = static_cast< std::size_t >( which );
-		if( !condition_holds( self.m_conditions[ index ], self.m_possible ) ) {
-			char tag[ 96 ]{ };
-			condition_tag( self.m_conditions[ index ], tag, sizeof( tag ) );
-			std::snprintf( note, size, "%s here: it acts only in %s", feature_table[ index ].m_maximum <= 1 ? "Off" : "At its default", tag );
+		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
 			return false;
-		}
 		if( status == run_status_t::pending_approval )
 			copy_text( note, size, pending_note );
 		return false;

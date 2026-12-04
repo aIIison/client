@@ -21,13 +21,17 @@ namespace p2sr::boards {
 			return false;
 
 		if( m_sources.m_events && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
-			m_waiting     = true;
-			m_played      = false;
-			m_at_menu     = false;
-			m_idle_frames = 0;
+			m_waiting = true;
+			keep( );
 		}
 
 		return true;
+	}
+
+	void DemoWatch::keep( ) noexcept {
+		m_played      = false;
+		m_at_menu     = false;
+		m_idle_frames = 0;
 	}
 
 	void DemoWatch::cancel( ) {

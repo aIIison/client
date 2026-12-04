@@ -196,6 +196,19 @@ body {
 	flex: 1 1 auto;
 }
 
+/* two values for a key (#662): the same bar, with its fields. */
+.value-bind .text-field {
+	width: 72dp;
+	height: 28dp;
+	padding: 4dp 6dp;
+}
+
+.value-bind-note {
+	width: 176dp;
+	font-size: 13dp;
+	color: #868C96;
+}
+
 /* the search (#610): Down from the field reaches the first match; a
    match is a row that opens its page (Enter or a click), Up and Down move
    between matches. it shares the focus ring and the nav's hover. */

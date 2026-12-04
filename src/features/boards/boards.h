@@ -8,6 +8,7 @@
 #include "config.h"
 #include "events.h"
 #include "leaderboard.h"
+#include "robot.h"
 #include "timer/timer.h"
 #include "ui.h"
 
@@ -31,6 +32,9 @@ namespace p2sr::boards {
 		// play a downloaded board demo; title names the run for the
 		// playback controls.
 		bool ( *m_play )( void* context, const char* path, const char* title );
+		// plays the coop partner's demo of the run that plays, on from the same
+		// moment.
+		bool ( *m_switch )( void* context, const char* path, const char* title );
 		// open a web page in the system browser (os::open_url).
 		bool ( *m_open_url )( void* context, const char* url );
 		void* m_context;
@@ -124,6 +128,18 @@ namespace p2sr::boards {
 		// is known, else the chamber's board from the cache (once).
 		bool peek( const char* map, cm::board_entry_t& entry );
 
+		// whether a chamber's first answer is still out (#643): its board's,
+		// or the player's times; with changes, the player's changelog on it
+		// too. screens hold back the numbers it fills until it isn't. an older
+		// answer from the cache is one, and once the boards answer nothing for
+		// first_answer_limit nothing is waited for: the revision moves then.
+		static constexpr std::int64_t first_answer_limit{ 2 };  // seconds
+		bool                          pending( const char* map, bool changes = false ) const;
+
+		// while a screen lists times, answers that come later wait, so no row
+		// changes under the player; false lets them in.
+		void hold( bool hold );
+
 		// the board panel of a chamber; asks like lookup. while comparison
 		// is the WR or a chosen board run, the panel says which run the
 		// timer compares against and how far its splits got.
@@ -163,17 +179,32 @@ namespace p2sr::boards {
 		// cancels it); runs_revision( ) moves when it ends. otherwise:
 		// unknown without such a run (best_segments, or a board not known
 		// yet), downloading, no_demo, offline or download_failed.
-		run_status_t run_demo( const char* map, timer::comparison_t comparison, char* path, std::size_t size );
+		// a coop run has a demo from each player: robot picks whose.
+		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size );
 
 		// tests (-p2sr_test only): the runner of a panel row of a loaded
 		// board becomes "you", as if the game ran as them; not saved. false
 		// for a bad row.
 		bool be_row( const char* map, std::int32_t row );
 
-		// Watch on a panel row: downloads the run's demo into the demo
-		// cache, then plays it. false for a row without a demo, or while
-		// another download runs.
-		bool watch( const char* map, std::int32_t row );
+		// Watch on a panel row: downloads a runner's demo (0, or 1 for a coop
+		// run's second) into the demo cache, then plays it, while the coop
+		// partner's demo follows it into the cache. false for a runner without
+		// a demo, or while another download runs.
+		bool watch( const char* map, std::int32_t row, std::int32_t runner );
+
+		// the partner's side of the board run whose demo at path plays: what
+		// to call it ("Orange: hero") and how its download does (empty while
+		// there is nothing to say). false without one.
+		bool other_side( const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ) const;
+
+		// plays on from the partner's side, as soon as its demo is downloaded.
+		// false without one.
+		bool switch_side( const char* path );
+
+		// the time of the board run whose demo at path plays; no_time for any
+		// other demo.
+		std::int32_t watched_ticks( const char* path ) const;
 
 		// Watch video on a panel row: opens its page in the browser.
 		bool watch_video( const char* map, std::int32_t row );
@@ -212,7 +243,9 @@ namespace p2sr::boards {
 			std::int64_t                              m_asked_at{ };  // when the network was last asked; 0 never
 			board_request_id_t                        m_request{ invalid_board_request };
 			bool                                      m_known{ };       // an answer arrived
-			bool                                      m_cache_read{ };  // peek read the cache
+			bool                                      m_cache_read{ };  // the cache was read
+			bool                                      m_wanted{ };      // the network is next, once the cache answered
+			std::int64_t                              m_first_ask{ };   // when the first answer was asked for; 0 once it is in
 
 			// the player's changelog on this chamber, as PB records.
 			std::vector< cm::pb_record_t > m_changes;
@@ -233,25 +266,42 @@ namespace p2sr::boards {
 			bool         m_set;
 		};
 
+		// the run being watched, and in coop each player's demo of it: the
+		// partner's is downloaded after the one watched, and plays on from it
+		// once wanted.
+		struct watched_demo_t {
+			std::int64_t m_demo{ };
+			robot_t      m_robot{ };
+			char         m_name[ leaderboard::max_name ]{ };
+			std::string  m_path;  // once downloaded
+		};
+
 		map_board_t* find_board( const char* map ) noexcept;
 		void         ask( std::size_t index, bool cache_only );
 		void         ask_scores( );
 		void         ask_changes( std::size_t index );
 		void         forget_player( );
 		void         push_pbs( );
+		bool         waiting_since( std::int64_t first_ask ) const;
+		void         answer( board_result_t& result );
 		void         take( board_result_t& result );
 		void         take_scores( board_result_t& result );
 		void         take_changes( board_result_t& result );
 		// the import (#523): started once per player, its answers routed
 		// from poll, and its end reported.
-		void         first_import( );
-		bool         start_import( );
-		void         cancel_import( );
-		void         finish_import( import_state_t state );
-		void         toast( const char* text, toast_t kind ) const;
-		void         finish_download( const board_result_t& result );
-		std::int64_t now( ) const;
-		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
+		void first_import( );
+		bool start_import( );
+		void cancel_import( );
+		void finish_import( import_state_t state );
+		void toast( const char* text, toast_t kind ) const;
+		void finish_download( const board_result_t& result );
+		// the other player's demo of the run path plays; null for none.
+		const watched_demo_t* watched_partner( const char* path ) const noexcept;
+		std::string           watched_title( ) const;
+		void                  fetch_partner( );
+		void                  finish_partner( const board_result_t& result );
+		std::int64_t          now( ) const;
+		bool                  fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
 		// one run's splits on their way: its segments or demo request, and
 		// the run. the compared run and the player's own each have one, so
 		// neither cancels the other.
@@ -271,9 +321,16 @@ namespace p2sr::boards {
 		void                finish_run_segments( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_download( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_job( const run_key_t& key );
-		void                finish_ghost_demo( const board_result_t& result );
-		void                cancel_runs( );
-		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
+		// the board's entry a run's demo belongs to; null when it left the board.
+		leaderboard::board_entry_t* demo_entry( std::size_t index, std::int64_t demo );
+		// the time of a coop run, whose demo starts before it; no_time for any other.
+		std::int32_t coop_ticks( const run_key_t& key );
+		// a coop run whose host the board doesn't name: a demo of it says who
+		// recorded it, once it is downloaded.
+		void learn_robots( std::int32_t map, std::int64_t demo, const std::string& path );
+		void finish_ghost_demo( const board_result_t& result );
+		void cancel_runs( );
+		void compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -285,7 +342,13 @@ namespace p2sr::boards {
 		BoardImport      m_import;
 		char             m_profile[ leaderboard::max_profile ]{ };
 		std::uint32_t    m_revision{ 1 };
-		std::size_t      m_pending{ };  // board requests out
+		std::size_t      m_pending{ };         // board requests out
+		std::int64_t     m_last_first_ask{ };  // the newest m_first_ask, until its limit
+		std::int64_t     m_last_answer{ };
+
+		// hold( ): answers that wait, oldest first.
+		bool                          m_hold{ };
+		std::vector< board_result_t > m_held;
 
 		std::array< map_board_t, cm_map_count > m_boards;
 
@@ -293,14 +356,24 @@ namespace p2sr::boards {
 		// request out.
 		std::int64_t       m_scores_asked_at{ };
 		board_request_id_t m_scores_request{ invalid_board_request };
+		std::int64_t       m_scores_first_ask{ };
+		bool               m_scores_known{ };
 
 		// the one demo download: its request, the map and the run's title,
 		// what it last reported, and why the last one failed.
 		board_request_id_t m_download{ invalid_board_request };
 		std::int32_t       m_download_map{ -1 };
-		char               m_download_title[ 160 ]{ };
 		std::int32_t       m_download_percent{ };
 		char               m_download_note[ 96 ]{ };
+
+		std::array< watched_demo_t, 2 > m_watched;
+		std::size_t                     m_watched_side{ };
+		std::string                     m_watched_run;  // "Doors - a & b - 6.23 (#1)"
+		std::int32_t                    m_watched_ticks{ no_time };
+		leaderboard::source_t           m_watched_source{ };
+		board_request_id_t              m_partner_download{ invalid_board_request };
+		bool                            m_partner_wanted{ };
+		char                            m_partner_note[ 64 ]{ };
 
 		// board runs to compare against (#304, #356): the run chosen per
 		// chamber, their splits, the one run request out (its segments or

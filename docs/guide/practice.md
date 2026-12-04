@@ -1,7 +1,8 @@
 # Practice mode
 
-Practice mode turns on the tools that help you learn a chamber and that a run may not use. Nothing
-you do in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
+Practice mode turns on the tools that help you learn a chamber and that a run may not use. It also
+turns the game's cheats on for you, and Run mode puts back the value they had before. Nothing you do
+in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
 run](legal-runs.md).
 
 ## Starting practice
@@ -47,11 +48,14 @@ game shows through the left side; the panel on the right has:
 - **SPLITS, IN ORDER**: the rules, with **Zone where I stand**, **Up**, **Down** and **Remove**.
   The **Drop a split zone** key (F8 by default) also drops a zone where you stand.
 - **SELECTED**: the chosen rule's kind (**Start**, **Split** or **Stop**) and **Turn left** and
-  **Turn right**. Drag a face's handle in the world to resize a zone, or its centre to move it.
-- **INPUTS THAT JUST FIRED**: play the map and the entity inputs that fire show here; click one
-  to split on it.
+  **Turn right**. Click a zone, a map trigger or its name in the world to select its rule. Drag a face's handle in the world to resize a zone, or its centre to move it.
+- **Inputs**: opens a panel beside the editor. Play the map and the entity inputs that fire show
+  there; click one to split on it.
 - **Save and test**, **Hide** (the zones stay drawn), **Stop editing** and **Share**. An
   **Unsaved** tag shows while you have changes.
+
+Switching to Run mode closes the editor, drops what you haven't saved and clears the zones from
+the screen.
 
 ### Sharing a trigger set
 

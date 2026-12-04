@@ -78,7 +78,7 @@
 	<div class="column bar">
 		<div class="row spread">
 			<span class="title">{{ title }}</span>
-			<span class="caption text-5">Watching a demo · nothing here changes your runs</span>
+			<span class="caption text-5">{{ side_note != '' ? side_note : 'Watching a demo · nothing here changes your runs' }}</span>
 		</div>
 		<div class="row" style="gap: 12dp; align-items: center;">
 			<span class="mono time">{{ elapsed }}</span>
@@ -100,6 +100,7 @@
 				<div class="button small" data-event-click="speed(-1)">Slower<span class="kbd">↓</span></div>
 				<span class="mono speed">{{ speed }}</span>
 				<div class="button small" data-event-click="speed(1)">Faster<span class="kbd">↑</span></div>
+				<div class="button small" data-if="side != ''" data-event-click="side()">{{ side }}<span class="kbd">B</span></div>
 				<div class="button small" data-event-click="stop()">Stop<span class="kbd">Esc</span></div>
 			</div>
 		</div>

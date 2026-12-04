@@ -38,6 +38,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/menu_sounds.cpp
   src/features/settings/row_conditions.cpp
   src/features/settings/row_menu.cpp
+  src/features/settings/value_bind.cpp
   src/features/settings/setting_binds.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp

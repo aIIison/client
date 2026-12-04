@@ -6,9 +6,11 @@
 #include "settings/row_conditions.h"
 #include "settings/row_menu.h"
 #include "settings/setting_binds.h"
+#include "settings/value_bind.h"
 #include "settings/settings_model.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 
 #include <array>
 #include <cstdio>
@@ -274,7 +276,7 @@ namespace p2sr::tests {
 			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
 			     client.value( feature_t::pb_ghost ) == 0;
 			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
-			ok = ok && model.offers( rate ) == row_offer::conditions && model.offers( plain ) == row_offer::toggle_bind && model.toggle( plain ) && config.toggle( plain ) &&
+			ok = ok && model.offers( rate ) == ( row_offer::conditions | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
 			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
 
 			// the row shows its menu and where it acts.
@@ -287,6 +289,50 @@ namespace p2sr::tests {
 			}
 			rows.remove( );
 			return ok && tagged;
+		}
+
+		// a row that isn't a feature's (#620): its condition and holds change
+		// what the config returns, never the saved value the screen shows.
+		bool test_plain_rows( ) {
+			TempFolder folder{ "plain_rows" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.only_in = \"plain_switch=coop\"\nplain_switch = 1\n" );
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			SettingsModel   model( config );
+			model.set_row_state( &FeatureSettings::row_state, &rows );
+			model.set_row_menu( &FeatureSettings::row_menu, &rows );
+			rows.set_context( in_level( false, false, false, false, false ) );
+
+			// added after the context was known, as the features' settings are.
+			const auto plain = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const auto rate  = config.add( { "plain_rate", "client", "Interface", "A number", "A number that isn't a feature row.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
+			const auto keep  = config.add( { "demos_keep", "client", "Demos", "Demos to keep", "How many demos are kept.", setting_type_t::integer, 100.0, 0.0, 1000.0, nullptr } );
+			ok               = ok && config.toggle( plain );
+			rows.rows_added( );
+			char note[ 160 ]{ };
+			ok = ok && !config.toggle( plain ) && config.saved( plain ) == 1.0 && !FeatureSettings::row_state( &rows, plain, note, sizeof( note ) ) &&
+			     text_is( note, "Off here: it acts only in Coop" );
+
+			// a click there changes the saved value only.
+			ok = ok && model.toggle( plain ) && config.saved( plain ) == 0.0 && model.toggle( plain ) && config.saved( plain ) == 1.0 && !config.toggle( plain );
+
+			// a number is at its default where it doesn't act, and steps from its saved value.
+			ok = ok && config.set_integer( rate, 8 ) && rows.set_condition( rate, only_in::challenge_mode ) && config.integer( rate ) == 5 && model.step( rate, 1 ) &&
+			     config.saved( rate ) == 9.0 && config.integer( rate ) == 5 && !rows.hold( rate, hold_t::on );
+
+			// a hold wins over the condition until it is let go.
+			ok = ok && rows.hold( plain, hold_t::on ) && config.toggle( plain ) && rows.hold( plain, hold_t::none ) && !config.toggle( plain );
+			rows.set_context( in_level( true, true, false, true, false ) );
+			ok = ok && config.toggle( plain ) && config.integer( rate ) == 9 && rows.hold( plain, hold_t::off ) && !config.toggle( plain );
+			rows.release_holds( );
+			ok = ok && config.toggle( plain ) && !config.overridden( plain );
+
+			// the number of demos kept never reads as another: it would delete demos.
+			ok = ok && model.offers( keep ) == 0 && !rows.set_condition( keep, only_in::coop );
+			rows.remove( );
+			return ok;
 		}
 
 		// conditions are saved with the settings and come back at the next start.
@@ -322,7 +368,7 @@ namespace p2sr::tests {
 				std::uint32_t m_offers{ row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds };
 				condition_t   m_condition{ only_in::anywhere };
 				setting_id_t  m_bound_setting{ invalid_setting };
-				bind_kind_t   m_bound{ bind_kind_t::toggle };
+				std::uint32_t m_bound_kinds{ };
 				int           m_binds{ };
 			} row;
 
@@ -341,8 +387,24 @@ namespace p2sr::tests {
 			source.m_bind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
 				auto& self           = *static_cast< row_source_t* >( context );
 				self.m_bound_setting = setting;
-				self.m_bound         = kind;
+				self.m_bound_kinds |= 1u << static_cast< std::uint32_t >( kind );
 				++self.m_binds;
+			};
+			source.m_bound = []( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size ) {
+				const auto& self = *static_cast< row_source_t* >( context );
+				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
+					return false;
+
+				copy_text( keys, size, "F5" );
+				return true;
+			};
+			source.m_unbind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
+				auto& self = *static_cast< row_source_t* >( context );
+				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
+					return false;
+
+				self.m_bound_kinds &= ~( 1u << static_cast< std::uint32_t >( kind ) );
+				return true;
 			};
 			source.m_context = &row;
 
@@ -387,7 +449,21 @@ namespace p2sr::tests {
 
 			// Enter picks the bind: the menu closes and the bind's page opens.
 			menu.captured( ui_key::enter, -1, 0 );
-			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 && row.m_bound == bind_kind_t::hold_off;
+			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 &&
+			     row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_off ) );
+
+			// the bound row offers to remove it in place: the key is named,
+			// the menu stays open and the entry goes once it is removed.
+			ok = ok && menu.open( 7 ) && menu.count( ) == 14 && label_is( 12, "Off while held (F5)" ) && label_is( 13, "Remove: Off while held on F5" );
+			menu.pick( 13 );
+			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 && menu.highlighted( ) == 1;
+
+			// two binds: one can go, or both at once.
+			row.m_bound_setting = 7;
+			row.m_bound_kinds   = ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) | ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_on ) );
+			ok                  = ok && menu.open( 7 ) && menu.count( ) == 16 && label_is( 15, "Remove all binds" );
+			menu.pick( 15 );
+			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0;
 
 			// a press outside or Escape closes; the wheel does nothing.
 			ok = ok && menu.open( 7 );
@@ -401,7 +477,8 @@ namespace p2sr::tests {
 			// a plain row has only its toggle bind; a row without offers no menu.
 			ok = ok && menu.open( 8 ) && menu.count( ) == 2 && label_is( 0, "Bind" ) && label_is( 1, "Toggle" ) && menu.highlighted( ) == 1;
 			menu.captured( ui_key::space, -1, 0 );
-			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound == bind_kind_t::toggle && !menu.open( 9 ) && !menu.showing( );
+			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) &&
+			     !menu.open( 9 ) && !menu.showing( );
 			return ok;
 		}
 
@@ -420,6 +497,49 @@ namespace p2sr::tests {
 			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
 		}
 
+		// a key's two values (#662): the command and back, the switch between
+		// them, and the bar that takes them.
+		bool test_value_binds( ) {
+			bind_kind_t  kind{ };
+			std::string  setting;
+			value_pair_t pair{ };
+			bool         ok = setting_bind( bind_kind_t::values, value_pair( { "cl_fov", 90.0, 110.5 } ).c_str( ) ) == "p2sr_setting_switch cl_fov 90 110.5" &&
+			          parse_setting_bind( "p2sr_setting_switch  cl_fov 90  110.5 ", kind, setting ) && kind == bind_kind_t::values && setting == "cl_fov 90 110.5" &&
+			          parse_value_pair( setting, pair ) && pair.m_name == "cl_fov" && pair.m_first == 90.0 && pair.m_second == 110.5 &&
+			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90", kind, setting ) && !parse_setting_bind( "p2sr_setting_switch cl_fov 90 x", kind, setting ) &&
+			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90 100 110", kind, setting );
+
+			// from one to the other and back; from anywhere else, to the further.
+			ok = ok && other_value( pair, 90.0 ) == 110.5 && other_value( pair, 110.5 ) == 90.0 && other_value( pair, 60.0 ) == 110.5;
+
+			std::string taken;
+			ValueBind   bar;
+			bar.set_capture( []( void* context, const char* command ) {
+				*static_cast< std::string* >( context ) = command;
+				return true;
+			},
+			                 &taken );
+
+			// one value isn't enough, and neither is one out of the range.
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
+			bar.choose_key( );
+			ok = ok && bar.showing( ) && taken.empty( );
+			bar.set( 1, "200" );
+			bar.choose_key( );
+			ok = ok && bar.showing( ) && taken.empty( );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			ok = ok && !bar.showing( ) && taken == "p2sr_setting_switch cl_fov 90 110";
+
+			// closed, it takes nothing.
+			taken.clear( );
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
+			bar.close( );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			return ok && taken.empty( );
+		}
+
 		constexpr test_t tests[]{
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
@@ -428,9 +548,11 @@ namespace p2sr::tests {
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
+		    { "settings row plain rows", test_plain_rows },
 		    { "settings row conditions saved", test_conditions_saved },
 		    { "settings row menu", test_row_menu },
 		    { "settings row bind commands", test_bind_commands },
+		    { "settings row value binds", test_value_binds },
 		};
 	}
 

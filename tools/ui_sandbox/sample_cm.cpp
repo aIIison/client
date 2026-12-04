@@ -20,7 +20,7 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// the mockup's chapter 1: PB and WR in seconds (0 for none), attempts and board rank.
+		// the mockup's chapter 1, and a coop chamber: PB and WR in seconds (0 for none), attempts and board rank.
 		struct sample_chamber_t {
 			const char*  m_map;
 			double       m_pb;
@@ -39,6 +39,7 @@ namespace p2sr::sandbox {
 		    { "sp_a1_intro7", 8.04, 7.60, 162, 121 },
 		    { "sp_a1_wakeup", 0.0, 52.70, 0, 0 },
 		    { "sp_a2_intro", 18.92, 17.21, 22, 266 },
+		    { "mp_coop_doors", 24.10, 17.56, 31, 4 },
 		};
 
 		// the player's own board times (#166): Container Ride is better on the
@@ -101,7 +102,9 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleChambers::start( Events& events, bool imported ) {
+	bool SampleChambers::start( Events& events, bool imported, bool long_times ) {
+		if( long_times )
+			m_longer = 5000.0;
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
@@ -121,7 +124,8 @@ namespace p2sr::sandbox {
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::reset, 120 + reset ), nullptr, 0 );
 			for( std::int32_t run = 0; run < finished; ++run ) {
 				const double noise   = std::sin( ( run + 1 ) * 12.9898 + ( index + 1 ) * 78.233 ) * 43758.5453;
-				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? chamber.m_pb : chamber.m_pb + 0.08 + ( noise - std::floor( noise ) ) * 1.9;
+				const double pb      = chamber.m_pb + m_longer;
+				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.08 + ( noise - std::floor( noise ) ) * 1.9;
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ) ), nullptr, 0 );
 			}
 			total += static_cast< std::uint32_t >( chamber.m_attempts );
@@ -160,7 +164,7 @@ namespace p2sr::sandbox {
 	}
 
 	cm::cm_actions_t SampleChambers::actions( ) {
-		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, this };
+		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
 	}
 
 	SampleCm::SampleCm( Ui& ui )
@@ -171,8 +175,8 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats ) {
-		if( !m_chambers.start( m_events, imported ) )
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading ) {
+		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
@@ -196,12 +200,18 @@ namespace p2sr::sandbox {
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_chambers.answer_after( loading ? 60 : 0 );
 		if( !m_screen.open( ) )
 			return false;
 
 		if( !stats.empty( ) )
 			m_screen.panel( ).show_stats( true );
 		return true;
+	}
+
+	void SampleCm::frame( ) {
+		// at the menu.
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
 	bool SampleCm::play( void* context, const char* map ) {
@@ -234,7 +244,9 @@ namespace p2sr::sandbox {
 	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers ) {
 			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
-			const double                              slowest = chamber.m_pb > 0.0 ? chamber.m_pb : chamber.m_world_record * 1.2;
+			const double                              pb      = chamber.m_pb > 0.0 ? chamber.m_pb + m_longer : 0.0;
+			const double                              record  = chamber.m_world_record + m_longer * 0.2;
+			const double                              slowest = pb > 0.0 ? pb : record * 1.2;
 			std::vector< leaderboard::board_entry_t > entries( static_cast< std::size_t >( places ) );
 			for( std::int32_t place = 0; place < places; ++place ) {
 				leaderboard::board_entry_t& entry = entries[ static_cast< std::size_t >( place ) ];
@@ -242,7 +254,7 @@ namespace p2sr::sandbox {
 				const double                share = places > 1 ? static_cast< double >( place ) / ( places - 1 ) : 0.0;
 				entry                             = { };
 				entry.m_rank                      = place + 1;
-				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? chamber.m_pb : chamber.m_world_record + ( slowest - chamber.m_world_record ) * share * 1.4 ) * 100.0 ) );
+				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? pb : record + ( slowest - record ) * share * 1.4 ) * 100.0 ) );
 				entry.m_runner_count              = 1;
 				entry.m_portals                   = -1;
 				leaderboard::runner_t& runner     = entry.m_runners[ 0 ];
@@ -255,6 +267,13 @@ namespace p2sr::sandbox {
 				}
 				// most runs have a demo; some a video too.
 				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
+				// coop runs have two, whose host older ones don't name.
+				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
+					entry.m_runner_count = 2;
+					entry.m_roles        = place % 5 != 4;
+					std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), "Partner %d", static_cast< int >( place + 1 ) );
+					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
+				}
 				if( place % 3 == 0 )
 					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );
 			}
@@ -327,6 +346,10 @@ namespace p2sr::sandbox {
 		m_store.import_board( timer::cm_category, pbs.data( ), pbs.size( ), history.data( ), history.size( ), nullptr, 0 );
 	}
 
+	bool SampleChambers::pending( void* context, const char*, bool ) {
+		return static_cast< SampleChambers* >( context )->m_frames_left > 0;
+	}
+
 	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
 		return static_cast< SampleChambers* >( context )->m_boards.history( map, records, capacity );
 	}
@@ -347,15 +370,15 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row ) {
+	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
 		auto*                 sample = static_cast< SampleChambers* >( context );
 		boards::board_panel_t panel{ };
 		sample->m_boards.panel( map, panel );
-		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_can_watch )
+		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_watch[ runner ][ 0 ] )
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
+		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_runners[ runner ] );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}
@@ -374,7 +397,11 @@ namespace p2sr::sandbox {
 	}
 
 	std::uint32_t SampleChambers::revision( void* context ) {
-		return static_cast< SampleChambers* >( context )->m_boards.revision( );
+		// the browser reads it once a frame, so it counts the frames too.
+		auto& self = *static_cast< SampleChambers* >( context );
+		if( self.m_frames_left > 0 )
+			--self.m_frames_left;
+		return self.m_boards.revision( ) + ( self.m_frames_left > 0 ? 0 : 1 );
 	}
 
 	int SampleChambers::feature( void* context, feature_t which, bool& available ) {

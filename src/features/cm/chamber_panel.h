@@ -52,7 +52,7 @@ namespace p2sr::cm {
 		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
 		// Watch and Watch video on a row of that panel, and stopping a
 		// download; false when it can't.
-		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row );
+		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
 		void ( *m_cancel_download )( void* context );
 		// Compare against this run on a row of that panel (#304): the
@@ -69,6 +69,11 @@ namespace p2sr::cm {
 		// to invite one, after switching to practice mode for practice.
 		// false or null: the browser only says a partner is needed.
 		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
+		// a chamber's first board answer is still out (Boards::pending), and
+		// keeping later ones back while the browser lists times
+		// (Boards::hold, #643); null never waits.
+		bool ( *m_board_pending )( void* context, const char* map, bool changes );
+		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
 	};
 
@@ -142,7 +147,7 @@ namespace p2sr::cm {
 		void show_board( bool board );
 		void show_history( bool history );
 		void show_stats( bool stats );
-		bool watch_run( std::int32_t row );
+		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row );
 		bool compare_run( std::int32_t row );
 
@@ -223,6 +228,7 @@ namespace p2sr::cm {
 		bool                                                              m_has_board{ };    // the Board tab shows
 		bool                                                              m_can_compare{ };  // its rows have Compare
 		std::int32_t                                                      m_tab{ };          // a panel_tab_t
+		std::int32_t                                                      m_waiting{ };      // for the boards: 1 the PB history, 2 the numbers too
 		attempts::StatsView                                               m_stats;           // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };
 		choice_row_t                                                      m_compare{ };

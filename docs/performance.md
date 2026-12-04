@@ -217,7 +217,7 @@ rewrites that call and passes the interval minus the carry the last frame
 left in it: the real time since the previous frame, exactly what the stock
 engine simulates. After the change the same test reads 1800 to 1802 ticks in
 every 30 s stretch, the fix on or off (docs/verification.md). Without that
-call site (Linux until #594) the row stays unavailable.
+call site the row stays unavailable; Linux has it since #594.
 
 **Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders (p2boost). In the
 hidden test game at `fps_max 300`: 272 and 281 FPS against 259 to 277 off.

@@ -78,7 +78,7 @@ namespace p2sr::menu {
 		};
 		menu_view_t& view  = m_view;
 		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
-		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
 		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) && ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
@@ -143,6 +143,7 @@ namespace p2sr::menu {
 		std::int32_t          world_record{ no_time };
 		if( last[ 0 ] && ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
 			world_record = no_time;
+		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
 		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
 		if( m_sources.m_store )
 			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), world_record, m_view );

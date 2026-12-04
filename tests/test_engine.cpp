@@ -1344,6 +1344,15 @@ namespace p2sr::tests {
 			if( lines->present( in_scene ) != whole || in_scene )
 				return false;
 
+			// one published just before the 3D view came back never shows after it.
+			screen_frame_t* paused = lines->begin( );
+			paused->m_triangles    = 4;
+			lines->publish( paused );
+			whole = lines->begin( );
+			lines->show( whole, true );
+			if( lines->present( in_scene ) != whole || !in_scene || lines->pending( ) || lines->present( in_scene ) )
+				return false;
+
 			// whole is held; the rest can be filled, then none.
 			screen_frame_t* taken[ ScreenLines::frame_count ]{ };
 			std::size_t     count = 0;

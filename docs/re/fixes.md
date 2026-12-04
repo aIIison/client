@@ -72,7 +72,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `occlusion_skip` | runs | `world_occluder_count`, `occluded_renderables_call`, `occluded_renderables` below |
 | `vgui_shadow_skip` | runs | `vgui_screen_draw_model`, `current_view_id_store` below |
 | `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
-| `frame_limiter` | runs (#212) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx` |
+| `frame_limiter` | runs (#212, #594) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx`; `frame_host_call` passes `[ebx+18h]` on the stack |
 | `shadow_cache` | runs (#213) | the CClientShadowMgr values below; its vtable has GCC's destructor pair (slots 25 and 18), ClientShadow_t the Windows layout |
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | installs (#215), with `shadow_cache` (#213); not yet seen rendering a depth map | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
@@ -176,16 +176,26 @@ running state calls `0x101a72f0`, then `0x101986f0`, which calls `0x10197a50`, t
 game simulates: what the frame limiter leaves in it at the tail is simulated a second time on
 the next frame.
 
-- **Module:** `bin/engine.dll`; Linux: not found yet (#594), so `frame_limiter` is unavailable on Linux.
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` (#594).
 - **Function:** the `call 0x101a7540` at `0x101fa008` in `CEngine::Frame`, after `fld [esi+18h]; push ecx; fstp [esp]`.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, HostFrame` (#580).
 - **Signature (Windows):** `8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08`; `xref_frame_host_call` = 16, the `E8` of the call. Install reads the call's target and checks it lies in `engine.dll`; the call-site patch checks the five call bytes before writing.
-- **Signature (Linux):** none yet, port issue #594.
+- **Signature (Linux):** `83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9`; `xref_frame_host_call` = 6, the `E8` (#594).
+  - In `CEngine::Frame` (`0x578eb0`, which enters the `CEngine::Frame` VProf scope), the state check `mov edx, [ebx+8]; lea eax, [edx-1]; cmp eax, 2; jbe` at `0x5790b8` jumps to `0x579210`: `sub esp, 0Ch; push dword [ebx+18h]; call 0x49b330`.
+  - GCC pushes the accumulated float as one dword, so the host frame is a cdecl `void (float)` with its argument on the stack, as on Windows, and the same `HostFrame` replaces it.
+  - `0x49b330` passes the host state `0xbb78c0` and the frame time to `0x49b110`, whose running state (4) calls `0x49adb0`. That calls `0x484420`, which calls `0x481b80`, the one caller of `Host_AccumulateTime` (`0x47efc0`, docs/re/frametime.md, "Linux").
+  - The clear `frame_complete` matches follows at `0x5790eb`.
+  - Matches once (IDA byte scan of the copy); so does the shorter `FF 73 18 E8 ? ? ? ? 8B 53 08`.
 - **Matches:** 1 in the copied `engine.dll` (file offset `0x1f93f8`, `0x101f9ff8`), by a byte scan of the file (README, "Byte scans").
 - **How found:** from `frame_complete` (`0x101fa043`) to its function `0x101f9e30` (`resolve_containing_procedure`), its pseudocode and assembly, then down the call to `0x101a7540`, `0x101a73d0` and `0x101a72f0`; `procedure_callers` of `0x10197a50` gives `0x101986f0`.
 - **Evidence:** `resolve_containing_procedure` `ev_052587e90dac`, `procedure_pseudo_code` of `0x101f9e30` `ev_091005fa647a`, `procedure_assembly` `ev_b7abcdad2d55`, of `0x101a7540` `ev_ef5552ad5b05`, `procedure_pseudo_code` of `0x101f9d40` `ev_96d80c35be89`, of `0x101a73d0` `ev_722347e45f5b`, of `0x101a72f0` `ev_4d92be084ad3`, `procedure_callers` of `0x10197a50` `ev_b1d2fcfd47c7`, `read_bytes` of the site `ev_c004e81f456c`; bundle `research/rea/verification-580.evidence.json`.
 - **Confidence:** `observed` for the instructions and the call chain; `inferred` for the names (`CEngine::Frame` from its VProf scope, the host frame from where it leads).
-- **Status:** `verified in game` on Windows (#580): `tests/game/timescale.ps1`, see docs/verification.md.
+- **Status:** `verified in game` on Windows (#580): `tests/game/timescale.ps1`, see docs/verification.md. Linux (#594):
+  `p2sr_status` lists `frame_limiter` as `active` when on. One hidden WSL run (Xvfb, 320x180, `-ip 127.0.0.1`, muted) of
+  `tests/game/timescale.cfg` with 20 s stretches at `fps_max 10` (`sv_cheats 1`, for the test only: the software-rendered
+  copy reaches about 17 fps, so `fps_max` had to sit below that for the limiter to hold frames). Every stretch, off, `frame_limiter`
+  alone and every fix on, ran 203 frames and 1218 ticks (20.30 s) in 20.30 s of wall time, within 0.01%. An earlier
+  run at `fps_max 30`, above what the copy reaches, showed the same, but there the limiter never held a frame.
 - **Risks:** a game update moves it; the row then fails closed, and `frame_complete` is never patched without it, so a carry can't reach the frame time unchecked.
 
 ### shadow_manager

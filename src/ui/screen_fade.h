@@ -47,6 +47,15 @@ namespace p2sr {
 			return now >= m_start + m_length;
 		}
 
+		// stay at the opacity of the moment for one fade time: a page drawn
+		// under the one that fades in over it (#645).
+		void hold( double now ) noexcept {
+			m_from   = opacity( now );
+			m_to     = m_from;
+			m_start  = now;
+			m_length = screen_fade_seconds;
+		}
+
 		// eased out: the screen arrives quickly and settles.
 		float opacity( double now ) const noexcept {
 			if( done( now ) )

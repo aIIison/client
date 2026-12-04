@@ -40,6 +40,7 @@ namespace p2sr::tests {
 			std::size_t                m_sends{ };   // every send it tried, sent or not
 			std::string                m_setting;    // its p2sr_coop_pb
 			std::string                m_reset;      // its p2sr_coop_reset
+			std::string                m_spawn;      // its p2sr_coop_spawn
 			std::size_t                m_resets{ };  // the link's reset listener calls
 			std::size_t                m_settings{ };
 
@@ -82,6 +83,8 @@ namespace p2sr::tests {
 						player.m_setting = value;
 					else if( std::strcmp( name, coop::reset_setting ) == 0 )
 						player.m_reset = value;
+					else if( std::strcmp( name, coop::spawn_setting ) == 0 )
+						player.m_spawn = value;
 					else
 						return false;
 					return true;
@@ -90,6 +93,8 @@ namespace p2sr::tests {
 					const auto& player = *static_cast< const player_t* >( context );
 					if( player.m_role != coop_role_t::host || !player.m_other )
 						return "";
+					if( std::strcmp( name, coop::spawn_setting ) == 0 )
+						return player.m_other->m_spawn.c_str( );
 					return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( ) : player.m_other->m_setting.c_str( );
 				};
 
@@ -1447,6 +1452,48 @@ namespace p2sr::tests {
 			return before_ok && lost_ok && failed_ok && gone_ok;
 		}
 
+		// ---- the coop spawn fix (#624) ----------------------------------------------
+
+		// the spawn fix's lines and setting ride on the link even with the
+		// link's own row off, and never reach or read a stock partner.
+		bool test_coop_link_spawn( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			pair.m_host.m_link.set_enabled( false );
+			pair.m_guest.m_link.set_enabled( false );
+
+			struct heard_t {
+				std::vector< std::string > m_words;
+			} heard;
+			const auto listener = []( void* context, std::int32_t count, const char* const* arguments ) {
+				auto& words = static_cast< heard_t* >( context )->m_words;
+				words.assign( arguments, arguments + count );
+				return count >= 1 && std::strcmp( arguments[ 0 ], "schedule" ) == 0;
+			};
+
+			// nobody listens yet: the line is refused.
+			const bool sent    = pair.m_host.m_link.send_spawn( "schedule 501 2000" ) && pair.m_host.m_sent.size( ) == 1 && pair.m_host.m_sent[ 0 ] == "spawn schedule 501 2000";
+			const bool unheard = !pair.deliver( 0 );
+			pair.m_guest.m_link.set_spawn_listener( listener, &heard );
+			const bool heard_ok = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" && heard.m_words[ 2 ] == "2000";
+			// the listener's refusal is the link's.
+			const bool refused = !pair.deliver_text( "spawn hold 1" );
+
+			// each side posts its setting; the host reads the guest's.
+			const bool posted = pair.m_guest.m_link.post_spawn( "1" ) && pair.m_host.m_link.post_spawn( "1" ) && text_is( pair.m_host.m_link.partner_spawn( ), "1" ) &&
+			                    text_is( pair.m_guest.m_link.partner_spawn( ), "" );
+
+			// a stock partner: nothing goes out, nothing is read or taken.
+			pair.m_host.m_partner  = coop_partner_t::stock;
+			pair.m_guest.m_partner = coop_partner_t::stock;
+			const bool stock       = !pair.m_host.m_link.send_spawn( "stop" ) && pair.m_host.m_sent.size( ) == 1 && text_is( pair.m_host.m_link.partner_spawn( ), "" ) &&
+			                   !pair.m_guest.m_link.post_spawn( "1" ) && !pair.deliver_text( "spawn schedule 501 2000" );
+
+			pair.m_guest.m_link.set_spawn_listener( nullptr, nullptr );
+			return sent && unheard && heard_ok && refused && posted && stock;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
@@ -1456,6 +1503,7 @@ namespace p2sr::tests {
 		    { "coop link late", test_coop_link_late },
 		    { "coop link disconnect", test_coop_link_disconnect },
 		    { "coop link stock", test_coop_link_stock },
+		    { "coop link spawn", test_coop_link_spawn },
 		    { "coop reset progress", test_coop_reset_progress },
 		    { "coop final time", test_coop_final_time },
 		    { "coop fullgame lines", test_coop_fullgame_lines },

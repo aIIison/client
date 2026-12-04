@@ -6,6 +6,7 @@
 #include "settings_model.h"
 #include "settings_search.h"
 #include "ui.h"
+#include "value_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -67,7 +68,11 @@ namespace p2sr::settings {
 
 		// the sub-section a page's model shows, as its "subsection( index )"
 		// event sets it; -1 for a model without the navigation.
-		void         set_subsection( ui_model_t model, std::int32_t subsection );
+		void set_subsection( ui_model_t model, std::int32_t subsection );
+
+		// the page's rows change: they fade in again (.page-turn, "turned").
+		void turn_page( ui_model_t model );
+
 		std::int32_t subsection( ui_model_t model ) noexcept;
 
 		// a button on the heading of the section with this label: "Edit
@@ -148,6 +153,17 @@ namespace p2sr::settings {
 			return m_dropdown;
 		}
 
+		// a number row's two values for a key (#662): the bar that asks for
+		// them, and what hands the bind on to the page that takes the key.
+		void edit_values( setting_id_t setting );
+		void set_value_capture( ValueBind::capture_fn_t capture, void* context ) noexcept {
+			m_values.set_capture( capture, context );
+		}
+
+		// that bind's press: the row's other value, as typing it does. false
+		// for a setting that is no number, or is locked.
+		bool switch_value( const value_pair_t& pair );
+
 		// the rows' menu; its owner is the setting.
 		RowMenu& menu( ) noexcept {
 			return m_menu;
@@ -167,6 +183,7 @@ namespace p2sr::settings {
 		SettingsModel m_model;
 		Dropdown      m_dropdown;
 		RowMenu       m_menu;
+		ValueBind     m_values;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 
@@ -198,6 +215,7 @@ namespace p2sr::settings {
 			SettingsScreen* m_screen;
 			ui_model_t      m_model;
 			std::int32_t    m_subsection;
+			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 		};
 
 		// the slot a model's navigation is bound in; null for none.

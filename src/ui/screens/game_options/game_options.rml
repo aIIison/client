@@ -3,6 +3,7 @@
 	<title>Game options</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17). One
@@ -117,20 +118,21 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search this page" data-attr-value="query" data-event-change="search(ev.value)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search this page" data-attr-value="query" data-event-change="search(ev.value)"/>
 				<div class="button small" data-event-click="close()">Close</div>
+				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
 					<div class="button small" data-event-click="cancel()">Cancel</div>
 				</div>
 			</div>
 
-			<div class="settings-list">
+			<div class="settings-list page-turn" data-class-turned="turned">
 				<div class="settings-empty" data-if="matches == 0">No settings match your search.</div>
 				<div data-for="row : rows">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query == '' &amp;&amp; row.section == subsection">{{ row.label }}</div>
 					<div class="eyebrow section-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query != ''">{{ row.label }}</div>
-					<div class="setting option" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)" data-class-highlighted="row.id == highlight">
+					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)" data-class-highlighted="row.id == highlight">
 						<div class="option-text">
 							<div class="setting-label">{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
@@ -138,9 +140,10 @@
 						</div>
 						<div class="option-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
-							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
+							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">-</div>
+							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
+							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
+							<div class="button small" data-if="row.kind == 1" data-event-click="bind_values(row.id)">Bind</div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>

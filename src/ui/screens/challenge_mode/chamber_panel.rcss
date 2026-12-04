@@ -111,11 +111,6 @@
 	color: #B4B9C1;
 }
 
-.pb-time {
-	width: 72dp;
-	color: #ECEDEF;
-}
-
 .pb-date {
 	flex: 1 1 0dp;
 }
@@ -187,21 +182,47 @@
 	color: #5E646E;
 }
 
+.board-row .list-time {
+	flex-basis: 56dp;
+}
+
 .board-rank {
-	width: 40dp;
+	width: 32dp;
 	color: #868C96;
 }
 
 .board-name {
 	flex: 1 1 0dp;
+	min-width: 0dp;
 	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.board-time {
-	width: 72dp;
-	text-align: right;
-	color: #ECEDEF;
+/* a coop run's players take a line each, in their robot's colour, beside
+   the button for their demo. */
+.board-row.coop {
+	height: 62dp;
+}
+
+.board-runner {
+	height: 28dp;
+	line-height: 28dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.board-runner.atlas {
+	color: #7FB2FF;
+}
+
+.board-runner.pbody {
+	color: #F0A35E;
+}
+
+.board-row.coop .board-link .button {
+	margin: 1dp 0dp;
 }
 
 .board-row .button.small {
@@ -211,7 +232,7 @@
 }
 
 .board-link {
-	width: 64dp;
+	width: 68dp;
 }
 
 .board-compare {

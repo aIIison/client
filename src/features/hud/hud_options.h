@@ -82,10 +82,17 @@ namespace p2sr::hud {
 	// every option at its default; past the table's end 0.
 	option_values_t default_values( const option_table_t& table ) noexcept;
 
-	// the value stepped by direction (-1 or +1): a number by its step within
+	// the value moved by steps (-1 or +1, ten at once): a number by its step within
 	// its range, a choice to the previous or next pick, a toggle switched.
 	// stays where it is at either end.
-	std::int32_t step_value( const option_t& option, std::int32_t value, std::int32_t direction ) noexcept;
+	std::int32_t step_value( const option_t& option, std::int32_t value, double steps ) noexcept;
+
+	// a number option's value closest to value, in its range and on its steps.
+	std::int32_t nearest_value( const option_t& option, double value ) noexcept;
+
+	// a number option's value from typed text, which may keep its unit
+	// ("120 %"); false, leaving value, when it isn't a number.
+	bool parse_number( const option_t& option, const char* text, std::int32_t& value ) noexcept;
 
 	// the values that differ from the defaults, as words after a layout's
 	// placement: " size=120 splits=5 decimals=1". a choice is saved by its

@@ -171,6 +171,29 @@ namespace p2sr::hud {
 		// Remove: hides the selected element.
 		void remove_selected( );
 
+		// copies the selected element's place, visibility and options into
+		// every other layout, so one setup serves all modes. false with no
+		// selection or while dragging.
+		bool apply_all( );
+
+		// shows or hides an element in every layout, copying the edited
+		// layout's place and options when it is shown. A practice-only
+		// element stays hidden in the layouts it isn't allowed in. false for
+		// a bad index or while dragging.
+		bool set_shown_all( std::size_t index, bool shown );
+
+		// the Add element picker's "All layouts" switch: while on, a row's
+		// toggle applies to every layout.
+		void picker_all_toggle( ) noexcept {
+			m_picker_all = !m_picker_all;
+			if( m_sources.m_ui && m_model != invalid_model )
+				m_sources.m_ui->dirty( m_model, "picker_all" );
+		}
+
+		bool picker_all( ) const noexcept {
+			return m_picker_all;
+		}
+
 		// the Add element picker beside the bar: open lists every element
 		// afresh with an empty search. Escape closes it; while it is open the
 		// keys go to its search, not to the elements.
@@ -191,9 +214,12 @@ namespace p2sr::hud {
 		void reset_all( );
 
 		// the options panel: an option of the selected element (its index in
-		// the element's values) stepped by direction (-1 or +1), a choice
-		// picked, or a toggle switched. nothing for an element without options.
-		void step_option( std::size_t option, std::int32_t direction );
+		// the element's values) moved by steps (number_steps.h), a number typed,
+		// a choice picked, or a toggle switched. nothing for an element without
+		// options.
+		void step_option( std::size_t option, double steps );
+		void type_option( std::size_t option, const char* text );
+		void set_option( std::size_t option, std::int32_t value );
 		void pick_option( std::size_t option, std::int32_t choice );
 
 		std::size_t option_count( ) const noexcept {
@@ -412,6 +438,7 @@ namespace p2sr::hud {
 
 		// the picker and its bound values.
 		ElementPicker m_picker;
+		bool          m_picker_all{ };  // the picker's rows apply to every layout
 		bool          m_picker_open{ };
 		bool          m_picker_shown{ };  // open, and neither the bar hidden nor an element dragged
 		bool          m_picker_scrolls{ };

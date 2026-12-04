@@ -384,8 +384,11 @@ namespace p2sr::coop {
 	}
 
 	bool Link::linked( coop_role_t role ) const {
-		return m_sources.m_events && m_enabled.load( std::memory_order_relaxed ) && m_sources.m_role( m_sources.m_context ) == role &&
-		       m_sources.m_partner( m_sources.m_context ) == coop_partner_t::p2sr;
+		return m_enabled.load( std::memory_order_relaxed ) && connected( role );
+	}
+
+	bool Link::connected( coop_role_t role ) const {
+		return m_sources.m_events && m_sources.m_role( m_sources.m_context ) == role && m_sources.m_partner( m_sources.m_context ) == coop_partner_t::p2sr;
 	}
 
 	void Link::follow_role( ) {
@@ -485,6 +488,13 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
+		// a host spawn line goes to the spawn fix as it is, the link on or not.
+		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], spawn_line_kind ) == 0 ) {
+			if( !connected( coop_role_t::guest ) || !m_spawn_listener || !m_spawn_listener( m_spawn_context, count - 1, arguments + 1 ) )
+				return false;
+			++m_lines;
+			return true;
+		}
 		if( !linked( coop_role_t::guest ) )
 			return false;
 		// a host swap line goes to the swap as it is.
@@ -855,6 +865,39 @@ namespace p2sr::coop {
 			return "";
 
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, swap_setting );
+		return value ? value : "";
+	}
+
+	// ---- the coop spawn fix --------------------------------------------------------
+
+	bool Link::send_spawn( const char* message ) {
+		if( !m_sources.m_events || !message )
+			return false;
+
+		follow_role( );
+		char      text[ max_coop_line + 1 ];
+		const int written = std::snprintf( text, sizeof( text ), "%s %s", spawn_line_kind, message );
+		if( !connected( coop_role_t::host ) || written <= 0 || static_cast< std::size_t >( written ) >= sizeof( text ) || !m_sources.m_send( m_sources.m_context, text ) )
+			return false;
+
+		++m_lines;
+		return true;
+	}
+
+	bool Link::post_spawn( const char* value ) {
+		if( !m_sources.m_events || !value )
+			return false;
+
+		follow_role( );
+		const coop_role_t role = m_sources.m_role( m_sources.m_context );
+		return role != coop_role_t::none && connected( role ) && m_sources.m_set_setting( m_sources.m_context, spawn_setting, value );
+	}
+
+	const char* Link::partner_spawn( ) const {
+		if( !connected( coop_role_t::host ) )
+			return "";
+
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, spawn_setting );
 		return value ? value : "";
 	}
 

@@ -136,12 +136,14 @@ namespace p2sr::ghost {
 		return true;
 	}
 
-	std::string ghost_path( const char* user_data, const char* map, const char* category ) {
+	std::string ghost_path( const char* user_data, const char* map, const char* category, robot_t robot ) {
 		std::string name = map ? map : "";
 		for( char& character : name ) {
 			if( character == '/' || character == '\\' )
 				character = '_';
 		}
+		if( robot != robot_t::none )
+			name = name + "." + robot_name( robot );
 		return ( std::filesystem::u8path( user_data ? user_data : "" ) / "ghosts" / std::filesystem::u8path( category ? category : "" ) / std::filesystem::u8path( name + ".ghost" ) )
 		    .u8string( );
 	}

@@ -1,6 +1,7 @@
 #include "settings_model.h"
 
 #include "hud/hud_layout.h"
+#include "number_steps.h"
 #include "settings_keys.h"
 #include "text.h"
 
@@ -27,6 +28,8 @@ namespace p2sr::settings {
 		// range (a rate up to 1000) also takes a typed value.
 		constexpr double number_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
 		constexpr double max_steps = 30.0;
+		// decimals are shown with two places.
+		constexpr double finest_decimal = 0.01;
 
 		double number_step( double minimum, double maximum, bool whole ) noexcept {
 			for( const double step : number_steps ) {
@@ -171,14 +174,14 @@ namespace p2sr::settings {
 
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
-			row.m_on = m_config.toggle( setting );
+			row.m_on = m_config.saved( setting ) != 0.0;
 			copy_text( row.m_value, row.m_on ? "On" : "Off" );
 			break;
 
 		case setting_type_t::integer:
 		case setting_type_t::decimal: {
 			const bool whole = info.m_type == setting_type_t::integer;
-			row.m_number     = whole ? static_cast< float >( m_config.integer( setting ) ) : m_config.decimal( setting );
+			row.m_number     = static_cast< float >( m_config.saved( setting ) );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
 			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
@@ -390,7 +393,7 @@ namespace p2sr::settings {
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
-		return changed( m_config.set_toggle( setting, !m_config.toggle( setting ) ) );
+		return changed( m_config.set_toggle( setting, m_config.saved( setting ) == 0.0 ) );
 	}
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
@@ -441,9 +444,9 @@ namespace p2sr::settings {
 		return changed( m_config.set_text( setting, m_config.info( setting )->m_choices[ index ].m_id ) );
 	}
 
-	bool SettingsModel::step( setting_id_t setting, std::int32_t direction ) {
+	bool SettingsModel::step( setting_id_t setting, double steps ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || direction == 0 || locked( setting ) )
+		if( !info || steps == 0.0 || locked( setting ) )
 			return false;
 
 		// a choice moves to the previous or next one, wrapping around.
@@ -453,19 +456,15 @@ namespace p2sr::settings {
 				return false;
 
 			const std::size_t index = current_choice( setting );
-			return choose( setting, direction < 0 ? ( index + count - 1 ) % count : ( index + 1 ) % count );
+			return choose( setting, steps < 0.0 ? ( index + count - 1 ) % count : ( index + 1 ) % count );
 		}
 
 		const bool whole = info->m_type == setting_type_t::integer;
 		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
 
-		// to the next point of the step grid from the minimum, so presses
-		// never leave 0.30000001 and a typed 120 goes to 150 or 100.
-		const double size   = number_step( info->m_minimum, info->m_maximum, whole );
-		const double offset = ( ( whole ? static_cast< double >( m_config.integer( setting ) ) : m_config.decimal( setting ) ) - info->m_minimum ) / size;
-		const double steps  = direction < 0 ? std::ceil( offset - 1e-4 ) - 1.0 : std::floor( offset + 1e-4 ) + 1.0;
-		const double next   = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
+		const double size = number_step( info->m_minimum, info->m_maximum, whole );
+		const double next = std::clamp( stepped( m_config.saved( setting ), steps, info->m_minimum, size, whole ? 1.0 : finest_decimal ), info->m_minimum, info->m_maximum );
 		if( whole )
 			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
 

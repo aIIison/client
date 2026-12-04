@@ -120,7 +120,10 @@ namespace p2sr::ghost {
 					copy_text( m_problem, job.m_error.c_str( ) );
 			} else if( job.m_demo ) {
 				std::vector< demos::demo_position_t > positions;
-				if( !demos::read_positions_file( job.m_path, positions ) || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
+				const bool                            read = demos::read_positions_file( job.m_path, positions );
+				if( job.m_coop )
+					demos::keep_run( positions, job.m_header.m_ticks );
+				if( !read || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 				std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
@@ -188,7 +191,7 @@ namespace p2sr::ghost {
 		drop( );
 		m_race = race_t::local_pb;
 		job_t job;
-		job.m_path = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category );
+		job.m_path = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category, m_robot );
 		copy_text( job.m_header.m_map, m_map );
 		job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
 		post( std::move( job ) );
@@ -216,7 +219,7 @@ namespace p2sr::ghost {
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
 		if( race != race_t::local_pb && m_sources.m_run_demo )
-			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), path, sizeof( path ) );
+			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path, sizeof( path ) );
 		// the board run is the PB but has no demo to race (yet): the local
 		// PB's ghost races meanwhile (#360).
 		if( race == race_t::board_pb && state != demo_state_t::ready )
@@ -245,6 +248,7 @@ namespace p2sr::ghost {
 		job_t job;
 		job.m_demo            = true;
 		job.m_race            = race;
+		job.m_coop            = m_robot != robot_t::none;
 		job.m_path            = path;
 		job.m_header.m_source = ghost_source_t::demo;
 		job.m_header.m_ticks  = race == race_t::board_pb ? timer->pb_ticks( ) : timer->compare_ticks( );
@@ -254,13 +258,30 @@ namespace p2sr::ghost {
 		post( std::move( job ) );
 	}
 
+	void Ghost::set_robot( robot_t robot ) {
+		m_robot        = robot;
+		m_robots_mixed = m_recording && !m_record.empty( );
+		hide( );
+		load_file( );
+		pick_ghost( );
+	}
+
 	void Ghost::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto* ghost = static_cast< Ghost* >( context );
-		copy_text( ghost->m_map, event.m_map );
+		auto* ghost          = static_cast< Ghost* >( context );
 		ghost->m_recording   = false;
+		const bool restarted = event.m_map && std::strncmp( ghost->m_map, event.m_map, sizeof( ghost->m_map ) ) == 0;
+		// a restart loads the same map again: the run racing there stays (#659).
+		if( restarted && ghost->m_ghost_ready )
+			return;
+
+		copy_text( ghost->m_map, event.m_map );
 		ghost->m_ghost_ready = false;
 		ghost->m_ghost.clear( );
 		ghost->load_file( );
+		// the compared run at once, not the PB until a frame picks it: an
+		// attempt may start before that, and keeps the ghost it starts with.
+		if( ghost->m_enabled.load( std::memory_order_relaxed ) )
+			ghost->pick_ghost( );
 	}
 
 	void Ghost::on_start( void* context, const cm_timer_start_event_t& event ) {
@@ -273,6 +294,8 @@ namespace p2sr::ghost {
 		ghost->m_start_tick = event.m_tick;
 		ghost->m_practice   = ghost->m_practice_mode;
 		ghost->m_cursor     = 0;
+
+		ghost->m_robots_mixed = false;
 	}
 
 	// the attempt ended: a finished PB becomes the ghost at once and is
@@ -294,7 +317,8 @@ namespace p2sr::ghost {
 		                   timer->ticks( ) == event.m_ticks && ( timer->local_pb_ticks( ) == no_time || event.m_ticks < timer->local_pb_ticks( ) );
 		const bool pb = local && ( ghost->m_race == race_t::local_pb ||
 		                           ( ghost->m_race == race_t::board_pb && ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) ) ) );
-		if( !local || ghost->m_record.empty( ) ) {
+		// the recording of an attempt that controlled both robots is nobody's.
+		if( !local || ghost->m_record.empty( ) || ghost->m_robots_mixed ) {
 			ghost->m_record.clear( );
 			return;
 		}
@@ -309,7 +333,7 @@ namespace p2sr::ghost {
 		// once per PB, not per frame: the write gets its own copy.
 		job_t job;
 		job.m_write  = true;
-		job.m_path   = ghost_path( ghost->m_user_data.c_str( ), ghost->m_map, timer::cm_category );
+		job.m_path   = ghost_path( ghost->m_user_data.c_str( ), ghost->m_map, timer::cm_category, ghost->m_robot );
 		job.m_header = header;
 		try {
 			job.m_samples = ghost->m_record;
@@ -361,6 +385,9 @@ namespace p2sr::ghost {
 		}
 		if( ghost->m_load_done.load( std::memory_order_acquire ) )
 			ghost->take_loaded( );
+		const robot_t robot = ghost->m_sources.m_robot ? ghost->m_sources.m_robot( ghost->m_sources.m_context ) : robot_t::none;
+		if( robot != ghost->m_robot )
+			ghost->set_robot( robot );
 
 		// which run races: worked out again only when the timer's comparison
 		// or PB or a board demo moved. a ghost racing now keeps racing to the
@@ -545,6 +572,9 @@ namespace p2sr::ghost {
 			std::lock_guard lock{ m_mutex };
 			copy_text( problem, m_problem );
 		}
+		// "blue PB ghost", "no orange ghost": coop has one of each.
+		const char* robot   = robot_name( m_robot );
+		const char* space   = robot[ 0 ] ? " " : "";
 		const char* drawing = "";
 		if( !m_sources.m_draw )
 			drawing = "; not drawn: no UI";
@@ -556,14 +586,14 @@ namespace p2sr::ghost {
 			std::snprintf( buffer, size, "%s%s", problem, drawing );
 		else if( m_ghost_ready ) {
 			static constexpr const char* sources[]{ "", ", from your board run's demo", ", from the WR's demo", ", from the board run's demo" };
-			std::snprintf( buffer, size, "%s ghost for %s, %u samples, %d ticks%s%s", race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
+			std::snprintf( buffer, size, "%s%s%s ghost for %s, %u samples, %d ticks%s%s", robot, space, race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
 			               static_cast< int >( m_ghost_header.m_ticks ), sources[ static_cast< std::size_t >( m_race ) ], drawing );
 		} else if( m_race == race_t::world_record || m_race == race_t::board_run ) {
 			// the compared run's demo isn't there (yet).
 			static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading", "its demo is loading", "it has no demo on the board",
 			                                        "its demo couldn't be downloaded" };
-			std::snprintf( buffer, size, "no %s ghost for %s: %s", race_label( m_race ), m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
+			std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ), m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
 		} else
-			std::snprintf( buffer, size, "no ghost for %s yet%s", m_map[ 0 ] ? m_map : "this map", drawing );
+			std::snprintf( buffer, size, "no %s%sghost for %s yet%s", robot, space, m_map[ 0 ] ? m_map : "this map", drawing );
 	}
 }

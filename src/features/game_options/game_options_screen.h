@@ -45,6 +45,14 @@ namespace p2sr::game_options {
 		// false for a command that isn't a setting bind, or no page.
 		bool capture_setting_bind( const char* command );
 
+		// takes a Settings row's bind command off every key, for the row
+		// menu's Remove (#655); false when no key had it.
+		bool clear_setting_bind( const char* command );
+
+		// a press of a key that switches a game option between two values
+		// (#662); false for a name that is none of these pages' numbers.
+		bool switch_value( const settings::value_pair_t& pair );
+
 		// shows one sub-section of the page (its index on the page, as the
 		// navigation's section( index ) does) and ends a search.
 		bool select_section( std::int32_t section );
@@ -95,6 +103,7 @@ namespace p2sr::game_options {
 
 		GameOptionsModel          m_model;
 		Dropdown                  m_dropdown;
+		settings::ValueBind       m_values;
 		Ui*                       m_ui{ };
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };

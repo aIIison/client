@@ -42,6 +42,9 @@ namespace p2sr::menu {
 		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks );
 		// bumped when the boards' answers changed, so the card is built again.
 		std::uint32_t ( *m_board_revision )( void* context );
+		// Continue's first board answer is still out: its times show together
+		// once it is in (#643); null never waits.
+		bool ( *m_board_pending )( void* context, const char* map );
 		void* m_context;
 	};
 
@@ -153,6 +156,7 @@ namespace p2sr::menu {
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };
 		std::uint32_t                          m_board_revision{ };
+		bool                                   m_waiting{ };  // bound: Continue's times are on their way
 		ChamberBackdrop                        m_backdrop;
 	};
 }

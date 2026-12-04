@@ -97,15 +97,22 @@ settings, `game_options/old_keys.h`).
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
-  the opposite face stays, the centre moves the zone across the floor. Clicking another zone's
-  centre selects it. *Turn left* and *Turn right* rotate the zone by 15 degrees.
-- *Inputs that just fired* lists the newest distinct entity inputs since the edit started;
-  clicking one adds an `entity` rule for it (by target name, or by class when the entity has
+  the opposite face stays, the centre moves the zone across the floor. Clicking
+  another zone, a map trigger a rule is tied to, or a label selects its rule and scrolls the list
+  to it: a label first, then the nearest box (one you stand in counts where the view leaves it). A
+  map trigger without a rule only says what it is and what it sends; empty world selects nothing. *Turn left* and *Turn right* rotate the zone by 15 degrees.
+- *Inputs* opens a panel of its own beside the editor's, with the newest distinct entity inputs
+  since the edit started (the button counts them while it is closed, and it stays open or closed
+  for the session; Esc closes it first). Clicking one adds an `entity` rule for it (by target name, or by class when the entity has
   no name; with its parameter). As a coop guest of a stock host entity inputs only run on the
   host's server ([docs/re/coop.md](re/coop.md)), so the list says so and stays empty; zones
   still work.
 - Rules can be renamed (rules that wait for one with `after` follow the new name), moved up
   and down, removed (rules that waited for it no longer wait), and set to Start, Split or Stop.
+- Every rule of the set is listed, whatever the level holds. An entity rule whose entity isn't
+  there when the panel opens (a trigger that removed itself, a rule from another map) says *Map
+  trigger not in this level*: nothing of it is drawn, and it can be edited like any other. An
+  entity that can't be seen but that another one's output names counts as there.
 - **Save and test** validates the set and writes `<user data>/triggers/user/<map>.triggers.json`
   in the format below (never anything under `triggers/base/`). The matcher reads the map's set
   again at once, so the next attempt uses it. *Hide* (or Esc) closes the panel and keeps

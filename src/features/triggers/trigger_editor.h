@@ -53,6 +53,12 @@ namespace p2sr::triggers {
 	// view projects them; handle_t::count when none is that close.
 	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y, float radius ) noexcept;
 
+	// how far along the ray (unit direction) the zone's box is, for picking it
+	// with the mouse: where the ray enters it, or where it leaves one the ray
+	// starts in, so a room-sized zone never hides what stands in it. negative
+	// when the ray misses it.
+	float zone_distance( const zone_t& zone, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept;
+
 	// drags a handle to the mouse ray: a face slides along its axis to the
 	// point of that axis nearest the ray while the opposite face stays put
 	// (never thinner than min_zone_size); the centre moves in the horizontal
@@ -141,7 +147,7 @@ namespace p2sr::triggers {
 			return m_selected;
 		}
 
-		// false for an index out of range (the selection stays).
+		// -1 selects nothing; false for an index out of range (the selection stays).
 		bool select( std::int32_t index ) noexcept;
 
 		// the selected rule's zone, or null when it has none.

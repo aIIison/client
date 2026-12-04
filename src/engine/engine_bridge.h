@@ -13,6 +13,7 @@
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_state.h"
+#include "robot.h"
 #include "held_buttons.h"
 #include "map_entities.h"
 #include "mod_console.h"
@@ -313,6 +314,11 @@ namespace p2sr {
 
 		// coop (#103, docs/re/coop.md): the partner as the detection channel
 		// knows it, and its coop protocol (0 unless it runs P2SR).
+		// the robot the player controls in coop; none otherwise.
+		robot_t robot( ) const noexcept;
+		// the splitscreen player the keyboard and mouse play: 0 or 1.
+		std::int32_t controlled_slot( ) const noexcept;
+
 		coop_partner_t coop_partner( ) const noexcept {
 			return m_coop.partner( );
 		}
@@ -684,6 +690,7 @@ namespace p2sr {
 		CommandWrap      m_transition_video;    // playvideo_end_level_transition
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		const con_var_t* m_primary_fullscreen{ };
+		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
 		bool             m_change_callback{ };  // ConVarChanged is installed
 
 		// a guest's own players (coop_bridge.cpp, #428): its buttons from

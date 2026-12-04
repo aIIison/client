@@ -35,7 +35,12 @@ namespace p2sr::cm {
 		    { "time", ui_value_t::text, offsetof( boards::board_row_t, m_time ), sizeof( boards::board_row_t::m_time ) },
 		    { "you", ui_value_t::toggle, offsetof( boards::board_row_t, m_you ), 0 },
 		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
-		    { "can_watch", ui_value_t::toggle, offsetof( boards::board_row_t, m_can_watch ), 0 },
+		    { "coop", ui_value_t::toggle, offsetof( boards::board_row_t, m_coop ), 0 },
+		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
+		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
+		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ), sizeof( boards::board_row_t::m_runners[ 1 ] ) },
+		    { "watch", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 0 ] ), sizeof( boards::board_row_t::m_watch[ 0 ] ) },
+		    { "watch_partner", ui_value_t::text, offsetof( boards::board_row_t, m_watch[ 1 ] ), sizeof( boards::board_row_t::m_watch[ 1 ] ) },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};
@@ -121,7 +126,7 @@ namespace p2sr::cm {
 
 		// the board tab.
 		boards::board_panel_t& panel = m_panel;
-		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) &&
+		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) && ui.bind_integer( model, "panel_waiting", &m_waiting ) &&
 		        ui.bind_list( model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( model, "download_percent", &panel.m_download_percent ) &&
@@ -188,8 +193,9 @@ namespace p2sr::cm {
 		} );
 		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) )
-				static_cast< ChamberPanel* >( context )->watch_run( row );
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< ChamberPanel* >( context )->watch_run( row, runner );
 		} );
 		event( "watch_video", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -232,6 +238,11 @@ namespace p2sr::cm {
 			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice, m_index, board( ), m_detail );
 		else
 			m_detail = { };
+		const cm_actions_t& actions = m_sources.m_actions;
+		const char*         map     = m_index >= 0 && actions.m_board_pending ? cm_maps[ m_index ].m_file : nullptr;
+		m_waiting                   = !map ? 0 : actions.m_board_pending( actions.m_context, map, false ) ? 2
+		                                     : actions.m_board_pending( actions.m_context, map, true )    ? 1
+		                                                                                                  : 0;
 		build_board( );
 		build_stats( );
 	}
@@ -372,14 +383,14 @@ namespace p2sr::cm {
 			show_tab( stats ? panel_tab_t::stats : panel_tab_t::runs );
 	}
 
-	bool ChamberPanel::watch_run( std::int32_t row ) {
+	bool ChamberPanel::watch_run( std::int32_t row, std::int32_t runner ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		if( m_index < 0 || !actions.m_watch_run )
 			return false;
 
-		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row );
+		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row, runner );
 		if( !started )
-			notice( m_panel.m_downloading ? "A demo is downloading already" : "This run has no demo to watch" );
+			notice( m_panel.m_downloading ? "Another demo is still downloading" : "This run has no demo to watch" );
 		build_board( );
 		publish( );
 		return started;

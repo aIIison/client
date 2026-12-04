@@ -1,6 +1,7 @@
 #include "game_options_screen.h"
 
 #include "display.h"
+#include "number_steps.h"
 #include "screen_input.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
@@ -107,7 +108,8 @@ namespace p2sr::game_options {
 		             ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             ui.bind_integer( m_handle, "matches", &m_matches ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
-		             m_dropdown.bind( ui, m_handle, dropdown );
+		             m_dropdown.bind( ui, m_handle, dropdown ) && m_values.bind( ui, m_handle );
+		m_values.set_capture( member_callback< &GameOptionsScreen::capture_setting_bind >, this );
 
 		// each event edits the model, then the page shows the result.
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -135,10 +137,14 @@ namespace p2sr::game_options {
 		} );
 		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       direction{ };
-			if( argument_number( arguments, count, direction, 1 ) )
-				screen.m_model.step( argument_option( arguments, count ), direction );
+			screen.m_model.step( argument_option( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen.publish( );
+		} );
+		event( "bind_values", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen&    screen = screen_of( context );
+			settings::value_row_t row{ };
+			if( screen.m_model.value_row( argument_option( arguments, count ), row ) )
+				screen.m_values.open( row );
 		} );
 		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
@@ -187,6 +193,8 @@ namespace p2sr::game_options {
 			if( screen.m_model.capturing( ) ) {
 				screen.m_model.cancel_capture( );
 				screen.publish( );
+			} else if( screen.m_values.showing( ) ) {
+				screen.m_values.close( );
 			} else {
 				screen.close( );
 			}
@@ -285,16 +293,20 @@ namespace p2sr::game_options {
 
 	void GameOptionsScreen::opened( ) {
 		// every page is the same document: the one showing says which page
-		// this is. another page's search doesn't follow it there.
+		// this is. another page's search doesn't follow it there. both share
+		// the model too, so the page left behind shows the new rows already:
+		// they fade in on their own.
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
 				copy_text( m_page_id, page_ids[ page ] );
 				m_model.set_query( "" );
+				m_settings->turn_page( m_handle );
 			}
 		}
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_values.close( );
 
 		// the display's sizes for Resolution, read again in case it changed.
 		os::display_size_t sizes[ os::max_display_sizes ];
@@ -311,6 +323,20 @@ namespace p2sr::game_options {
 		}
 		m_pending_bind[ 0 ] = '\0';
 		publish( );
+	}
+
+	bool GameOptionsScreen::clear_setting_bind( const char* command ) {
+		const bool done = m_model.clear_command( command );
+		if( done )
+			publish( );
+		return done;
+	}
+
+	bool GameOptionsScreen::switch_value( const settings::value_pair_t& pair ) {
+		const bool done = m_model.switch_value( pair );
+		if( done )
+			publish( );
+		return done;
 	}
 
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {

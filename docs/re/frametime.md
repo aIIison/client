@@ -11,9 +11,9 @@ found and checked in REA. Format: [README](README.md).
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | build 23973718, image base `0x10000000`; a copy in `research/rea/bin/frametime-579/` opened in REA (Ghidra) |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | stripped, image base `0`; a copy opened in IDA (idalib), as for the other Linux engine signatures (#581) |
 
-Linux: none yet. The port is #581; until then the row is unavailable on Linux and `p2sr_status`
-says so.
+The Linux port is #581 ("Linux" below).
 
 REA evidence: `research/rea/frametime-579.evidence.json`. The match count comes from a byte scan
 of the copied file, and the hit was then opened in REA (README, "Byte scans").
@@ -37,7 +37,7 @@ floor under `host_frametime`; the fix leaves it alone.
 
 ### frametime_floor
 
-- **Module:** `bin/engine.dll` (Windows); `bin/linux32/engine.so` not checked yet (#581).
+- **Module:** `bin/engine.dll` (Windows); `bin/linux32/engine.so` (Linux, #581).
 - **Function:** `Host_AccumulateTime( float dt )`, `0x101957f0` (RVA `0x1957f0`). The match is the
   1x timescale clamp at `0x10195ad1`: the store of the unclamped frame time (`movss [0x1068b59c],
   xmm0`), the ceiling (`fld qword [0x10348888]` = 0.1; `fcomi`; keep the smaller), the floor at
@@ -54,7 +54,7 @@ floor under `host_frametime`; the fix leaves it alone.
   frame time. The x87 stack then holds the value the ceiling left, as the floor would have left
   it whenever it was 1 ms or more. Only the two fixed bytes `DD 05` are written; the operand
   after them is never reached.
-- **Signature (Linux):** none yet, port issue #581.
+- **Signature (Linux):** see "Linux" below (#581).
 - **Matches:** 1 in the copied `engine.dll` (file offset `0x194ed1`, `0x10195ad1`). The shorter
   floor-only run `DD 05 ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15` also matches once; the
   scaled path's floor (`0x10195a47`) differs after the `fcomi` (`76 0D`).
@@ -87,3 +87,49 @@ floor under `host_frametime`; the fix leaves it alone.
   `Host_AccumulateTime`. It stays out while a load runs, so a load's uncapped frames
   (`load_uncap`) still count a full millisecond each, as before. If something else rewrote the
   two bytes, the patch refuses (`BytePatch` compares first) and the fix gives up for the session.
+
+## Linux
+
+#581. `engine.so` is stripped, so `Host_AccumulateTime` was found from its constants and
+strings, then checked against the Windows function's shape.
+
+- **Function:** `0x47efc0`, cdecl `( float dt )`, one caller (`0x481c4e`). It is the only
+  function that reads the doubles 0.1 (`0x733e88`) and 0.001 (`0x733e80`) together with the
+  `-tools` parameter (`0x742bef`) and adds `dt` to the accumulated time first. The one other
+  candidate with all three (`0x55cbf0`) is `SV_InitGameDLL`'s tick interval check.
+- **What GCC made of the 1x clamp:** SSE, not x87, with one branch per ceiling.
+  - Both branches store the unclamped frame time (`movss [0xbb3c10], xmm0`) and compare it with
+    their ceiling (0.1 as a double, or 2.0 as a float at `0x73ff48` with `-tools`).
+  - Each then compares it as a double with 0.001 (`comisd xmm1, [0x733e80]`). Below that,
+    both jump to the one floor load at `0x47f11c` (`movss xmm0, [0x733ec8]`, the float 0.001):
+    the normal branch with `jbe` at `0x47f29a`, the `-tools` branch by falling through its
+    `ja` at `0x47f11a`.
+  - `0x47f124` stores `xmm0` as the frame time (`movss [0xbb3c14], xmm0`).
+  - The scaled path (`host_timescale` other than 1) has its own floor (`0x47f360`), left alone
+    as on Windows.
+- **Signature (Linux):** `F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66
+  0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05 ? ? ? ? E9`,
+  at `0x47f0f1`: the `-tools` branch from its ceiling's load to the jump after the store.
+  - `frametime_floor_load = 43`: the floor's `movss` at `0x47f11c`.
+  - `xref_frametime_floor = 37`: the comparison's operand, `0x733e80`, the double 0.001 that
+    install checks. On Windows it is the load's own operand. Here the load reads a float, so the
+    comparison's double is the one checked; it sits 6 bytes before the load in the same match.
+  - `frametime_floor_skip = "EB 06"`: `jmp short` from 45 to 51, the frame time's store. Only
+    the patched instruction's first two bytes (`F3 0F`) are written. Both jumps to the floor
+    land on its first byte (IDA lists only `0x47f11a` and `0x47f29a`), nothing jumps into the
+    six bytes after it, and `xmm0` still holds the unclamped frame time on both paths, below the
+    ceiling, so the store keeps what the floor would have kept from 1 ms up.
+- **Matches:** 1 (IDA byte scan of the copy). The shorter run from the `comisd` to the store
+  (`66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05`) also matches once.
+- **Confidence:** `observed` for the instructions, constants, jumps and match; `inferred` for
+  the function's name and for `host_frametime` (`0xbb3c14`) and `host_frametime_unbounded`
+  (`0xbb3c10`), from how the function uses them.
+- **Status:** installs on Linux and keeps the ceiling; the effect above 1000 fps isn't shown.
+  One hidden WSL run of `tests/game/frametime_uncap.cfg` with 600 frames per half (Xvfb, software
+  rendering, `-ip 127.0.0.1`, muted) passed: `p2sr_status` lists `frametime_uncap` as `active`,
+  and the patch went in and out with no "changed by something else". The copy ran at about
+  7 fps, so most frames hit the 0.1 s ceiling: on, 603 frames took 84.9 s of wall time and
+  3610 ticks (60.2 s); off, 603 frames took 84.7 s and 3618 ticks (60.3 s). Both are about
+  603 x 0.1 s, so the ceiling still holds with the floor skipped. Still owed: a run above
+  1000 fps on a Linux machine with a GPU, where game time should follow wall time with the fix
+  on and run ahead of it with the fix off.

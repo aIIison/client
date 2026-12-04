@@ -70,7 +70,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &resume, &open, &set_mode, &quit, nullptr, nullptr, this };
+		sources.m_actions = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
 		if( !m_menu.install( sources ) )
 			return false;
 
@@ -90,10 +90,6 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleMenu::frame( float seconds ) {
-		// not while Settings is up: at the menu, the menu would open again.
-		if( !m_menu.showing( ) )
-			return;
-
 		game_state_t at_menu{ };
 		m_events.dispatch( frame_event_t{ ++m_frame, seconds, &at_menu } );
 	}
@@ -110,7 +106,7 @@ namespace p2sr::sandbox {
 		if( std::strcmp( screen, "settings" ) != 0 )
 			return false;
 
-		sample->m_menu.close( );
+		// the menu stays open behind it, as in the game.
 		return sample->m_settings.open( );
 	}
 

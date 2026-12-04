@@ -3,6 +3,7 @@
 #include "boards/board_runs.h"
 #include "cm_maps.h"
 #include "console.h"
+#include "demo_positions.h"
 #include "demos.h"
 #include "text.h"
 
@@ -99,6 +100,11 @@ namespace p2sr::demos {
 			}
 		}
 
+		const cm_map_t* chamber = find_cm_map( header.m_map );
+		if( name.empty( ) && m_sources.m_board_ticks )
+			final_ticks = m_sources.m_board_ticks( m_sources.m_context, path );
+		m_coop = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
+
 		// the time runs from the first frame the timer follows, start_tick
 		// into the demo; the splits follow once read.
 		m_shift = start_tick > 0 ? start_tick : 0;
@@ -129,14 +135,23 @@ namespace p2sr::demos {
 		std::size_t count = 0;
 		try {
 			std::vector< timer::path_point_t > path;
-			if( boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_splits.data( ), m_splits.size( ), count, path ) != boards::run_status_t::ready )
+			if( boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_coop ? m_run.m_ticks : no_time, m_splits.data( ), m_splits.size( ), count, path ) != boards::run_status_t::ready )
 				count = 0;
+
+			// a coop demo starts long before its run and ends with it, and the
+			// partner's has the same server ticks: they say where the run started.
+			if( m_coop ) {
+				std::vector< server_tick_t > ticks;
+				read_server_ticks_file( m_path, ticks );
+				if( !ticks.empty( ) )
+					m_run.m_start_tick = ticks.back( ).m_server - m_run.m_ticks;
+			}
 		} catch( const std::exception& ) {
 			count = 0;
 		}
 
 		// the replay counts from the demo's first tick, the run's time from m_offset - m_shift.
-		for( std::size_t index = 0; index < count; ++index )
+		for( std::size_t index = 0; index < count && !m_coop; ++index )
 			m_splits[ index ].m_ticks += m_run.m_offset - m_shift;
 		m_run.m_splits      = m_splits.data( );
 		m_run.m_split_count = count;
