@@ -554,8 +554,8 @@ namespace p2sr {
 		// server entities; only valid inside a server call (GameFrame, an
 		// input, a touch), while the server runs.
 		sdk::CBasePlayer* player_entity( std::int32_t number ) const noexcept;
-		std::int32_t player_number( const void* entity ) const noexcept;
-		float        seconds_taken( ) const noexcept;
+		std::int32_t      player_number( const void* entity ) const noexcept;
+		float             seconds_taken( ) const noexcept;
 
 		// the networked fields a coop guest reads from client entities, as
 		// offsets into the entity; -1 where the client has none.
@@ -567,20 +567,20 @@ namespace p2sr {
 		};
 
 		struct client_fields_t {
-			const sdk::client_class_t* m_base_animating{ };
-			const sdk::client_class_t* m_portal{ };
-			sdk::entity_field_t< float > m_seconds_taken;     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
-			sdk::entity_field_t< std::int32_t > m_portals_placed;    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
-			sdk::entity_field_t< std::int32_t > m_team;              // CPortal_Player m_iTeamNum
-			sdk::entity_field_t< std::uint8_t > m_skin;              // CBaseAnimating m_nSkin
-			sdk::entity_field_t< std::int16_t > m_model_index;       // CBaseAnimating m_nModelIndex
-			sdk::entity_field_t< vector_t > m_portal_origin;     // CProp_Portal m_vecOrigin
-			sdk::entity_field_t< std::uint8_t > m_portal_secondary;  // CProp_Portal m_bIsPortal2
-			sdk::entity_field_t< std::uint8_t > m_portal_activated;  // CProp_Portal m_bActivated
+			const sdk::client_class_t*           m_base_animating{ };
+			const sdk::client_class_t*           m_portal{ };
+			sdk::entity_field_t< float >         m_seconds_taken;     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
+			sdk::entity_field_t< std::int32_t >  m_portals_placed;    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
+			sdk::entity_field_t< std::int32_t >  m_team;              // CPortal_Player m_iTeamNum
+			sdk::entity_field_t< std::uint8_t >  m_skin;              // CBaseAnimating m_nSkin
+			sdk::entity_field_t< std::int16_t >  m_model_index;       // CBaseAnimating m_nModelIndex
+			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_vecOrigin
+			sdk::entity_field_t< std::uint8_t >  m_portal_secondary;  // CProp_Portal m_bIsPortal2
+			sdk::entity_field_t< std::uint8_t >  m_portal_activated;  // CProp_Portal m_bActivated
 			sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
-			sdk::entity_field_t< vector_t > m_local_origin;      // CPortal_Player portallocaldata.m_vecOrigin (#428)
-			sdk::entity_field_t< vector_t > m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
-			sdk::entity_field_t< vector_t > m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
+			sdk::entity_field_t< vector_t >      m_local_origin;      // CPortal_Player portallocaldata.m_vecOrigin (#428)
+			sdk::entity_field_t< vector_t >      m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
+			sdk::entity_field_t< vector_t >      m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
 			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
 		};
 
@@ -637,43 +637,43 @@ namespace p2sr {
 		const char*                m_problems[ max_problems ]{ };
 		std::atomic< std::size_t > m_problem_count{ };
 
-		portal2_modules_t        m_modules;
-		Portal2Interfaces        m_interfaces;
-		ConsoleCommandRegistry   m_commands;
-		ConsoleCapture           m_console_capture;
-		EngineModConsole         m_mod_console{ m_commands };
-		WorldDraw                m_world_draw;
-		bool                     m_debug_draw{ };    // p2sr_debug_draw
-		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
-		SceneDepth               m_scene_depth;
-		std::uint64_t            m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
-		std::uint32_t            m_scene_views{ };                   // SceneDepth::views( ) at the last frame
-		std::uint32_t            m_scene_quiet{ };                   // frames since a view reached it, up to 2
-		sdk::IVEngineClient*     m_engine_client{ };
-		SteamUser                m_steam_user;
-		sdk::IMaterialSystem*    m_material_system{ };
-		sdk::server_globals_t*   m_server_globals{ };
-		sdk::client_globals_t**  m_client_globals{ };
-		con_var_t*               m_bonus_challenge{ };
-		con_var_t*               m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
-		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
-		find_sound_fn_t          m_find_sound{ };           // the engine's find-or-precache of a sound: its CSfxTable (#600)
-		ChallengeStart           m_challenge_start;         // a chamber that starts once the game is at its menu
-		con_var_t*               m_forward_speed{ };
-		con_var_t*               m_side_speed{ };
-		sdk::CDemoRecorder*      m_demo_recorder{ };
-		DemoPlayer               m_demo_player;
-		KeyReleases              m_key_releases;
-		PlayerModel              m_player_model;
-		DemoRecorderData         m_demo_recorder_data;
-		sdk::IFileSystem*        m_file_system{ };
-		char                     m_demo_folder[ 260 ]{ };       // the search path start_recording added
-		char                     m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added
-		char                     m_run_save_folder[ 260 ]{ };
-		SaveRedirect             m_save_redirect;
-		AssetMounts              m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
-		sdk::entity_field_t< float > m_seconds_taken;
+		portal2_modules_t                   m_modules;
+		Portal2Interfaces                   m_interfaces;
+		ConsoleCommandRegistry              m_commands;
+		ConsoleCapture                      m_console_capture;
+		EngineModConsole                    m_mod_console{ m_commands };
+		WorldDraw                           m_world_draw;
+		bool                                m_debug_draw{ };    // p2sr_debug_draw
+		ScreenLines*                        m_screen_lines{ };  // after m_commands: it removes its commands first
+		SceneDepth                          m_scene_depth;
+		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
+		std::uint32_t                       m_scene_quiet{ };                   // frames since a view reached it, up to 2
+		sdk::IVEngineClient*                m_engine_client{ };
+		SteamUser                           m_steam_user;
+		sdk::IMaterialSystem*               m_material_system{ };
+		sdk::server_globals_t*              m_server_globals{ };
+		sdk::client_globals_t**             m_client_globals{ };
+		con_var_t*                          m_bonus_challenge{ };
+		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		ui_game_data_fn_t                   m_ui_game_data{ };         // CUIGameData::Get
+		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
+		find_sound_fn_t                     m_find_sound{ };           // the engine's find-or-precache of a sound: its CSfxTable (#600)
+		ChallengeStart                      m_challenge_start;         // a chamber that starts once the game is at its menu
+		con_var_t*                          m_forward_speed{ };
+		con_var_t*                          m_side_speed{ };
+		sdk::CDemoRecorder*                 m_demo_recorder{ };
+		DemoPlayer                          m_demo_player;
+		KeyReleases                         m_key_releases;
+		PlayerModel                         m_player_model;
+		DemoRecorderData                    m_demo_recorder_data;
+		sdk::IFileSystem*                   m_file_system{ };
+		char                                m_demo_folder[ 260 ]{ };       // the search path start_recording added
+		char                                m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added
+		char                                m_run_save_folder[ 260 ]{ };
+		SaveRedirect                        m_save_redirect;
+		AssetMounts                         m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
+		sdk::entity_field_t< float >        m_seconds_taken;
 		sdk::entity_field_t< std::uint8_t > m_sad_horn;
 
 		VmtHook m_frame_stage_notify;

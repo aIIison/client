@@ -333,26 +333,26 @@ namespace p2sr::tests {
 		// nested offsets add up, a path walks into an embedded table.
 		bool test_recv_prop_offset( ) {
 			sdk::recv_prop_t stats_props[ 2 ]{ };
-			stats_props[ 0 ].m_pVarName   = "iNumPortalsPlaced";
-			stats_props[ 0 ].m_Offset = 4;
-			stats_props[ 1 ].m_pVarName   = "fNumSecondsTaken";
-			stats_props[ 1 ].m_Offset = 0xc;
+			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
+			stats_props[ 0 ].m_Offset   = 4;
+			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
+			stats_props[ 1 ].m_Offset   = 0xc;
 			sdk::recv_table_t stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
 
 			sdk::recv_prop_t base_props[ 2 ]{ };
-			base_props[ 0 ].m_pVarName   = "m_iTeamNum";
-			base_props[ 0 ].m_Offset = 0xf0;
-			base_props[ 1 ].m_pVarName   = "m_nSkin";
-			base_props[ 1 ].m_Offset = 0x200;
+			base_props[ 0 ].m_pVarName = "m_iTeamNum";
+			base_props[ 0 ].m_Offset   = 0xf0;
+			base_props[ 1 ].m_pVarName = "m_nSkin";
+			base_props[ 1 ].m_Offset   = 0x200;
 			sdk::recv_table_t base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
 
 			sdk::recv_prop_t player_props[ 3 ]{ };
-			player_props[ 0 ].m_pVarName       = "baseclass";
+			player_props[ 0 ].m_pVarName   = "baseclass";
 			player_props[ 0 ].m_pDataTable = &base;
-			player_props[ 1 ].m_pVarName       = "m_StatsThisLevel";
+			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
 			player_props[ 1 ].m_pDataTable = &stats;
 			player_props[ 1 ].m_Offset     = 0x23c8;
-			player_props[ 2 ].m_pVarName       = "m_nSkin";
+			player_props[ 2 ].m_pVarName   = "m_nSkin";
 			player_props[ 2 ].m_Offset     = 0x300;
 			sdk::recv_table_t player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
 
@@ -588,8 +588,8 @@ namespace p2sr::tests {
 			char           text[ 64 ];
 			sdk::variant_t value{ };
 
-			value.fieldType   = sdk::field_type_t::string_type;
-			value.iszVal = "!player";
+			value.fieldType = sdk::field_type_t::string_type;
+			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "!player" ) != 0 )
 				return false;
@@ -599,19 +599,19 @@ namespace p2sr::tests {
 			if( text[ 0 ] )
 				return false;
 
-			value.fieldType  = sdk::field_type_t::float_type;
-			value.flVal = 0.5f;
+			value.fieldType = sdk::field_type_t::float_type;
+			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
-			value.fieldType    = sdk::field_type_t::integer_type;
-			value.iVal = -3;
+			value.fieldType = sdk::field_type_t::integer_type;
+			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
-			value.fieldType        = sdk::field_type_t::vector_type;
+			value.fieldType   = sdk::field_type_t::vector_type;
 			value.vecVal[ 0 ] = 1.0f;
 			value.vecVal[ 1 ] = 2.5f;
 			value.vecVal[ 2 ] = -4.0f;

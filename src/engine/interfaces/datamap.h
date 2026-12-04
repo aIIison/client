@@ -14,7 +14,7 @@ namespace p2sr::sdk {
 
 	// what typedescription_t's input function is a member of. each compiler
 	// gives a pointer to a member its own size, and the fields after it follow.
-	class input_target_t { };
+	class input_target_t {};
 	using inputfunc_t = void ( input_target_t::* )( );
 
 	struct typedescription_t {

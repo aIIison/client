@@ -947,9 +947,9 @@ namespace p2sr {
 			return false;
 		}
 
-		const sdk::datamap_t* map = player->GetDataDescMap( );
+		const sdk::datamap_t*                     map = player->GetDataDescMap( );
 		const sdk::entity_field_t< std::uint8_t > damage{ field_offset( map, "m_takedamage", sdk::field_type_t::character_type ) };
-		const sdk::entity_field_t< float > gravity{ field_offset( map, "m_flGravity", sdk::field_type_t::float_type ) };
+		const sdk::entity_field_t< float >        gravity{ field_offset( map, "m_flGravity", sdk::field_type_t::float_type ) };
 		if( ( betsrighter && !damage.known( ) ) || ( fly && !gravity.known( ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;

@@ -68,13 +68,13 @@ namespace p2sr {
 		const sdk::client_class_t* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
 		fields                                 = client_fields_t{ };
 		if( const sdk::client_class_t* player = find_client_class( classes, "CPortal_Player" ) ) {
-			fields.m_seconds_taken  = recv_prop_offset( player->m_table, "m_StatsThisLevel.fNumSecondsTaken" );
-			fields.m_portals_placed = recv_prop_offset( player->m_table, "m_StatsThisLevel.iNumPortalsPlaced" );
-			fields.m_team           = recv_prop_offset( player->m_table, "m_iTeamNum" );
-			fields.m_local_origin   = recv_prop_offset( player->m_table, "portallocaldata.m_vecOrigin" );
-			fields.m_other_origin   = recv_prop_offset( player->m_table, "portalnonlocaldata.m_vecOrigin" );
-			fields.m_velocity       = recv_prop_offset( player->m_table, "m_vecVelocity[0]" );
-			fields.m_flags          = recv_prop_offset( player->m_table, "m_fFlags" );
+			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
+			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
+			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
+			fields.m_local_origin   = recv_prop_offset( player->m_pRecvTable, "portallocaldata.m_vecOrigin" );
+			fields.m_other_origin   = recv_prop_offset( player->m_pRecvTable, "portalnonlocaldata.m_vecOrigin" );
+			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
+			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
 		}
 		if( !fields.m_local_origin.known( ) || !fields.m_velocity.known( ) || !fields.m_flags.known( ) )
 			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone splits stay empty as a guest" );
@@ -83,15 +83,15 @@ namespace p2sr {
 		install_client_buttons( );
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {
-			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_table, "m_nSkin" );
-			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_table, "m_nModelIndex" );
+			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
+			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nModelIndex" );
 		}
 		fields.m_portal = find_client_class( classes, "CProp_Portal" );
 		if( fields.m_portal ) {
-			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_table, "m_vecOrigin" );
-			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_table, "m_bIsPortal2" );
-			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_table, "m_bActivated" );
-			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_table, "m_hFiredByPlayer" );
+			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_vecOrigin" );
+			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bIsPortal2" );
+			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bActivated" );
+			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_hFiredByPlayer" );
 		}
 
 		// every user message reaches the client here; ScoreboardTempUpdate

@@ -323,7 +323,7 @@ namespace p2sr {
 		// tick plus the lead puts it.
 		sdk::server_globals_t& globals = *m_globals;
 		const float            time    = globals.curtime;
-		globals.curtime             = static_cast< float >( m_pacer.think_tick( ) ) * globals.interval_per_tick;
+		globals.curtime                = static_cast< float >( m_pacer.think_tick( ) ) * globals.interval_per_tick;
 		player->Think( );
 		globals.curtime = time;
 
