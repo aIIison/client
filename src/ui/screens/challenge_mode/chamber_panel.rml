@@ -62,12 +62,19 @@
 			</div>
 			<div data-for="entry : board_rows">
 				<div class="board-gap" data-if="entry.gap_before">···</div>
-				<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
+				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared">
 					<span class="mono board-rank">{{ entry.rank }}</span>
-					<span class="board-name">{{ entry.name }}</span>
+					<span class="board-name" data-if="!entry.coop">{{ entry.name }}</span>
+					<div class="board-name" data-if="entry.coop">
+						<div class="board-runner" data-class-atlas="entry.roles">{{ entry.runner }}</div>
+						<div class="board-runner" data-class-pbody="entry.roles">{{ entry.partner }}</div>
+					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 					<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
-					<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
+					<div class="board-link">
+						<div class="button small" data-visible="entry.watch != ''" data-event-click="watch_run(entry.row, 0)">{{ entry.watch }}</div>
+						<div class="button small" data-if="entry.coop" data-visible="entry.watch_partner != ''" data-event-click="watch_run(entry.row, 1)">{{ entry.watch_partner }}</div>
+					</div>
 					<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 				</div>
 			</div>

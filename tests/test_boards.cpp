@@ -124,7 +124,7 @@ namespace p2sr::tests {
 			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && rows[ 0 ].m_can_watch && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && std::strcmp( rows[ 0 ].m_watch[ 0 ], "Watch" ) == 0 && !rows[ 0 ].m_watch[ 1 ][ 0 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 
@@ -174,7 +174,7 @@ namespace p2sr::tests {
 
 			// the demo id from the board the run came from.
 			const leaderboard::runner_t* runner = boards::demo_runner( entries[ 0 ] );
-			const bool                   demo   = runner && boards::demo_id( *runner, leaderboard::source_t::new_boards ) == 166711 && boards::demo_id( *runner, leaderboard::source_t::old_boards ) == 348449;
+			const bool                   demo   = runner && runner->m_demo_id == 166711;
 
 			char rank[ 32 ];
 			char note[ 96 ];
@@ -591,7 +591,7 @@ namespace p2sr::tests {
 			if( !wait_revision( rig.m_boards, revision ) )
 				return false;
 
-			const bool started = rig.m_boards.watch( "sp_a1_intro3", 0 ) && rig.m_boards.downloading( ) && !rig.m_boards.watch( "sp_a1_intro3", 1 );
+			const bool started = rig.m_boards.watch( "sp_a1_intro3", 0, 0 ) && rig.m_boards.downloading( ) && !rig.m_boards.watch( "sp_a1_intro3", 1, 0 );
 			for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
 				rig.m_boards.poll( );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
@@ -601,15 +601,33 @@ namespace p2sr::tests {
 			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
 
 			const bool video = rig.m_boards.watch_video( "sp_a1_intro3", 0 ) && rig.m_log.m_url == "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" &&
-			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99 ) && !rig.m_boards.watch( "sp_a1_intro3", -1 );
+			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99 ) && !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
 
 			// a run without a demo can't be watched.
 			auto board                          = long_board( 20 );
 			board[ 1 ].m_runners[ 0 ].m_demo_id = 0;
 			rig.m_boards.set_board( "sp_a1_intro4", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1 );
+			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1, 0 );
 
-			return started && played && video && no_demo;
+			// a coop run: each button plays its runner's demo, and the partner's
+			// follows into the cache.
+			const std::string                         coop = fixture( "map_coop_47825.json" );
+			std::vector< leaderboard::board_entry_t > runs;
+			const bool                                parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
+			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const auto plays = [ & ]( std::int32_t runner, const char* file, const char* title ) {
+				if( !rig.m_boards.watch( "mp_coop_doors", 0, runner ) )
+					return false;
+				for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
+					rig.m_boards.poll( );
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+				}
+				return rig.m_log.m_played.find( file ) != std::string::npos && rig.m_log.m_title.find( title ) != std::string::npos;
+			};
+			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
+			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
+
+			return started && played && video && no_demo && sides;
 		}
 
 		// --- comparing against a board run (#304) ---
@@ -1280,7 +1298,7 @@ namespace p2sr::tests {
 			actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
 				static_cast< log_t* >( context )->m_boards->panel( map, panel );
 			};
-			actions.m_watch_run = []( void* context, const char* map, std::int32_t row ) {
+			actions.m_watch_run = []( void* context, const char* map, std::int32_t row, std::int32_t ) {
 				static_cast< log_t* >( context )->m_log += std::string( "watch:" ) + map + ":" + std::to_string( row ) + ";";
 				return true;
 			};
@@ -1312,7 +1330,7 @@ namespace p2sr::tests {
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
 			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
 
-			const bool actions_ran = screen.panel( ).watch_run( 12 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
+			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
 			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
 			// a newer answer is picked up at the next frame.

@@ -45,8 +45,8 @@ namespace p2sr::leaderboard {
 	struct runner_t {
 		char         m_profile[ max_profile ];  // SteamID64
 		char         m_name[ max_name ];
-		std::int64_t m_demo_id;       // the new boards' demo id; 0 when none
-		std::int64_t m_changelog_id;  // the run's changelog id; the old boards' demo id
+		std::int64_t m_demo_id;       // as the board the run came from knows its demo; 0 when none
+		std::int64_t m_changelog_id;  // the run's changelog id
 		char         m_youtube_id[ max_video_id ];
 		char         m_autorender_id[ max_video_id ];
 	};
@@ -60,6 +60,7 @@ namespace p2sr::leaderboard {
 		std::int32_t m_portals;       // portals placed; -1 when unknown
 		std::int32_t m_runner_count;  // 1 or 2
 		runner_t     m_runners[ 2 ];
+		bool         m_roles;                       // coop: the first runner hosted, as Atlas (blue), and the second was P-body (orange)
 		char         m_timestamp[ max_timestamp ];  // UTC, ISO 8601 without zone
 	};
 

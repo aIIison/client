@@ -182,10 +182,11 @@ namespace p2sr::boards {
 		// for a bad row.
 		bool be_row( const char* map, std::int32_t row );
 
-		// Watch on a panel row: downloads the run's demo into the demo
-		// cache, then plays it. false for a row without a demo, or while
-		// another download runs.
-		bool watch( const char* map, std::int32_t row );
+		// Watch on a panel row: downloads a runner's demo (0, or 1 for a coop
+		// run's second) into the demo cache, then plays it, while the coop
+		// partner's demo follows it into the cache. false for a runner without
+		// a demo, or while another download runs.
+		bool watch( const char* map, std::int32_t row, std::int32_t runner );
 
 		// Watch video on a panel row: opens its page in the browser.
 		bool watch_video( const char* map, std::int32_t row );
@@ -320,11 +321,14 @@ namespace p2sr::boards {
 
 		// the one demo download: its request, the map and the run's title,
 		// what it last reported, and why the last one failed.
-		board_request_id_t m_download{ invalid_board_request };
-		std::int32_t       m_download_map{ -1 };
-		char               m_download_title[ 160 ]{ };
-		std::int32_t       m_download_percent{ };
-		char               m_download_note[ 96 ]{ };
+		board_request_id_t    m_download{ invalid_board_request };
+		std::int32_t          m_download_map{ -1 };
+		std::int64_t          m_partner_demo{ };  // the coop partner's, fetched next
+		leaderboard::source_t m_partner_source{ };
+		board_request_id_t    m_partner_download{ invalid_board_request };
+		char                  m_download_title[ 256 ]{ };
+		std::int32_t          m_download_percent{ };
+		char                  m_download_note[ 96 ]{ };
 
 		// board runs to compare against (#304, #356): the run chosen per
 		// chamber, their splits, the one run request out (its segments or

@@ -24,12 +24,15 @@ namespace p2sr::boards {
 		std::int32_t m_entry;  // into the board's entries
 		char         m_rank[ 8 ];
 		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
+		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
 		char         m_time[ 16 ];
 		bool         m_you;         // the player's own place
 		bool         m_gap_before;  // places are left out above this one
-		bool         m_can_watch;   // a runner has a demo
-		bool         m_has_video;   // a runner has a YouTube or autorender video
-		bool         m_compared;    // the timer's splits compare against this run (#304)
+		bool         m_coop;
+		bool         m_roles;            // coop: the first runner is blue, the second orange
+		char         m_watch[ 2 ][ 8 ];  // the button for each runner's demo, empty without one
+		bool         m_has_video;        // a runner has a YouTube or autorender video
+		bool         m_compared;         // the timer's splits compare against this run (#304)
 	};
 
 	// what the panel shows for one chamber.
@@ -55,6 +58,10 @@ namespace p2sr::boards {
 	// none or an empty profile.
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept;
 
+	// what a coop runner's robot is called where the host is known: "Blue" for
+	// the first runner, "Orange" for the second.
+	const char* runner_colour( std::size_t runner ) noexcept;
+
 	// one entry as a panel row: its rank, runners and time as the panel
 	// shows them.
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept;
@@ -63,12 +70,9 @@ namespace p2sr::boards {
 	// the player's when they are further down. returns the row count.
 	std::size_t build_rows( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, board_row_t* rows, std::size_t capacity ) noexcept;
 
-	// the runner whose demo Watch plays: the first with one. null for none.
+	// the runner a comparison reads: the first with a demo, else the first
+	// the boards may have segments for. null for none.
 	const leaderboard::runner_t* demo_runner( const leaderboard::board_entry_t& entry ) noexcept;
-
-	// the demo id the leaderboard downloads for that runner, from the board
-	// the entry came from; 0 for none.
-	std::int64_t demo_id( const leaderboard::runner_t& runner, leaderboard::source_t source ) noexcept;
 
 	// the run's video page: YouTube when a runner uploaded one (with its
 	// start time), else the autorender. false, with an empty buffer, when

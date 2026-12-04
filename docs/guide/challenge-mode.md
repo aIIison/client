@@ -47,7 +47,9 @@ look at them. A newer answer shows the next time you open the chapter.
 - **Board**: the chamber's leaderboard, with your place. Each row has **Compare** (make this run
   what your splits compare against, see [Timer, splits, comparisons and the
   ghost](timer-and-ghost.md)), **Watch** (play its demo, see [Demos](demos.md)) and **Video**
-  (opens its page in your browser). A download shows its progress with a **Cancel** button. The
+  (opens its page in your browser). A coop run has **Blue** and **Orange** instead of **Watch**,
+  one beside each player, for the demo from their side (both say **Watch** on older runs, where the
+  boards don't know who hosted). A download shows its progress with a **Cancel** button. The
   tab only appears when the boards know the chamber.
 
 Below the **Your runs** and **PB history** tabs are four rows you can change without leaving the

@@ -52,7 +52,7 @@ namespace p2sr::cm {
 		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
 		// Watch and Watch video on a row of that panel, and stopping a
 		// download; false when it can't.
-		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row );
+		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
 		void ( *m_cancel_download )( void* context );
 		// Compare against this run on a row of that panel (#304): the
@@ -147,7 +147,7 @@ namespace p2sr::cm {
 		void show_board( bool board );
 		void show_history( bool history );
 		void show_stats( bool stats );
-		bool watch_run( std::int32_t row );
+		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row );
 		bool compare_run( std::int32_t row );
 
