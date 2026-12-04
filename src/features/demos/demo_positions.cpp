@@ -64,8 +64,12 @@ namespace p2sr::demos {
 			return;
 
 		const std::int32_t start = positions.back( ).m_tick - final_ticks;
-		if( start <= positions.front( ).m_tick )
+		const std::int32_t late  = positions.front( ).m_tick - start;
+		if( late >= 0 ) {
+			if( late > 0 && late <= max_late_start )
+				positions.insert( positions.begin( ), { start, positions.front( ).m_origin } );
 			return;
+		}
 
 		const auto first = std::find_if( positions.begin( ), positions.end( ), [ start ]( const demo_position_t& position ) {
 			return position.m_tick > start;

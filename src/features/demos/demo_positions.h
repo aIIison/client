@@ -31,9 +31,15 @@ namespace p2sr::demos {
 	// game thread's frame path.
 	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions );
 
-	// only the run itself: a coop demo starts before its run does (its players
-	// load in and drop first) and ends with it, so the run's final time says
-	// where it began. the first position left is at that tick. nothing
+	// the longest a demo starts after its run, in ticks: longer than any
+	// elevator ride. one missing more isn't of the whole run.
+	inline constexpr std::int32_t max_late_start{ 900 };
+
+	// the run on its own timeline: a demo ends with its run, so the final
+	// time says where it began. a coop demo starts before that (its players
+	// load in and drop first) and loses what comes before; one started late,
+	// some way into the elevator (#716, docs/re/ghost.md), waits at its first
+	// position. the first position is then at the run's start. nothing
 	// changes without a time.
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks );
 

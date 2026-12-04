@@ -547,7 +547,7 @@ namespace p2sr::boards {
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) )
 			run.m_status = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
 		else
-			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path, coop_ticks( fetch.m_key ) ) ? run_status_t::reading : run_status_t::unreadable;
+			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path, run_ticks( fetch.m_key ) ) ? run_status_t::reading : run_status_t::unreadable;
 	}
 
 	// a job the worker finished: segments that named none of the split
@@ -587,9 +587,9 @@ namespace p2sr::boards {
 		return nullptr;
 	}
 
-	std::int32_t Boards::coop_ticks( const run_key_t& key ) {
+	std::int32_t Boards::run_ticks( const run_key_t& key ) {
 		const leaderboard::board_entry_t* entry = key.m_map >= 0 ? demo_entry( static_cast< std::size_t >( key.m_map ), key.m_demo ) : nullptr;
-		return entry && entry->m_runner_count > 1 ? ticks_from_centiseconds( entry->m_score, default_interval_per_tick ) : no_time;
+		return entry ? ticks_from_centiseconds( entry->m_score, default_interval_per_tick ) : no_time;
 	}
 
 	void Boards::learn_robots( std::int32_t map, std::int64_t demo, const std::string& path ) {

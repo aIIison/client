@@ -25,7 +25,7 @@
 // becomes that chamber's ghost file. During later attempts the ghost races
 // the run the splits compare against: the PB (the file, or the player's board
 // run's demo when that is the PB), the WR or the run chosen on the Board tab,
-// from its demo. It replays in step with the attempt's tick as a player
+// from its demo. It replays in step with the CM timer as a player
 // model, with a short trail in WorldDraw's ghost layer. Files live in
 // <user data>/ghosts/ and are read and written on a worker; recording and
 // replay run on the game thread and never allocate.
@@ -231,7 +231,6 @@ namespace p2sr::ghost {
 	private:
 		struct job_t {
 			bool                    m_write{ };
-			bool                    m_coop{ };  // load: a coop run's demo, which starts before the run
 			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
 			race_t                  m_race{ };  // load: the run it is
 			std::string             m_path;
@@ -285,6 +284,7 @@ namespace p2sr::ghost {
 		std::size_t             m_cursor{ };
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
+		sample_t                m_at{ };              // the ghost as last shown
 		bool                    m_modelled{ };        // as the player model, not the figure
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 

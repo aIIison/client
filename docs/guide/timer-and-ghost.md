@@ -75,6 +75,8 @@ until you pick another comparison.
 - In coop the ghost is always the robot you play: Atlas races Atlas and P-body races P-body. Each has
   its own saved ghost, and a board run uses the demo of the player who was that robot. Without one
   there is no ghost. Your PB time and splits are shared by both.
+- The ghost follows the timer. If a run's demo started late, some way into the elevator, the ghost
+  waits there until the timer catches up. It also races the run of a demo you watch.
 - The ghost never changes your run. It is a drawing only.
 
 ## Auto-restart

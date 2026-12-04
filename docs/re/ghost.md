@@ -94,7 +94,14 @@ The demo itself always says. Its first sign-on packet holds two network messages
 The slot agreed with `p1_is_host` in every demo that had both. `demos::recorded_robot` reads it.
 
 ### Where the run starts
-A single player demo is as long as its run. A coop demo starts when its player has loaded in, and
+A single player demo ends with its run and usually starts with it, within 3 ticks. Some start late,
+when the recording began some way into the elevator (#716): of 1137 random demos from the old board,
+about 80 start 9 to 203 ticks late. Their first position is where other runs' elevators are that many
+ticks in (Laser Catapult: 128 ticks late, height -186; other runs are at -185 and -175 by then). The
+ghost waits there until the timer reaches it. Four more demos are over 1200 ticks short: not the
+whole run, so they play from their start.
+
+A coop demo starts when its player has loaded in, and
 the timer starts later: the Doors WR (374 ticks) has a host demo of 626 ticks and a guest demo of 421.
 Both end with the run, within 3 ticks by the server tick in their packets. So the run is the last
 `final` ticks of either demo (`demos::keep_run`).

@@ -108,8 +108,12 @@ namespace p2sr::tests {
 			const bool kept = run.size( ) == 8 && run[ 0 ].m_tick == 10 && run[ 0 ].m_origin.m_x == 9.0f && run[ 1 ].m_tick == 12 && run.back( ).m_tick == 30;
 			run             = positions;
 			demos::keep_run( run, no_time );
-			demos::keep_run( run, 40 );
+			demos::keep_run( run, 30 + demos::max_late_start + 1 );
 			const bool whole = run.size( ) == positions.size( ) && run[ 0 ].m_tick == 0;
+
+			// a demo that started 600 ticks into its run waits at its start (#716).
+			demos::keep_run( run, 630 );
+			const bool late = run.size( ) == positions.size( ) + 1 && run[ 0 ].m_tick == -600 && run[ 1 ].m_tick == 0 && run[ 0 ].m_origin.m_x == 0.0f;
 
 			// the server's ticks: the demo's own skip where its game waited.
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 30 );
@@ -155,7 +159,7 @@ namespace p2sr::tests {
 			const bool robots = recorded( 0, 2 ) == robot_t::blue && recorded( 1, 2 ) == robot_t::orange && recorded( 0, 1 ) == robot_t::none &&
 			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
 
-			return kept && whole && robots;
+			return kept && whole && late && robots;
 		}
 
 		bool test_names( ) {
