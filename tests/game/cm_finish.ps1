@@ -131,7 +131,8 @@ if ($states.Count -eq 5) {
     $before = [int]$states[0].Groups[2].Value
     $rewound = [int]$states[1].Groups[2].Value
     $started = [int]$states[3].Groups[2].Value
-    Test-Check 'the position went back 5 s' ($rewound -ge $before - 300 -and $rewound -le $before - 300 + 120) $statesDetail
+    $target = [Math]::Max(0, $before - 300)  # a short attempt's demo starts less than 5 s back
+    Test-Check 'the position went back 5 s' ($rewound -lt $before -and $rewound -ge $target -and $rewound -le $target + 120) $statesDetail
     Test-Check 'the position went back to the start' ($started -le 120) $statesDetail
 }
 
