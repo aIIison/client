@@ -68,7 +68,7 @@ namespace p2sr {
 
 - `snake_case.h` / `.cpp`. Never `.hpp`.
 - `#pragma once` in every header. No include guards.
-- Every `src/` subfolder is an include directory: `#include "hook.h"`, not `"memory/hook.h"`.
+- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong.
 - **Include order** (manual, with a blank line between groups):
   1. in a `.cpp`, its own header first;
   2. project headers (bare quoted names);
