@@ -128,6 +128,21 @@ from 0.
 - **Risks:** a demo that really ends within the window after a seek (a seek past its end) keeps
   the controls up for at most `seek_reload_frames` more frames.
 
+### Switching sides
+
+Issue #667: a coop run's other demo plays on from the same moment.
+
+- **Evidence (files):** every packet starts with the server's tick (message type 4, 6 bits, then 32
+  bits). Both players' demos of a run hold the same ones. A demo's own ticks don't map to them one
+  to one: in a demo of the Doors WR the difference is 109 up to its tick 237 and 68 from 300 on, as
+  the game waited for the start. A guest's demo holds about every third tick.
+- **Evidence (game, Windows, hidden run):** paused at game tick 399 on the blue side, the orange one
+  went on at 398, its nearest packet, and the timer from 1.31 to 1.30. A `demo_gototick` on the
+  demo's first playing frame landed 3 to 6 ticks off, and one issued with `playdemo` was lost, so
+  the seek waits for `switch_settle_ticks`.
+- **Used by:** `demos::demo_tick_at`, `Client::switch_demo`, `PlaybackControls::switch_demo`; the
+  timer counts a coop board run from the server's tick it started at (`watched_run.cpp`).
+
 ### Playing a demo over a challenge mode map
 
 Issue #426: Watch demo on the run-finished panel played nothing.

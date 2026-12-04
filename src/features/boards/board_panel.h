@@ -2,6 +2,7 @@
 
 #include "board.h"
 #include "leaderboard.h"
+#include "robot.h"
 
 #include <array>
 #include <cstddef>
@@ -58,9 +59,9 @@ namespace p2sr::boards {
 	// none or an empty profile.
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept;
 
-	// what a coop runner's robot is called where the host is known: "Blue" for
-	// the first runner, "Orange" for the second.
-	const char* runner_colour( std::size_t runner ) noexcept;
+	// who a coop run's first or second runner was; none where the board doesn't
+	// say who hosted.
+	robot_t runner_robot( const leaderboard::board_entry_t& entry, std::size_t runner ) noexcept;
 
 	// one entry as a panel row: its rank, runners and time as the panel
 	// shows them.

@@ -111,6 +111,11 @@ seek bar you can click. The buttons:
 | **+5 s** | Right arrow | Forward five seconds |
 | **Frame** | F | One frame forward |
 | **Slower** / **Faster** | Down / Up arrow | Changes the speed, shown between them |
+| **Blue: name** / **Orange: name** | B | A coop run from a board: switches to that player's side |
 | **Stop** | Esc | Ends the demo |
 
 Going back keeps the bar up and shows where the demo now is.
+
+Switching sides goes on from the same moment, paused or not, at the same speed. The other player's
+demo downloads while you watch; if it isn't there yet, the run plays on until it is, and the bar
+says so. If it can't be downloaded, the side you are on stays.

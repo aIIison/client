@@ -65,13 +65,16 @@ namespace p2sr::boards {
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
 				if( entry.m_runners[ runner ].m_demo_id > 0 )
-					copy_text( row.m_watch[ runner ], entry.m_roles ? runner_colour( runner ) : "Watch" );
+					copy_text( row.m_watch[ runner ], entry.m_roles ? robot_label( runner_robot( entry, runner ) ) : "Watch" );
 			}
 		}
 	}
 
-	const char* runner_colour( std::size_t runner ) noexcept {
-		return runner == 0 ? "Blue" : "Orange";
+	robot_t runner_robot( const leaderboard::board_entry_t& entry, std::size_t runner ) noexcept {
+		if( !entry.m_roles )
+			return robot_t::none;
+
+		return runner == 0 ? robot_t::blue : robot_t::orange;
 	}
 
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept {

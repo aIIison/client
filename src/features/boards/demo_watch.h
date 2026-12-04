@@ -38,6 +38,9 @@ namespace p2sr::boards {
 		// false when it didn't play; then nothing waits.
 		bool play( const char* path, const char* title );
 
+		// another demo takes over from the one that plays: the wait starts anew.
+		void keep( ) noexcept;
+
 		// stops waiting; the screen doesn't come back by itself.
 		void cancel( );
 

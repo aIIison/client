@@ -43,6 +43,22 @@ namespace p2sr::demos {
 	robot_t recorded_robot( const std::uint8_t* bytes, std::size_t size );
 	robot_t recorded_robot_file( const std::string& path );
 
+	// a packet's tick in the demo and the server's tick it holds. demos of the
+	// same run from both coop players share the server's ticks; a demo's own
+	// skip where its game waited, so they don't map one to one.
+	struct server_tick_t {
+		std::int32_t m_tick;
+		std::int32_t m_server;
+	};
+
+	// every packet's, in file order; empty for a demo that can't be read. the
+	// file version reads the whole file: never per frame.
+	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks );
+	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks );
+
+	// the demo's tick at the packet nearest to a server tick; -1 without any.
+	std::int32_t demo_tick_at( const std::vector< server_tick_t >& ticks, std::int32_t server_tick ) noexcept;
+
 	// the tick of the demo's first packet after its sync tick with a tick
 	// above 0: where its recording's tick pairs start (the demo start fix,
 	// #545, demo_start.h). false, with tick -1, when the file has none or

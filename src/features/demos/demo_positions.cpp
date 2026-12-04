@@ -5,6 +5,7 @@
 #include "files.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -38,6 +39,7 @@ namespace p2sr::demos {
 		// the sign-on starts with the server's text, then its info
 		// (docs/re/ghost.md): how many bits lead up to the player's slot.
 		constexpr std::size_t   message_type_bits{ 6 };
+		constexpr std::uint32_t message_tick{ 4 };
 		constexpr std::uint32_t message_print{ 16 };
 		constexpr std::uint32_t message_server_info{ 8 };
 		constexpr std::size_t   bits_before_slot{ 162 };
@@ -103,6 +105,38 @@ namespace p2sr::demos {
 		std::string   bytes( server_info_reach, '\0' );
 		file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
 		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), static_cast< std::size_t >( file.gcount( ) ) );
+	}
+
+	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks ) {
+		ticks.clear( );
+		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
+			message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
+			if( frame.m_command == command_packet && frame.m_tick >= 0 && message.read( message_type_bits ) == message_tick )
+				ticks.push_back( { frame.m_tick, static_cast< std::int32_t >( message.read( 32 ) ) } );
+			return true;
+		} );
+	}
+
+	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks ) {
+		std::string bytes;
+		if( read_file( path, bytes ) )
+			read_server_ticks( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), ticks );
+		else
+			ticks.clear( );
+	}
+
+	std::int32_t demo_tick_at( const std::vector< server_tick_t >& ticks, std::int32_t server_tick ) noexcept {
+		std::int32_t found{ -1 };
+		std::int32_t nearest{ };
+		for( const server_tick_t& tick : ticks ) {
+			const std::int32_t distance = std::abs( tick.m_server - server_tick );
+			if( found < 0 || distance < nearest ) {
+				found   = tick.m_tick;
+				nearest = distance;
+			}
+		}
+
+		return found;
 	}
 
 	bool first_packet_tick( const std::uint8_t* bytes, std::size_t size, std::int32_t& tick ) {

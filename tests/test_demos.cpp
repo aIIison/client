@@ -111,6 +111,25 @@ namespace p2sr::tests {
 			demos::keep_run( run, 40 );
 			const bool whole = run.size( ) == positions.size( ) && run[ 0 ].m_tick == 0;
 
+			// the server's ticks: the demo's own skip where its game waited.
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 30 );
+			const auto                  say  = [ & ]( std::int32_t tick, std::uint32_t server_tick ) {
+                add_packet( demo, 2, tick, { }, 8 );
+                const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+                for( std::size_t index = 0; index < 8; ++index )
+                    demo[ demo.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
+			};
+			std::vector< demos::server_tick_t > ticks;
+			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
+			const bool silent = ticks.empty( ) && demos::demo_tick_at( ticks, 100 ) == -1;
+			say( 0, 109 );
+			say( 3, 112 );
+			say( 60, 130 );
+			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
+			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0;
+			if( !silent || !told )
+				return false;
+
 			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
 				std::vector< std::uint8_t > message( 64, 0 );
 				std::size_t                 at{ };
