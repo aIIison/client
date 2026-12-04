@@ -183,7 +183,7 @@ asked.
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
 | `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
-| `instant_savestates` | none | replaces the game's memory allocator from the start, in Run mode too; saving and loading stay Practice only | `tests/game/cm_savestates.ps1` | off by default; Run mode refuses a savestate | pending |
+| `instant_savestates` | none | replaces the game's memory allocator from the start, in Run mode too; saving and loading stay Practice only | `tests/game/cm_savestates.ps1` | on by default (#713); Run mode refuses a savestate | pending |
 | `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
 | `noclip` | R-cmd | changes movement | as above | off in Run mode | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |

@@ -27,6 +27,13 @@ namespace p2sr {
 			return;
 		}
 
+		// the tests' clients run in a process that never loads the game.
+		if( this != &g_client ) {
+			row               = 0;
+			m_instant_problem = "they need the game";
+			return;
+		}
+
 		char error[ 160 ];
 		if( savestates::install_early( error, sizeof( error ) ) )
 			return;

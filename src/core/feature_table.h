@@ -200,7 +200,7 @@ namespace p2sr {
 	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
-	    { "instant_savestates", 0, 1, "keep savestates in memory instead of save files, from the next start: they load in a moment, without a loading screen, and work in challenge mode with the timer and splits; each takes about 350 MB", run_status_t::pending_approval, feature_group_t::client },
+	    { "instant_savestates", 1, 1, "keep savestates in memory instead of save files, from the next start: they load in a moment, without a loading screen, and work in challenge mode with the timer and splits; each takes about 350 MB", run_status_t::pending_approval, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

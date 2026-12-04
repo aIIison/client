@@ -28,11 +28,14 @@ switch on and off in *Settings > Client > Practice* and work only in Practice mo
 | Segment loops | **Restart segment**, **Loop between bookmarks**, **Loop between splits** | Go back to the start of the looping segment; loop from bookmark 1 to bookmark 2; or loop between two split zones |
 | Custom EHM | **Set slot serial** | The next time the entity in the **EHM entity slot** setting is removed, its slot gets the **EHM serial** setting's serial (16384 by default, the one that causes entity handle misinterpretation). The game says which slot changed |
 
-**Instant savestates** (*Settings > Client > Practice*, off by default) keeps savestates
-in memory, from the next start of the game. They load in a moment without a loading screen, and they
-work in challenge mode: the timer and the splits go back too. Each one takes about 350 MB of memory
-and lasts until you change the map or quit. While it is on, the run badge says the setup isn't
-verified, because verifiers haven't approved it yet.
+Savestates are kept in memory. They load in a moment without a loading screen, and they work in
+challenge mode: the timer and the splits go back too. Each one takes about 350 MB of memory and
+lasts until you change the map or quit. If that can't start, `p2sr_status` says why, and savestates
+use the game's own save files instead: slower, and not in challenge mode.
+
+To always use the save files, turn off **Instant savestates** in *Settings > Client > Practice* and
+start the game again. While it is on, the run badge says "fixes not verified", because it replaces
+the game's memory manager in Run mode too and verifiers haven't approved that yet.
 
 **Loop between splits** uses the two split zones named in *Settings > Client > Practice*:
 **Loop start split** (**First split zone** by default) and **Loop end split** (**Next split zone**
