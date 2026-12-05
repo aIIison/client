@@ -55,6 +55,10 @@ static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* p
 		const p2sr_timer_reset_event_t* reset = (const p2sr_timer_reset_event_t*)payload;
 		snprintf( text, sizeof( text ), "%d %d", (int)reset->m_timer, (int)reset->m_ticks );
 		g_api->store_set( g_mod, "timer_reset", text );
+	} else if( event == P2SR_EVENT_ENTITY_INPUT ) {
+		const p2sr_entity_input_event_t* input = (const p2sr_entity_input_event_t*)payload;
+		snprintf( text, sizeof( text ), "%s %s %d", input->m_target_name, input->m_input_name, (int)input->m_tick );
+		g_api->store_set( g_mod, "last_input", text );
 	} else if( event == P2SR_EVENT_TIMER_FINISH ) {
 		const p2sr_timer_finish_event_t* finish = (const p2sr_timer_finish_event_t*)payload;
 		snprintf( text, sizeof( text ), "%d %d %.3f %d", (int)finish->m_timer, (int)finish->m_ticks, finish->m_seconds,
@@ -122,6 +126,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_SPLIT, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_RESET, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_FINISH, on_event, NULL );
+	failures += !api->add_listener( mod, P2SR_EVENT_ENTITY_INPUT, on_event, NULL );
 	failures += api->timer_ticks( mod, P2SR_TIMER_FULLGAME ) != 0;           // no timer in the tests
 	failures += api->timer_ticks( mod, 7 ) != 0;                             // no such timer
 	failures += api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );  // a pair only once

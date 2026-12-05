@@ -162,7 +162,7 @@ namespace p2sr::mods {
 		std::unique_ptr< instance_t >& add_instance( );
 		void                           load( const std::string& root, const std::string& folder_name, bool first_party );
 		void                           unload( instance_t& instance );
-		void                           update_frame_listener( );
+		void                           update_listeners( );
 		bool                           allowed( const instance_t& instance ) const noexcept;
 		void                           deliver( p2sr_event_t event, const void* payload ) const;
 
@@ -178,6 +178,7 @@ namespace p2sr::mods {
 		run_mode_t                                   m_mode{ run_mode_t::run };
 		p2sr_game_state_t                            m_state{ };
 		bool                                         m_listening_frame{ };
+		bool                                         m_listening_input{ };
 		bool                                         m_started{ };
 	};
 }

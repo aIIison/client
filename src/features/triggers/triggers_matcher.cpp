@@ -26,21 +26,38 @@ namespace p2sr::triggers {
 		m_listener = listener;
 
 		const bool added = events.add_listener< level_start_event_t >( &on_level_start_event, this ) && events.add_listener< level_end_event_t >( &on_level_end_event, this ) &&
-		                   events.add_listener< entity_input_event_t >( &on_entity_input_event, this ) && events.add_listener< portal_placed_event_t >( &on_portal_event, this ) &&
-		                   events.add_listener< cm_flags_event_t >( &on_flags_event, this ) && events.add_listener< frame_event_t >( &on_frame_event, this ) &&
-		                   events.add_listener< crouch_fly_event_t >( &on_crouch_fly_event, this );
+		                   events.add_listener< portal_placed_event_t >( &on_portal_event, this ) && events.add_listener< cm_flags_event_t >( &on_flags_event, this ) &&
+		                   events.add_listener< frame_event_t >( &on_frame_event, this ) && events.add_listener< crouch_fly_event_t >( &on_crouch_fly_event, this );
 		if( !added )
 			remove( );
+		else
+			listen_inputs( );
 
 		return added;
+	}
+
+	void Matcher::listen_inputs( ) {
+		bool wanted = false;
+		for( const rule_t& rule : m_set.m_rules )
+			wanted = wanted || rule.m_kind == rule_kind_t::entity;
+		wanted = wanted && m_active && m_events;
+		if( wanted == m_listening_inputs )
+			return;
+
+		if( wanted )
+			wanted = m_events->add_listener< entity_input_event_t >( &on_entity_input_event, this );
+		else
+			m_events->remove_listener< entity_input_event_t >( &on_entity_input_event, this );
+		m_listening_inputs = wanted;
 	}
 
 	void Matcher::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
-		m_events      = nullptr;
-		m_listener    = { };
-		m_status[ 0 ] = '\0';
+		m_events           = nullptr;
+		m_listening_inputs = false;
+		m_listener         = { };
+		m_status[ 0 ]      = '\0';
 	}
 
 	bool Matcher::set( const trigger_set_t& set, bool coop, const char* category ) {
@@ -69,6 +86,7 @@ namespace p2sr::triggers {
 		}
 		m_active = true;
 		++m_revision;
+		listen_inputs( );
 
 		return true;
 	}
@@ -80,6 +98,7 @@ namespace p2sr::triggers {
 		m_states.clear( );
 		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
 		++m_revision;
+		listen_inputs( );
 	}
 
 	const char* finish_name( const trigger_set_t& set ) noexcept {

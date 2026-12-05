@@ -448,11 +448,17 @@ namespace p2sr::triggers {
 		static void on_crouch_fly_event( void* context, const crouch_fly_event_t& event );
 		static void on_frame_event( void* context, const frame_event_t& event );
 
+		// entity inputs are heard only while the active set has a rule for
+		// one: the engine formats each input for its listeners, and maps send
+		// many a tick (#761).
+		void listen_inputs( );
+
 		Events*                     m_events{ };
 		listener_t                  m_listener{ };
 		trigger_set_t               m_set;
 		std::vector< rule_state_t > m_states;
 		bool                        m_active{ };
+		bool                        m_listening_inputs{ };
 		bool                        m_running{ };
 		char                        m_status[ 160 ]{ };
 		std::int32_t                m_start_tick{ };
