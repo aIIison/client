@@ -540,6 +540,19 @@ namespace p2sr {
 					m_has_commands.store( false, std::memory_order_release );
 				}
 			}
+			// a switch closes one screen and opens another. loading the new
+			// one's document (up to a second for a big page) between the two
+			// would let the closing screen fade out first, showing what is
+			// behind for a frame or more (#758): every document the batch
+			// opens is loaded before any of it applies.
+			for( const ui_command_t& command : commands ) {
+				if( command.m_kind != ui_command_t::kind_t::open )
+					continue;
+				for( screen_t& screen : m_screens ) {
+					if( screen.m_id == command.m_name )
+						load( screen );
+				}
+			}
 			for( ui_command_t& command : commands )
 				apply( command );
 		}
@@ -683,7 +696,11 @@ namespace p2sr {
 	// behind them shows through. switching back to a page that is still whole
 	// underneath fades out the pages over it instead.
 	void UiBackend::show_screen( screen_t& screen ) {
-		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		// the pages as they are on screen now: Show brings the document up to
+		// date at once, tens of milliseconds for a big page, and a page held
+		// at what it reached after that would have faded part way already,
+		// showing what is behind (#758). the hold starts after it.
+		const double before = ui_clock( );
 		screen.m_document->Show( );
 		screen.m_open     = true;
 		m_backdrop_wanted = true;
@@ -691,7 +708,7 @@ namespace p2sr {
 
 		const double      now   = ui_clock( );
 		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
-		const bool        whole = screen.m_fading && screen.m_fade.opacity( now ) >= 1.0f;
+		const bool        whole = screen.m_fading && screen.m_fade.opacity( before ) >= 1.0f;
 		for( screen_t& other : m_screens ) {
 			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
 			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
@@ -701,9 +718,10 @@ namespace p2sr {
 				other.m_document->PullToFront( );
 				other.m_fade.start( 0.0f, now );
 			} else {
-				other.m_fade.hold( now );
+				other.m_fade.hold( other.m_fade.opacity( before ), now );
 			}
 		}
+		route_pointer( );
 		// a document whose body says p2sr-open="instant" (the loading
 		// screen, #312) is fully opaque on the frame it opens: that frame may
 		// stay on screen for a second, and the first frame of a load already
@@ -729,9 +747,39 @@ namespace p2sr {
 			screen.m_document->PullToFront( );
 		screen.m_open = false;
 		m_sounds.request( ui_sound_t::close, ui_clock( ) );
-		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+		route_pointer( );
 		start_fade( screen, 0.0f );
+	}
+
+	// the pointer reaches only the top open screen (#758). a screen under
+	// another (the main menu under Settings) shows around it, and a click
+	// there would focus it, which pulls it in front of the open screen
+	// with no fade: the screen on top would seem gone, though still open,
+	// drawn and taking the keys. a closing screen takes none either.
+	void UiBackend::route_pointer( ) {
+		const screen_t* top = top_screen( );
+		for( screen_t& screen : m_screens ) {
+			if( !screen.m_document )
+				continue;
+			if( &screen == top )
+				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+			else
+				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+		}
+	}
+
+	// the open screen in front of the others; null with none open.
+	UiBackend::screen_t* UiBackend::top_screen( ) {
+		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
+			const Rml::ElementDocument* document = m_context->GetDocument( index );
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_open && screen.m_document == document )
+					return &screen;
+			}
+		}
+
+		return nullptr;
 	}
 
 	void UiBackend::start_fade( screen_t& screen, float target ) {
@@ -750,7 +798,6 @@ namespace p2sr {
 		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
 		if( !screen.m_open ) {
 			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
-			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 			screen.m_fade.settle( 0.0f, m_fade_now );
 		}
 		screen.m_fading = false;
@@ -1510,9 +1557,17 @@ namespace p2sr {
 		case os::input_kind_t::mouse_move:
 			m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
 			break;
-		case os::input_kind_t::mouse_down:
+		case os::input_kind_t::mouse_down: {
 			m_context->ProcessMouseButtonDown( event.m_button, modifiers );
+			// a click on nothing (beside a screen that doesn't fill the
+			// window) takes the focus off every document; the top screen
+			// keeps it, so its keys (Escape) still work.
+			const Rml::Element* focus = m_context->GetFocusElement( );
+			screen_t*           top   = top_screen( );
+			if( top && ( !focus || !focus->GetOwnerDocument( ) ) )
+				top->m_document->Focus( );
 			break;
+		}
 		case os::input_kind_t::mouse_up:
 			m_context->ProcessMouseButtonUp( event.m_button, modifiers );
 			break;
@@ -1571,11 +1626,7 @@ namespace p2sr {
 				if( screen.m_id != command.m_name )
 					continue;
 
-				if( !screen.m_document ) {
-					screen.m_document = m_context->LoadDocument( screen.m_path );
-					screen.m_style    = adopt( screen.m_document );
-					watch_commit_fields( screen.m_document );
-				}
+				load( screen );
 				if( screen.m_document && !screen.m_open ) {
 					show_screen( screen );
 					return;
@@ -1692,8 +1743,14 @@ namespace p2sr {
 			element.m_fade.settle( 1.0f, now );
 			element.m_scale.settle( 1.0f, now );
 			element.m_opacity.settle( 1.0f, now );
-			if( element.m_document )
+			// a HUD element only shows things (the HUD editor finds the one
+			// under the pointer itself). its body fills the window, and a
+			// click it took would focus it and pull it in front of the
+			// screens (#758).
+			if( element.m_document ) {
+				element.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+			}
 			m_hud.push_back( std::move( element ) );
 			break;
 		}
@@ -1782,6 +1839,17 @@ namespace p2sr {
 			Rml::ReleaseTexture( command.m_text );
 			break;
 		}
+	}
+
+	// a screen's document loads the first time it opens and stays loaded,
+	// hidden, once it closes (RmlUi leaves hidden documents alone, #758).
+	void UiBackend::load( screen_t& screen ) {
+		if( screen.m_document )
+			return;
+
+		screen.m_document = m_context->LoadDocument( screen.m_path );
+		screen.m_style    = adopt( screen.m_document );
+		watch_commit_fields( screen.m_document );
 	}
 
 	UiBackend::style_t UiBackend::adopt( Rml::ElementDocument* document ) const {

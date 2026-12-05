@@ -500,6 +500,9 @@ namespace p2sr {
 		void        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );
+		void        load( screen_t& screen );
+		void        route_pointer( );
+		screen_t*   top_screen( );
 		style_t     adopt( Rml::ElementDocument* document ) const;
 		void        restyle( Rml::ElementDocument* document, const style_t& own ) const;
 		void        restyle_all( ) const;

@@ -459,17 +459,21 @@ namespace p2sr::tests {
 			// a page left inside its screen group (#645) stays as it is while
 			// the next one fades in over it, and is gone only then; opened
 			// again meanwhile, it is whole at once.
+			// held at what it showed when the switch began, from when the
+			// next page is shown: here 50 ms later, the time a big page takes
+			// to come up to date (#758).
 			screen_fade_t next;
+			const double  shown = 40.0 + 0.05;
 			fade.start( 0.0f, 40.0 );
-			fade.hold( 40.0 );
-			next.start( 1.0f, 40.0 );
+			fade.hold( fade.opacity( 40.0 ), shown );
+			next.start( 1.0f, shown );
 			for( const double share : { 0.0, 0.3, 0.6, 0.99 } ) {
-				if( fade.done( 40.0 + length * share ) || fade.opacity( 40.0 + length * share ) != 1.0f )
+				if( fade.done( shown + length * share ) || fade.opacity( shown + length * share ) != 1.0f )
 					return false;
 			}
-			const double crossed = 40.0 + length + 1e-9;
+			const double crossed = shown + length + 1e-9;
 			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
-			fade.hold( 50.0 );
+			fade.hold( fade.opacity( 50.0 ), 50.0 );
 			fade.start( 1.0f, 50.0 + length * 0.5 );
 
 			// shown at once, even halfway through a fade out (p2sr-open="instant").
@@ -822,6 +826,47 @@ namespace p2sr::tests {
 			if( !( shown && shrunk && quiet && guarded ) )
 				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", shown, shrunk, quiet, log.m_misses, guarded );
 			return shown && shrunk && quiet && guarded;
+		}
+
+		// a hidden document costs nothing a frame (#758): a change made in it
+		// while hidden waits, and is applied on the frame it's shown again.
+		bool test_ui_hidden_document_idle( ) {
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			bool                  shown = false, idle = false, caught_up = false;
+			Rml::Context*         context  = Rml::CreateContext( "hidden_idle", { 640, 360 } );
+			Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>p { opacity: 0.5; } p.on { opacity: 1; }</style></head>"
+			                                                                            "<body><p id=\"row\">row</p></body></rml>" )
+			                                         : nullptr;
+			Rml::Element*         row      = document ? document->GetElementById( "row" ) : nullptr;
+			if( row ) {
+				document->Show( );
+				context->Update( );
+				shown = row->GetComputedValues( ).opacity( ) == 0.5f;
+
+				document->Hide( );
+				context->Update( );
+				row->SetClass( "on", true );
+				context->Update( );
+				idle = row->GetComputedValues( ).opacity( ) == 0.5f;
+
+				document->Show( );
+				context->Update( );
+				caught_up = row->GetComputedValues( ).opacity( ) == 1.0f;
+			}
+			if( document )
+				document->Close( );
+			Rml::RemoveContext( "hidden_idle" );
+			Rml::Shutdown( );
+
+			if( !( shown && idle && caught_up ) )
+				std::printf( "\n  shown=%d idle=%d caught_up=%d\n", shown, idle, caught_up );
+			return shown && idle && caught_up;
 		}
 
 		bool test_hud_speed( ) {
@@ -2691,6 +2736,7 @@ namespace p2sr::tests {
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },
