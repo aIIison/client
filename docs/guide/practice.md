@@ -12,7 +12,9 @@ run](legal-runs.md).
   [Fullgame screen](fullgame.md), or
 - open **Practice** on the main menu. It lists every map under the same chapter pills as
   challenge mode (with **Coop** pills for the courses), a table with **#**, **Map** and **File**,
-  and **Start in practice** (Enter). It reopens on the map you started last.
+  and **Start in practice** (Enter). It reopens on the map you started last. A coop map starts
+  as Solo Co-op (both robots on your screen) unless you're hosting a coop game, where it starts
+  with your partner.
 
 ## The tools
 

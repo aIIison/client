@@ -184,6 +184,12 @@ namespace p2sr::cm {
 	// unknown partner may not have joined yet.
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
+	// a coop map from the Practice screen outside any coop session starts
+	// as Solo Co-op (#770): a splitscreen game of its own, like the
+	// Fullgame screen's (#401). in a session the host starts it with the
+	// partner (coop_partner_ready), and a guest can't, as before.
+	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
+
 	// what it says when the coop lobby can't open (its row is off, or it
 	// isn't connected to the game; p2sr_status says why).
 	inline constexpr const char* lobby_unavailable_text{ "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };

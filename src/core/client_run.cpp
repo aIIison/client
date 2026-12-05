@@ -509,6 +509,17 @@ namespace p2sr {
 		return start_map( map, true );
 	}
 
+	bool Client::start_solo_coop( const char* map ) {
+		if( !map || !cm::coop_map( map ) )
+			return false;
+
+		// a map command from a challenge mode session ends in a fatal error
+		// (see start_map); leaving the map first doesn't.
+		char command[ 96 ];
+		std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
+		return run_command( command );
+	}
+
 	void Client::level_started( const char* map ) {
 		remember_options( );
 		restore_options( true );
