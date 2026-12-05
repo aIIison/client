@@ -14,6 +14,10 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-05 — maintainer — Ui can take a screen away (contract)
+**Decision:** the contract change in #767 is approved as proposed, append only: `Ui` gets `remove_screen( id )`, and adding a screen id that already exists replaces that screen instead of adding a second one.
+**Means:** `ui/ui.h` and its section of docs/contracts.md gain the call and the replace rule; the mod loader removes a mod's screens when it unloads (#762).
+
 ### 2026-12-04 — maintainer — Game objects use the SDK's names
 **Decision:** a field the game owns is named as the Source SDK names it (`m_vecOrigin`, `m_fFlags`, and a plain name where the SDK has no prefix). Our own structs keep `m_` snake_case. Engine, fixes and frontend code read game objects through typed fields and named methods, never through raw offsets.
 **Means:** [#725](https://github.com/aIIison/client/issues/725). `docs/style.md` has the naming row and the rule on reading game objects. Each PR of the issue renames the fields it uses, checked against the SDK headers and `docs/re/`; there are no rename-only PRs.

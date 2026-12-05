@@ -260,6 +260,10 @@ values are read once per frame and only the ones marked dirty are pushed.
 - `available( )`: the backend is drawing; otherwise every call is a safe no-op.
 - Screens: `add_screen( id, document )`, `open( id )`, `close( id )`, `close_all( )`,
   `showing( id )`. An open screen takes mouse and keyboard until it closes.
+- Removing screens (#767, appended): `remove_screen( id )` closes the screen if open, unloads its
+  document and forgets the id, so opening it again does nothing until it is added again. Adding
+  an id that is already there replaces that screen the same way (one entry per id). The mod
+  loader removes a mod's screens when it unloads.
 - Data models: `create_model( name )`, `destroy_model( )`, `bind_toggle` / `bind_integer` /
   `bind_decimal` / `bind_text` (pointers into the producer's own storage), `bind_list( name,
   fields, rows, row_size, row_count )` for tables such as the chamber list and the attempt bars

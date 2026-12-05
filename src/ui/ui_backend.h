@@ -119,6 +119,34 @@ namespace p2sr {
 		return height > 0 ? static_cast< float >( height ) / 900.0f : 1.0f;
 	}
 
+	// the screens by id (#762): one entry for each. adding an id that is
+	// there replaces its entry, and removing one erases it; drop runs on the
+	// entry going away first (the backend closes its document). templates so
+	// the tests can run them without RmlUi.
+	template < typename screen_t, typename drop_fn_t >
+	void put_screen( std::vector< screen_t >& screens, screen_t screen, drop_fn_t drop ) {
+		for( screen_t& entry : screens ) {
+			if( entry.m_id == screen.m_id ) {
+				drop( entry );
+				entry = std::move( screen );
+				return;
+			}
+		}
+		screens.push_back( std::move( screen ) );
+	}
+
+	template < typename screen_t, typename drop_fn_t >
+	bool erase_screen( std::vector< screen_t >& screens, const std::string& id, drop_fn_t drop ) {
+		for( auto it = screens.begin( ); it != screens.end( ); ++it ) {
+			if( it->m_id == id ) {
+				drop( *it );
+				screens.erase( it );
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// a command queued by Ui on the game thread for the render thread.
 	struct ui_command_t {
 		enum class kind_t : std::uint8_t {
@@ -143,6 +171,7 @@ namespace p2sr {
 			hud_style,  // set_hud_element_style (#512)
 			probe,
 			release_image,  // the texture of a picture ui_images.h dropped (#314)
+			remove_screen,  // Ui::remove_screen (#762)
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -511,6 +540,7 @@ namespace p2sr {
 		bool        visible( ) const noexcept;
 		void        show_screen( screen_t& screen );
 		void        hide_screen( screen_t& screen );
+		void        drop_screen( screen_t& screen );
 		void        start_fade( screen_t& screen, float target );
 		void        end_fade( screen_t& screen );
 		void        show_hud( hud_t& element, bool visible );

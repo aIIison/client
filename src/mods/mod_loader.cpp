@@ -1094,8 +1094,9 @@ namespace p2sr::mods {
 		for( const std::string& element : instance.m_hud )
 			api_access_t::drop_hud_element( &instance, element );
 		if( Ui* ui = m_services.m_ui ) {
+			// taken away, not just closed: a reload adds them again (#762).
 			for( const std::string& screen : instance.m_screens )
-				ui->close( screen.c_str( ) );
+				ui->remove_screen( screen.c_str( ) );
 			for( const std::string& stylesheet : instance.m_stylesheets )
 				ui->remove_stylesheet( stylesheet.c_str( ) );
 			if( instance.m_model != invalid_model )

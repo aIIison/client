@@ -764,6 +764,20 @@ namespace p2sr {
 		start_fade( screen, 0.0f );
 	}
 
+	// a screen going away (#762): out of the open count and the fades, its
+	// document closed (RmlUi unloads it at its next update).
+	void UiBackend::drop_screen( screen_t& screen ) {
+		if( screen.m_open )
+			m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
+		if( screen.m_fading )
+			--m_fading;
+		if( screen.m_document )
+			screen.m_document->Close( );
+		screen.m_document = nullptr;
+		screen.m_open     = false;
+		screen.m_fading   = false;
+	}
+
 	// the pointer reaches only the top open screen (#758). a screen under
 	// another (the main menu under Settings) shows around it, and a click
 	// there would focus it, which pulls it in front of the open screen
@@ -1638,7 +1652,11 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false } );
+			put_screen( m_screens, screen_t{ command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false }, [ this ]( screen_t& old ) { drop_screen( old ); } );
+			break;
+		case kind_t::remove_screen:
+			erase_screen( m_screens, command.m_name, [ this ]( screen_t& old ) { drop_screen( old ); } );
+			route_pointer( );
 			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
