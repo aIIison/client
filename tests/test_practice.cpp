@@ -378,7 +378,7 @@ namespace p2sr::tests {
 		}
 
 		// #619: instant savestates go to the bridge instead of the game's save,
-		// never in coop; without them challenge mode says what to switch on.
+		// never in coop; without them challenge mode says why they're off.
 		bool test_practice_instant_savestates( ) {
 			fake_engine_t engine;
 			Events        events;
@@ -401,9 +401,9 @@ namespace p2sr::tests {
 			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
 			engine.m_timescale = 1.0f;
 
-			// on without a setting (#713), and refused in Run mode, where the
-			// row behind them is off whatever it is set to.
-			const bool on = feature_info( feature_t::instant_savestates ).m_default == 1 && feature_info( feature_t::savestates ).m_default == 1;
+			// refused in Run mode, where the savestates row is off whatever
+			// it is set to.
+			const bool on = feature_info( feature_t::savestates ).m_default == 1;
 			engine.m_mode = run_mode_t::run;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
@@ -426,7 +426,7 @@ namespace p2sr::tests {
 			engine.m_timescale         = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.remove( );
-			return on && refused && ok && engine.m_commands.size( ) == 2 && engine.said( "need Instant savestates: switched off" );
+			return on && refused && ok && engine.m_commands.size( ) == 2 && engine.said( "need the in-memory kind, which isn't running: switched off" );
 		}
 
 		// #208: savestates are the game's own save and load under the slot's

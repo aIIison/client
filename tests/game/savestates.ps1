@@ -1,5 +1,6 @@
 #!/usr/bin/env pwsh
-# Savestates with Instant savestates off keep their files in the client's
+# Savestates in save files (-p2sr_file_savestates, the path taken when the
+# in-memory kind can't start) keep their files in the client's
 # user data, never in a game folder (#208). Runs tests/game/savestates.cfg through scripts/game_test.ps1
 # with its own throwaway user data and checks:
 # - the savestate files are in that user data's savestates folder;
@@ -24,12 +25,11 @@ if (-not $Game) { $Game = Find-GameRoot }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nfeature_instant_savestates = 0`n")
 
 $installBefore = Get-InstallSaveListing $Game
 $watcher = Start-ProfileSaveWatcher
 try {
-    $arguments = @{ Script = (Join-Path $PSScriptRoot 'savestates.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
+    $arguments = @{ Script = (Join-Path $PSScriptRoot 'savestates.cfg'); DataFolder = $data; TimeoutSeconds = 420; ExtraArguments = @('-p2sr_file_savestates') }
     if ($Build) { $arguments.Build = $Build }
     $arguments.Game = $Game
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

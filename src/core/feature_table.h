@@ -119,8 +119,6 @@ namespace p2sr {
 		frametime_uncap,
 		// coop's partner respawns and drops on the same ticks every attempt (#624, appended row)
 		coop_spawn_fix,
-		// savestates kept in memory, hooked as the game starts (#619, appended row)
-		instant_savestates,
 
 		count
 	};
@@ -191,7 +189,7 @@ namespace p2sr {
 	    { "modpacks", 1, 1, "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed without a restart; in runs too, not yet approved by verifiers", run_status_t::pending_approval, feature_group_t::client },
 	    { "stock_cm_timer", 0, 1, "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to the client's", run_status_t::allowed, feature_group_t::client },
 	    { "no_weapon_sway", 0, 1, "keep the portal gun fixed in view instead of trailing behind as you turn", run_status_t::allowed, feature_group_t::client },
-	    { "no_viewmodel_shadow", 0, 1, "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer fall on it", run_status_t::pending_approval, feature_group_t::client },
+	    { "no_viewmodel_shadow", 0, 1, "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer fall on it", run_status_t::allowed, feature_group_t::client },
 	    { "fix_viewmodel", 1, 1, "bring the portal gun back when a single player level starts without it, as the player's spawn would", run_status_t::allowed, feature_group_t::client },
 	    { "send_heavy_entities", 1, 1, "when hosting coop (as blue), always send large entities that seldom change (dynamic props, their bone followers and portal bumpers) to the partner, not only while they can see them, so they don't all arrive at once and stall the game", run_status_t::allowed, feature_group_t::client },
 	    { "keep_steam_logon", 1, 1, "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon", run_status_t::allowed, feature_group_t::client },
@@ -200,7 +198,6 @@ namespace p2sr {
 	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
-	    { "instant_savestates", 1, 1, "keep savestates in memory instead of save files, from the next start: they load in a moment, without a loading screen, and work in challenge mode with the timer and splits; each takes about 350 MB", run_status_t::pending_approval, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

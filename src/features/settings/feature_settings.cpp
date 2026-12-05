@@ -35,7 +35,6 @@ namespace p2sr::settings {
 		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
 		    { feature_t::load_removal, "Fullgame", "Load removal" },
 		    { feature_t::savestates, "Practice", "Savestates" },
-		    { feature_t::instant_savestates, "Practice", "Instant savestates" },
 		    { feature_t::teleports, "Practice", "Bookmarks" },
 		    { feature_t::noclip, "Practice", "Noclip" },
 		    { feature_t::timescale, "Practice", "Timescale" },

@@ -33,9 +33,8 @@ challenge mode: the timer and the splits go back too. Each one takes about 350 M
 lasts until you change the map or quit. If that can't start, `p2sr_status` says why, and savestates
 use the game's own save files instead: slower, and not in challenge mode.
 
-To always use the save files, turn off **Instant savestates** in *Settings > Client > Practice* and
-start the game again. While it is on, the run badge says "fixes not verified", because it replaces
-the game's memory manager in Run mode too and verifiers haven't approved that yet.
+There is no setting for this: savestates only work in Practice mode, so they don't affect the run
+badge.
 
 **Loop between splits** uses the two split zones named in *Settings > Client > Practice*:
 **Loop start split** (**First split zone** by default) and **Loop end split** (**Next split zone**

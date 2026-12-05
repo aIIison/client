@@ -23,7 +23,9 @@ param(
     # picks its default user data folder. APPDATA (XDG_DATA_HOME on Linux)
     # points the game alone at this run's folder, which then holds the client
     # in client/ and its user data in "P2SR Client/" (p2sr-client/ on Linux).
-    [switch]$Installed
+    [switch]$Installed,
+    # more of the client's switches for this run, e.g. -p2sr_file_savestates
+    [string[]]$ExtraArguments = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -81,6 +83,7 @@ $log = Join-Path $data 'logs/test.log'
 # a reused folder holds the last run's result; this run writes its own.
 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 $gameArgs = if ($Installed) { @('-p2sr_test', $scriptPath) } else { @('-p2sr_data', $data, '-p2sr_test', $scriptPath) }
+$gameArgs += $ExtraArguments
 # a profile folder of its own, so two runs on one machine never delete each other's.
 $job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 

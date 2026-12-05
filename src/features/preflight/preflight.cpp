@@ -6,28 +6,6 @@ namespace p2sr::preflight {
 	namespace {
 		using run_mode::reason_t;
 
-		// what a pending row is called and what it does, as the legal runs
-		// page says it. a row not listed here (a new one) shows its name.
-		struct pending_row_t {
-			feature_t   m_feature;
-			const char* m_title;
-			const char* m_note;
-		};
-
-		constexpr pending_row_t pending_rows[]{
-		    { feature_t::instant_savestates, "Instant savestates", "Replaces the game's memory manager while it runs, which verifiers haven't approved yet. Times still count." },
-		    { feature_t::no_viewmodel_shadow, "No shadows on the portal gun", "Changes only how the gun looks to you, but verifiers haven't approved it yet. Times still count." },
-		};
-
-		const pending_row_t* pending_row( feature_t which ) noexcept {
-			for( const pending_row_t& row : pending_rows ) {
-				if( row.m_feature == which )
-					return &row;
-			}
-
-			return nullptr;
-		}
-
 		// fills the lines in order, dropping what doesn't fit.
 		class writer_t {
 		public:
@@ -85,13 +63,9 @@ namespace p2sr::preflight {
 				    !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
 					continue;
 
-				const pending_row_t* row  = pending_row( which );
-				line_t*              line = writer.add( fix_t::feature_off, false, row ? row->m_title : feature_table[ index ].m_name,
-                                           row ? row->m_note : "Verifiers haven't approved it yet. Times still count.", "Turn off" );
+				line_t* line = writer.add( fix_t::feature_off, false, feature_table[ index ].m_name, "Verifiers haven't approved it yet. Times still count.", "Turn off" );
 				if( line )
 					line->m_feature = static_cast< std::int32_t >( index );
-				if( setup.m_next_off[ index ] )
-					wait( line, "Switched off from the next start. Times still count.", next_start );
 			}
 			if( setup.m_render_scale < 1.0f )
 				writer.add( fix_t::render_scale, false, "Render scale below 100%", "Verifiers haven't approved rendering at a lower scale yet. Times still count.", "Set to 100%" );

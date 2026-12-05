@@ -1400,11 +1400,10 @@ namespace p2sr::tests {
 				return false;
 
 			// no_weapon_sway does what SAR's allowed sar_disable_weapon_sway does,
-			// so it counts in runs; the shadow row waits on the verifiers.
+			// so it counts in runs; the verifiers approved the shadow row (#769).
 			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
-				const auto& row      = feature_info( which );
-				const auto  expected = which == feature_t::no_weapon_sway ? run_status_t::allowed : run_status_t::pending_approval;
-				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != expected || row.m_group != feature_group_t::client ||
+				const auto& row = feature_info( which );
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
 				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
@@ -1414,7 +1413,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the settings rows: off at first, each switch goes to the client,
-			// and only the shadow row says it isn't approved for runs yet.
+			// and neither says it isn't approved for runs.
 			struct client_t {
 				int sway{ -1 };
 				int shadow{ -1 };
@@ -1450,7 +1449,7 @@ namespace p2sr::tests {
 			char sway_note[ 128 ]{ };
 			char shadow_note[ 128 ]{ };
 			ok = ok && !settings::FeatureSettings::row_state( &rows, sway, sway_note, sizeof( sway_note ) ) && sway_note[ 0 ] == 0 &&
-			     !settings::FeatureSettings::row_state( &rows, shadow, shadow_note, sizeof( shadow_note ) ) && std::strncmp( shadow_note, "Not approved for runs yet", 25 ) == 0;
+			     !settings::FeatureSettings::row_state( &rows, shadow, shadow_note, sizeof( shadow_note ) ) && shadow_note[ 0 ] == 0;
 
 			settings::SettingsModel model( config );
 			model.set_row_state( &settings::FeatureSettings::row_state, &rows );

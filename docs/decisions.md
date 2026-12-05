@@ -35,6 +35,17 @@ named after the chamber's stop rule, and counts in the sum of best.
 **Means:** [#722](https://github.com/aIIison/client/issues/722): imports and finished attempts store it;
 it isn't a split, so the split rows stay as they are. docs/triggers.md and the timer guide say so.
 
+### 2026-12-05 · maintainer · Instant savestates aren't a setting; no portal gun shadow is allowed
+**Decision:** savestates are always the in-memory kind when it can start, with no setting to switch
+it off. They work in Practice mode only, so they don't count against runs. The verifiers approved
+the setting that keeps shadows off the portal gun.
+**Means:** [#769](https://github.com/aIIison/client/issues/769) (contract): the `instant_savestates`
+row is removed from `core/feature_table.h`; the client always installs the in-memory savestates and
+falls back to save files when they can't start. `-p2sr_file_savestates` makes a scripted game use
+the save files (`tests/game/savestates.ps1`). `no_viewmodel_shadow` is `allowed`, so a stock setup's
+badge reads "Run · legal". The pre-run check and Settings lose the instant savestates row; the
+guides and docs/verification.md say so.
+
 ### 2026-12-04 · maintainer · Savestates are instant by default
 **Decision:** savestates use the in-memory kind without a setting to find, at about 350 MB each. The
 game's own save files stay as the fallback. Savestates still work in Practice mode only.

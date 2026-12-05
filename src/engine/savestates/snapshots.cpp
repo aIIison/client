@@ -582,7 +582,7 @@ namespace p2sr::savestates {
 			return false;
 		};
 		if( !allocator_hook::installed( ) )
-			return unavailable( "instant savestates start with the game: they are on from the next start" );
+			return unavailable( "the game's memory manager wasn't hooked as the game started" );
 		if( !address_space::installed( ) )
 			return unavailable( "the engine's own memory isn't tracked" );
 
