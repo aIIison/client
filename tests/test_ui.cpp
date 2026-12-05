@@ -1619,11 +1619,11 @@ namespace p2sr::tests {
 			noclip = settings_row( model, "Noclip" );
 			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
 
-			// a row not approved for runs yet: a note, not locked. the
-			// performance fixes are approved (#580): no note.
+			// rows approved for runs have no note: the portal gun's shadow
+			// (#769) and the performance fixes (#580).
 			model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
-			const settings::row_t* pending = settings_row( model, "No shadows on the portal gun" );
-			ok                             = ok && pending && !pending->m_locked && std::strncmp( pending->m_note, "Not approved for runs", 21 ) == 0;
+			const settings::row_t* shadow = settings_row( model, "No shadows on the portal gun" );
+			ok                            = ok && shadow && !shadow->m_locked && !shadow->m_note[ 0 ];
 			model.reveal( config.find( "feature_shadow_cache" ) );
 			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
 			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ];

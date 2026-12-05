@@ -283,8 +283,8 @@ namespace p2sr::practice {
 		if( m_sources.m_state->m_challenge_mode ) {
 			const char* problem = m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context ) : nullptr;
 			char        refused[ 256 ];
-			std::snprintf( refused, sizeof( refused ), "[p2sr] savestates in challenge mode need Instant savestates: %s",
-			               problem ? problem : "switch it on under Practice in Settings, then start the game again" );
+			std::snprintf( refused, sizeof( refused ), "[p2sr] savestates in challenge mode need the in-memory kind, which isn't running: %s",
+			               problem ? problem : "it isn't installed" );
 			say( print, context, refused );
 			return false;
 		}

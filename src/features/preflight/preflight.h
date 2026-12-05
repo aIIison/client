@@ -34,7 +34,6 @@ namespace p2sr::preflight {
 		feature_flags_t   m_available;
 		float             m_render_scale{ 1.0f };  // mat_viewportscale
 		float             m_intensity{ 1.0f };     // r_intensity
-		feature_flags_t   m_next_off;              // rows that run, but whose setting is off: gone from the next start
 		bool              m_mods_next_off;         // every unverified mod is switched off: gone from the next start
 		bool              m_modpacks_leaving;      // modpacks are mounted, none switched on: out when the map ends
 	};

@@ -48,12 +48,13 @@ namespace p2sr::tests {
 			feature_values_t      values{ };
 			const game_setup_t    clean{ };
 
-			const badge_t legal                                                    = make_badge( run_mode_t::run, values, available, false, false, false, clean );
-			const badge_t mods                                                     = make_badge( run_mode_t::run, values, available, true, false, false, clean );
-			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
-			const badge_t    pending                                               = make_badge( run_mode_t::run, values, available, false, false, false, clean );
-			const badge_t    both                                                  = make_badge( run_mode_t::run, values, available, true, false, false, clean );
-			const badge_t    practice                                              = make_badge( run_mode_t::practice, values, available, true, false, false, clean );
+			const badge_t legal = make_badge( run_mode_t::run, values, available, false, false, false, clean );
+			const badge_t mods  = make_badge( run_mode_t::run, values, available, true, false, false, clean );
+			// no row is pending approval since #769 but the modpacks, which
+			// have their own reason: an unverified display setting stands in.
+			const badge_t    pending  = make_badge( run_mode_t::run, values, available, false, false, true, clean );
+			const badge_t    both     = make_badge( run_mode_t::run, values, available, true, false, true, clean );
+			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, false, clean );
 			feature_values_t dxvk_only{ };
 			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 			const badge_t dxvk                                               = make_badge( run_mode_t::run, dxvk_only, available, false, false, false, clean );
@@ -69,10 +70,9 @@ namespace p2sr::tests {
 			if( counting_reasons( pending.m_reasons ) != 0 || counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
 				return false;
 
-			// a row that failed to install doesn't count.
-			feature_flags_t missing                                                 = available;
-			missing[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = false;
-			if( !shows( make_badge( run_mode_t::run, values, missing, false, false, false, clean ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
+			// no shadows on the portal gun is allowed (#769).
+			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+			if( !shows( make_badge( run_mode_t::run, values, available, false, false, false, clean ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
 				return false;
 
 			// the game's own settings (the default chosen on #96).
@@ -141,8 +141,7 @@ namespace p2sr::tests {
 				return false;
 
 			// with the fixes: both reasons and the general word; neither counts.
-			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
-			const badge_t both                                                     = make_badge( run_mode_t::run, values, available, false, true, false, clean );
+			const badge_t both = make_badge( run_mode_t::run, values, available, false, true, true, clean );
 			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::fixes ) || !both.has( reason_t::modpacks ) ||
 			    counting_reasons( both.m_reasons ) != 0 )
 				return false;

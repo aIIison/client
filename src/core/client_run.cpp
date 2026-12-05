@@ -20,16 +20,13 @@ namespace p2sr {
 	// the engine's memory has to be in the arena from its first allocation:
 	// the hooks go in now, before the game is loaded, or not at all this run.
 	void Client::install_instant_savestates( ) {
-		int& row = m_features[ static_cast< std::size_t >( feature_t::instant_savestates ) ];
-		require( feature_t::instant_savestates, true, "" );
-		if( !row ) {
-			m_instant_problem = "switch it on under Practice in Settings, then start the game again";
+		if( m_file_savestates ) {
+			m_instant_problem = "the game was started with -p2sr_file_savestates";
 			return;
 		}
 
 		// the tests' clients run in a process that never loads the game.
 		if( this != &g_client ) {
-			row               = 0;
 			m_instant_problem = "they need the game";
 			return;
 		}
@@ -38,9 +35,8 @@ namespace p2sr {
 		if( savestates::install_early( error, sizeof( error ) ) )
 			return;
 
-		row               = 0;
 		m_instant_problem = std::string{ "it couldn't start: " } + error;
-		require( false, ( "instant_savestates: " + std::string{ error } ).c_str( ) );
+		require( false, ( "instant savestates: " + std::string{ error } ).c_str( ) );
 	}
 
 	void Client::install_run( ) {

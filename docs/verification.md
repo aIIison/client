@@ -157,7 +157,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1` | badge says "modpacks not verified" | pending |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
-| `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | pending |
+| `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |
 | `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
 | `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
@@ -183,7 +183,6 @@ asked.
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
 | `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
-| `instant_savestates` | none | replaces the game's memory allocator from the start, in Run mode too; saving and loading stay Practice only | `tests/game/cm_savestates.ps1` | on by default (#713); Run mode refuses a savestate | pending |
 | `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
 | `noclip` | R-cmd | changes movement | as above | off in Run mode | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |

@@ -18,8 +18,8 @@
 // where the server isn't in this process; as host it moves the host's own
 // player and changes the partner's game too, which practice mode allows.
 // Savestates are the game's own save and load; the engine keeps their files
-// in <user data>/savestates (#208). With Instant savestates on (#619) they
-// are kept in memory instead: a load takes a moment, shows no loading
+// in <user data>/savestates (#208). They are kept in memory instead (#619,
+// always since #769) when that could start: a load takes a moment, shows no loading
 // screen and works in challenge mode, where the game refuses to save; the
 // timer and the split triggers come back with it. Noclip and timescale are the game's
 // own commands and need sv_cheats, which the tools turn on only in practice

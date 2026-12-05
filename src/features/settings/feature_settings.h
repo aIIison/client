@@ -35,7 +35,7 @@ namespace p2sr::settings {
 	// rows the client reads once, as the game starts: their setting is the
 	// next start's, the row stays what this run has.
 	constexpr bool start_only( feature_t which ) noexcept {
-		return which == feature_t::newer_dxvk || which == feature_t::instant_savestates;
+		return which == feature_t::newer_dxvk;
 	}
 
 	class FeatureSettings {

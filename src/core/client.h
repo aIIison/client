@@ -180,6 +180,13 @@ namespace p2sr {
 		// go out like print_status's.
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
 
+		// -p2sr_file_savestates (#769): keep savestates in save files, as when
+		// the in-memory kind can't start. for the scripts' check of that
+		// path; call it before startup.
+		void use_file_savestates( ) noexcept {
+			m_file_savestates = true;
+		}
+
 	private:
 		// client.cpp: the install order, feature rows and shutdown order.
 		void install_features( );
@@ -408,6 +415,7 @@ namespace p2sr {
 		practice::Practice        m_practice_tools;                 // bookmarks, savestates, noclip, timescale, segment loops (3.6)
 		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
 		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
+		bool                      m_file_savestates{ };             // -p2sr_file_savestates: never install the in-memory savestates (#769)
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts

@@ -39,9 +39,8 @@ is in the way, in two groups:
 
 - **Keeps attempts from counting**: Practice mode, cheats, a changed game speed, game settings the
   client can't read, a server plugin and unverified mods.
-- **Counts, but shows as not verified**: each setting verifiers haven't approved yet that is on
-  (No shadows on the portal gun), Render scale below 100%, Intensity other than 1.0, and loaded
-  modpacks.
+- **Counts, but shows as not verified**: Render scale below 100%, Intensity other than 1.0, and
+  loaded modpacks.
 
 Each line has a button that fixes it: **Switch to Run**, **Turn cheats off**, **Set to 1**, **Turn
 off**, **Set to 100%**, **Set to 1.0** or **Turn them off**. Some fixes only take effect later, and
@@ -96,8 +95,6 @@ performance fixes** switch turns them all off or on at once.
 
 ### Not yet approved: allowed in a run, but the badge says so
 
-- **No shadows on the portal gun** (*Settings > Client > Portal gun*, off by default): it only
-  changes how the gun looks to you.
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
   1.0 they don't touch the badge. **Brightness** is the game's own setting and never does.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
@@ -105,13 +102,9 @@ performance fixes** switch turns them all off or on at once.
   verified" (or "unverified" next to another reason), and times still count. With none loaded,
   modpacks don't touch the badge.
 
-- **Instant savestates** (*Settings > Client > Practice*): savestates work in Practice mode only,
-  but they replace the game's memory manager from its start.
-
-Instant savestates are on by default, so on a stock setup the badge reads **Run · fixes not
-verified**. To see **Run · legal**, turn them off (it applies from the next start), keep Render
-scale at 100% and Intensity at 1.0, and load no modpack; the [pre-run check](#the-pre-run-check)
-does each of these for you.
+A stock setup's badge reads **Run · legal**. It stays that way as long as you keep Render scale at
+100% and Intensity at 1.0 and load no modpack. The [pre-run check](#the-pre-run-check) does each of
+these for you.
 The badge is about your setup: the client itself isn't approved for submissions to the boards yet.
 
 ### Practice only: off in Run mode
