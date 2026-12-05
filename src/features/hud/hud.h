@@ -646,16 +646,21 @@ namespace p2sr::hud {
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
 
-		// speed
+		// speed, its element's index in the registry, and whether it showed
+		// at the last frame (else the next pushes all of it).
 		std::int32_t m_speed{ };
 		std::int32_t m_horizontal{ };
 		std::int32_t m_vertical{ };
 		std::int32_t m_fill{ };
+		std::size_t  m_speed_index{ static_cast< std::size_t >( -1 ) };
+		bool         m_speed_live{ };
 
 		// inputs: forward, left, back, right, jump, duck, primary, secondary.
 		// the clock is the frame times added up since install.
 		std::array< bool, key_count >       m_keys{ };
 		std::array< key_hold_t, key_count > m_holds{ };
+		std::size_t                         m_inputs_index{ static_cast< std::size_t >( -1 ) };
+		bool                                m_inputs_live{ };
 		double                              m_clock{ };
 		setting_id_t                        m_hold{ invalid_setting };  // hud_inputs_hold, in milliseconds
 

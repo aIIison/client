@@ -67,10 +67,26 @@ namespace p2sr::settings {
 			m_ui.destroy_model( m_handle );
 	}
 
+	// a setting changed: the list shows it at once while Settings shows, else
+	// it's worked out once when something next reads it (#763). a config
+	// reload changes many settings, and the list's documents are big.
 	void SettingsScreen::on_config_changed( void* context, setting_id_t ) {
 		auto* screen = static_cast< SettingsScreen* >( context );
+		if( !screen->m_ui.showing( screen_id ) ) {
+			screen->m_stale = true;
+			return;
+		}
+
 		screen->m_model.rebuild( );
 		screen->publish( );
+	}
+
+	void SettingsScreen::refresh( ) {
+		if( !m_stale )
+			return;
+
+		m_stale = false;
+		m_model.rebuild( );
 	}
 
 	void SettingsScreen::publish( ) {
@@ -113,6 +129,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::set_query( const char* query ) {
+		refresh( );
 		// the list's own rows first, then every page in the navigation's order.
 		search_source_t client{ };
 		client.m_entries = []( void* context, search_add_fn_t add, void* sink ) {
@@ -320,6 +337,7 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::select_section( const char* label ) {
+		refresh( );
 		for( std::size_t index = 0; label && index < *m_model.section_count( ); ++index ) {
 			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
 				m_search.clear( );
@@ -510,6 +528,7 @@ namespace p2sr::settings {
 	bool SettingsScreen::open( ) {
 		m_search.clear( );
 		m_highlight = -1;
+		m_stale     = false;
 		m_model.rebuild( );
 		publish( );
 
@@ -535,7 +554,7 @@ namespace p2sr::settings {
 		const setting_id_t id   = m_config.find( pair.m_name.c_str( ) );
 		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::value_bind ) &&
 		                  m_model.set_value( id, value_text( other_value( pair, m_config.saved( id ) ) ).c_str( ) );
-		if( done && m_handle != invalid_model )
+		if( done && m_handle != invalid_model && m_ui.showing( screen_id ) )
 			publish( );
 		return done;
 	}
@@ -543,7 +562,7 @@ namespace p2sr::settings {
 	bool SettingsScreen::toggle( const char* setting ) {
 		const setting_id_t id   = setting ? m_config.find( setting ) : invalid_setting;
 		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::toggle_bind ) && m_model.toggle( id );
-		if( done && m_handle != invalid_model )
+		if( done && m_handle != invalid_model && m_ui.showing( screen_id ) )
 			publish( );
 		return done;
 	}

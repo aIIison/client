@@ -190,6 +190,9 @@ namespace p2sr::settings {
 
 		static void on_config_changed( void* context, setting_id_t setting );
 
+		// the list again if a setting changed while Settings was closed.
+		void refresh( );
+
 		Config&       m_config;
 		Ui&           m_ui;
 		SettingsModel m_model;
@@ -198,6 +201,7 @@ namespace p2sr::settings {
 		ValueBind     m_values;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
+		bool          m_stale{ };  // a setting changed while Settings was closed
 
 		// bound scalars.
 		std::int32_t m_section{ };

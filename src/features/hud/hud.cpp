@@ -146,6 +146,7 @@ namespace p2sr::hud {
 		// in built_in's order: the readouts in Hud::readout_count's order,
 		// then the performance overlay, the movement stats and the coop connection.
 		constexpr std::size_t timer_element{ 0 };
+		constexpr std::size_t inputs_element{ 2 };
 		constexpr std::size_t speed_element{ 3 };
 		constexpr std::size_t first_readout{ 5 };
 		constexpr std::size_t performance_element{ first_readout + Hud::readout_count };
@@ -864,6 +865,8 @@ namespace p2sr::hud {
 		m_jump_index        = static_cast< std::size_t >( -1 );
 		m_sync_index        = static_cast< std::size_t >( -1 );
 		m_connection_index  = static_cast< std::size_t >( -1 );
+		m_inputs_index      = static_cast< std::size_t >( -1 );
+		m_speed_index       = static_cast< std::size_t >( -1 );
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			hud_element_t shown   = built_in[ element ].m_element;
 			shown.m_apply         = &on_options;
@@ -879,6 +882,10 @@ namespace p2sr::hud {
 				m_sync_index = m_registry.count( ) - 1;
 			if( added && element == connection_element )
 				m_connection_index = m_registry.count( ) - 1;
+			if( added && element == inputs_element )
+				m_inputs_index = m_registry.count( ) - 1;
+			if( added && element == speed_element )
+				m_speed_index = m_registry.count( ) - 1;
 			bound = added && bound;
 		}
 
@@ -1517,6 +1524,8 @@ namespace p2sr::hud {
 			m_performance_live = false;
 			m_movement_live    = false;
 			m_connection_live  = false;
+			m_speed_live       = false;
+			m_inputs_live      = false;
 			return;
 		}
 
@@ -1539,28 +1548,26 @@ namespace p2sr::hud {
 		                              : m_sources.m_demo_player ? m_sources.m_demo_player( m_sources.m_demo_player_context )
 		                                                        : player_state_t{ };
 
-		// speed
+		// speed: worked out every frame (p2sr_hud reads it), pushed only
+		// while its element shows, and all of it on the frame it comes on
+		// (#763): a push to a hidden document makes it lay out again.
 		if( player.m_known != m_reading_known || m_first ) {
 			m_reading_known = player.m_known;
 			push( "player_known" );
 		}
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
 		speed_values( player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
-		if( total != m_speed || m_first ) {
-			m_speed = total;
-			push( "speed" );
-		}
-		if( horizontal != m_horizontal || m_first ) {
-			m_horizontal = horizontal;
-			push( "horizontal" );
-		}
-		if( vertical != m_vertical || m_first ) {
-			m_vertical = vertical;
-			push( "vertical" );
-		}
-		if( fill != m_fill || m_first ) {
-			m_fill = fill;
-			push( "fill" );
+		const bool speed_shown = m_registry.visible( m_speed_index );
+		const bool speed_all   = speed_shown && ( !m_speed_live || m_first );
+		m_speed_live           = speed_shown;
+		const std::int32_t    values[]{ total, horizontal, vertical, fill };
+		std::int32_t* const   shown[]{ &m_speed, &m_horizontal, &m_vertical, &m_fill };
+		constexpr const char* names[]{ "speed", "horizontal", "vertical", "fill" };
+		for( std::size_t value = 0; value < 4; ++value ) {
+			const bool moved = *shown[ value ] != values[ value ];
+			*shown[ value ]  = values[ value ];
+			if( speed_shown && ( moved || speed_all ) )
+				push( names[ value ] );
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
@@ -1575,15 +1582,18 @@ namespace p2sr::hud {
 
 		// inputs: every command's buttons since the last frame, each press
 		// lit for the setting's time at least. m_buttons too, for a state
-		// that doesn't fill m_buttons_seen.
-		const std::uint32_t buttons = player.m_buttons | player.m_buttons_seen;
-		const double        hold    = ( m_hold != invalid_setting ? m_sources.m_config->integer( m_hold ) : default_input_hold_ms ) / 1000.0;
+		// that doesn't fill m_buttons_seen. pushed as the speed is (#763).
+		const std::uint32_t buttons      = player.m_buttons | player.m_buttons_seen;
+		const double        hold         = ( m_hold != invalid_setting ? m_sources.m_config->integer( m_hold ) : default_input_hold_ms ) / 1000.0;
+		const bool          inputs_shown = m_registry.visible( m_inputs_index );
+		const bool          inputs_all   = inputs_shown && ( !m_inputs_live || m_first );
+		m_inputs_live                    = inputs_shown;
 		for( std::size_t index = 0; index < key_count; ++index ) {
-			const bool lit = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );
-			if( lit != m_keys[ index ] || m_first ) {
-				m_keys[ index ] = lit;
+			const bool lit   = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );
+			const bool moved = lit != m_keys[ index ];
+			m_keys[ index ]  = lit;
+			if( inputs_shown && ( moved || inputs_all ) )
 				push( key_names[ index ] );
-			}
 		}
 
 		// status chips: the badge comes through set_badge( ).
