@@ -489,15 +489,16 @@ namespace p2sr {
 		~UiBackend( );
 
 		// ui_backend.cpp
-		bool        draw( std::int32_t width, std::int32_t height );
-		bool        traced_screen_covers( ) const noexcept;
-		void        apply( ui_command_t& command );
-		void        apply_input( );
-		void        deliver_input( const os::input_event_t& event );
-		void        to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
-		bool        deliver_capture( const os::input_event_t& event );
-		bool        deliver_shortcut( const os::input_event_t& event ) const;
-		void        apply_dirty( );
+		bool draw( std::int32_t width, std::int32_t height );
+		bool traced_screen_covers( ) const noexcept;
+		void apply( ui_command_t& command );
+		void apply_input( );
+		void deliver_input( const os::input_event_t& event );
+		void to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
+		bool deliver_capture( const os::input_event_t& event );
+		bool deliver_shortcut( const os::input_event_t& event ) const;
+		// marks what the models changed dirty in RmlUi; true when anything was.
+		bool        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );
 		void        load( screen_t& screen );
@@ -561,6 +562,7 @@ namespace p2sr {
 		std::size_t                            m_fading{ };      // screens fading in or out
 		std::size_t                            m_hud_fading{ };  // HUD elements fading in or out
 		double                                 m_fade_now{ };    // seconds, read by fade_opacity( )
+		double                                 m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;

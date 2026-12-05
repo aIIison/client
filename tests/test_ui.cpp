@@ -869,6 +869,63 @@ namespace p2sr::tests {
 			return shown && idle && caught_up;
 		}
 
+		// Element::IsLayoutDirty is protected; a pointer to it taken through
+		// a derived class can be called on any element.
+		struct layout_probe_t : Rml::Element {
+			static bool dirty( Rml::Element* element ) {
+				return ( element->*( &layout_probe_t::IsLayoutDirty ) )( );
+			}
+		};
+
+		// the RmlUi patch (#760, third_party/rmlui/P2SR_PATCHES.md): a one-line
+		// text that changes into one of the same width keeps its layout, as a
+		// timer in a monospaced font does on every tick; any other change lays
+		// the document out again.
+		bool test_ui_text_keeps_layout( ) {
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			bool kept = false, shown = false, wider = false, spaced = false, laid_out = false;
+			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
+				Rml::Context*         context  = Rml::CreateContext( "text_layout", { 640, 360 } );
+				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; font-size: 20px; }</style></head>"
+				                                                                            "<body><span id=\"time\">12.34</span></body></rml>" )
+				                                         : nullptr;
+				Rml::Element*         span     = document ? document->GetElementById( "time" ) : nullptr;
+				auto*                 text     = span ? rmlui_dynamic_cast< Rml::ElementText* >( span->GetFirstChild( ) ) : nullptr;
+				if( text ) {
+					document->Show( );
+					context->Update( );
+					context->Render( );  // the line's width is measured when it is drawn
+
+					text->SetText( "56.78" );
+					kept  = !layout_probe_t::dirty( document );
+					shown = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "56.78";
+
+					text->SetText( "123.45" );
+					wider = layout_probe_t::dirty( document );
+					context->Update( );
+					context->Render( );
+					laid_out = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "123.45";
+
+					text->SetText( "12 3.4" );
+					spaced = layout_probe_t::dirty( document );
+				}
+				if( document )
+					document->Close( );
+				Rml::RemoveContext( "text_layout" );
+			}
+			Rml::Shutdown( );
+
+			if( !( kept && shown && wider && laid_out && spaced ) )
+				std::printf( "\n  kept=%d shown=%d wider=%d laid_out=%d spaced=%d\n", kept, shown, wider, laid_out, spaced );
+			return kept && shown && wider && laid_out && spaced;
+		}
+
 		bool test_hud_speed( ) {
 			std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
 			hud::speed_values( { 300.0f, 40.0f, 96.0f }, total, horizontal, vertical, fill );
@@ -2737,6 +2794,7 @@ namespace p2sr::tests {
 		    { "ui lists", test_ui_lists },
 		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
+		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },
