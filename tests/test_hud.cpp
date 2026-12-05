@@ -92,6 +92,40 @@ namespace p2sr::tests {
 			}
 		};
 
+		// with every element off, a frame feeds the HUD's documents nothing,
+		// though the values are still worked out; an element shown again gets
+		// its values on its first frame (#763).
+		bool test_hidden_elements_unfed( ) {
+			inputs_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			std::size_t       speed    = static_cast< std::size_t >( -1 );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				registry.set_visible( index, false );
+				if( registry.element( index )->m_id == "speed" )
+					speed = index;
+			}
+			rig.frame( false );
+
+			const std::uint64_t before      = rig.m_hud.pushes( );
+			rig.m_state.m_player.m_velocity = { 300.0f, 400.0f, 0.0f };
+			const bool jumped               = rig.frame( true );
+			const bool unfed                = jumped && rig.m_hud.pushes( ) == before && rig.m_hud.speed( ) == 500;
+
+			// the speed element again: its four values (speed, horizontal,
+			// vertical, fill) at once, the inputs still nothing.
+			const bool          shown = registry.set_visible( speed, true );
+			const std::uint64_t again = rig.m_hud.pushes( );
+			rig.frame( false );
+			const bool fed = shown && rig.m_hud.pushes( ) == again + 4;
+			if( !unfed || !fed )
+				std::printf( "  unfed=%d fed=%d pushes %llu -> %llu\n", unfed, fed, static_cast< unsigned long long >( again ), static_cast< unsigned long long >( rig.m_hud.pushes( ) ) );
+
+			return unfed && fed;
+		}
+
 		// the frames a one-command press stays lit, the press frame included.
 		int lit_frames( inputs_rig_t& rig ) {
 			if( !rig.frame( true ) )
@@ -2909,6 +2943,7 @@ namespace p2sr::tests {
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
+		    { "hidden_elements_unfed", test_hidden_elements_unfed },
 		    { "layout_anchors", test_layout_anchors },
 		    { "anchor_resize", test_anchor_resize },
 		    { "default_anchors", test_default_anchors },

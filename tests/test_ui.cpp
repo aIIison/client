@@ -1714,6 +1714,41 @@ namespace p2sr::tests {
 			return description && owner && pages_too && words && page && every && none && found && listed && blank && cleared && truncated;
 		}
 
+		// a setting changed while Settings is closed isn't worked into the
+		// list until something reads it: opening, or a search from a page.
+		// while it shows, at once (#763).
+		bool test_settings_closed_changes( ) {
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			const setting_id_t timer = config.find( "timer_visible" );
+			const auto         shown = [ & ]( ) {
+                for( std::size_t index = 0; index < *screen.model( ).row_count( ); ++index ) {
+                    if( screen.model( ).rows( )[ index ].m_id == static_cast< std::int32_t >( timer ) )
+                        return screen.model( ).rows( )[ index ].m_on ? 1 : 0;
+                }
+                return -1;
+			};
+			config.set_toggle( timer, false );
+			const bool live = shown( ) == 0;
+
+			screen.close( );
+			config.set_toggle( timer, true );
+			const bool kept   = shown( ) == 0;
+			const bool opened = screen.open( ) && shown( ) == 1;
+
+			screen.close( );
+			config.set_toggle( timer, false );
+			screen.set_query( "timer" );
+			const bool searched = shown( ) == 0;
+
+			return live && kept && opened && searched;
+		}
+
 		// the screen's search: a match on the list opens its section with the
 		// row highlighted, one on a page asks the page to show it; Enter in
 		// the field opens the first match and Escape clears a search before
@@ -2813,6 +2848,7 @@ namespace p2sr::tests {
 		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
+		    { "settings closed changes", test_settings_closed_changes },
 		    { "settings search screen", test_settings_search_screen },
 		    { "settings feature reason", test_feature_reason },
 		    { "settings feature rows", test_feature_settings },
