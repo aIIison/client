@@ -94,8 +94,8 @@ namespace p2sr::mods {
 		ui_model_t                                                                        m_model{ invalid_model };
 		std::string                                                                       m_setting_text;  // keeps setting_text's pointer valid
 
-		bool has_frame_listener( ) const noexcept {
-			for( const listener_t& listener : m_listeners[ P2SR_EVENT_FRAME ] ) {
+		bool has_listener( p2sr_event_t event ) const noexcept {
+			for( const listener_t& listener : m_listeners[ static_cast< std::size_t >( event ) ] ) {
 				if( listener.m_function )
 					return true;
 			}
@@ -165,8 +165,7 @@ namespace p2sr::mods {
 			for( instance_t::listener_t& slot : table ) {
 				if( !slot.m_function ) {
 					slot = { listener, context };
-					if( event == P2SR_EVENT_FRAME )
-						loader( instance ).update_frame_listener( );
+					loader( instance ).update_listeners( );
 					return P2SR_TRUE;
 				}
 			}
@@ -182,8 +181,7 @@ namespace p2sr::mods {
 				if( slot.m_function == listener && slot.m_context == context )
 					slot = { };
 			}
-			if( event == P2SR_EVENT_FRAME )
-				loader( instance ).update_frame_listener( );
+			loader( instance ).update_listeners( );
 		}
 
 		static p2sr_bool_t P2SR_CALL event_available( p2sr_mod_t* mod, p2sr_event_t event ) {
@@ -844,16 +842,30 @@ namespace p2sr::mods {
 		}
 	}
 
-	void ModLoader::update_frame_listener( ) {
-		bool wanted = false;
-		for( const std::unique_ptr< instance_t >& instance : m_mods )
-			wanted = wanted || instance->has_frame_listener( );
+	// the frame and entity-input events cost the game something on every
+	// frame or entity input, so the loader listens to them only while a
+	// loaded mod does (#761).
+	void ModLoader::update_listeners( ) {
+		bool frame = false, input = false;
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			frame = frame || instance->has_listener( P2SR_EVENT_FRAME );
+			input = input || instance->has_listener( P2SR_EVENT_ENTITY_INPUT );
+		}
 
-		if( wanted && !m_listening_frame )
-			m_listening_frame = m_services.m_events->add_listener< frame_event_t >( &on_frame, this );
-		else if( !wanted && m_listening_frame ) {
-			m_services.m_events->remove_listener< frame_event_t >( &on_frame, this );
-			m_listening_frame = false;
+		Events& events = *m_services.m_events;
+		if( frame != m_listening_frame ) {
+			if( frame )
+				frame = events.add_listener< frame_event_t >( &on_frame, this );
+			else
+				events.remove_listener< frame_event_t >( &on_frame, this );
+			m_listening_frame = frame;
+		}
+		if( input != m_listening_input ) {
+			if( input )
+				input = events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
+			else
+				events.remove_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
+			m_listening_input = input;
 		}
 	}
 
@@ -886,7 +898,6 @@ namespace p2sr::mods {
 		events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this );
 		events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this );
 		events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this );
-		events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
 		events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this );
 		events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this );
 		events.add_listener< timer_start_event_t >( &on_event< timer_start_event_t >, this );
@@ -1043,7 +1054,7 @@ namespace p2sr::mods {
 					const std::string line = "[p2sr] mod " + folder_name + " not loaded: " + reason;
 					m_services.m_log( m_services.m_log_context, line.c_str( ) );
 				}
-				update_frame_listener( );
+				update_listeners( );
 				return;
 			}
 		}
@@ -1059,7 +1070,7 @@ namespace p2sr::mods {
 
 		instance.m_initialised     = true;
 		instance.m_status.m_loaded = true;
-		update_frame_listener( );
+		update_listeners( );
 		instance.log( "", ( "loaded " + manifest.m_version ).c_str( ) );
 	}
 
@@ -1116,6 +1127,7 @@ namespace p2sr::mods {
 				m_services.m_config->remove_listener( &on_setting, this );
 		}
 		m_listening_frame = false;
+		m_listening_input = false;
 		m_started         = false;
 	}
 

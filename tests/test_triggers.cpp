@@ -264,7 +264,10 @@ namespace p2sr::tests {
 			Events     events;
 			recorder_t recorder;
 			Matcher    matcher;
-			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( doors, true, "cm" ) || !matcher.active( ) )
+			// entity inputs are listened to only while an active set has an
+			// input rule (#761).
+			if( !matcher.install( events, recorder.listener( ) ) || events.listener_count( event_t::entity_input ) != 0 || !matcher.set( doors, true, "cm" ) || !matcher.active( ) ||
+			    events.listener_count( event_t::entity_input ) != 1 )
 				return false;
 
 			const vector_t     air{ 0.0f, 0.0f, 500.0f };
@@ -291,11 +294,14 @@ namespace p2sr::tests {
 
 			// a coop-only set stays off in single player.
 			doors.m_conditions.m_coop = 1;
-			const bool off_in_single  = matcher.set( doors, false, "cm" ) && !matcher.active( );
+			const bool off_in_single  = matcher.set( doors, false, "cm" ) && !matcher.active( ) && events.listener_count( event_t::entity_input ) == 0;
 			const bool off_outside_cm = matcher.set( doors, true, "fullgame" ) && !matcher.active( );
+			const bool back_on        = matcher.set( doors, true, "cm" ) && events.listener_count( event_t::entity_input ) == 1;
+			matcher.clear( );
+			const bool cleared = events.listener_count( event_t::entity_input ) == 0;
 			matcher.remove( );
 
-			if( !off_in_single || !off_outside_cm || events.listener_count( event_t::frame ) != 0 )
+			if( !off_in_single || !off_outside_cm || !back_on || !cleared || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
 			// the same run with the splits going into the CM timer.

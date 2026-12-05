@@ -380,7 +380,8 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 			console.run( "test_mod_count", "a" );
 			const bool off = stored( store, "last_map" ) == "(none)" && stored( store, "frames" ) == "(none)" && stored( store, "commands" ) == "(none)" &&
-			                 log.find( "off in Run mode" ) != std::string::npos && events.listener_count( event_t::frame ) == 1;
+			                 log.find( "off in Run mode" ) != std::string::npos && events.listener_count( event_t::frame ) == 1 &&
+			                 events.listener_count( event_t::entity_input ) == 1;
 
 			// in practice mode it gets everything.
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
@@ -391,6 +392,7 @@ namespace p2sr::tests {
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 1, 300, 120, true } );
 			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 45 } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, 1.0f / 60.0f, 10.0 } );
+			events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 33 } );
 			console.run( "test_mod_count", "hello" );
 			config.set_integer( jumps, 7 );
 			bool on = stored( store, "mode" ) == "1" && stored( store, "last_map" ) == "sp_a1_intro1" && stored( store, "frames" ) == "1" && stored( store, "frame_tick" ) == "77" &&
@@ -399,7 +401,7 @@ namespace p2sr::tests {
 
 			// the timer events arrive converted (1.1), and set_status shows on the mod's line.
 			on = on && stored( store, "timer_start" ) == "1 sp_a1_intro1 fullgame:sp 12" && stored( store, "timer_split" ) == "0 Door 1 300 120 1" &&
-			     stored( store, "timer_reset" ) == "1 45" && stored( store, "timer_finish" ) == "0 600 10.000 0";
+			     stored( store, "timer_reset" ) == "1 45" && stored( store, "timer_finish" ) == "0 600 10.000 0" && stored( store, "last_input" ) == "door Open 33";
 			for( const mods::mod_status_t& entry : loader.status( ) )
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
 			std::string printed;
@@ -413,7 +415,7 @@ namespace p2sr::tests {
 			// stopping calls shutdown and takes back what it registered.
 			loader.stop( );
 			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) && console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
-			                     events.listener_count( event_t::level_start ) == 0 && !loader.unverified_loaded( );
+			                     events.listener_count( event_t::level_start ) == 0 && events.listener_count( event_t::entity_input ) == 0 && !loader.unverified_loaded( );
 			store.close( );
 
 			return off && on && stopped;
@@ -442,7 +444,9 @@ namespace p2sr::tests {
 			mods::ModLoader none;
 			services.m_safe_mode = false;
 			services.m_user_data = nullptr;
-			const bool empty     = none.start( services ) && none.status( ).empty( ) && events.listener_count( event_t::frame ) == 0;
+			// no mod listens to entity inputs, so the loader doesn't either (#761).
+			const bool empty = none.start( services ) && none.status( ).empty( ) && events.listener_count( event_t::frame ) == 0 &&
+			                   events.listener_count( event_t::entity_input ) == 0;
 
 			return safe && empty && none.api( ).m_version == P2SR_API_VERSION && none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
 		}
