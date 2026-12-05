@@ -332,4 +332,8 @@ namespace p2sr::cm {
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept {
 		return role == coop_role_t::host && ( partner == coop_partner_t::stock || partner == coop_partner_t::p2sr || partner == coop_partner_t::splitscreen );
 	}
+
+	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept {
+		return coop_map( map ) && role == coop_role_t::none;
+	}
 }

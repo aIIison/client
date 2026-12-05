@@ -14,6 +14,26 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-05 · maintainer · Coop maps from the Practice screen start Solo Co-op
+**Decision:** picking a coop map on the Practice screen without a coop game running starts it in
+Solo Co-op instead of doing nothing. A practice partner played back from a demo is a possible
+later mode.
+**Means:** [#770](https://github.com/aIIison/client/issues/770): outside a coop session the Practice
+screen starts a coop map with `ss_map`, like the Fullgame screen's Solo Co-op (#401); a host still
+starts it with the partner, and a guest still can't. The demo partner is #775. The practice guide
+says so.
+
+### 2026-12-05 · maintainer · Instant savestates aren't a setting; no portal gun shadow is allowed
+**Decision:** savestates are always the in-memory kind when it can start, with no setting to switch
+it off. They work in Practice mode only, so they don't count against runs. The verifiers approved
+the setting that keeps shadows off the portal gun.
+**Means:** [#769](https://github.com/aIIison/client/issues/769) (contract): the `instant_savestates`
+row is removed from `core/feature_table.h`; the client always installs the in-memory savestates and
+falls back to save files when they can't start. `-p2sr_file_savestates` makes a scripted game use
+the save files (`tests/game/savestates.ps1`). `no_viewmodel_shadow` is `allowed`, so a stock setup's
+badge reads "Run · legal". The pre-run check and Settings lose the instant savestates row; the
+guides and docs/verification.md say so.
+
 ### 2026-12-05 — maintainer — Ui can take a screen away (contract)
 **Decision:** the contract change in #767 is approved as proposed, append only: `Ui` gets `remove_screen( id )`, and adding a screen id that already exists replaces that screen instead of adding a second one.
 **Means:** `ui/ui.h` and its section of docs/contracts.md gain the call and the replace rule; the mod loader removes a mod's screens when it unloads (#762).
@@ -34,17 +54,6 @@ keep one split per player. The coop guide and docs/triggers.md say so.
 named after the chamber's stop rule, and counts in the sum of best.
 **Means:** [#722](https://github.com/aIIison/client/issues/722): imports and finished attempts store it;
 it isn't a split, so the split rows stay as they are. docs/triggers.md and the timer guide say so.
-
-### 2026-12-05 · maintainer · Instant savestates aren't a setting; no portal gun shadow is allowed
-**Decision:** savestates are always the in-memory kind when it can start, with no setting to switch
-it off. They work in Practice mode only, so they don't count against runs. The verifiers approved
-the setting that keeps shadows off the portal gun.
-**Means:** [#769](https://github.com/aIIison/client/issues/769) (contract): the `instant_savestates`
-row is removed from `core/feature_table.h`; the client always installs the in-memory savestates and
-falls back to save files when they can't start. `-p2sr_file_savestates` makes a scripted game use
-the save files (`tests/game/savestates.ps1`). `no_viewmodel_shadow` is `allowed`, so a stock setup's
-badge reads "Run · legal". The pre-run check and Settings lose the instant savestates row; the
-guides and docs/verification.md say so.
 
 ### 2026-12-04 · maintainer · Savestates are instant by default
 **Decision:** savestates use the in-memory kind without a setting to find, at about 350 MB each. The

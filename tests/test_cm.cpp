@@ -437,7 +437,13 @@ namespace p2sr::tests {
 			const bool refused = !cm::coop_partner_ready( coop_role_t::none, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::unknown ) &&
 			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::guest, coop_partner_t::p2sr );
 
-			return maps && host && refused;
+			// from the Practice screen, outside a coop session: Solo Co-op
+			// (#770); a session's host or guest doesn't leave it.
+			const bool solo = cm::practice_solo_coop( "mp_coop_doors", coop_role_t::none ) && !cm::practice_solo_coop( "sp_a1_intro1", coop_role_t::none ) &&
+			                  !cm::practice_solo_coop( nullptr, coop_role_t::none ) && !cm::practice_solo_coop( "mp_coop_doors", coop_role_t::host ) &&
+			                  !cm::practice_solo_coop( "mp_coop_doors", coop_role_t::guest );
+
+			return maps && host && refused && solo;
 		}
 
 		// every chamber's picture is shipped, decodes, and is named by its

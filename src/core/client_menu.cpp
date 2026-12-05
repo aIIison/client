@@ -268,18 +268,14 @@ namespace p2sr {
 		                               },
 		                               this };
 
-		// Solo Co-op (#401): a splitscreen game of its own on the category's
-		// map, out of any challenge mode session first (a map command from
-		// one ends in a fatal error, see start_map).
+		// Solo Co-op (#401): a splitscreen game of its own on the category's map.
 		fullgame_sources.m_actions.m_splitscreen = []( void* context, const char* map, bool practice ) {
 			auto& client = *static_cast< Client* >( context );
-			if( !map || !cm::coop_map( map ) )
+			if( !cm::coop_map( map ) )
 				return false;
 			if( practice )
 				client.set_mode( run_mode_t::practice );
-			char command[ 96 ];
-			std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
-			return client.run_command( command );
+			return client.start_solo_coop( map );
 		};
 
 		// the bundled run saves (#398); the screen keeps its own copy.
@@ -288,12 +284,15 @@ namespace p2sr {
 		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
 
 		practice::PracticeScreen::sources_t practice_sources{ };
-		practice_sources.m_ui      = &m_ui;
-		practice_sources.m_config  = &m_config;
-		practice_sources.m_events  = &m_events;
+		practice_sources.m_ui     = &m_ui;
+		practice_sources.m_config = &m_config;
+		practice_sources.m_events = &m_events;
+		// a coop map outside a coop session starts as Solo Co-op (#770).
 		practice_sources.m_actions = { []( void* context, const char* map ) {
 			                              auto& client = *static_cast< Client* >( context );
 			                              client.set_mode( run_mode_t::practice );
+			                              if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
+				                              return client.start_solo_coop( map );
 			                              return client.start_map( map, false );
 		                              },
 		                               this };
