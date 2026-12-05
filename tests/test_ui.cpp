@@ -582,6 +582,35 @@ namespace p2sr::tests {
 			seen.m_calls.push_back( call );
 		}
 
+		// #762: one entry per screen id. adding an id again replaces its entry
+		// (the old document dropped), removing one erases it, and an unknown id
+		// changes nothing; Ui forgets a removed screen as open and queues the
+		// removal for the backend.
+		bool test_ui_screen_entries( ) {
+			struct entry_t {
+				std::string m_id;
+				std::string m_document;
+			};
+			std::vector< entry_t >     screens;
+			std::vector< std::string > dropped;
+			const auto                 drop = [ & ]( entry_t& entry ) { dropped.push_back( entry.m_document ); };
+			put_screen( screens, entry_t{ "mod_panel", "old.rml" }, drop );
+			put_screen( screens, entry_t{ "settings", "settings.rml" }, drop );
+			put_screen( screens, entry_t{ "mod_panel", "new.rml" }, drop );
+			const bool replaced = screens.size( ) == 2 && screens[ 0 ].m_document == "new.rml" && dropped == std::vector< std::string >{ "old.rml" };
+			const bool removed  = erase_screen( screens, "mod_panel", drop ) && screens.size( ) == 1 && screens[ 0 ].m_id == "settings" &&
+			                     dropped == std::vector< std::string >{ "old.rml", "new.rml" } && !erase_screen( screens, "mod_panel", drop ) && dropped.size( ) == 2;
+
+			Ui                ui;
+			const std::size_t mark   = UiBackend::instance( ).queued_commands( ).size( );
+			const bool        opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) && ui.showing( "test_removed" );
+			const bool        gone   = ui.remove_screen( "test_removed" ) && !ui.showing( "test_removed" ) && !ui.remove_screen( "" ) && !ui.remove_screen( nullptr );
+			const auto        queued = UiBackend::instance( ).queued_commands( );
+			const bool        sent   = queued.size( ) > mark && queued.back( ).first == ui_command_t::kind_t::remove_screen && queued.back( ).second == "test_removed";
+
+			return replaced && removed && opened && gone && sent;
+		}
+
 		// #504: a screen's events are raised where RmlUi takes input (the
 		// thread that presents) and run on the thread that drains them (the
 		// game thread), oldest first, with their arguments copied.
@@ -2822,6 +2851,7 @@ namespace p2sr::tests {
 		    { "ui find field keys", test_find_field },
 		    { "ui number steps", test_number_steps },
 		    { "ui without device", test_ui_without_device },
+		    { "ui screen entries", test_ui_screen_entries },
 		    { "ui events cross threads in order", test_ui_events_cross_thread },
 		    { "ui events of a destroyed model", test_ui_events_destroyed_model },
 		    { "ui events capacity", test_ui_events_capacity },

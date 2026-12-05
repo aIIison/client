@@ -57,10 +57,26 @@ namespace p2sr {
 		if( !valid_name( id ) || !valid_name( document ) )
 			return false;
 
+		// an id that is there is replaced, closed if it was open (#762).
+		auto& open = m_impl->m_open;
+		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
 		ui_command_t add = command( ui_command_t::kind_t::add_screen );
 		add.m_name       = id;
 		add.m_text       = document;
 		UiBackend::instance( ).queue( std::move( add ) );
+
+		return true;
+	}
+
+	bool Ui::remove_screen( const char* id ) {
+		if( !valid_name( id ) )
+			return false;
+
+		auto& open = m_impl->m_open;
+		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
+		ui_command_t remove = command( ui_command_t::kind_t::remove_screen );
+		remove.m_name       = id;
+		UiBackend::instance( ).queue( std::move( remove ) );
 
 		return true;
 	}

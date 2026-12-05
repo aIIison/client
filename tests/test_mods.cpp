@@ -412,13 +412,42 @@ namespace p2sr::tests {
 			    &printed );
 			on = on && printed.find( "loaded: ready" ) != std::string::npos;
 
-			// stopping calls shutdown and takes back what it registered.
+			// stopping calls shutdown and takes back what it registered, its
+			// screen too: removed, not only closed (#762).
+			const bool opened = ui.open( "test_mod_panel" ) && ui.showing( "test_mod_panel" );
 			loader.stop( );
 			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) && console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
-			                     events.listener_count( event_t::level_start ) == 0 && events.listener_count( event_t::entity_input ) == 0 && !loader.unverified_loaded( );
+			                     events.listener_count( event_t::level_start ) == 0 && events.listener_count( event_t::entity_input ) == 0 && !loader.unverified_loaded( ) &&
+			                     !ui.showing( "test_mod_panel" );
+
+			// loaded again, it adds the screen again (the backend replaces the
+			// entry, see "ui screen entries"); stopped, removes it again. the UI
+			// queue is shared and never drained in the tests (a model destroyed
+			// unbuilt takes its own commands out), so the screen's last commands
+			// are read: opened here, removed, then added, opened and closed by
+			// the mod's init, removed.
+			bool restarted = loader.start( services );
+			for( const mods::mod_status_t& entry : loader.status( ) )
+				restarted = restarted && ( entry.m_id != "test_mod" || entry.m_loaded );
+			loader.stop( );
+			std::string screen_steps;
+			for( const auto& queued : UiBackend::instance( ).queued_commands( ) ) {
+				if( queued.second != "test_mod_panel" )
+					continue;
+				screen_steps += queued.first == ui_command_t::kind_t::remove_screen ? "remove "
+				                : queued.first == ui_command_t::kind_t::add_screen  ? "add "
+				                : queued.first == ui_command_t::kind_t::open        ? "open "
+				                : queued.first == ui_command_t::kind_t::close       ? "close "
+				                                                                    : "other ";
+			}
+			const std::string expected = "open remove add open close remove ";
+			const bool        screens  = opened && restarted && screen_steps.size( ) >= expected.size( ) &&
+			                     screen_steps.compare( screen_steps.size( ) - expected.size( ), expected.size( ), expected ) == 0;
+			if( !screens )
+				std::printf( "  opened=%d restarted=%d screen steps: %s\n", opened, restarted, screen_steps.c_str( ) );
 			store.close( );
 
-			return off && on && stopped;
+			return off && on && stopped && screens;
 		}
 
 		// -p2sr_safe loads nothing, and no mod means no frame listener at all.
