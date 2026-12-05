@@ -569,7 +569,8 @@ namespace p2sr {
 			}
 		}
 
-		if( width != m_width || height != m_height ) {
+		const bool resized = width != m_width || height != m_height;
+		if( resized ) {
 			m_width  = width;
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
@@ -577,8 +578,10 @@ namespace p2sr {
 			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
 
+		const bool input  = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
+		const bool toasts = !m_toasts.empty( );
 		apply_input( );
-		apply_dirty( );
+		const bool dirty = apply_dirty( );
 		expire_toasts( );
 		// the world drawing shows even with every document hidden: drawn
 		// against the scene's depth already (in_scene), only its picture and
@@ -597,7 +600,15 @@ namespace p2sr {
 		// only a test run waiting for a capture times the frame.
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
-		if( documents ) {
+		// in a level only the HUD shows, and on most frames nothing in it
+		// changed: no command, input, data, toast, fade or size, and RmlUi
+		// wants no update for an animation or transition. Updating would
+		// still walk every element of every shown document (#760). With a
+		// screen open everything updates, as a screen's elements may.
+		const double rml_now = Rml::GetSystemInterface( )->GetElapsedTime( );
+		const bool   idle    = !has_commands && !input && !dirty && !toasts && !resized && m_fading == 0 && m_hud_fading == 0 &&
+		                  m_open_screens.load( std::memory_order_relaxed ) == 0 && rml_now < m_update_due;
+		if( documents && !idle ) {
 			if( m_fading > 0 || m_hud_fading > 0 )
 				update_fades( );
 			m_context->Update( );
@@ -605,6 +616,7 @@ namespace p2sr {
 			// before drawing, so it never shows a frame out of place.
 			if( measure_hud( ) )
 				m_context->Update( );
+			m_update_due = rml_now + m_context->GetNextUpdateDelay( );
 		}
 		bool covered = false;
 		if( m_render->begin_frame( width, height ) ) {
@@ -1589,7 +1601,8 @@ namespace p2sr {
 		}
 	}
 
-	void UiBackend::apply_dirty( ) {
+	bool UiBackend::apply_dirty( ) {
+		bool any = false;
 		for( model_t& model : m_models ) {
 			// a text field's change the game thread hasn't run yet: its
 			// values stay marked dirty until it has, so the field never
@@ -1598,15 +1611,21 @@ namespace p2sr {
 				continue;
 
 			Rml::DataModelHandle handle = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
-			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) )
+			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) ) {
 				handle.DirtyAllVariables( );
+				any = true;
+			}
 
 			const std::size_t count = model.m_variable_count.load( std::memory_order_acquire );
 			for( std::size_t index = 0; index < count; ++index ) {
-				if( model.m_variables[ index ].m_dirty.exchange( false, std::memory_order_acq_rel ) )
+				if( model.m_variables[ index ].m_dirty.exchange( false, std::memory_order_acq_rel ) ) {
 					handle.DirtyVariable( model.m_variables[ index ].m_name );
+					any = true;
+				}
 			}
 		}
+
+		return any;
 	}
 
 	std::string UiBackend::resolve( const std::string& path ) const {

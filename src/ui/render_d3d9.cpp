@@ -25,6 +25,11 @@ namespace p2sr {
 			com_ptr< IDirect3DIndexBuffer9 >  m_indices;
 			UINT                              m_vertex_count;
 			UINT                              m_triangles;
+			// the vertices' extent, before translation: what a draw covers.
+			float m_left;
+			float m_top;
+			float m_right;
+			float m_bottom;
 		};
 
 		// textures are A8R8G8B8: BGRA bytes in memory.
@@ -121,7 +126,35 @@ namespace p2sr {
 		for( layer_t& layer : m_layers ) {
 			layer.m_surface.reset( );
 			layer.m_texture.reset( );
+			layer.m_drawn = { };
 		}
+	}
+
+	RECT D3d9RenderInterface::whole( ) const noexcept {
+		return { 0, 0, static_cast< LONG >( m_width ), static_cast< LONG >( m_height ) };
+	}
+
+	RECT D3d9RenderInterface::intersect( const RECT& a, const RECT& b ) noexcept {
+		RECT area{ a.left > b.left ? a.left : b.left, a.top > b.top ? a.top : b.top, a.right < b.right ? a.right : b.right, a.bottom < b.bottom ? a.bottom : b.bottom };
+		if( area.right <= area.left || area.bottom <= area.top )
+			area = { };
+		return area;
+	}
+
+	void D3d9RenderInterface::mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept {
+		const RECT clipped = intersect( area, whole( ) );
+		if( layer == 0 || clipped.right <= clipped.left )
+			return;
+
+		RECT& drawn = m_layers[ layer - 1 ].m_drawn;
+		if( drawn.right <= drawn.left ) {
+			drawn = clipped;
+			return;
+		}
+		drawn.left   = clipped.left < drawn.left ? clipped.left : drawn.left;
+		drawn.top    = clipped.top < drawn.top ? clipped.top : drawn.top;
+		drawn.right  = clipped.right > drawn.right ? clipped.right : drawn.right;
+		drawn.bottom = clipped.bottom > drawn.bottom ? clipped.bottom : drawn.bottom;
 	}
 
 	void D3d9RenderInterface::device_lost( ) noexcept {
@@ -308,8 +341,10 @@ namespace p2sr {
 
 		// the vertex shader takes the projection in c0-c3 (rows) and each
 		// draw's translation in c4.
-		m_projection  = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
-		m_transformed = m_projection;
+		m_projection      = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		m_transformed     = m_projection;
+		m_transform_set   = false;
+		m_scissor_enabled = false;
 		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
 
 		m_device->BeginScene( );
@@ -378,6 +413,14 @@ namespace p2sr {
 		auto geometry            = new geometry_t{ };
 		geometry->m_vertex_count = static_cast< UINT >( vertices.size( ) );
 		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
+		geometry->m_left = geometry->m_right = vertices[ 0 ].position.x;
+		geometry->m_top = geometry->m_bottom = vertices[ 0 ].position.y;
+		for( const Rml::Vertex& vertex : vertices ) {
+			geometry->m_left   = vertex.position.x < geometry->m_left ? vertex.position.x : geometry->m_left;
+			geometry->m_right  = vertex.position.x > geometry->m_right ? vertex.position.x : geometry->m_right;
+			geometry->m_top    = vertex.position.y < geometry->m_top ? vertex.position.y : geometry->m_top;
+			geometry->m_bottom = vertex.position.y > geometry->m_bottom ? vertex.position.y : geometry->m_bottom;
+		}
 
 		const UINT vertex_bytes = static_cast< UINT >( vertices.size( ) * sizeof( ui_vertex_t ) );
 		const UINT index_bytes  = static_cast< UINT >( indices.size( ) * sizeof( std::uint32_t ) );
@@ -582,6 +625,15 @@ namespace p2sr {
 		m_device->SetStreamSource( 0, geometry->m_vertices.get( ), 0, sizeof( ui_vertex_t ) );
 		m_device->SetIndices( geometry->m_indices.get( ) );
 		m_device->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, geometry->m_vertex_count, 0, geometry->m_triangles );
+
+		// a layer remembers where it was drawn on; under a transform the
+		// extent isn't known here, so it counts as everywhere.
+		if( top_layer( ) != 0 ) {
+			const RECT area = m_transform_set ? whole( )
+			                                  : RECT{ static_cast< LONG >( std::floor( geometry->m_left + translation.x ) ), static_cast< LONG >( std::floor( geometry->m_top + translation.y ) ),
+			                                          static_cast< LONG >( std::ceil( geometry->m_right + translation.x ) ), static_cast< LONG >( std::ceil( geometry->m_bottom + translation.y ) ) };
+			mark_drawn( top_layer( ), m_scissor_enabled ? intersect( area, m_scissor ) : area );
+		}
 	}
 
 	void D3d9RenderInterface::ReleaseGeometry( Rml::CompiledGeometryHandle handle ) {
@@ -666,11 +718,13 @@ namespace p2sr {
 			return;
 
 		// null goes back to plain screen space.
-		m_transformed = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
+		m_transformed   = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
+		m_transform_set = transform != nullptr;
 		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 	}
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {
+		m_scissor_enabled = enable;
 		if( m_device )
 			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, enable ? TRUE : FALSE );
 	}
@@ -700,18 +754,26 @@ namespace p2sr {
 		if( m_in_frame && m_depth < max_layers ) {
 			layer_t& slot = m_layers[ m_depth ];
 			if( !slot.m_texture && SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
-			                                                           D3DPOOL_DEFAULT, slot.m_texture.put( ), nullptr ) ) )
+			                                                           D3DPOOL_DEFAULT, slot.m_texture.put( ), nullptr ) ) ) {
 				slot.m_texture->GetSurfaceLevel( 0, slot.m_surface.put( ) );
+				slot.m_drawn = whole( );  // what a new texture holds is undefined
+			}
 			if( slot.m_surface ) {
 				layer = static_cast< Rml::LayerHandle >( m_depth + 1 );
 				set_target( layer );
-				// a new layer starts transparent. Clear ignores the scissor
-				// rect on some drivers, so the whole layer is cleared.
-				DWORD scissor{ };
-				m_device->GetRenderState( D3DRS_SCISSORTESTENABLE, &scissor );
-				m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
-				m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
-				m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, scissor );
+				// a layer starts transparent. Only what its last use drew on is
+				// cleared (#760): a faded HUD element covers a corner of the
+				// screen, not all of it. Clear ignores the scissor rect on some
+				// drivers, so the area is given as the clear's rect.
+				if( slot.m_drawn.right > slot.m_drawn.left ) {
+					DWORD scissor{ };
+					m_device->GetRenderState( D3DRS_SCISSORTESTENABLE, &scissor );
+					m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+					const D3DRECT area{ slot.m_drawn.left, slot.m_drawn.top, slot.m_drawn.right, slot.m_drawn.bottom };
+					m_device->Clear( 1, &area, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+					m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, scissor );
+					slot.m_drawn = { };
+				}
 			}
 		}
 		if( m_depth < max_layers )
@@ -736,14 +798,26 @@ namespace p2sr {
 		                                                 : opacity;
 
 		set_target( destination );
-		if( opacity > 0.0f ) {
+		// blended, only what was drawn on the layer can change the target
+		// (#760); replacing, the rest of the layer is transparent and replaces
+		// too.
+		const bool replace = blend_mode == Rml::BlendMode::Replace;
+		RECT       area    = replace ? whole( ) : m_layers[ source - 1 ].m_drawn;
+		if( m_scissor_enabled )
+			area = intersect( area, m_scissor );
+		if( opacity > 0.0f && area.right > area.left ) {
 			// the layer's texels land on the target's pixels one to one.
 			const auto alpha = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
-			if( blend_mode == Rml::BlendMode::Replace )
+			if( replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+			m_device->SetScissorRect( &area );
+			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
 			draw_texture_quad( m_layers[ source - 1 ].m_texture.get( ), to_d3d_colour( alpha, alpha, alpha, alpha ) );
-			if( blend_mode == Rml::BlendMode::Replace )
+			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, m_scissor_enabled ? TRUE : FALSE );
+			m_device->SetScissorRect( &m_scissor );
+			if( replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+			mark_drawn( destination, area );
 		}
 		// RmlUi keeps drawing to the top layer until it pops it.
 		set_target( top_layer( ) );

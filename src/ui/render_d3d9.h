@@ -163,6 +163,7 @@ namespace p2sr {
 		struct layer_t {
 			com_ptr< IDirect3DTexture9 > m_texture;
 			com_ptr< IDirect3DSurface9 > m_surface;
+			RECT                         m_drawn{ };  // what was drawn on since it was cleared; empty for nothing
 		};
 
 		// draw to a layer (0 the back buffer); the scissor rect is set again,
@@ -170,6 +171,11 @@ namespace p2sr {
 		void             set_target( Rml::LayerHandle layer );
 		Rml::LayerHandle top_layer( ) const noexcept;
 		void             release_layers( ) noexcept;
+		// the back buffer's rect, the overlap of two rects (empty when they
+		// don't overlap) and area added to what a layer was drawn on.
+		RECT        whole( ) const noexcept;
+		static RECT intersect( const RECT& a, const RECT& b ) noexcept;
+		void        mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
 		// the states every UI draw starts from: the UI's shaders, blending
@@ -217,6 +223,8 @@ namespace p2sr {
 		D3DMATRIX                         m_projection{ };   // this frame's, without a transform
 		D3DMATRIX                         m_transformed{ };  // what the vertex shader has now
 		RECT                              m_scissor{ };
+		bool                              m_scissor_enabled{ };  // RmlUi's scissor region is on
+		bool                              m_transform_set{ };    // RmlUi's transform isn't the identity
 		std::int32_t                      m_width{ };
 		std::int32_t                      m_height{ };
 		com_ptr< IDirect3DSurface9 >      m_back_buffer;  // during a frame

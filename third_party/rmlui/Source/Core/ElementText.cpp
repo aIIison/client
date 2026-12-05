@@ -111,6 +111,38 @@ void ElementText::SetText(const String& _text)
 {
 	if (text != _text)
 	{
+		// p2sr patch (#760, third_party/rmlui/P2SR_PATCHES.md): a one-line
+		// text that changes into a text of the same width keeps its layout;
+		// only its line and geometry change. A running timer or a speed in a
+		// monospaced font would otherwise lay its document out again on every
+		// tick, which nested flex boxes make cost milliseconds.
+		if (dirty_layout_on_change && lines.size() == 1 && lines[0].text == text)
+		{
+			const FontFaceHandle font_face_handle = GetFontFaceHandle();
+			const auto plain = [](const String& value) {
+				// what BuildToken would keep as it is: no white space, no entity.
+				for (const char character : value)
+				{
+					if (static_cast<unsigned char>(character) <= ' ' || character == '&')
+						return false;
+				}
+				return !value.empty();
+			};
+			const auto& computed = GetComputedValues();
+			if (font_face_handle != 0 && computed.text_transform() == Style::TextTransform::None && plain(text) && plain(_text))
+			{
+				const TextShapingContext text_shaping_context{computed.language(), computed.direction(), computed.font_kerning(),
+					computed.letter_spacing()};
+				if (GetFontEngineInterface()->GetStringWidth(font_face_handle, _text, text_shaping_context) == lines[0].width)
+				{
+					text = _text;
+					lines[0].text = text;
+					geometry_dirty = true;
+					return;
+				}
+			}
+		}
+
 		text = _text;
 
 		if (dirty_layout_on_change)
