@@ -68,6 +68,9 @@ namespace p2sr::practice {
 		// whether the run's category keeps sv_cheats on (Solo Co-op, #401),
 		// so leaving practice leaves it on. null: never.
 		bool ( *m_keep_cheats )( void* context );
+		// both coop players are on this computer (split screen), so an
+		// instant savestate holds both (#771). null: never.
+		bool ( *m_splitscreen )( void* context );
 		// the row is switched on and its feature available, whatever the mode.
 		bool ( *m_row )( void* context, feature_t row );
 		// instant savestates (#619): a save or load of slot (1 to 9) at the

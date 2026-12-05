@@ -97,6 +97,7 @@ namespace p2sr::tests {
 			float                      m_timescale{ 1.0f };
 			run_mode_t                 m_mode{ run_mode_t::run };
 			bool                       m_rows{ true };
+			bool                       m_splitscreen{ };
 			game_state_t               m_state{ };
 
 			bool said( const char* text ) const {
@@ -378,7 +379,8 @@ namespace p2sr::tests {
 		}
 
 		// #619: instant savestates go to the bridge instead of the game's save,
-		// never in coop; without them challenge mode says why they're off.
+		// never in online coop (split screen works, #771); without them challenge
+		// mode says why they're off.
 		bool test_practice_instant_savestates( ) {
 			fake_engine_t engine;
 			Events        events;
@@ -392,6 +394,9 @@ namespace p2sr::tests {
 			};
 			sources.m_instant_problem = []( void* context ) -> const char* {
 				return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr : "switched off";
+			};
+			sources.m_splitscreen = []( void* context ) {
+				return static_cast< fake_engine_t* >( context )->m_splitscreen;
 			};
 			Practice practice;
 			if( !practice.install( sources ) )
@@ -417,11 +422,18 @@ namespace p2sr::tests {
 			practice.savestate( 3, load, &collect, &engine );
 			ok = ok && engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" };
 
+			// online coop refuses; split screen has both players here (#771).
 			engine.m_state.m_coop_role = coop_role_t::host;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
-			ok = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in coop" );
+			ok                   = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in online coop" );
+			engine.m_splitscreen = true;
+			practice.savestate( 3, save, &collect, &engine );
+			practice.savestate( 3, load, &collect, &engine );
+			ok = ok && engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2", "instant save 2", "instant load 2" };
+			engine.m_commands.resize( 2 );
 
+			engine.m_splitscreen       = false;
 			engine.m_state.m_coop_role = coop_role_t::none;
 			engine.m_timescale         = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
