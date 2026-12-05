@@ -34,6 +34,7 @@ namespace p2sr::settings {
 		    { feature_t::coop_link, "Challenge mode", "Coop link" },
 		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
 		    { feature_t::load_removal, "Fullgame", "Load removal" },
+		    { feature_t::ss_fullscreen_active, "Fullgame", "Solo Co-op: only your robot's view" },
 		    { feature_t::savestates, "Practice", "Savestates" },
 		    { feature_t::teleports, "Practice", "Bookmarks" },
 		    { feature_t::noclip, "Practice", "Noclip" },

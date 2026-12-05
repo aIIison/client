@@ -119,6 +119,8 @@ namespace p2sr {
 		frametime_uncap,
 		// coop's partner respawns and drops on the same ticks every attempt (#624, appended row)
 		coop_spawn_fix,
+		// split-screen coop shows the controlled robot on the whole screen (#772, appended row)
+		ss_fullscreen_active,
 
 		count
 	};
@@ -198,6 +200,7 @@ namespace p2sr {
 	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
+	    { "ss_fullscreen_active", 1, 1, "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch robot key switches the view with the controls", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

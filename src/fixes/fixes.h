@@ -13,6 +13,7 @@
 #include "frametime_uncap.h"
 #include "heavy_entities.h"
 #include "hide_coop_score.h"
+#include "splitscreen_fullscreen.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
 #include "load_progress.h"
@@ -53,7 +54,8 @@ namespace p2sr {
 	// hide_sar_chat (#335), ugc_download_guard (#193, #382),
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
 	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
-	// frametime_uncap (#579) and coop_spawn_fix (#624), fixes
+	// frametime_uncap (#579), coop_spawn_fix (#624) and
+	// ss_fullscreen_active (#772), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -64,7 +66,7 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) || index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
 		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
-		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix );
+		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -263,6 +265,9 @@ namespace p2sr {
 
 		// the coop partner's respawn and drop on the server's clock (#624).
 		CoopSpawn m_coop_spawn;
+
+		// split-screen coop shows the controlled robot on the whole screen (#772).
+		SplitscreenFullscreen m_splitscreen_fullscreen;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

@@ -303,6 +303,16 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_client_state_command_ack{ };
 		std::ptrdiff_t xref_client_state_last_command_ack{ };
 		std::ptrdiff_t xref_client_state_server_tick{ };
+
+		// ss_fullscreen_active (#772, docs/re/splitscreen.md): the client's
+		// split-screen layout, ComputeSplitscreenRendererViewports( count,
+		// x, y, width, height ), from its start: the bytes the detour moves
+		// (whole instructions, nothing relative), and its first store, of
+		// the whole screen's x, whose address operand follows the two slots'
+		// viewports.
+		const char*    splitscreen_layout{ };
+		std::size_t    splitscreen_layout_prologue{ };
+		std::ptrdiff_t xref_splitscreen_full_rect{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.

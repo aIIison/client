@@ -295,6 +295,14 @@ namespace p2sr::game {
 			signatures.xref_client_state_last_command_ack = 18;
 			signatures.xref_client_state_server_tick      = 29;
 
+			// ss_fullscreen_active (#772, docs/re/splitscreen.md): the
+			// split-screen layout from its start (push ebp; xor edx, edx;
+			// mov ebp, esp: 5 bytes moved) through its first store of the
+			// whole screen's rect, of x, with its address at +0x32.
+			signatures.splitscreen_layout          = "55 31 D2 89 E5 57 56 8D 7D D4 31 F6 53 31 DB 83 EC 3C 8B 45 0C C7 45 D4 00 00 00 00 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 A3 ? ? ? ? 8B 45 10";
+			signatures.splitscreen_layout_prologue = 5;
+			signatures.xref_splitscreen_full_rect  = 0x32;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
