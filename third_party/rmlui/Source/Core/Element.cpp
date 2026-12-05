@@ -125,6 +125,14 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 	RMLUI_ZoneText(name.c_str(), name.size());
 #endif
 
+	// p2sr patch (#758, third_party/rmlui/P2SR_PATCHES.md): a hidden document
+	// with no style change pending is skipped, with everything in it. Each
+	// frame would otherwise update every element of every loaded document,
+	// shown or not. Showing a document changes its visibility, a pending
+	// change, so it catches up on the frame it opens, before it is drawn.
+	if (owner_document == this && !visible && !meta->style.AnyPropertiesDirty())
+		return;
+
 	OnUpdate();
 
 	HandleTransitionProperty();

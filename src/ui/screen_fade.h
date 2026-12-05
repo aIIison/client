@@ -47,11 +47,12 @@ namespace p2sr {
 			return now >= m_start + m_length;
 		}
 
-		// stay at the opacity of the moment for one fade time: a page drawn
-		// under the one that fades in over it (#645).
-		void hold( double now ) noexcept {
-			m_from   = opacity( now );
-			m_to     = m_from;
+		// stay at an opacity for one fade time from now: a page drawn under
+		// the one that fades in over it (#645), at what it showed when the
+		// switch began (#758).
+		void hold( float at, double now ) noexcept {
+			m_from   = at;
+			m_to     = at;
 			m_start  = now;
 			m_length = screen_fade_seconds;
 		}
