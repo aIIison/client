@@ -59,6 +59,10 @@ public static class GameLauncher {
 		File.WriteAllText(Path.Combine(profile, "gameinfo.txt"), GameInfo, Encoding.ASCII);
 		// no sound, no mic (co-op maps keep opening it, which hitches the player's audio) and no mouse
 		File.WriteAllText(Path.Combine(profile, "cfg", "autoexec.cfg"), "volume 0\r\nvoice_enable 0\r\ncl_mouseenable 0\r\n", Encoding.ASCII);
+		// no file transfers with a server: the game runs config.cfg, then
+		// autoexec.cfg, then config.cfg again, so these archived cvars hold
+		// only from here (the sv_ pair is on the command line, game_process.ps1).
+		File.WriteAllText(Path.Combine(profile, "cfg", "config.cfg"), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
 

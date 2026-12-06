@@ -181,6 +181,14 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # it at full speed. Its data folder is the run's own, never the player's;
     # the stock game ignores the switch.
     $ArgumentList = @($ArgumentList) + @('-p2sr_no_focus_sleep')
+    # no file transfers with a server or its guests: a server can push
+    # custom files (maps, materials, sprays) that the game then parses, the
+    # path a 2026-12 Source exploit warning points at. The game runs
+    # config.cfg again after autoexec.cfg and these commands, so the archived
+    # cl_ pair holds only where config.cfg saves it: on Windows the test
+    # profile's config.cfg (game_launcher.cs); on Linux, where the run uses
+    # the install's own profile, only when that config.cfg has them at 0.
+    $ArgumentList = @($ArgumentList) + @('+cl_allowdownload', '0', '+cl_allowupload', '0', '+sv_allowdownload', '0', '+sv_allowupload', '0')
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'
