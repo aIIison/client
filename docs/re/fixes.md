@@ -1220,6 +1220,15 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
+### `queued_context_call_stack` (layout field, #801)
+
+- **Module:** `bin/materialsystem.dll` (`b8f69f58…`); Linux: 0 (the context comes from `CreateRenderContext`), see below.
+- **Function:** the third context's release. The constructor (`materials_queued_context_ctor`, `0x100131c0`) builds a `CMatCallQueue` at `+0x1f0` (`0x1000efb0`), whose `CMemoryStack` at `+8` it initialises as "CMatCallQueue.m_Allocator[%d]": 8 MB reserved, 256 KB committed. The context's Shutdown (`0x100235f0`, EndFrame `+0x536`) terms only `m_Vertices` and `m_Indices` (`+0x264`, `+0x28c`), which Init (`0x10024a90`, EndFrame `+0x476`) reserves again; nothing but a destructor terms the call queue's stack, and the client never runs one. So the ring terms `+0x1f8` with `materials_memory_stack_term` (`0x10076e60`, the same `CMemoryStack::Term` Shutdown calls) before freeing the context.
+- **Why it matters:** a savestate releases the context and the next queued frame makes a new one. Before this, each pair of save and load leaked about 8 MB of address space. A 50-round loop on sp_a1_intro3 hit materialsystem's "OUT OF MEMORY" assert after 36 saves (tier0 wrote a minidump, `QueuedFrames::ensure_private_context` on the stack), and each savestate grew by 1 MB.
+- **Linux:** `CreateRenderContext` builds the same call queue inline and the ring frees it through `g_pMemAlloc`, so the same leak is likely; not checked (linked issue).
+- **Evidence:** IDA (idalib) on a copy of the binary: the constructor, Init and Shutdown above, and `find_bytes` for the stack-term signature (one match, `0x10076e60`).
+- **Status:** verified in game on Windows: `tests/game/savestate_loop.ps1` passes 150 saves and loads on 3 maps, with the savestate's size flat per map.
+
 ### materials_lock_render_data
 
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x7c7c0`, the render-data allocator (the function that warns "MaterialSystem: Out of memory in render data!").

@@ -11,6 +11,7 @@
 #include "guards.h"
 #include "interfaces/client.h"
 #include "interfaces/filesystem.h"
+#include "interfaces/input_system.h"
 #include "interfaces/sound.h"
 #include "interfaces/thread_pool.h"
 #include "module.h"
@@ -50,6 +51,7 @@ namespace p2sr::savestates {
 		sdk::IThreadPool*    g_thread_pool{ };
 		sdk::IFileSystem*    g_file_system{ };
 		sdk::IBaseClientDLL* g_client{ };
+		sdk::IInputSystem*   g_input_system{ };
 		sdk::IEngineSound*   g_sound{ };
 		std::uint8_t*        g_frame_timing{ };  // CEngine's real-time frame clock
 		std::size_t          g_frame_timing_size{ };
@@ -616,6 +618,7 @@ namespace p2sr::savestates {
 
 		g_file_system       = engine.m_file_system;
 		g_client            = engine.m_client;
+		g_input_system      = engine.m_input_system;
 		g_sound             = engine.m_engine_sound;
 		g_frame_timing      = engine_object + game.engine_frame_timing;
 		g_frame_timing_size = game.engine_frame_timing_size;
@@ -770,6 +773,13 @@ namespace p2sr::savestates {
 		guards::after_restore( index );
 		g_synced = index;
 		map_segments( index );
+		// the input system's keys are as they were at the save: a key held
+		// then (the one that saved) would swallow its next press, a game
+		// button would stay down. all go up, with their release events, and
+		// the client's mouse starts afresh (the bridge lets go of the
+		// client's buttons, #801).
+		if( g_input_system )
+			g_input_system->ResetInputState( );
 		if( g_client )
 			g_client->IN_ClearStates( );
 		outcome.m_bytes = slot.m_store_size;

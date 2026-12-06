@@ -7,6 +7,7 @@ namespace p2sr::sdk {
 	class IBaseClientDLL;
 	class IEngineSound;
 	class IFileSystem;
+	class IInputSystem;
 }
 
 // instant savestates (#619, docs/re/savestates.md): a savestate is a copy of
@@ -44,6 +45,7 @@ namespace p2sr::savestates {
 		sdk::IFileSystem*    m_file_system;   // its async reads are finished and paused
 		sdk::IBaseClientDLL* m_client;        // held buttons let go after a load
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
+		sdk::IInputSystem*   m_input_system;  // its keys let go after a load
 	};
 
 	// once the engine runs, on the game thread: the rest of what a savestate
