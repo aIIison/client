@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · The Inputs element's shortest press is one of its options
+**Decision:** how long a press stays lit on the Inputs element is set with the element's other
+options in the HUD editor, not as a row in Settings > HUD.
+**Means:** [#787](https://github.com/aIIison/client/issues/787): the Inputs element has a
+**Shortest press shown** option (per layout); a value from the old `hud_inputs_hold` setting moves
+into the layouts once, and the old row is no longer listed. The HUD and Settings guides say so.
+
 ### 2026-12-06 · maintainer · The crosshair size steps through real window heights
 **Decision:** the - and + buttons of the crosshair size row move between common window heights
 (480, 720, 1080 and so on), not one pixel at a time.

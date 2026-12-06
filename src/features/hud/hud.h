@@ -578,6 +578,7 @@ namespace p2sr::hud {
 		// session's numbers in the current mode. on level start, a mode
 		// switch, and the first frame after the session stats counted an attempt.
 		void refresh_attempts( );
+		void move_inputs_hold( Config& config );
 
 		// the mode's layout, shown at once while the HUD is hidden and faded
 		// in while it shows; while the editor is open it only remembers it.
@@ -662,7 +663,6 @@ namespace p2sr::hud {
 		std::size_t                         m_inputs_index{ static_cast< std::size_t >( -1 ) };
 		bool                                m_inputs_live{ };
 		double                              m_clock{ };
-		setting_id_t                        m_hold{ invalid_setting };  // hud_inputs_hold, in milliseconds
 
 		// attempt: the session's numbers are those of the current mode.
 		std::int32_t                          m_attempt{ };

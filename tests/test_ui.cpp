@@ -2072,8 +2072,8 @@ namespace p2sr::tests {
 		}
 
 		// what an element shows and where belongs to the HUD layout editor
-		// (#310, #336): its layouts' settings and the ones from before the
-		// layouts stay in the config, but no row lists them, in its section
+		// (#310, #336, #787): its layouts' settings and the ones from before
+		// the layouts stay in the config, but no row lists them, in its section
 		// or in a search; the HUD's other settings stay.
 		bool test_settings_placement_rows( ) {
 			const bool names = hud::single_layout_setting( "hud_timer_x" ) && hud::single_layout_setting( "hud_timer_y" ) && hud::single_layout_setting( "hud_value_chip_anchor" ) &&
@@ -2086,12 +2086,14 @@ namespace p2sr::tests {
 			registry.install( ui, &config );
 			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
 			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
+			config.add( { "hud_example", "client", "HUD", "Example HUD row", "Another HUD setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 			std::size_t hud = 0;
 			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
 				++hud;
-			const bool shown = model.select( hud ) && settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
+			// the inputs' old shortest press (#787) is left out too.
+			const bool shown = model.select( hud ) && settings_row( model, "Example HUD row" ) && !settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
 			                   !settings_row( model, "Timer (Challenge mode)" ) && !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
 			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
 			settings::SettingsSearch      search;

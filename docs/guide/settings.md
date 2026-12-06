@@ -135,7 +135,6 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **HUD** | Draws the in-run HUD: timer, splits, speed, inputs and status |
-| **Inputs: shortest press shown** | The least time, in milliseconds (0 to 1000, 100 by default), a press stays lit on the Inputs element |
 | **Edit layout** (button) | Opens the [HUD editor](hud.md) |
 
 ### Crosshair

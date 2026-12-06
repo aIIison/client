@@ -84,6 +84,19 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			// the inputs element's shortest press (#787), in the selected layout.
+			bool set_hold( std::int32_t milliseconds ) {
+				hud::HudRegistry& registry = m_hud.registry( );
+				for( std::size_t index = 0; index < registry.count( ); ++index ) {
+					const hud::hud_element_t* element = registry.element( index );
+					if( element && element->m_id == "inputs" ) {
+						const hud::option_table_t table = registry.options( index );
+						return registry.set_value( index, table.find( "hold" ), milliseconds );
+					}
+				}
+				return false;
+			}
+
 			// one frame at 60 fps; jump in this frame's commands only.
 			bool frame( bool jump ) {
 				m_state.m_player.m_buttons_seen = jump ? button_jump : 0u;
@@ -144,22 +157,49 @@ namespace p2sr::tests {
 			inputs_rig_t rig;
 			if( !rig.start( ) )
 				return false;
-			const setting_id_t hold = rig.m_config.find( "hud_inputs_hold" );
-			if( hold == invalid_setting || rig.m_config.integer( hold ) != hud::default_input_hold_ms )
-				return false;
 			const int by_default = lit_frames( rig );
 
 			// 0: exactly the frame whose commands had it.
-			if( !rig.m_config.set_integer( hold, 0 ) )
+			if( !rig.set_hold( 0 ) )
 				return false;
 			const int exact = lit_frames( rig );
 
 			// 250 ms: fifteen frames.
-			if( !rig.m_config.set_integer( hold, 250 ) )
+			if( !rig.set_hold( 250 ) )
 				return false;
 			const int longer = lit_frames( rig );
 
 			return by_default >= 6 && by_default <= 7 && exact == 1 && longer >= 15 && longer <= 16;
+		}
+
+		// #787: a shortest press saved in the old setting moves into every
+		// layout whose option is still the default, once, and the old
+		// setting goes back to its default; a layout already changed keeps
+		// its value.
+		bool test_inputs_hold_moved( ) {
+			inputs_rig_t       rig;
+			const setting_id_t old = rig.m_config.add( { hud::old_inputs_hold_setting, "client", "HUD", "Inputs: shortest press shown", "Old.", setting_type_t::integer,
+			                                             100.0, 0.0, 1000.0, nullptr } );
+			if( old == invalid_setting || !rig.m_config.set_integer( old, 250 ) || !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			std::size_t       inputs   = registry.count( );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_id == "inputs" )
+					inputs = index;
+			}
+			const std::size_t hold = registry.options( inputs ).find( "hold" );
+			bool              ok   = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
+				ok = ok && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
+			// 250 ms: fifteen frames.
+			ok = ok && lit_frames( rig ) >= 15 && lit_frames( rig ) <= 16;
+			rig.m_hud.remove( );
+
+			// a second start moves nothing more: the old setting is at its default.
+			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250;
+			return ok;
 		}
 
 		// held keys show as before, from m_buttons alone (a state without
@@ -2942,6 +2982,7 @@ namespace p2sr::tests {
 		    { "perf_preview", test_perf_preview },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
+		    { "inputs_hold_moved", test_inputs_hold_moved },
 		    { "held_keys", test_held_keys },
 		    { "hidden_elements_unfed", test_hidden_elements_unfed },
 		    { "layout_anchors", test_layout_anchors },

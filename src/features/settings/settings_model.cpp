@@ -108,7 +108,8 @@ namespace p2sr::settings {
 		if( info.m_type == setting_type_t::key && info.m_owner && std::strcmp( info.m_owner, client_owner ) == 0 )
 			return false;
 
-		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name );
+		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name ) &&
+		       std::strcmp( info.m_name, hud::old_inputs_hold_setting ) != 0;
 	}
 
 	// a mod's name from its manifest: the label of its switch on the Mods
