@@ -14,7 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-12-06 � maintainer � Solo Co-op full screen uses ss_pipsplit 2
+### 2026-12-06 · PortalRex · Test copies never transfer files with a server
+**Decision:** after a public warning about a Source remote-code exploit through coop, every game
+copy the test scripts start has custom file downloads and uploads turned off.
+**Means:** `scripts/lib/game_launcher.cs` writes `cl_allowdownload 0` and `cl_allowupload 0` into
+the test profile's `config.cfg` (the game runs `config.cfg` again after `autoexec.cfg`, so only
+that file holds archived cvars), and `scripts/lib/game_process.ps1` adds all four
+`cl_`/`sv_` `allowdownload`/`allowupload` cvars at 0 to the command line on both OSes.
+
+### 2026-12-06 · maintainer · Solo Co-op full screen uses ss_pipsplit 2
 **Decision:** while the "only your robot's view" row is on in split screen, the game's
 `ss_pipsplit` is 2, because at the game's default of 1 the shown robot's view doesn't fill the
 screen on some setups.
