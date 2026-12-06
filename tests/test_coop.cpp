@@ -10,6 +10,7 @@
 #include "ticks.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1214,6 +1215,10 @@ namespace p2sr::tests {
 				side.m_frozen = side.m_frozen || side.m_freeze_on_leave;
 				return true;
 			};
+			actions.m_disconnect = []( void* context ) {
+				static_cast< swap_side_t* >( context )->m_log.emplace_back( "disconnect" );
+				return true;
+			};
 			actions.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
 				auto& side = *static_cast< swap_side_t* >( context );
 				side.m_log.push_back( std::string( "host " ) + map + ( mode == lobby_mode_t::campaign ? " campaign" : " challenge" ) );
@@ -1290,7 +1295,11 @@ namespace p2sr::tests {
 			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
 			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
-			return offered && asked && prompt && waiting && accepted && swapped && stock && ids;
+			// the guest leaves its host's server as well as the session (#800).
+			const auto& guest_log  = world.m_guest.m_log;
+			const auto  left       = std::find( guest_log.begin( ), guest_log.end( ), "leave" );
+			const bool  disconnect = left != guest_log.end( ) && std::find( left, guest_log.end( ), "disconnect" ) != guest_log.end( ) && !logged( world.m_host, "disconnect" );
+			return offered && asked && prompt && waiting && accepted && swapped && stock && ids && disconnect;
 		}
 
 		// the guest asks for a campaign session, the host accepts: the new

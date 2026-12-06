@@ -401,9 +401,13 @@ namespace p2sr::coop {
 		m_fallback = fallback;
 		m_step     = 0;
 		enter( swap_phase_t::hosting );
-		// the stock Exit to menu: the session closes, which disconnects.
+		// the stock Exit to menu: the session closes and the player leaves
+		// its server, which a guest's closed session doesn't do by itself.
+		const bool on_server = m_frame.m_role != coop_role_t::none;
 		if( m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none )
 			m_actions.m_leave( m_actions.m_context );
+		if( on_server && m_actions.m_disconnect )
+			m_actions.m_disconnect( m_actions.m_context );
 		if( !fallback ) {
 			char text[ 128 ];
 			std::snprintf( text, sizeof( text ), "Swapping hosts: you host a new session and %s joins you", partner_name( ) );
