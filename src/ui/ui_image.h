@@ -27,7 +27,16 @@ namespace p2sr {
 	// false for progressive, arithmetic or broken files; out is then empty.
 	bool decode_jpeg( const std::uint8_t* data, std::size_t size, image_t& out );
 
-	// a JPEG or TGA file, told apart by its first bytes.
+	// whether the data starts with PNG's signature.
+	bool png_file( const std::uint8_t* data, std::size_t size ) noexcept;
+
+	// decode a PNG file (ui_png.cpp, stb_image): any colour type and bit
+	// depth, interlaced or not, as 8-bit RGBA. premultiplied false keeps
+	// straight alpha, for add_ui_image (ui_images.h). false for a broken or
+	// truncated file or one over max_image_side; out is then empty.
+	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied = true );
+
+	// a PNG, JPEG or TGA file, told apart by its first bytes.
 	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out );
 
 	// premultiply straight-alpha RGBA in place.

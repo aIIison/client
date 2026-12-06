@@ -475,11 +475,20 @@ namespace p2sr {
 		sources.m_set_preview = []( void* context, const char* source ) {
 			static_cast< Client* >( context )->m_settings.set_heading_image( crosshair::section, source );
 		};
-		sources.m_context = this;
-		const bool  ready = m_crosshair.install( sources );
-		const char* why   = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
+		// the pictures (#781): PNGs from <user data>/crosshairs, drawn by a
+		// HUD document; the folder is listed again while Settings is open.
+		sources.m_settings_open = []( void* context ) {
+			return static_cast< Client* >( context )->m_ui.showing( settings::SettingsScreen::screen_id );
+		};
+		sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
+		sources.m_user_data = m_user_data.c_str( );
+		sources.m_context   = this;
+		const bool  ready   = m_crosshair.install( sources );
+		const char* why     = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
 		require( feature_t::custom_crosshair, ready, why );
 		require( feature_t::custom_quickhud, ready, why );
+		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )
+			m_settings.set_heading_button( crosshair::section, "Open folder", member_callback< &Client::m_crosshair, &crosshair::Crosshair::open_folder >, this );
 	}
 
 	cm::upload_check_t Client::upload_check( ) const noexcept {

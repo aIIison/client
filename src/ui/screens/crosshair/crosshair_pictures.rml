@@ -1,0 +1,25 @@
+<rml>
+<head>
+	<title>Crosshair pictures</title>
+	<!-- the custom crosshair's and portal indicator's pictures (#781,
+	     features/crosshair/crosshair.h). The element has no size: its
+	     top-left corner sits on the screen's centre, and each picture is
+	     placed from there in whole pixels, at the size the feature works out
+	     (crosshair_scale's window height scales it). -->
+	<style>
+		body {
+			position: absolute;
+			width: 0px;
+			height: 0px;
+			overflow: visible;
+		}
+
+		.picture {
+			position: absolute;
+		}
+	</style>
+</head>
+<body data-model="crosshair_pictures">
+	<img class="picture" data-for="picture : pictures" data-attr-src="picture.source" data-style-left="picture.left + 'px'" data-style-top="picture.top + 'px'" data-style-width="picture.width + 'px'" data-style-height="picture.height + 'px'"/>
+</body>
+</rml>

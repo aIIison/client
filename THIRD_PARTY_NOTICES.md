@@ -13,6 +13,7 @@ in the files named in each section.
 | RmlUi | 6.3 | `third_party/rmlui/` | MIT |
 | FreeType | 2.15.0 | `third_party/freetype/` | FreeType License (FTL) |
 | SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
+| stb_image | 2.34, commit `6b5799b` | `third_party/stb/` | Public domain or MIT (dual) |
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
@@ -99,6 +100,19 @@ folder's files with the same selection, and update its section here.
   > May you do good and not evil.
   > May you find forgiveness for yourself and forgive others.
   > May you share freely, never taking more than you give.
+
+## stb_image 2.34
+
+- **Source:** https://github.com/nothings/stb, `stb_image.h` at commit
+  `6b5799bae8a1fe3792691ef4b72ae26434c3e799` (stb has no release archives; the file is taken from
+  that commit).
+- **SHA-256 of `stb_image.h`:** `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`
+  (278,442 bytes)
+- **Vendored:** `stb_image.h`, unmodified. `stb_image.c` is ours: it holds the implementation.
+- **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_NO_STDIO`, `STBI_NO_HDR`,
+  `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. Only the
+  crosshair and quickhud images (#781) use it.
+- **License:** the end of `stb_image.h`: public domain (Unlicense) or MIT, at the user's choice.
 
 ## DXVK-native headers (DXVK v3.0.2)
 

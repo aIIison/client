@@ -23,6 +23,10 @@ namespace p2sr::crosshair {
 		std::uint32_t m_key;
 	};
 
+	// how far each side of the quickhud keeps from the centre pixel, in
+	// pixels at scale 1; a picture set's sides keep the same distance.
+	inline constexpr std::int32_t quickhud_reach{ 16 };
+
 	// enough for every style with its outline.
 	inline constexpr std::size_t max_rects{ 32 };
 

@@ -1,0 +1,62 @@
+"""Makes a user data folder for tests/game/crosshair_pictures.cfg (#781).
+
+    python tests/game/crosshair_pictures.py <folder>
+    pwsh scripts/game_test.ps1 -Script tests/game/crosshair_pictures.cfg -DataFolder <folder>
+
+The folder gets crosshairs/ring.png (a green ring, 21 px), a picture set
+crosshairs/pads/ (blue and orange bars, hollow while the portal isn't
+placed), crosshairs/broken.png (not a PNG) and a config.ini that chooses
+ring and pads. Only the standard library: the PNGs are written by hand.
+"""
+
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+
+def png(width, height, pixel):
+    """A straight-alpha RGBA PNG; pixel(x, y) gives (r, g, b, a)."""
+    rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def ring(x, y):
+    distance = ((x - 10) ** 2 + (y - 10) ** 2) ** 0.5
+    return (40, 255, 90, 255) if 6.5 <= distance <= 9.5 else (0, 0, 0, 0)
+
+
+def bar(colour, filled):
+    def pixel(x, y):
+        edge = x in (0, 5) or y in (0, 15)
+        return colour + (255,) if filled or edge else (0, 0, 0, 0)
+
+    return pixel
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    folder = Path(sys.argv[1])
+    pictures = folder / "crosshairs"
+    pads = pictures / "pads"
+    pads.mkdir(parents=True, exist_ok=True)
+    (pictures / "ring.png").write_bytes(png(21, 21, ring))
+    (pictures / "broken.png").write_bytes(b"not a picture")
+    for side, colour in (("blue", (64, 160, 255)), ("orange", (255, 160, 32))):
+        (pads / f"{side}_placed.png").write_bytes(png(6, 16, bar(colour, True)))
+        (pads / f"{side}_empty.png").write_bytes(png(6, 16, bar(colour, False)))
+    (folder / "logs").mkdir(exist_ok=True)
+    (folder / "config.ini").write_text(
+        'version = 2\ngame_options.fps_max = 60\ncrosshair_picture = "ring"\nquickhud_picture = "pads"\n', encoding="utf-8"
+    )
+
+
+if __name__ == "__main__":
+    main()

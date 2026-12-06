@@ -108,6 +108,8 @@ target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 # the world overlay's labels (#388) rasterise the theme's font with the
 # FreeType RmlUi uses.
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
+# PNG pictures (ui_png.cpp, #781): stb_image, PNG only.
+target_link_libraries(p2sr_core_lib PRIVATE stb_image)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)

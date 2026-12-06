@@ -1,13 +1,17 @@
 #pragma once
 
 #include "config.h"
+#include "crosshair_pictures.h"
 #include "crosshair_shapes.h"
 #include "events.h"
+#include "ui.h"
 #include "world_draw.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 // the custom crosshair and quickhud (#774, rows custom_crosshair and
 // custom_quickhud): CS:GO-style crosshair options (style, size, gap,
@@ -17,6 +21,12 @@
 // brackets are hidden by fixes/ (Fixes::hide_stock_crosshair) while these
 // draw. crosshair_scale's window height scales both. The options are
 // settings in the Crosshair section, whose heading shows a live preview.
+// Either can be a picture instead (#781, crosshair_pictures.h): a PNG file
+// or a picture set from <user data>/crosshairs, drawn by a HUD document
+// (screens/crosshair/crosshair_pictures.rml) centred on the screen. The
+// lists are scanned at install, when the heading's Open folder button is
+// pressed and, while a row is on and Settings is open, once a second; a
+// picture is loaded only when its choice changes.
 // Shapes are built only when an option, the scale or the portals change:
 // per frame it reads the scale and, with the quickhud on, the portal gun,
 // and while both rows are off it does nothing but one branch. Game thread.
@@ -33,9 +43,15 @@ namespace p2sr::crosshair {
 	inline constexpr const char* quickhud_style_setting{ "quickhud_style" };
 	inline constexpr const char* blue_setting{ "quickhud_blue" };
 	inline constexpr const char* orange_setting{ "quickhud_orange" };
+	inline constexpr const char* picture_setting{ "crosshair_picture" };
+	inline constexpr const char* quickhud_picture_setting{ "quickhud_picture" };
 
 	// how many option settings there are.
-	inline constexpr std::size_t option_count{ 11 };
+	inline constexpr std::size_t option_count{ 13 };
+
+	// the HUD element that draws the pictures, and its data model.
+	inline constexpr const char* pictures_element{ "crosshair_pictures" };
+	inline constexpr const char* pictures_document{ "screens/crosshair/crosshair_pictures.rml" };
 
 	// the section the rows and options are listed in.
 	inline constexpr const char* section{ "Crosshair" };
@@ -56,7 +72,15 @@ namespace p2sr::crosshair {
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
+		// whether the settings screen is open; null: the lists are scanned
+		// only at install and by open_folder.
+		bool ( *m_settings_open )( void* context );
 		void* m_context;
+
+		// draws the pictures and shows the toasts; null: no pictures, the
+		// picture settings list only the shapes.
+		Ui*         m_ui;
+		const char* m_user_data;  // the user data folder; the pictures are in pictures_folder there
 	};
 
 	// the options as the settings hold them; unknown or bad values give
@@ -83,6 +107,16 @@ namespace p2sr::crosshair {
 		// the rows, from the client's apply_enabled_state.
 		void set_enabled( bool crosshair, bool quickhud );
 
+		// the heading's Open folder button: makes the pictures folder if it
+		// isn't there, shows it in the file manager and lists it again.
+		// false when the folder couldn't be made or shown.
+		bool open_folder( );
+
+		// the folder's path (UTF-8), empty without a user data folder.
+		const std::string& folder( ) const noexcept {
+			return m_folder;
+		}
+
 		// whether each draws: on and installed. the stock parts are hidden
 		// only then.
 		bool drawing_crosshair( ) const noexcept {
@@ -92,14 +126,51 @@ namespace p2sr::crosshair {
 			return m_installed && m_quickhud;
 		}
 
+		// a picture as the HUD document draws it (a row of its list): its
+		// source and place in pixels from the screen's centre.
+		struct picture_row_view_t {
+			char         m_source[ 64 ];
+			std::int32_t m_left;
+			std::int32_t m_top;
+			std::int32_t m_width;
+			std::int32_t m_height;
+		};
+
 	private:
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
+
+		// a loaded picture: its size and the runtime image's source; an
+		// empty source for none.
+		struct picture_t {
+			std::int32_t                m_width{ };
+			std::int32_t                m_height{ };
+			char                        m_name[ 32 ]{ };
+			char                        m_source[ 64 ]{ };
+			std::vector< std::uint8_t > m_pixels;  // straight RGBA, for the preview
+		};
 
 		setting_id_t add_setting( const setting_info_t& info );
 		void         read_options( );
 		void         build( );
 		void         build_preview( );
+
+		// the folder listed again into the choices; true when a list changed.
+		bool scan( );
+		// loads the chosen pictures, the ones whose choice changed only;
+		// a picture that can't be used is toasted and the shapes stay.
+		void load_pictures( bool toast );
+		bool load_one( const std::string& path, const char* label, int slot, picture_t& out, bool toast );
+		void drop( picture_t& picture );
+		void install_pictures( );
+		void flush_retired( );
+		void show_rows( std::size_t count );
+		bool crosshair_picture( ) const noexcept {
+			return m_picture.m_source[ 0 ] != '\0';
+		}
+		bool quickhud_pictures( ) const noexcept {
+			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
+		}
 
 		crosshair_sources_t m_sources{ };
 		bool                m_installed{ };
@@ -116,5 +187,27 @@ namespace p2sr::crosshair {
 		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
 		std::array< setting_id_t, option_count > m_settings{ };  // the options', to tell their changes from others'
+
+		// the pictures: the folder, the lists the choices point into (a
+		// shapes entry first, then the names, then a null id), and what is
+		// loaded from the choices as they were read.
+		std::string                                      m_folder;
+		picture_names_t                                  m_files{ };
+		picture_names_t                                  m_sets{ };
+		std::array< setting_choice_t, max_pictures + 2 > m_file_choices{ };
+		std::array< setting_choice_t, max_pictures + 2 > m_set_choices{ };
+		std::string                                      m_picture_choice;
+		std::string                                      m_set_choice;
+		picture_t                                        m_picture{ };
+		picture_t                                        m_set[ 2 ][ 2 ]{ };
+		std::uint32_t                                    m_generation{ };  // makes each loaded picture's name new
+		double                                           m_last_scan{ };
+		ui_model_t                                       m_model{ invalid_model };
+		bool                                             m_element{ };  // the HUD element is added
+		bool                                             m_element_shown{ };
+		std::array< picture_row_view_t, 3 >              m_rows{ };
+		std::size_t                                      m_row_count{ };
+		std::array< std::array< char, 32 >, 10 >         m_retired{ };  // pictures to remove once no row shows them
+		std::size_t                                      m_retired_count{ };
 	};
 }
