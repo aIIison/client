@@ -905,12 +905,40 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
   (`0x1000c293`, `0x100148b6`, `0x10015384`, `0x10015d4a`, `0x10016295`, `0x100165c0`,
   `0x1001952a`, `0x1001a38b`).
 - **Evidence:** `ev_af6af366128a`, `ev_14138788657f`, `ev_2d869976ae45`, `ev_b1f89eb81298`.
-- **In play the guest can stay connected (#800).** The maintainer saw a guest's closed session
-  leave it on the old host's server during a host swap: the destructor's `disconnect` runs only in
-  states 3 and 4, so it doesn't run in every state the swap can reach. The swap's guest therefore
-  runs `disconnect` itself right after `CloseSession` (`HostSwap::start_hosting`, the
-  `m_disconnect` action), which is what the stock menu runs when there is no session. A
-  `disconnect` with no server to leave does nothing.
+- **In play neither player left its server (#800).** The cause was the engine's command
+  buffer, not the session: the guest's `go` arrives as `p2sr_coop_sync swap_host ...`, a command
+  the host's server sent, and the swap ran its leave from inside that command.
+  - `engine.dll` wraps every command a server sends between two execution markers. The
+    dispatcher `Cmd_ExecuteCommand` (`0x10158fd0`) hands a marker to `HandleExecutionMarker`
+    (`0x10158c40`). Marker `a` raises a counter (`0x106745c8`) and `b` lowers it.
+  - While the counter is above 0 on a client that isn't its own server, the dispatcher refuses
+    any command without `FCVAR_SERVER_CAN_EXECUTE` with the warning `FCVAR_SERVER_CAN_EXECUTE
+    prevented server running command: %s`.
+  - A `disconnect` the guest queues while handling the line runs before marker `b`, inside that
+    window, so it was refused. That is the warning the maintainer saw. Because the guest never
+    left, the host never got to its own leave either.
+  - **Fix:** `HostSwap::receive` only stores a host line, and `HostSwap::frame` acts on it at the
+    guest's next frame, outside any server command.
+  - Both sides now leave their server and then their session (`HostSwap::leave`): `disconnect`
+    first (`m_disconnect`), and `CloseSession` once the engine reports the player off the server,
+    or after `off_server_seconds`. Closing the session first takes down its Steam connection
+    before the disconnect can go out. That covers the guest in `start_hosting` and the former
+    host in `start_joining`.
+  - The host's own server doesn't make the host leave either: when a client drops,
+    `CPortalMPGameRules` (`server.dll` `0x10350a70`, string `Client disconnected and we're left
+    with no partner!`) sends the remaining player `disconnect "Partner disconnected"`, and that
+    command is refused with the same warning. So the former host runs `disconnect` itself.
+  - Seen in a two-account run (Windows host, Linux guest in WSL, 2026-12-06): the guest left
+    its server and session by itself, and its console showed no refused command. The host's
+    server only dropped the guest when it timed out (`Dropped Ballbot from server (Ballbot
+    timed out)`), so the host called the swap off after `leave_seconds`. It isn't known yet
+    whether that timeout happens between two Windows machines too.
+  - **Evidence:** the dispatcher and marker handler in the Ghidra decompile of `engine.dll`
+    (`cmd.cpp` strings `Invalid execution marker code.` and `WARNING: INVALID EXECUTION
+    MARKER.`); the warning is the one in "Commands a server sends to a client" above
+    (`ev_cb39d8b5883b`).
+  - **Confidence:** observed (static, Windows), and matches the maintainer's console output.
+    **Status:** verified (static); the two-account swap test is in the PR.
 
 **What the new host's session carries.** `0x10003750` finds this machine's player in the
 session settings and sets its `game/mp_coop_start` from that player's own title data, so a
