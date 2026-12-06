@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-05 · maintainer · Coop is tested as real online coop, not only splitscreen
+**Decision:** coop changes need a way to be checked between two real games, a host and a guest,
+not just in splitscreen, so that the host swap in particular can be tested. The host swap itself
+should be close to one click: each player presses the same entry, and the swap happens once both
+have.
+**Means:** `scripts/coop_test.ps1` runs two hidden, muted copies on one computer, the guest
+connecting to the host over loopback; `p2sr_expect_state` checks `coop_role` and `partner`.
+docs/testing-coop.md says how it works and what it can't reach: a real swap needs two Steam
+accounts ([#782](https://github.com/aIIison/client/issues/782)). The one-click swap is its own issue.
+
 ### 2026-12-05 · maintainer · Split screen shows only the controlled robot
 **Decision:** in split screen coop, the view of the robot you are controlling fills the screen.
 **Means:** [#772](https://github.com/aIIison/client/issues/772): the `ss_fullscreen_active` row

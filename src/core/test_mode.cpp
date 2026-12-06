@@ -93,8 +93,9 @@ namespace p2sr {
 			} else if( word == "p2sr_expect_state" ) {
 				step.m_kind = test_step_kind_t::expect_state;
 				split_word( rest, step.m_text, step.m_value );
-				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" && step.m_text != "demo_playback" ) {
-					error = where + "p2sr_expect_state checks map, challenge_mode, loading or demo_playback";
+				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" && step.m_text != "demo_playback" && step.m_text != "coop_role" &&
+				    step.m_text != "partner" ) {
+					error = where + "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
 					return false;
 				}
 			} else if( word == "p2sr_pass" ) {
@@ -292,6 +293,14 @@ namespace p2sr {
 					actual = state.m_challenge_mode ? "1" : "0";
 				else if( step.m_text == "demo_playback" )
 					actual = state.m_demo_playback ? "1" : "0";
+				else if( step.m_text == "coop_role" && state.m_coop_role == coop_role_t::host )
+					actual = "host";
+				else if( step.m_text == "coop_role" && state.m_coop_role == coop_role_t::guest )
+					actual = "guest";
+				else if( step.m_text == "coop_role" )
+					actual = "none";
+				else if( step.m_text == "partner" )
+					actual = state.m_partner.m_known ? "1" : "0";
 				else
 					actual = state.m_loading ? "1" : "0";
 				if( actual != step.m_value ) {

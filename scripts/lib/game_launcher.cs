@@ -60,6 +60,7 @@ public static class GameLauncher {
 		// no sound, no mic (co-op maps keep opening it, which hitches the player's audio) and no mouse
 		File.WriteAllText(Path.Combine(profile, "cfg", "autoexec.cfg"), "volume 0\r\nvoice_enable 0\r\ncl_mouseenable 0\r\n", Encoding.ASCII);
 		LinkWorkshopMaps(game, profile);
+		CopySoundCache(game, profile);
 
 		var extra = new StringBuilder();
 		foreach (var arg in gameArgs) extra.Append(' ').Append(Quote(arg));
@@ -140,6 +141,16 @@ public static class GameLauncher {
 			Directory.CreateDirectory(Path.GetDirectoryName(dst));
 			if (!CreateHardLink(dst, src, IntPtr.Zero)) return;
 		}
+	}
+
+	// without the sound cache a fresh profile rebuilds it at startup (thousands of files, minutes
+	// with two games starting at once). a copy, not a link: the game may write it back.
+	static void CopySoundCache(string game, string profile) {
+		var from = Path.Combine(game, "portal2", "maps", "soundcache", "_master.cache");
+		if (!File.Exists(from)) return;
+		var dst = Path.Combine(profile, "maps", "soundcache", "_master.cache");
+		Directory.CreateDirectory(Path.GetDirectoryName(dst));
+		File.Copy(from, dst, true);
 	}
 
 	// the game's files stay locked for a moment after it exits
