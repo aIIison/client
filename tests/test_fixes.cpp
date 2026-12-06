@@ -4,6 +4,7 @@
 #include "address.h"
 #include "config.h"
 #include "coop_spawn.h"
+#include "crosshair_scale.h"
 #include "detour.h"
 #include "display_handover.h"
 #include "engine_signatures.h"
@@ -1485,6 +1486,55 @@ namespace p2sr::tests {
 			       fixes_row( static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ) && settings::FeatureSettings::listed( feature_t::ss_fullscreen_active );
 		}
 
+		// #773: the size math (a 1440p window drawn as at 1080p is 4/3 as
+		// big; 0 is stock), the signatures against client.dll build 23973718
+		// and the Linux client.so with their size fields' offsets
+		// (docs/re/crosshair.md), and the row: off by default, a window
+		// height up to 4320, allowed in runs, a fix, and listed in the settings.
+		bool test_crosshair_scale( ) {
+			bool ok = crosshair_scale_for( 0, 1440 ) == 1.0f && crosshair_scale_for( 1080, 0 ) == 1.0f && crosshair_scale_for( -5, 1440 ) == 1.0f &&
+			          crosshair_scale_for( 1080, 1080 ) == 1.0f && std::fabs( crosshair_scale_for( 1080, 1440 ) - 4.0f / 3.0f ) < 1e-6f &&
+			          crosshair_scale_for( 1440, 720 ) == 0.5f;
+			const crosshair_sizes_t stock{ 10, 6, 10, 1.0f };
+			const crosshair_sizes_t big  = scaled_crosshair( stock, crosshair_scale_for( 1080, 1440 ) );
+			ok                           = ok && big.m_dot_gap == 13 && big.m_bracket_x == 8 && big.m_bracket_y == 13 && std::fabs( big.m_bracket_scale - 4.0f / 3.0f ) < 1e-6f;
+			const crosshair_sizes_t same = scaled_crosshair( stock, 1.0f );
+			ok                           = ok && same.m_dot_gap == 10 && same.m_bracket_x == 6 && same.m_bracket_y == 10 && same.m_bracket_scale == 1.0f;
+
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// the field at an xref offset of the recorded bytes.
+			const auto field = []( const std::uint8_t* bytes, std::ptrdiff_t offset ) {
+				std::int32_t value{ };
+				std::memcpy( &value, bytes + offset, sizeof( value ) );
+				return value;
+			};
+			// CHUDQuickInfo::ApplySchemeSettings at 0x1028bca0, through the
+			// store of the brackets' scale.
+			static constexpr std::uint8_t windows[]{
+			    0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x56, 0x50, 0x8b, 0xf1, 0xe8, 0x01, 0x0a, 0x3c, 0x00, 0x8b, 0x16, 0xf3, 0x0f, 0x10,
+			    0x05, 0xa0, 0x0c, 0x74, 0x10, 0xb8, 0x0a, 0x00, 0x00, 0x00, 0x89, 0x86, 0x80, 0x01, 0x00, 0x00, 0x89, 0x86, 0x88, 0x01,
+			    0x00, 0x00, 0x8b, 0x82, 0xac, 0x00, 0x00, 0x00, 0x6a, 0x00, 0x8b, 0xce, 0xc7, 0x86, 0x84, 0x01, 0x00, 0x00, 0x06, 0x00,
+			    0x00, 0x00, 0xf3, 0x0f, 0x11, 0x86, 0x8c, 0x01, 0x00, 0x00 };
+			const bool on_windows = matches_recorded( game.crosshair_apply_scheme, windows, sizeof( windows ) ) &&
+			                        field( windows, game.xref_crosshair_dot_gap ) == 0x180 && field( windows, game.xref_crosshair_bracket_x ) == 0x184 &&
+			                        field( windows, game.xref_crosshair_bracket_y ) == 0x188 && field( windows, game.xref_crosshair_bracket_scale ) == 0x18c;
+			// client.so: the same at 0xbc5060.
+			static constexpr std::uint8_t linux_bytes[]{
+			    0x53, 0x83, 0xec, 0x10, 0x8b, 0x5c, 0x24, 0x18, 0xff, 0x74, 0x24, 0x1c, 0x53, 0xe8, 0x6e, 0x9f, 0x35, 0x00, 0x8b, 0x03,
+			    0xc7, 0x83, 0x7c, 0x01, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0xc7, 0x83, 0x80, 0x01, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00,
+			    0xc7, 0x83, 0x84, 0x01, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0xc7, 0x83, 0x88, 0x01, 0x00, 0x00,
+			    0x00, 0x00, 0x80, 0x3f };
+			const bool on_linux = matches_recorded( game.crosshair_apply_scheme, linux_bytes, sizeof( linux_bytes ) ) &&
+			                      field( linux_bytes, game.xref_crosshair_dot_gap ) == 0x17c && field( linux_bytes, game.xref_crosshair_bracket_x ) == 0x180 &&
+			                      field( linux_bytes, game.xref_crosshair_bracket_y ) == 0x184 && field( linux_bytes, game.xref_crosshair_bracket_scale ) == 0x188;
+			if( on_windows == on_linux )
+				return false;
+
+			const auto& row = feature_info( feature_t::crosshair_scale );
+			return ok && row.m_default == 0 && row.m_maximum == 4320 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
+			       fixes_row( static_cast< std::size_t >( feature_t::crosshair_scale ) ) && settings::FeatureSettings::listed( feature_t::crosshair_scale );
+		}
+
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
 		// wait it passes on; and the row: off by default, allowed in runs, a fix
@@ -2234,6 +2284,7 @@ namespace p2sr::tests {
 		    { "fixes_server_fix_rows", test_server_fix_rows },
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
 		    { "fixes_splitscreen_fullscreen", test_splitscreen_fullscreen },
+		    { "fixes_crosshair_scale", test_crosshair_scale },
 		    { "fixes_frametime_uncap", test_frametime_uncap },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },

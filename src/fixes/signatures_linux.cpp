@@ -303,6 +303,14 @@ namespace p2sr::game {
 			signatures.splitscreen_layout_prologue = 5;
 			signatures.xref_splitscreen_full_rect  = 0x32;
 
+			// crosshair_scale (#773): CHUDQuickInfo::ApplySchemeSettings
+			// through its stores of the crosshair sizes (10, 6, 10, 1.0f).
+			signatures.crosshair_apply_scheme       = "53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F";
+			signatures.xref_crosshair_dot_gap       = 0x16;
+			signatures.xref_crosshair_bracket_x     = 0x20;
+			signatures.xref_crosshair_bracket_y     = 0x2a;
+			signatures.xref_crosshair_bracket_scale = 0x34;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).

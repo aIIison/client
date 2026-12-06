@@ -2,6 +2,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/coop_spawn.cpp
+  src/fixes/crosshair_scale.cpp
   src/fixes/entity_serials.cpp
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp

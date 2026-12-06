@@ -45,6 +45,7 @@ namespace p2sr::settings {
 		    { feature_t::trigger_view, "Triggers", "Show triggers" },
 		    { feature_t::trigger_editor, "Triggers", "Trigger editor" },
 		    { feature_t::hud, "HUD", "HUD" },
+		    { feature_t::crosshair_scale, "HUD", "Crosshair size as on a window this high" },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },

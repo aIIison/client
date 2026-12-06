@@ -192,6 +192,9 @@ namespace p2sr {
 		// the split-screen layout (#772).
 		require( m_splitscreen_fullscreen.install( m_modules, m_commands ),
 		         "ss_fullscreen_active: the client's split-screen layout wasn't found on this build; split screen shows both robots" );
+		// the crosshair's sizes (#773).
+		require( m_crosshair_scale.install( m_modules, m_interfaces ),
+		         "crosshair_scale: the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -310,6 +313,7 @@ namespace p2sr {
 		m_entity_serials.remove( );
 		m_coop_spawn.remove( );
 		m_splitscreen_fullscreen.remove( );
+		m_crosshair_scale.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -391,6 +395,8 @@ namespace p2sr {
 			return m_coop_spawn.installed( );
 		case feature_t::ss_fullscreen_active:
 			return m_splitscreen_fullscreen.installed( );
+		case feature_t::crosshair_scale:
+			return m_crosshair_scale.installed( );
 		default:
 			return false;
 		}
@@ -453,6 +459,7 @@ namespace p2sr {
 			if( sdk::IVEngineClient* engine_client = m_interfaces.engine_client( ) )
 				engine_client->ExecuteClientCmd( SplitscreenFullscreen::relayout_command );
 		}
+		m_crosshair_scale.set_lines( value( values, feature_t::crosshair_scale ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
