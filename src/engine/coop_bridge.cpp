@@ -358,7 +358,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::portal_gun( portal_gun_t& out ) const noexcept {
-		out                    = { };
+		out                           = { };
 		const client_fields_t& fields = m_client_fields;
 		if( m_hooks_removed || !m_engine_client || !m_entity_list || !m_game_state->m_map[ 0 ] || !fields.m_portalgun || !fields.m_active_weapon.known( ) ||
 		    !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) || !fields.m_can_fire_blue.known( ) || !fields.m_can_fire_orange.known( ) )

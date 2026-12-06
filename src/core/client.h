@@ -47,6 +47,7 @@
 #include "store.h"
 #include "practice/practice.h"
 #include "restart/restart.h"
+#include "crosshair/crosshair.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -269,6 +270,7 @@ namespace p2sr {
 		void install_boards( );
 		void install_run_mode( );
 		void install_trigger_tools( );
+		void install_crosshair( );
 
 		// client_run.cpp: a map finished loading: its trigger set is read.
 		void map_loaded( const char* map );
@@ -462,6 +464,11 @@ namespace p2sr {
 		// the world through the engine bridge, and the Triggers page in Settings.
 		triggers::TriggerTools m_trigger_tools;
 		triggers::TriggersPage m_triggers_page;
+
+		// the custom crosshair and portal indicator (#774), drawn on the
+		// screen through the engine bridge in place of the stock parts
+		// fixes/ hides; their options and preview are in Settings.
+		crosshair::Crosshair m_crosshair;
 
 		// Settings > About: the version and the client folder.
 		settings::AboutPage m_about_page;

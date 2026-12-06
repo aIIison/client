@@ -151,6 +151,19 @@ body {
 	margin: 16dp 0dp 4dp 4dp;
 }
 
+/* a section's picture under its heading: the Crosshair section's live
+   preview (#774), drawn pixel for pixel on a dark square. */
+.heading-image {
+	margin: 4dp 0dp 8dp 4dp;
+}
+
+.heading-image img {
+	width: 128dp;
+	height: 128dp;
+	background-color: #1A1D22;
+	border-radius: 6dp;
+}
+
 /* a page's empty list (the theme's .empty-state) under the bar. */
 .settings-list .empty-state {
 	padding: 24dp 4dp;

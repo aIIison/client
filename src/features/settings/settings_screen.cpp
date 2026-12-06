@@ -30,6 +30,7 @@ namespace p2sr::settings {
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
+		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
 		};
 
 		const ui_field_t page_fields[]{
@@ -520,6 +521,14 @@ namespace p2sr::settings {
 		copy_text( slot->m_section, section );
 		slot->m_open    = open;
 		slot->m_context = context;
+		if( m_handle != invalid_model )
+			publish( );
+		return true;
+	}
+
+	bool SettingsScreen::set_heading_image( const char* section, const char* source ) {
+		if( !m_model.set_heading_image( section, source ) )
+			return false;
 		if( m_handle != invalid_model )
 			publish( );
 		return true;

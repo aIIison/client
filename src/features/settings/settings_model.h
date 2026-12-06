@@ -50,6 +50,7 @@ namespace p2sr::settings {
 		char         m_note[ 160 ];   // conflict, range or row state note
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
+		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
 	};
 
 	// one entry under the settings list's page in the navigation: a section
@@ -65,6 +66,7 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_rows{ 256 };
 		static constexpr std::size_t max_sections{ 32 };
 		static constexpr std::size_t max_heading_buttons{ 4 };
+		static constexpr std::size_t max_heading_images{ 2 };
 
 		explicit SettingsModel( Config& config );
 
@@ -167,6 +169,13 @@ namespace p2sr::settings {
 		// label, an empty one takes the button away. false for a full table.
 		bool set_heading_button( const char* section, const char* label );
 
+		// a picture under the heading of the section with this label, a
+		// runtime image's source (ui_images.h), which the heading carries as
+		// m_image: the Crosshair section's live preview (#774). setting a
+		// section again replaces it, an empty source takes it away. false
+		// for a full table.
+		bool set_heading_image( const char* section, const char* source );
+
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
@@ -209,5 +218,12 @@ namespace p2sr::settings {
 			char m_label[ 32 ];
 		};
 		std::array< heading_button_t, max_heading_buttons > m_buttons{ };
+
+		// a section's label and its heading's picture.
+		struct heading_image_t {
+			char m_section[ 48 ];
+			char m_source[ 48 ];
+		};
+		std::array< heading_image_t, max_heading_images > m_images{ };
 	};
 }

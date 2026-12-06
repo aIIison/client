@@ -28,10 +28,10 @@ namespace p2sr {
 	// who drew a shape: each owner adds to and clears only its own layer,
 	// so the trigger overlay and the ghost never wipe each other.
 	enum class draw_layer_t : std::uint8_t {
-		triggers,  // the trigger view and the trigger editor
-		ghost,     // the ghost
-		debug,     // p2sr_debug_draw
-		crosshair, // the custom crosshair and quickhud (#774)
+		triggers,   // the trigger view and the trigger editor
+		ghost,      // the ghost
+		debug,      // p2sr_debug_draw
+		crosshair,  // the custom crosshair and quickhud (#774)
 		count
 	};
 

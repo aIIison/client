@@ -139,8 +139,8 @@ namespace p2sr {
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
 
-		const float             scale = crosshair_scale_for( lines( ), height );
-		crosshair_sizes_t       sizes = scaled_crosshair( panel.m_stock, scale );
+		const float       scale = crosshair_scale_for( lines( ), height );
+		crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
 		if( m_hide_brackets )
 			sizes.m_bracket_scale = 0.0f;
 		store( panel.m_panel, sizes );

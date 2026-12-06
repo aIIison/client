@@ -1535,6 +1535,30 @@ namespace p2sr::tests {
 			       fixes_row( static_cast< std::size_t >( feature_t::crosshair_scale ) ) && settings::FeatureSettings::listed( feature_t::crosshair_scale );
 		}
 
+		// #774: the stock crosshair's dots helper (CHUDQuickInfo, Windows
+		// 0x1028bdb0, Linux 0xbc5d00) against the shipped bytes, with a
+		// prologue the detour can move; the rows are off by default, allowed
+		// in runs, client rows and listed in the settings.
+		bool test_stock_crosshair_dots( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			static constexpr std::uint8_t   windows[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08, 0x53, 0x56, 0x57, 0x8b, 0xd9, 0xe8, 0xc0, 0xdd, 0xe4, 0xff, 0x99, 0x2b, 0xc2, 0x8b,
+			                                           0xf0, 0xd1, 0xfe, 0xe8, 0x94, 0xdd, 0xe4, 0xff, 0x8b, 0x0d, 0xe4, 0xc5, 0xe5, 0x10, 0xf3, 0x0f, 0x10, 0x45, 0x0c };
+			static constexpr std::uint8_t   linux_bytes[]{ 0x55, 0x57, 0x56, 0x53, 0x83, 0xec, 0x1c, 0xf3, 0x0f, 0x10, 0x44, 0x24, 0x38, 0x8b, 0x6c, 0x24, 0x30, 0x8b, 0x7c, 0x24, 0x34,
+			                                               0xf3, 0x0f, 0x11, 0x44, 0x24, 0x0c, 0xe8, 0xd0, 0xe7, 0xd7, 0xff, 0x89, 0xc2, 0xc1, 0xea, 0x1f, 0x8d, 0x34, 0x02, 0xe8 };
+			const bool                      on_windows = matches_recorded( game.crosshair_dots, windows, sizeof( windows ) );
+			const bool                      on_linux   = matches_recorded( game.crosshair_dots, linux_bytes, sizeof( linux_bytes ) );
+			if( on_windows == on_linux || game.crosshair_dots_prologue < Detour::min_prologue || game.crosshair_dots_prologue > Detour::max_prologue )
+				return false;
+
+			for( const feature_t which : { feature_t::custom_crosshair, feature_t::custom_quickhud } ) {
+				const auto& row = feature_info( which );
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+				    fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
+					return false;
+			}
+			return true;
+		}
+
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
 		// wait it passes on; and the row: off by default, allowed in runs, a fix
@@ -2285,6 +2309,7 @@ namespace p2sr::tests {
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
 		    { "fixes_splitscreen_fullscreen", test_splitscreen_fullscreen },
 		    { "fixes_crosshair_scale", test_crosshair_scale },
+		    { "fixes_stock_crosshair_dots", test_stock_crosshair_dots },
 		    { "fixes_frametime_uncap", test_frametime_uncap },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },

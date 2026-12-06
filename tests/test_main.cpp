@@ -31,6 +31,7 @@ int main( ) {
 	    menus_tests,
 	    demos_screen_tests,
 	    hud_tests,
+	    crosshair_tests,
 	    game_options_tests,
 	    boards_tests,
 	    frontend_tests,

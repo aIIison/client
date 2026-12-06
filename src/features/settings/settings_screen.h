@@ -89,6 +89,11 @@ namespace p2sr::settings {
 		using open_fn_t = bool ( * )( void* context );
 		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
+		// a picture under the heading of the section with this label
+		// (SettingsModel::set_heading_image): the Crosshair section's live
+		// preview (#774). an empty source takes it away.
+		bool set_heading_image( const char* section, const char* source );
+
 		// show the section with this label in the list; false when none has it.
 		bool select_section( const char* label );
 

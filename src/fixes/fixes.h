@@ -172,15 +172,6 @@ namespace p2sr {
 		// a custom quickhud is.
 		void hide_stock_crosshair( bool dots, bool brackets );
 
-		// whether each can be hidden: false where its hook isn't in.
-		bool stock_dots_hideable( ) const noexcept {
-			return m_stock_dots.installed( );
-		}
-
-		bool stock_brackets_hideable( ) const noexcept {
-			return m_crosshair_scale.installed( );
-		}
-
 		// install failures, fixed strings, for p2sr_status.
 		std::size_t problem_count( ) const noexcept {
 			return m_problem_count;

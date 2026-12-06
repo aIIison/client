@@ -166,6 +166,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
 | `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
 | `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
+| `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774) | the crosshair and portal indicator in the player's style | allowed |
 | `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
 
 `coop_spawn_fix` and run status. Stock, orange's respawn follows orange's own clock, 0 to 8
