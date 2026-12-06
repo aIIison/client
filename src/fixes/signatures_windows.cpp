@@ -240,6 +240,12 @@ namespace p2sr::game {
 			signatures.xref_crosshair_bracket_x     = 0x36;
 			signatures.xref_crosshair_bracket_y     = 0x26;
 			signatures.xref_crosshair_bracket_scale = 0x42;
+
+			// custom_crosshair (#774): the dots' helper (this, colour,
+			// alpha) from push ebp; mov ebp, esp; sub esp, 8 (6 bytes moved)
+			// through its screen centre.
+			signatures.crosshair_dots          = "55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C";
+			signatures.crosshair_dots_prologue = 6;
 			return signatures;
 		}
 

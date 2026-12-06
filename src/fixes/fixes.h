@@ -30,6 +30,7 @@
 #include "sdk.h"
 #include "shadow_depth_reuse.h"
 #include "steam_logon.h"
+#include "stock_crosshair_dots.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
 #include "vgui_screen_shadow_skip.h"
@@ -166,6 +167,20 @@ namespace p2sr {
 			return m_coop_spawn;
 		}
 
+		// the stock crosshair's parts a custom one (#774) draws in place of:
+		// its dots while a custom crosshair is on, its portal brackets while
+		// a custom quickhud is.
+		void hide_stock_crosshair( bool dots, bool brackets );
+
+		// whether each can be hidden: false where its hook isn't in.
+		bool stock_dots_hideable( ) const noexcept {
+			return m_stock_dots.installed( );
+		}
+
+		bool stock_brackets_hideable( ) const noexcept {
+			return m_crosshair_scale.installed( );
+		}
+
 		// install failures, fixed strings, for p2sr_status.
 		std::size_t problem_count( ) const noexcept {
 			return m_problem_count;
@@ -273,6 +288,8 @@ namespace p2sr {
 
 		// the crosshair drawn as on a window of a chosen height (#773).
 		CrosshairScale m_crosshair_scale;
+		// the stock dots, hidden under a custom crosshair (#774).
+		StockCrosshairDots m_stock_dots;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

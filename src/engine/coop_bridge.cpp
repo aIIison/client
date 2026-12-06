@@ -5,6 +5,7 @@
 #include "ticks.h"
 #include "vmt.h"
 
+#include <cfloat>
 #include <cstdio>
 #include <cstring>
 
@@ -75,7 +76,18 @@ namespace p2sr {
 			fields.m_other_origin   = recv_prop_offset( player->m_pRecvTable, "portalnonlocaldata.m_vecOrigin" );
 			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
 			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
+			fields.m_active_weapon  = recv_prop_offset( player->m_pRecvTable, "m_hActiveWeapon" );
 		}
+		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
+		if( fields.m_portalgun ) {
+			fields.m_can_fire_blue   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal1" );
+			fields.m_can_fire_orange = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal2" );
+			fields.m_blue_portal     = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecBluePortalPos" );
+			fields.m_orange_portal   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecOrangePortalPos" );
+		}
+		if( !fields.m_active_weapon.known( ) || !fields.m_portalgun || !fields.m_can_fire_blue.known( ) || !fields.m_can_fire_orange.known( ) ||
+		    !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) )
+			add_problem( "custom_quickhud: the client's portal gun fields weren't found; the custom quickhud shows no portals" );
 		if( !fields.m_local_origin.known( ) || !fields.m_velocity.known( ) || !fields.m_flags.known( ) )
 			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone splits stay empty as a guest" );
 		if( !fields.m_other_origin.known( ) )
@@ -343,6 +355,36 @@ namespace p2sr {
 		m_end_node_index  = -1;
 		m_end_node        = nullptr;
 		m_end_node_search = 0;
+	}
+
+	bool EngineBridge::portal_gun( portal_gun_t& out ) const noexcept {
+		out                    = { };
+		const client_fields_t& fields = m_client_fields;
+		if( m_hooks_removed || !m_engine_client || !m_entity_list || !m_game_state->m_map[ 0 ] || !fields.m_portalgun || !fields.m_active_weapon.known( ) ||
+		    !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) || !fields.m_can_fire_blue.known( ) || !fields.m_can_fire_orange.known( ) )
+			return false;
+
+		const std::int32_t index  = m_game_state->m_splitscreen ? controlled_slot( ) + 1 : m_engine_client->GetLocalPlayer( );
+		const void*        player = client_entity( index );
+		if( !player )
+			return true;
+		const std::int32_t       weapon_index = handle_index( fields.m_active_weapon.of( player ) );
+		sdk::IClientNetworkable* networkable  = weapon_index > 0 ? m_entity_list->GetClientNetworkable( weapon_index ) : nullptr;
+		const void*              weapon       = networkable && networkable->GetClientClass( ) == fields.m_portalgun ? client_entity( weapon_index ) : nullptr;
+		if( !weapon )
+			return true;
+
+		// a portal not on a wall is at the game's invalid vector, every
+		// component FLT_MAX (docs/re/crosshair.md).
+		const auto placed = []( const vector_t& at ) {
+			return at.m_x != FLT_MAX || at.m_y != FLT_MAX || at.m_z != FLT_MAX;
+		};
+		out.m_held          = true;
+		out.m_can_fire[ 0 ] = fields.m_can_fire_blue.of( weapon ) != 0;
+		out.m_can_fire[ 1 ] = fields.m_can_fire_orange.of( weapon ) != 0;
+		out.m_placed[ 0 ]   = placed( fields.m_blue_portal.of( weapon ) );
+		out.m_placed[ 1 ]   = placed( fields.m_orange_portal.of( weapon ) );
+		return true;
 	}
 
 	void* EngineBridge::client_entity( std::int32_t index ) const noexcept {

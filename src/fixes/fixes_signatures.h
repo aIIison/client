@@ -324,6 +324,12 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_crosshair_bracket_x{ };
 		std::ptrdiff_t xref_crosshair_bracket_y{ };
 		std::ptrdiff_t xref_crosshair_bracket_scale{ };
+
+		// custom_crosshair (#774, docs/re/crosshair.md): the quickinfo
+		// panel's helper that draws the stock crosshair's dots, from its
+		// start, and the bytes the detour moves.
+		const char* crosshair_dots{ };
+		std::size_t crosshair_dots_prologue{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.

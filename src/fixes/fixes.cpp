@@ -195,6 +195,8 @@ namespace p2sr {
 		// the crosshair's sizes (#773).
 		require( m_crosshair_scale.install( m_modules, m_interfaces ),
 		         "crosshair_scale: the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
+		// the stock dots under a custom crosshair (#774).
+		require( m_stock_dots.install( m_modules ), "custom_crosshair: the stock crosshair's dots weren't found on this build; they show under a custom crosshair" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -314,6 +316,7 @@ namespace p2sr {
 		m_coop_spawn.remove( );
 		m_splitscreen_fullscreen.remove( );
 		m_crosshair_scale.remove( );
+		m_stock_dots.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -460,6 +463,11 @@ namespace p2sr {
 				engine_client->ExecuteClientCmd( SplitscreenFullscreen::relayout_command );
 		}
 		m_crosshair_scale.set_lines( value( values, feature_t::crosshair_scale ) );
+	}
+
+	void Fixes::hide_stock_crosshair( bool dots, bool brackets ) {
+		m_stock_dots.set_hidden( dots );
+		m_crosshair_scale.set_hide_brackets( brackets );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can

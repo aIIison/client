@@ -62,6 +62,10 @@ namespace p2sr {
 		// at once. before any is seen, the HUD's scheme is applied again.
 		void set_lines( int lines );
 
+		// the stock portal brackets drawn at scale 0, so not at all, while a
+		// custom quickhud (#774) is on; the built panels take it at once.
+		void set_hide_brackets( bool hide );
+
 		int lines( ) const noexcept {
 			return m_lines.load( std::memory_order_relaxed );
 		}
@@ -93,6 +97,7 @@ namespace p2sr {
 		std::array< std::ptrdiff_t, 4 >   m_fields{ };  // the sizes' offsets into the panel, in crosshair_sizes_t order
 		std::array< panel_t, max_panels > m_panels{ };
 		std::atomic_int                   m_lines{ };
+		bool                              m_hide_brackets{ };
 		float                             m_reported{ -1.0f };  // the scale last logged
 	};
 
