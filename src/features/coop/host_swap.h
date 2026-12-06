@@ -158,6 +158,9 @@ namespace p2sr::coop {
 		static constexpr float fallback_seconds{ leave_seconds + create_seconds + invite_seconds + 30.0f };
 		// how often a host reads its guest's setting.
 		static constexpr float poll_seconds{ 0.25f };
+		// how long a player that disconnected waits to be off the server
+		// before it closes its session anyway.
+		static constexpr float off_server_seconds{ 3.0f };
 
 		void set_actions( const swap_actions_t& actions ) noexcept {
 			m_actions = actions;
@@ -224,6 +227,8 @@ namespace p2sr::coop {
 		void        go( );
 		void        start_hosting( bool fallback );
 		void        start_joining( bool fallback );
+		void        leave( );
+		bool        close_session( );
 		void        step_handing_over( );
 		void        step_hosting( );
 		void        step_joining( );
@@ -248,6 +253,8 @@ namespace p2sr::coop {
 
 		// a fallback: the former host hosts again, the former guest joins it again.
 		bool m_fallback{ };
+		// this player disconnected and closes its session once it is off the server.
+		bool m_closing{ };
 		// hosting and joining move in steps; the lobby already tried.
 		std::uint8_t  m_step{ };
 		std::uint64_t m_tried{ };

@@ -1215,8 +1215,14 @@ namespace p2sr::tests {
 				side.m_frozen = side.m_frozen || side.m_freeze_on_leave;
 				return true;
 			};
+			// off the server, the session stays: a host's server shuts down
+			// and takes its guest out of the map too.
 			actions.m_disconnect = []( void* context ) {
-				static_cast< swap_side_t* >( context )->m_log.emplace_back( "disconnect" );
+				auto& side = *static_cast< swap_side_t* >( context );
+				side.m_log.emplace_back( "disconnect" );
+				if( side.m_role == coop_role_t::host && side.m_other->m_role == coop_role_t::guest )
+					side.m_other->m_role = coop_role_t::none;
+				side.m_role = coop_role_t::none;
 				return true;
 			};
 			actions.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
@@ -1295,11 +1301,11 @@ namespace p2sr::tests {
 			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
 			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
-			// each leaves its server as well as the session, as the stock Exit
-			// to menu does (#800).
+			// each leaves its server and then its session (#800): the
+			// disconnect first, while the session still carries it.
 			const auto left_server = []( const std::vector< std::string >& log ) {
-				const auto left = std::find( log.begin( ), log.end( ), "leave" );
-				return left != log.end( ) && std::find( left, log.end( ), "disconnect" ) != log.end( );
+				const auto off = std::find( log.begin( ), log.end( ), "disconnect" );
+				return off != log.end( ) && std::find( off, log.end( ), "leave" ) != log.end( );
 			};
 			const bool disconnect = left_server( world.m_guest.m_log ) && left_server( world.m_host.m_log );
 			return offered && asked && prompt && waiting && accepted && swapped && stock && ids && disconnect;
@@ -1336,10 +1342,14 @@ namespace p2sr::tests {
 			const bool waiting = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed && !logged( world.m_guest, "leave" ) &&
 			                     !logged( world.m_guest, "disconnect" );
 
+			// the next frame it disconnects; once it is off the server it
+			// closes its session.
 			world.m_guest.frame( 0.1f );
-			const bool acted = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::hosting && logged( world.m_guest, "leave" ) &&
-			                   logged( world.m_guest, "disconnect" );
-			return taken && waiting && acted;
+			const bool off = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::hosting && logged( world.m_guest, "disconnect" ) &&
+			                 !logged( world.m_guest, "leave" );
+			world.m_guest.frame( 0.1f );
+			const bool closed = logged( world.m_guest, "leave" );
+			return taken && waiting && off && closed;
 		}
 
 		// the guest asks for a campaign session, the host accepts: the new

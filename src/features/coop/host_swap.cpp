@@ -402,13 +402,7 @@ namespace p2sr::coop {
 		m_fallback = fallback;
 		m_step     = 0;
 		enter( swap_phase_t::hosting );
-		// the stock Exit to menu: the session closes and the player leaves
-		// its server, which a guest's closed session doesn't do by itself.
-		const bool on_server = m_frame.m_role != coop_role_t::none;
-		if( m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none )
-			m_actions.m_leave( m_actions.m_context );
-		if( on_server && m_actions.m_disconnect )
-			m_actions.m_disconnect( m_actions.m_context );
+		leave( );
 		if( !fallback ) {
 			char text[ 128 ];
 			std::snprintf( text, sizeof( text ), "Swapping hosts: you host a new session and %s joins you", partner_name( ) );
@@ -421,13 +415,33 @@ namespace p2sr::coop {
 		m_step     = 0;
 		m_tried    = 0;
 		enter( swap_phase_t::joining );
-		// the stock Exit to menu here too: the former host leaves its server
-		// whatever closing its session did (#800).
-		const bool on_server = m_frame.m_role != coop_role_t::none;
+		leave( );
+	}
+
+	// out of the server, then out of the session (#800). the disconnect
+	// goes first, while the session's Steam connection still carries it,
+	// so the partner's server drops this player at once; closed first, the
+	// session takes that connection down and the partner's server keeps a
+	// player that is gone until it times out. the session closes once the
+	// engine says the player is off the server.
+	void HostSwap::leave( ) {
+		m_closing = m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none;
+		if( m_frame.m_role != coop_role_t::none && m_actions.m_disconnect && m_actions.m_disconnect( m_actions.m_context ) )
+			return;
+		close_session( );
+	}
+
+	// the session closes once the player is off the server, or after
+	// off_server_seconds whatever the server does. true while it waits.
+	bool HostSwap::close_session( ) {
+		if( !m_closing )
+			return false;
+		if( m_frame.m_role != coop_role_t::none && m_elapsed < off_server_seconds )
+			return true;
+		m_closing = false;
 		if( m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none )
 			m_actions.m_leave( m_actions.m_context );
-		if( on_server && m_actions.m_disconnect )
-			m_actions.m_disconnect( m_actions.m_context );
+		return false;
 	}
 
 	// the host after go: once the guest left its server, it closes its own
@@ -450,6 +464,8 @@ namespace p2sr::coop {
 	}
 
 	void HostSwap::step_hosting( ) {
+		if( close_session( ) )
+			return;
 		const lobby_state_t* lobby = m_frame.m_lobby;
 		const lobby_role_t   role  = lobby ? lobby->m_role : lobby_role_t::none;
 		char                 text[ 160 ];
@@ -518,6 +534,8 @@ namespace p2sr::coop {
 	// waiting for the partner's invite and taking it the way the stock
 	// accept does.
 	void HostSwap::step_joining( ) {
+		if( close_session( ) )
+			return;
 		const lobby_state_t* lobby = m_frame.m_lobby;
 		const lobby_role_t   role  = lobby ? lobby->m_role : lobby_role_t::none;
 		char                 text[ 160 ];
