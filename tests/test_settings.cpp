@@ -267,10 +267,10 @@ namespace p2sr::tests {
 			FeatureSettings rows;
 			bool            ok = rows.install( config, client.sources( ) );
 			SettingsModel   model( config );
-			const auto size  = config.find( "feature_crosshair_scale" );
-			const auto rate  = config.find( "feature_partner_view_fps" );
-			const auto value = [ & ]( setting_id_t setting ) {
-				return config.saved( setting );
+			const auto      size  = config.find( "feature_crosshair_scale" );
+			const auto      rate  = config.find( "feature_partner_view_fps" );
+			const auto      value = [ & ]( setting_id_t setting ) {
+                return config.saved( setting );
 			};
 			ok = ok && model.step( size, 1.0 ) && value( size ) == 480.0 && model.step( size, 1.0 ) && value( size ) == 720.0 && model.step( size, 10.0 ) &&
 			     value( size ) == 768.0 && model.step( size, -0.1 ) && value( size ) == 720.0;
