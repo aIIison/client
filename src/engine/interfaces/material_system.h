@@ -52,6 +52,10 @@ namespace p2sr::material_system {
 		std::ptrdiff_t hardware_context;
 		std::ptrdiff_t queued_contexts;
 		std::ptrdiff_t queued_context_size;
+		// the CMemoryStack of the queued context's call queue (its
+		// constructor reserves it; only its destructor lets it go); 0 where
+		// the build makes the context through CreateRenderContext.
+		std::ptrdiff_t queued_context_call_stack;
 		std::ptrdiff_t current_context_index;
 		std::ptrdiff_t thread_mode;
 		std::ptrdiff_t default_thread_mode;
@@ -143,19 +147,20 @@ namespace p2sr::material_system {
 
 	constexpr layout_t make_msvc_layout( ) noexcept {
 		layout_t layout{ };
-		layout.build                 = build_t::msvc;
-		layout.hardware_context      = 0x22f4;
-		layout.queued_contexts       = 0x2534;
-		layout.queued_context_size   = 0x2b8;
-		layout.current_context_index = 0x2aa4;
-		layout.thread_mode           = 0x2aa8;
-		layout.default_thread_mode   = 0x2aac;
-		layout.threading_allowed     = 0x2bb5;
-		layout.force_single_threaded = 0x2bb4;
-		layout.in_end_frame          = 0x2bb3;
-		layout.active_job            = 0x2bbc;
-		layout.pending_deletions     = 0x2bcc;
-		layout.vprof_enabled         = 0x100c;
+		layout.build                     = build_t::msvc;
+		layout.hardware_context          = 0x22f4;
+		layout.queued_contexts           = 0x2534;
+		layout.queued_context_size       = 0x2b8;
+		layout.queued_context_call_stack = 0x1f8;
+		layout.current_context_index     = 0x2aa4;
+		layout.thread_mode               = 0x2aa8;
+		layout.default_thread_mode       = 0x2aac;
+		layout.threading_allowed         = 0x2bb5;
+		layout.force_single_threaded     = 0x2bb4;
+		layout.in_end_frame              = 0x2bb3;
+		layout.active_job                = 0x2bbc;
+		layout.pending_deletions         = 0x2bcc;
+		layout.vprof_enabled             = 0x100c;
 
 		layout.job_size           = 0x44;
 		layout.job_complete_event = 0x28;

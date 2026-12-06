@@ -4,6 +4,7 @@
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "interface_factory.h"
+#include "interfaces/input_system.h"
 #include "os.h"
 #include "text.h"
 #include "vmt.h"
@@ -321,7 +322,8 @@ namespace p2sr {
 		}
 
 		// instant savestates, when the client hooked the engine as it loaded.
-		m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ) } );
+		auto* const input_system = m_modules.m_input_system ? static_cast< sdk::IInputSystem* >( sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) ) : nullptr;
+		m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ), input_system } );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -1062,6 +1064,9 @@ namespace p2sr {
 		} else if( done.m_ok ) {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
+			// the game's memory holds the buttons as they were at the save
+			// (#801): the client's ClearStates only resets the mouse.
+			release_buttons( );
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
 			if( m_server_globals )

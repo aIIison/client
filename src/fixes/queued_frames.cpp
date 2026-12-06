@@ -278,10 +278,16 @@ namespace p2sr {
 		if( m_context_shutdown )
 			m_context_shutdown( m_private );
 		// CreateRenderContext took it from the engine's allocator.
-		if( m_layout->vmt_materials_create_context )
+		if( m_layout->vmt_materials_create_context ) {
 			( *m_mem_alloc )->Free( m_private );
-		else
+		} else {
+			// what its destructor would let go and Shutdown doesn't: the call
+			// queue's 8 MB reservation. a savestate releases the context each
+			// time, and the leak ran a 32-bit game out of memory (#801).
+			if( m_layout->queued_context_call_stack )
+				m_stack_term( reinterpret_cast< std::uint8_t* >( m_private ) + m_layout->queued_context_call_stack );
 			::operator delete( m_private, context_alignment );
+		}
 		m_private       = nullptr;
 		m_contexts[ 2 ] = nullptr;
 	}
