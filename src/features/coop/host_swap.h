@@ -169,7 +169,11 @@ namespace p2sr::coop {
 		// once per frame.
 		void frame( const swap_frame_t& frame );
 
-		// a host line for this guest: the words after swap_line_kind.
+		// a host line for this guest: the words after swap_line_kind. it is
+		// heard at the next frame: the line arrives as a command the host's
+		// server ran, and until it ends the engine refuses every command
+		// the client queues that the server may not run, the disconnect too
+		// (#800, docs/re/coop.md).
 		bool receive( std::int32_t count, const char* const* arguments );
 
 		// why the swap can't be asked for now; "" when it can. from the last frame.
@@ -260,6 +264,9 @@ namespace p2sr::coop {
 		float m_poll{ };
 		char  m_seen[ 64 ]{ };
 		bool  m_seen_known{ };
+		// a guest's host lines received since the last frame.
+		swap_message_t m_received[ 4 ]{ };
+		std::uint8_t   m_received_count{ };
 
 		char m_result[ 112 ]{ };
 	};

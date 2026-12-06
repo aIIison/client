@@ -1295,11 +1295,51 @@ namespace p2sr::tests {
 			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
 			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
-			// the guest leaves its host's server as well as the session (#800).
-			const auto& guest_log  = world.m_guest.m_log;
-			const auto  left       = std::find( guest_log.begin( ), guest_log.end( ), "leave" );
-			const bool  disconnect = left != guest_log.end( ) && std::find( left, guest_log.end( ), "disconnect" ) != guest_log.end( ) && !logged( world.m_host, "disconnect" );
+			// each leaves its server as well as the session, as the stock Exit
+			// to menu does (#800).
+			const auto left_server = []( const std::vector< std::string >& log ) {
+				const auto left = std::find( log.begin( ), log.end( ), "leave" );
+				return left != log.end( ) && std::find( left, log.end( ), "disconnect" ) != log.end( );
+			};
+			const bool disconnect = left_server( world.m_guest.m_log ) && left_server( world.m_host.m_log );
 			return offered && asked && prompt && waiting && accepted && swapped && stock && ids && disconnect;
+		}
+
+		// a host line reaches the guest as a command the host's server ran,
+		// and while it runs the engine refuses the disconnect the guest
+		// queues (#800): the guest only takes the line in, and acts on it at
+		// its next frame.
+		bool test_swap_line_heard_next_frame( ) {
+			swap_world_t world;
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+			world.m_guest.m_swap.act( );
+			// the host reads the guest's yes and says go.
+			for( std::int32_t frame = 0; frame < 10 && world.m_guest.m_inbox.empty( ); ++frame )
+				world.m_host.frame( 0.1f );
+			if( world.m_guest.m_inbox.size( ) != 1 )
+				return false;
+
+			const std::string          line = world.m_guest.m_inbox.front( );
+			std::vector< std::string > words;
+			for( std::size_t at = 0, end = 0; at <= line.size( ); at = end + 1 ) {
+				end = line.find( ' ', at );
+				words.push_back( line.substr( at, end == std::string::npos ? std::string::npos : end - at ) );
+				if( end == std::string::npos )
+					break;
+			}
+			world.m_guest.m_inbox.clear( );
+			std::vector< const char* > arguments;
+			for( const std::string& word : words )
+				arguments.push_back( word.c_str( ) );
+			const bool taken   = world.m_guest.m_swap.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+			const bool waiting = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed && !logged( world.m_guest, "leave" ) &&
+			                     !logged( world.m_guest, "disconnect" );
+
+			world.m_guest.frame( 0.1f );
+			const bool acted = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::hosting && logged( world.m_guest, "leave" ) &&
+			                   logged( world.m_guest, "disconnect" );
+			return taken && waiting && acted;
 		}
 
 		// the guest asks for a campaign session, the host accepts: the new
@@ -1532,6 +1572,7 @@ namespace p2sr::tests {
 		    { "coop fullgame stock", test_coop_fullgame_stock },
 		    { "coop swap messages", test_swap_messages },
 		    { "coop swap host asks", test_swap_host_asks },
+		    { "coop swap line heard next frame", test_swap_line_heard_next_frame },
 		    { "coop swap guest asks", test_swap_guest_asks },
 		    { "coop swap both ask", test_swap_both_ask },
 		    { "coop swap withdrawn", test_swap_withdrawn },

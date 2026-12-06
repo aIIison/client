@@ -233,7 +233,8 @@ namespace p2sr::coop {
 		if( m_frame.m_role != coop_role_t::guest || !parse_swap_line( count, arguments, message ) )
 			return false;
 
-		hear( message );
+		if( m_received_count < sizeof( m_received ) / sizeof( m_received[ 0 ] ) )
+			m_received[ m_received_count++ ] = message;
 		return true;
 	}
 
@@ -420,8 +421,13 @@ namespace p2sr::coop {
 		m_step     = 0;
 		m_tried    = 0;
 		enter( swap_phase_t::joining );
+		// the stock Exit to menu here too: the former host leaves its server
+		// whatever closing its session did (#800).
+		const bool on_server = m_frame.m_role != coop_role_t::none;
 		if( m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none )
 			m_actions.m_leave( m_actions.m_context );
+		if( on_server && m_actions.m_disconnect )
+			m_actions.m_disconnect( m_actions.m_context );
 	}
 
 	// the host after go: once the guest left its server, it closes its own
@@ -558,6 +564,10 @@ namespace p2sr::coop {
 		follow_link( );
 		if( m_link_up && m_frame.m_role == coop_role_t::host && complete( ) )
 			poll( );
+		const std::uint8_t received = m_received_count;
+		m_received_count            = 0;
+		for( std::uint8_t index = 0; index < received && m_frame.m_role == coop_role_t::guest; ++index )
+			hear( m_received[ index ] );
 
 		m_elapsed += frame.m_frame_time;
 		char text[ 128 ];
