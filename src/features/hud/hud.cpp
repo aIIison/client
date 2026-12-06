@@ -63,6 +63,8 @@ namespace p2sr::hud {
 		    on( "jump", "Jump" ),
 		    on( "duck", "Duck" ),
 		    on( "mouse", "Mouse buttons" ),
+		    // the least time a press stays lit (#787; Settings > HUD before).
+		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0, "ms" },
 		};
 		constexpr option_t speed_options[]{
 		    on( "meter", "Meter" ),
@@ -159,6 +161,7 @@ namespace p2sr::hud {
 		constexpr std::size_t timer_decimals{ common_option_count + 4 };
 		constexpr std::size_t timer_gold_flash{ common_option_count + 7 };
 		constexpr std::size_t speed_meter_full{ common_option_count + 3 };
+		constexpr std::size_t inputs_hold{ common_option_count + 4 };
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
 		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
 
@@ -899,15 +902,12 @@ namespace p2sr::hud {
 		m_layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
 		m_registry.select( m_layout, m_clock, false );
 
-		// the inputs element's shortest press; the config may have it from an earlier install.
+		// the inputs element's shortest press is its own option now (#787);
+		// a value from the old setting moves into every layout that has the
+		// option's default, once.
 		m_holds = { };
-		if( Config* config = sources.m_config ) {
-			m_hold = config->find( "hud_inputs_hold" );
-			if( m_hold == invalid_setting )
-				m_hold = config->add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
-				                        "Keeps every press lit on the inputs element for at least this many milliseconds, so a one-tick press such as a scroll-wheel jump is easy to see. 0 shows the game's ticks exactly.",
-				                        setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
-		}
+		if( Config* config = sources.m_config )
+			move_inputs_hold( *config );
 
 		if( Events* events = sources.m_events ) {
 			events->add_listener< frame_event_t >( &on_frame, this );
@@ -930,8 +930,30 @@ namespace p2sr::hud {
 			m_sources.m_ui->destroy_model( m_model );
 		m_model   = invalid_model;
 		m_sources = { };
-		m_hold    = invalid_setting;
 		m_preview = false;
+	}
+
+	void Hud::move_inputs_hold( Config& config ) {
+		setting_id_t old = config.find( old_inputs_hold_setting );
+		if( old == invalid_setting )
+			old = config.add( { old_inputs_hold_setting, "client", "HUD", "Inputs: shortest press shown", "Moved to the Inputs element's options in the HUD editor.",
+			                    setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
+		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms || m_inputs_index >= m_registry.count( ) )
+			return;
+
+		const option_table_t table = m_registry.options( m_inputs_index );
+		const option_t*      hold  = table.at( inputs_hold );
+		if( !hold )
+			return;
+		const std::int32_t value = nearest_value( *hold, config.integer( old ) );
+		for( std::size_t layout = 0; layout < layout_count; ++layout ) {
+			option_values_t values = m_registry.values( m_inputs_index, static_cast< layout_id_t >( layout ) );
+			if( values[ inputs_hold ] != default_input_hold_ms )
+				continue;
+			values[ inputs_hold ] = value;
+			m_registry.set_values( m_inputs_index, static_cast< layout_id_t >( layout ), values );
+		}
+		config.reset( old );
 	}
 
 	void Hud::refresh_attempts( ) {
@@ -1584,7 +1606,7 @@ namespace p2sr::hud {
 		// lit for the setting's time at least. m_buttons too, for a state
 		// that doesn't fill m_buttons_seen. pushed as the speed is (#763).
 		const std::uint32_t buttons      = player.m_buttons | player.m_buttons_seen;
-		const double        hold         = ( m_hold != invalid_setting ? m_sources.m_config->integer( m_hold ) : default_input_hold_ms ) / 1000.0;
+		const double        hold         = m_views[ inputs_element ][ inputs_hold ] / 1000.0;
 		const bool          inputs_shown = m_registry.visible( m_inputs_index );
 		const bool          inputs_all   = inputs_shown && ( !m_inputs_live || m_first );
 		m_inputs_live                    = inputs_shown;

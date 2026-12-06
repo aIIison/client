@@ -51,6 +51,11 @@ namespace p2sr::hud {
 	// list leaves them out.
 	bool single_layout_setting( const char* name ) noexcept;
 
+	// the inputs element's shortest press from before it was the element's
+	// option (#787): kept only to move a player's value into the layouts,
+	// so the Settings list leaves it out too.
+	inline constexpr const char* old_inputs_hold_setting{ "hud_inputs_hold" };
+
 	// an element's place: the anchor and the offset, fractions of the screen.
 	struct layout_t {
 		anchor_t m_anchor{ anchor_t::top_left };
