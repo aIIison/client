@@ -620,6 +620,24 @@ namespace p2sr {
 				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
 			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
 		} );
+		// p2sr_coop_swap_host: the pause menu's Swap host entry as a bindable
+		// command (#783): both players press it, and the swap starts once
+		// both have; pressed again while waiting, it withdraws.
+		client.m_engine.add_command( "p2sr_coop_swap_host", "Coop: press Swap host (the swap starts once both players pressed it; again to withdraw).", []( const sdk::CCommand& ) {
+			coop::HostSwap& swap = g_client.m_host_swap;
+			const char*     why  = swap.unavailable( );
+			if( swap.phase( ) == coop::swap_phase_t::idle && why[ 0 ] ) {
+				console_print( "[p2sr] Swap host isn't offered: %s\n", why );
+				return;
+			}
+			if( !swap.act( ) ) {
+				console_print( "[p2sr] Swap host: a swap is already under way\n" );
+				return;
+			}
+			coop::swap_view_t view{ };
+			swap.view( view );
+			console_print( "[p2sr] %s: %s\n", view.m_title, view.m_note );
+		} );
 	}
 
 }

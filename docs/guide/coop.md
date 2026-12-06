@@ -69,12 +69,17 @@ coop runs need one first".
 
 ## Swapping who hosts
 
-When you both use the client, either of you can hand the host role to the other without leaving
-the game's own flow. Open the [pause menu](menus.md#pause-menu) in a coop map and pick **Swap
-host**. Your partner gets a message and an **Accept host swap** entry in their pause menu, with
-**Decline host swap** under it. They have 30 seconds to answer.
+When you both use the client, you can swap who hosts without leaving the game's own flow. You
+both press the same thing: **Swap host** in the [pause menu](menus.md#pause-menu) of a coop map
+(or a key bound to `p2sr_coop_swap_host`). The swap starts as soon as both of you have pressed it.
 
-Once both of you agree:
+- Whoever presses first sees the entry turn into **Cancel host swap** ("Waiting for ... to press
+  Swap host too"); pressing it again takes the press back.
+- The other player gets a message saying their partner wants to swap, and their entry still says
+  **Swap host**, with a note that the partner pressed it. Pressing it starts the swap.
+- Not pressing is a no: a press nobody answers lapses after a minute, and nothing changes.
+
+Once both of you pressed it:
 
 1. The run or attempt that was going ends as a reset. Nothing of the swap counts as run time.
 2. The player who becomes host leaves the session, creates a new one from the menu, the same
@@ -88,26 +93,28 @@ The entry only shows when it can work: both players on the client (a version wit
 an online session from the game's lobby in campaign or challenge mode, and the coop link on. It
 never shows with a stock partner or in splitscreen.
 
-If something goes wrong halfway, nobody is left without a host. A decline, no answer, or the
-connection dropping before anyone left just calls the swap off. If the new session can't be
+If something goes wrong halfway, nobody is left without a host. A press taken back, one that
+lapses, or the connection dropping before anyone left just calls the swap off. If the new session can't be
 created, or its invite never comes, the former host hosts again and invites the other player back.
 
 ### Trying it out
 
-You need two computers with two Steam accounts that are friends, both on the client.
+You need two Steam accounts that are friends, both on the client: two computers, or a second
+account on this one (see [testing real coop](../testing-coop.md); two copies on one account can play
+coop but can't swap, since the swap goes through a Steam invite).
 
 1. Host a coop chamber from the coop lobby and invite your partner. Start it.
-2. As the host, press Esc and pick **Swap host**. It turns into **Cancel host swap**.
-3. On the partner's computer, a message appears. Press Esc there: the menu has **Accept host
-   swap** and **Decline host swap**.
-4. Decline first. Both of you stay in the chamber, the host keeps hosting, and the host sees that
-   the swap was declined.
-5. Ask again and accept this time. Both games leave the chamber. The partner's game shows its coop
-   lobby, now as host, with you joining. Press **Start** on the new host's side.
-6. Check that the lobby card says **You host** on the new host's side and **You joined** on the
+2. As the host, press Esc and pick **Swap host**. It turns into **Cancel host swap**. Pick it again:
+   the press is taken back on both sides.
+3. Press **Swap host** again. On the partner's computer a message appears; press Esc there: the
+   menu has **Swap host** with a note that you pressed it. Wait a minute without pressing: the
+   swap lapses, and both of you stay in the chamber with the host hosting.
+4. Press **Swap host** on both sides. Both games leave the chamber. The partner's game shows its
+   coop lobby, now as host, with you joining. Press **Start** on the new host's side.
+5. Check that the lobby card says **You host** on the new host's side and **You joined** on the
    other, and that the new host plays Atlas once the chamber loads.
-7. Do the same from the guest's side (the guest asks, the host accepts), and once in a campaign
-   session from the Fullgame screen.
+6. Do the same with the guest pressing first, with both pressing at about the same time, with a key
+   bound to `p2sr_coop_swap_host`, and once in a campaign session from the Fullgame screen.
 
 ## The partner's respawn and drop
 
