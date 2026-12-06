@@ -130,7 +130,7 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **Split triggers** | Splits chambers with the community's custom split triggers |
-| **Show triggers** | Draws triggers and split zones in the world. Practice mode only |
+| **Show triggers** | Draws triggers and split zones in the world. Practice mode only. Off at first |
 | **Trigger editor** | Makes and edits split triggers in the game. Practice mode only |
 | **Update the community trigger sets** | Once a day, downloads newer split triggers from p2sr/portal2-mtriggers. Your own sets are never changed |
 | **Show every map trigger** | **Show triggers** also draws the map's other triggers, in grey |

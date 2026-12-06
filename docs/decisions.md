@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · Trigger zones start hidden in Practice mode
+**Decision:** the practice trigger view (*Show triggers*) is off in a fresh config; turning it on
+stays a Settings choice.
+**Means:** [#807](https://github.com/aIIison/client/issues/807): the `trigger_view` row's default
+is 0. As for the `newer_dxvk` default, the maintainer's own issue stands in for the contract issue
+a default change needs. A config that has it on keeps it on. The Practice and Settings guides say
+it starts off.
 ### 2026-12-06 · maintainer · A lighter default HUD
 **Decision:** a fresh HUD shows less: the Inputs, speed and Attempt elements start off in every
 mode's layout and stay in the editor's picker. A layout someone already saved keeps what it has.

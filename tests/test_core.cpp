@@ -420,6 +420,29 @@ namespace p2sr::tests {
 			return rows && on;
 		}
 
+		// the practice trigger view is off in a fresh config (#807), and a
+		// config that has it on keeps it on.
+		bool test_client_trigger_view_default( ) {
+			const auto view_on = []( const char* file ) {
+				const TempFolder temp{ "client_trigger_view" };
+				skip_trigger_update( temp.path( ) );
+				if( file )
+					write_file( temp.file( config_file_name ), file );
+				Client client;
+				if( !client.startup( { temp.path( ), false, false } ) )
+					return -1;
+				const Config&         config = client.config( );
+				const setting_id_t    id     = config.find( "feature_trigger_view" );
+				const setting_info_t* info   = config.info( id );
+				const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
+				client.shutdown( );
+				return on;
+			};
+			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 && view_on( nullptr ) == 0;
+			const bool kept  = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 1;
+			return fresh && kept;
+		}
+
 		// the client wires the challenge mode run: the timer follows the
 		// bridge's cm_timer events, the map's trigger set loads with the map
 		// and splits that timer, a broken set is reported, and the HUD, menu
@@ -1111,6 +1134,7 @@ namespace p2sr::tests {
 		    { "client_feature_command", test_client_feature_command },
 		    { "client_newer_dxvk", test_client_newer_dxvk },
 		    { "client_settings_rows", test_client_settings_rows },
+		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },

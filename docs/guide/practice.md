@@ -66,7 +66,7 @@ running.
 
 Split triggers are the zones that time your splits. In Practice mode you can see and edit them.
 
-**Trigger view** (*Settings > Client > Triggers > Show triggers*) draws the zones in the world.
+**Trigger view** (*Settings > Client > Triggers > Show triggers*, off at first) draws the zones in the world.
 The ones your splits are tied to are drawn in the accent blue with their name, and the part of a
 zone that lies behind a wall is dimmed with dashed edges. **Show every map trigger** also draws
 every other trigger of the map in grey. (Linux draws zones only, for now.)
