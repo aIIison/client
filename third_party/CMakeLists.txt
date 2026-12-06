@@ -77,6 +77,13 @@ if(NOT WIN32)
   target_link_libraries(sqlite3 PUBLIC Threads::Threads m)
 endif()
 
+# stb_image, PNG only (the client's UI decodes TGA and JPEG itself):
+# stb/stb_image.c holds the implementation and its options.
+add_library(stb_image STATIC stb/stb_image.c)
+p2sr_configure_third_party(stb_image)
+target_include_directories(stb_image SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
+target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
+
 # RmlUi Core with its default (FreeType) font engine. Lua, SVG, Lottie and
 # the samples aren't vendored.
 add_library(rmlui STATIC
