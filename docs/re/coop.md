@@ -919,9 +919,20 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
     left, the host never got to its own leave either.
   - **Fix:** `HostSwap::receive` only stores a host line, and `HostSwap::frame` acts on it at the
     guest's next frame, outside any server command.
-  - Both sides now leave their server the way the stock Exit to menu does: `CloseSession`, then
-    `disconnect` (`m_disconnect`). That covers the guest in `start_hosting` and the former host
-    in `start_joining`. A `disconnect` with no server to leave does nothing.
+  - Both sides now leave their server and then their session (`HostSwap::leave`): `disconnect`
+    first (`m_disconnect`), and `CloseSession` once the engine reports the player off the server,
+    or after `off_server_seconds`. Closing the session first takes down its Steam connection
+    before the disconnect can go out. That covers the guest in `start_hosting` and the former
+    host in `start_joining`.
+  - The host's own server doesn't make the host leave either: when a client drops,
+    `CPortalMPGameRules` (`server.dll` `0x10350a70`, string `Client disconnected and we're left
+    with no partner!`) sends the remaining player `disconnect "Partner disconnected"`, and that
+    command is refused with the same warning. So the former host runs `disconnect` itself.
+  - Seen in a two-account run (Windows host, Linux guest in WSL, 2026-12-06): the guest left
+    its server and session by itself, and its console showed no refused command. The host's
+    server only dropped the guest when it timed out (`Dropped Ballbot from server (Ballbot
+    timed out)`), so the host called the swap off after `leave_seconds`. It isn't known yet
+    whether that timeout happens between two Windows machines too.
   - **Evidence:** the dispatcher and marker handler in the Ghidra decompile of `engine.dll`
     (`cmd.cpp` strings `Invalid execution marker code.` and `WARNING: INVALID EXECUTION
     MARKER.`); the warning is the one in "Commands a server sends to a client" above
