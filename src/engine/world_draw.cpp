@@ -224,6 +224,19 @@ namespace p2sr {
 		return true;
 	}
 
+	bool WorldDraw::add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key ) noexcept {
+		if( !( width > 0.0f ) || !( height > 0.0f ) )
+			return false;
+
+		shape_t* shape = add( shape_kind_t::screen_rect, layer, key, colour, colour );
+		if( !shape )
+			return false;
+
+		shape->m_a = { x, y, 0.0f };
+		shape->m_b = { width, height, 0.0f };
+		return true;
+	}
+
 	bool WorldDraw::add_capsule( draw_layer_t layer, const vector_t& a, const vector_t& b, float radius, std::uint32_t fill, std::uint32_t rim ) noexcept {
 		if( !( radius > 0.0f ) )
 			return false;
@@ -473,6 +486,20 @@ namespace p2sr {
 				screen_circle_t a{ }, b{ };
 				if( circle( shape.m_a, shape.m_size_a, a ) && circle( shape.m_b, shape.m_size_a, b ) )
 					add_capsule_triangles( sink, a, b, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ) );
+				break;
+			}
+			case shape_kind_t::screen_rect: {
+				// whole pixels from the centre the game uses; depth 0, the
+				// near plane: nothing in the scene is in front of it.
+				if( !sink.room( 2 ) )
+					break;
+				const float          left = std::floor( width * 0.5f ) + shape.m_a.m_x, top = std::floor( height * 0.5f ) + shape.m_a.m_y;
+				const float          right = left + shape.m_b.m_x, bottom = top + shape.m_b.m_y;
+				const std::uint32_t  fill = scale_alpha( colour, alpha );
+				const shape_vertex_t a{ left, top, 0.0f, fill, 0.0f, 0.0f }, b{ right, top, 0.0f, fill, 0.0f, 0.0f };
+				const shape_vertex_t c{ right, bottom, 0.0f, fill, 0.0f, 0.0f }, d{ left, bottom, 0.0f, fill, 0.0f, 0.0f };
+				sink.add( a, b, c );
+				sink.add( a, c, d );
 				break;
 			}
 			case shape_kind_t::ribbon: {

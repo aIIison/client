@@ -1,7 +1,8 @@
 # Crosshair
 
 Issue #773: the `crosshair_scale` fix draws the game's crosshair as it looks on a window of a
-chosen height. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
+chosen height. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
+read the portal gun's state. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
 binaries.
 
 ## Binaries
@@ -73,3 +74,41 @@ scaled by the window height over N:
 A change of the row rewrites the panels already seen (one per split-screen slot). The HUD is built
 before the slot is replaced, so the first non-zero value runs `hud_reloadscheme` once to bring the
 panels through. The dots stay 1 pixel each.
+
+### The dots helper (#774)
+
+- **Function:** Windows `0x1028bdb0` (`thiscall`, called from Paint with the object through
+  `lea ecx, [esi-38h]`), Linux `0xbc5d00` (`cdecl`, the object first). Its other arguments are
+  the dots' colour and alpha. It draws the four dots and nothing else: returning at once leaves
+  the brackets as they are.
+- **Signatures:**
+  - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C`.
+    The detour moves `push ebp; mov ebp, esp; sub esp, 8` (6 bytes).
+  - Linux `55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8`.
+    The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
+  - Both are unique in their module. Found from Paint's calls on Windows; on Linux by the same
+    shape (half the screen width and height from the two calls, then the four rects) next to
+    ApplySchemeSettings. The bytes are in `test_fixes.cpp` (`fixes_stock_crosshair_dots`).
+- **Confidence:** `observed` (pseudocode on both OSes; the dots go in game in
+  `tests/game/custom_crosshair.cfg`, frame `custom_crosshair_classic`).
+
+### Hiding the brackets
+
+The custom quickhud sets the bracket scale (the table above) to 0 through the same
+ApplySchemeSettings slot `crosshair_scale` replaces, so the brackets are drawn 0 pixels big.
+The dots don't use the scale. Checked in `tests/game/custom_quickhud.cfg`.
+
+### The portal gun's state
+
+Paint reads the held `CWeaponPortalgun`'s networked fields, which the client finds by name in the
+client classes (`recv_prop_offset`, no signature):
+
+| Prop | What it is |
+|---|---|
+| `CPortal_Player::m_hActiveWeapon` | the held weapon's handle; its entity's client class is `CWeaponPortalgun` while it's the portal gun |
+| `m_bCanFirePortal1`, `m_bCanFirePortal2` | which portals the gun fires (Windows `+0xE98`, `+0xE99`) |
+| `m_vecBluePortalPos`, `m_vecOrangePortalPos` | where each portal is; `vec3_invalid` (`FLT_MAX` on each axis) while it isn't placed |
+
+The quickhud reads them for the controlled split-screen slot's player, or the local player.
+`observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
+logs each portal as it is placed.

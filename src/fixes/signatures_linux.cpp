@@ -311,6 +311,12 @@ namespace p2sr::game {
 			signatures.xref_crosshair_bracket_y     = 0x2a;
 			signatures.xref_crosshair_bracket_scale = 0x34;
 
+			// custom_crosshair (#774): the dots' helper (this, colour,
+			// alpha) from push ebp; push edi; push esi; push ebx; sub esp,
+			// 1Ch (7 bytes moved) through its screen centre.
+			signatures.crosshair_dots          = "55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8";
+			signatures.crosshair_dots_prologue = 7;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).

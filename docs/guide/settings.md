@@ -135,9 +135,27 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **HUD** | Draws the in-run HUD: timer, splits, speed, inputs and status |
-| **Crosshair size as on a window this high** | The game draws its crosshair at the same pixel size on every window, so it looks smaller on a taller one. Set a window height (0 to 4320, 0 by default: the stock size) and the crosshair is drawn as big, next to your window, as it is on a window that high: 1080 on a 1440p screen gives the 1080p look. The dots move apart with it but stay one pixel each |
 | **Inputs: shortest press shown** | The least time, in milliseconds (0 to 1000, 100 by default), a press stays lit on the Inputs element |
 | **Edit layout** (button) | Opens the [HUD editor](hud.md) |
+
+### Crosshair
+Your own crosshair and portal indicator in place of the game's. Both are off by default and
+allowed in runs. The section's heading shows a preview of both, twice their size, which follows
+every change.
+
+| Row | What it does |
+|---|---|
+| **Custom crosshair** | Draws your crosshair in place of the game's four dots |
+| **Custom portal indicator** | Draws your portal indicator in place of the game's brackets: blue on the left, orange on the right, a side only for a portal your gun can fire. A side is solid while its portal is placed |
+| **Crosshair size as on a window this high** | The game draws its crosshair at the same pixel size on every window, so it looks smaller on a taller one. Set a window height (0 to 4320, 0 by default: the stock size) and the crosshair is drawn as big, next to your window, as it is on a window that high: 1080 on a 1440p screen gives the 1080p look. The game's dots move apart with it but stay one pixel each; a custom crosshair and indicator grow whole |
+| **Crosshair style** | Classic (four arms round a gap), T (no top arm) or Dot |
+| **Arm length**, **Gap**, **Thickness** | In pixels: 6, 3 and 2 by default |
+| **Outline** | A black border this many pixels wide (0 to 4, 1 by default), so the crosshair shows on any wall |
+| **Colour** | As `#RRGGBB`, white by default; `#00FF00` is green. Anything else keeps the default |
+| **Opacity** | 0 (unseen) to 255 (solid) |
+| **Centre dot** | A dot on the centre as well as the arms |
+| **Portal indicator style** | Brackets like the game's (dim while the portal isn't placed), bars or squares (an outline while it isn't) |
+| **Blue portal colour**, **Orange portal colour** | Each side's colour as `#RRGGBB` |
 
 ### Portal gun
 Both rows are off by default and only change how the gun looks to you. **No weapon sway** is

@@ -45,6 +45,7 @@ namespace p2sr::tests {
 	test_table_t menus_tests( ) noexcept;
 	test_table_t demos_screen_tests( ) noexcept;
 	test_table_t hud_tests( ) noexcept;
+	test_table_t crosshair_tests( ) noexcept;
 	test_table_t game_options_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
 	test_table_t frontend_tests( ) noexcept;

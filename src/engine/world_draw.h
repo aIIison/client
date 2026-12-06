@@ -28,9 +28,10 @@ namespace p2sr {
 	// who drew a shape: each owner adds to and clears only its own layer,
 	// so the trigger overlay and the ghost never wipe each other.
 	enum class draw_layer_t : std::uint8_t {
-		triggers,  // the trigger view and the trigger editor
-		ghost,     // the ghost
-		debug,     // p2sr_debug_draw
+		triggers,   // the trigger view and the trigger editor
+		ghost,      // the ghost
+		debug,      // p2sr_debug_draw
+		crosshair,  // the custom crosshair and quickhud (#774)
 		count
 	};
 
@@ -79,6 +80,12 @@ namespace p2sr {
 		// front of the camera.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width, std::uint32_t from_colour,
 		                 std::uint32_t to_colour ) noexcept;
+		// a rect on the screen, not in the world (#774): x and y its top-left
+		// corner in pixels from the screen's centre (the pixel at half the
+		// width and height, rounded down, as the game centres its
+		// crosshair), width and height in pixels, filled with colour and
+		// never hidden by the scene. drawn in the order added.
+		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key = 0 ) noexcept;
 		// the layer's shapes go: drawn again before the next frame, they are
 		// replaced (keyed ones keep their fade); otherwise they fade out.
 		void clear( draw_layer_t layer ) noexcept;
@@ -106,6 +113,7 @@ namespace p2sr {
 			dot,
 			capsule,
 			ribbon,
+			screen_rect,
 		};
 
 		struct shape_t {
@@ -113,8 +121,8 @@ namespace p2sr {
 			draw_layer_t  m_layer;
 			bool          m_focus;
 			bool          m_cleared;  // cleared and not drawn again: leaving
-			vector_t      m_a;        // box: centre; line, capsule, ribbon: from; label, dot: where
-			vector_t      m_b;        // box: size; line, capsule, ribbon: to
+			vector_t      m_a;        // box: centre; line, capsule, ribbon: from; label, dot: where; screen rect: x, y
+			vector_t      m_b;        // box: size; line, capsule, ribbon: to; screen rect: width, height
 			float         m_yaw;
 			std::uint32_t m_colour;    // capsule, dot: the fill; ribbon: at from
 			std::uint32_t m_colour_b;  // capsule, dot: the rim; ribbon: at to

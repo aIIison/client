@@ -133,6 +133,10 @@ namespace p2sr::settings {
 			if( button.m_label[ 0 ] && std::strcmp( button.m_section, label ) == 0 )
 				copy_text( row.m_button, button.m_label );
 		}
+		for( const heading_image_t& image : m_images ) {
+			if( image.m_source[ 0 ] && std::strcmp( image.m_section, label ) == 0 )
+				copy_text( row.m_image, image.m_source );
+		}
 	}
 
 	bool SettingsModel::set_heading_button( const char* section, const char* label ) {
@@ -156,6 +160,31 @@ namespace p2sr::settings {
 
 		copy_text( free->m_section, section );
 		copy_text( free->m_label, label );
+		rebuild( );
+		return true;
+	}
+
+	bool SettingsModel::set_heading_image( const char* section, const char* source ) {
+		if( !section || !section[ 0 ] )
+			return false;
+
+		heading_image_t* free{ };
+		for( heading_image_t& image : m_images ) {
+			if( image.m_source[ 0 ] && std::strcmp( image.m_section, section ) == 0 ) {
+				copy_text( image.m_source, source ? source : "" );
+				rebuild( );
+				return true;
+			}
+			if( !image.m_source[ 0 ] && !free )
+				free = &image;
+		}
+		if( !source || !source[ 0 ] )
+			return true;
+		if( !free )
+			return false;
+
+		copy_text( free->m_section, section );
+		copy_text( free->m_source, source );
 		rebuild( );
 		return true;
 	}

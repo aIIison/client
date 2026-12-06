@@ -88,6 +88,23 @@ namespace p2sr {
 		}
 	}
 
+	void CrosshairScale::set_hide_brackets( bool hide ) {
+		if( m_hide_brackets == hide )
+			return;
+		m_hide_brackets = hide;
+		bool written    = false;
+		for( const panel_t& panel : m_panels ) {
+			if( panel.m_panel ) {
+				write( panel );
+				written = true;
+			}
+		}
+		if( !written && hide && installed( ) && m_interfaces ) {
+			if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
+				engine_client->ExecuteClientCmd( reload_command );
+		}
+	}
+
 	CrosshairScale::panel_t* CrosshairScale::remember( void* panel ) noexcept {
 		for( panel_t& entry : m_panels ) {
 			if( entry.m_panel == panel || !entry.m_panel ) {
@@ -122,8 +139,10 @@ namespace p2sr {
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
 
-		const float             scale = crosshair_scale_for( lines( ), height );
-		const crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
+		const float       scale = crosshair_scale_for( lines( ), height );
+		crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
+		if( m_hide_brackets )
+			sizes.m_bracket_scale = 0.0f;
 		store( panel.m_panel, sizes );
 
 		// one line when the drawn scale changes; the game tests read it.
@@ -145,7 +164,7 @@ namespace p2sr {
 		if( !panel )
 			return;
 		panel->m_stock = crosshair->load( self );
-		if( crosshair->lines( ) > 0 )
+		if( crosshair->lines( ) > 0 || crosshair->m_hide_brackets )
 			crosshair->write( *panel );
 	}
 

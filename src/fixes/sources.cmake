@@ -26,6 +26,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/shadow_depth_reuse.cpp
   src/fixes/signature_patch.cpp
   src/fixes/steam_logon.cpp
+  src/fixes/stock_crosshair_dots.cpp
   src/fixes/stock_cm_timer.cpp
   src/fixes/ugc_download_guard.cpp
   src/fixes/vgui_screen_shadow_skip.cpp

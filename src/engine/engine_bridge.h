@@ -362,6 +362,18 @@ namespace p2sr {
 			return m_coop.partner( );
 		}
 
+		// the portal gun the local player holds (#774), as the client's
+		// networked fields show it: in single player and coop, host and
+		// guest; in split screen, the controlled robot's. the stock
+		// crosshair's portal indicators read the same fields.
+		struct portal_gun_t {
+			bool m_held;           // the active weapon is a portal gun
+			bool m_can_fire[ 2 ];  // blue (primary), orange (secondary)
+			bool m_placed[ 2 ];    // that portal is on a wall
+		};
+		// false, out cleared, outside a map or when the fields weren't found.
+		bool portal_gun( portal_gun_t& out ) const noexcept;
+
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
 		}
@@ -582,6 +594,13 @@ namespace p2sr {
 			sdk::entity_field_t< vector_t >      m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
 			sdk::entity_field_t< vector_t >      m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
 			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
+			// the portal gun the player holds (#774, docs/re/crosshair.md)
+			const sdk::client_class_t*           m_portalgun{ };     // CWeaponPortalgun
+			sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
+			sdk::entity_field_t< std::uint8_t >  m_can_fire_blue;    // CWeaponPortalgun m_bCanFirePortal1
+			sdk::entity_field_t< std::uint8_t >  m_can_fire_orange;  // CWeaponPortalgun m_bCanFirePortal2
+			sdk::entity_field_t< vector_t >      m_blue_portal;      // CWeaponPortalgun m_vecBluePortalPos
+			sdk::entity_field_t< vector_t >      m_orange_portal;    // CWeaponPortalgun m_vecOrangePortalPos
 		};
 
 		// one of the local player's portals and where it was last seen.

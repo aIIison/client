@@ -262,6 +262,7 @@ namespace p2sr {
 		install_run_mode( );
 		install_preflight( );
 		install_trigger_tools( );
+		install_crosshair( );
 		install_about_page( );
 		m_feature_settings.rows_added( );
 	}
@@ -362,6 +363,7 @@ namespace p2sr {
 		// go before the settings and the UI.
 		m_triggers_page.remove( );
 		m_trigger_tools.remove( );
+		m_crosshair.remove( );
 		// About sits in Settings' navigation like the pages above. the update
 		// check's frame listener goes with it; its task on the leaderboard's
 		// worker ends when the worker stops below.
@@ -556,6 +558,8 @@ namespace p2sr {
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
+		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
+		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.drawing_quickhud( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
