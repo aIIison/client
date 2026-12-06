@@ -1149,6 +1149,39 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
 - **Risks:** an update that changes the flags. A cheat flag the client doesn't expect only makes
   the console refuse the command, and the key says so.
 
+## Real coop between two copies on one computer (#782)
+
+How `scripts/coop_test.ps1` ([testing-coop.md](../testing-coop.md)) gets a guest copy into a host
+copy's listen server over loopback. The client adds no signature, offset or slot for it: the test
+scripts only set stock cvars. Module: `engine.dll` (SHA-256 `49ac3268…f6df`, the table above),
+opened as a copy in IDA; nothing was written to the game folder.
+
+**Why a plain `connect 127.0.0.1:<port>` gets no answer.**
+- With `net_showudp_oob 1` the guest's console shows its connect going out
+  (`UDP -> 127.0.0.1:27215: sz=23 OOB '0x71'`) and coming straight back to itself
+  (`UDP <- loopback: sz=23 OOB '0x71'`); the host's console shows nothing. The engine hands a
+  packet for a local address to its own loopback queue, so the guest's own server gets it.
+- The cvar `net_usesocketsforloopback` (string at `0x1038f8f4`, help text: use the network
+  sockets even for the listen server's own player) turns that off. With it at 1 on both copies
+  the connect reaches the host's socket, the host answers the challenge, and the guest joins
+  (`players : 2 humans` in `status` on both sides).
+- **The host's connectionless packet handler** (`0x10147650`, in the three server vtables at
+  `0x10376fa0`, `0x1037aad0`, `0x10386018`; its first act is the rate limiter `0x10130890`, "Traffic
+  from %s was blocked for exceeding rate limits") drops packets other than type 0 only when the
+  server isn't active (vtable `+0x54`, `0x100024c0`: `m_State >= 2`) or `singlestep` is on
+  (`0x10194350`). A host in a map is active, so it isn't what blocked the connect; the packets
+  just never reached it.
+- `sv_allow_lobby_connect_only 0` on the host: a server started with `map` takes players only from
+  a matchmaking lobby otherwise.
+- **Identity:** both copies run on one Steam account. On an internet server the host turns the
+  guest away (`RejectConnection: 127.0.0.1:27006 - STEAM validation rejected`); with `sv_lan 1`
+  ("no heartbeat, no authentication") the guest joins unauthenticated (`status` shows it as
+  `STEAM_1:0:0`, the server `insecure`).
+- **Evidence:** the consoles of both copies with `net_showudp_oob 1` and `net_showudp 1`
+  (#782's runs); IDA decompilation of `0x10147650`, `0x10130890`, `0x10194350` and the vtable
+  slots. **Confidence:** observed (runtime, Windows). **Status:** verified on Windows; Linux not
+  tried.
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |

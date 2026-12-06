@@ -1,0 +1,88 @@
+# Testing real online coop on one computer
+
+Splitscreen (`ss_map`) runs both players in one game, so it never exercises what only shows
+between two games: the coop link, a guest's view of the server, the coop lobby's partner state,
+the host swap. `scripts/coop_test.ps1` runs real online coop instead: two copies of Portal 2 on
+this computer, a host with a listen server and a guest that connects to it, each hidden, muted and
+unfocused like `scripts/game_test.ps1`, each with its own profile, user data and `-p2sr_test`
+script.
+
+```powershell
+pwsh scripts/coop_test.ps1 -HostScript tests/game/coop_real_host.cfg -GuestScript tests/game/coop_real_guest.cfg
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | both scripts passed |
+| 1 | a script failed, gave no result within `-TimeoutSeconds` (default 600), or the host wasn't ready within `-ReadySeconds` (default 240) |
+| 2 | the run couldn't start: no build, no game found, another Portal 2 still running after 15 minutes |
+
+Windows only for now. Steam must be signed in; the script starts it minimised when it isn't
+running, as `game_test.ps1` does. Both copies are the run's own, so the script waits for any other
+Portal 2 to close first, like `game_test.ps1`.
+
+## How a run goes
+
+1. The host starts with `-port 27215` (`-Port` changes it) and runs its script: it loads a coop map
+   with `map`, then says it is ready with `echo p2sr_coop_host_ready`.
+2. When that line is in the host's log, the guest starts and runs its script, which connects with
+   `connect 127.0.0.1:27215`. `-GuestAfter <text>` names another line of the host's log to wait for.
+3. Both scripts check what they need (`p2sr_expect_state coop_role host|guest`,
+   `p2sr_expect_state partner 1`, anything else from [testing.md](testing.md)) and end with
+   `p2sr_pass`. PASS when both pass; one side failing ends the run.
+4. Both games are stopped and their profiles and user data deleted (`-KeepData` keeps the user
+   data folders, with each game's `console.log`, and prints where they are).
+
+`tests/game/coop_real_host.cfg` and `coop_real_guest.cfg` are the basic check: the guest joins,
+the host sees its partner's player and the guest sees the host's. `p2sr_status` in each log shows
+the coop link from both sides (`coop  host, partner p2sr (protocol 2)` and `coop  guest, partner
+p2sr (protocol 2)`).
+
+Options: `-Build`, `-Game` as for `game_test.ps1`; `-HostArguments` and `-GuestArguments` add
+switches to one side; `-Attempts <n>` (default 3) is how many times a run starts over when a game
+crashes before its script ends (see below).
+
+## What makes it work
+
+Everything stays on loopback: both games start with `-ip 127.0.0.1`, as every test game does, so
+Windows Firewall never asks and nothing is reachable from outside.
+
+- **`net_usesocketsforloopback 1` on both sides.** Without it the engine treats any packet for
+  127.0.0.1 as its own: the guest's `connect 127.0.0.1:27215` goes into its own process's loopback
+  queue and is answered by nobody (the guest's console shows `UDP <- loopback: ... OOB '0x71'`
+  right after it sends it), and the connect gives up after 10 tries. With it on, the packets go
+  through the sockets to the other copy.
+- **`sv_allow_lobby_connect_only 0` on the host.** A server started from the console takes players
+  only from a matchmaking lobby unless this is off.
+- **`sv_lan 1` on the host.** The guest is the same Steam account as the host, and Steam's
+  validation turns it away on an internet server (`RejectConnection: 127.0.0.1:27006 - STEAM
+  validation rejected` on the host). A LAN server skips that, so no second Steam account is needed
+  for a plain connect: the guest joins unauthenticated (`STEAM_1:0:0` in `status`, the server says
+  `insecure`).
+- **Each profile starts with the game's sound cache** (`maps/soundcache/_master.cache`, copied by
+  `scripts/lib/game_launcher.cs`). Without it every fresh profile rebuilds the cache (8627 files)
+  before its script starts, and with two copies doing it at once the guest could miss the host's
+  wait.
+
+## What it can't test
+
+- **The host swap** ([guide](guide/coop.md#swapping-who-hosts)). It runs only in the game's own
+  online session (a Steam lobby made by the coop lobby or **Play with a friend**), and it ends with
+  the new host inviting the other player through Steam. Two copies signed in to one Steam account
+  have no such session between them, and an account can't invite itself, so `p2sr_status` says
+  `coop host swap: idle; not offered: the coop session isn't the game's own online session`. A real
+  swap needs two Steam accounts that are friends: two computers, or this computer plus a second
+  account signed in to the Linux Steam in WSL (that copy would be the guest). The swap's handshake
+  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`).
+- **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
+  card, quickmatch.
+
+## Known flake: the NVIDIA Vulkan driver crashes a copy
+
+On this computer (RTX 5090, driver 596.49, DXVK native 1.9.1), now and then one of the two copies
+crashes in `nvoglv32.dll` at offset `0x00ba2b8f` (access violation) while the other copy starts its
+renderer. It's always the same offset, in either copy, and the Windows Application log has the
+event (`Application Error`, faulting module `nvoglv32.dll`). The fault is inside the driver; what in
+the two copies sets it off isn't known. The script treats a game that ends without its script's result as a crash
+and starts the whole run over, up to `-Attempts` times, saying so. A test that still fails on a
+crash after the last attempt reports `the host's game ended before its script did`.

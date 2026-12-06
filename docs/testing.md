@@ -8,6 +8,8 @@ the way of whoever is using the computer, and reports the result through its exi
 pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
 ```
 
+For real online coop between two games (a host and a guest) see [testing-coop.md](testing-coop.md).
+
 | Exit code | Meaning |
 |---|---|
 | 0 | the script passed |
@@ -86,6 +88,8 @@ engine draws its first frame.
 | `p2sr_expect_state challenge_mode 0\|1` | fails unless challenge mode is off or on |
 | `p2sr_expect_state loading 0\|1` | fails unless the game is or isn't loading |
 | `p2sr_expect_state demo_playback 0\|1` | fails unless a demo is or isn't playing |
+| `p2sr_expect_state coop_role none\|host\|guest` | fails unless this game is in single player, hosts coop or is a coop guest |
+| `p2sr_expect_state partner 0\|1` | fails unless the coop partner's player is or isn't seen (real coop: [testing-coop.md](testing-coop.md)) |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 

@@ -800,6 +800,17 @@ namespace p2sr::tests {
 			const bool playback_checked = playback.finished( ) && !playback.passed( ) && g_test_log.back( ).find( "demo_playback is \"0\"" ) != std::string::npos;
 			playback.remove( );
 
+			// a coop guest whose partner isn't seen yet.
+			game_state_t guest_state{ };
+			guest_state.m_coop_role = coop_role_t::guest;
+			const frame_event_t guest_frame{ 1, 0.0f, &guest_state };
+			TestMode            coop;
+			coop.install_text( events, "p2sr_expect_state coop_role guest\np2sr_expect_state partner 0\np2sr_expect_state partner 1\n", &record_log, &record_command );
+			for( int index = 0; index < 4; ++index )
+				events.dispatch( guest_frame );
+			const bool coop_checked = coop.finished( ) && !coop.passed( ) && g_test_log.back( ).find( "partner is \"0\"" ) != std::string::npos;
+			coop.remove( );
+
 			// an event that never comes, with a short limit.
 			TestMode never;
 			never.install_text( events, "p2sr_wait_event cm_flags 0.05\n", &record_log, &record_command );
@@ -841,7 +852,7 @@ namespace p2sr::tests {
 			const bool no_room = !crowded.install_text( full, "p2sr_wait 1\n", &record_log, &record_command ) && g_test_log.back( ) == "[p2sr] test FAIL: no room for the test's event listeners" &&
 			                     full.listener_count( event_t::frame ) == Events::max_listeners && full.listener_count( event_t::map_loaded ) == 0;
 
-			return mismatch && playback_checked && timeout && explicit_fail && engine && unreadable && no_room;
+			return mismatch && playback_checked && coop_checked && timeout && explicit_fail && engine && unreadable && no_room;
 		}
 
 		bool test_text_copy( ) {

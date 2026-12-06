@@ -19,7 +19,9 @@
 //                                            frames don't keep time)
 //   p2sr_wait_event <event> [seconds]        wait for an event (events.h names) that fired after the
 //                                            last command; fail after seconds (60)
-//   p2sr_expect_state <field> <value>        check the game state: map, challenge_mode, loading
+//   p2sr_expect_state <field> <value>        check the game state: map, challenge_mode, loading,
+//                                            demo_playback, coop_role (none, host, guest) or
+//                                            partner (1 when the coop partner's player is seen)
 //   p2sr_pass                                end with PASS
 //   p2sr_fail <message>                      end with FAIL
 //
