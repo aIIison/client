@@ -135,6 +135,7 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **HUD** | Draws the in-run HUD: timer, splits, speed, inputs and status |
+| **Crosshair size as on a window this high** | The game draws its crosshair at the same pixel size on every window, so it looks smaller on a taller one. Set a window height (0 to 4320, 0 by default: the stock size) and the crosshair is drawn as big, next to your window, as it is on a window that high: 1080 on a 1440p screen gives the 1080p look. The dots move apart with it but stay one pixel each |
 | **Inputs: shortest press shown** | The least time, in milliseconds (0 to 1000, 100 by default), a press stays lit on the Inputs element |
 | **Edit layout** (button) | Opens the [HUD editor](hud.md) |
 

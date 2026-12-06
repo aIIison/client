@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "console_commands.h"
 #include "coop_spawn.h"
+#include "crosshair_scale.h"
 #include "display_handover.h"
 #include "entity_serials.h"
 #include "events.h"
@@ -55,7 +56,7 @@ namespace p2sr {
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
 	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
 	// frametime_uncap (#579), coop_spawn_fix (#624) and
-	// ss_fullscreen_active (#772), fixes
+	// ss_fullscreen_active (#772), crosshair_scale (#773), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -66,7 +67,8 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) || index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
 		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
-		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active );
+		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
+		       index == static_cast< std::size_t >( feature_t::crosshair_scale );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -268,6 +270,9 @@ namespace p2sr {
 
 		// split-screen coop shows the controlled robot on the whole screen (#772).
 		SplitscreenFullscreen m_splitscreen_fullscreen;
+
+		// the crosshair drawn as on a window of a chosen height (#773).
+		CrosshairScale m_crosshair_scale;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

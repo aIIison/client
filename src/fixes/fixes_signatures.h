@@ -313,6 +313,17 @@ namespace p2sr::game {
 		const char*    splitscreen_layout{ };
 		std::size_t    splitscreen_layout_prologue{ };
 		std::ptrdiff_t xref_splitscreen_full_rect{ };
+
+		// crosshair_scale (#773, docs/re/crosshair.md): the quickinfo panel's
+		// ApplySchemeSettings (one vtable slot), and the stores of its
+		// crosshair sizes, whose displacements are the fields' offsets: the
+		// dots' distance from the centre, the brackets' x and y offsets and
+		// the brackets' draw scale.
+		const char*    crosshair_apply_scheme{ };
+		std::ptrdiff_t xref_crosshair_dot_gap{ };
+		std::ptrdiff_t xref_crosshair_bracket_x{ };
+		std::ptrdiff_t xref_crosshair_bracket_y{ };
+		std::ptrdiff_t xref_crosshair_bracket_scale{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.

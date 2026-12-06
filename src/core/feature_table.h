@@ -121,6 +121,8 @@ namespace p2sr {
 		coop_spawn_fix,
 		// split-screen coop shows the controlled robot on the whole screen (#772, appended row)
 		ss_fullscreen_active,
+		// the crosshair drawn as on a window of a chosen height (#773, appended row)
+		crosshair_scale,
 
 		count
 	};
@@ -201,6 +203,7 @@ namespace p2sr {
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
 	    { "ss_fullscreen_active", 1, 1, "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch robot key switches the view with the controls", run_status_t::allowed, feature_group_t::client },
+	    { "crosshair_scale", 0, 4320, "draw the crosshair as big as it is on a window this many pixels high, e.g. 1080 for the 1080p look on a 1440p screen (0 = the stock size, the same pixels on every window)", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

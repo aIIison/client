@@ -1,0 +1,99 @@
+#pragma once
+
+#include "abi.h"
+#include "hook.h"
+#include "portal2_context.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr {
+
+	// the crosshair's sizes as the quickinfo panel keeps them: how far the
+	// four dots sit from the centre, the brackets' offsets from it and the
+	// brackets' draw scale.
+	struct crosshair_sizes_t {
+		std::int32_t m_dot_gap;
+		std::int32_t m_bracket_x;
+		std::int32_t m_bracket_y;
+		float        m_bracket_scale;
+	};
+
+	// the scale that draws the crosshair as it looks on a window `lines`
+	// pixels high, on one screen_height pixels high: 1 when lines or
+	// screen_height is 0 or less (the stock size). Pure, for the tests.
+	float crosshair_scale_for( int lines, int screen_height ) noexcept;
+
+	// the game's stock sizes, scaled; pixel distances are rounded. Pure,
+	// for the tests.
+	crosshair_sizes_t scaled_crosshair( const crosshair_sizes_t& stock, float scale ) noexcept;
+
+	// crosshair_scale (#773, docs/re/crosshair.md): the game draws its
+	// crosshair (the quickinfo panel's dots and portal brackets) at fixed
+	// pixel sizes, so it covers less of a taller window. The row is a window
+	// height N: the crosshair is drawn as big, next to the window, as on a
+	// window N pixels high. 0 is stock. The panel sets its sizes in
+	// ApplySchemeSettings, which runs when the HUD is built and again on
+	// every resolution change; its vtable slot is replaced so the sizes are
+	// scaled right after the game sets them. A change of the row rescales
+	// the panels already built. No per-frame cost. Everything on the game
+	// thread.
+	class CrosshairScale {
+	public:
+		// the panels a game has: one per split-screen slot.
+		static constexpr std::size_t max_panels{ 2 };
+
+		// what makes the HUD apply its scheme again (docs/re/crosshair.md).
+		static constexpr const char* reload_command{ "hud_reloadscheme" };
+
+		CrosshairScale( ) = default;
+		~CrosshairScale( );
+		CrosshairScale( const CrosshairScale& )            = delete;
+		CrosshairScale& operator=( const CrosshairScale& ) = delete;
+
+		// false, changing nothing, when the signature isn't on this OS or
+		// doesn't match.
+		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
+		void remove( );
+
+		// the window height to draw as (0 = stock); the built panels take it
+		// at once. before any is seen, the HUD's scheme is applied again.
+		void set_lines( int lines );
+
+		int lines( ) const noexcept {
+			return m_lines.load( std::memory_order_relaxed );
+		}
+
+		bool installed( ) const noexcept {
+			return m_apply_scheme.installed( );
+		}
+
+	private:
+		using apply_scheme_fn_t = void( P2SR_THISCALL* )( void* self, void* scheme );
+
+		struct panel_t {
+			void*             m_panel;
+			crosshair_sizes_t m_stock;  // what the game set last
+		};
+
+		static void P2SR_THISCALL_HOOK ApplySchemeSettings( void* self P2SR_EDX, void* scheme );
+
+		static CrosshairScale* m_instance;
+
+		// the panel's remembered entry; a new one when there's room.
+		panel_t*          remember( void* panel ) noexcept;
+		void              store( void* panel, const crosshair_sizes_t& sizes ) const;
+		crosshair_sizes_t load( const void* panel ) const;
+		void              write( const panel_t& panel );
+
+		VmtHook                           m_apply_scheme;
+		const Portal2Interfaces*          m_interfaces{ };
+		std::array< std::ptrdiff_t, 4 >   m_fields{ };  // the sizes' offsets into the panel, in crosshair_sizes_t order
+		std::array< panel_t, max_panels > m_panels{ };
+		std::atomic_int                   m_lines{ };
+		float                             m_reported{ -1.0f };  // the scale last logged
+	};
+
+}
