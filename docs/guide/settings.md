@@ -97,7 +97,7 @@ demos. Choice and text rows have none either. **All performance fixes** offers o
 |---|---|
 | **Fullgame autosplitter** | Splits fullgame runs automatically on map changes |
 | **Load removal** | Pauses the fullgame timer while the game loads |
-| **Solo Co-op: only your robot's view** | In split screen, the robot you control fills the screen instead of half of it; the Switch robot key switches the view with the controls. On by default |
+| **Solo Co-op: only your robot's view** | In split screen, the robot you control fills the screen instead of half of it; the Switch robot key switches the view with the controls. While it shows, the game's picture-in-picture option (`ss_pipsplit`) is set to 2 and put back afterwards. On by default |
 | **Category** | The category runs are timed and kept under ([Fullgame](fullgame.md)) |
 | **Split per chapter** | Splits once per chapter instead of on every map change |
 | **Experimental categories** | Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's |

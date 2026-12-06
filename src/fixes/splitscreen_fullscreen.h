@@ -9,6 +9,9 @@
 #include <cstdint>
 
 namespace p2sr {
+	namespace sdk {
+		class IVEngineClient;
+	}
 
 	// one split-screen slot's viewport, as the client's layout keeps it: x,
 	// y, width, height and one more field the layout doesn't write.
@@ -26,6 +29,25 @@ namespace p2sr {
 	// Pure, for the tests.
 	void fullscreen_rects( int controlled, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, splitscreen_rect_t ( &rects )[ 2 ] ) noexcept;
 
+	// the ss_pipsplit hold: while the row is on in split-screen coop the
+	// game's ss_pipsplit is held at pipsplit_held, the player's own value
+	// kept to put back. 1, the game's default, makes the client's HUD and
+	// render code treat the second slot as a picture-in-picture
+	// (docs/re/splitscreen.md, IsPIP), which squeezes the shown robot's
+	// view; 2 lays out the same slots without that.
+	struct pipsplit_hold_t {
+		bool         m_holding{ };
+		std::int32_t m_saved{ };
+	};
+
+	inline constexpr std::int32_t pipsplit_held{ 2 };
+
+	// the value ss_pipsplit should be set to this frame, or -1 for none:
+	// pipsplit_held while wanted (the value before it kept in hold), the
+	// kept value once no longer wanted. a player already on pipsplit_held
+	// isn't held. Pure, for the tests.
+	std::int32_t pipsplit_step( bool wanted, std::int32_t current, pipsplit_hold_t& hold ) noexcept;
+
 	// ss_fullscreen_active (#772, docs/re/splitscreen.md): in split-screen
 	// coop (both players on this computer) the robot in_forceuser gives the
 	// keyboard and mouse to fills the screen, and the other robot's view
@@ -37,7 +59,8 @@ namespace p2sr {
 	// panels follow each slot's viewport) runs as the game has it. the
 	// layout reads in_forceuser when it runs, so a switch of robots needs
 	// a new layout: relayout_command. no per-frame cost; online coop's
-	// partner view (+remote_view) is left alone.
+	// partner view (+remote_view) is left alone. frame( ) holds
+	// ss_pipsplit (pipsplit_step) while the row is on in split screen.
 	class SplitscreenFullscreen {
 	public:
 		// what makes the game lay the slots out again: the layout runs from
@@ -68,6 +91,15 @@ namespace p2sr {
 			return m_layout.installed( );
 		}
 
+		// per frame, game thread: sets ss_pipsplit as pipsplit_step says
+		// and lays the slots out again. a bool and a cvar read while the
+		// row is off and nothing is held.
+		void frame( sdk::IVEngineClient* engine_client );
+
+		// puts the player's ss_pipsplit back now, for the removal and the
+		// game's shutdown.
+		void release( sdk::IVEngineClient* engine_client );
+
 	private:
 		using layout_fn_t = void*(P2SR_CDECL*)( int count, int x, int y, int width, int height );
 
@@ -80,6 +112,9 @@ namespace p2sr {
 		splitscreen_rect_t*  m_rects{ };            // the two slots' viewports
 		const std::uint32_t* m_local_slot_mask{ };  // bit n: slot n is a local player
 		const con_var_t*     m_force_user{ };       // in_forceuser
+		const con_var_t*     m_pipsplit{ };         // ss_pipsplit
+		bool                 m_local_split{ };      // the last layout had two local players
+		pipsplit_hold_t      m_hold{ };
 		std::atomic_bool     m_enabled{ };
 		std::int32_t         m_reported{ -1 };  // the slot last logged as fullscreen
 	};

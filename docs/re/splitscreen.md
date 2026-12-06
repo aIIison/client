@@ -52,6 +52,24 @@ describes.
   (pseudocode of both OSes' functions agrees case by case). The viewport effect is checked in game
   by `tests/game/splitscreen_fullscreen.cfg`.
 
+### ss_pipsplit 1 and 2: IsPIP
+
+- **Module:** `client.dll` (Windows only; read, not scanned, so no signature).
+- **Layout:** with two players and `ss_force_primary_fullscreen` off, the layout splits the screen
+  while `ss_pipsplit` is below 1 (a threshold dword at `0x109372DC`) and lays out a
+  picture-in-picture otherwise, so 1 and 2 give the same viewports there.
+- **IsPIP** (`0x101CC810`): true only while the slot count (`0x109372D8`) is at least 2 and
+  `ss_pipsplit` is exactly 1. It is the only place 1 and 2 differ. Its callers pick level configs
+  for the PIP view (`0x100D40A0`), choose one of three cvar triplets (`0x101E61F0`) and size HUD and
+  VGUI panels (`0x102BC560`, `0x102BD000`, through vfunc 508 of the panel at `0x109AA22C`).
+- **Letterbox** (`0x101CC840`, reads `ss_reloadletterbox` and `ss_splitmode`): none while
+  `ss_pipsplit` is 1 or more or `ss_force_primary_fullscreen` is on.
+- **Effect:** with the game's default 1, the shown robot's view can be drawn at half width in the
+  middle of the screen while the HUD fills it (seen on a 2560x1440 window, not reproduced at
+  1280x720). A maintainer confirmed that 2 fixes it.
+- **Confidence:** `observed` for IsPIP and its callers (Windows pseudocode). The link between them
+  and the half-width view is `inferred`.
+
 ### The fix
 
 `ss_fullscreen_active` detours the layout and, after it has run with two local players, writes the
@@ -60,3 +78,8 @@ of the first. The Switch robot key (`p2sr_switch_robot`) queues `in_forceuser` a
 `ss_force_primary_fullscreen 1; ss_force_primary_fullscreen 0`, so the change callback lays the
 slots out again for the new robot. The cvar ends at its stock 0. The `cl_fov` write in that update
 is the one `hold_fov` skips.
+
+While the row is on and the last layout had two local players, the fix also holds `ss_pipsplit`
+at 2 (checked each frame on the game thread) and lays the slots out again. The player's own value
+is put back when the row goes off, the map is left or the fixes are removed. A player who already
+has 2 isn't held.

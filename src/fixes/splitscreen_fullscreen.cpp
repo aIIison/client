@@ -2,6 +2,9 @@
 
 #include "console.h"
 #include "fixes_signatures.h"
+#include "sdk.h"
+
+#include <cstdio>
 
 namespace p2sr {
 
@@ -18,6 +21,24 @@ namespace p2sr {
 		rects[ hidden ].m_y      = y + height;
 		rects[ hidden ].m_width  = 1;
 		rects[ hidden ].m_height = 1;
+	}
+
+	std::int32_t pipsplit_step( bool wanted, std::int32_t current, pipsplit_hold_t& hold ) noexcept {
+		if( wanted ) {
+			if( current == pipsplit_held )
+				return -1;
+			// the player's own value, kept once; a change while held is
+			// set back.
+			if( !hold.m_holding ) {
+				hold.m_holding = true;
+				hold.m_saved   = current;
+			}
+			return pipsplit_held;
+		}
+		if( !hold.m_holding )
+			return -1;
+		hold.m_holding = false;
+		return hold.m_saved;
 	}
 
 	SplitscreenFullscreen::~SplitscreenFullscreen( ) {
@@ -43,6 +64,9 @@ namespace p2sr {
 		m_rects           = rects.as< splitscreen_rect_t* >( );
 		m_local_slot_mask = local_mask.as< const std::uint32_t* >( );
 		m_force_user      = commands.find_variable( "in_forceuser" );
+		m_pipsplit        = commands.find_variable( "ss_pipsplit" );
+		m_local_split     = false;
+		m_hold            = { };
 		m_reported        = -1;
 		m_instance        = this;
 		if( !m_layout.install( layout.as< void* >( ), game->splitscreen_layout_prologue, reinterpret_cast< void* >( &Layout ) ) ) {
@@ -59,6 +83,8 @@ namespace p2sr {
 		m_rects           = nullptr;
 		m_local_slot_mask = nullptr;
 		m_force_user      = nullptr;
+		m_pipsplit        = nullptr;
+		m_local_split     = false;
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -71,7 +97,8 @@ namespace p2sr {
 		void* const result = self->m_original( count, x, y, width, height );
 		// two local players: split-screen coop. a remote partner's view
 		// (online coop) is a slot that isn't local.
-		if( !self->enabled( ) || count != 2 || ( *self->m_local_slot_mask & 3u ) != 3u ) {
+		self->m_local_split = count == 2 && ( *self->m_local_slot_mask & 3u ) == 3u;
+		if( !self->enabled( ) || !self->m_local_split ) {
 			self->m_reported = -1;
 			return result;
 		}
@@ -85,6 +112,31 @@ namespace p2sr {
 			console_print( "[p2sr] ss_fullscreen_active: robot %d fills the screen\n", controlled + 1 );
 		}
 		return result;
+	}
+
+	void SplitscreenFullscreen::frame( sdk::IVEngineClient* engine_client ) {
+		if( !m_pipsplit || !engine_client || ( !m_hold.m_holding && !enabled( ) ) )
+			return;
+
+		const std::int32_t value = pipsplit_step( enabled( ) && m_local_split, m_pipsplit->value_integer( ), m_hold );
+		if( value < 0 )
+			return;
+
+		// the layout reads ss_pipsplit when it runs: lay the slots out again
+		// while they are on screen.
+		char command[ 128 ]{ };
+		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ), m_local_split ? relayout_command : "" );
+		engine_client->ExecuteClientCmd( command );
+		console_print( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
+	}
+
+	void SplitscreenFullscreen::release( sdk::IVEngineClient* engine_client ) {
+		const std::int32_t value = pipsplit_step( false, 0, m_hold );
+		if( value < 0 || !engine_client )
+			return;
+		char command[ 32 ]{ };
+		std::snprintf( command, sizeof( command ), "ss_pipsplit %d", static_cast< int >( value ) );
+		engine_client->ExecuteClientCmd( command );
 	}
 
 }
