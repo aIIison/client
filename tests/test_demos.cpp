@@ -3,6 +3,7 @@
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
 #include "demos/demo_timing.h"
+#include "demos/demo_usercmds.h"
 #include "demos/demo_values.h"
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
@@ -1508,7 +1509,135 @@ namespace p2sr::tests {
 			return none && right && early && !values.at( 4 ).m_known;
 		}
 
+		// #795: a user command's bits, lowest first; each field after a bit
+		// that says whether it is there.
+		struct command_writer_t {
+			std::vector< std::uint8_t > m_bytes;
+			std::size_t                 m_at{ };
+
+			void put( std::uint32_t value, std::size_t count ) {
+				for( std::size_t bit = 0; bit < count; ++bit, ++m_at ) {
+					if( m_at / 8 >= m_bytes.size( ) )
+						m_bytes.push_back( 0 );
+					m_bytes[ m_at / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_at / 8 ] | ( ( value >> bit ) & 1u ) << ( m_at % 8 ) );
+				}
+			}
+
+			void field( bool there, std::uint32_t value, std::size_t count ) {
+				put( there ? 1 : 0, 1 );
+				if( there )
+					put( value, count );
+			}
+
+			void field_float( bool there, float value ) {
+				std::uint32_t raw{ };
+				std::memcpy( &raw, &value, sizeof( raw ) );
+				field( there, raw, 32 );
+			}
+		};
+
+		// every field, with a weapon and its subtype.
+		std::vector< std::uint8_t > full_command( std::int32_t number, std::int32_t tick, std::uint32_t buttons ) {
+			command_writer_t writer;
+			writer.field( true, static_cast< std::uint32_t >( number ), 32 );
+			writer.field( true, static_cast< std::uint32_t >( tick ), 32 );
+			writer.field_float( true, 10.5f );
+			writer.field_float( true, -90.0f );
+			writer.field_float( true, 0.0f );
+			writer.field_float( true, 175.0f );
+			writer.field_float( true, -175.0f );
+			writer.field_float( true, 0.0f );
+			writer.field( true, buttons, 32 );
+			writer.field( true, 201, 8 );
+			writer.field( true, 5, 11 );
+			writer.field( true, 3, 6 );
+			writer.field( true, static_cast< std::uint16_t >( -12 ), 16 );
+			writer.field( true, 34, 16 );
+			writer.field( false, 0, 16 );
+			writer.field( true, static_cast< std::uint16_t >( -300 ), 16 );
+			writer.field( true, 1, 16 );
+			writer.field( true, 9, 8 );
+			return writer.m_bytes;
+		}
+
+		void add_command( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint8_t slot, const std::vector< std::uint8_t >& body ) {
+			add_frame( demo, 5, tick );
+			demo.back( ) = slot;
+			add_int( demo, tick );
+			add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
+			demo.insert( demo.end( ), body.begin( ), body.end( ) );
+		}
+
+		bool test_usercmds( ) {
+			demos::usercmd_t                  command{ };
+			const std::vector< std::uint8_t > full  = full_command( 7, 99, button_forward | button_jump );
+			const bool                        every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 && command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
+			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f && command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
+			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 && command.m_weapon == 5 && command.m_weapon_subtype == 3 &&
+			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_unknown_3e == 0 && command.m_unknown_40 == -300 && command.m_unknown_42 == 1 &&
+			                   command.m_unknown_44 == 9;
+
+			// nothing there: every field 0. 17 bits, as the game writes it.
+			command_writer_t empty;
+			for( int field = 0; field < 17; ++field )
+				empty.put( 0, 1 );
+			command.m_number = 1;
+			const bool none  = demos::decode_usercmd( empty.m_bytes.data( ), empty.m_bytes.size( ), command ) && command.m_number == 0 && command.m_forward == 0.0f && command.m_buttons == 0 &&
+			                  command.m_weapon == 0 && command.m_mouse_y == 0;
+
+			// some: a weapon without its subtype, then the mouse's y only.
+			command_writer_t mixed;
+			mixed.field( true, 40, 32 );
+			mixed.field( false, 0, 32 );
+			mixed.field_float( false, 0.0f );
+			mixed.field_float( true, 45.0f );
+			for( int field = 0; field < 4; ++field )
+				mixed.field_float( false, 0.0f );
+			mixed.field( true, button_use, 32 );
+			mixed.field( false, 0, 8 );
+			mixed.field( true, 2047, 11 );
+			mixed.field( false, 0, 6 );
+			mixed.field( false, 0, 16 );
+			mixed.field( true, static_cast< std::uint16_t >( -1 ), 16 );
+			for( int field = 0; field < 4; ++field )
+				mixed.put( 0, 1 );
+			const bool some = demos::decode_usercmd( mixed.m_bytes.data( ), mixed.m_bytes.size( ), command ) && command.m_number == 40 && command.m_tick == 0 && command.m_angles.m_y == 45.0f &&
+			                  command.m_buttons == button_use && command.m_weapon == 2047 && command.m_weapon_subtype == 0 && command.m_mouse_x == 0 && command.m_mouse_y == -1;
+
+			// cut short inside the tick: the number is kept, false.
+			const std::vector< std::uint8_t > short_body( full.begin( ), full.begin( ) + 6 );
+			const bool                        cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) && command.m_number == 7 && command.m_tick == 0 && !demos::decode_usercmd( nullptr, 0, command );
+
+			// a demo's commands in order, and the one for a tick.
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
+			add_command( demo, -1, 0, full_command( 1, 1, 0 ) );  // before the sync tick: left out
+			add_command( demo, 2, 0, full_command( 2, 2, button_forward ) );
+			add_command( demo, 3, 0, full_command( 3, 3, button_jump ) );
+			add_command( demo, 3, 1, full_command( 4, 3, button_use ) );
+			add_packet( demo, 2, 4, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
+			add_frame( demo, 7, 7 );
+			std::vector< demos::demo_usercmd_t > commands;
+			const bool                           read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 && commands[ 0 ].m_tick == 2 && commands[ 2 ].m_slot == 1 &&
+			                  commands[ 3 ].m_command.m_number == 5;
+			const auto* before  = demos::usercmd_at( commands, 1 );
+			const auto* between = demos::usercmd_at( commands, 5 );
+			const auto* exact   = demos::usercmd_at( commands, 6 );
+			const auto* other   = demos::usercmd_at( commands, 99, 1 );
+			const bool  looked  = !before && between && between->m_command.m_number == 3 && exact && exact->m_command.m_number == 5 && other && other->m_command.m_number == 4;
+
+			// one cut short ends the read with what came before.
+			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 100 );
+			add_command( broken, 2, 0, full_command( 2, 2, 0 ) );
+			add_command( broken, 3, 0, short_body );
+			const bool refused = !demos::read_usercmds( broken.data( ), broken.size( ), commands ) && commands.size( ) == 1;
+
+			std::printf( "    usercmds: every %d none %d some %d cut %d read %d looked %d refused %d\n", every, none, some, cut, read, looked, refused );
+			return every && none && some && cut && read && looked && refused;
+		}
+
 		constexpr test_t tests[]{
+		    { "demos usercmds", test_usercmds },
 		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
 		    { "demos names", test_names },
