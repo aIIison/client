@@ -14,6 +14,11 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-05 · maintainer · Savestates work in split screen
+**Decision:** savestates should work in split screen coop, as in single player.
+**Means:** [#771](https://github.com/aIIison/client/issues/771): Practice lets the in-memory
+savestates save and load while both coop players are on this computer; online coop still refuses
+them. `tests/game/splitscreen_savestates.cfg` checks it; the practice guide says so.
 ### 2026-12-05 · maintainer · Coop maps from the Practice screen start Solo Co-op
 **Decision:** picking a coop map on the Practice screen without a coop game running starts it in
 Solo Co-op instead of doing nothing. A practice partner played back from a demo is a possible

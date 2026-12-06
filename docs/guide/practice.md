@@ -35,6 +35,9 @@ challenge mode: the timer and the splits go back too. Each one takes about 350 M
 lasts until you change the map or quit. If that can't start, `p2sr_status` says why, and savestates
 use the game's own save files instead: slower, and not in challenge mode.
 
+In Solo Co-op (split screen) a savestate holds both robots, so it works there too. In online coop
+it doesn't: your partner's game keeps going and couldn't follow a load.
+
 There is no setting for this: savestates only work in Practice mode, so they don't affect the run
 badge.
 

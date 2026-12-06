@@ -175,6 +175,9 @@ namespace p2sr {
 		tool_sources.m_keep_cheats = []( void* client ) {
 			return static_cast< const Client* >( client )->solo_coop_run( );
 		};
+		tool_sources.m_splitscreen = []( void* client ) {
+			return static_cast< const Client* >( client )->m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+		};
 		tool_sources.m_row = []( void* client, feature_t row ) {
 			const auto&       self  = *static_cast< Client* >( client );
 			const std::size_t index = static_cast< std::size_t >( row );
