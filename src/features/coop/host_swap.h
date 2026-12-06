@@ -114,6 +114,10 @@ namespace p2sr::coop {
 		// the game's match session (frontend/match_lobby.h): leave or close
 		// it, create one, invite a friend to it, join a friend's.
 		bool ( *m_leave )( void* context );
+		// out of the server the player is on (the console's disconnect): the
+		// stock Exit to menu does both, and closing a guest's session alone
+		// leaves it on its host's server (#800). may be null.
+		bool ( *m_disconnect )( void* context );
 		bool ( *m_host )( void* context, const char* map, lobby_mode_t mode );
 		bool ( *m_invite )( void* context, std::uint64_t friend_id );
 		bool ( *m_join )( void* context, std::uint64_t lobby );

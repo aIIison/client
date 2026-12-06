@@ -435,12 +435,13 @@ namespace p2sr {
 		actions.m_end_run = []( void* context ) {
 			static_cast< Client* >( context )->m_fullgame.reset_run( );
 		};
-		actions.m_leave   = member_callback< &Client::m_match_lobby, &MatchLobby::leave >;
-		actions.m_host    = member_callback< &Client::m_match_lobby, &MatchLobby::host >;
-		actions.m_invite  = member_callback< &Client::m_match_lobby, &MatchLobby::invite >;
-		actions.m_join    = member_callback< &Client::m_match_lobby, &MatchLobby::join >;
-		actions.m_invites = member_callback< &Client::m_match_lobby, &MatchLobby::invites >;
-		actions.m_notice  = []( void* context, const char* text ) {
+		actions.m_leave      = member_callback< &Client::m_match_lobby, &MatchLobby::leave >;
+		actions.m_disconnect = member_callback< &Client::leave_map >;
+		actions.m_host       = member_callback< &Client::m_match_lobby, &MatchLobby::host >;
+		actions.m_invite     = member_callback< &Client::m_match_lobby, &MatchLobby::invite >;
+		actions.m_join       = member_callback< &Client::m_match_lobby, &MatchLobby::join >;
+		actions.m_invites    = member_callback< &Client::m_match_lobby, &MatchLobby::invites >;
+		actions.m_notice     = []( void* context, const char* text ) {
             static_cast< Client* >( context )->m_ui.toast( text );
 		};
 		// the new session's lobby opens, where the new host starts the map.

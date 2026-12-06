@@ -905,6 +905,12 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
   (`0x1000c293`, `0x100148b6`, `0x10015384`, `0x10015d4a`, `0x10016295`, `0x100165c0`,
   `0x1001952a`, `0x1001a38b`).
 - **Evidence:** `ev_af6af366128a`, `ev_14138788657f`, `ev_2d869976ae45`, `ev_b1f89eb81298`.
+- **In play the guest can stay connected (#800).** The maintainer saw a guest's closed session
+  leave it on the old host's server during a host swap: the destructor's `disconnect` runs only in
+  states 3 and 4, so it doesn't run in every state the swap can reach. The swap's guest therefore
+  runs `disconnect` itself right after `CloseSession` (`HostSwap::start_hosting`, the
+  `m_disconnect` action), which is what the stock menu runs when there is no session. A
+  `disconnect` with no server to leave does nothing.
 
 **What the new host's session carries.** `0x10003750` finds this machine's player in the
 session settings and sets its `game/mp_coop_start` from that player's own title data, so a
