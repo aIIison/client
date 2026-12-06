@@ -147,7 +147,7 @@ every change.
 |---|---|
 | **Custom crosshair** | Draws your crosshair in place of the game's four dots |
 | **Custom portal indicator** | Draws your portal indicator in place of the game's brackets: blue on the left, orange on the right, a side only for a portal your gun can fire. A side is solid while its portal is placed |
-| **Crosshair size as on a window this high** | The game draws its crosshair at the same pixel size on every window, so it looks smaller on a taller one. Set a window height (0 to 4320, 0 by default: the stock size) and the crosshair is drawn as big, next to your window, as it is on a window that high: 1080 on a 1440p screen gives the 1080p look. The game's dots move apart with it but stay one pixel each; a custom crosshair and indicator grow whole |
+| **Crosshair size as on a window this high** | The game draws its crosshair at the same pixel size on every window, so it looks smaller on a taller one. Set a window height (0 to 4320, 0 by default: the stock size) and the crosshair is drawn as big, next to your window, as it is on a window that high: 1080 on a 1440p screen gives the 1080p look. The - and + buttons step through common window heights (480, 720, 768, 900, 1080, 1200, 1440, 1600, 2160, 2880 and 4320); any height can be typed. The game's dots move apart with it but stay one pixel each; a custom crosshair and indicator grow whole |
 | **Crosshair style** | Classic (four arms round a gap), T (no top arm) or Dot |
 | **Arm length**, **Gap**, **Thickness** | In pixels: 6, 3 and 2 by default |
 | **Outline** | A black border this many pixels wide (0 to 4, 1 by default), so the crosshair shows on any wall |

@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · The crosshair size steps through real window heights
+**Decision:** the - and + buttons of the crosshair size row move between common window heights
+(480, 720, 1080 and so on), not one pixel at a time.
+**Means:** [#788](https://github.com/aIIison/client/issues/788): the row walks a list
+(`window_heights`, `listed_step`); a height typed by hand still works. The guide's Settings page
+says so.
+
 ### 2026-12-05 · maintainer · Coop is tested as real online coop, not only splitscreen
 **Decision:** coop changes need a way to be checked between two real games, a host and a guest,
 not just in splitscreen, so that the host swap in particular can be tested. The host swap itself

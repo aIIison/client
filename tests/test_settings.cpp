@@ -258,6 +258,38 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #788: the crosshair size row's - and + walk common window heights,
+		// from any value and however many steps a press asks for, and stop
+		// at the list's ends; other number rows step as before.
+		bool test_window_height_steps( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = rows.install( config, client.sources( ) );
+			SettingsModel   model( config );
+			const auto size  = config.find( "feature_crosshair_scale" );
+			const auto rate  = config.find( "feature_partner_view_fps" );
+			const auto value = [ & ]( setting_id_t setting ) {
+				return config.saved( setting );
+			};
+			ok = ok && model.step( size, 1.0 ) && value( size ) == 480.0 && model.step( size, 1.0 ) && value( size ) == 720.0 && model.step( size, 10.0 ) &&
+			     value( size ) == 768.0 && model.step( size, -0.1 ) && value( size ) == 720.0;
+			// a value typed between two heights goes to the nearest one each way.
+			ok = ok && model.set_value( size, "1000" ) && model.step( size, 1.0 ) && value( size ) == 1080.0 && model.set_value( size, "1000" ) &&
+			     model.step( size, -1.0 ) && value( size ) == 900.0;
+			// the ends hold.
+			ok = ok && model.set_value( size, "4320" ) && ( model.step( size, 1.0 ), value( size ) == 4320.0 ) && model.set_value( size, "0" ) &&
+			     ( model.step( size, -1.0 ), value( size ) == 0.0 );
+
+			std::size_t count{ };
+			ok = ok && row_steps( "feature_crosshair_scale", count ) && count == std::size( window_heights ) && !row_steps( "feature_partner_view_fps", count ) && count == 0;
+			// another number row: its own step, not the list.
+			const double before = value( rate );
+			ok                  = ok && model.step( rate, 1.0 ) && value( rate ) != before && value( rate ) != 480.0;
+			rows.remove( );
+			return ok;
+		}
+
 		// a toggle bind switches the row as a click does, and is refused
 		// where a click is (a practice-only row in Run mode).
 		bool test_toggle_bind( ) {
@@ -548,6 +580,7 @@ namespace p2sr::tests {
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
+		    { "settings window height steps", test_window_height_steps },
 		    { "settings row plain rows", test_plain_rows },
 		    { "settings row conditions saved", test_conditions_saved },
 		    { "settings row menu", test_row_menu },

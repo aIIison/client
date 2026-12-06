@@ -1,5 +1,6 @@
 #include "settings_model.h"
 
+#include "feature_settings.h"
 #include "hud/hud_layout.h"
 #include "number_steps.h"
 #include "settings_keys.h"
@@ -491,6 +492,14 @@ namespace p2sr::settings {
 		const bool whole = info->m_type == setting_type_t::integer;
 		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
+
+		// a row with its own list of values (#788) walks it.
+		std::size_t         listed{ };
+		const double* const values = row_steps( info->m_name, listed );
+		if( whole && values ) {
+			const double next = std::clamp( listed_step( m_config.saved( setting ), steps, values, listed ), info->m_minimum, info->m_maximum );
+			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
+		}
 
 		const double size = number_step( info->m_minimum, info->m_maximum, whole );
 		const double next = std::clamp( stepped( m_config.saved( setting ), steps, info->m_minimum, size, whole ? 1.0 : finest_decimal ), info->m_minimum, info->m_maximum );
