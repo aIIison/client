@@ -1061,6 +1061,17 @@ namespace p2sr::tests {
 			hud_rig_t rig;
 			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
 				return false;
+			// speed and inputs are off by default (#802); this follows them.
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
+					continue;
+				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
+					hud::placement_t placement = registry.placement( index, static_cast< hud::layout_id_t >( layout ) );
+					placement.m_visible        = true;
+					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
+				}
+			}
 
 			// the menu: hidden, nothing pushed.
 			rig.frame( );

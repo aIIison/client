@@ -196,11 +196,13 @@ namespace p2sr::hud {
 		      { anchor_t::top_left, 0.025f, 0.044f } },
 		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right, 0, status_options, size_of( status_options ) },
 		      { anchor_t::top_left, 0.805f, 0.044f } },
-		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, true, anchor_t::bottom_left, 0, inputs_options, size_of( inputs_options ) },
+		    // off until the player turns them on (#802): a fresh layout shows the
+		    // timer and the status chips. a saved layout keeps what it has.
+		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, false, anchor_t::bottom_left, 0, inputs_options, size_of( inputs_options ) },
 		      { anchor_t::top_left, 0.025f, 0.778f } },
-		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, true, anchor_t::bottom, 0, speed_options, size_of( speed_options ) },
+		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, false, anchor_t::bottom, 0, speed_options, size_of( speed_options ) },
 		      { anchor_t::top_left, 0.4f, 0.823f } },
-		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right, chamber_only, attempt_options, size_of( attempt_options ) },
+		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, false, anchor_t::bottom_right, chamber_only, attempt_options, size_of( attempt_options ) },
 		      { anchor_t::top_left, 0.825f, 0.7f } },
 		    // off until the player turns them on, stacked at the right edge's middle.
 		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },

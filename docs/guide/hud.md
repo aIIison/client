@@ -25,8 +25,10 @@ is *Settings > Client > HUD > HUD*.
 
 While a demo plays, the HUD shows the recorded run ([Demos](demos.md#the-hud-while-you-watch)).
 
-Position, Angles, Velocity, Performance, Jump stats and Strafe sync are off at first. To add one,
-open the HUD editor, click **Add element** and turn it on.
+A new HUD shows the timer (or the fullgame timer), the status chips and, in coop, the coop
+connection. Inputs, Speed, Attempt, Position, Angles, Velocity, Performance, Jump stats and
+Strafe sync are off at first. To add one, open the HUD editor, click **Add element** and turn
+it on. A HUD you set up before keeps the elements it had.
 
 ### Jump stats and strafe sync
 
