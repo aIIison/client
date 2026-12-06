@@ -109,3 +109,47 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
     then misses, the detour isn't installed, `p2sr_status` says so and the HUD falls back to
     one command per tick;
   - another tool detouring the same prologue: our bytes don't match, so we stay out.
+
+---
+
+### Supplying a player's commands (#796)
+
+`EngineBridge::set_command_source` lets a feature give one player (0 or 1) the inputs of its
+choice: the `ProcessUsercmds` detour above runs `replace_commands` (`src/engine/bridge_logic.cpp`)
+on the batch before the original copies it into the player's command context. No new signature.
+
+- **`CUserCmd` layout:** the server's `ReadUsercmd` fills one command from the previous one.
+  - Windows, `server.dll` (the p2decompiled Ghidra output): `0x1027c6b0`, called by
+    `CServerGameClients::ProcessUsercmds` (`0x10170da0`) once per command, newest last. It writes
+    `+0x04` number, `+0x08` tick, `+0x0c .. +0x14` view angles, `+0x18 .. +0x20` forward, side and
+    up moves, `+0x24` buttons, `+0x28` impulse (byte), `+0x2c` weapon, `+0x30` weapon subtype,
+    `+0x34` random seed (worked out from the number, `& 0x7fffffff`), `+0x38` and `+0x3a` mouse x
+    and y (16 bits), then Portal 2's `+0x3e`, `+0x40`, `+0x42` (16 bits) and `+0x44` (byte), and the
+    head-tracking angles at `+0x48 .. +0x50` and offset at `+0x54`. `+0x3c` is the public SDK's
+    `hasbeenpredicted`; the reader leaves it.
+  - Linux, `server.so` (IDA 9): `CServerGameClients::ProcessUsercmds` (`0x803ee0`) builds its
+    64 commands with a constructor that clears the same widths at the same offsets (bytes at
+    `+0x28`, `+0x3c`, `+0x44`; 16 bits at `+0x38`, `+0x3a`, `+0x3e`, `+0x40`, `+0x42`; 32 bits
+    elsewhere) and reads each with `sub_5FAD20`. The layout is also what both compilers give the
+    same members on x86, so `sdk::CUserCmd` (`src/engine/interfaces/server.h`) is one struct.
+- **What is replaced:** view angles, the three moves, buttons, impulse and the mouse. Kept: the
+  number, tick and random seed (so the server still orders the commands, drops repeats and seeds
+  its randomness as before), the weapon (an entity index of the game that made the inputs) and
+  Portal 2's own fields, whose meaning isn't traced.
+- **Every command in the batch:** the backups too, each by its own `tick_count`. The server runs
+  the newest `count` and, after packet loss, `dropped` backups (see above), so each gets the
+  inputs for its own tick whichever runs.
+- **Nothing else runs the player's commands:** the command context this function fills is the
+  only one `PhysicsSimulate` runs (the public SDK's `CBasePlayer::PhysicsSimulate`, which this
+  code matches; docs/re/coop_spawn.md). In Solo Co-op the second player is a client of the
+  server like the first, so its batches come through here too. Observed in the game run below.
+- **Prediction:** the second player's own client still predicts its own inputs, so its view is
+  corrected to the server's each tick. The Solo Co-op player is the first one, whose view isn't
+  affected.
+- **Paused:** the original still clears the buttons of a paused batch after the replacement.
+- **In the game (Windows):** `tests/game/player_commands.cfg`: Solo Co-op on Doors,
+  `p2sr_debug_drive 1 120` (forward at walking speed along player 1's view). Player 1 went from
+  `-9760 -1216` to `-9554 -1216`, player 0 stayed at `-9760 -1408`.
+- **Confidence:** observed (static) for the layout on both OSes and for the effect in the game on
+  Windows; inferred that nothing else runs the commands. **Status:** Windows verified in the
+  game; Linux by the static layout and the shared hook, not run in the game.

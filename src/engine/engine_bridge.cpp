@@ -818,6 +818,8 @@ namespace p2sr {
 		m_end_touch.remove( );
 		m_dispatch_user_message.remove( );
 		m_process_usercmds.remove( );
+		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
+		m_debug_drive                                   = { };
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
@@ -1409,14 +1411,26 @@ namespace p2sr {
 		}
 	}
 
+	bool EngineBridge::set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept {
+		if( player < 0 || player > 1 || !m_process_usercmds.installed( ) )
+			return false;
+
+		m_command_sources[ player ] = { source, source ? context : nullptr };
+		return true;
+	}
+
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
 	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && bridge->m_level.loaded( ) ) {
 			const std::int32_t number = bridge->player_number( self );
-			if( number >= 0 )
+			if( number >= 0 ) {
+				const command_source_t& source = bridge->m_command_sources[ number ];
+				if( source.m_source )
+					replace_commands( commands, total, source.m_source, source.m_context );
 				bridge->m_buttons_seen[ number ] |= batch_buttons( commands, count, total, dropped, paused );
+			}
 		}
 
 		m_original_process_usercmds.load( std::memory_order_acquire )( self, commands, count, total, dropped, paused );
