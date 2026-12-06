@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · A PNG decoder library may be vendored
+**Decision:** the client may use a third-party PNG decoder library for the crosshair and portal
+indicator pictures, rather than a hand-written one.
+**Means:** [#781](https://github.com/aIIison/client/issues/781): stb_image 2.34 is vendored in
+`third_party/stb/` (PNG only, see `THIRD_PARTY_NOTICES.md`); `decode_image` also reads PNG files.
+
 ### 2026-12-06 · PortalRex · Test copies never transfer files with a server
 **Decision:** after a public warning about a Source remote-code exploit through coop, every game
 copy the test scripts start has custom file downloads and uploads turned off.

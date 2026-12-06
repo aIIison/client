@@ -673,7 +673,7 @@ namespace p2sr {
 		files->Close( file );
 
 		if( read != bytes.size( ) || !decode_image( bytes.data( ), bytes.size( ), image ) ) {
-			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only TGA (uncompressed or RLE) and baseline JPEG files are supported", source.c_str( ) );
+			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported", source.c_str( ) );
 			return 0;
 		}
 

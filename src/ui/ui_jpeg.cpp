@@ -532,6 +532,8 @@ namespace p2sr {
 	}
 
 	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out ) {
+		if( png_file( data, size ) )
+			return decode_png( data, size, out );
 		if( data && size >= 2 && data[ 0 ] == 0xFF && data[ 1 ] == 0xD8 )
 			return decode_jpeg( data, size, out );
 

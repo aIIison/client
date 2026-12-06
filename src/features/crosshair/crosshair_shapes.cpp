@@ -6,7 +6,6 @@
 namespace p2sr::crosshair {
 	namespace {
 		// the quickhud's sizes at scale 1, in pixels.
-		constexpr std::int32_t quickhud_reach{ 16 };     // from the centre pixel to a side
 		constexpr std::int32_t quickhud_height{ 20 };    // a bracket's or bar's height
 		constexpr std::int32_t quickhud_thickness{ 2 };  // a bracket's lines
 		constexpr std::int32_t quickhud_tick{ 5 };       // a bracket's top and bottom
