@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · A recorded coop partner replays its inputs and comes from board runs
+**Decision:** for practising a coop map with a partner played back from a demo, the partner runs
+the demo's recorded inputs and is moved back to the recorded position when it drifts. Its demo
+comes from a board run. A pull-back is shown on screen, and a setting can turn that off.
+**Means:** [#775](https://github.com/aIIison/client/issues/775) is split into
+[#795](https://github.com/aIIison/client/issues/795) (reading every field of a demo's user
+commands), [#796](https://github.com/aIIison/client/issues/796) (an engine provider for one
+player's commands) and [#797](https://github.com/aIIison/client/issues/797) (the practice feature).
+
 ### 2026-12-06 · maintainer · A PNG decoder library may be vendored
 **Decision:** the client may use a third-party PNG decoder library for the crosshair and portal
 indicator pictures, rather than a hand-written one.

@@ -1,6 +1,7 @@
 #include "demo_values.h"
 
 #include "demo_reader.h"
+#include "demo_usercmds.h"
 #include "demos.h"
 #include "files.h"
 
@@ -17,26 +18,6 @@ namespace p2sr::demos {
 		// moments passed since the last call that still count as one frame's;
 		// more is a seek.
 		constexpr std::size_t frame_moments{ 30 };
-
-		// a user command's buttons (docs/re/demo_playback.md, "A demo's user
-		// commands"): each field follows a bit that says whether it is there.
-		std::uint32_t command_buttons( const std::uint8_t* bytes, std::size_t size ) noexcept {
-			constexpr std::size_t fields_before{ 8 };  // number, tick, three angles, three moves
-			std::size_t           at{ };
-			const auto            bit = [ & ] {
-                const bool set = at / 8 < size && ( bytes[ at / 8 ] >> ( at % 8 ) & 1 ) != 0;
-                ++at;
-                return set;
-			};
-			for( std::size_t field = 0; field < fields_before; ++field )
-				at += bit( ) ? 32 : 0;
-			std::uint32_t buttons{ };
-			if( bit( ) ) {
-				for( std::uint32_t index = 0; index < 32; ++index )
-					buttons |= bit( ) ? 1u << index : 0u;
-			}
-			return buttons;
-		}
 
 		// the velocity between two moments; across a portal, the one before it.
 		vector_t velocity( const demo_moment_t& from, const demo_moment_t& to ) noexcept {
@@ -55,7 +36,10 @@ namespace p2sr::demos {
 		std::uint32_t held{ }, seen{ };
 		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
 			if( frame.m_command == command_user_command ) {
-				held = command_buttons( frame.m_body, frame.m_body_size );
+				// a command cut short still has the buttons if they came first.
+				usercmd_t command{ };
+				decode_usercmd( frame.m_body, frame.m_body_size, command );
+				held = command.m_buttons;
 				seen |= held;
 			}
 
