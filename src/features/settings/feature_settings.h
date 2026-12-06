@@ -32,6 +32,15 @@ namespace p2sr::settings {
 	// (feature_active), so nothing here turns on what Run mode keeps off.
 	int effective_value( feature_t which, int value, condition_t condition, condition_t possible, hold_t hold ) noexcept;
 
+	// the window heights the crosshair size row's - and + walk (#788): 0
+	// (stock), then common screen heights.
+	inline constexpr double window_heights[]{ 0, 480, 720, 768, 900, 1080, 1200, 1440, 1600, 2160, 2880, 4320 };
+
+	// a row whose - and + walk a list of values in place of a fixed step
+	// (number_steps.h, listed_step): the list and its count; null for any
+	// other setting.
+	const double* row_steps( const char* setting, std::size_t& count ) noexcept;
+
 	// rows the client reads once, as the game starts: their setting is the
 	// next start's, the row stays what this run has.
 	constexpr bool start_only( feature_t which ) noexcept {

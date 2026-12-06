@@ -41,4 +41,24 @@ namespace p2sr {
 
 		return origin + grid * ( steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole );
 	}
+
+	// a control whose presses walk a list (#788): from value, the next of
+	// values (ascending) in the steps' direction, however many steps a
+	// press asks for; value itself past the list's end that way.
+	inline double listed_step( double value, double steps, const double* values, std::size_t count ) noexcept {
+		if( !values || count == 0 || steps == 0.0 )
+			return value;
+		if( steps > 0.0 ) {
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( values[ index ] > value )
+					return values[ index ];
+			}
+			return value;
+		}
+		for( std::size_t index = count; index > 0; --index ) {
+			if( values[ index - 1 ] < value )
+				return values[ index - 1 ];
+		}
+		return value;
+	}
 }

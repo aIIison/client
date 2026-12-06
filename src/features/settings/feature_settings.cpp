@@ -149,6 +149,14 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
+	const double* row_steps( const char* setting, std::size_t& count ) noexcept {
+		count = 0;
+		if( !setting || std::strcmp( setting, "feature_crosshair_scale" ) != 0 )
+			return nullptr;
+		count = std::size( window_heights );
+		return window_heights;
+	}
+
 	int effective_value( feature_t which, int value, condition_t condition, condition_t possible, hold_t hold ) noexcept {
 		const auto index = static_cast< std::size_t >( which );
 		if( index >= feature_count )
