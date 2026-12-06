@@ -16,6 +16,22 @@ run](legal-runs.md).
   as Solo Co-op (both robots on your screen) unless you're hosting a coop game, where it starts
   with your partner.
 
+## A recorded partner
+
+A coop map on the **Practice** screen also has **With a recorded partner**. It starts the map as
+Solo Co-op, and the other robot replays the partner of a board run: the run chosen on the
+chamber's **Board** tab, or the world record. Its demo downloads from the boards, so you need to be
+online the first time.
+
+- The partner presses the same keys it pressed in the run, so it walks, jumps, shoots portals and
+  presses buttons by the game's own rules.
+- If it strays from where the run had it (by more than the **Recorded partner pull-back**
+  distance), it's moved back, and a short notice says so. Turn the notice off with **Show partner
+  pull-backs**.
+- It follows the level's time: after a savestate load it is where the run was at that moment, and a
+  restart starts it again. When the run ends, it stands still.
+- **Recorded partner's robot** picks which robot it plays (Orange by default); you play the other.
+
 ## The tools
 
 Each tool is a key. Set the keys on the [Binds page](binds.md) under **Practice**. The tools

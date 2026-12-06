@@ -91,6 +91,7 @@ namespace p2sr::practice {
 		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
+		             ui.bind_integer( m_model, "partner", &m_partner ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -110,6 +111,9 @@ namespace p2sr::practice {
 		} );
 		event( "start", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->start( );
+		} );
+		event( "start_partner", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PracticeScreen* >( context )->start_partner( );
 		} );
 		event( "back", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->close( );
@@ -194,6 +198,11 @@ namespace p2sr::practice {
 			               static_cast< unsigned >( map.m_chapter ) );
 		}
 		m_backdrop.select( m_selected >= 0 ? game_maps( )[ m_selected ].m_file : nullptr );
+		const practice_actions_t& actions = m_sources.m_actions;
+		m_partner                         = m_selected >= 0 && game_maps( )[ m_selected ].m_mode == cm_mode_t::coop && actions.m_start_partner && actions.m_partner_offered &&
+                            actions.m_partner_offered( actions.m_context )
+		                                        ? 1
+		                                        : 0;
 		publish( );
 	}
 
@@ -238,7 +247,26 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	bool PracticeScreen::start_map( const char* map ) {
+	bool PracticeScreen::start_partner( ) {
+		const practice_actions_t& actions = m_sources.m_actions;
+		if( m_partner == 0 || m_selected < 0 )
+			return false;
+
+		const char* map = game_maps( )[ m_selected ].m_file;
+		if( !actions.m_start_partner( actions.m_context, map ) ) {
+			if( m_sources.m_ui )
+				m_sources.m_ui->toast( "The map couldn't start with a recorded partner", toast_t::info );
+			return false;
+		}
+
+		if( m_sources.m_config && m_last_map != invalid_setting ) {
+			m_sources.m_config->set_text( m_last_map, map );
+			m_sources.m_config->save( );
+		}
+		return true;
+	}
+
+	bool PracticeScreen::start_map( const char* map, bool partner ) {
 		std::size_t  chapter{ };
 		std::int32_t index{ };
 		if( !find_map( map, chapter, index ) )
@@ -247,7 +275,7 @@ namespace p2sr::practice {
 		m_chapter  = chapter;
 		m_selected = index;
 		build( );
-		return start( );
+		return partner ? start_partner( ) : start( );
 	}
 
 	void PracticeScreen::key( std::int32_t key ) {

@@ -573,9 +573,14 @@ namespace p2sr::boards {
 			m_runs.forget( fetch->m_key );
 			fetch->m_request = invalid_board_request;
 		}
-		if( m_ghost_demo != invalid_board_request && source )
-			source->cancel( m_ghost_demo );
-		m_ghost_demo = invalid_board_request;
+		cancel_slot( m_ghost_demo );
+		cancel_slot( m_partner_demo );
+	}
+
+	void Boards::cancel_slot( demo_slot_t& slot ) {
+		if( slot.m_request != invalid_board_request && m_sources.m_leaderboard )
+			m_sources.m_leaderboard->cancel( slot.m_request );
+		slot.m_request = invalid_board_request;
 	}
 
 	leaderboard::board_entry_t* Boards::demo_entry( std::size_t index, std::int64_t demo ) {
@@ -608,6 +613,18 @@ namespace p2sr::boards {
 	}
 
 	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ) {
+		return slot_demo( m_ghost_demo, map, comparison, robot, path, size, nullptr );
+	}
+
+	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
+		// nothing else may have asked for this map's board yet (the
+		// Practice screen doesn't); asking again within its age is free.
+		if( map_board_t* board = m_enabled ? find_board( map ) : nullptr )
+			ask( static_cast< std::size_t >( board - m_boards.data( ) ), false );
+		return slot_demo( m_partner_demo, map, comparison, robot, path, size, ticks );
+	}
+
+	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
 		if( !board || !path || size == 0 )
 			return run_status_t::unknown;
@@ -615,9 +632,9 @@ namespace p2sr::boards {
 		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
 		run_key_t         key{ };
 		board_row_t       row{ };
-		std::int32_t      ticks{ };
+		std::int32_t      run_ticks{ };
 		bool              world_record{ };
-		const bool        found = comparison == timer::comparison_t::personal_best ? own_run( index, key, row, ticks ) : compared_run( index, comparison, key, row, ticks, world_record );
+		const bool        found = comparison == timer::comparison_t::personal_best ? own_run( index, key, row, run_ticks ) : compared_run( index, comparison, key, row, run_ticks, world_record );
 		if( !found )
 			return run_status_t::unknown;
 
@@ -633,45 +650,44 @@ namespace p2sr::boards {
 
 		// another run (a new PB, another comparison or player): its demo is
 		// asked for anew. a download the cache holds ends at once.
-		if( !same_run( key, m_ghost_demo_key ) ) {
-			if( m_ghost_demo != invalid_board_request && m_sources.m_leaderboard )
-				m_sources.m_leaderboard->cancel( m_ghost_demo );
-			m_ghost_demo         = invalid_board_request;
-			m_ghost_demo_key     = key;
-			m_ghost_demo_failure = run_status_t::ready;
-			m_ghost_demo_path.clear( );
+		if( !same_run( key, slot.m_key ) ) {
+			cancel_slot( slot );
+			slot       = { };
+			slot.m_key = key;
 		}
-		if( !m_ghost_demo_path.empty( ) ) {
+		if( !slot.m_path.empty( ) ) {
 			if( coop && !coop->m_roles )
 				return run_status_t::no_demo;
-			copy_text( path, size, m_ghost_demo_path.c_str( ) );
+			copy_text( path, size, slot.m_path.c_str( ) );
+			if( ticks )
+				*ticks = run_ticks;
 			return run_status_t::ready;
 		}
-		if( m_ghost_demo_failure != run_status_t::ready )
-			return m_ghost_demo_failure;
-		if( m_ghost_demo == invalid_board_request ) {
-			m_ghost_demo = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source ) : invalid_board_request;
-			if( m_ghost_demo == invalid_board_request ) {
-				m_ghost_demo_failure = run_status_t::download_failed;
-				return m_ghost_demo_failure;
+		if( slot.m_failure != run_status_t::ready )
+			return slot.m_failure;
+		if( slot.m_request == invalid_board_request ) {
+			slot.m_request = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source ) : invalid_board_request;
+			if( slot.m_request == invalid_board_request ) {
+				slot.m_failure = run_status_t::download_failed;
+				return slot.m_failure;
 			}
 		}
 
 		return run_status_t::downloading;
 	}
 
-	void Boards::finish_ghost_demo( const board_result_t& result ) {
-		m_ghost_demo = invalid_board_request;
+	void Boards::finish_slot_demo( demo_slot_t& slot, const board_result_t& result ) {
+		slot.m_request = invalid_board_request;
 		if( result.m_status == board_status_t::cancelled )
 			return;
 
 		++m_runs_revision;
 		if( result.m_status == board_status_t::ok && !result.m_demo_path.empty( ) )
-			m_ghost_demo_path = result.m_demo_path;
-		if( !m_ghost_demo_path.empty( ) )
-			learn_robots( m_ghost_demo_key.m_map, m_ghost_demo_key.m_demo, m_ghost_demo_path );
+			slot.m_path = result.m_demo_path;
+		if( !slot.m_path.empty( ) )
+			learn_robots( slot.m_key.m_map, slot.m_key.m_demo, slot.m_path );
 		else
-			m_ghost_demo_failure = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
+			slot.m_failure = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
 	}
 
 	bool Boards::be_row( const char* map, std::int32_t row ) {

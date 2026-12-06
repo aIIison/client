@@ -291,11 +291,28 @@ namespace p2sr {
 		practice_sources.m_actions = { []( void* context, const char* map ) {
 			                              auto& client = *static_cast< Client* >( context );
 			                              client.set_mode( run_mode_t::practice );
+			                              client.m_recorded_partner.stop( );
 			                              if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
 				                              return client.start_solo_coop( map );
 			                              return client.start_map( map, false );
 		                              },
 		                               this };
+		// with a recorded partner (#797): Solo Co-op even beside a partner.
+		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			client.set_mode( run_mode_t::practice );
+			if( !client.m_recorded_partner.arm( map ) )
+				return false;
+			if( client.start_solo_coop( map ) )
+				return true;
+			client.m_recorded_partner.stop( );
+			return false;
+		};
+		practice_sources.m_actions.m_partner_offered = []( void* context ) {
+			// offered in run mode too: starting it switches to practice.
+			const auto& client = *static_cast< const Client* >( context );
+			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) && client.feature( feature_t::recorded_partner ) != 0;
+		};
 		require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
 
 		// the Demos screen lists the demo index; Play goes through the
