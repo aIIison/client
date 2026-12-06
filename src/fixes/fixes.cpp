@@ -314,6 +314,7 @@ namespace p2sr {
 		m_steam_logon.remove( );
 		m_entity_serials.remove( );
 		m_coop_spawn.remove( );
+		m_splitscreen_fullscreen.release( m_interfaces.engine_client( ) );
 		m_splitscreen_fullscreen.remove( );
 		m_crosshair_scale.remove( );
 		m_stock_dots.remove( );
@@ -643,6 +644,7 @@ namespace p2sr {
 		fixes->m_state = event.m_state;
 		fixes->m_heavy_entities.set_role( event.m_state->m_coop_role );
 		fixes->m_coop_spawn.frame( *event.m_state, event.m_frame_time );
+		fixes->m_splitscreen_fullscreen.frame( fixes->m_interfaces.engine_client( ) );
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the

@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · Solo Co-op full screen uses ss_pipsplit 2
+**Decision:** while the "only your robot's view" row is on in split screen, the game's
+`ss_pipsplit` is 2, because at the game's default of 1 the shown robot's view doesn't fill the
+screen on some setups.
+**Means:** [#772](https://github.com/aIIison/client/issues/772): the fix holds `ss_pipsplit` at 2
+while both slots are local players and the row is on, and puts the player's own value back when
+the row goes off, the map is left or the client unloads. Online coop is not changed. The RE note
+and the Settings guide say so.
+
 ### 2026-12-06 Â· maintainer Â· The Inputs element's shortest press is one of its options
 **Decision:** how long a press stays lit on the Inputs element is set with the element's other
 options in the HUD editor, not as a row in Settings > HUD.

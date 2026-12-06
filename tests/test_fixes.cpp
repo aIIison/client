@@ -1486,6 +1486,21 @@ namespace p2sr::tests {
 			       fixes_row( static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ) && settings::FeatureSettings::listed( feature_t::ss_fullscreen_active );
 		}
 
+		// #772: ss_pipsplit is held at 2 while wanted and the player's own
+		// value comes back afterwards; a player already on 2 isn't held, and
+		// a change while held is set back.
+		bool test_pipsplit_hold( ) {
+			pipsplit_hold_t hold{ };
+			bool            ok = pipsplit_step( false, 1, hold ) == -1 && !hold.m_holding;
+			ok                 = ok && pipsplit_step( true, 1, hold ) == 2 && hold.m_holding && hold.m_saved == 1;
+			ok                 = ok && pipsplit_step( true, 2, hold ) == -1;
+			ok                 = ok && pipsplit_step( true, 0, hold ) == 2 && hold.m_saved == 1;
+			ok                 = ok && pipsplit_step( false, 2, hold ) == 1 && !hold.m_holding;
+			ok                 = ok && pipsplit_step( false, 1, hold ) == -1;
+			ok                 = ok && pipsplit_step( true, 2, hold ) == -1 && !hold.m_holding;
+			return ok && pipsplit_step( false, 2, hold ) == -1;
+		}
+
 		// #773: the size math (a 1440p window drawn as at 1080p is 4/3 as
 		// big; 0 is stock), the signatures against client.dll build 23973718
 		// and the Linux client.so with their size fields' offsets
@@ -2308,6 +2323,7 @@ namespace p2sr::tests {
 		    { "fixes_server_fix_rows", test_server_fix_rows },
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
 		    { "fixes_splitscreen_fullscreen", test_splitscreen_fullscreen },
+		    { "fixes_pipsplit_hold", test_pipsplit_hold },
 		    { "fixes_crosshair_scale", test_crosshair_scale },
 		    { "fixes_stock_crosshair_dots", test_stock_crosshair_dots },
 		    { "fixes_frametime_uncap", test_frametime_uncap },
