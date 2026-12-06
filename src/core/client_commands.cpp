@@ -178,6 +178,13 @@ namespace p2sr {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
 		} );
+		client.m_engine.add_command( "p2sr_practice_partner", "Start a coop map in practice with a recorded partner through the Practice screen: p2sr_practice_partner <map>.",
+		                             []( const sdk::CCommand& command ) {
+			                             const char* map = command.Arg( 1 );
+			                             console_print( g_client.m_practice.start_map( map, true ) ? "[p2sr] practice screen: starting %s with a recorded partner\n"
+			                                                                                       : "[p2sr] practice screen: %s couldn't start with a recorded partner\n",
+			                                            map );
+		                             } );
 		// p2sr_demos_play <file>: the Demos screen's Play for one demo of the
 		// index, for the game tests.
 		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {

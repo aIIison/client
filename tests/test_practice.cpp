@@ -2,6 +2,8 @@
 #include "events.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
+#include "recorded_partner/recorded_partner.h"
+#include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -13,6 +15,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -602,7 +605,193 @@ namespace p2sr::tests {
 			return run && listed && defaults && stopped && picked && same;
 		}
 
+		// #797: the recorded partner's timeline, lookups and drift.
+		bool test_partner_logic( ) {
+			using namespace recorded_partner;
+			std::vector< demos::demo_moment_t > moments;
+			for( std::int32_t tick = 10; tick <= 100; tick += 2 )
+				moments.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f }, { }, { }, 0, 0 } );
+
+			const bool start = run_start_tick( moments, 60 ) == 40 && run_start_tick( moments, 0 ) == 10 && run_start_tick( moments, 500 ) == 10 && run_start_tick( { }, 60 ) == -1;
+			const bool ticks = demo_tick_for( 1005, 1000, 40 ) == 45 && demo_tick_for( 990, 1000, 40 ) == 30;
+			const bool found = moment_at( moments, 51 )->m_tick == 50 && moment_at( moments, 50 )->m_tick == 50 && moment_at( moments, 3 )->m_tick == 10 &&
+			                   moment_at( moments, 900 )->m_tick == 100 && !moment_at( { }, 5 );
+			const vector_t at{ 0.0f, 0.0f, 0.0f };
+			const bool     drift = !drifted( at, { 10.0f, 0.0f, 0.0f }, 16 ) && drifted( at, { 10.0f, 13.0f, 0.0f }, 16 ) && drifted( at, at, 0 );
+
+			demos::usercmd_t recorded{ };
+			recorded.m_angles  = { 1.0f, 2.0f, 3.0f };
+			recorded.m_forward = 175.0f;
+			recorded.m_buttons = button_jump;
+			recorded.m_weapon  = 9;
+			player_command_t command{ };
+			command_from( recorded, command );
+			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
+			                    robot_slot( robot_t::orange ) == 1;
+			return start && ticks && found && drift && copied;
+		}
+
+		// a demo of the partner: packets every 2 ticks from 10 to 100 at
+		// x = tick, and a command every tick whose yaw is its tick.
+		std::string partner_demo( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
+			for( std::int32_t tick = 10; tick <= 100; ++tick ) {
+				if( tick % 2 == 0 )
+					add_packet( demo, 2, tick, { static_cast< float >( tick ), 0.0f, 0.0f }, 0 );
+				// number, tick, pitch absent, yaw, roll absent, forward,
+				// then nothing (13 more absent fields).
+				std::vector< std::uint8_t > body( 32, 0 );
+				std::size_t                 at{ };
+				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
+                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
+                        body[ at / 8 ] = static_cast< std::uint8_t >( body[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+				};
+				const float   yaw = static_cast< float >( tick ), forward = 175.0f;
+				std::uint32_t yaw_bits{ }, forward_bits{ };
+				std::memcpy( &yaw_bits, &yaw, 4 );
+				std::memcpy( &forward_bits, &forward, 4 );
+				put( 1, 1 ), put( static_cast< std::uint32_t >( tick ), 32 );
+				put( 1, 1 ), put( static_cast< std::uint32_t >( tick ), 32 );
+				put( 0, 1 ), put( 1, 1 ), put( yaw_bits, 32 ), put( 0, 1 );
+				put( 1, 1 ), put( forward_bits, 32 );
+				add_frame( demo, 5, tick );
+				add_int( demo, tick );
+				add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
+				demo.insert( demo.end( ), body.begin( ), body.end( ) );
+			}
+			add_frame( demo, 7, 101 );
+			return std::string( demo.begin( ), demo.end( ) );
+		}
+
+		struct partner_rig_t {
+			std::string                    m_path;
+			recorded_partner::demo_state_t m_state{ recorded_partner::demo_state_t::ready };
+			std::int32_t                   m_player{ -1 };
+			command_source_fn_t            m_source{ };
+			void*                          m_source_context{ };
+			std::vector< vector_t >        m_teleports;
+			std::vector< std::string >     m_commands;
+			std::vector< std::string >     m_toasts;
+
+			recorded_partner::sources_t sources( Events& events, Config& config ) {
+				recorded_partner::sources_t sources{ };
+				sources.m_events = &events;
+				sources.m_config = &config;
+				sources.m_demo   = []( void* context, const char*, robot_t, char* path, std::size_t size, std::int32_t* ticks ) {
+                    auto& rig = *static_cast< partner_rig_t* >( context );
+                    copy_text( path, size, rig.m_path.c_str( ) );
+                    *ticks = 60;
+                    return rig.m_state;
+				};
+				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
+					auto& rig            = *static_cast< partner_rig_t* >( context );
+					rig.m_player         = player;
+					rig.m_source         = source;
+					rig.m_source_context = source_context;
+					return true;
+				};
+				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* ) {
+					static_cast< partner_rig_t* >( context )->m_teleports.push_back( *position );
+					return true;
+				};
+				sources.m_run = []( void* context, const char* command ) {
+					static_cast< partner_rig_t* >( context )->m_commands.emplace_back( command );
+					return true;
+				};
+				sources.m_toast = []( void* context, const char* text ) {
+					static_cast< partner_rig_t* >( context )->m_toasts.emplace_back( text );
+				};
+				sources.m_context = this;
+				return sources;
+			}
+		};
+
+		// #797: armed for a map, the partner's demo is read, the level's start
+		// sets its commands on orange, it is pulled back when it strays, the
+		// run's end is said, and leaving practice hands the controls back.
+		bool test_recorded_partner( ) {
+			TempFolder    folder{ "recorded_partner" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+
+			const bool off = !partner.arm( "mp_coop_doors" );
+			partner.set_enabled( true );
+			const bool refused = !partner.arm( "sp_a1_intro1" ) && partner.arm( "mp_coop_doors" );
+
+			// the demo is read on its own thread; frames take it.
+			game_state_t state{ };
+			state.m_tick = 990;
+			const frame_event_t frame{ 1, 0.016f, &state };
+			for( int wait = 0; wait < 200 && rig.m_player < 0; ++wait ) {
+				events.dispatch( frame );
+				events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+			}
+			for( int wait = 0; wait < 200; ++wait ) {
+				events.dispatch( frame );
+				player_command_t probe{ };
+				if( rig.m_source && rig.m_source( rig.m_source_context, 1005, probe ) )
+					break;
+				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+			}
+			const bool orange = rig.m_player == 1 && rig.m_commands.empty( );
+
+			// the run starts at demo tick 40 (100 less its 60 ticks): the
+			// server's tick 1005 is the demo's 45.
+			player_command_t command{ };
+			const bool       driven = rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 45.0f && command.m_forward == 175.0f &&
+			                    !rig.m_source( rig.m_source_context, 999, command ) && !rig.m_source( rig.m_source_context, 1061, command );
+
+			// on its run: nothing; strayed: back to the demo's 50 (its
+			// moment at 51), once per tick, with one notice.
+			state.m_partner.m_known    = true;
+			state.m_partner.m_position = { 50.0f, 0.0f, 0.0f };
+			state.m_tick               = 1010;
+			events.dispatch( frame );
+			const bool stayed          = rig.m_teleports.empty( );
+			state.m_partner.m_position = { 500.0f, 0.0f, 0.0f };
+			state.m_tick               = 1011;
+			events.dispatch( frame );
+			events.dispatch( frame );
+			state.m_tick = 1012;
+			events.dispatch( frame );
+			const bool pulled = rig.m_teleports.size( ) == 2 && rig.m_teleports[ 0 ].m_x == 50.0f && partner.pull_backs( ) == 2 && rig.m_toasts.size( ) == 1;
+
+			// past its last command, the run's end is said once.
+			state.m_tick = 1061;
+			events.dispatch( frame );
+			state.m_tick = 1062;
+			events.dispatch( frame );
+			const bool ended = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 2;
+
+			// run mode: the controls go back.
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool stopped = !partner.armed( ) && rig.m_source == nullptr;
+
+			// blue: the player takes orange at the level's start.
+			config.set_text( config.find( recorded_partner::robot_setting ), "blue" );
+			partner.arm( "mp_coop_doors" );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
+			const bool blue = rig.m_player == 0 && rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "p2sr_switch_robot";
+
+			// another map: it stops.
+			events.dispatch( map_loaded_event_t{ "mp_coop_paint_come_along" } );
+			const bool other_map = !partner.armed( ) && rig.m_source == nullptr;
+			partner.remove( );
+			std::printf( "    recorded partner: off %d refused %d orange %d driven %d stayed %d pulled %d ended %d stopped %d blue %d other %d\n", off, refused, orange, driven,
+			             stayed, pulled, ended, stopped, blue, other_map );
+			return off && refused && orange && driven && stayed && pulled && ended && stopped && blue && other_map;
+		}
+
 		constexpr test_t tests[]{
+		    { "practice recorded partner logic", test_partner_logic },
+		    { "practice recorded partner", test_recorded_partner },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },

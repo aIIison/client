@@ -452,6 +452,8 @@ namespace p2sr {
 		// restart reads the timer.
 		m_restart.remove( );
 		m_practice_tools.remove( );
+		// it hands the partner's controls back before the bridge goes.
+		m_recorded_partner.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
@@ -559,6 +561,7 @@ namespace p2sr {
 		m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
+		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
 		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.drawing_quickhud( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );

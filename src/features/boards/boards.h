@@ -184,6 +184,12 @@ namespace p2sr::boards {
 		// a coop run has a demo from each player: robot picks whose.
 		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size );
 
+		// the same for the recorded partner (#797), with a download of its
+		// own so it never cancels the ghost's: the demo of the player who
+		// was robot in a board run. ticks, when not null, gets the run's
+		// final time in ticks while it is ready.
+		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+
 		// tests (-p2sr_test only): the runner of a panel row of a loaded
 		// board becomes "you", as if the game ran as them; not saved. false
 		// for a bad row.
@@ -338,7 +344,6 @@ namespace p2sr::boards {
 		// a coop run whose host the board doesn't name: a demo of it says who
 		// recorded it, once it is downloaded.
 		void learn_robots( std::int32_t map, std::int64_t demo, const std::string& path );
-		void finish_ghost_demo( const board_result_t& result );
 		void cancel_runs( );
 		void compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
@@ -397,12 +402,19 @@ namespace p2sr::boards {
 		run_fetch_t                              m_own_fetch;
 		RunReader                                m_reader;
 
-		// the raced run's demo for the ghost (#360, #371): the request out,
-		// the run, the file once downloaded, and how a failed download ended
-		// (ready while none did).
-		board_request_id_t m_ghost_demo{ invalid_board_request };
-		run_key_t          m_ghost_demo_key{ };
-		std::string        m_ghost_demo_path;
-		run_status_t       m_ghost_demo_failure{ run_status_t::ready };
+		// one board run's demo: the request out, the run, the file once
+		// downloaded, and how a failed download ended (ready while none did).
+		struct demo_slot_t {
+			board_request_id_t m_request{ invalid_board_request };
+			run_key_t          m_key{ };
+			std::string        m_path;
+			run_status_t       m_failure{ run_status_t::ready };
+		};
+		run_status_t slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		void         finish_slot_demo( demo_slot_t& slot, const board_result_t& result );
+		void         cancel_slot( demo_slot_t& slot );
+
+		demo_slot_t m_ghost_demo;    // the raced run's, for the ghost (#360, #371)
+		demo_slot_t m_partner_demo;  // the recorded partner's (#797)
 	};
 }

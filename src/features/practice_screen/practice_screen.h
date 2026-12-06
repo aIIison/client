@@ -43,6 +43,10 @@ namespace p2sr::practice {
 		// switch to practice mode, then start the official map.
 		bool ( *m_start )( void* context, const char* map );
 		void* m_context;
+		// the same for a coop map with a recorded partner (#797); null, or
+		// m_partner_offered false: not offered.
+		bool ( *m_start_partner )( void* context, const char* map ){ };
+		bool ( *m_partner_offered )( void* context ){ };
 	};
 
 	class PracticeScreen {
@@ -91,10 +95,13 @@ namespace p2sr::practice {
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
 		bool start( );
+		// the selected coop map with a recorded partner (#797).
+		bool start_partner( );
 
 		// selects an official map and starts it, open or not (the game
-		// tests' console command); false for any other map.
-		bool start_map( const char* map );
+		// tests' console commands), with a recorded partner when partner is
+		// set (#797); false for any other map.
+		bool start_map( const char* map, bool partner = false );
 
 		std::size_t chapter( ) const noexcept {
 			return m_chapter;
@@ -135,6 +142,7 @@ namespace p2sr::practice {
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
+		std::int32_t                                       m_partner{ };      // 1: the selected map offers a recorded partner
 		char                                               m_subtitle[ 96 ]{ };
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };

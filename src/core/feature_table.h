@@ -126,6 +126,7 @@ namespace p2sr {
 		// a custom crosshair and portal indicator in place of the stock ones (#774, appended rows)
 		custom_crosshair,
 		custom_quickhud,
+		recorded_partner,
 
 		count
 	};
@@ -209,6 +210,7 @@ namespace p2sr {
 	    { "crosshair_scale", 0, 4320, "draw the crosshair as big as it is on a window this many pixels high, e.g. 1080 for the 1080p look on a 1440p screen (0 = the stock size, the same pixels on every window)", run_status_t::allowed, feature_group_t::client },
 	    { "custom_crosshair", 0, 1, "draw your own crosshair in place of the game's dots: its style, size, gap, thickness, outline, colour and opacity are set in the Crosshair section", run_status_t::allowed, feature_group_t::client },
 	    { "custom_quickhud", 0, 1, "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it is placed, in a style and colours set in the Crosshair section", run_status_t::allowed, feature_group_t::client },
+	    { "recorded_partner", 1, 1, "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot replays a board run's partner from its demo and is moved back when it strays", run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

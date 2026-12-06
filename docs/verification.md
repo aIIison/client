@@ -193,6 +193,7 @@ asked.
 | `segment_loops` | R-script | automated setup | as above | off in Run mode | practice |
 | `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
 | `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
+| `recorded_partner` | R-script | drives the other robot from a demo and teleports it | `test_practice.cpp`, `tests/game/recorded_partner.cfg` (#797) | off in Run mode | practice |
 
 ### Performance
 

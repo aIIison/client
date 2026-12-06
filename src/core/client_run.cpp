@@ -148,6 +148,38 @@ namespace p2sr {
 		robot_sources.m_print = &console_print_line;
 		require( m_robot_switch.install( robot_sources ), "the Switch robot key couldn't start: no room for its event listener" );
 
+		// a recorded partner for a coop map (#797): the boards' demo of the
+		// partner's side, the engine's command source and teleport for it.
+		recorded_partner::sources_t partner_sources{ };
+		partner_sources.m_events = &m_events;
+		partner_sources.m_config = &m_config;
+		partner_sources.m_demo   = []( void* context, const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
+            switch( static_cast< Client* >( context )->m_boards.partner_demo( map, timer::comparison_t::board_run, robot, path, size, ticks ) ) {
+            case boards::run_status_t::ready:
+                return recorded_partner::demo_state_t::ready;
+            case boards::run_status_t::downloading:
+                return recorded_partner::demo_state_t::downloading;
+            case boards::run_status_t::no_demo:
+                return recorded_partner::demo_state_t::no_demo;
+            case boards::run_status_t::unknown:
+                return recorded_partner::demo_state_t::unknown;
+            default:
+                return recorded_partner::demo_state_t::failed;
+            }
+		};
+		partner_sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
+			return static_cast< Client* >( context )->m_engine.set_command_source( player, source, source_context );
+		};
+		partner_sources.m_teleport = []( void* context, std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+			return static_cast< Client* >( context )->m_engine.teleport( player, position, angles, velocity );
+		};
+		partner_sources.m_run   = member_callback< &Client::run_command >;
+		partner_sources.m_toast = []( void* context, const char* text ) {
+			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
+		};
+		partner_sources.m_context = this;
+		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
+
 		// the practice tools (3.6): each checks its row and run mode when used,
 		// so nothing here depends on the mode at start.
 		practice::practice_sources_t tool_sources{ };
