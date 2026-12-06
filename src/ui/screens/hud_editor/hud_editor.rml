@@ -169,7 +169,9 @@
 		}
 
 		/* the layout picker (#336): the theme's segmented control at the
-		   bar's height. the dot marks the layout the mode uses now. */
+		   bar's height. the dot marks the layout the mode uses now. it shows by its colour,
+		   not opacity: RmlUi hands opacity down instead of multiplying it, so
+		   a dot with its own would stay when the bar fades (#804). */
 		.segmented.compact {
 			gap: 2dp;
 			padding: 3dp;
@@ -191,13 +193,12 @@
 			margin-left: 6dp;
 			margin-bottom: 2dp;
 			border-radius: 3dp;
-			background-color: #5B9DFF;
-			opacity: 0;
-			transition: opacity 0.12s quadratic-out;
+			background-color: #5B9DFF00;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.in-use.on {
-			opacity: 1;
+			background-color: #5B9DFF;
 		}
 
 		.hint .in-use {
