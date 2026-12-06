@@ -225,9 +225,8 @@ namespace p2sr {
 			};
 			// the coop host swap's entry (#431): hidden unless both players
 			// run the client and everything it needs is there.
-			actions.m_swap_view    = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
-			actions.m_swap         = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
-			actions.m_swap_decline = member_callback< &Client::m_host_swap, &coop::HostSwap::decline >;
+			actions.m_swap_view = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
+			actions.m_swap      = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;

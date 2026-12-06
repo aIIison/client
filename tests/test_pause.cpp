@@ -142,9 +142,6 @@ namespace p2sr::tests {
 				actions.m_swap = []( void* context ) {
 					return log_action( context, "swap" );
 				};
-				actions.m_swap_decline = []( void* context ) {
-					return log_action( context, "decline" );
-				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
 				sources.m_events          = &m_events;
@@ -450,9 +447,10 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
-		// the host swap's entries (#431): hidden and skipped while the swap
-		// isn't offered; shown after Select chamber once it is, the partner's
-		// ask adds Decline, and the entry follows the swap at each frame.
+		// the host swap's entry (#431): hidden and skipped while the swap
+		// isn't offered; shown after Select chamber once it is, one entry
+		// both players press (#783, no Decline), and it follows the swap at
+		// each frame.
 		bool test_screen_swap( ) {
 			rig_t rig;
 			if( !rig.start( ) )
@@ -465,30 +463,29 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			const bool hidden = screen.focus( ) == pause::entry_t::settings;
 			screen.activate( pause::entry_t::swap_host );
-			screen.activate( pause::entry_t::swap_decline );
 			const bool nothing = rig.m_log.m_log.empty( );
 
-			// the partner asks: the entry accepts, Decline shows below it.
-			rig.m_log.m_swap = { true, true, true, "Accept host swap", "You host, Ally joins you. The run ends" };
+			// the partner pressed it: the same entry, pressed here too, and
+			// Settings right below it.
+			rig.m_log.m_swap = { true, true, "Swap host", "Ally pressed it: press it too and you host. The run ends" };
 			rig.frame( );
-			screen.key( ui_key::up );
 			screen.key( ui_key::up );
 			const bool focus_swap = screen.focus( ) == pause::entry_t::swap_host;
 			screen.key( ui_key::down );
-			const bool focus_decline = screen.focus( ) == pause::entry_t::swap_decline;
+			const bool next = screen.focus( ) == pause::entry_t::settings;
+			screen.key( ui_key::up );
 			screen.key( ui_key::enter );
-			screen.activate( pause::entry_t::swap_host );
-			const bool acted = screen.showing( ) && rig.m_log.m_log == "decline;swap;";
+			const bool acted = screen.showing( ) && rig.m_log.m_log == "swap;";
 
 			// the swap moved on: the entry can't act and gives the focus back.
-			rig.m_log.m_swap = { true, false, false, "Swapping hosts", "Both of you go to a new session" };
+			rig.m_log.m_swap = { true, false, "Swapping hosts", "Both of you go to a new session" };
 			rig.frame( );
 			const bool running = screen.focus( ) == pause::entry_t::resume;
 			screen.activate( pause::entry_t::swap_host );
-			const bool refused = rig.m_log.m_log == "decline;swap;";
+			const bool refused = rig.m_log.m_log == "swap;";
 
 			screen.remove( );
-			return hidden && nothing && focus_swap && focus_decline && acted && running && refused;
+			return hidden && nothing && focus_swap && next && acted && running && refused;
 		}
 
 		// the takeover waits for the client module (never loaded in a test)

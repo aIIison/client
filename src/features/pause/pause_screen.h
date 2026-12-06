@@ -30,7 +30,7 @@
 // the game thread.
 namespace p2sr::pause {
 	// the menu's entries. the menu shows Select chamber after Restart, the
-	// host swap's two after it and HUD layout after Settings, and the arrows
+	// host swap after it and HUD layout after Settings, and the arrows
 	// follow that order.
 	enum class entry_t : std::int32_t {
 		resume,
@@ -40,8 +40,7 @@ namespace p2sr::pause {
 		quit,
 		hud_layout,
 		select_chamber,
-		swap_host,     // ask for, accept or call off a host swap
-		swap_decline,  // decline the partner's
+		swap_host,  // press Swap host: ask, agree or withdraw (#783)
 		count
 	};
 
@@ -78,12 +77,10 @@ namespace p2sr::pause {
 		// what Restart would do (restart/restart.h); null: a chamber restart
 		// in challenge mode only.
 		restart::reset_plan_t ( *m_restart_plan )( void* context );
-		// the coop host swap (#431): its entry as it stands, and the
-		// player's choice on it (HostSwap::act, HostSwap::decline). null:
-		// no entry.
+		// the coop host swap (#431): its entry as it stands, and pressing
+		// it (HostSwap::act). null: no entry.
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
-		bool ( *m_swap_decline )( void* context );
 	};
 
 	// the header: where the player is, and whether Restart and Select

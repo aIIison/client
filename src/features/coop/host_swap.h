@@ -19,12 +19,14 @@
 // attempt running ends as a reset at the swap, and the new session starts
 // in its lobby, so none of the swap counts as run time.
 //
-// both players must accept. the handshake goes over the coop link
+// both players press the same Swap host entry (or p2sr_coop_swap_host,
+// #783): the first press asks, the partner's press agrees, and not pressing
+// is no. the handshake goes over the coop link
 // (coop_link.h): the host's lines to its guest ("swap_host ..."), and the
 // guest's swap_setting, which the host reads. a partner whose client is
 // older than swap_protocol, a stock partner, splitscreen, or any piece
 // missing on this side and the action isn't offered at all (fail closed).
-// whatever happens half way (a decline, no answer, a session that can't be
+// whatever happens half way (no press in time, a session that can't be
 // created, the link dropping), both players end up with a working session:
 // the swap is called off while nobody has left yet; once the guest left,
 // the former host hosts again and invites the partner back if the new
@@ -127,19 +129,18 @@ namespace p2sr::coop {
 
 	// the pause menu's Swap host entry.
 	struct swap_view_t {
-		bool m_shown;        // the entry shows: a swap is possible or running
-		bool m_can_act;      // it acts: ask, accept or cancel
-		bool m_can_decline;  // the partner asked: Decline shows too
+		bool m_shown;    // the entry shows: a swap is possible or running
+		bool m_can_act;  // it acts: ask, agree or withdraw
 		char m_title[ 32 ];
 		char m_note[ 96 ];
 	};
 
 	class HostSwap {
 	public:
-		// how long the asked player has to answer, and the asker waits a
+		// how long the partner has to press Swap host too, and the asker waits a
 		// little longer; how long the guest that said yes waits for go.
-		static constexpr float answer_seconds{ 30.0f };
-		static constexpr float ask_seconds{ 35.0f };
+		static constexpr float answer_seconds{ 60.0f };
+		static constexpr float ask_seconds{ 65.0f };
 		static constexpr float go_seconds{ 10.0f };
 		// how long the guest may take to leave; the new session to be
 		// created; the former host waits for the invite and the join; the
@@ -170,12 +171,13 @@ namespace p2sr::coop {
 		// why the swap can't be asked for now; "" when it can. from the last frame.
 		const char* unavailable( ) const noexcept;
 
-		// this player's choices; false when they don't fit the phase.
+		// this player's choices; false when they don't fit the phase. there
+		// is no decline: a partner who doesn't press lets the ask lapse.
 		bool ask( );
 		bool accept( );
-		bool decline( );
 		bool cancel( );
-		// the pause menu's entry: ask, accept or cancel, whichever fits.
+		// the Swap host entry and p2sr_coop_swap_host (#783): ask, agree or
+		// withdraw, whichever fits.
 		bool act( );
 
 		swap_phase_t phase( ) const noexcept {

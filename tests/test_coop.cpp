@@ -1263,7 +1263,8 @@ namespace p2sr::tests {
 			m_swap.set_actions( actions );
 		}
 
-		// the host asks, the guest accepts: the guest hosts a new session on
+		// the host presses Swap host, then the guest does (#783): both saw the
+		// same entry, the guest was told to press it too, and the guest hosts a new session on
 		// the same chamber and the former host joins it, each only through
 		// the session's own calls; the host's run ended as the swap began.
 		bool test_swap_host_asks( ) {
@@ -1275,7 +1276,11 @@ namespace p2sr::tests {
 			const bool asked = world.m_host.m_swap.act( ) && world.m_host.m_swap.phase( ) == coop::swap_phase_t::asking;
 			world.run( 0.5f );
 			world.m_guest.m_swap.view( view );
-			const bool prompt   = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && view.m_can_decline && text_is( view.m_title, "Accept host swap" );
+			const bool prompt = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && view.m_can_act && text_is( view.m_title, "Swap host" ) &&
+			                    std::string( view.m_note ).find( "pressed it" ) != std::string::npos && !world.m_guest.m_notices.empty( ) &&
+			                    world.m_guest.m_notices.back( ).find( "press Swap host" ) != std::string::npos;
+			world.m_host.m_swap.view( view );
+			const bool waiting  = text_is( view.m_title, "Cancel host swap" ) && std::string( view.m_note ).find( "press Swap host too" ) != std::string::npos;
 			const bool accepted = world.m_guest.m_swap.act( ) && world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed;
 			world.run( 5.0f );
 
@@ -1285,7 +1290,7 @@ namespace p2sr::tests {
 			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
 			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
-			return offered && asked && prompt && accepted && swapped && stock && ids;
+			return offered && asked && prompt && waiting && accepted && swapped && stock && ids;
 		}
 
 		// the guest asks for a campaign session, the host accepts: the new
@@ -1317,28 +1322,29 @@ namespace p2sr::tests {
 			return asked && world.idle( ) && world.hosted_by( world.m_guest );
 		}
 
-		// either side declining, or the asker calling it off: nobody leaves.
-		bool test_swap_declines( ) {
+		// a player who pressed Swap host presses it again: it's withdrawn on
+		// both sides and nobody leaves. the same press then works again.
+		bool test_swap_withdrawn( ) {
 			swap_world_t world;
-			world.m_host.m_swap.ask( );
+			world.m_host.m_swap.act( );
 			world.run( 0.5f );
-			const bool guest_declined = world.m_guest.m_swap.decline( );
+			const bool host_withdrew = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_host.m_swap.act( );
 			world.run( 1.0f );
-			const bool first = guest_declined && world.idle( ) && world.hosted_by( world.m_host ) && !std::string( world.m_host.m_swap.result( ) ).empty( );
+			const bool first = host_withdrew && world.idle( ) && world.hosted_by( world.m_host ) && !std::string( world.m_guest.m_swap.result( ) ).empty( );
 
-			world.m_guest.m_swap.ask( );
+			world.m_guest.m_swap.act( );
 			world.run( 0.5f );
-			const bool host_declined = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_host.m_swap.decline( );
+			const bool guest_withdrew = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_guest.m_swap.act( );
 			world.run( 1.0f );
-			const bool second = host_declined && world.idle( ) && world.hosted_by( world.m_host );
+			const bool second = guest_withdrew && world.idle( ) && world.hosted_by( world.m_host );
+			const bool kept   = !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" ) && !logged( world.m_host, "end run" );
 
-			world.m_host.m_swap.ask( );
+			// pressed by both after all: the swap runs.
+			world.m_guest.m_swap.act( );
 			world.run( 0.5f );
-			const bool cancelled = world.m_host.m_swap.act( ) && world.m_host.m_swap.phase( ) == coop::swap_phase_t::idle;
-			world.run( 1.0f );
-			const bool third = cancelled && world.idle( ) && world.hosted_by( world.m_host );
-
-			return first && second && third && !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" ) && !logged( world.m_host, "end run" );
+			world.m_host.m_swap.act( );
+			world.run( 5.0f );
+			return first && second && kept && world.idle( ) && world.hosted_by( world.m_guest );
 		}
 
 		// a stock partner, an older client, splitscreen or the link off: the
@@ -1383,14 +1389,17 @@ namespace p2sr::tests {
 			return stock_ok && older_ok && off_ok && disabled_ok && unknown_ok;
 		}
 
-		// no answer: the asked side declines when its time is up, the asker
-		// gives up a little later; nobody leaves. a guest that agreed and
+		// the partner never presses Swap host: its press lapses after
+		// answer_seconds (it tells the asker), the asker gives up a little
+		// later anyway; nobody leaves. a guest that agreed and
 		// never got go gives up too.
 		bool test_swap_timeout( ) {
 			swap_world_t world;
 			world.m_host.m_swap.ask( );
-			world.run( coop::HostSwap::answer_seconds + 1.0f );
-			const bool answered = world.idle( ) && world.hosted_by( world.m_host );
+			world.run( coop::HostSwap::answer_seconds - 1.0f );
+			const bool still = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked;
+			world.run( 2.0f );
+			const bool answered = still && world.idle( ) && world.hosted_by( world.m_host );
 
 			// the guest's answer never reaches the host (its game froze after
 			// agreeing): the host gives up, the guest gave up first.
@@ -1516,7 +1525,7 @@ namespace p2sr::tests {
 		    { "coop swap host asks", test_swap_host_asks },
 		    { "coop swap guest asks", test_swap_guest_asks },
 		    { "coop swap both ask", test_swap_both_ask },
-		    { "coop swap declines", test_swap_declines },
+		    { "coop swap withdrawn", test_swap_withdrawn },
 		    { "coop swap stock partner", test_swap_stock_partner },
 		    { "coop swap timeout", test_swap_timeout },
 		    { "coop swap link drop", test_swap_link_drop },

@@ -257,8 +257,7 @@ namespace p2sr::coop {
 			enter( swap_phase_t::asked );
 			{
 				char text[ 160 ];
-				std::snprintf( text, sizeof( text ), own == swap_asker_t::guest ? "%s asks you to host: accept Swap host in the pause menu" : "%s asks to host: accept Swap host in the pause menu",
-				               partner_name( ) );
+				std::snprintf( text, sizeof( text ), "%s wants to swap who hosts: press Swap host in the pause menu too", partner_name( ) );
 				notice( text );
 			}
 			return;
@@ -271,7 +270,7 @@ namespace p2sr::coop {
 				start_hosting( false );
 			} else if( ours && ( message.m_step == swap_step_t::decline || message.m_step == swap_step_t::cancel ) ) {
 				char text[ 128 ];
-				std::snprintf( text, sizeof( text ), "%s declined the host swap", partner_name( ) );
+				std::snprintf( text, sizeof( text ), "The host swap is off: %s didn't press Swap host, or can't swap now", partner_name( ) );
 				finish( text );
 			} else if( message.m_step == swap_step_t::ask && message.m_asker == partner && own == swap_asker_t::host ) {
 				// both asked at once: both agree. the guest's ask goes on,
@@ -317,7 +316,7 @@ namespace p2sr::coop {
 
 		enter( swap_phase_t::asking );
 		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Asked %s to swap who hosts", partner_name( ) );
+		std::snprintf( text, sizeof( text ), "Swap host: waiting for %s to press it too", partner_name( ) );
 		notice( text );
 		return true;
 	}
@@ -334,15 +333,6 @@ namespace p2sr::coop {
 			return false;
 
 		enter( swap_phase_t::agreed );
-		return true;
-	}
-
-	bool HostSwap::decline( ) {
-		if( m_phase != swap_phase_t::asked )
-			return false;
-
-		speak( m_asker, swap_step_t::decline );
-		finish( "You declined the host swap" );
 		return true;
 	}
 
@@ -571,14 +561,14 @@ namespace p2sr::coop {
 		case swap_phase_t::asking:
 			if( m_elapsed >= ask_seconds ) {
 				speak( m_asker, swap_step_t::cancel );
-				std::snprintf( text, sizeof( text ), "%s didn't answer: the host swap is off", partner_name( ) );
+				std::snprintf( text, sizeof( text ), "%s didn't press Swap host: the host swap is off", partner_name( ) );
 				finish( text );
 			}
 			break;
 		case swap_phase_t::asked:
 			if( m_elapsed >= answer_seconds ) {
 				speak( m_asker, swap_step_t::decline );
-				finish( "No answer given: the host swap is off" );
+				finish( "You didn't press Swap host: the host swap is off" );
 			}
 			break;
 		case swap_phase_t::agreed:
@@ -627,6 +617,8 @@ namespace p2sr::coop {
 			m_actions.m_changed( m_actions.m_context );
 	}
 
+	// both players see the same entry: Swap host until they pressed it,
+	// Cancel host swap while their press waits for the partner's.
 	void HostSwap::view( swap_view_t& view ) const {
 		view            = { };
 		const bool host = m_frame.m_role == coop_role_t::host;
@@ -637,20 +629,20 @@ namespace p2sr::coop {
 			view.m_shown   = true;
 			view.m_can_act = true;
 			copy_text( view.m_title, "Swap host" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts instead, if they accept" : "You host instead, if %s accepts", partner_name( ) );
+			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts instead once you both press it" : "You host instead once you and %s press it", partner_name( ) );
 			return;
 		case swap_phase_t::asking:
 			view.m_shown   = true;
 			view.m_can_act = true;
 			copy_text( view.m_title, "Cancel host swap" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), "Waiting for %s to accept", partner_name( ) );
+			std::snprintf( view.m_note, sizeof( view.m_note ), "Waiting for %s to press Swap host too", partner_name( ) );
 			return;
 		case swap_phase_t::asked:
-			view.m_shown       = true;
-			view.m_can_act     = true;
-			view.m_can_decline = true;
-			copy_text( view.m_title, "Accept host swap" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts, you join them. The run ends" : "You host, %s joins you. The run ends", partner_name( ) );
+			view.m_shown   = true;
+			view.m_can_act = true;
+			copy_text( view.m_title, "Swap host" );
+			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s pressed it: press it too and they host. The run ends" : "%s pressed it: press it too and you host. The run ends",
+			               partner_name( ) );
 			return;
 		default:
 			view.m_shown = true;
@@ -668,7 +660,7 @@ namespace p2sr::coop {
 		const char*                  why = unavailable( );
 		char                         line[ 320 ];
 		std::snprintf( line, sizeof( line ), "[p2sr]   coop host swap: %s%s; %s%s", phases[ static_cast< std::size_t >( m_phase ) ], m_fallback ? " (falling back)" : "",
-		               why[ 0 ] ? "not offered: " : "offered in the pause menu", why );
+		               why[ 0 ] ? "not offered: " : "offered: Swap host in the pause menu or p2sr_coop_swap_host", why );
 		print( context, line );
 		if( m_result[ 0 ] ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]     last host swap: %s", m_result );

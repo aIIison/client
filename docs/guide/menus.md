@@ -57,7 +57,7 @@ Esc in a level opens the client's pause menu instead of the game's.
 | **Resume** | Back to the game |
 | **Restart chamber** | A new attempt, like the restart key. Only in a challenge mode chamber |
 | **Select chamber** | Another chamber, still in challenge mode. See below |
-| **Swap host** | In coop with a partner on the client: hand the host role over, if they accept. See [Coop](coop.md#swapping-who-hosts) |
+| **Swap host** | In coop with a partner on the client: you both press it, and the host role goes to the guest. See [Coop](coop.md#swapping-who-hosts) |
 | **Settings** | Opens Settings (HUD editor, binds, mods) |
 | **HUD layout** | Opens the [HUD editor](hud.md) to drag the HUD's elements into place |
 | **Exit to menu** | Leaves the level for the main menu |

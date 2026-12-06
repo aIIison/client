@@ -10,8 +10,8 @@
 		data model from features/pause. focus is the highlighted entry: 0
 		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
 		whole fullgame or chapter run, as the restart key does), 6 Select
-		chamber (shown after Restart), 7 the host swap and 8 Decline host swap
-		(shown after Select chamber, only in coop with a P2SR partner, #431), 2 Settings, 5 HUD layout (shown after
+		chamber (shown after Restart), 7 Swap host (shown after Select
+		chamber, only in coop with a P2SR partner, #431; both players press it, #783), 2 Settings, 5 HUD layout (shown after
 		Settings), 3 Exit to menu, 4 Quit to desktop. can_restart is false
 		where the restart key can't act, and restart_note says what Restart
 		does or why it can't; can_select is false for a coop guest (the host
@@ -119,11 +119,6 @@
 		<div class="menu-item swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
 			<div class="menu-icon"><img src="../../theme/icons/p2sr.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div><div class="menu-subtitle">{{ swap_note }}</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item swap" data-class-hidden="!swap_can_decline" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
-			<div class="menu-icon"><img src="../../theme/icons/chevron-left.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Decline host swap</div><div class="menu-subtitle">You keep the session as it is</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">

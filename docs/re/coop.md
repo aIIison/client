@@ -922,7 +922,9 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
 1. Both players run the client with coop protocol 2 (`engine/coop_logic.h`), the coop link and
    the coop lobby are on, and the session is the game's own online session in campaign or
    challenge mode. Otherwise the pause menu doesn't offer it.
-2. One player asks in the pause menu, the other accepts there (30 s to answer). The host's half
+2. Both players press Swap host in the pause menu (or `p2sr_coop_swap_host`, #783): the first
+   press asks, the other player's press accepts, and a press nobody answers lapses after 60 s
+   (the lapsing side sends `decline`, which stays in the protocol). The host's half
    is a link line `swap_host <request> <h|g> <step> <steam id>`; the guest's is its
    `p2sr_coop_swap` userinfo setting with the same words between dots, which the host reads four
    times a second. The host posts its own value first, since the engine reads a guest's value
