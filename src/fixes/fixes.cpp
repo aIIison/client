@@ -189,6 +189,9 @@ namespace p2sr {
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
 		         ported.portal_player_constructor ? "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't found on this build; coop plays as stock"
 		                                          : "coop_spawn_fix: not ported to this OS yet; coop plays as stock" );
+		// the split-screen layout (#772).
+		require( m_splitscreen_fullscreen.install( m_modules, m_commands ),
+		         "ss_fullscreen_active: the client's split-screen layout wasn't found on this build; split screen shows both robots" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -306,6 +309,7 @@ namespace p2sr {
 		m_steam_logon.remove( );
 		m_entity_serials.remove( );
 		m_coop_spawn.remove( );
+		m_splitscreen_fullscreen.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -385,6 +389,8 @@ namespace p2sr {
 			return m_frametime_uncap.installed( );
 		case feature_t::coop_spawn_fix:
 			return m_coop_spawn.installed( );
+		case feature_t::ss_fullscreen_active:
+			return m_splitscreen_fullscreen.installed( );
 		default:
 			return false;
 		}
@@ -440,6 +446,13 @@ namespace p2sr {
 		// every request.
 		m_entity_serials.set_custom( on( feature_t::custom_ehm ) );
 		m_coop_spawn.set_enabled( on( feature_t::coop_spawn_fix ) );
+		// a split-screen game shows the change at once: the layout runs again.
+		const bool fullscreen_was = m_splitscreen_fullscreen.enabled( );
+		m_splitscreen_fullscreen.set_enabled( on( feature_t::ss_fullscreen_active ) );
+		if( m_splitscreen_fullscreen.installed( ) && m_splitscreen_fullscreen.enabled( ) != fullscreen_was ) {
+			if( sdk::IVEngineClient* engine_client = m_interfaces.engine_client( ) )
+				engine_client->ExecuteClientCmd( SplitscreenFullscreen::relayout_command );
+		}
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can

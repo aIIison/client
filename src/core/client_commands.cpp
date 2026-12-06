@@ -360,8 +360,11 @@ namespace p2sr {
 				console_print( "[p2sr] modpacks: the Modpacks page isn't there\n" );
 		} );
 		// p2sr_switch_robot: what the Switch robot bind runs (#401).
+		// the view follows the controls (#772): the layout runs again after
+		// in_forceuser, both queued in that order.
 		client.m_engine.add_command( coop::switch_command, "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.", []( const sdk::CCommand& ) {
-			g_client.m_robot_switch.request( );
+			if( g_client.m_robot_switch.request( ) && g_client.feature_active( feature_t::ss_fullscreen_active ) )
+				g_client.run_command( SplitscreenFullscreen::relayout_command );
 		} );
 		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {

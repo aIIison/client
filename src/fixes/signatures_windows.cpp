@@ -224,6 +224,14 @@ namespace p2sr::game {
 			signatures.xref_client_state_command_ack      = 7;
 			signatures.xref_client_state_last_command_ack = 20;
 			signatures.xref_client_state_server_tick      = 31;
+
+			// ss_fullscreen_active (#772): the split-screen layout from its
+			// prologue (push ebp; mov ebp, esp; sub esp, 14h: 6 bytes moved)
+			// through its stores of the whole screen's rect, the first (of x)
+			// with its address at +0x12.
+			signatures.splitscreen_layout          = "55 8B EC 83 EC 14 8B 45 0C 8B 4D 10 53 8B 5D 18 56 A3 ? ? ? ? 33 C0 57 8B 7D 14 33 F6 89 0D ? ? ? ? 89 3D ? ? ? ? 89 1D";
+			signatures.splitscreen_layout_prologue = 6;
+			signatures.xref_splitscreen_full_rect  = 0x12;
 			return signatures;
 		}
 

@@ -32,6 +32,7 @@
 #include "settings/settings_model.h"
 #include "shadow_depth_reuse.h"
 #include "signature_patch.h"
+#include "splitscreen_fullscreen.h"
 #include "steam_logon.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
@@ -1459,6 +1460,31 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #772: the controlled robot's slot gets the whole screen and the
+		// other a 1 by 1 viewport past its corner; the signatures are set on
+		// both OSes with a prologue the detour can move; the row is on by
+		// default, allowed in runs, a fix, and listed in the settings.
+		bool test_splitscreen_fullscreen( ) {
+			splitscreen_rect_t rects[ 2 ]{ };
+			fullscreen_rects( 0, 0, 0, 2560, 1440, rects );
+			bool ok = rects[ 0 ].m_x == 0 && rects[ 0 ].m_y == 0 && rects[ 0 ].m_width == 2560 && rects[ 0 ].m_height == 1440 && rects[ 1 ].m_x == 2560 &&
+			          rects[ 1 ].m_y == 1440 && rects[ 1 ].m_width == 1 && rects[ 1 ].m_height == 1;
+			fullscreen_rects( 1, 10, 20, 640, 360, rects );
+			ok = ok && rects[ 1 ].m_x == 10 && rects[ 1 ].m_y == 20 && rects[ 1 ].m_width == 640 && rects[ 1 ].m_height == 360 && rects[ 0 ].m_x == 650 && rects[ 0 ].m_y == 380 &&
+			     rects[ 0 ].m_width == 1 && rects[ 0 ].m_height == 1;
+			// anything but 1 is the first robot, as in_forceuser's default.
+			fullscreen_rects( 5, 0, 0, 100, 100, rects );
+			ok = ok && rects[ 0 ].m_width == 100 && rects[ 1 ].m_width == 1;
+
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			ok                                   = ok && game.splitscreen_layout && game.splitscreen_layout_prologue >= Detour::min_prologue && game.splitscreen_layout_prologue <= Detour::max_prologue &&
+			     game.xref_splitscreen_full_rect > 0 && game.split_view_player;
+
+			const auto& row = feature_info( feature_t::ss_fullscreen_active );
+			return ok && row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
+			       fixes_row( static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ) && settings::FeatureSettings::listed( feature_t::ss_fullscreen_active );
+		}
+
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
 		// wait it passes on; and the row: off by default, allowed in runs, a fix
@@ -2207,6 +2233,7 @@ namespace p2sr::tests {
 		    { "fixes_steam_logon_kept", test_steam_logon_kept },
 		    { "fixes_server_fix_rows", test_server_fix_rows },
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
+		    { "fixes_splitscreen_fullscreen", test_splitscreen_fullscreen },
 		    { "fixes_frametime_uncap", test_frametime_uncap },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },
