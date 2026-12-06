@@ -431,19 +431,23 @@ namespace p2sr::tests {
                 return false;
 			};
 			using hud::layout_id_t;
-			const bool cm = shows( "timer", layout_id_t::challenge_mode ) && !shows( "fullgame", layout_id_t::challenge_mode ) && shows( "attempt", layout_id_t::challenge_mode ) &&
-			                shows( "status", layout_id_t::challenge_mode ) && shows( "speed", layout_id_t::challenge_mode ) && shows( "inputs", layout_id_t::challenge_mode );
-			const bool full = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) && !shows( "attempt", layout_id_t::fullgame ) &&
-			                  shows( "status", layout_id_t::fullgame ) && shows( "speed", layout_id_t::fullgame ) && shows( "inputs", layout_id_t::fullgame );
-			const bool practice = shows( "timer", layout_id_t::practice ) && !shows( "fullgame", layout_id_t::practice ) && shows( "speed", layout_id_t::practice ) &&
-			                      shows( "inputs", layout_id_t::practice ) && shows( "attempt", layout_id_t::practice );
+			const bool cm       = shows( "timer", layout_id_t::challenge_mode ) && !shows( "fullgame", layout_id_t::challenge_mode ) && shows( "status", layout_id_t::challenge_mode );
+			const bool full     = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) && shows( "status", layout_id_t::fullgame );
+			const bool practice = shows( "timer", layout_id_t::practice ) && !shows( "fullgame", layout_id_t::practice ) && shows( "status", layout_id_t::practice );
+			// a lighter default (#802): no inputs, speed, velocity or attempt
+			// in any mode's layout; each is in the editor's picker.
+			bool light = true;
+			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
+				for( const char* id : { "inputs", "speed", "velocity", "attempt" } )
+					light = light && !shows( id, static_cast< layout_id_t >( index ) );
+			}
 			const bool corner = std::strcmp( config.text( config.find( "hud.fullgame.fullgame" ) ), "1 top_left 0.025 0.044" ) == 0 &&
 			                    std::strcmp( config.text( config.find( "hud.cm.fullgame" ) ), "0 top_left 0.025 0.044" ) == 0;
 			fullgame_hud.remove( );
 			timer.remove( );
 			hud.remove( );
 
-			return cm && full && practice && corner;
+			return cm && full && practice && light && corner;
 		}
 
 		// a config from when the HUD had one layout: what the player changed
@@ -454,7 +458,7 @@ namespace p2sr::tests {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_single_layout" };
 			write_file( folder.file( config_file_name ), "version = 2\nhud_status_anchor = top_left\nhud_status_x = 0.805\nhud_status_y = 0.044\nhud_attempt_anchor = top_left\n"
-			                                             "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
+			                                             "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_attempt_visible = 1\nhud_speed_visible = 1\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
 			const auto check = [ & ]( bool first ) {
 				Config             config;
 				Events             events;
@@ -488,7 +492,7 @@ namespace p2sr::tests {
 					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
 					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) && at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
 				}
-				const bool reset = near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && config.toggle( config.find( "hud_inputs_visible" ) ) &&
+				const bool reset = near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && !config.toggle( config.find( "hud_inputs_visible" ) ) &&
 				                   std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ), "bottom_right" ) == 0;
 				if( first && !config.save( ) )
 					return false;
@@ -736,8 +740,8 @@ namespace p2sr::tests {
 			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			// a frame for each element shown (the readouts, the performance overlay and the movement stats are off).
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 6;
+			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed and attempt are off).
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 9;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -807,6 +811,8 @@ namespace p2sr::tests {
 			const std::size_t chip     = rig.find( "hud_value_chip" );
 			const std::size_t speed    = rig.find( "speed" );
 			const std::size_t timer    = rig.find( "timer" );
+			// speed is off by default (#802): on, to snap to.
+			registry.set_visible( speed, true );
 			registry.set_visible( rig.find( "attempt" ), false );
 			const hud::layout_t before = registry.layout( timer );
 			if( !rig.open( ) )
@@ -848,7 +854,7 @@ namespace p2sr::tests {
 			const bool again = rig.open( );
 			rig.m_editor.reset_all( );
 			rig.m_editor.key( ui_key::enter, false );
-			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left && near( registry.layout( timer ).m_x, 0.025f ) && registry.visible( rig.find( "attempt" ) ) &&
+			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left && near( registry.layout( timer ).m_x, 0.025f ) && !registry.visible( rig.find( "attempt" ) ) &&
 			                 rig.m_closed == 2 && rig.m_saved;
 
 			return listed && unselected && aligned && reset && moved && cancelled && all;
@@ -1009,7 +1015,7 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t elements = registry.count( );
-			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 6 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
+			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 9 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
 
 			// every element listed but the two practice-only ones, the shown
 			// ones on; closed, nothing of it bound.
