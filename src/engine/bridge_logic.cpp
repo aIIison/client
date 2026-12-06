@@ -213,6 +213,27 @@ namespace p2sr {
 		return buttons;
 	}
 
+	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept {
+		if( !commands || !source )
+			return;
+
+		for( std::int32_t index = 0; index < total; ++index ) {
+			sdk::CUserCmd&   command = commands[ index ];
+			player_command_t wanted{ };
+			if( !source( context, command.tick_count, wanted ) )
+				continue;
+
+			command.viewangles  = { wanted.m_angles.m_x, wanted.m_angles.m_y, wanted.m_angles.m_z };
+			command.forwardmove = wanted.m_forward;
+			command.sidemove    = wanted.m_side;
+			command.upmove      = wanted.m_up;
+			command.buttons     = wanted.m_buttons;
+			command.impulse     = wanted.m_impulse;
+			command.mousedx     = wanted.m_mouse_x;
+			command.mousedy     = wanted.m_mouse_y;
+		}
+	}
+
 	bool ChallengeStart::queue( const char* map ) noexcept {
 		if( !map || !map[ 0 ] || std::strlen( map ) >= sizeof( m_map ) )
 			return false;

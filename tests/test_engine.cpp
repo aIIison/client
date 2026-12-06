@@ -1441,6 +1441,53 @@ namespace p2sr::tests {
 			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 && batch_buttons( nullptr, 2, 4, 0, false ) == 0;
 		}
 
+		// #796: a feature's inputs replace the movement of every command it
+		// gives one for, by the tick each was made on; numbers, ticks, seeds
+		// and the commands it refuses stay as they were.
+		bool test_replace_commands( ) {
+			sdk::CUserCmd commands[ 3 ]{ };
+			for( std::int32_t index = 0; index < 3; ++index ) {
+				commands[ index ].command_number = 100 - index;
+				commands[ index ].tick_count     = 50 - index;
+				commands[ index ].random_seed    = 7;
+				commands[ index ].forwardmove    = -1.0f;
+				commands[ index ].buttons        = button_duck;
+				commands[ index ].weaponselect   = 3;
+			}
+
+			struct asked_t {
+				std::int32_t m_ticks[ 4 ];
+				std::int32_t m_count;
+			} asked{ };
+			const command_source_fn_t source = []( void* context, std::int32_t tick, player_command_t& command ) {
+				auto* seen                           = static_cast< asked_t* >( context );
+				seen->m_ticks[ seen->m_count++ & 3 ] = tick;
+				if( tick == 49 )
+					return false;  // this one keeps its own
+				command.m_angles  = { 10.0f, static_cast< float >( tick ), 0.0f };
+				command.m_forward = 175.0f;
+				command.m_side    = -175.0f;
+				command.m_buttons = button_jump;
+				command.m_impulse = 101;
+				command.m_mouse_x = -4;
+				return true;
+			};
+
+			replace_commands( commands, 3, source, &asked );
+			const sdk::CUserCmd& newest   = commands[ 0 ];
+			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f && newest.forwardmove == 175.0f && newest.sidemove == -175.0f &&
+			                      newest.upmove == 0.0f && newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 && newest.mousedy == 0 &&
+			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f;
+			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 && newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
+			                  commands[ 1 ].buttons == button_duck;
+			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 && asked.m_ticks[ 2 ] == 48;
+
+			// no commands or no source: nothing happens.
+			replace_commands( nullptr, 3, source, &asked );
+			replace_commands( commands, 3, nullptr, &asked );
+			return replaced && kept && asked_each && asked.m_count == 3;
+		}
+
 		// the buttons let go of after a demo (#334, #529): the player's
 		// movement and action keys, each once and named without its '-', and
 		// none of the '+'/'-' pairs that act on the game's UI as they go up
@@ -1719,6 +1766,7 @@ namespace p2sr::tests {
 		    { "embedded_field_offset", test_embedded_field_offset },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "batch_buttons", test_batch_buttons },
+		    { "replace_commands", test_replace_commands },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },
 		};

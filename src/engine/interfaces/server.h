@@ -53,10 +53,12 @@ namespace p2sr::sdk {
 	static_assert( offsetof( server_globals_t, mapname ) == 0x3c, "CGlobalVars ABI changed" );
 	static_assert( offsetof( server_globals_t, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
-	// CUserCmd, the public SDK's layout (usercmd.h). Portal 2's
-	// CPlayerInfo::GetLastUserCommand copies these fields from the same
-	// offsets (docs/re/engine_events.md), and the server's ProcessUsercmds
-	// steps its commands by 0x60 bytes (docs/re/input_hud.md).
+	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own
+	// fields after it. Portal 2's CPlayerInfo::GetLastUserCommand copies the
+	// first fields from the same offsets (docs/re/engine_events.md), the
+	// server's ProcessUsercmds steps its commands by 0x60 bytes and its
+	// ReadUsercmd fills the rest (docs/re/input_hud.md, "Supplying a
+	// player's commands").
 	struct CUserCmd {
 		void*         m_vmt;
 		std::int32_t  command_number;
@@ -66,13 +68,25 @@ namespace p2sr::sdk {
 		float         sidemove;
 		float         upmove;
 		std::uint32_t buttons;
-		std::uint8_t  m_unknown_28[ 0x38 ];
+		std::uint8_t  impulse;
+		std::int32_t  weaponselect;
+		std::int32_t  weaponsubtype;
+		std::int32_t  random_seed;
+		std::int16_t  mousedx;
+		std::int16_t  mousedy;
+		bool          hasbeenpredicted;
+		std::uint8_t  m_unknown_3e[ 0x60 - 0x3d ];  // Portal 2's fields (+0x3e to +0x44), then head tracking
 	};
 
 	static_assert( offsetof( CUserCmd, command_number ) == 0x04, "CUserCmd ABI changed" );
 	static_assert( offsetof( CUserCmd, viewangles ) == 0x0c, "CUserCmd ABI changed" );
 	static_assert( offsetof( CUserCmd, forwardmove ) == 0x18, "CUserCmd ABI changed" );
 	static_assert( offsetof( CUserCmd, buttons ) == 0x24, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, impulse ) == 0x28, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, weaponselect ) == 0x2c, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, random_seed ) == 0x34, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, mousedx ) == 0x38, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, hasbeenpredicted ) == 0x3c, "CUserCmd ABI changed" );
 	static_assert( sizeof( CUserCmd ) == 0x60, "CUserCmd ABI changed" );
 
 	// one packet of commands waiting for the player's PhysicsSimulate (the

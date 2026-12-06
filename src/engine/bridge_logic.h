@@ -203,6 +203,33 @@ namespace p2sr {
 	// the server runs. none while paused: the server clears their buttons.
 	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
 
+	// ---- a player's commands from a feature (#796) ------------------------------
+
+	// the inputs of one command a feature gives a player in place of its
+	// own: where it looks, how it moves and what it presses. the weapon
+	// isn't among them: it names an entity of the game that recorded it.
+	struct player_command_t {
+		vector_t      m_angles;  // pitch, yaw, roll
+		float         m_forward;
+		float         m_side;
+		float         m_up;
+		std::uint32_t m_buttons;  // button_* bits
+		std::uint8_t  m_impulse;
+		std::int16_t  m_mouse_x;
+		std::int16_t  m_mouse_y;
+	};
+
+	// fills the command for the tick a player's client made it on; false
+	// keeps the player's own. called on the game thread, inside the
+	// server's ProcessUsercmds: it must not allocate or block.
+	using command_source_fn_t = bool ( * )( void* context, std::int32_t tick, player_command_t& command );
+
+	// puts the source's inputs into every command of a batch, the backups
+	// included: their numbers, ticks and random seeds stay, so the server
+	// still orders and drops them as before. the commands the source
+	// refuses are left alone.
+	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept;
+
 	// ---- game options (#154) ----------------------------------------------------
 
 	// the video mode a material system config holds: its size, whether the

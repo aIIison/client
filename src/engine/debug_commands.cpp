@@ -120,6 +120,61 @@ namespace p2sr {
 		console_print( "[p2sr] p2sr_debug_teleport: %s %.1f %.1f %.1f\n", moved ? "moved to" : "couldn't move to", position.m_x, position.m_y, position.m_z );
 	}
 
+	// p2sr_debug_drive's source (#796): forward at walking speed along the
+	// player's current view, from the first command it sees for ticks ticks;
+	// then it gives the player its own inputs back.
+	bool EngineBridge::DebugDriveSource( void* context, std::int32_t tick, player_command_t& command ) {
+		auto* bridge = static_cast< EngineBridge* >( context );
+		auto& drive  = bridge->m_debug_drive;
+		if( drive.m_player < 0 )
+			return false;
+		if( drive.m_first_tick < 0 )
+			drive.m_first_tick = tick;
+		if( tick - drive.m_first_tick >= drive.m_ticks ) {
+			console_print( "[p2sr] p2sr_debug_drive: player %d done after %d ticks\n", drive.m_player, drive.m_ticks );
+			bridge->m_command_sources[ drive.m_player ] = { };
+			drive                                       = { };
+			return false;
+		}
+
+		command.m_angles  = bridge->m_server_players[ drive.m_player ].m_angles;
+		command.m_forward = 175.0f;
+		command.m_buttons = button_forward;
+		return true;
+	}
+
+	// prints where both players are on the server; with a player and a tick
+	// count, makes that player walk forward for that many ticks.
+	void P2SR_CDECL EngineBridge::DebugDriveCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+		for( std::int32_t number = 0; number < 2; ++number ) {
+			const player_state_t& player = bridge->m_server_players[ number ];
+			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f\n", number, player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
+			               static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ) );
+		}
+		if( command.ArgC( ) == 1 )
+			return;
+		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+			console_print( "[p2sr] p2sr_debug_drive needs sv_cheats 1\n" );
+			return;
+		}
+		if( command.ArgC( ) != 3 ) {
+			console_print( "[p2sr] usage: p2sr_debug_drive [<player> <ticks>]\n" );
+			return;
+		}
+
+		const std::int32_t player = std::atoi( command.Arg( 1 ) );
+		const std::int32_t ticks  = std::atoi( command.Arg( 2 ) );
+		if( ticks <= 0 || !bridge->set_command_source( player, &DebugDriveSource, bridge ) ) {
+			console_print( "[p2sr] p2sr_debug_drive: player %d can't be driven\n", player );
+			return;
+		}
+		bridge->m_debug_drive = { player, -1, ticks };
+		console_print( "[p2sr] p2sr_debug_drive: driving player %d for %d ticks\n", player, ticks );
+	}
+
 	// a point 200 units along the view from the eye should land in the screen's
 	// centre, and the centre's ray should start near the eye.
 	void P2SR_CDECL EngineBridge::DebugProjectCommand( const sdk::CCommand& ) {
@@ -256,6 +311,8 @@ namespace p2sr {
 		m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 		m_commands.add( "p2sr_debug_binds", "Print every key binding the engine holds, by key code (checks the game options' binds).", &DebugBindsCommand );
 		m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
+		m_commands.add( "p2sr_debug_drive", "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk forward. Needs sv_cheats 1.",
+		                &DebugDriveCommand );
 		m_commands.add( "p2sr_debug_teleport", "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.", &DebugTeleportCommand );
 	}
 

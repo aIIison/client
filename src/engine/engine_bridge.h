@@ -319,6 +319,17 @@ namespace p2sr {
 		// thread only.
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 
+		// a feature's inputs for one player (0 the local player, 1 the
+		// partner) in place of the ones its client sends (#796,
+		// docs/re/input_hud.md): every command the server receives for that
+		// player goes through source first. a null source gives the player
+		// its own inputs back. false, and nothing set, when the player isn't
+		// 0 or 1 or the server's ProcessUsercmds isn't hooked (a coop guest's
+		// server isn't in this process, so nothing reaches it there either).
+		// it changes gameplay: only practice_only features may call it. game
+		// thread only; the source is cleared when the bridge is removed.
+		bool set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept;
+
 		// the server's entities that have a collision box or outputs
 		// (map_entities.h), for the trigger view's map triggers (#429). it
 		// walks every entity: once per level, never per frame. false, with
@@ -512,6 +523,8 @@ namespace p2sr {
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugDriveCommand( const sdk::CCommand& command );
+		static bool            DebugDriveSource( void* context, std::int32_t tick, player_command_t& command );
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
@@ -736,10 +749,21 @@ namespace p2sr {
 		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
-		char                                  m_demo_name[ 260 ]{ };
-		bool                                  m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
-		bool                                  m_playing_demo{ };  // last frame's IsPlayingDemo
-		int                                   m_debug_events{ };
+		struct command_source_t {
+			command_source_fn_t m_source;
+			void*               m_context;
+		};
+		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
+		struct debug_drive_t {
+			std::int32_t m_player{ -1 };
+			std::int32_t m_first_tick{ -1 };
+			std::int32_t m_ticks{ };
+		};
+		debug_drive_t m_debug_drive{ };  // p2sr_debug_drive's walk
+		char          m_demo_name[ 260 ]{ };
+		bool          m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
+		bool          m_playing_demo{ };  // last frame's IsPlayingDemo
+		int           m_debug_events{ };
 
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;
