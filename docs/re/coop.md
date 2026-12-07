@@ -1023,6 +1023,16 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   [above](#vengineserver022-slots-39-and-55-clientcommand-getclientconvarvalue)).
 - **Used by:** `CommandWrap m_transition_video` → `EngineBridge::TransitionVideoCommand`, which
   dispatches `coop_level_transition` before calling the game's callback.
+- **Not every one is a level's end (#827):** in online coop, `CPortal_Player::Spawn` also sends
+  it, with `coop_bluebot_load` or `coop_orangebot_load`, to a player who spawns while the
+  partner isn't there yet: the host's waiting video and the guest's joining video, on every map
+  load (see [The coop loading videos](#the-coop-loading-videos-823)). Those come before the
+  level resumes, so `CoopLevelTracker::transition` counts a transition only after the resume.
+  Seen with `scripts/coop_test.ps1` and `tests/game/coop_loading_videos_host.cfg` / `_guest.cfg`
+  (2026-12-07): before the fix the waiting video fired the event at tick 195 and the resume
+  came at tick 814, so the level's real end reported nothing; after it, host and guest each
+  logged the resume and then one transition at the level's end (ticks 3022 and 3023).
+  Splitscreen gets no waiting video (`tests/game/coop_level_timing.cfg` passes unchanged).
 - **Signature:** none; found by name through `ICvar::FindCommand` (`CommandWrap`).
 - **How found:** string search for the name, its one xref is the registration.
 - **Evidence:** `ev_a60fe03c` (xref), `ev_b5f1ee0a` (`read_bytes` of the registration).

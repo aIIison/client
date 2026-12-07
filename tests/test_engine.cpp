@@ -543,8 +543,9 @@ namespace p2sr::tests {
 		}
 
 		// the level resumes at the first fullscreen 0 after the fadeout, once
-		// per level, and its transition is the first transition video; out of
-		// a coop session or in challenge mode nothing is reported.
+		// per level, and its transition is the first transition video after
+		// the resume; out of a coop session or in challenge mode nothing is
+		// reported.
 		bool test_coop_level_tracker( ) {
 			CoopLevelTracker level;
 			if( level.fullscreen( 0, true ) )
@@ -558,11 +559,15 @@ namespace p2sr::tests {
 			if( !level.transition( true ) || level.transition( true ) )
 				return false;
 
-			// the next level starts over: no fadeout yet, no resume.
+			// the next level starts over: no fadeout yet, no resume. a video
+			// before the resume (online coop's waiting or joining video,
+			// #827) isn't the transition and doesn't use it up.
 			level.level_end( );
-			if( level.fullscreen( 0, true ) )
+			if( level.fullscreen( 0, true ) || level.transition( true ) )
 				return false;
 			level.fadeout( );
+			if( level.transition( true ) )
+				return false;
 			if( !level.fullscreen( 0, true ) || !level.transition( true ) )
 				return false;
 
