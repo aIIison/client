@@ -1222,12 +1222,18 @@ the next frame.
 
 ### `queued_context_call_stack` (layout field, #801)
 
-- **Module:** `bin/materialsystem.dll` (`b8f69f58…`); Linux: 0 (the context comes from `CreateRenderContext`), see below.
+- **Module:** `bin/materialsystem.dll` (`b8f69f58…`): `0x1f8`; Linux: `bin/linux32/materialsystem.so`: `0x1f8` too (#811), see below.
 - **Function:** the third context's release. The constructor (`materials_queued_context_ctor`, `0x100131c0`) builds a `CMatCallQueue` at `+0x1f0` (`0x1000efb0`), whose `CMemoryStack` at `+8` it initialises as "CMatCallQueue.m_Allocator[%d]": 8 MB reserved, 256 KB committed. The context's Shutdown (`0x100235f0`, EndFrame `+0x536`) terms only `m_Vertices` and `m_Indices` (`+0x264`, `+0x28c`), which Init (`0x10024a90`, EndFrame `+0x476`) reserves again; nothing but a destructor terms the call queue's stack, and the client never runs one. So the ring terms `+0x1f8` with `materials_memory_stack_term` (`0x10076e60`, the same `CMemoryStack::Term` Shutdown calls) before freeing the context.
 - **Why it matters:** a savestate releases the context and the next queued frame makes a new one. Before this, each pair of save and load leaked about 8 MB of address space. A 50-round loop on sp_a1_intro3 hit materialsystem's "OUT OF MEMORY" assert after 36 saves (tier0 wrote a minidump, `QueuedFrames::ensure_private_context` on the stack), and each savestate grew by 1 MB.
-- **Linux:** `CreateRenderContext` builds the same call queue inline and the ring frees it through `g_pMemAlloc`, so the same leak is likely; not checked (linked issue).
+- **Linux (#811):** `CreateRenderContext` (`IMaterialSystem` slot 118, `0x47070`) allocates the queued context (type 1, 0x2a0 bytes), and builds its `CMatCallQueue` at `+496` (`0x1f0`) with `0x4e770`. That constructor initialises the `CMemoryStack` at `+8` as "CMatCallQueue.m_Allocator[%d]" through `materials_memory_stack_init` (`0xb52c0`): 8 MB reserved, 64 KB committed at a time, 256 KB initial. The stack is at `+0x1f8`, as on Windows. The context's Shutdown (`0x6f460`) terms only the stacks at `+604` and `+636` (`m_Vertices`, `m_Indices`) with `materials_memory_stack_term` (`0xb5180`), never `+0x1f8`. So the GCC layout sets `queued_context_call_stack = 0x1f8`, and `QueuedFrames::release_context` terms it on both paths before the context is freed (`g_pMemAlloc->Free` on Linux).
+- **Linux evidence:** IDA (idalib) on `H:\Claude\p2-linux-re\materialsystem.so` (copied out of the WSL Linux install): the string "CMatCallQueue.m_Allocator[%d]" (`0x1190e3`), with three xrefs (`0x499c0` and `0x4c9b0`, two other functions that build a call queue inline, not on this path, and `0x4e770`, the call queue constructor that `0x47070` calls); the pseudocode of `0x47070`, `0x4e770` and `0x6f460`; and the seven xrefs to `0xb5180`, none of them with `+0x1f8`.
 - **Evidence:** IDA (idalib) on a copy of the binary: the constructor, Init and Shutdown above, and `find_bytes` for the stack-term signature (one match, `0x10076e60`).
 - **Status:** verified in game on Windows: `tests/game/savestate_loop.ps1` passes 150 saves and loads on 3 maps, with the savestate's size flat per map.
+- **Status (Linux, #811):** verified in game on Linux (native Linux Portal 2 under WSL, hidden on a virtual display, muted, `-ip 127.0.0.1`, 2026-12-07) with the same scenario, run one map per test because the slower copy doesn't fit three maps in the test mode's 300 s limit. All three maps passed with no crash:
+  - sp_a1_intro3: 60 saves and 60 loads, every savestate 538 MB.
+  - sp_a2_laser_intro: 50 and 50; the size settled once, from 528 to 545 MB after nine saves, then stayed at 545 MB.
+  - sp_a3_jump_intro: 50 and 50, 518 MB.
+  - The game's address space (`VmSize`, sampled every 5 s) stayed flat within each run, at about 3.5 to 3.65 GB, instead of growing 8 MB per round.
 
 ### materials_lock_render_data
 
