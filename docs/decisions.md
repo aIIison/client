@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · The challenge mode flags work in coop
+**Decision:** the challenge mode end flags must work in coop.
+**Means:** #841: a coop map the client starts in challenge mode outside the game's own challenge
+mode session (Solo Co-op from the Practice screen, a recorded partner, a chamber started with a
+partner) has its end flags on every load, the first one included. The client sets
+`sv_bonus_challenge` right before the server's level init, which is when the game decides whether
+to spawn the flags, through a new hook on `IServerGameDLL::LevelInit` (docs/re/engine_events.md).
+A coop map started with challenge mode off gets no flags, even right after a run with it on.
+
 ### 2026-12-07 · maintainer · The player guide moves to the wiki
 **Decision:** the player guide belongs on the repository's GitHub wiki rather than in `docs/`.
 **Means:** #838: the 15 pages of `docs/guide/` are wiki pages now (the index is Home, a sidebar

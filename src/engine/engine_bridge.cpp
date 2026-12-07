@@ -22,6 +22,7 @@ namespace p2sr {
 	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
 	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
 	std::atomic< EngineBridge::game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
+	std::atomic< EngineBridge::level_init_fn_t >            EngineBridge::m_original_level_init{ };
 	std::atomic< EngineBridge::start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
 	std::atomic< EngineBridge::stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
 	std::atomic< EngineBridge::set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
@@ -749,6 +750,12 @@ namespace p2sr {
 		}
 		m_hooked[ static_cast< std::size_t >( event_t::player_spawn ) ] = true;
 
+		// the level's start, before its entities spawn: challenge mode for
+		// a coop map's end flags (#841).
+		m_original_level_init.store( reinterpret_cast< level_init_fn_t >( *game_dll->LevelInitSlot( ) ), std::memory_order_release );
+		if( !m_level_init.install( game_dll->LevelInitSlot( ), reinterpret_cast< void* >( &LevelInit ) ) )
+			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge mode has no end flags" );
+
 		// entity inputs: AcceptInput is shared by every entity class. the
 		// detours install on the game thread, the only one that runs these
 		// functions, so their originals are set before any call reaches them.
@@ -825,6 +832,7 @@ namespace p2sr {
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
+		m_level_init.remove( );
 		m_demo_recorder_data.remove( );
 		m_set_signon_state.remove( );
 		m_stop_recording.remove( );
@@ -1294,6 +1302,32 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && simulating )
 			bridge->on_game_frame( );
+	}
+
+	void EngineBridge::challenge_at_level_init( const char* map, bool challenge ) noexcept {
+		std::snprintf( m_challenge_map, sizeof( m_challenge_map ), "%s", map ? map : "" );
+		m_challenge_at_init = challenge;
+	}
+
+	// the end flags' spawner reads sv_bonus_challenge's integer straight
+	// from the variable during level init (docs/re/engine_events.md), so
+	// writing the value fields is enough for it. the text stays as it was:
+	// the console set at level start (Client::level_started) then sees a
+	// change if there is one, puts the text in step and sends the value to
+	// a guest.
+	bool P2SR_THISCALL_HOOK EngineBridge::LevelInit( void* self P2SR_EDX, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+	                                                 bool background ) {
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed && map && bridge->m_challenge_map[ 0 ] && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
+			con_var_t* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" );
+			if( variable ) {
+				con_var_t* value = variable->m_parent ? variable->m_parent : variable;
+				value->m_integer = bridge->m_challenge_at_init ? 1 : 0;
+				value->m_float   = bridge->m_challenge_at_init ? 1.0f : 0.0f;
+			}
+		}
+
+		return m_original_level_init.load( std::memory_order_acquire )( self, map, entities, old_level, landmark, load_game, background );
 	}
 
 	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously ) {

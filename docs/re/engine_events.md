@@ -475,6 +475,9 @@ minute each. "Verified in game" below means the run printed the event or state d
   on `mp_coop_doors` in Solo Co-op the challenge mode timer ran, and after `mp_restart_level` it ran
   again from zero. The client's console prints `Unknown command: mp_restart_level` before the
   server runs it, as with `restart_level` (docs/re/restart.md).
+- **The end flags need it before the level spawns (#841):** see
+  [The challenge mode end flags' spawner](#the-challenge-mode-end-flags-spawner-841). Setting the cvar
+  at level start gives a coop map started that way a CM timer but no flags.
 - **Console commands from the client:** `EngineBridge::run_command` queues a line through
   `IVEngineClient::ClientCmd_Unrestricted`, slot 108 (docs/re/test_mode.md).
 
@@ -536,6 +539,48 @@ data description table, a name and offset per field, walked by script over the c
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Confidence:** observed. **Risks:** a game update moving fields. The Linux values ([Linux](#linux)) came from
   the same data-map walk, which is the check to repeat after an update.
+
+## The challenge mode end flags' spawner (#841)
+
+- **Module:** `server.dll` / `server.so`.
+- **Spawner:** a game system's level init (`0x103b01d0`, a slot of `CChallengeModeEndNodeKeys`'s
+  vtable) creates `challenge_mode_end_node` (`CreateEntityByName`, then its origin and angles,
+  then `DispatchSpawn`). It does so only if `sv_bonus_challenge`'s integer field (`[cvar + 0x30]`,
+  read straight from the variable, not through a getter) is non-zero at that moment, and only for
+  a map in a built-in table at `0x10791ae0`. That table has 99 entries of 28 bytes: the map name
+  pointer, then the origin and angles as six floats. It holds 51 single-player maps and the 48
+  coop challenge mode maps (`mp_coop_doors` at `-10440 -960 64`). `sp_a2_bts1` gets a second
+  node.
+- **When the cvar is set:** a match session's `ApplyGameSettings` sets it from `game/mode`
+  (`coop_challenge` for coop) or `options/play challenge` (single player), before the map
+  loads. `ss_map` from the menu comes out with it at 0. A load from inside a level
+  (`mp_restart_level`, `ss_map` after `disconnect`) keeps the last value.
+- **Seen in game** (probes on `mp_coop_doors`; `ent_dump` needs `sv_cheats 1` in multiplayer):
+  - with `sv_bonus_challenge 1; ss_map mp_coop_doors` from the menu, the cvar read 0 at level
+    start and `ent_dump challenge_mode_end_node` said `no such entity`;
+  - with `sv_bonus_challenge 1; mp_restart_level`, the node was there (skin 3, no flag touched);
+  - a Solo Co-op start without challenge mode right after one with it still had the node.
+- **`IServerGameDLL::LevelInit`, ServerGameDLL005 slot 2:** `0x101722e0` on Windows; `0x807cd0` on
+  Linux (`_ZTV14CServerGameDLL` + 8, slot 2). It parses the map's entities (`CMapLoadEntityFilter`
+  on Windows, the `logic_autosave` Save/Kill pair when loading a save on both) and runs the game
+  systems' level init. On both, slot 4 of the same table is `GameFrame` (Windows `0x1016fa50`,
+  Linux `0x8050f0`), the slot the client already hooks. The function takes
+  `( map, entities, old level, landmark, load game, background )`.
+- **What the client does:** for a coop map it starts itself (`ss_map` for Solo Co-op,
+  `changelevel` with a partner), `EngineBridge::LevelInit` sets the cvar's integer and float to
+  the start's challenge mode choice before calling the original, on every level init of that map,
+  until another map starts. It leaves the text, so the console set at level start
+  (`Client::level_started`) still sees a change, puts the text in step and replicates it.
+  `tests/game/coop_cm_flags.cfg` checks it on `mp_coop_doors`:
+  - on the first load the node is there, and moving the player onto it fires `cm_flags`;
+  - the same after a restart;
+  - with challenge mode off, there is no node.
+- **Evidence:** IDA on the installed `server.dll` (decompiled `0x101722e0`, `0x1016fa50`) and on
+  `server.so` (disassembled `0x807cd0`, vtable read at `0xd8c868`); the spawner and the table from
+  the p2decompiled server output (`CChallengeModeEndNodeKeys_vfunc_5`), with the table read from
+  the shipped `server.dll`.
+- **Confidence:** observed. **Status:** verified in game on Windows; the Linux slot is static
+  only.
 
 ## Starting a challenge mode run (#85)
 

@@ -301,7 +301,15 @@ namespace p2sr::sdk {
 	class IServerGameDLL final : public Interface {
 	public:
 		static constexpr const char* version{ "ServerGameDLL005" };
+		static constexpr std::size_t level_init_slot{ 2 };
 		static constexpr std::size_t game_frame_slot{ 4 };
+
+		// LevelInit( map, entities, old level, landmark, load game,
+		// background): parses the map's entities and runs the game systems'
+		// level init (docs/re/engine_events.md, #841).
+		void** LevelInitSlot( ) noexcept {
+			return method_slot( level_init_slot );
+		}
 
 		void** GameFrameSlot( ) noexcept {
 			return method_slot( game_frame_slot );
