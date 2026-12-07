@@ -112,6 +112,7 @@ New-Item -ItemType Directory -Force $output | Out-Null
 # the client keeps its config, history and logs for this run here, so a
 # benchmark never touches the user's own data and loads none of their mods.
 $userData = Join-Path $output 'user-data'
+Initialize-TestConfig -UserData $userData
 
 $variants = @(foreach ($spec in $Variant) {
     $separator = $spec.IndexOf('=')
