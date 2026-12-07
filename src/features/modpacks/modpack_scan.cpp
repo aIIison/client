@@ -176,6 +176,40 @@ namespace p2sr::modpacks {
 			return files;
 		}
 
+		// whether a VPK at the top of the modpacks folder (its name as
+		// normalize_path spells it) is a modpack of its own (#837): a
+		// directory file, or a single file VPK. an archive of a directory
+		// file there belongs to that file's modpack. top holds every top
+		// file's name, spelled the same way.
+		bool vpk_pack( const std::string& path, const std::vector< std::string >& top ) {
+			if( !ends_with( path, ".vpk" ) )
+				return false;
+			const std::string base = archive_base( path );
+			return base.empty( ) || std::find( top.begin( ), top.end( ), base + dir_suffix ) == top.end( );
+		}
+
+		// a modpack that is one VPK at the top of the modpacks folder: the
+		// file, with its archives next to it when it is a directory file.
+		pack_files_t list_vpk_pack( const fs::path& packs, const fs::path& file, pack_info_t& info ) {
+			const std::string                                 path = normalize_path( file.filename( ).u8string( ).c_str( ) );
+			std::vector< std::pair< std::string, fs::path > > top_vpks{ { path, file } };
+			if( ends_with( path, dir_suffix ) ) {
+				const std::string base = without_suffix( path, dir_suffix );
+				std::error_code   error;
+				for( fs::directory_iterator it{ packs, error }, end; !error && it != end; it.increment( error ) ) {
+					std::error_code   type_error;
+					const std::string other = normalize_path( it->path( ).filename( ).u8string( ).c_str( ) );
+					if( it->is_regular_file( type_error ) && archive_base( other ) == base )
+						top_vpks.emplace_back( other, it->path( ) );
+				}
+			}
+
+			pack_files_t files;
+			files.m_vpks = group_vpks( std::move( top_vpks ) );
+			info.m_vpks  = files.m_vpks.size( );
+			return files;
+		}
+
 		// a VPK's header and tree, and none of its data: a single file VPK
 		// holds its data after the tree.
 		bool read_vpk_tree( const fs::path& path, std::string& bytes, vpk_header_t& header ) {
@@ -317,14 +351,27 @@ namespace p2sr::modpacks {
 	}
 
 	std::vector< std::string > find_packs( const std::string& folder ) {
-		std::vector< std::string > names;
-		std::error_code            error;
+		std::vector< std::string >                           names;
+		std::vector< std::pair< std::string, std::string > > files;  // a top file's name as normalize_path spells it, and on disk
+		std::error_code                                      error;
 		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end; it.increment( error ) ) {
 			std::error_code   type_error;
 			const std::string name = it->path( ).filename( ).u8string( );
-			if( it->is_directory( type_error ) && valid_pack_name( name ) )
+			if( !valid_pack_name( name ) )
+				continue;
+			if( it->is_directory( type_error ) )
 				names.push_back( name );
+			else if( it->is_regular_file( type_error ) )
+				files.emplace_back( normalize_path( name.c_str( ) ), name );
 		}
+
+		// a VPK at the top is a modpack too, named as the file is (#837).
+		std::vector< std::string > top;
+		for( const auto& file : files )
+			top.push_back( file.first );
+		for( const auto& [ path, name ] : files )
+			if( vpk_pack( path, top ) )
+				names.push_back( name );
 		std::sort( names.begin( ), names.end( ) );
 
 		return names;
@@ -425,10 +472,12 @@ namespace p2sr::modpacks {
 		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
 		for( const pack_order_t& pack : result.m_order ) {
 			pack_info_t info;
-			info.m_name               = pack.m_name;
-			info.m_enabled            = pack.m_enabled;
-			const fs::path     folder = packs / fs::u8path( pack.m_name );
-			const pack_files_t files  = list_pack( folder, info );
+			info.m_name            = pack.m_name;
+			info.m_enabled         = pack.m_enabled;
+			const fs::path  folder = packs / fs::u8path( pack.m_name );
+			std::error_code type_error;
+			// a folder, or one VPK at the top of the modpacks folder (#837).
+			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info ) : list_pack( folder, info );
 
 			// its own VPKs, read for a pack that is off too: the page shows
 			// a refusal before the pack is switched on.

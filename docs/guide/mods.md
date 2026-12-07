@@ -41,9 +41,12 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
 
 ## Modpacks
 
-*Settings > Modpacks* lists the modpack folders in their load order. A modpack is a folder in the
+*Settings > Modpacks* lists the modpacks in their load order. A modpack is a folder in the
 `modpacks` folder of your data folder, with loose files in the game's layout (`materials/...`,
-`models/...`) or VPK files. The page names the folder if you have none yet.
+`models/...`) or VPK files. A VPK put straight into the `modpacks` folder is a modpack too, named
+after its file: one `.vpk` on its own, or a `name_dir.vpk` with its `name_000.vpk` and so on next
+to it (those archives go with it and aren't modpacks of their own). The page names the folder if
+you have none yet.
 
 - **VPK files** go at the top of the modpack's folder: one `.vpk` file on its own, or a
   `name_dir.vpk` with its `name_000.vpk`, `name_001.vpk` and so on next to it. The game reads

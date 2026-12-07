@@ -11,7 +11,9 @@
 // the client builds from a modpack's loose materials and models (#415) and
 // from its loose sounds (#416), and the copies of its own VPKs (#606: a
 // single .vpk, or a <name>_dir.vpk with its archives, at the top of its
-// folder; version 1 only, docs/re/modpacks.md "The VPK format"). reads and writes files,
+// folder, or such a VPK at the top of the modpacks folder as a modpack of
+// its own, #837; version 1 only, docs/re/modpacks.md "The VPK format").
+// reads and writes files,
 // so it runs on the modpacks' worker, never on the game thread. everything
 // it writes goes to the client's own cache folder; a modpack folder is only
 // read.
@@ -61,7 +63,9 @@ namespace p2sr::modpacks {
 		std::string                 m_error;  // the folder itself couldn't be read
 	};
 
-	// the modpack folders in folder with a name valid_pack_name takes, sorted.
+	// the modpacks in folder with a name valid_pack_name takes, sorted: its
+	// folders, and the VPKs at its top (a single file, or a directory file;
+	// a directory file's archives go with it), named as the file is.
 	std::vector< std::string > find_packs( const std::string& folder );
 
 	// the order merged with the modpacks found, every enabled one scanned

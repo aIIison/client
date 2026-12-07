@@ -23,15 +23,17 @@
 # the steps' markers.
 #
 # -Players and -Vpk (#606) are cases of their own, each one hidden run: see
-# their blocks below.
+# their blocks below. -TopVpk (#837) runs the -Vpk case with each VPK put
+# straight into the modpacks folder, a modpack of its own named as the file.
 #
-#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk]
+#   pwsh tests/game/modpacks.ps1 [-Watch | -Players | -Vpk | -TopVpk]
 param(
     [string]$Build = '',
     [string]$Game = '',
     [switch]$Watch,
     [switch]$Players,
-    [switch]$Vpk
+    [switch]$Vpk,
+    [switch]$TopVpk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -431,8 +433,11 @@ function New-Vpk([hashtable]$Files, [switch]$Single) {
 # set's archive rewritten blue, Reload picks it up once the map is left (a
 # modpack's own VPK may stream a sound, so it never comes out in a map);
 # switched off, both go when the map is left and the stock wall is back.
-# "c_phy", a VPK holding a .phy, is refused.
-if ($Vpk) {
+# "c_phy", a VPK holding a .phy, is refused. With -TopVpk (#837) the same
+# VPKs sit straight in the modpacks folder: the modpacks are a_set_dir.vpk
+# (with a_set_000.vpk), b_single.vpk and c_phy.vpk.
+if ($Vpk -or $TopVpk) {
+    $names = if ($TopVpk) { @{ Set = 'a_set_dir.vpk'; Single = 'b_single.vpk'; Phy = 'c_phy.vpk' } } else { @{ Set = 'a_set'; Single = 'b_single'; Phy = 'c_phy' } }
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-vpk-' + [guid]::NewGuid().ToString('N'))
     $state = @{ Material = $null; Edited = $false }
     function Get-WallFiles([string]$Name, [byte]$Red, [byte]$Green, [byte]$Blue) {
@@ -444,6 +449,11 @@ if ($Vpk) {
     }
     function Write-Pack([string]$Pack, [string]$Name, $Vpk) {
         $folder = Join-Path $data "modpacks/$Pack"
+        if ($TopVpk) {
+            # straight in the modpacks folder, named after the modpack.
+            $folder = Join-Path $data 'modpacks'
+            $Name = $Pack -replace '\.vpk$', ''
+        }
         New-Item -ItemType Directory -Force -Path $folder | Out-Null
         if ($Name.EndsWith('_dir')) {
             [IO.File]::WriteAllBytes((Join-Path $folder "$Name.vpk"), $Vpk.Dir)
@@ -452,7 +462,7 @@ if ($Vpk) {
             [IO.File]::WriteAllBytes((Join-Path $folder "$Name.vpk"), $Vpk.Dir)
         }
     }
-    Write-Pack 'c_phy' 'c_phy' (New-Vpk @{ 'models/p2sr_vpk/box.phy' = [byte[]](1, 2, 3, 4) } -Single)
+    Write-Pack $names.Phy 'c_phy' (New-Vpk @{ 'models/p2sr_vpk/box.phy' = [byte[]](1, 2, 3, 4) } -Single)
 
     $cfg = @"
 p2sr_wait 60
@@ -478,7 +488,7 @@ p2sr_wait 60
 echo [vpk] listed
 p2sr_modpacks
 echo [vpk] single
-p2sr_modpacks_enable b_single 1
+p2sr_modpacks_enable $($names.Single) 1
 p2sr_wait_event level_start 120
 sv_cheats 1
 setpos -1344 3760 -96
@@ -488,7 +498,7 @@ echo [vpk] single done
 p2sr_modpacks
 p2sr_test_capture vpk_single
 echo [vpk] set
-p2sr_modpacks_enable a_set 1
+p2sr_modpacks_enable $($names.Set) 1
 p2sr_wait_event level_start 120
 sv_cheats 1
 setpos -1344 3760 -96
@@ -517,8 +527,8 @@ setang 30 0 0
 p2sr_wait 120
 p2sr_test_capture vpk_edited
 echo [vpk] off
-p2sr_modpacks_enable a_set 0
-p2sr_modpacks_enable b_single 0
+p2sr_modpacks_enable $($names.Set) 0
+p2sr_modpacks_enable $($names.Single) 0
 p2sr_wait 120
 echo [vpk] off waits
 p2sr_modpacks
@@ -548,11 +558,11 @@ p2sr_pass
                 if ($found.Count -gt 0) { $state.Material = $found[$found.Count - 1].Value.ToLowerInvariant() -replace '\.vmt$', '' }
             }
             if (-not $state.Material) { $state.Material = 'unknown' }
-            Write-Pack 'b_single' 'Single' (New-Vpk (Get-WallFiles 'single' 255 0 0) -Single)
-            Write-Pack 'a_set' 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 255 0))
+            Write-Pack $names.Single 'Single' (New-Vpk (Get-WallFiles 'single' 255 0 0) -Single)
+            Write-Pack $names.Set 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 255 0))
         }
         if (-not $state.Edited -and ($lines -contains '[vpk] edit')) {
-            Write-Pack 'a_set' 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 0 255))
+            Write-Pack $names.Set 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 0 255))
             $state.Edited = $true
         }
     }
@@ -562,8 +572,8 @@ p2sr_pass
     $checks['a material was found under the crosshair'] = $state.Material -and $state.Material -ne 'unknown'
     $listed = Get-MarkerState $lines '[vpk] listed'
     Write-Host "listed: $listed"
-    $phy = @($lines | Where-Object { $_ -like 'c_phy: *' } | Select-Object -First 1)
-    Write-Host "c_phy: $phy"
+    $phy = @($lines | Where-Object { $_ -like "$($names.Phy): *" } | Select-Object -First 1)
+    Write-Host "$($names.Phy): $phy"
     $checks['a VPK holding a .phy is refused'] = "$phy" -match 'contains collision files \(\.phy\), which modpacks can''t change: models/p2sr_vpk/box\.phy'
     $steps = [ordered]@{ 'single done' = '1 mounted'; 'set done' = '2 mounted'; 'edit waits' = '2 mounted'; 'edit applied' = '2 mounted'; 'off waits' = '2 mounted'; 'off applied' = '0 mounted' }
     foreach ($step in $steps.Keys) {
