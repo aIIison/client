@@ -1,22 +1,20 @@
 cmake_minimum_required(VERSION 3.24)
 project(p2sr_client LANGUAGES C CXX)
 
-# the client's version has one source, the release tag: the release workflow
-# builds tag v1.2.3 with P2SR_VERSION=1.2.3 (as -D or in the environment). Any
-# other build is 0.0.0-dev. It is compiled in (core/version.h) and written
-# next to the binaries as version.txt, which scripts/package.ps1 names the
-# packages after.
-if(NOT P2SR_VERSION)
-  if(DEFINED ENV{P2SR_VERSION} AND NOT "$ENV{P2SR_VERSION}" STREQUAL "")
-    set(P2SR_VERSION "$ENV{P2SR_VERSION}")
-  else()
-    set(P2SR_VERSION "0.0.0-dev")
-  endif()
+# the client's version: a release build's comes from its tag, as the release
+# workflow builds tag v1.2.3 with P2SR_VERSION=1.2.3 (as -D or in the
+# environment). Any other build is 0.0.0-dev.<commits>+<short hash>, .dirty
+# with local changes (#822), worked out by cmake/version.cmake on every build
+# (the p2sr_version target). It is compiled in from the generated
+# p2sr_version.h (core/version.h) and written next to the binaries as
+# version.txt, which scripts/package.ps1 names the packages after.
+if(NOT P2SR_VERSION AND DEFINED ENV{P2SR_VERSION} AND NOT "$ENV{P2SR_VERSION}" STREQUAL "")
+  set(P2SR_VERSION "$ENV{P2SR_VERSION}")
 endif()
-if(NOT P2SR_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$")
+if(P2SR_VERSION AND NOT P2SR_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$")
   message(FATAL_ERROR "P2SR_VERSION '${P2SR_VERSION}' isn't a version like 1.2.3 or 1.2.3-rc.1")
 endif()
-message(STATUS "P2SR Client version ${P2SR_VERSION}")
+set(P2SR_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   message(FATAL_ERROR "P2SR Client targets Portal 2 on Windows and Linux")
@@ -50,10 +48,19 @@ set(P2SR_AREAS
   leaderboard
 )
 
-set(P2SR_INCLUDE_DIRECTORIES)
+set(P2SR_INCLUDE_DIRECTORIES "${P2SR_GENERATED_DIR}")
 foreach(area IN LISTS P2SR_AREAS)
   list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/${area}")
 endforeach()
+
+# the version, again on every build: the header changes only with it.
+add_custom_target(p2sr_version ALL
+  COMMAND ${CMAKE_COMMAND} "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}" "-DHEADER=${P2SR_GENERATED_DIR}/p2sr_version.h"
+          "-DTEXT=${P2SR_GENERATED_DIR}/version.txt" "-DRELEASE=${P2SR_VERSION}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake"
+  BYPRODUCTS "${P2SR_GENERATED_DIR}/p2sr_version.h" "${P2SR_GENERATED_DIR}/version.txt"
+  COMMENT "P2SR Client version"
+  VERBATIM
+)
 
 # P2SR_LIBRARY_SOURCES: everything the core library and the tests share.
 # P2SR_CORE_ENTRY_SOURCES: the core library's per-OS entry point only.
@@ -79,7 +86,7 @@ endforeach()
 # one place for the flags every first-party target uses.
 function(p2sr_configure_target target)
   target_include_directories(${target} PRIVATE ${P2SR_INCLUDE_DIRECTORIES})
-  target_compile_definitions(${target} PRIVATE P2SR_VERSION="${P2SR_VERSION}")
+  add_dependencies(${target} p2sr_version)
   if(MSVC)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
     target_compile_options(${target} PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /external:W0)
@@ -167,7 +174,10 @@ add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/triggers/base" "$<TARGET_FILE_DIR:p2sr_core>/triggers/base"
   VERBATIM
 )
-file(GENERATE OUTPUT "$<TARGET_FILE_DIR:p2sr_core>/version.txt" CONTENT "${P2SR_VERSION}\n")
+add_custom_command(TARGET p2sr_core POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${P2SR_GENERATED_DIR}/version.txt" "$<TARGET_FILE_DIR:p2sr_core>/version.txt"
+  VERBATIM
+)
 
 # converts a portal2-mtriggers checkout into those sets (scripts/triggers_base.ps1).
 add_executable(triggers_import tools/triggers_import/main.cpp)

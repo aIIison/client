@@ -84,8 +84,14 @@ namespace p2sr::tests {
 			                     order( "0.2.0-rc.1", "0.2.0" ) < 0 && order( "0.2.0-rc.2", "0.2.0-rc.10" ) < 0;
 			const bool dev = is_dev_build( "0.0.0-dev" ) && is_dev_build( "0.0.0" ) && is_dev_build( "" ) && is_dev_build( nullptr ) && !is_dev_build( "0.1.0" ) &&
 			                 !is_dev_build( "0.2.0-rc.1" );
+			// a build's own version (#822): commits and hash, maybe dirty. it
+			// reads, stays a dev build, comes before the first release, and a
+			// later commit is newer.
+			const bool commit_builds = parse_version( "0.0.0-dev.912+1a2b3c4d.dirty", parsed ) && parsed.m_pre == "dev.912" && is_dev_build( "0.0.0-dev.912+1a2b3c4d" ) &&
+			                           is_dev_build( "0.0.0-dev.912+1a2b3c4d.dirty" ) && order( "0.0.0-dev.912+1a2b3c4d", "0.0.1" ) < 0 &&
+			                           order( "0.0.0-dev.913+ffff0000", "0.0.0-dev.912+1a2b3c4d" ) > 0 && order( "0.0.0-dev.912+1a2b3c4d", "0.0.0-dev" ) > 0;
 
-			return parsing && ordered && numbers && dev;
+			return parsing && ordered && numbers && dev && commit_builds;
 		}
 
 		bool test_parse_release( ) {
