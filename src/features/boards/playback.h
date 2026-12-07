@@ -22,8 +22,8 @@ namespace p2sr::hud {
 // when a seek back plays the demo again from its start (#426); the
 // controls stay up through that. The length comes from the demo's header when
 // the demo was played through the client. The whole demo UI (the controls,
-// the HUD and notices) can fade out while the demo plays on (#717); the keys
-// still work. Everything on the game thread.
+// the HUD and notices) can fade out while the demo plays on (#717), or only
+// the bar (#805); the keys still work. Everything on the game thread.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -125,6 +125,17 @@ namespace p2sr::boards {
 			return m_clean;
 		}
 
+		// the player hid only the playback bar (#805).
+		bool bar_hidden( ) const noexcept {
+			return m_bar_hidden;
+		}
+
+		// the bar is out of sight, alone or with the whole demo UI: nothing
+		// on screen takes a click.
+		bool bar_out_of_sight( ) const noexcept {
+			return m_clean || m_bar_hidden;
+		}
+
 		bool paused( ) const noexcept {
 			return m_paused;
 		}
@@ -160,8 +171,12 @@ namespace p2sr::boards {
 		// the whole demo UI faded out, or back in.
 		bool set_clean( bool clean );
 
+		// only the playback bar faded out, or back in; the HUD stays. hiding
+		// the whole demo UI hides the bar whatever this says.
+		bool set_bar_hidden( bool hidden );
+
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
-		// step, R back to the start, H the demo UI, Escape stop.
+		// step, R back to the start, H the demo UI, C the bar, Escape stop.
 		void key( std::int32_t key );
 
 		// p2sr_playback <control>: the same controls from the console, for
@@ -206,6 +221,7 @@ namespace p2sr::boards {
 		// bound values.
 		bool                                   m_paused{ };
 		bool                                   m_clean{ };
+		bool                                   m_bar_hidden{ };
 		std::int32_t                           m_speed{ normal_speed };
 		std::int32_t                           m_position{ };
 		bool                                   m_has_length{ };

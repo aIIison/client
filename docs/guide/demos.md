@@ -111,6 +111,10 @@ player's values.
 To see only the game, press **H** (or **Hide UI** in the playback bar). The demo plays on, the bar's
 keys still work, and **H** brings everything back. So does the end of the demo.
 
+To keep the HUD but hide the playback bar, press **C** (or **Hide bar**). **C** brings the bar
+back; **H** still hides everything, and brings back the HUD without the bar. Both are also on the
+Binds page under **Demos**, for a key of your own.
+
 ## The playback bar
 
 While a demo plays, a bar at the bottom shows its title, the elapsed time and the length, with a
@@ -125,6 +129,7 @@ seek bar you can click. The buttons:
 | **Frame** | F | One frame forward |
 | **Slower** / **Faster** | Down / Up arrow | Changes the speed, shown between them |
 | **Blue: name** / **Orange: name** | B | A coop run from a board: switches to that player's side |
+| **Hide bar** | C | Fades out only the bar; the HUD stays. **C** brings it back |
 | **Hide UI** | H | Fades out the bar, the HUD and notices; **H** brings them back |
 | **Stop** | Esc | Ends the demo |
 
