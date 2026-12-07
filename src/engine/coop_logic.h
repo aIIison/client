@@ -126,8 +126,9 @@ namespace p2sr {
 
 	// the order of those within a level: the level resumes the first time
 	// the variable is set to 0 after the fadeout, and its transition is the
-	// first transition video. timed: a coop session out of challenge mode;
-	// otherwise nothing is reported. nothing here allocates.
+	// first transition video after the resume (one before it is the waiting
+	// or joining video of online coop, #827). timed: a coop session out of
+	// challenge mode; otherwise nothing is reported. nothing here allocates.
 	class CoopLevelTracker {
 	public:
 		// the level ended (map change, restart, disconnect): the next one
@@ -142,7 +143,7 @@ namespace p2sr {
 		bool fullscreen( std::int32_t value, bool timed ) noexcept;
 
 		// playvideo_end_level_transition ran. true: the level's transition
-		// starts now.
+		// starts now; never before the level resumed.
 		bool transition( bool timed ) noexcept;
 
 	private:

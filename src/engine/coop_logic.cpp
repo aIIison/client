@@ -214,7 +214,9 @@ namespace p2sr {
 	}
 
 	bool CoopLevelTracker::transition( bool timed ) noexcept {
-		if( !timed || m_transitioned )
+		// before the resume it's the waiting or joining video of an online
+		// player who spawned without the partner (#827), not the level's end.
+		if( !timed || !m_resumed || m_transitioned )
 			return false;
 
 		m_transitioned = true;
