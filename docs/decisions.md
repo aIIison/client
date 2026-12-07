@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · No coop loading videos
+**Decision:** the game's coop loading videos shouldn't play; keeping them from starting is better
+than stopping them once they run.
+**Means:** #823 keeps the four coop loading videos (`coop_bots_load`, `coop_bots_load_wave`,
+`coop_bluebot_load`, `coop_orangebot_load`) from starting in the client's
+`playvideo_end_level_transition` wrap, on the host and the guest; the client's loading screen
+covers those loads. Other videos play as before. docs/re/coop.md and docs/guide/coop.md are
+updated.
+
 ### 2026-12-07 · maintainer · Dev builds say which commit they are
 **Decision:** a build made from a checkout shouldn't all report the same `0.0.0-dev`; each one
 should carry its own version so testers and bug reports can tell builds apart.

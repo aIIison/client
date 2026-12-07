@@ -531,6 +531,17 @@ namespace p2sr::tests {
 			return flows && none && waiting && kept && std::strcmp( coop_link_name( coop_link_t::online ), "online" ) == 0;
 		}
 
+		// the four coop loading videos are kept from starting (#823); any other
+		// video, and a missing argument, plays as before.
+		bool test_coop_loading_videos( ) {
+			for( const char* video : coop_loading_videos ) {
+				if( !coop_loading_video( video ) )
+					return false;
+			}
+			return coop_loading_video( "COOP_BOTS_LOAD" ) && !coop_loading_video( "p2_menu01" ) && !coop_loading_video( "coop_bts_radar" ) &&
+			       !coop_loading_video( "coop_bots_load_" ) && !coop_loading_video( "" ) && !coop_loading_video( nullptr );
+		}
+
 		// the level resumes at the first fullscreen 0 after the fadeout, once
 		// per level, and its transition is the first transition video; out of
 		// a coop session or in challenge mode nothing is reported.
@@ -1739,6 +1750,7 @@ namespace p2sr::tests {
 		    { "coop_partner_host", test_coop_partner_host },
 		    { "coop_partner_guest", test_coop_partner_guest },
 		    { "coop_connection", test_coop_connection },
+		    { "coop_loading_videos", test_coop_loading_videos },
 		    { "coop_level_tracker", test_coop_level_tracker },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },

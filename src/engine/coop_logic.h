@@ -117,6 +117,13 @@ namespace p2sr {
 	inline constexpr const char* coop_transition_fadeout_command{ "stop_transition_videos_fadeout" };
 	inline constexpr const char* coop_primary_fullscreen_variable{ "ss_force_primary_fullscreen" };
 
+	// the coop loading videos (#823, docs/re/coop.md "The coop loading
+	// videos"): the movies the game plays over a coop level change through
+	// playvideo_end_level_transition. the client's loading screen covers the
+	// load instead, so these never start. any other video plays as before.
+	inline constexpr const char* coop_loading_videos[]{ "coop_bots_load", "coop_bots_load_wave", "coop_bluebot_load", "coop_orangebot_load" };
+	bool                         coop_loading_video( const char* name ) noexcept;
+
 	// the order of those within a level: the level resumes the first time
 	// the variable is set to 0 after the fadeout, and its transition is the
 	// first transition video. timed: a coop session out of challenge mode;

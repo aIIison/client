@@ -1,5 +1,7 @@
 #include "coop_logic.h"
 
+#include "text.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -199,6 +201,16 @@ namespace p2sr {
 
 		m_resumed = true;
 		return true;
+	}
+
+	bool coop_loading_video( const char* name ) noexcept {
+		if( !name )
+			return false;
+		for( const char* video : coop_loading_videos ) {
+			if( equal_without_case( name, video ) )
+				return true;
+		}
+		return false;
 	}
 
 	bool CoopLevelTracker::transition( bool timed ) noexcept {
