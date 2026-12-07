@@ -8,6 +8,7 @@
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "demo_player.h"
+#include "player_model.h"
 #include "demo_recorder_data.h"
 #include "detour.h"
 #include "events.h"
@@ -250,6 +251,15 @@ namespace p2sr {
 		// after the hooks came out, or where the recorder's slot isn't known.
 		DemoRecorderData* demo_recorder_data( ) noexcept {
 			return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
+		}
+
+		// the ghost's player model (#665, player_model.h), as the player in
+		// control looks; with no pose it goes. false when it can't be drawn
+		// (p2sr_status says why). game thread only.
+		bool show_ghost_model( const player_pose_t* pose );
+		// it shows the game's own model, as the player's wasn't known.
+		bool ghost_model_default( ) const noexcept {
+			return m_player_model.uses_default( );
 		}
 
 		DemoPlayer* demo_player( ) noexcept {
@@ -687,6 +697,7 @@ namespace p2sr {
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
+		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
 		sdk::IFileSystem*                   m_file_system{ };
 		char                                m_demo_folder[ 260 ]{ };       // the search path start_recording added

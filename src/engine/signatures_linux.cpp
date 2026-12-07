@@ -98,6 +98,24 @@ namespace p2sr::game {
 			signatures.model_info_get_model_index_slot = 3;
 			signatures.model_info_get_model_name_slot  = 4;
 
+			// docs/re/ghost.md, "The player model" (#665).
+			signatures.temp_models                        = "83 78 14 01 F3 0F 59 D8 A1 ? ? ? ? F3 0F 10 4B 08";
+			signatures.xref_temp_models_global            = 9;
+			signatures.temp_models_spawn_slot             = 12;
+			signatures.temp_model_die                     = 0xdb8;
+			signatures.client_unknown_alpha_property_slot = 10;
+			signatures.pose_entity                        = "5A 59 50 56 E8 ? ? ? ? 8B 03 83 C4 10 8B 80 ? ? ? ? 3D ? ? ? ? 0F 85 ? ? ? ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 89 C2 B8 ? ? ? ? 84 D2 75 07 89 D8 E8 ? ? ? ? 83 EC 08 50 56 E8 ? ? ? ? 59 8D 86 ? ? ? ? 5D 50 56 E8 ? ? ? ? 58 5A 68 ? ? ? ? 56 E8 ? ? ? ? 59 BA 00 00 00 00 5D 83 F8 FF 0F 44 C2 50 56 E8 ? ? ? ? 58 5A 6A 00 56 E8 ? ? ? ?";
+			signatures.xref_pose_entity_set_origin        = 4;
+			signatures.xref_pose_entity_set_angles        = 66;
+			signatures.xref_pose_entity_lookup_sequence   = 94;
+			signatures.xref_pose_entity_set_sequence      = 114;
+			signatures.xref_pose_entity_set_cycle         = 124;
+			signatures.temp_model_renderable              = 4;
+			signatures.renderable_slots                   = 45;
+			signatures.renderable_vtable_prefix           = 2;
+			signatures.renderable_draw_model_slot         = 9;
+			signatures.renderable_model_renderable_slot   = 44;
+
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
 			signatures.entity_target_name     = 0xd8;

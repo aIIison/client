@@ -82,6 +82,24 @@ namespace p2sr::game {
 			signatures.model_info_get_model_name_slot  = 3;
 			signatures.scoreboard_message_type         = 60;
 
+			// docs/re/ghost.md, "The player model" (#665).
+			signatures.temp_models                        = "83 79 14 01 8B 0D ? ? ? ? F3 0F 59 CB F3 0F 59 D3 7E 6A";
+			signatures.xref_temp_models_global            = 6;
+			signatures.temp_models_spawn_slot             = 11;
+			signatures.temp_model_die                     = 0xdd0;
+			signatures.client_unknown_alpha_property_slot = 9;
+			signatures.pose_entity                        = "8B CE E8 ? ? ? ? 8B 07 8B 50 08 8B CF FF D2 50 8B CE E8 ? ? ? ? 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 83 F8 FF 75 02 33 C0 50 8B CE E8 ? ? ? ? 0F 57 C0 51 8B CE F3 0F 11 04 24 E8 ? ? ? ?";
+			signatures.xref_pose_entity_set_origin        = 2;
+			signatures.xref_pose_entity_set_angles        = 19;
+			signatures.xref_pose_entity_lookup_sequence   = 45;
+			signatures.xref_pose_entity_set_sequence      = 60;
+			signatures.xref_pose_entity_set_cycle         = 76;
+			signatures.temp_model_renderable              = 4;
+			signatures.renderable_slots                   = 45;
+			signatures.renderable_vtable_prefix           = 1;
+			signatures.renderable_draw_model_slot         = 9;
+			signatures.renderable_model_renderable_slot   = 44;
+
 			signatures.entity_class_name      = 0x60;
 			signatures.entity_flags           = 0xcc;
 			signatures.entity_target_name     = 0xd0;

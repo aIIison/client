@@ -393,6 +393,28 @@ namespace p2sr::tests {
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
 		}
 
+		// the player model (#665, #806): the robot's own, how it stands, and
+		// its colour: the figure's fill, half-opaque accent, scaled by opacity.
+		bool test_ghost_model( ) {
+			const bool models = std::strcmp( default_player_model( robot_t::none ), "models/player/chell/player.mdl" ) == 0 &&
+			                    std::strcmp( default_player_model( robot_t::blue ), "models/player/ballbot/ballbot.mdl" ) == 0 &&
+			                    std::strcmp( default_player_model( robot_t::orange ), "models/player/eggbot/eggbot.mdl" ) == 0;
+
+			sample_t            sample{ 0, { 1, 2, 3 }, { 30, 90, 0 } };
+			const player_pose_t stands = ghost_pose( sample, { }, 1.5, 1.0f );
+			const player_pose_t runs   = ghost_pose( sample, { 0, 175, 0 }, 0.0, 0.5f );  // forward
+			const player_pose_t strafe = ghost_pose( sample, { 175, 0, 0 }, 0.0, 1.0f );  // to its right
+			sample.m_airborne          = true;
+			const player_pose_t jumps  = ghost_pose( sample, { 0, 175, 100 }, 0.0, 1.0f );
+			sample.m_ducked            = true;
+			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
+			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
+			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) && near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) &&
+			       stands.m_colour == 0x805B9DFFu && runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) &&
+			       ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 && near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) && jumps.m_animation == player_animation_t::air &&
+			       ducks.m_animation == player_animation_t::crouch && sneaks.m_animation == player_animation_t::crouch_walk;
+		}
+
 		// the boards' side of a run's demo, as the test sets it.
 		struct fake_boards_t {
 			demo_state_t        m_state{ demo_state_t::downloading };
@@ -549,6 +571,7 @@ namespace p2sr::tests {
 		    { "ghost timeline", test_ghost_timeline },
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
+		    { "ghost model", test_ghost_model },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },

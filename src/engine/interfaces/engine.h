@@ -216,11 +216,22 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VEngineModel016 owns model-instance transfers during ragdoll creation.
+	class IMaterial;
+
+	// VEngineModel016 owns model-instance transfers during ragdoll creation,
+	// and the material every model drawn next is drawn with.
 	class IVModelRender final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineModel016" };
+		static constexpr std::size_t forced_material_override_slot{ 1 };
 		static constexpr std::size_t change_instance_slot{ 7 };
+
+		// every model drawn until it is called again with null is drawn in
+		// material, whatever its own are; type 0 is the plain override. it
+		// hands both to the studio renderer (docs/re/ghost.md).
+		void ForcedMaterialOverride( IMaterial* material, int type ) {
+			call_virtual< void, IMaterial*, int >( this, forced_material_override_slot, material, type );
+		}
 
 		Address ChangeInstanceAddress( ) const noexcept {
 			return method( change_instance_slot );

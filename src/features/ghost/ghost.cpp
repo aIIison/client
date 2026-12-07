@@ -457,7 +457,19 @@ namespace p2sr::ghost {
 		if( opacity > 0.0f )
 			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity );
 
-		if( opacity > 0.0f )
+		// the player model where the game can draw it, else the figure. it
+		// stands as the sample does, moving as it did over the last step.
+		vector_t velocity{ };
+		if( trail_count > 0 && m_interval > 0.0f ) {
+			const float rate = 1.0f / ( static_cast< float >( trail_step ) * m_interval );
+			velocity         = { ( position.m_x - trail[ 0 ].m_x ) * rate, ( position.m_y - trail[ 0 ].m_y ) * rate, ( position.m_z - trail[ 0 ].m_z ) * rate };
+		}
+		sample_t sample          = m_ghost[ m_cursor ];
+		sample.m_position        = position;
+		sample.m_angles          = angles;
+		const player_pose_t pose = ghost_pose( sample, velocity, tick * static_cast< double >( m_interval ), opacity );
+		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
+		if( !m_modelled && opacity > 0.0f )
 			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity );
 		m_at    = { tick, position, angles };
 		m_shown = true;
@@ -468,7 +480,10 @@ namespace p2sr::ghost {
 	void Ghost::hide( ) noexcept {
 		if( m_shown && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::ghost );
-		m_shown = false;
+		if( m_shown && m_modelled )
+			m_sources.m_model( m_sources.m_context, nullptr );
+		m_shown    = false;
+		m_modelled = false;
 	}
 
 	race_t race_for( timer::comparison_t comparison, bool pb_from_board ) noexcept {
@@ -539,6 +554,35 @@ namespace p2sr::ghost {
 		}
 	}
 
+	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept {
+		player_pose_t pose{ };
+		pose.m_position = sample.m_position;
+		pose.m_yaw      = sample.m_angles.m_y;
+
+		// which way it moves, seen from where it faces.
+		const float speed  = std::sqrt( velocity.m_x * velocity.m_x + velocity.m_y * velocity.m_y );
+		const bool  moving = speed > 15.0f;
+		if( moving ) {
+			const float yaw = pose.m_yaw * 3.14159265f / 180.0f;
+			const float x   = velocity.m_x / speed;
+			const float y   = velocity.m_y / speed;
+			pose.m_move_x   = x * std::cos( yaw ) + y * std::sin( yaw );
+			pose.m_move_y   = x * std::sin( yaw ) - y * std::cos( yaw );
+		}
+
+		if( sample.m_ducked )
+			pose.m_animation = moving ? player_animation_t::crouch_walk : player_animation_t::crouch;
+		else if( sample.m_airborne )
+			pose.m_animation = player_animation_t::air;
+		else
+			pose.m_animation = moving ? player_animation_t::run : player_animation_t::stand;
+
+		const double turns = seconds / ( moving ? 1.2 : 3.0 );
+		pose.m_cycle       = static_cast< float >( turns - std::floor( turns ) );
+		pose.m_colour      = scale_alpha( fill_colour, opacity );
+		return pose;
+	}
+
 	float ghost_opacity( float distance ) noexcept {
 		// gone within 32 units (the camera is inside it), whole from 112;
 		// from 768 out it fades to half by 2560.
@@ -590,8 +634,8 @@ namespace p2sr::ghost {
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown )
-			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
-			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ) );
+			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
+			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), m_modelled ? ", as the player model" : ", as the figure" );
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )

@@ -1,8 +1,143 @@
 # The ghost
 
-What coop demos say about a run, for the ghost (#664). The ghost used to be drawn with the
-game's player model (#665); since #806 it is a flat figure drawn by the client, and the
-signatures that model needed are gone (see this file's history for the notes).
+How the ghost gets its player model (#665) and its untextured look (#806), and what coop demos say
+about a run (#664).
+
+## The player model
+The ghost is one of the game's **temporary models** (`ITempEnts`, `C_LocalTempEntity`): what the
+client uses for shell casings and gibs. It exists only in the client's own list. It has no entity
+index, is in no snapshot, and the server and a partner never hear of it. `src/engine/player_model.cpp`
+makes one, then moves it every frame, so drawing it allocates nothing. The game draws it like any
+other model: lit, behind walls, and see-through in the right order.
+
+Found with IDA and REA in these binaries:
+
+| OS | File | SHA-256 |
+|---|---|---|
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` |
+
+### `temp_models`, `temp_models_spawn_slot`
+- **Function:** the client effect that throws a crossbow bolt. It names `models/crossbow_bolt.mdl`
+  and spawns it through the global pointer to the temporary models. Windows `0x103f4f00`, Linux
+  `0xa34ee0`. The signature ends at the load of that pointer: `mov ecx, [imm32]` on Windows
+  (+6), `mov eax, [imm32]` on Linux (+9).
+- **SpawnTempModel** `( model, origin, angles, velocity, life, flags )` returns the entity. It is
+  slot 11 on Windows (`0x10404a80`) and slot 12 on Linux (`0xa52360`), where GCC's destructor pair
+  adds one.
+- **Flag `0x400000`** keeps the model until its time of death is 0: the model's "is active" test
+  (Windows `0x103fe690`, slot 225) answers `die != 0` for it. The client sets 0 to take it away.
+- **The list:** nodes at +52, the first index at +64 (u16, `0xffff` ends it), each node an entity
+  pointer and two u16 links. Windows reads it in the update (`0x10402870`) and in the clear at a
+  level change (`0x104021b0`), which deletes every entity. The client looks its own up there before
+  touching it.
+
+### `temp_model_die`
+The time of death as a float: `0xdd0` on Windows, `0xdb8` on Linux. Both SpawnTempModel functions
+write `curtime + life` there last.
+
+### `client_unknown_alpha_property_slot`
+`IClientUnknown::GetClientAlphaProperty`, as in the public Alien Swarm SDK: 9 on Windows
+(`0x1006d420`, returns +0x48c), 10 on Linux (`0x993680`, returns +0x478). Those are the pointers that
+SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render mode ignores alpha, so the model gets mode 2.
+
+### `pose_entity`
+- **Function:** the player's ragdoll copy: it takes the player's place and starts the animation
+  `ragdoll`. Windows `0x102793c0`, Linux `0xba6a10`. Both are found through that string; on Linux
+  it is the end of `prop_ragdoll`.
+- Its direct calls, in order, as offsets into the signature:
+
+| Call | Windows | Linux |
+|---|---|---|
+| SetAbsOrigin | +2, `0x10071ff0` | +4, `0x99a800` |
+| SetAbsAngles | +19, `0x100720f0` | +66, `0x99b670` |
+| LookupSequence( name ), -1 for none | +45, `0x1005e520` | +94, `0x9800a0` |
+| SetSequence | +60, `0x10061530` | +114, `0x97ef10` |
+| SetCycle | +76, `0x1005dde0` | +124, `0x97e230` |
+
+SetSequence is sure on both: it prints `%s : %s : SetSequence`.
+
+**Checked:** Windows in hidden game runs on 2026-12-03: Chell in single player (standing, running,
+crouching, jumping), Atlas for blue and P-body for orange in splitscreen. Linux was read in the
+binary only, not run.
+
+### Untextured: the ghost look (#806)
+The model is drawn in the game's own `debug/debugtranslucentsinglecolor` material in place of its
+own: UnlitGeneric, `$color "[ 1.00 1.00 1.00 ]"`, `$alpha 0.50`, no texture, in the base
+`pak01_dir.vpk`. The model's colour (`m_clrRender`) and alpha modulation tint it, so it is one flat
+see-through colour with no textures. The material is half alpha itself, so the model's alpha is
+doubled (and kept below 255, which keeps it in the see-through pass). It is found once with
+`IMaterialSystem::FindMaterial` and held by a reference. UnlitGeneric's vertex shader picks
+skinning by the bones bound when drawing, so the model animates without `$model 1` (checked in
+game).
+
+Our one model gets its **own copy of its `IClientRenderable` vtable**; every other temporary model
+keeps the game's. Two slots change in the copy:
+
+- **DrawModel** sets `IVModelRender::ForcedMaterialOverride( material, 0 )`, calls the game's own,
+  then sets it back to null.
+- **GetClientModelRenderable** answers null. When it answers an object, the game draws the model
+  in a batch with others and never calls DrawModel (checked in game: DrawModel was not called once
+  until this slot changed).
+
+The copy keeps the type data in front of the vtable. The game's vtable is put back before the model
+is let go, so the game never frees a model that points into the client.
+
+| Field | Windows `client.dll` | Linux `client.so` |
+|---|---|---|
+| `temp_model_renderable`: the `IClientRenderable` part | +4: `??_7C_LocalTempEntity@@6B@` is at +0, its second vtable (`0x1083c1e4`) at +4 | +4: the second vtable of `_ZTV17C_LocalTempEntity` (`0x1250f84`) starts at `0x1251414`, after offset-to-top -4 and the type info |
+| `renderable_slots` | 45: up to the main vtable's locator at `0x1083c298` | 45: up to the next part's offset-to-top -8 |
+| `renderable_vtable_prefix` | 1: the RTTI locator | 2: offset-to-top and type info |
+| `renderable_draw_model_slot` | 9: `0x103fe4f0`, which works on `this - 4` | 9: thunk `0xa4c620` (`this - 4`) to `0xa4c320` |
+| `renderable_model_renderable_slot` | 44: `0x1005b790`, returns `this + 12` or null | 44: thunk `0x97cd60` to `0x97ccd0`, returns `this + 16` or null |
+
+- **DrawModel** on both OSes: gets the model, draws a sprite (model type 2) or a studio model
+  (type 3) and nothing else; Linux fades a sprite by the view first. Slot 9 matches the public
+  Alien Swarm SDK's `IClientRenderable` order.
+- **GetClientModelRenderable** on both OSes: null unless three convars allow it and the entity
+  draws normally, else the `IClientModelRenderable` part. It is the last of the 45 slots, as in the
+  Alien Swarm SDK.
+- No destructor slot: `IClientRenderable` has no virtual destructor, so the 45 slots are the same on
+  both OSes.
+
+**`IVModelRender::ForcedMaterialOverride`**, `VEngineModel016` slot 1 on both OSes (the public SDK
+order; `change_instance_slot` 7 is in the same order). It hands both arguments to the studio
+renderer:
+
+| OS | File | Slot 1 |
+|---|---|---|
+| Windows | `bin/engine.dll` | `??_7CModelRender@@6B@` at `0x1036fb0c`; slot 1 `0x100ec660`: `mov ecx, g_pStudioRender` (`0x106d46c4`), `jmp [vtable+0x80]` |
+| Linux | `bin/linux32/engine.so` | `_ZTV12CModelRender` at `0x7a2f90` (slots from `0x7a2f98`); slot 1 `0x4a66c0`: swaps `this` for `g_pStudioRender` (`0xc41cec`), `jmp [edx+0x80]` |
+
+`[vtable+0x80]` is `IStudioRender` slot 32. In Windows `bin/studiorender.dll` it is `0x10050c30`
+(`CStudioRenderContext` vtable `0x1006e354`): it stores the material at +0x250 and the type at
++0x254 and returns 8 bytes of arguments, so it is `ForcedMaterialOverride( material, type )`.
+
+These addresses are from:
+
+| OS | File | SHA-256 |
+|---|---|---|
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` |
+| Windows | `bin/studiorender.dll` | `62f9263920ff503cd21bdcda29f7f57f03d942bf4253e160f345825c89e05065` |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` |
+
+Found with IDA on copies of the binaries, matched across the OSes by behaviour.
+
+**Checked:** Windows in a hidden game run on 2026-12-07 (`tests/game/ghost_floor.cfg`, WR ghost on
+Ricochet): the ghost ran as Chell, animated, untextured and see-through in the accent, and
+`p2sr_status` said "as the player model". Linux was read in the binaries and built, not run.
+
+### Models and animations
+`GetModel` of `VModelInfoClient004` is the slot before `GetModelIndex` (docs/re/coop.md). The model is
+the one the player in control has (`m_nModelIndex`), so a modded player keeps its look. Chell's,
+Atlas' and P-body's models include animation models that share names (`portalgun_standing_idle`,
+`portalgun_run`, `portalgun_crouch_idle`, `portalgun_crouchWalk`, `portalgun_jump_float`, for Atlas
+`portalgun_jumpfloat`) and pose parameters in the same order (4 `move_y`, 5 `move_x`).
+
+A board run's demo holds where the player was, not whether they crouched or jumped, so a ghost from
+a demo stands and runs. A ghost of your own attempt has both.
 
 ## Coop demos
 What a board run's demo says about a coop run, for the ghost of the robot you play (#664). Read
