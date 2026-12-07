@@ -9,7 +9,9 @@ publishes.
 The version has one source: the tag. Tag `v1.2.3` builds version `1.2.3`; a suffix makes a
 pre-release (`v0.2.0-rc.1`). The release workflow hands it to CMake as `P2SR_VERSION`, which
 refuses anything that isn't `<number>.<number>.<number>` with an optional `-suffix`. Any other
-build (a PR, a local build) is `0.0.0-dev`; set `P2SR_VERSION` in the environment (or pass
+build (a PR, a local build) is `0.0.0-dev.<commit count>+<short hash>`, with `.dirty` when tracked
+files have changes (`cmake/version.cmake`, worked out on every build; plain `0.0.0-dev` outside a
+git checkout); set `P2SR_VERSION` in the environment (or pass
 `-DP2SR_VERSION=...` to CMake) to build a given version locally.
 
 The version is compiled in (`core/version.h`) and shows in `p2sr_status`'s first line, on the main
@@ -49,7 +51,7 @@ release's `html_url` in the browser. It never downloads or installs anything. Th
 in `<user data>/update_check.json`, so the line still shows offline. A request that fails
 (offline, or the 404 GitHub answers while the repository is private) counts as the day's check,
 shows no toast, and the About line says the releases couldn't be reached. `releases/latest`
-skips pre-releases, so only published releases are announced. A development build (`0.0.0-dev`)
+skips pre-releases, so only published releases are announced. A development build (`0.0.0-dev…`)
 never asks, and *Settings > Client > Updates > Check for updates* turns the check off. When releases move
 to a public endpoint, change `releases_url`; the answer needs `tag_name` and `html_url`.
 

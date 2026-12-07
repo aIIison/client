@@ -231,9 +231,9 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - CMake 3.24 or newer, C++17, **32-bit only** (a 64-bit configure is a fatal error).
   Presets: `vs2022-x86` (MSVC, Win32) and `linux-x86` (Ninja, Clang `-m32`).
 - Windows: `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`, static CRT, definitions
-  `WIN32_LEAN_AND_MEAN NOMINMAX P2SR_VERSION="…"`.
+  `WIN32_LEAN_AND_MEAN NOMINMAX`; the version comes from the generated `p2sr_version.h`.
 - Linux: `-Wall -Wextra -Werror -fvisibility=hidden`, `-static-libstdc++ -static-libgcc`
-  (the game's own runtime libraries must never clash with ours), `P2SR_VERSION="…"`.
+  (the game's own runtime libraries must never clash with ours).
 - List sources explicitly (no glob). Lowercase CMake commands, 2-space indent, `P2SR_` variables.
   One deliberate difference from p2boost: each `src/<area>/sources.cmake` lists that area's files,
   so parallel tasks never edit the same CMake file.
