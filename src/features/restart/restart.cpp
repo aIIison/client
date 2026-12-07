@@ -26,11 +26,15 @@ namespace p2sr::restart {
 		return static_cast< std::int32_t >( std::lround( seconds / interval_per_tick ) );
 	}
 
-	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice ) noexcept {
+	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice, bool practice ) noexcept {
 		const bool guest = state.m_coop_role == coop_role_t::guest;
-		if( ( state.m_map[ 0 ] && state.m_challenge_mode ) || !category || !choice ) {
-			if( !state.m_map[ 0 ] || !state.m_challenge_mode )
-				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: only in challenge mode" };
+		// in practice the level restarts as a chamber does, whatever the
+		// map (#832); the same commands restart a level out of challenge
+		// mode (docs/re/restart.md).
+		const bool level = state.m_map[ 0 ] && ( state.m_challenge_mode || practice );
+		if( level || !category || !choice ) {
+			if( !level )
+				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: only in challenge mode, or any map in practice" };
 			// the host's restart restarts both players, as the stock one does.
 			if( guest )
 				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: in coop only the host can restart" };
@@ -106,7 +110,8 @@ namespace p2sr::restart {
 		if( !m_installed )
 			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
 		const fullgame::Timer* fullgame = m_sources.m_fullgame;
-		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr, fullgame ? &fullgame->start_choice( ) : nullptr );
+		const bool             practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
+		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr, fullgame ? &fullgame->start_choice( ) : nullptr, practice );
 	}
 
 	bool Restart::request( ) {

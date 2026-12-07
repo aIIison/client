@@ -107,7 +107,7 @@ namespace p2sr::pause {
 			return;
 		}
 		if( view.m_can_restart ) {
-			copy_text( view.m_restart_note, "A new attempt, like the restart key" );
+			copy_text( view.m_restart_note, state.m_challenge_mode ? "A new attempt, like the restart key" : "The level again from its start" );
 			return;
 		}
 		// the plan's reason is a console line: "[p2sr] restart: why".
