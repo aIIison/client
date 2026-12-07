@@ -931,8 +931,14 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
   - Seen in a two-account run (Windows host, Linux guest in WSL, 2026-12-06): the guest left
     its server and session by itself, and its console showed no refused command. The host's
     server only dropped the guest when it timed out (`Dropped Ballbot from server (Ballbot
-    timed out)`), so the host called the swap off after `leave_seconds`. It isn't known yet
-    whether that timeout happens between two Windows machines too.
+    timed out)`), so the host called the swap off after `leave_seconds`.
+  - Two Windows machines show the same (maintainer, 2026-12-06): the guest leaves, the former
+    host stays in its lobby until its player quits by hand. So the host no longer waits for its
+    server to drop the guest: it leaves `handover_seconds` after `go` in any case
+    (`HostSwap::step_handing_over`). If `go` never reached the guest, the host's server going
+    down takes the guest out of the map; a guest still in `agreed` that loses its server waits
+    for the former host's fallback invite (`HostSwap::follow_link`) instead of calling the swap
+    off.
   - **Evidence:** the dispatcher and marker handler in the Ghidra decompile of `engine.dll`
     (`cmd.cpp` strings `Invalid execution marker code.` and `WARNING: INVALID EXECUTION
     MARKER.`); the warning is the one in "Commands a server sends to a client" above
