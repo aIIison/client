@@ -418,9 +418,11 @@ namespace p2sr {
 		// p2sr_hud_edit [done|cancel|drag x y to_x to_y [free]]: open the HUD
 		// layout editor, close the open one keeping or dropping its changes,
 		// or drag in it the way the mouse does (screen pixels; free is Alt),
-		// or edit another layout (cm, fullgame, practice), for the game tests
-		// (tests/game/hud_editor.cfg). then its state and every element it measured.
-		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>].", []( const sdk::CCommand& command ) {
+		// or edit another layout (cm, fullgame, practice), switch Edit all
+		// layouts (#803) or Copy to all layouts, for the game tests
+		// (tests/game/hud_editor.cfg, hud_all_layouts.cfg). then its state and
+		// every element it measured.
+		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>|all <on|off>|copy].", []( const sdk::CCommand& command ) {
 			hud::HudEditor&  editor = g_client.m_hud_editor;
 			const char*      action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			std::int32_t     point[ 4 ]{ };
@@ -443,15 +445,19 @@ namespace p2sr {
 				editor.release( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
 			} else if( std::strcmp( action, "layout" ) == 0 && command.ArgC( ) == 3 && hud::layout_named( command.Arg( 2 ), picked ) )
 				editor.pick_layout( picked );
+			else if( std::strcmp( action, "all" ) == 0 && command.ArgC( ) == 3 && ( std::strcmp( command.Arg( 2 ), "on" ) == 0 || std::strcmp( command.Arg( 2 ), "off" ) == 0 ) )
+				editor.set_all_layouts( std::strcmp( command.Arg( 2 ), "on" ) == 0 );
+			else if( std::strcmp( action, "copy" ) == 0 )
+				editor.copy_to_all( );
 			else if( action[ 0 ] ) {
-				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>]\n" );
+				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>|all <on|off>|copy]\n" );
 				return;
 			} else if( !g_client.open_hud_editor( ) )
 				console_print( "[p2sr] the HUD layout editor isn't available: see p2sr_status\n" );
 
-			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s, in use %s\n", editor.showing( ) ? "open" : "closed",
+			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s%s, in use %s\n", editor.showing( ) ? "open" : "closed",
 			               static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ), editor.screen_width( ), editor.screen_height( ), hud::layout_name( editor.layout( ) ),
-			               hud::layout_name( g_client.m_hud.layout( ) ) );
+			               editor.all_layouts( ) ? " (all layouts)" : "", hud::layout_name( g_client.m_hud.layout( ) ) );
 			for( std::size_t at = 0; editor.showing( ) && at < editor.item_count( ); ++at ) {
 				const hud::editor_item_t& item   = editor.items( )[ at ];
 				const auto                index  = static_cast< std::size_t >( item.m_index );

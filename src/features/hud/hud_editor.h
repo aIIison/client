@@ -41,6 +41,9 @@
 // in the panel puts back what was there. Each layout's name is kept in the
 // hidden hud_name.<layout> setting, which the next export starts from. While
 // it is closed nothing of it runs: it listens to frames only while open.
+// Edit all layouts on the bar (#803) makes every edit land in all the layouts at
+// once: adding, removing, moving, restyling and resetting an element; and
+// Copy to all replaces the other layouts with the edited one.
 // Everything on the game thread.
 namespace p2sr::hud {
 	// one element's frame as the editor's document binds it ({{ item.label }}).
@@ -182,17 +185,22 @@ namespace p2sr::hud {
 		// a bad index or while dragging.
 		bool set_shown_all( std::size_t index, bool shown );
 
-		// the Add element picker's "All layouts" switch: while on, a row's
-		// toggle applies to every layout.
-		void picker_all_toggle( ) noexcept {
-			m_picker_all = !m_picker_all;
-			if( m_sources.m_ui && m_model != invalid_model )
-				m_sources.m_ui->dirty( m_model, "picker_all" );
+		// Edit all layouts (#803): while on, every edit (set_shown, Remove, a
+		// move or nudge, an option, Reset and Reset layout) lands in every
+		// layout, not only the edited one. a move or an option changes only
+		// that in the other layouts; their visibility and other options stay.
+		// A practice-only element stays hidden in the layouts it isn't
+		// allowed in. off again when the editor opens.
+		void set_all_layouts( bool all );
+
+		bool all_layouts( ) const noexcept {
+			return m_all_layouts;
 		}
 
-		bool picker_all( ) const noexcept {
-			return m_picker_all;
-		}
+		// Copy to all: every element's place, visibility and options in the
+		// edited layout replace those in the other layouts. Cancel puts them
+		// back. false while dragging.
+		bool copy_to_all( );
 
 		// the Add element picker beside the bar: open lists every element
 		// afresh with an empty search. Escape closes it; while it is open the
@@ -210,7 +218,8 @@ namespace p2sr::hud {
 			return m_picker;
 		}
 
-		// every element of the edited layout back to its defaults.
+		// every element of the edited layout (with all layouts, of every
+		// layout) back to its defaults.
 		void reset_all( );
 
 		// the options panel: an option of the selected element (its index in
@@ -342,6 +351,17 @@ namespace p2sr::hud {
 
 		// every element shown again from the registry, after a change to many.
 		void show_all( );
+
+		// with all layouts on: the element's place (not its visibility), or
+		// one option's value, from the edited layout into the others; or the
+		// element back to each layout's defaults.
+		void spread_place( std::size_t index );
+		void spread_option( std::size_t index, std::size_t option );
+		void reset_element( std::size_t index );
+
+		// the element's place, visibility and options from the edited layout
+		// into the others; hidden where a practice-only element isn't allowed.
+		void copy_element( std::size_t index );
 		void commit( std::size_t index, const box_t& box );
 		void resize( std::size_t index, float scale_before );
 
@@ -433,12 +453,12 @@ namespace p2sr::hud {
 		bool                                       m_bar_passive{ };
 		std::int32_t                               m_layout{ };         // layout_id_t: the one edited
 		std::int32_t                               m_active_layout{ };  // layout_id_t: the one the mode uses
+		bool                                       m_all_layouts{ };    // Edit all layouts: edits land in every layout
 		char                                       m_selected_label[ 48 ]{ };
 		char                                       m_selected_detail[ 64 ]{ };
 
 		// the picker and its bound values.
 		ElementPicker m_picker;
-		bool          m_picker_all{ };  // the picker's rows apply to every layout
 		bool          m_picker_open{ };
 		bool          m_picker_shown{ };  // open, and neither the bar hidden nor an element dragged
 		bool          m_picker_scrolls{ };

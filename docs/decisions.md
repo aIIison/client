@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · One switch edits every HUD layout
+**Decision:** the HUD editor's proposal for changing several layouts at once is approved: a
+switch on the bar that makes every edit apply to all the layouts, plus a button that copies the
+edited layout over the others.
+**Means:** #803 adds **Edit all layouts** and **Copy to all layouts** to the HUD layout editor;
+the element picker's own "All layouts" switch is folded into it, and the selected element's
+**All layouts** button is now **Copy to all**. docs/guide/hud.md is updated.
+
 ### 2026-12-07 · maintainer · No coop loading videos
 **Decision:** the game's coop loading videos shouldn't play; keeping them from starting is better
 than stopping them once they run.

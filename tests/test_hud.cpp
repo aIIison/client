@@ -937,6 +937,114 @@ namespace p2sr::tests {
 			return opened && picked && faded && edited && reset && applied && shown_all && done && cancelled;
 		}
 
+		// Edit all layouts and Copy to all layouts (#803): with all layouts on,
+		// adding, moving, restyling, removing and resetting an element land
+		// in every layout; a move or an option touches only that elsewhere,
+		// so another layout's visibility and other options stay, and a
+		// practice-only element stays hidden outside practice. Copy to all
+		// makes the other layouts the edited one exactly; Cancel puts every
+		// layout back, and the editor opens with this layout only again.
+		bool test_editor_all_layouts( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry      = rig.m_hud.registry( );
+			hud::HudEditor&   editor        = rig.m_editor;
+			const std::size_t chip          = rig.find( "hud_value_chip" );
+			const std::size_t timer         = rig.find( "timer" );
+			std::size_t       practice_only = registry.count( );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_practice_only )
+					practice_only = index;
+			}
+			if( practice_only >= registry.count( ) )
+				return false;
+
+			// the chip differs per layout: hidden in practice, another opacity in fullgame.
+			registry.set_placement( chip, layout_id_t::practice, { { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false } );
+			hud::option_values_t faint   = registry.values( chip, layout_id_t::fullgame );
+			faint[ hud::option_opacity ] = 40;
+			registry.set_values( chip, layout_id_t::fullgame, faint );
+			const hud::placement_t cm_before = registry.placement( chip, layout_id_t::challenge_mode );
+			if( !rig.open( ) )
+				return false;
+
+			const bool off_at_open = !editor.all_layouts( );
+			editor.set_all_layouts( true );
+
+			// added in every layout, from the edited one's place.
+			const bool added = editor.set_shown( timer, true ) && registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                   registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( timer, layout_id_t::practice ).m_visible;
+
+			// moved in every layout; still hidden in practice.
+			editor.select( static_cast< std::int32_t >( chip ) );
+			rig.frame( );
+			editor.key( ui_key::down, true );
+			const hud::placement_t cm       = registry.placement( chip, layout_id_t::challenge_mode );
+			const hud::placement_t full     = registry.placement( chip, layout_id_t::fullgame );
+			const hud::placement_t practice = registry.placement( chip, layout_id_t::practice );
+			const bool             moved    = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) && practice.m_layout.m_anchor == cm.m_layout.m_anchor &&
+			                   near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) && near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
+
+			// the size in every layout; fullgame keeps its own opacity.
+			editor.set_option( hud::option_size, 120 );
+			const bool restyled = registry.values( chip, layout_id_t::challenge_mode )[ hud::option_size ] == 120 &&
+			                      registry.values( chip, layout_id_t::fullgame )[ hud::option_size ] == 120 && registry.values( chip, layout_id_t::practice )[ hud::option_size ] == 120 &&
+			                      registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40 &&
+			                      registry.values( chip, layout_id_t::challenge_mode )[ hud::option_opacity ] != 40;
+
+			// shown everywhere, the practice-only element stays hidden outside practice.
+			editor.pick_layout( layout_id_t::practice );
+			const bool held = editor.set_shown( practice_only, true ) && registry.placement( practice_only, layout_id_t::practice ).m_visible &&
+			                  !registry.placement( practice_only, layout_id_t::challenge_mode ).m_visible && !registry.placement( practice_only, layout_id_t::fullgame ).m_visible;
+
+			// removed from every layout.
+			editor.select( static_cast< std::int32_t >( timer ) );
+			editor.remove_selected( );
+			const bool removed = !registry.placement( timer, layout_id_t::challenge_mode ).m_visible && !registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			                     !registry.placement( timer, layout_id_t::practice ).m_visible;
+
+			// Reset all layouts: the chip back to its defaults in every one.
+			editor.reset_all( );
+			const bool reset = registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::top_left &&
+			                   registry.placement( chip, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left &&
+			                   registry.placement( chip, layout_id_t::practice ).m_visible && registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] != 40;
+
+			// this layout only again: a nudge leaves the others alone.
+			editor.set_all_layouts( false );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			rig.frame( );
+			editor.key( ui_key::right, true );
+			const bool alone = !hud::same_placement( registry.placement( chip, layout_id_t::practice ), registry.placement( chip, layout_id_t::fullgame ) );
+
+			// Copy to all: every element of the practice layout, exactly, the
+			// practice-only one hidden elsewhere.
+			const bool copied = editor.copy_to_all( );
+			bool       same   = copied;
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				for( const layout_id_t other : { layout_id_t::challenge_mode, layout_id_t::fullgame } ) {
+					hud::placement_t expected = registry.placement( index, layout_id_t::practice );
+					if( index == practice_only )
+						expected.m_visible = false;
+					same = same && hud::same_placement( registry.placement( index, other ), expected ) && registry.values( index, other ) == registry.values( index, layout_id_t::practice );
+				}
+			}
+
+			// Cancel: every layout as it was.
+			editor.cancel( );
+			const bool cancelled = hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ), cm_before ) &&
+			                       !registry.placement( chip, layout_id_t::practice ).m_visible && registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40;
+			const bool reopened = rig.open( ) && !editor.all_layouts( );
+			if( !( off_at_open && added && moved && restyled && held && removed && reset && alone && same && cancelled && reopened ) )
+				std::printf( "off=%d added=%d moved=%d restyled=%d held=%d removed=%d reset=%d alone=%d same=%d cancelled=%d reopened=%d\n", off_at_open, added, moved, restyled, held, removed,
+				             reset, alone, same, cancelled, reopened );
+			editor.cancel( );
+
+			return off_at_open && added && moved && restyled && held && removed && reset && alone && same && cancelled && reopened;
+		}
+
 		// the picker's list (#585): groups the client's first and then the
 		// mods' by name, each by label, under headings that count the
 		// elements on; a window of rows that scrolls and stays inside the
@@ -3003,6 +3111,7 @@ namespace p2sr::tests {
 		    { "editor_drag", test_editor_drag },
 		    { "editor_reset_cancel", test_editor_reset_cancel },
 		    { "editor_layouts", test_editor_layouts },
+		    { "editor_all_layouts", test_editor_all_layouts },
 		    { "picker_list", test_picker_list },
 		    { "editor_picker", test_editor_picker },
 		    { "editor_bar_rule", test_editor_bar_rule },
