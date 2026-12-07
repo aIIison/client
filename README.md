@@ -20,7 +20,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#installing">Install</a> ·
-  <a href="docs/guide/README.md">Player guide</a> ·
+  <a href="https://github.com/aIIison/client/wiki">Player guide</a> ·
   <a href="docs/modding.md">Writing mods</a> ·
   <a href="docs/plan.md">Plan</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -61,7 +61,7 @@
 
 ## Features
 
-New to the client? The [player guide](docs/guide/README.md) covers install, every screen and
+New to the client? The [player guide](https://github.com/aIIison/client/wiki) on the wiki covers install, every screen and
 setting, Run and Practice mode, coop, mods and troubleshooting.
 
 ### Its own front end, from the first frame
@@ -118,7 +118,7 @@ It copies the client into `~/.local/share/p2sr-client` and adds **P2SR Client** 
 applications menu.
 
 You can also add the client to your Steam library as a non-Steam game; the
-[install guide](docs/guide/install.md#add-it-to-your-steam-library-optional) has the steps. To
+[install page](https://github.com/aIIison/client/wiki/Install-and-uninstall#add-it-to-your-steam-library-optional) has the steps. To
 uninstall, use **Uninstall P2SR Client** in the Start menu (on Linux, `install.sh --uninstall`).
 *Settings > About* shows the version you run and where it is installed.
 

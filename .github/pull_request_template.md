@@ -15,6 +15,7 @@ Closes #
 - [ ] Tested on: <!-- Windows / Linux / both / headless only -->
 - [ ] Per-frame code touched? If yes, `scripts/bench.ps1` before/after numbers are below
 - [ ] New signatures? If yes, each has a `docs/re/` note backed by REA
+- [ ] Player-facing change? If yes, the [wiki](https://github.com/aIIison/client/wiki) page that names it is updated (pages: )
 
 ## Agent / model used
 <!-- Optional, e.g. "Claude Opus 5.5 via Claude Code". Helps reviewers. -->

@@ -107,6 +107,12 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   delete anything in the Portal 2 folder: no copied builds, no swapped DLLs, no edited configs.
   Everything happens at runtime, in memory, and the client's own files live in its own folder and
   the user data folder (plan section 2, "The game install is never modified").
+- **Player docs live on the wiki.** The player guide is the repository's GitHub wiki
+  (https://github.com/aIIison/client/wiki), not a folder here. When a PR adds or renames a screen, a Settings row, a bind
+  or anything else a player sees, update the wiki page that names it: clone
+  `https://github.com/aIIison/client.wiki.git`, edit the page (`<Page-name>.md`; pictures in
+  `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and
+  say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
 - **Write down what your human says.** Any instruction, preference or decision your human gives
   you about the project goes into `docs/decisions.md` in your PR: date, who, a neutral summary
   in your own words (never their exact wording) and what it changes. Don't keep project rules
