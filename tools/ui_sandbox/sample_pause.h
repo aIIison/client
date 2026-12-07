@@ -28,7 +28,7 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; preflight: the pre-run
 		// check opens over the menu.
-		bool start( const std::string& badge, bool preflight );
+		bool start( const std::string& badge, bool preflight, bool invite = false );
 
 		// once per frame: a closed menu opens again after about a second.
 		void frame( );
@@ -38,11 +38,12 @@ namespace p2sr::sandbox {
 		bool        start_preflight( );
 		void        show_badge( );
 
-		Ui&                m_ui;
-		Events             m_events;
-		game_state_t       m_state{ };
-		SampleChambers     m_chambers;  // the chamber list's PBs and the panel's boards
-		pause::PauseScreen m_screen;
+		Ui&                    m_ui;
+		Events                 m_events;
+		game_state_t           m_state{ };
+		SampleChambers         m_chambers;  // the chamber list's PBs and the panel's boards
+		coop_lobby::InviteCard m_invite;
+		pause::PauseScreen     m_screen;
 
 		// the pre-run check's made-up setup: what its fixes change.
 		preflight::PreflightScreen m_preflight;

@@ -1,6 +1,7 @@
 #include "cm/cm_screen.h"
 #include "coop_lobby/avatar_cache.h"
 #include "coop_lobby/coop_lobby_screen.h"
+#include "coop_lobby/invite_card.h"
 #include "events.h"
 #include "fake_object.h"
 #include "game_state.h"
@@ -14,6 +15,7 @@
 #include "ui.h"
 #include "ui_images.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -1017,6 +1019,54 @@ namespace p2sr::tests {
 			       case_ok;
 		}
 
+		// the invite card (#816): the newest invite of each friend, Accept
+		// joins its lobby and takes it, Dismiss hides it until the friend
+		// invites again; bound into a screen's model and let go of again.
+		bool test_invite_card( ) {
+			struct steam_t {
+				std::vector< lobby_invite_t > m_invites;
+				std::vector< std::uint64_t >  m_joined;
+			} steam;
+			coop_lobby::InviteCard::sources_t sources{ };
+			sources.m_context = &steam;
+			sources.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
+				const auto&       invites = static_cast< steam_t* >( context )->m_invites;
+				const std::size_t count   = std::min( capacity, invites.size( ) );
+				std::copy( invites.end( ) - static_cast< std::ptrdiff_t >( count ), invites.end( ), out );
+				return count;
+			};
+			sources.m_join = []( void* context, std::uint64_t lobby ) {
+				auto& own = *static_cast< steam_t* >( context );
+				own.m_joined.push_back( lobby );
+				own.m_invites.erase( std::remove_if( own.m_invites.begin( ), own.m_invites.end( ), [ & ]( const lobby_invite_t& invite ) { return invite.m_lobby == lobby; } ), own.m_invites.end( ) );
+				return true;
+			};
+
+			coop_lobby::InviteCard card;
+			const bool             empty = !card.refresh( ) && !card.shown( ) && !card.accept( ) && !card.dismiss( );
+			card.set_sources( sources );
+
+			Ui               ui;
+			const ui_model_t model = ui.create_model( "invite_test" );
+			const bool       bound = card.bind( ui, model );
+
+			// Ally's older invite never shows beside their newer one.
+			steam.m_invites   = { { 1, 100, "Ally" }, { 2, 200, "Bee" }, { 1, 101, "Ally" } };
+			const bool newest = card.refresh( ) && card.shown( ) && card.lobby( ) == 101 && std::strcmp( card.name( ), "Ally" ) == 0 && !card.refresh( );
+
+			// Dismiss: Ally's invites hide and Bee's shows; Accept joins it.
+			const bool dismissed = card.dismiss( ) && card.lobby( ) == 200 && std::strcmp( card.name( ), "Bee" ) == 0;
+			const bool accepted  = card.accept( ) && steam.m_joined == std::vector< std::uint64_t >{ 200 } && !card.shown( );
+
+			// Ally invites again: that one shows.
+			steam.m_invites.push_back( { 1, 102, "Ally" } );
+			const bool again = card.refresh( ) && card.lobby( ) == 102;
+
+			card.unbind( model );
+			ui.destroy_model( model );
+			return empty && bound && newest && dismissed && accepted && again;
+		}
+
 		const test_t tests[]{
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
@@ -1032,6 +1082,7 @@ namespace p2sr::tests {
 		    { "coop lobby resets progress", &test_screen_reset },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
 		    { "coop lobby avatar cache", &test_avatar_cache },
+		    { "coop invite card", &test_invite_card },
 		};
 	}
 

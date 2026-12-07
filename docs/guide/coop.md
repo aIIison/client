@@ -32,6 +32,18 @@ button on the left says **Back** and, once you are in a session, **Leave**.
 Keys: the up and down arrows pick the chamber, left and right the course, **Tab** the mode, **I**
 invites, **Esc** leaves.
 
+## Accepting an invite
+
+You don't need the Steam overlay or the coop lobby to take a friend's invite. When one comes in, a
+notice says who sent it, and a **Coop invite** card shows in the top right of the main menu and
+the pause menu: "<friend> invited you to play coop", with **Accept** and **Dismiss**.
+
+- **Accept** joins your friend's session, as accepting in the overlay does. In a map you leave it
+  for theirs.
+- **Dismiss** hides the card. The friend's next invite shows again.
+- A friend who invites you several times shows once, with their newest invite. If several friends
+  invite you, the newest shows first and the next one after you accept or dismiss it.
+
 ## The host picks
 
 Only the host chooses the chamber. A guest who tries sees "The host picks the chamber", and the

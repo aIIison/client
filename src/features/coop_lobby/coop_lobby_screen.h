@@ -5,6 +5,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "invite_card.h"
 #include "match_lobby_state.h"
 #include "progress_reset.h"
 #include "ui.h"
@@ -231,6 +232,11 @@ namespace p2sr::coop_lobby {
 			return row < m_friend_count ? m_friends[ row ].m_avatar : "";
 		}
 
+		// the invite card the main menu and the pause menu show (#816).
+		InviteCard& invite_card( ) noexcept {
+			return m_card;
+		}
+
 		std::size_t invite_count( ) const noexcept {
 			return m_invite_count;
 		}
@@ -304,6 +310,7 @@ namespace p2sr::coop_lobby {
 		std::array< lobby_invite_t, invite_capacity > m_invite_ids{ };
 		std::array< invite_row_t, invite_capacity >   m_invites{ };
 		std::size_t                                   m_invite_count{ };
+		InviteCard                                    m_card;
 		ChamberBackdrop                               m_backdrop;  // the selected chamber's picture
 		AvatarCache                                   m_avatars;   // the friends' pictures, while it is open
 	};

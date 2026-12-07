@@ -47,6 +47,8 @@ namespace p2sr::sandbox {
 					options.m_settings_subsection = std::atoi( arguments[ ++index ] );
 			} else if( argument == "--menu" )
 				options.m_menu = true;
+			else if( argument == "--invite" )
+				options.m_invite = true;
 			else if( argument == "--mods" )
 				options.m_mods = true;
 			else if( argument == "--fullgame" )
@@ -266,7 +268,7 @@ namespace p2sr::sandbox {
 				std::printf( "the fullgame HUD element couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge ) )
+			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite ) )
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );
@@ -293,7 +295,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
 				std::printf( "the Triggers page or the trigger editor couldn't start\n" );
 		} else if( m_options.m_pause ) {
-			if( !m_pause.start( m_options.m_badge, m_options.m_preflight ) )
+			if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite ) )
 				std::printf( "the pause menu couldn't start\n" );
 		} else if( m_options.m_loading ) {
 			if( !m_loading.start( m_options.m_badge ) )
@@ -588,4 +590,19 @@ namespace p2sr::sandbox {
 		backend.detach( );
 	}
 
+	void sample_invite( coop_lobby::InviteCard& card ) {
+		coop_lobby::InviteCard::sources_t sources{ };
+		sources.m_invites = []( void*, lobby_invite_t* out, std::size_t capacity ) -> std::size_t {
+			if( capacity == 0 )
+				return 0;
+			out[ 0 ] = { 76561198000000001ull, 9000, "Ally" };
+			return 1;
+		};
+		sources.m_join = []( void*, std::uint64_t lobby ) {
+			std::printf( "the game would join the friend's session %llu now\n", static_cast< unsigned long long >( lobby ) );
+			return false;
+		};
+		card.set_sources( sources );
+		card.refresh( );
+	}
 }

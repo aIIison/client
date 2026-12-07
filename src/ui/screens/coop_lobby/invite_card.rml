@@ -1,0 +1,26 @@
+<!--
+	Template for the invite card (p2sr-invite-card, #816): a friend's coop
+	invite on the main menu and the pause menu, with Accept and Dismiss, so
+	it never needs the Steam overlay. Inject it with an inline template
+	element whose src is p2sr-invite-card inside an element of the
+	invite-track class. The document links this file as a template and
+	invite_card.rcss as a style sheet, and binds a coop_lobby::InviteCard
+	(features/coop_lobby/invite_card.h) into its model: invite_shown,
+	invite_name, invite_accept and invite_dismiss. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
+-->
+<template name="p2sr-invite-card">
+<head>
+</head>
+<body>
+	<div class="invite-card reveal" data-class-hidden="!invite_shown">
+		<span class="eyebrow">Coop invite</span>
+		<span class="invite-text">{{ invite_name }} invited you to play coop</span>
+		<div class="invite-actions">
+			<div class="button small primary" data-event-click="invite_accept()">Accept</div>
+			<div class="button small" data-event-click="invite_dismiss()">Dismiss</div>
+		</div>
+	</div>
+</body>
+</template>

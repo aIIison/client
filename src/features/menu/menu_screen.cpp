@@ -78,6 +78,7 @@ namespace p2sr::menu {
 		};
 		menu_view_t& view  = m_view;
 		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
 		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
@@ -127,6 +128,8 @@ namespace p2sr::menu {
 	void MenuScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		if( m_sources.m_invite_card )
+			m_sources.m_invite_card->unbind( m_model );
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );

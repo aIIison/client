@@ -37,7 +37,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge ) {
+	bool SampleMenu::start( const std::string& badge, bool invite ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
@@ -66,11 +66,14 @@ namespace p2sr::sandbox {
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		menu::MenuScreen::sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_store   = &m_store;
-		sources.m_config  = &m_config;
-		sources.m_events  = &m_events;
-		sources.m_actions = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
+		sources.m_ui          = &m_ui;
+		sources.m_store       = &m_store;
+		sources.m_config      = &m_config;
+		sources.m_events      = &m_events;
+		sources.m_actions     = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
+		sources.m_invite_card = &m_invite;
+		if( invite )
+			sample_invite( m_invite );
 		if( !m_menu.install( sources ) )
 			return false;
 

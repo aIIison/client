@@ -35,6 +35,8 @@
 // what both ui_sandbox mains share: the command line, the UI over fake data
 // and the body of a frame. main_windows.cpp and main_linux.cpp only make the
 // window and the D3D9 device and pump the window's messages.
+#include "coop_lobby/invite_card.h"
+
 namespace p2sr::sandbox {
 
 	struct options_t {
@@ -58,6 +60,7 @@ namespace p2sr::sandbox {
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
 		bool         m_hud{ };
+		bool         m_invite{ };    // --invite: --menu and --pause show a friend's coop invite (#816)
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		std::string  m_hud_layout;   // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
@@ -261,5 +264,9 @@ namespace p2sr::sandbox {
 		std::chrono::steady_clock::time_point m_start;
 		double                                m_last_frame{ };  // seconds since m_start
 	};
+
+	// a friend's coop invite on the card (#816): Ally invites, Accept says
+	// what the game would do.
+	void sample_invite( coop_lobby::InviteCard& card );
 
 }

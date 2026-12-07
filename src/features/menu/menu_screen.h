@@ -2,6 +2,7 @@
 
 #include "chamber_backdrop.h"
 #include "config.h"
+#include "coop_lobby/invite_card.h"
 #include "events.h"
 #include "menu_model.h"
 #include "store.h"
@@ -69,6 +70,8 @@ namespace p2sr::menu {
 			Events*        m_events;  // may be null: shown only when opened by hand
 			menu_actions_t m_actions;
 			std::int64_t ( *m_unix_time )( );  // null: the system clock
+			// a friend's coop invite, with Accept (#816); null: none shows.
+			coop_lobby::InviteCard* m_invite_card{ };
 		};
 
 		MenuScreen( ) = default;

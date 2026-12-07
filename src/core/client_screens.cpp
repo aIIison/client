@@ -237,6 +237,7 @@ namespace p2sr {
 			sources.m_config          = &client.m_config;
 			sources.m_attempts        = &client.m_attempts;
 			sources.m_chamber_actions = client.m_cm.actions( );
+			sources.m_invite_card     = &client.m_coop_lobby.invite_card( );
 			if( !client.m_pause.install( sources ) )
 				return false;
 

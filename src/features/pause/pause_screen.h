@@ -5,6 +5,7 @@
 #include "cm/cm_model.h"
 #include "config.h"
 #include "coop/host_swap.h"
+#include "coop_lobby/invite_card.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -120,6 +121,8 @@ namespace p2sr::pause {
 			Config*                       m_config;
 			const attempts::SessionStats* m_attempts;
 			cm::cm_actions_t              m_chamber_actions;
+			// a friend's coop invite, with Accept (#816); null: none shows.
+			coop_lobby::InviteCard* m_invite_card{ };
 		};
 
 		PauseScreen( ) = default;
