@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · The player guide moves to the wiki
+**Decision:** the player guide belongs on the repository's GitHub wiki rather than in `docs/`.
+**Means:** #838: the 15 pages of `docs/guide/` are wiki pages now (the index is Home, a sidebar
+lists them), with links between them as wiki page links and their pictures in the wiki's
+`images/`. `docs/guide/` and `docs/images/guide-*.png` are removed, and the README and docs link
+the wiki. AGENTS.md and the PR template say a player-facing change updates its wiki page, through
+the `aIIison/client.wiki` git repository. The 2026-12-02 "A player guide in docs/guide" entry
+still holds for what the guide says; only where it lives changes. Older entries that name a
+`docs/guide/` page mean the wiki page of the same title.
+
 ### 2026-12-07 · maintainer · A VPK in the modpacks folder is a modpack
 **Decision:** a VPK put straight into the `modpacks` folder should load, not just a folder.
 **Means:** #837: `find_packs` lists every single-file VPK and every `_dir.vpk` at the top of the

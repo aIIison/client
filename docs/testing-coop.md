@@ -66,7 +66,7 @@ Windows Firewall never asks and nothing is reachable from outside.
 
 ## What it can't test
 
-- **The host swap** ([guide](guide/coop.md#swapping-who-hosts)). It runs only in the game's own
+- **The host swap** ([wiki](https://github.com/aIIison/client/wiki/Coop#swapping-who-hosts)). It runs only in the game's own
   online session (a Steam lobby made by the coop lobby or **Play with a friend**), and it ends with
   the new host inviting the other player through Steam. Two copies signed in to one Steam account
   have no such session between them, and an account can't invite itself, so `p2sr_status` says
