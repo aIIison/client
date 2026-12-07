@@ -53,8 +53,8 @@ namespace p2sr::material_system {
 		std::ptrdiff_t queued_contexts;
 		std::ptrdiff_t queued_context_size;
 		// the CMemoryStack of the queued context's call queue (its
-		// constructor reserves it; only its destructor lets it go); 0 where
-		// the build makes the context through CreateRenderContext.
+		// constructor, or CreateRenderContext, reserves it; only its
+		// destructor lets it go); 0: unknown, the context is freed without.
 		std::ptrdiff_t queued_context_call_stack;
 		std::ptrdiff_t current_context_index;
 		std::ptrdiff_t thread_mode;
@@ -219,6 +219,7 @@ namespace p2sr::material_system {
 		layout.hardware_context      = 0x22f0;
 		layout.queued_contexts       = 0x2530;
 		layout.queued_context_size   = 0x2a0;
+		layout.queued_context_call_stack = 0x1f8;
 		layout.current_context_index = 0x2a70;
 		layout.thread_mode           = 0x2a74;
 		layout.default_thread_mode   = 0x2a78;
