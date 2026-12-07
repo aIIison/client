@@ -469,6 +469,12 @@ minute each. "Verified in game" below means the run printed the event or state d
   reads back 1; after `map` or `restart_level` it reads 0 again. The level load resets it, so the
   client sets it once the level started. The stock menu instead starts the chamber through a
   match session that keeps it on; see [Starting a challenge mode run](#starting-a-challenge-mode-run-85).
+- **Solo Co-op and practice (#833):** a map started with `ss_map` (Solo Co-op), `changelevel` or
+  `map` has no challenge mode session, so the client sets the cvar again at every start of that
+  level, a restart too, until another map starts. Seen in game (`tests/game/practice_challenge_mode.cfg`):
+  on `mp_coop_doors` in Solo Co-op the challenge mode timer ran, and after `mp_restart_level` it ran
+  again from zero. The client's console prints `Unknown command: mp_restart_level` before the
+  server runs it, as with `restart_level` (docs/re/restart.md).
 - **Console commands from the client:** `EngineBridge::run_command` queues a line through
   `IVEngineClient::ClientCmd_Unrestricted`, slot 108 (docs/re/test_mode.md).
 

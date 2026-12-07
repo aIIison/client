@@ -15,7 +15,8 @@
 
 // the Practice screen the main menu opens: every official single player
 // map and coop course map by chapter (data/game_maps.h), started in
-// practice mode. It remembers the last map it started. What it does to the
+// practice mode, in challenge mode or not as its switch says (#833). It
+// remembers the last map it started and the switch. What it does to the
 // game goes through practice_actions_t, which the client provides. Built
 // when it opens or the chapter changes; while it is closed no frame reaches
 // it. Everything on the game thread.
@@ -40,11 +41,12 @@ namespace p2sr::practice {
 
 	// what the screen asks of the client.
 	struct practice_actions_t {
-		// switch to practice mode, then start the official map.
-		bool ( *m_start )( void* context, const char* map );
+		// switch to practice mode, then start the official map, in
+		// challenge mode when challenge is set.
+		bool ( *m_start )( void* context, const char* map, bool challenge );
 		void* m_context;
-		// the same for a coop map with a recorded partner (#797); null, or
-		// m_partner_offered false: not offered.
+		// the same for a coop map with a recorded partner (#797), always in
+		// challenge mode (#833); null, or m_partner_offered false: not offered.
 		bool ( *m_start_partner )( void* context, const char* map ){ };
 		bool ( *m_partner_offered )( void* context ){ };
 	};
@@ -58,6 +60,8 @@ namespace p2sr::practice {
 		// the config setting that remembers the last map started here. it is
 		// state, not a choice: the '.' keeps it off the Settings screen (#424).
 		static constexpr const char* last_map_setting = "practice.last_map";
+		// the Challenge mode switch, kept the same way (#833).
+		static constexpr const char* challenge_setting = "practice.challenge_mode";
 
 		struct sources_t {
 			Ui*                m_ui;
@@ -98,6 +102,12 @@ namespace p2sr::practice {
 		// the selected coop map with a recorded partner (#797).
 		bool start_partner( );
 
+		// the Challenge mode switch: maps start in challenge mode while on.
+		void set_challenge( bool challenge );
+		bool challenge( ) const noexcept {
+			return m_challenge;
+		}
+
 		// selects an official map and starts it, open or not (the game
 		// tests' console commands), with a recorded partner when partner is
 		// set (#797); false for any other map.
@@ -130,6 +140,7 @@ namespace p2sr::practice {
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };
 		setting_id_t m_last_map{ invalid_setting };
+		setting_id_t m_challenge_setting{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
 
@@ -143,6 +154,7 @@ namespace p2sr::practice {
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
 		std::int32_t                                       m_partner{ };      // 1: the selected map offers a recorded partner
+		bool                                               m_challenge{ };    // the Challenge mode switch
 		char                                               m_subtitle[ 96 ]{ };
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };

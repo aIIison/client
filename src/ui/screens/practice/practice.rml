@@ -136,11 +136,15 @@
 				<span class="body-s text-4 mono">{{ file }}</span>
 			</div>
 			<span class="note">Practice mode: savestates, noclip and the other practice tools are on, and nothing is timed as a run.</span>
+			<div class="setting" data-event-click="toggle_challenge()">
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Start the map in challenge mode, with its timer and the Restart key</span></div>
+				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
+			</div>
 			<div class="row actions">
 				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-if="partner" data-event-click="start_partner()">With a recorded partner</div>
 			</div>
-			<span class="note" data-if="partner">With a recorded partner, you play Solo Co-op and the other robot replays the partner of the run chosen on the Board tab, or the world record's.</span>
+			<span class="note" data-if="partner">With a recorded partner, you play Solo Co-op in challenge mode and the other robot replays the partner of the run chosen on the Board tab, or the world record's.</span>
 		</div>
 	</div>
 

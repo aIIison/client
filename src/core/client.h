@@ -300,7 +300,7 @@ namespace p2sr {
 		// Solo Co-op: a coop map in a splitscreen game of its own (#401), out
 		// of any challenge mode session first. the Fullgame screen's Solo
 		// Co-op, and the Practice screen's coop maps without a partner (#770).
-		bool start_solo_coop( const char* map );
+		bool start_solo_coop( const char* map, bool challenge = false );
 
 		// client_run.cpp: what decides whether the game may upload a finish
 		// (#326): the timer's attempt and its legality, and test mode.

@@ -29,7 +29,7 @@ namespace p2sr::sandbox {
 		return m_screen.open( );
 	}
 
-	bool SamplePractice::start_map( void* context, const char* map ) {
+	bool SamplePractice::start_map( void* context, const char* map, bool ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would switch to practice and start %s now", map );
 		static_cast< SamplePractice* >( context )->m_ui.toast( text, toast_t::success );

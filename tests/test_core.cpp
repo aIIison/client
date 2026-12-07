@@ -404,7 +404,7 @@ namespace p2sr::tests {
 			bool          rows   = true;
 			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id", "leaderboard_base_url" } )
 				rows = rows && config.find( removed ) == invalid_setting;
-			for( const char* hidden : { menu::MenuScreen::last_chamber_setting, practice::PracticeScreen::last_map_setting, boards::Boards::steam_id_setting, "leaderboards.base_url",
+			for( const char* hidden : { menu::MenuScreen::last_chamber_setting, practice::PracticeScreen::last_map_setting, practice::PracticeScreen::challenge_setting, boards::Boards::steam_id_setting, "leaderboards.base_url",
 			                            game_options::remembered_fps_max.m_setting } ) {
 				const setting_info_t* info = config.info( config.find( hidden ) );
 				if( !info || settings::SettingsModel::listed( *info ) ) {

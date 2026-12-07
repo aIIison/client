@@ -14,12 +14,13 @@ run](legal-runs.md).
   challenge mode (with **Coop** pills for the courses), a table with **#**, **Map** and **File**,
   and **Start in practice** (Enter). It reopens on the map you started last. A coop map starts
   as Solo Co-op (both robots on your screen) unless you're hosting a coop game, where it starts
-  with your partner.
+  with your partner. The **Challenge mode** switch beside the map starts it in challenge mode,
+  with the challenge mode timer; it stays as you leave it. Off, the map starts as in the story.
 
 ## A recorded partner
 
 A coop map on the **Practice** screen also has **With a recorded partner**. It starts the map as
-Solo Co-op, and the other robot replays the partner of a board run: the run chosen on the
+Solo Co-op in challenge mode, whatever the switch says, and the other robot replays the partner of a board run: the run chosen on the
 chamber's **Board** tab, or the world record. Its demo downloads from the boards, so you need to be
 online the first time.
 

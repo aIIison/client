@@ -558,11 +558,11 @@ namespace p2sr::tests {
 			return every && practice && refused;
 		}
 
-		// what the practice action was asked.
-		bool practice_start( void* context, const char* map ) {
+		// what the practice action was asked: the map, " cm" in challenge mode.
+		bool practice_start( void* context, const char* map, bool challenge ) {
 			auto& log = *static_cast< std::string* >( context );
 			log += map;
-			log += ';';
+			log += challenge ? " cm;" : ";";
 			return true;
 		}
 
@@ -609,8 +609,18 @@ namespace p2sr::tests {
 			// the console's start selects the map, open or not.
 			const bool console = screen.start_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && !screen.start_map( "nope" ) && log == "sp_a3_01;mp_coop_doors;";
 
+			// #833: the Challenge mode switch starts maps in challenge mode,
+			// and is kept: a screen installed again starts with it on.
+			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
+			screen.set_challenge( true );
+			const bool cm = challenge != invalid_setting && config.toggle( challenge ) && screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;";
 			screen.remove( );
-			return opened && closed && next && started && coop && escaped && console;
+			practice::PracticeScreen again;
+			const bool               kept = again.install( sources ) && again.challenge( );
+			again.set_challenge( false );
+			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
+			again.remove( );
+			return opened && closed && next && started && coop && escaped && console && cm && kept && off;
 		}
 
 		constexpr test_t tests[]{

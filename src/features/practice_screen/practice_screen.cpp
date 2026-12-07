@@ -78,6 +78,12 @@ namespace p2sr::practice {
 			if( m_last_map == invalid_setting )
 				m_last_map = config->add( { last_map_setting, "client", "Menu", "Last practice map", "The map the Practice screen started last; it opens there.",
 				                            setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			m_challenge_setting = config->find( challenge_setting );
+			if( m_challenge_setting == invalid_setting )
+				m_challenge_setting = config->add( { challenge_setting, "client", "Menu", "Practice in challenge mode",
+				                                     "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.", setting_type_t::toggle, 0.0,
+				                                     0.0, 0.0, nullptr } );
+			m_challenge = m_challenge_setting != invalid_setting && config->toggle( m_challenge_setting );
 		}
 
 		Ui& ui  = *m_sources.m_ui;
@@ -91,7 +97,7 @@ namespace p2sr::practice {
 		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
-		             ui.bind_integer( m_model, "partner", &m_partner ) &&
+		             ui.bind_integer( m_model, "partner", &m_partner ) && ui.bind_toggle( m_model, "challenge", &m_challenge ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -114,6 +120,10 @@ namespace p2sr::practice {
 		} );
 		event( "start_partner", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->start_partner( );
+		} );
+		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< PracticeScreen* >( context );
+			screen->set_challenge( !screen->challenge( ) );
 		} );
 		event( "back", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->close( );
@@ -233,7 +243,7 @@ namespace p2sr::practice {
 			return false;
 
 		const char* map = game_maps( )[ m_selected ].m_file;
-		if( !actions.m_start || !actions.m_start( actions.m_context, map ) ) {
+		if( !actions.m_start || !actions.m_start( actions.m_context, map, m_challenge ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The map couldn't start", toast_t::info );
 			return false;
@@ -245,6 +255,17 @@ namespace p2sr::practice {
 		}
 
 		return true;
+	}
+
+	void PracticeScreen::set_challenge( bool challenge ) {
+		if( challenge == m_challenge )
+			return;
+		m_challenge = challenge;
+		if( m_sources.m_config && m_challenge_setting != invalid_setting ) {
+			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
+			m_sources.m_config->save( );
+		}
+		publish( );
 	}
 
 	bool PracticeScreen::start_partner( ) {
