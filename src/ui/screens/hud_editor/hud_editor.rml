@@ -186,6 +186,19 @@
 			font-size: 13dp;
 		}
 
+		/* Edit all layouts (#803): the other layouts an edit lands in are
+		   lit too, fainter than the one edited. */
+		.segmented.compact .segment.affected {
+			background-color: #ECEDEF2E;
+			color: #ECEDEF;
+		}
+
+		/* the switch itself, lit in the accent while on. */
+		.button.compact.all-on {
+			border-color: #5B9DFF;
+			background-color: #5B9DFF2E;
+		}
+
 		.in-use {
 			display: inline-block;
 			width: 6dp;
@@ -433,10 +446,11 @@
 	<div class="bar-track">
 		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar" data-class-passive="bar_passive">
 			<div class="segmented compact">
-				<div class="segment" data-class-selected="layout == 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
-				<div class="segment" data-class-selected="layout == 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
-				<div class="segment" data-class-selected="layout == 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
+				<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
+				<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
+				<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
 			</div>
+			<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>
 			<span class="hint" data-if="!has_selection"><span class="in-use on"/>In use now</span>
 			<div class="bar-gap"/>
 			<span class="hint" data-if="!has_selection"><span class="kbd">Alt</span>No snapping</span>
@@ -445,11 +459,12 @@
 			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
 			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
 			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
-			<div class="button small compact" data-if="has_selection" data-event-click="apply_all()">All layouts</div>
+			<div class="button small compact" data-if="has_selection &amp;&amp; !all_layouts" data-event-click="apply_all()">Copy to all</div>
 			<div class="button small compact swap" data-class-hidden="!has_selection" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
 			<div class="bar-gap"/>
 			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
-			<div class="button small compact" data-event-click="reset_all()">Reset layout</div>
+			<div class="button small compact" data-event-click="reset_all()"><span data-if="!all_layouts">Reset layout</span><span data-if="all_layouts">Reset all layouts</span></div>
+			<div class="button small compact" data-if="!has_selection" data-event-click="copy_to_all()">Copy to all layouts</div>
 			<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
 			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 			<div class="button small compact" data-event-click="cancel()">Cancel</div>
@@ -463,7 +478,7 @@
 			<div class="picker-head">
 				<span class="options-title">Add element</span>
 				<span class="mono caption text-4">{{ picker_total }} on</span>
-				<div class="button small compact" data-class-selected="picker_all" data-event-click="picker_all_toggle()">All layouts</div>
+				<span class="mono caption text-4" data-if="all_layouts">in all layouts</span>
 			</div>
 			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
 			<div class="picker-list">

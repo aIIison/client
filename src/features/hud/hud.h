@@ -179,8 +179,10 @@ namespace p2sr::hud {
 		bool set_value( std::size_t index, std::size_t option, std::int32_t value );
 		bool set_values( std::size_t index, layout_id_t layout, const option_values_t& values );
 
-		// the element's place, visibility and options in the selected layout back to its defaults.
+		// the element's place, visibility and options in the selected layout,
+		// or in any, back to that layout's defaults.
 		void reset( std::size_t index );
+		void reset( std::size_t index, layout_id_t layout );
 
 		// shown without saving, while the editor drags an element; apply( )
 		// puts the saved state back.

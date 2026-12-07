@@ -587,9 +587,13 @@ namespace p2sr::hud {
 	}
 
 	void HudRegistry::reset( std::size_t index ) {
-		if( index < m_elements.size( ) ) {
+		reset( index, m_layout );
+	}
+
+	void HudRegistry::reset( std::size_t index, layout_id_t layout ) {
+		if( index < m_elements.size( ) && static_cast< std::size_t >( layout ) < layout_count ) {
 			entry_t& entry = m_elements[ index ];
-			save( entry, m_layout, default_placement( entry.m_element, m_layout ), default_values( table( entry ) ) );
+			save( entry, layout, default_placement( entry.m_element, layout ), default_values( table( entry ) ) );
 		}
 	}
 
