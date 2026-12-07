@@ -394,7 +394,8 @@ namespace p2sr::tests {
 		}
 
 		// the player model (#665, #806): the robot's own, how it stands, and
-		// its colour: the figure's fill, half-opaque accent, scaled by opacity.
+		// its colour: the accent at about half its brightness (the game
+		// brightens the model), half-opaque, scaled by opacity.
 		bool test_ghost_model( ) {
 			const bool models = std::strcmp( default_player_model( robot_t::none ), "models/player/chell/player.mdl" ) == 0 &&
 			                    std::strcmp( default_player_model( robot_t::blue ), "models/player/ballbot/ballbot.mdl" ) == 0 &&
@@ -410,9 +411,30 @@ namespace p2sr::tests {
 			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) && near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) &&
-			       stands.m_colour == 0x805B9DFFu && runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) &&
+			       stands.m_colour == 0x802E4E80u && runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) &&
 			       ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 && near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) && jumps.m_animation == player_animation_t::air &&
 			       ducks.m_animation == player_animation_t::crouch && sneaks.m_animation == player_animation_t::crouch_walk;
+		}
+
+		// the drawn tick moves on by the frame's time between the game's
+		// ticks, stays within the tick before the attempt's, and starts again
+		// at the attempt's tick when it jumps (#806).
+		bool test_ghost_clock( ) {
+			constexpr float tick     = 1.0f / 60.0f;
+			const double    first    = ghost_clock( -1.0e9, 100, tick, tick );        // starts at the tick
+			const double    between  = ghost_clock( 100.0, 100, tick * 0.4f, tick );  // ahead of the tick: held
+			const double    next     = ghost_clock( 100.0, 101, tick * 0.4f, tick );  // moves 0.4 of a tick
+			const double    again    = ghost_clock( next, 101, tick * 0.4f, tick );
+			const double    behind   = ghost_clock( 99.5, 101, tick * 0.1f, tick );  // never more than a tick behind
+			const double    back     = ghost_clock( 300.0, 101, tick, tick );        // a savestate went back
+			const double    skipped  = ghost_clock( 100.0, 160, tick, tick );        // a seek went forward
+			const double    paused   = ghost_clock( 100.5, 101, 0.0f, tick );        // no time passed
+			const double    no_ticks = ghost_clock( 100.5, 101, tick, 0.0f );
+			const auto      same     = []( double a, double b ) {
+                return a > b - 1e-4 && a < b + 1e-4;
+			};
+			return same( first, 100 ) && same( between, 100 ) && same( next, 100.4 ) && same( again, 100.8 ) && same( behind, 100 ) && same( back, 101 ) &&
+			       same( skipped, 160 ) && same( paused, 100.5 ) && same( no_ticks, 100.5 );
 		}
 
 		// the boards' side of a run's demo, as the test sets it.
@@ -572,6 +594,7 @@ namespace p2sr::tests {
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
 		    { "ghost model", test_ghost_model },
+		    { "ghost clock", test_ghost_clock },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },

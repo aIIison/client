@@ -398,10 +398,10 @@ namespace p2sr::ghost {
 			ghost->m_timer_revision = timer_revision;
 			ghost->pick_ghost( );
 		}
-		ghost->frame( *event.m_state );
+		ghost->frame( *event.m_state, event.m_frame_time );
 	}
 
-	void Ghost::frame( const game_state_t& state ) {
+	void Ghost::frame( const game_state_t& state, float frame_time ) {
 		// the timer's time, which the splits use too: a coop guest's starts at
 		// the host's tick, a savestate takes it back, and a watched demo's run
 		// seeks (#716).
@@ -426,8 +426,9 @@ namespace p2sr::ghost {
 			hide( );
 			return;
 		}
+		m_clock = ghost_clock( m_clock, tick, frame_time, m_interval );
 		vector_t position{ }, angles{ };
-		if( !sample_at( m_ghost.data( ), m_ghost.size( ), static_cast< double >( tick ), m_cursor, position, angles ) ) {
+		if( !sample_at( m_ghost.data( ), m_ghost.size( ), m_clock, m_cursor, position, angles ) ) {
 			hide( );
 			return;
 		}
@@ -437,9 +438,9 @@ namespace p2sr::ghost {
 		std::size_t trail_count = 0;
 		std::size_t cursor      = m_cursor;
 		for( std::size_t point = 1; point <= trail_points; ++point ) {
-			const std::int32_t at = tick - static_cast< std::int32_t >( point ) * trail_step;
-			vector_t           ignored{ };
-			if( at < m_ghost.front( ).m_tick || !sample_at( m_ghost.data( ), m_ghost.size( ), static_cast< double >( at ), cursor, trail[ trail_count ], ignored ) )
+			const double at = m_clock - static_cast< double >( point * trail_step );
+			vector_t     ignored{ };
+			if( at < m_ghost.front( ).m_tick || !sample_at( m_ghost.data( ), m_ghost.size( ), at, cursor, trail[ trail_count ], ignored ) )
 				break;
 			++trail_count;
 		}
@@ -467,7 +468,7 @@ namespace p2sr::ghost {
 		sample_t sample          = m_ghost[ m_cursor ];
 		sample.m_position        = position;
 		sample.m_angles          = angles;
-		const player_pose_t pose = ghost_pose( sample, velocity, tick * static_cast< double >( m_interval ), opacity );
+		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity );
 		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
 		if( !m_modelled && opacity > 0.0f )
 			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity );
@@ -484,6 +485,7 @@ namespace p2sr::ghost {
 			m_sources.m_model( m_sources.m_context, nullptr );
 		m_shown    = false;
 		m_modelled = false;
+		m_clock    = -1.0e9;
 	}
 
 	race_t race_for( timer::comparison_t comparison, bool pb_from_board ) noexcept {
@@ -539,6 +541,11 @@ namespace p2sr::ghost {
 		// the theme's accent (#5B9DFF, src/ui/theme/README.md): a flat fill
 		// at half opacity (#806), an outline halfway to white, and the trail.
 		constexpr std::uint32_t fill_colour{ 0x805B9DFFu };
+		// the player model's tint. the game brightens the model's colour on
+		// its way to the screen (about 1.5 times, so the accent's blue clips
+		// and it turns cyan, measured in game), so it is tinted with the
+		// accent at about half its brightness to look like the trail.
+		constexpr std::uint32_t model_colour{ 0x802E4E80u };
 		constexpr std::uint32_t rim_colour{ 0xE6ADCEFFu };
 		constexpr std::uint32_t trail_colour{ 0x805B9DFFu };
 
@@ -579,8 +586,17 @@ namespace p2sr::ghost {
 
 		const double turns = seconds / ( moving ? 1.2 : 3.0 );
 		pose.m_cycle       = static_cast< float >( turns - std::floor( turns ) );
-		pose.m_colour      = scale_alpha( fill_colour, opacity );
+		pose.m_colour      = scale_alpha( model_colour, opacity );
 		return pose;
+	}
+
+	double ghost_clock( double clock, std::int32_t tick, float frame_time, float interval ) noexcept {
+		const double latest = static_cast< double >( tick );
+		if( !( clock >= latest - 2.0 && clock <= latest ) )
+			return latest;
+		if( interval > 0.0f && frame_time > 0.0f )
+			clock += static_cast< double >( frame_time ) / static_cast< double >( interval );
+		return clock < latest - 1.0 ? latest - 1.0 : ( clock > latest ? latest : clock );
 	}
 
 	float ghost_opacity( float distance ) noexcept {

@@ -65,7 +65,10 @@ binary only, not run.
 The model is drawn in the game's own `debug/debugtranslucentsinglecolor` material in place of its
 own: UnlitGeneric, `$color "[ 1.00 1.00 1.00 ]"`, `$alpha 0.50`, no texture, in the base
 `pak01_dir.vpk`. The model's colour (`m_clrRender`) and alpha modulation tint it, so it is one flat
-see-through colour with no textures. The material is half alpha itself, so the model's alpha is
+see-through colour with no textures. On the way to the screen the game brightens that colour (about
+1.5 times, measured from captures over dark walls on `sp_a2_ricochet`), so the accent's full blue
+clips and the model turns cyan. The tint is the accent at about half its brightness, which comes out
+as the trail's blue (checked in game). The material is half alpha itself, so the model's alpha is
 doubled (and kept below 255, which keeps it in the see-through pass). It is found once with
 `IMaterialSystem::FindMaterial` and held by a reference. UnlitGeneric's vertex shader picks
 skinning by the bones bound when drawing, so the model animates without `$model 1` (checked in

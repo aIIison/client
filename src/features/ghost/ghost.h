@@ -150,6 +150,12 @@ namespace p2sr::ghost {
 	// figure's fill: the model is drawn untextured in it (#806).
 	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept;
 
+	// where between ticks the ghost is drawn (#806): clock moves on by the
+	// frame's time and stays within the tick before the attempt's tick, so
+	// it moves every frame rather than once a tick. a clock more than a
+	// tick out (the first frame, a savestate, a seek) starts again at tick.
+	double ghost_clock( double clock, std::int32_t tick, float frame_time, float interval ) noexcept;
+
 	// into the ghost layer only, scaled by opacity: a trail from a position
 	// (the player's origin, at the feet) fading out through the points it
 	// passed (feet, newest first),
@@ -264,7 +270,7 @@ namespace p2sr::ghost {
 		void pick_ghost( );
 		// the ghost goes until the newly picked run loads.
 		void drop( ) noexcept;
-		void frame( const game_state_t& state );
+		void frame( const game_state_t& state, float frame_time );
 		void hide( ) noexcept;
 		// the player became the other robot: its own ghost races.
 		void set_robot( robot_t robot );
@@ -293,6 +299,7 @@ namespace p2sr::ghost {
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		sample_t                m_at{ };              // the ghost as last shown
+		double                  m_clock{ -1.0e9 };    // the tick drawn, between ticks (ghost_clock)
 		bool                    m_modelled{ };        // as the player model, not the figure
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 

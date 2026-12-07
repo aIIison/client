@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · The ghost model matches its trail and moves smoothly
+**Decision:** the untextured ghost model should be the same blue as its trail, and it should move
+smoothly instead of once a tick.
+**Means:** #806's follow-up tints the model in the accent at about half its brightness, because the
+game brightens a model's colour on its way to the screen and turned the accent cyan. The model,
+its pose and the trail are drawn at a clock that moves on by each frame's time between the game's
+ticks (`ghost_clock`), so they move every frame. docs/re/ghost.md notes the brightening.
+
 ### 2026-12-07 · maintainer · Ghosts are the player model again, untextured
 **Decision:** the ghost should be the player model after all, but drawn without its textures in a
 see-through look close to the flat figure's. This replaces the 2026-12-06 "Ghosts are flat figures
