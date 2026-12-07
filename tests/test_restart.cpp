@@ -174,7 +174,19 @@ namespace p2sr::tests {
 			ok                       = ok && is( plan_reset( coop, solo, fresh ), reset_kind_t::unavailable, nullptr );
 			coop.m_coop_role         = coop_role_t::guest;
 			const reset_plan_t guest = plan_reset( coop, amc, fresh );
-			return ok && is( guest, reset_kind_t::unavailable, nullptr ) && guest.m_why && std::strstr( guest.m_why, "host" );
+			ok                       = ok && is( guest, reset_kind_t::unavailable, nullptr ) && guest.m_why && std::strstr( guest.m_why, "host" );
+
+			// #832: in practice any map restarts as a level, out of challenge
+			// mode too, with or without a fullgame timer; a coop host for
+			// both, a guest leaves it to the host; the menu has nothing.
+			ok = ok && is( plan_reset( level, full, fresh, true ), reset_kind_t::chamber, "restart_level" ) &&
+			     is( plan_reset( level, nullptr, nullptr, true ), reset_kind_t::chamber, "restart_level" ) &&
+			     is( plan_reset( chamber, full, fresh, true ), reset_kind_t::unavailable, nullptr );
+			coop.m_coop_role = coop_role_t::host;
+			ok               = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::chamber, "mp_restart_level" );
+			coop.m_coop_role = coop_role_t::none;
+			ok               = ok && is( plan_reset( coop, solo, fresh, true ), reset_kind_t::chamber, "restart_level" );
+			return ok && is( plan_reset( menu, chapter, fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
 		// the parts the fullgame reset needs, with what it does collected.

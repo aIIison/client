@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · In practice the Restart key restarts any level
+**Decision:** the Restart key should work outside challenge mode too: in practice mode it starts the
+current level again from its start, the way it restarts a chamber in challenge mode.
+**Means:** #832: `restart::plan_reset` restarts the level in practice on any map (`restart_level`,
+or `mp_restart_level` for a coop host; a guest leaves it to the host). Run mode is unchanged: a
+chamber restarts, and outside challenge mode the fullgame run resets. docs/guide/binds.md and
+menus.md are updated.
+
 ### 2026-12-07 · maintainer · The ghost model matches its trail and moves smoothly
 **Decision:** the untextured ghost model should be the same blue as its trail, and it should move
 smoothly instead of once a tick.

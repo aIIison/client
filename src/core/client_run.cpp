@@ -98,7 +98,7 @@ namespace p2sr {
 		// the category as the Fullgame screen's Play does, in the mode the
 		// player is in: a run save from the client folder's saves/ (#398),
 		// loaded out of challenge mode (#490), or the first map (start_map, which keeps a coop partner).
-		const restart::restart_sources_t restart_sources{
+		restart::restart_sources_t restart_sources{
 		    &m_events,
 		    &m_config,
 		    &m_timer,
@@ -120,6 +120,8 @@ namespace p2sr {
 		      },
 		      this },
 		};
+		restart_sources.m_mode         = member_callback< &Client::mode >;
+		restart_sources.m_mode_context = this;
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// Solo Co-op's Switch robot key (#401): the facts it asks about are

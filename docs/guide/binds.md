@@ -39,7 +39,7 @@ on the left jump between the groups below.
 | **Movement** | **Move forward**, **Move back**, **Move left**, **Move right**, **Jump**, **Duck** |
 | **Portal gun** | **Fire blue portal**, **Fire orange portal** |
 | **Interaction** | **Use**, **Zoom** |
-| **Run** | **Restart**: restarts the challenge mode chamber the way the game's own Restart does (R by default) |
+| **Run** | **Restart**: restarts the challenge mode chamber the way the game's own Restart does (R by default). In practice mode it restarts any map from its start, challenge mode or not. Outside challenge mode in run mode it restarts the fullgame run |
 | **Practice** | **Save bookmark**, **Load bookmark**, **Save savestate**, **Load savestate**, **Noclip**, **Timescale**, **Restart segment**, **Loop between bookmarks**, **Loop between splits**, **Set slot serial**. Practice mode only, see [Practice mode](practice.md) |
 | **Triggers** | **Trigger editor** (F7 by default) and **Drop a split zone** (F8 by default). Practice mode only |
 | **Coop** | **Ping**, **Gestures**, **Remote view** (your partner's view), **Voice chat**, **Chat**, **Team chat** |

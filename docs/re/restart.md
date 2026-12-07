@@ -37,6 +37,12 @@ Task 3.3 (#94). Format: [README](README.md).
 - **Status:** the command path was checked in the game: `tests/game/cm_timer.cfg` and
   `tests/game/restart.cfg` see `cm_timer_stop finished=0`, `restart` and the next
   `cm_timer_start`.
+- **Outside challenge mode (#832):** in practice the Restart key sends the same commands on any
+  map. `tests/game/practice_restart.cfg` checked it on `sp_a1_intro3` outside challenge mode:
+  after a `setpos` away, `restart_level` ran `Host_Changelevel` and `getpos` showed the player
+  back at the level's start. The client's own console prints `Unknown command: restart_level`
+  first, since the command lives on the server. The line still goes on to the server, as it does
+  in challenge mode.
 
 ### `con_is_visible_slot` (11)
 
