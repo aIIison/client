@@ -138,7 +138,7 @@ namespace p2sr {
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );
-		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s%s", ghost, m_engine.ghost_model_default( ) ? "; with the game's own model, the player's isn't known" : "" );
+		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s", ghost );
 		print( context, line );
 		char cursor[ 160 ];
 		m_menu_cursor.status( cursor, sizeof( cursor ) );

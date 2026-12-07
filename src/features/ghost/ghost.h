@@ -3,7 +3,6 @@
 #include "demos/demo_positions.h"
 #include "events.h"
 #include "game_state.h"
-#include "player_model.h"
 #include "robot.h"
 #include "store.h"
 #include "ticks.h"
@@ -25,8 +24,9 @@
 // becomes that chamber's ghost file. During later attempts the ghost races
 // the run the splits compare against: the PB (the file, or the player's board
 // run's demo when that is the PB), the WR or the run chosen on the Board tab,
-// from its demo. It replays in step with the CM timer as a player
-// model, with a short trail in WorldDraw's ghost layer. Files live in
+// from its demo. It replays in step with the CM timer as a flat,
+// see-through figure with an outline and a short trail, in WorldDraw's ghost
+// layer (#806). Files live in
 // <user data>/ghosts/ and are read and written on a worker; recording and
 // replay run on the game thread and never allocate.
 namespace p2sr::ghost {
@@ -142,19 +142,14 @@ namespace p2sr::ghost {
 	// never covers the view, and a little with distance. 0 to 1.
 	float ghost_opacity( float distance ) noexcept;
 
-	// how the player model stands for a ghost there (#665): faces its yaw,
-	// and stands, runs, crouches or floats as the sample and its velocity
-	// (units a second) say. seconds drives the animation.
-	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept;
-
 	// into the ghost layer only, scaled by opacity: a trail from a position
 	// (the player's origin, at the feet) fading out through the points it
 	// passed (feet, newest first),
 	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept;
-	// and, where the player model can't be drawn, a soft figure the size of
-	// the standing player in the theme's accent: a body and a head, with a
-	// short beam along its view.
-	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, float opacity ) noexcept;
+	// and the ghost itself (#806): a flat, half-opaque figure with an outline,
+	// the size of the player standing or ducked, in the theme's accent: a body
+	// and a head, with a short beam along its view.
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -173,9 +168,6 @@ namespace p2sr::ghost {
 		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ){ };
 		// the robot the player controls; null: none, as in single player.
 		robot_t ( *m_robot )( void* context ){ };
-		// draws the player model in a pose, or takes it away with none (#665).
-		// false when it can't: a plain figure is drawn. null: never.
-		bool ( *m_model )( void* context, const player_pose_t* pose ){ };
 		// moves when a board demo may have arrived; asked once per frame.
 		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
@@ -222,6 +214,10 @@ namespace p2sr::ghost {
 		}
 		std::uint32_t drawn( ) const noexcept {
 			return m_drawn;
+		}
+		// where the ghost was last drawn.
+		const vector_t& shown_position( ) const noexcept {
+			return m_at.m_position;
 		}
 
 		// waits until the worker has nothing left to read or write, then takes
@@ -285,7 +281,6 @@ namespace p2sr::ghost {
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		sample_t                m_at{ };              // the ghost as last shown
-		bool                    m_modelled{ };        // as the player model, not the figure
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 
 		// which run the ghost races, the board demo's path while it races

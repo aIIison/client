@@ -370,7 +370,7 @@ namespace p2sr::tests {
 			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };  // 200 units in front, looking along x
 			auto                frame = std::make_unique< screen_frame_t >( );
 			draw_trail( *draw, { 0, 0, 0 }, trail, 3, 1.0f );
-			draw_figure( *draw, { 0, 0, 0 }, { 0, 90, 0 }, 1.0f );
+			draw_figure( *draw, { 0, 0, 0 }, { 0, 90, 0 }, false, 1.0f );
 			const std::size_t shapes = draw->count( );
 			// it fades in over the first frames.
 			draw->frame( *frame, view, 1280, 720, 0.0 );
@@ -383,7 +383,7 @@ namespace p2sr::tests {
 			const bool drawn = shapes == 6 && triangles == 2 * outline_points * 7 + 2 + 4 * 4;
 
 			draw->clear( draw_layer_t::ghost );
-			draw_figure( *draw, { 0, 0, 0 }, { 0, 0, 0 }, 0.5f );
+			draw_figure( *draw, { 0, 0, 0 }, { 0, 0, 0 }, false, 0.5f );
 			draw->frame( *frame, view, 1280, 720, 0.21 );
 			triangles = frame->m_triangles;
 			// half as solid: the rim's alpha halves.
@@ -391,27 +391,6 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < triangles * 3; ++index )
 				most = std::max( most, vertices[ index ].m_colour >> 24 );
 			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
-		}
-
-		// the player model (#665): the robot's own, and how it stands.
-		bool test_ghost_model( ) {
-			const bool models = std::strcmp( default_player_model( robot_t::none ), "models/player/chell/player.mdl" ) == 0 &&
-			                    std::strcmp( default_player_model( robot_t::blue ), "models/player/ballbot/ballbot.mdl" ) == 0 &&
-			                    std::strcmp( default_player_model( robot_t::orange ), "models/player/eggbot/eggbot.mdl" ) == 0;
-
-			sample_t            sample{ 0, { 1, 2, 3 }, { 30, 90, 0 } };
-			const player_pose_t stands = ghost_pose( sample, { }, 1.5, 1.0f );
-			const player_pose_t runs   = ghost_pose( sample, { 0, 175, 0 }, 0.0, 0.5f );  // forward
-			const player_pose_t strafe = ghost_pose( sample, { 175, 0, 0 }, 0.0, 1.0f );  // to its right
-			sample.m_airborne          = true;
-			const player_pose_t jumps  = ghost_pose( sample, { 0, 175, 100 }, 0.0, 1.0f );
-			sample.m_ducked            = true;
-			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
-			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
-			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) && near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) &&
-			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
-			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) && jumps.m_animation == player_animation_t::air && ducks.m_animation == player_animation_t::crouch &&
-			       sneaks.m_animation == player_animation_t::crouch_walk;
 		}
 
 		// the boards' side of a run's demo, as the test sets it.
@@ -535,23 +514,15 @@ namespace p2sr::tests {
 			const bool late = near( at( 0.0 ), 0.0f ) && near( at( 600.0 ), 0.0f ) && near( at( 640.0 ), 40.0f ) && near( at( 900.0 ), 100.0f );
 
 			const TempFolder folder{ "ghost_timeline" };
-			player_pose_t    shown{ };
-			ghost_sources_t  sources{ };
-			sources.m_context = &shown;
-			sources.m_model   = []( void* context, const player_pose_t* pose ) {
-                if( pose )
-                    *static_cast< player_pose_t* >( context ) = *pose;
-                return true;
-			};
-			rig_t rig;
-			if( !rig.install( folder.path( ), sources ) )
+			rig_t            rig;
+			if( !rig.install( folder.path( ) ) )
 				return false;
 			rig.load( "sp_a1_intro3" );
 			rig.attempt( 1000, 100, true );
 			const auto frame_at = [ & ]( std::int32_t tick ) {
 				rig.m_state.m_tick = tick;
 				rig.frame( );
-				return shown.m_position.m_x;
+				return rig.m_ghost.shown_position( ).m_x;
 			};
 
 			// a savestate taken 40 ticks in loads 50 ticks later.
@@ -570,7 +541,7 @@ namespace p2sr::tests {
 			const bool watched = near( frame_at( 3030 ), 35.0f ) && near( frame_at( 3010 ), 15.0f );
 
 			if( !( late && savestate && watched ) )
-				std::printf( "  late=%d savestate=%d watched=%d x=%g\n", late, savestate, watched, static_cast< double >( shown.m_position.m_x ) );
+				std::printf( "  late=%d savestate=%d watched=%d x=%g\n", late, savestate, watched, static_cast< double >( rig.m_ghost.shown_position( ).m_x ) );
 			return late && savestate && watched;
 		}
 
@@ -578,7 +549,6 @@ namespace p2sr::tests {
 		    { "ghost timeline", test_ghost_timeline },
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
-		    { "ghost model", test_ghost_model },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },
