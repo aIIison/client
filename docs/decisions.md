@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · A coop run finishes at the flags
+**Decision:** a coop challenge mode run that goes to Practice and back to Run, restarts and
+reaches the flags must finish.
+**Means:** #843: the client finishes a coop CM run when both players' flags are in, as single
+player does at its flag, instead of waiting for the game's result message. The game sends that
+message only inside a match session that never had cheats on (docs/re/coop.md), and Practice
+turns cheats on. The message still finishes a run that is still running. `p2sr_test_teleport`
+takes an optional player number (1 is a coop host's partner) for the tests.
+
 ### 2026-12-07 · maintainer · The challenge mode flags work in coop
 **Decision:** the challenge mode end flags must work in coop.
 **Means:** #841: a coop map the client starts in challenge mode outside the game's own challenge

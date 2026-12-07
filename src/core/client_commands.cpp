@@ -58,14 +58,16 @@ namespace p2sr {
 		};
 		client.m_engine.add_command( settings::MenuSounds::enabled_command, "Menu sounds on or off: p2sr_menu_sounds [0|1].", menu_sounds );
 		client.m_engine.add_command( settings::MenuSounds::volume_command, "The menu sounds' volume: p2sr_menu_sounds_volume [0..1].", menu_sounds );
-		// p2sr_test_teleport <x> <y> <z>: moves the player without sv_cheats,
-		// so a game test reaches a chamber's end the way a run does
-		// (tests/game/cm_finish.cfg). only under -p2sr_test, which never
+		// p2sr_test_teleport <x> <y> <z> [player]: moves a player without
+		// sv_cheats, so a game test reaches a chamber's end the way a run
+		// does (tests/game/cm_finish.cfg); player 1 is a coop host's partner
+		// (tests/game/coop_cm_flags.cfg). only under -p2sr_test, which never
 		// reaches the boards.
 		if( client.m_test_mode )
-			client.m_engine.add_command( "p2sr_test_teleport", "Move the player (test mode only): p2sr_test_teleport <x> <y> <z>.", []( const sdk::CCommand& command ) {
-				const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
-				console_print( g_client.m_engine.teleport( 0, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
+			client.m_engine.add_command( "p2sr_test_teleport", "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].", []( const sdk::CCommand& command ) {
+				const vector_t     position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
+				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
+				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so

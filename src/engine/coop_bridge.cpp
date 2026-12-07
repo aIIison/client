@@ -592,16 +592,26 @@ namespace p2sr {
 			return;
 
 		const bool touched[ 2 ]{ team == coop_team_first ? flags.m_first : flags.m_second, team == coop_team_first ? flags.m_second : flags.m_first };
+		bool       changed{ };
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			if( !touched[ number ] || m_flags_touched[ number ] )
 				continue;
 			m_flags_touched[ number ] = true;
+			changed                   = true;
 			m_events->dispatch( cm_flags_event_t{ number, tick } );
 		}
+
+		// both flags in: the game ended the run, and the statistic stopped
+		// with it (#843). ScoreboardTempUpdate may never come.
+		if( changed && m_flags_touched[ 0 ] && m_flags_touched[ 1 ] && challenge_mode( ) && m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] )
+			apply_cm_timer( m_cm_timer.finish( m_client_fields.m_seconds_taken.of( player ), tick, m_game_state->m_interval_per_tick ) );
 	}
 
 	// the official coop result reaches every player, host and guest, as the
-	// level ends: the timer stops finished with the time the game sent.
+	// level ends: the timer stops finished with the time the game sent. the
+	// game sends it only inside a match session that never had cheats on
+	// (docs/re/coop.md), so the flags finish the timer first (#843) and
+	// this only finishes one still running.
 	void EngineBridge::on_scoreboard( std::int32_t portals, std::int32_t centiseconds ) {
 		m_scoreboard_portals      = portals;
 		m_scoreboard_centiseconds = centiseconds;
