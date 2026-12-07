@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="294" viewBox="0 0 800 294" role="img" aria-label="Progress per wave: Wave 0 Foundation: 8 of 8; Wave 1 Platform: 9 of 9; Wave 2 Product shell: 15 of 15; Wave 3 Runner features: 81 of 81; Wave 4 Polish and release: 18 of 19; Ongoing Filed after the waves: 219 of 220">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="294" viewBox="0 0 800 294" role="img" aria-label="Progress per wave: Wave 0 Foundation: 8 of 8; Wave 1 Platform: 9 of 9; Wave 2 Product shell: 15 of 15; Wave 3 Runner features: 81 of 81; Wave 4 Polish and release: 18 of 19; Ongoing Filed after the waves: 222 of 225">
 <rect x=".5" y=".5" width="799" height="293" rx="12" fill="#ffffff" stroke="#d0d7de"/>
 <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
 <text x="32" y="30" font-size="13" font-weight="600" fill="#59636e">Wave 0</text>
@@ -28,8 +28,8 @@
 <rect x="32" y="215" width="697" height="8" rx="4.0" fill="#c2540a"/>
 <text x="32" y="250" font-size="13" font-weight="600" fill="#59636e">Ongoing</text>
 <text x="92" y="250" font-size="14" font-weight="600" fill="#1f2328">Filed after the waves</text>
-<text x="768" y="250" font-size="13" text-anchor="end" fill="#59636e">219 / 220 · 99%</text>
+<text x="768" y="250" font-size="13" text-anchor="end" fill="#59636e">222 / 225 · 98%</text>
 <rect x="32" y="259" width="736" height="8" rx="4.0" fill="#e6eaef"/>
-<rect x="32" y="259" width="733" height="8" rx="4.0" fill="#c2540a"/>
+<rect x="32" y="259" width="726" height="8" rx="4.0" fill="#c2540a"/>
 </g>
 </svg>
