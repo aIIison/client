@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · Invites accept from a card; Swap host gets its own icon
+**Decision:** taking a friend's coop invite should be one click on a popup, not a trip through the
+challenge mode browser and a chamber to the coop lobby. The pause menu's Swap host entry should
+show a swap icon, not the client's logo.
+**Means:** #816 shows the newest invite of each friend as a card with Accept and Dismiss on the
+main menu and the pause menu (`coop_lobby::InviteCard`), and the arrival toast says where it is;
+the pause menu uses `theme/icons/swap.tga` for Swap host. docs/guide/coop.md is updated.
+
 ### 2026-12-06 · maintainer · Ghosts are flat figures again
 **Decision:** the ghost should look like a ghost, not a textured player: a flat, half-opaque
 figure with an outline, as the first ghosts were. This replaces the player-model part of the
