@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · Practice can start maps in challenge mode
+**Decision:** the Practice screen should let the player choose whether a map starts in challenge
+mode, and practising with a recorded partner should always be in challenge mode.
+**Means:** #833: a **Challenge mode** switch on the Practice screen, kept in the hidden
+`practice.challenge_mode` setting. Single-player maps start through the game's own challenge mode
+session, and maps started with `map`, `changelevel` or `ss_map` (Solo Co-op) get
+`sv_bonus_challenge` at every start of that level, so a restart keeps it. The recorded-partner
+start always asks for challenge mode. docs/guide/practice.md is updated.
+
 ### 2026-12-07 · maintainer · In practice the Restart key restarts any level
 **Decision:** the Restart key should work outside challenge mode too: in practice mode it starts the
 current level again from its start, the way it restarts a chamber in challenge mode.

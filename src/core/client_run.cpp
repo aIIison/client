@@ -573,8 +573,11 @@ namespace p2sr {
 		if( coop && !cm::coop_partner_ready( m_game_state.m_coop_role, m_engine.coop_partner( ) ) )
 			return false;
 
-		if( !coop && challenge && m_engine.start_challenge_mode( map ) )
+		// the game's own challenge mode session keeps it on by itself.
+		if( !coop && challenge && m_engine.start_challenge_mode( map ) ) {
+			m_start_map[ 0 ] = '\0';
 			return true;
+		}
 
 		// a map command straight from a challenge mode session ends in a
 		// fatal error in client.dll (seen in game, #140); leaving the map
@@ -593,7 +596,7 @@ namespace p2sr {
 		return start_map( map, true );
 	}
 
-	bool Client::start_solo_coop( const char* map ) {
+	bool Client::start_solo_coop( const char* map, bool challenge ) {
 		if( !map || !cm::coop_map( map ) )
 			return false;
 
@@ -601,7 +604,13 @@ namespace p2sr {
 		// (see start_map); leaving the map first doesn't.
 		char command[ 96 ];
 		std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
-		return run_command( command );
+		if( !run_command( command ) )
+			return false;
+
+		// challenge mode (#833) is set once its level starts, as for start_map.
+		copy_text( m_start_map, map );
+		m_start_challenge = challenge;
+		return true;
 	}
 
 	void Client::level_started( const char* map ) {
@@ -625,9 +634,12 @@ namespace p2sr {
 		if( !m_start_map[ 0 ] )
 			return;
 
+		// every start of that level, a restart too, since a level load
+		// resets it (#833); another map ends it.
 		if( map && std::strcmp( map, m_start_map ) == 0 )
 			m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0" );
-		m_start_map[ 0 ] = '\0';
+		else
+			m_start_map[ 0 ] = '\0';
 	}
 
 	void Client::held_keys_frame( void* context, const frame_event_t& ) {

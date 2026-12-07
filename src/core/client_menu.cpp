@@ -289,23 +289,25 @@ namespace p2sr {
 		practice_sources.m_ui     = &m_ui;
 		practice_sources.m_config = &m_config;
 		practice_sources.m_events = &m_events;
-		// a coop map outside a coop session starts as Solo Co-op (#770).
-		practice_sources.m_actions = { []( void* context, const char* map ) {
+		// a coop map outside a coop session starts as Solo Co-op (#770), in
+		// challenge mode when the screen's switch is on (#833).
+		practice_sources.m_actions = { []( void* context, const char* map, bool challenge ) {
 			                              auto& client = *static_cast< Client* >( context );
 			                              client.set_mode( run_mode_t::practice );
 			                              client.m_recorded_partner.stop( );
 			                              if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
-				                              return client.start_solo_coop( map );
-			                              return client.start_map( map, false );
+				                              return client.start_solo_coop( map, challenge );
+			                              return client.start_map( map, challenge );
 		                              },
 		                               this };
-		// with a recorded partner (#797): Solo Co-op even beside a partner.
+		// with a recorded partner (#797): Solo Co-op even beside a partner,
+		// always in challenge mode (#833).
 		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
 			client.set_mode( run_mode_t::practice );
 			if( !client.m_recorded_partner.arm( map ) )
 				return false;
-			if( client.start_solo_coop( map ) )
+			if( client.start_solo_coop( map, true ) )
 				return true;
 			client.m_recorded_partner.stop( );
 			return false;

@@ -174,8 +174,11 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.", []( const sdk::CCommand& ) {
 			console_print( g_client.m_fullgame_menu.play( ) ? "[p2sr] fullgame screen: playing\n" : "[p2sr] fullgame screen: the run couldn't start\n" );
 		} );
-		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map> [cm|nocm].", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
+			// cm or nocm sets the screen's Challenge mode switch first (#833).
+			if( std::strcmp( command.Arg( 2 ), "cm" ) == 0 || std::strcmp( command.Arg( 2 ), "nocm" ) == 0 )
+				g_client.m_practice.set_challenge( std::strcmp( command.Arg( 2 ), "cm" ) == 0 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
 		} );
 		client.m_engine.add_command( "p2sr_practice_partner", "Start a coop map in practice with a recorded partner through the Practice screen: p2sr_practice_partner <map>.",

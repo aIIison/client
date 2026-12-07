@@ -20,7 +20,7 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge );
 
 	private:
-		static bool start_map( void* context, const char* map );
+		static bool start_map( void* context, const char* map, bool challenge );
 
 		Ui&                      m_ui;
 		Config                   m_config;
