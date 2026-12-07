@@ -255,7 +255,7 @@ namespace p2sr::tests {
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
 			                        names( page_t::controls ) == "Mouse" &&
-			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Triggers, Coop, Game" && count == 15;
+			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game" && count == 16;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;

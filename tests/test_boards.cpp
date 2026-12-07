@@ -1322,11 +1322,26 @@ namespace p2sr::tests {
 			if( !clean || !still )
 				return false;
 
+			// C fades only the bar (#805): the HUD stays and the keys still work.
+			// hiding the whole UI on top keeps the bar hidden, and showing it
+			// again brings back the rest without the bar.
+			controls.set_clean( false );
+			commands.clear( );
+			controls.key( ui_key::c );
+			const bool bar = controls.bar_hidden( ) && !controls.clean( ) && controls.bar_out_of_sight( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			controls.key( ui_key::h );
+			const bool both = controls.clean( ) && controls.bar_hidden( );
+			controls.key( ui_key::h );
+			const bool rest     = !controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( );
+			const bool back_bar = controls.command( "bar", "" ) && !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && !controls.set_bar_hidden( false ) && controls.set_bar_hidden( true ) && controls.set_clean( true );
+			if( !bar || !both || !rest || !back_bar )
+				return false;
+
 			// playback ended: the controls close.
 			state.m_demo_playback = false;
 			state.m_map[ 0 ]      = '\0';
 			frame( );
-			const bool hidden = !controls.clean( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id );
+			const bool hidden = !controls.clean( ) && !controls.bar_hidden( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id );
 
 			char text[ 64 ];
 			boards::format_speed_command( 0, text, sizeof( text ) );

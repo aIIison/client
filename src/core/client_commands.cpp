@@ -225,11 +225,11 @@ namespace p2sr {
 		// playback controls and the CM browser's watch flow, for the game
 		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
 		// prints what the controls show, with the game's tick.
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|stop|state.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|stop|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
-				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
-				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
+				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
+				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden", playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
 				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
 				return;
 			}
