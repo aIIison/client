@@ -576,6 +576,7 @@ namespace p2sr {
 		// the game's own challenge mode session keeps it on by itself.
 		if( !coop && challenge && m_engine.start_challenge_mode( map ) ) {
 			m_start_map[ 0 ] = '\0';
+			m_engine.challenge_at_level_init( nullptr, false );
 			return true;
 		}
 
@@ -589,6 +590,8 @@ namespace p2sr {
 
 		copy_text( m_start_map, map );
 		m_start_challenge = challenge;
+		// a coop map's end flags need it before the level spawns (#841).
+		m_engine.challenge_at_level_init( coop ? map : nullptr, challenge );
 		return true;
 	}
 
@@ -607,9 +610,11 @@ namespace p2sr {
 		if( !run_command( command ) )
 			return false;
 
-		// challenge mode (#833) is set once its level starts, as for start_map.
+		// challenge mode (#833) is set once its level starts, as for
+		// start_map, and before it spawns, for the end flags (#841).
 		copy_text( m_start_map, map );
 		m_start_challenge = challenge;
+		m_engine.challenge_at_level_init( map, challenge );
 		return true;
 	}
 
@@ -638,8 +643,10 @@ namespace p2sr {
 		// resets it (#833); another map ends it.
 		if( map && std::strcmp( map, m_start_map ) == 0 )
 			m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0" );
-		else
+		else {
 			m_start_map[ 0 ] = '\0';
+			m_engine.challenge_at_level_init( nullptr, false );
+		}
 	}
 
 	void Client::held_keys_frame( void* context, const frame_event_t& ) {

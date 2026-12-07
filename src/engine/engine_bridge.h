@@ -357,6 +357,15 @@ namespace p2sr {
 		// is empty.
 		bool start_challenge_mode( const char* map );
 
+		// a coop map started outside the game's challenge mode session
+		// (Solo Co-op, changelevel) gets the challenge mode end flags only if
+		// sv_bonus_challenge is on before the server's level init spawns
+		// them, and a fresh load turns it off while a load from inside a
+		// level keeps the last value (#841). every level init of map sets
+		// it to challenge just before the original runs; nullptr or "" ends
+		// that. game thread only.
+		void challenge_at_level_init( const char* map, bool challenge ) noexcept;
+
 		// start_challenge_mode can run.
 		bool can_start_challenge_mode( ) const noexcept {
 			return m_start_single_player && !m_hooks_removed;
@@ -469,6 +478,8 @@ namespace p2sr {
 		using frame_stage_notify_fn_t    = void( P2SR_THISCALL* )( void* self, int stage );
 		using client_void_fn_t           = void( P2SR_THISCALL* )( void* self );
 		using game_frame_fn_t            = void( P2SR_THISCALL* )( void* self, bool simulating );
+		using level_init_fn_t            = bool( P2SR_THISCALL* )( void* self, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+                                                        bool background );
 		using start_recording_fn_t       = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
 		using stop_recording_fn_t        = void( P2SR_THISCALL* )( void* self );
 		using set_signon_state_fn_t      = void( P2SR_THISCALL* )( void* self, int state );
@@ -492,6 +503,7 @@ namespace p2sr {
 		static std::atomic< client_void_fn_t >           m_original_level_init_post_entity;
 		static std::atomic< client_void_fn_t >           m_original_level_shutdown;
 		static std::atomic< game_frame_fn_t >            m_original_game_frame;
+		static std::atomic< level_init_fn_t >            m_original_level_init;
 		static std::atomic< start_recording_fn_t >       m_original_start_recording;
 		static std::atomic< stop_recording_fn_t >        m_original_stop_recording;
 		static std::atomic< set_signon_state_fn_t >      m_original_set_signon_state;
@@ -507,6 +519,8 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK LevelInitPostEntity( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK LevelShutdown( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
+		static bool P2SR_THISCALL_HOOK LevelInit( void* self P2SR_EDX, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+		                                          bool background );
 		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( sdk::CDemoRecorder* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state );
@@ -713,6 +727,9 @@ namespace p2sr {
 		VmtHook m_level_init_post_entity;
 		VmtHook m_level_shutdown;
 		VmtHook m_game_frame;
+		VmtHook m_level_init;
+		char    m_challenge_map[ 64 ]{ };  // challenge_at_level_init's map
+		bool    m_challenge_at_init{ };    // and its value
 		VmtHook m_start_recording;
 		VmtHook m_stop_recording;
 		VmtHook m_set_signon_state;
