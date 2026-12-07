@@ -311,6 +311,37 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   `ev_51ceea9d0022` (user message table), strings and xrefs `ev_6bc4864f8471`, `ev_413310464a65`.
 - **Confidence:** observed (static). **Status:** server side verified (static, Windows). The
   client-side receipt is under [client.dll](#client-scoreboardtempupdate-handler).
+- **Only inside a match session without cheats (#843):** in the installed build the level end is
+  `0x103d6e90`, which calls the writer (`0x103d6bc0` there) and then `leaderboard_open %i`
+  (`0x103d69d0`, a console line to every player). It asks the match framework (`[0x1086b038]`,
+  vtable `+0x30`) for the session:
+  - **No session:** the writer is skipped, so there is no `write_leaderboard` and no
+    `ScoreboardTempUpdate`. This is a map started from the console: `map`, `ss_map` after
+    `disconnect`, or the client's Solo Co-op.
+  - **Session settings have `game/sv_cheats`:** it broadcasts the user message
+    `ChallengeModeCheatSession` instead, reliably to everyone, and skips the writer. The client's
+    noclip and teleports turn `sv_cheats` on, and the setting stays for the session.
+
+  `leaderboard_open` runs in every case.
+- **Seen in game** (Solo Co-op in challenge mode on `mp_coop_doors`, both players moved onto the
+  flags without cheats):
+  - the game ended the level: `leaderboard_open`, and the exit door opened;
+  - the client's hook saw user messages 1, 7, 13, 15, 16, 18, 19, 41 and 43, but never 60;
+  - before #843 the timer stopped only at the level's end, with `finished=0`.
+- **What the client does:** it finishes the coop CM timer from the flags:
+  - the host, in the end node's touch call that puts the second player's flag in
+    (`EngineBridge::EndNodeTouch`);
+  - a guest, when the node's skin shows both (`guest_flags`), with its own copy of the
+    statistic.
+
+  `ScoreboardTempUpdate` finishes only a timer still running. `tests/game/coop_cm_flags.cfg`
+  checks it on the first load and after Practice → Run → restart.
+- **Evidence:** IDA on the installed `server.dll`: `0x103d6e90` (level end, the session and
+  `game/sv_cheats` checks, `ChallengeModeCheatSession` string `0x106730b0`), `0x103d6bc0`
+  (writer, `ScoreboardTempUpdate` string `0x106730cc`), `0x103d69d0` (`leaderboard_open %i`
+  `0x1068bfc8`).
+- **Confidence:** observed. **Status:** no-session case verified in game (Windows). The cheat
+  session case is static only: a real coop lobby session wasn't run.
 
 ### The coop CM flags (`challenge_mode_end_node`)
 

@@ -1478,7 +1478,10 @@ namespace p2sr {
 	// the end flags' touch handler runs while a player touches them; the
 	// first touch per player per level is the event. in single player the
 	// game submits its time from inside this call, so that is where the
-	// timer stops finished.
+	// timer stops finished. in coop the run ends when both players' flags
+	// are in, inside the second one's call (#843): the game's own result
+	// message comes only in a match session without cheats, so the timer
+	// doesn't wait for it.
 	void P2SR_THISCALL_HOOK EngineBridge::EndNodeTouch( void* self P2SR_EDX, void* other ) {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  player = -1;
@@ -1494,7 +1497,9 @@ namespace p2sr {
 
 		m_original_end_touch.load( std::memory_order_acquire )( self, other );
 
-		if( bridge && m_instance == bridge && player == 0 && !sad_horn && bridge->m_role == coop_role_t::none && bridge->challenge_mode( ) &&
+		const bool coop_end = player >= 0 && bridge && bridge->m_role != coop_role_t::none && bridge->m_flags_touched[ 0 ] && bridge->m_flags_touched[ 1 ];
+		const bool solo_end = player == 0 && bridge && bridge->m_role == coop_role_t::none;
+		if( bridge && m_instance == bridge && ( solo_end || coop_end ) && !sad_horn && bridge->challenge_mode( ) &&
 		    bridge->m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ] ) {
 			const std::int32_t tick = bridge->current_tick( );
 			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), tick, bridge->m_server_globals->interval_per_tick ) );
