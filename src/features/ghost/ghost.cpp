@@ -457,20 +457,8 @@ namespace p2sr::ghost {
 		if( opacity > 0.0f )
 			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity );
 
-		// the player model where the game can draw it, else a figure. it
-		// stands as the sample does, moving as it did over the last step.
-		vector_t velocity{ };
-		if( trail_count > 0 && m_interval > 0.0f ) {
-			const float rate = 1.0f / ( static_cast< float >( trail_step ) * m_interval );
-			velocity         = { ( position.m_x - trail[ 0 ].m_x ) * rate, ( position.m_y - trail[ 0 ].m_y ) * rate, ( position.m_z - trail[ 0 ].m_z ) * rate };
-		}
-		sample_t sample          = m_ghost[ m_cursor ];
-		sample.m_position        = position;
-		sample.m_angles          = angles;
-		const player_pose_t pose = ghost_pose( sample, velocity, tick * static_cast< double >( m_interval ), opacity );
-		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
-		if( !m_modelled && opacity > 0.0f )
-			draw_figure( *m_sources.m_draw, position, angles, opacity );
+		if( opacity > 0.0f )
+			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity );
 		m_at    = { tick, position, angles };
 		m_shown = true;
 		++m_drawn;
@@ -480,10 +468,7 @@ namespace p2sr::ghost {
 	void Ghost::hide( ) noexcept {
 		if( m_shown && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::ghost );
-		if( m_shown && m_modelled )
-			m_sources.m_model( m_sources.m_context, nullptr );
-		m_shown    = false;
-		m_modelled = false;
+		m_shown = false;
 	}
 
 	race_t race_for( timer::comparison_t comparison, bool pb_from_board ) noexcept {
@@ -522,24 +507,25 @@ namespace p2sr::ghost {
 	namespace {
 		// the figure, in units over the feet: a body as tall as the standing
 		// player's shoulders and as wide as its hull, a head at eye height,
-		// and the trail through its middle.
+		// and the trail through its middle. ducked, it is as tall as the
+		// ducked hull (36 units).
 		constexpr float body_radius{ 14.0f };
 		constexpr float body_bottom{ 14.0f };
 		constexpr float body_top{ 40.0f };
+		constexpr float ducked_body_top{ 16.0f };
 		constexpr float head_radius{ 8.5f };
 		constexpr float head_height{ 63.0f };
+		constexpr float ducked_head_height{ 28.0f };
 		constexpr float beam_length{ 16.0f };
 		constexpr float beam_width{ 5.0f };
 		constexpr float trail_height{ 30.0f };
 		constexpr float trail_width{ 20.0f };
 
-		// the theme's accent (#5B9DFF, src/ui/theme/README.md): a soft fill,
-		// a rim halfway to white, and the trail.
-		constexpr std::uint32_t fill_colour{ 0x665B9DFFu };
+		// the theme's accent (#5B9DFF, src/ui/theme/README.md): a flat fill
+		// at half opacity (#806), an outline halfway to white, and the trail.
+		constexpr std::uint32_t fill_colour{ 0x805B9DFFu };
 		constexpr std::uint32_t rim_colour{ 0xE6ADCEFFu };
 		constexpr std::uint32_t trail_colour{ 0x805B9DFFu };
-		// the player model's tint: lighter, as it darkens the model's own look.
-		constexpr std::uint32_t model_colour{ 0xCC86B8FFu };
 
 		vector_t above( const vector_t& feet, float height ) noexcept {
 			return { feet.m_x, feet.m_y, feet.m_z + height };
@@ -559,35 +545,6 @@ namespace p2sr::ghost {
 		return smooth( 32.0f, 112.0f, distance ) * ( 1.0f - 0.5f * smooth( 768.0f, 2560.0f, distance ) );
 	}
 
-	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept {
-		player_pose_t pose{ };
-		pose.m_position = sample.m_position;
-		pose.m_yaw      = sample.m_angles.m_y;
-
-		// which way it moves, seen from where it faces.
-		const float speed  = std::sqrt( velocity.m_x * velocity.m_x + velocity.m_y * velocity.m_y );
-		const bool  moving = speed > 15.0f;
-		if( moving ) {
-			const float yaw = pose.m_yaw * 3.14159265f / 180.0f;
-			const float x   = velocity.m_x / speed;
-			const float y   = velocity.m_y / speed;
-			pose.m_move_x   = x * std::cos( yaw ) + y * std::sin( yaw );
-			pose.m_move_y   = x * std::sin( yaw ) - y * std::cos( yaw );
-		}
-
-		if( sample.m_ducked )
-			pose.m_animation = moving ? player_animation_t::crouch_walk : player_animation_t::crouch;
-		else if( sample.m_airborne )
-			pose.m_animation = player_animation_t::air;
-		else
-			pose.m_animation = moving ? player_animation_t::run : player_animation_t::stand;
-
-		const double turns = seconds / ( moving ? 1.2 : 3.0 );
-		pose.m_cycle       = static_cast< float >( turns - std::floor( turns ) );
-		pose.m_colour      = scale_alpha( model_colour, opacity );
-		return pose;
-	}
-
 	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept {
 		// a ribbon through the points it passed, narrowing and fading out.
 		vector_t from = above( position, trail_height );
@@ -601,11 +558,11 @@ namespace p2sr::ghost {
 		}
 	}
 
-	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, float opacity ) noexcept {
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity ) noexcept {
 		const std::uint32_t fill = scale_alpha( fill_colour, opacity );
 		const std::uint32_t rim  = scale_alpha( rim_colour, opacity );
-		const vector_t      head = above( position, head_height );
-		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ), above( position, body_top ), body_radius, fill, rim );
+		const vector_t      head = above( position, ducked ? ducked_head_height : head_height );
+		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ), above( position, ducked ? ducked_body_top : body_top ), body_radius, fill, rim );
 		draw.add_capsule( draw_layer_t::ghost, head, head, head_radius, fill, rim );
 
 		// a short beam from the head along its view.
@@ -633,8 +590,8 @@ namespace p2sr::ghost {
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown )
-			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
-			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), m_modelled ? "" : ", drawn as a plain figure" );
+			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
+			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ) );
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )

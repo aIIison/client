@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · maintainer · Ghosts are flat figures again
+**Decision:** the ghost should look like a ghost, not a textured player: a flat, half-opaque
+figure with an outline, as the first ghosts were. This replaces the player-model part of the
+2026-12-03 ghost rule; in coop only the ghost of the robot being played still shows.
+**Means:** #806 draws every ghost as the client's figure (`ghost::draw_figure`, crouched when the
+run was) and removes the player-model code (`engine/player_model.*`, its signatures and
+docs/re/ghost.md notes); docs/guide/timer-and-ghost.md is updated.
+
 ### 2026-12-06 · PortalRex · Test runs keep the LiveSplit mod off
 **Decision:** a test run must never reach a LiveSplit open on the same computer, so the client's
 bundled LiveSplit mod is off in every run the test scripts start.

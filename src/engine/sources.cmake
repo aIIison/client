@@ -21,7 +21,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/map_entities.cpp
   src/engine/mod_console.cpp
   src/engine/model_reload.cpp
-  src/engine/player_model.cpp
   src/engine/sound_reload.cpp
   src/engine/world_draw.cpp
   src/engine/world_view.cpp

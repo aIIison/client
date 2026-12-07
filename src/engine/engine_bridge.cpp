@@ -308,11 +308,6 @@ namespace p2sr {
 		}
 		install_server( );
 		install_coop( );
-		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
-			const char* problem{ };
-			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info, problem ) && problem )
-				add_problem( problem );
-		}
 		// the world overlay against the scene's depth (#408); without it the
 		// UI draws the overlay whole over the picture.
 		if( m_screen_lines && m_signatures ) {
@@ -831,7 +826,6 @@ namespace p2sr {
 		m_start_recording.remove( );
 		m_demo_player.remove( );
 		m_key_releases.remove( );
-		m_player_model.remove( );
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
@@ -1050,11 +1044,6 @@ namespace p2sr {
 	// a waiting savestate runs before anything of the frame reads the game,
 	// so the whole frame sees the loaded state.
 	void EngineBridge::savestate_frame( bool in_map ) {
-		// the ghost's model is made again by the ghost: one the game's memory
-		// brings back would stand there with nobody to move it.
-		if( m_savestates.pending( ) )
-			m_player_model.hide( );
-
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )
 			return;
