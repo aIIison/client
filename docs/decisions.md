@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-06 · PortalRex · Test runs keep the LiveSplit mod off
+**Decision:** a test run must never reach a LiveSplit open on the same computer, so the client's
+bundled LiveSplit mod is off in every run the test scripts start.
+**Means:** #817 adds `Initialize-TestConfig` to `scripts/lib/game_process.ps1`: each run's own
+`config.ini` starts with `mods.livesplit = 0` (and the frame cap where the script uses one) unless
+the test's config already names it. `game_test.ps1`, `coop_test.ps1` and `bench.ps1` use it.
+
 ### 2026-12-06 · maintainer · Trigger zones start hidden in Practice mode
 **Decision:** the practice trigger view (*Show triggers*) is off in a fresh config; turning it on
 stays a Settings choice.

@@ -54,7 +54,7 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-coop-$Name-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
     # the scripts' waits are frames: 60 a second on both sides.
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = 60`n")
+    Initialize-TestConfig -UserData $data -FpsMax 60
     $job = "coop-$Name-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
     [pscustomobject]@{
         Name    = $Name

@@ -133,6 +133,21 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
     Start-Sleep -Seconds 10
 }
 
+# the settings a background game's own config.ini starts with, where the file
+# doesn't name them already. -FpsMax caps the frame rate (the test scripts'
+# waits are frames). The bundled LiveSplit mod is off: it would connect to a
+# LiveSplit the player has open on this computer and start, split and reset
+# their timer with the test run's (#817).
+function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0) {
+    New-Item -ItemType Directory -Force -Path $UserData | Out-Null
+    $config = Join-Path $UserData 'config.ini'
+    $settings = if (Test-Path -LiteralPath $config) { [IO.File]::ReadAllText($config).TrimEnd() } else { 'version = 2' }
+    $lines = @($settings)
+    if ($FpsMax -gt 0 -and $settings -notmatch '(?m)^game_options\.fps_max') { $lines += "game_options.fps_max = $FpsMax" }
+    if ($settings -notmatch '(?m)^mods\.livesplit') { $lines += 'mods.livesplit = 0' }
+    [IO.File]::WriteAllText($config, ($lines -join "`n") + "`n")
+}
+
 # starts the game in <GameRoot> without it ever reaching the user's screen.
 # -Boot is our boot binary, or empty for the stock game. Returns an object
 # for the functions below; its Id is the process to measure (on Linux, found
