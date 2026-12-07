@@ -1053,6 +1053,7 @@ namespace p2sr::tests {
 			bool                          m_host_fails{ };
 			bool                          m_frozen{ };  // its game stopped: no frames, no answers
 			bool                          m_freeze_on_leave{ };
+			bool                          m_lingers{ };  // its player stays on the host's server after it left (#819)
 
 			void connect( coop_role_t role, std::uint64_t lobby, const char* map, const char* mode ) {
 				m_role            = role;
@@ -1109,7 +1110,7 @@ namespace p2sr::tests {
 				                                                                        : coop_partner_t::unknown;
 				frame.m_protocol        = together && m_partner == coop_partner_t::p2sr ? m_other->m_protocol : 0;
 				frame.m_linked          = m_linked;
-				frame.m_partner_present = m_role == coop_role_t::host && together;
+				frame.m_partner_present = m_role == coop_role_t::host && ( together || m_other->m_lingers );
 				frame.m_at_menu         = !in_game( );
 				frame.m_map             = m_map;
 				frame.m_lobby           = &m_lobby;
@@ -1474,6 +1475,21 @@ namespace p2sr::tests {
 			return answered && host_gave_up && world.idle( ) && world.hosted_by( world.m_host ) && !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" );
 		}
 
+		// the guest left, but its disconnect never reached the host's server,
+		// which still shows its player (#819): the host leaves by itself after
+		// handover_seconds and the swap finishes.
+		bool test_swap_host_leaves_without_drop( ) {
+			swap_world_t world;
+			world.m_guest.m_lingers = true;
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+			world.m_guest.m_swap.act( );
+			world.run( coop::HostSwap::handover_seconds + 1.0f );
+			const bool left = logged( world.m_host, "disconnect" ) && logged( world.m_host, "leave" );
+			world.run( 5.0f );
+			return left && world.idle( ) && world.hosted_by( world.m_guest ) && logged( world.m_host, "join" );
+		}
+
 		// the link failing half way never leaves anyone without a host.
 		bool test_swap_link_drop( ) {
 			// before go: the link going off calls the swap off on both sides.
@@ -1484,14 +1500,17 @@ namespace p2sr::tests {
 			before.run( 0.5f );
 			const bool before_ok = before.idle( ) && before.hosted_by( before.m_host ) && !logged( before.m_guest, "leave" );
 
-			// go is lost: the guest never leaves, the host stays host.
+			// go is lost: the host leaves anyway and its server takes the guest
+			// out; nobody's session comes, so the former host hosts again and
+			// the guest takes its invite.
 			swap_world_t lost;
 			lost.m_host.m_swap.ask( );
 			lost.run( 0.5f );
 			lost.m_guest.m_swap.accept( );
 			lost.m_drop_lines = true;
-			lost.run( coop::HostSwap::leave_seconds + 2.0f );
-			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && !logged( lost.m_host, "leave" ) && !logged( lost.m_guest, "leave" );
+			lost.run( coop::HostSwap::handover_seconds + coop::HostSwap::invite_seconds + 10.0f );
+			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && logged( lost.m_host, "leave" ) && logged( lost.m_guest, "join" ) &&
+			                     !logged( lost.m_guest, "host mp_coop_doors challenge" );
 
 			// the guest left but can't create the session: the former host
 			// hosts again and invites it back.
@@ -1583,6 +1602,7 @@ namespace p2sr::tests {
 		    { "coop swap messages", test_swap_messages },
 		    { "coop swap host asks", test_swap_host_asks },
 		    { "coop swap line heard next frame", test_swap_line_heard_next_frame },
+		    { "coop swap host leaves without drop", test_swap_host_leaves_without_drop },
 		    { "coop swap guest asks", test_swap_guest_asks },
 		    { "coop swap both ask", test_swap_both_ask },
 		    { "coop swap withdrawn", test_swap_withdrawn },

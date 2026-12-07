@@ -197,7 +197,14 @@ namespace p2sr::coop {
 		m_link_role  = m_frame.m_role;
 		m_seen_known = false;
 		m_poll       = 0.0f;
-		if( m_phase == swap_phase_t::asking || m_phase == swap_phase_t::asked || m_phase == swap_phase_t::agreed )
+		// a guest that agreed and lost its server: the host left before its
+		// go arrived (it leaves on its own after handover_seconds, #819) and
+		// waits for this player's session, which never comes, so it hosts
+		// again; this player takes that invite.
+		if( m_phase == swap_phase_t::agreed && m_frame.m_role == coop_role_t::none ) {
+			notice( "The host swap didn't get through: your partner hosts again and invites you back" );
+			start_joining( true );
+		} else if( m_phase == swap_phase_t::asking || m_phase == swap_phase_t::asked || m_phase == swap_phase_t::agreed )
 			finish( "The host swap is off: the coop link to your partner dropped" );
 		// the host has the setting itself (the engine reads a guest's setting
 		// only for a name the host has); a guest clears a value of an older
@@ -444,23 +451,16 @@ namespace p2sr::coop {
 		return false;
 	}
 
-	// the host after go: once the guest left its server, it closes its own
-	// session (the server shuts down) and waits for the new one's invite.
+	// the host after go: it leaves its server and session (the server shuts
+	// down) and waits for the new one's invite. it goes once the guest's
+	// player left the server or the game ended the session itself, and in
+	// any case after handover_seconds: the guest's disconnect may never
+	// reach this server, which then keeps the player until it times out
+	// (#819). the server shutting down takes a guest that didn't leave out
+	// of the map too, and that guest waits for this player's invite.
 	void HostSwap::step_handing_over( ) {
-		// the guest's player left the server, or the game already ended the
-		// session itself (a stock host goes to the menu when its partner
-		// leaves).
-		if( !m_frame.m_partner_present || m_frame.m_role != coop_role_t::host ) {
+		if( !m_frame.m_partner_present || m_frame.m_role != coop_role_t::host || m_elapsed >= handover_seconds )
 			start_joining( false );
-			return;
-		}
-		if( m_elapsed < leave_seconds )
-			return;
-
-		speak( m_asker, swap_step_t::cancel );
-		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "The host swap didn't start: %s didn't leave. You still host", partner_name( ) );
-		finish( text );
 	}
 
 	void HostSwap::step_hosting( ) {

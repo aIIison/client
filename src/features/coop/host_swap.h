@@ -146,6 +146,9 @@ namespace p2sr::coop {
 		static constexpr float answer_seconds{ 60.0f };
 		static constexpr float ask_seconds{ 65.0f };
 		static constexpr float go_seconds{ 10.0f };
+		// how long the host waits after go for its guest's player to leave
+		// before it leaves its server anyway.
+		static constexpr float handover_seconds{ 2.0f };
 		// how long the guest may take to leave; the new session to be
 		// created; the former host waits for the invite and the join; the
 		// new host waits for the former host to join.
