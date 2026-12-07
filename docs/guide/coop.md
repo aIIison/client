@@ -7,6 +7,9 @@ together. Your partner does not need the client: you can play with someone on th
 they have the client too, you also share the timer and splits (*Settings > Client > Challenge
 mode > Coop link*).
 
+Coop loads show the client's loading screen only: the game's coop loading videos (the robots
+shown while you wait for your partner, while you join and between levels) don't play.
+
 ## The lobby
 
 You reach it from **Play** on a coop chamber in [Challenge mode](challenge-mode.md) (the Coop

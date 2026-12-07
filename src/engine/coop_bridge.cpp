@@ -159,7 +159,7 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::coop_level_transition ) ] = video;
 		m_hooked[ static_cast< std::size_t >( event_t::coop_level_resume ) ]     = m_change_callback;
 		if( !video )
-			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off" );
+			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off and the coop loading videos play" );
 		if( !m_change_callback )
 			add_problem( "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't found; coop_level_resume is off" );
 	}
@@ -300,7 +300,9 @@ namespace p2sr {
 	}
 
 	// playvideo_end_level_transition <video> <time>: the server sends it to
-	// every player as the level ends; the transition is the first one.
+	// every player as the level ends; the transition is the first one. a
+	// coop loading video (#823) never starts: the game's callback would only
+	// open its panel, which nothing else waits on.
 	void P2SR_CDECL EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -308,6 +310,10 @@ namespace p2sr {
 
 		if( !bridge->m_hooks_removed && bridge->m_coop_level.transition( bridge->coop_level_timed( ) ) )
 			bridge->m_events->dispatch( coop_level_transition_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
+		if( !bridge->m_hooks_removed && command.ArgC( ) > 1 && coop_loading_video( command.Arg( 1 ) ) ) {
+			console_print( "[p2sr] coop: kept the loading video %s off\n", command.Arg( 1 ) );
+			return;
+		}
 		bridge->m_transition_video.call_original( command );
 	}
 

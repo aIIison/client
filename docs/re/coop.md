@@ -1129,6 +1129,51 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 
 ---
 
+## The coop loading videos (#823)
+
+The bink movies the stock game plays over a coop load: while the host waits for its partner, while
+a guest joins, and at a level's end while the next map loads. The client's loading screen covers
+the load, so `EngineBridge::TransitionVideoCommand` (the `playvideo_end_level_transition` wrap
+from [Coop level timing](#coop-level-timing-395)) returns without calling the game's callback when
+the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`) and logs
+`[p2sr] coop: kept the loading video <name> off`. Any other video goes to the game as before.
+
+- **Signature:** none. The command is the one already found by name through
+  `ICvar::FindCommand`; nothing new is scanned, on either OS.
+- **Where the videos come from** (read in the `p2decompiled` decompile of the shipped
+  `server.dll` and `client.dll`, then checked in game):
+  - `logic_playmovie`'s input `PlayLevelTransitionMovie` (`server.dll` `0x101967e0`, see above):
+    every coop map's level end. The movie name comes from
+    `scripts/vscripts/coop/mp_coop_movie_level_transition.nut`, which the map's
+    `template_movie_level_transition` (a `point_template`) runs when it spawns the movie entity:
+    `coop_bots_load`, `coop_bots_load_wave`, `coop_bluebot_load`, `coop_orangebot_load`, picked
+    by branch and level. Some maps set `coop_bots_load` on the entity itself.
+  - `CPortal_Player::Spawn` (`server.dll` `0x10364e20`) sends `coop_bluebot_load` or
+    `coop_orangebot_load` to a player who spawns while the partner isn't there yet: the host's
+    waiting video and the guest's joining video.
+  - `CPortal_Player::ClientCommand` (`0x103667a0`), commands `pre_go_to_hub` and
+    `pre_go_to_calibration`, sends
+    `stopvideos` and then `coop_bots_load` / `coop_bots_load_wave` before the hub or calibration
+    map loads.
+- **The game's callback** (`client.dll` `playvideo_end_level_transition_f`, `0x101d4af0` in the
+  decompile, the registered callback `0x101d4b30` jumps to it): returns while a transition
+  video plays, otherwise builds `media/<name>.bik` and opens a looping transition video panel.
+  Nothing else in it; in particular `ss_force_primary_fullscreen`, which
+  `coop_level_resume` watches, is set by `C_Portal_Player` (above), not by the panel, so the
+  level timing doesn't change when the panel never opens.
+- **Status:** verified in game on Windows, 2026-12-07:
+  - `tests/game/coop_loading_videos.cfg` (splitscreen host on `mp_coop_doors`): spawning the
+    movie template logged `kept the loading video coop_bots_load off` for both players,
+    `mp_coop_race_2` loaded behind the client's loading screen and `coop_level_resume` fired; an
+    unknown video still reached the game (`Unable to play video: media/p2sr_no_such_video.bik`).
+  - `scripts/coop_test.ps1` with `tests/game/coop_loading_videos_host.cfg` and `_guest.cfg` (two
+    copies over loopback): the host kept `coop_bluebot_load` off while waiting and at the level's
+    end, the guest kept `coop_orangebot_load` off while joining and `coop_bluebot_load` at the
+    level's end, and both loaded `mp_coop_race_2` behind the client's loading screen.
+- **Linux:** the same wrap and names; the `client.so` registration is in
+  [Coop level timing](#coop-level-timing-395). Not run in game on Linux for this change.
+- **Risks:** a new or renamed coop loading video plays again until it is added to the list.
+
 ## Connection quality (#612)
 
 The HUD's **Coop connection** reads what the engine's own net channel measures. Nothing is sent for it.
