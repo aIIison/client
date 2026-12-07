@@ -40,12 +40,12 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/progress/overall-dark.svg">
-  <img src="docs/progress/overall-light.svg" alt="Overall progress: 99%, 346 of 348 tasks done" width="100%">
+  <img src="docs/progress/overall-light.svg" alt="Overall progress: 99%, 345 of 348 tasks done" width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/progress/waves-dark.svg">
-  <img src="docs/progress/waves-light.svg" alt="Progress per wave: Wave 0 Foundation 8/8; Wave 1 Platform 9/9; Wave 2 Product shell 15/15; Wave 3 Runner features 81/81; Wave 4 Polish and release 18/19; Ongoing Filed after the waves 215/216" width="100%">
+  <img src="docs/progress/waves-light.svg" alt="Progress per wave: Wave 0 Foundation 8/8; Wave 1 Platform 9/9; Wave 2 Product shell 15/15; Wave 3 Runner features 81/81; Wave 4 Polish and release 18/19; Ongoing Filed after the waves 214/216" width="100%">
 </picture>
 
 **Recently landed**
