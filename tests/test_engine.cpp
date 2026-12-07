@@ -181,9 +181,20 @@ namespace p2sr::tests {
 			    !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
 			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
 			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
+			    !signature_holds( engine.temp_models, engine.xref_temp_models_global, 0 ) ||
+			    !signature_holds( engine.pose_entity, engine.xref_pose_entity_set_cycle + 1, 0 ) ||
 			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
 			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
 			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) )
+				return false;
+
+			// the ghost's renderable vtable copy (#806): DrawModel and
+			// GetClientModelRenderable inside it, and the copy (type data in
+			// front) within what the model keeps.
+			if( engine.temp_model_renderable &&
+			    ( engine.renderable_draw_model_slot >= engine.renderable_slots || engine.renderable_model_renderable_slot >= engine.renderable_slots ||
+			      engine.renderable_model_renderable_slot == engine.renderable_draw_model_slot || engine.renderable_vtable_prefix < 1 || engine.renderable_vtable_prefix > 2 ||
+			      engine.renderable_vtable_prefix + engine.renderable_slots > 64 ) )
 				return false;
 
 			// the recorder's load right before the operand: `mov ecx, [imm32]`

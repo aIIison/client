@@ -62,16 +62,18 @@ In coop, the timer also shows your **Partner**'s delta.
 
 ## The ghost
 
-The ghost races the run your splits compare against. It is drawn in the world as a flat,
-see-through blue figure with an outline and a short trail, with a short beam the way it looks. It
-fades out as you come close, so it never covers your view. With **Personal best** it is your own best run; with **World record** or
+The ghost races the run your splits compare against. It is drawn in the world as your own player
+model (Chell, or the robot you play in coop) without its textures: one flat, see-through blue,
+with a short trail. It fades out as you come close, so it never covers your view. If the game
+can't draw the model, the ghost is a flat blue figure with an outline instead. With
+**Personal best** it is your own best run; with **World record** or
 **Board run** it is that run, built from its demo. It stays that run through restarts and finishes,
 until you pick another comparison.
 
 - Switch it with **Ghost** in the chamber browser (or press **G** there), or *Settings > Client >
   Challenge mode > Ghost*. It starts off.
-- It crouches when the run did. A ghost from a board run's demo stays standing, as demos don't say
-  when the player crouched.
+- It stands, runs, crouches and jumps as the run did. A ghost from a board run's demo only stands and
+  runs, as demos don't say more.
 - A ghost is saved from your PB attempt. A very long attempt keeps its first 30 minutes.
 - In coop the ghost is always the robot you play: Atlas races Atlas's run and P-body P-body's. Each has
   its own saved ghost, and a board run uses the demo of the player who was that robot. Without one

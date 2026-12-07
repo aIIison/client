@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · Ghosts are the player model again, untextured
+**Decision:** the ghost should be the player model after all, but drawn without its textures in a
+see-through look close to the flat figure's. This replaces the 2026-12-06 "Ghosts are flat figures
+again" entry; the figure stays only as the fallback where the model can't be drawn.
+**Means:** #806 brings back `engine/player_model.*`, its signatures and docs/re/ghost.md notes,
+and draws the model in the game's untextured `debug/debugtranslucentsinglecolor` material through
+its own copy of the model's renderable vtable, tinted in the figure's accent at the same opacity;
+`p2sr_status` says whether the ghost is the model or the figure. docs/guide/timer-and-ghost.md is
+updated.
+
 ### 2026-12-07 · maintainer · One switch edits every HUD layout
 **Decision:** the HUD editor's proposal for changing several layouts at once is approved: a
 switch on the bar that makes every edit apply to all the layouts, plus a button that copies the
