@@ -359,6 +359,58 @@ namespace p2sr::tests {
 			       exists( cache + "/set_4_000.vpk" ) && exists( cache + "/single_1.vpk" );
 		}
 
+		// #837: a VPK straight in the modpacks folder is a modpack of its own,
+		// named as the file is: a single file, or a directory file with its
+		// archives (which aren't modpacks themselves). they list, order and
+		// mount like a folder's VPKs; a .phy in one refuses it.
+		bool test_top_vpks( ) {
+			const TempFolder                folder{ "modpacks_top_vpks" };
+			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
+			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
+			bool                            ok = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) && write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
+			          write_in( folder, "modpacks/pack_000.vpk", "twooo" ) && write_in( folder, "modpacks/pack_001.vpk", "more" ) &&
+			          write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) && write_in( folder, "modpacks/readme.txt", "hi" ) &&
+			          write_in( folder, "modpacks/bad.vpk", write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) &&
+			          write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" );
+
+			// the folder and every VPK modpack; pack's archives aren't, an
+			// archive without its directory file is, other files aren't.
+			const std::vector< std::string > names = find_packs( folder.file( "modpacks" ) );
+			ok                                     = ok && names == std::vector< std::string >{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
+
+			scan_job_t job;
+			job.m_packs_folder        = folder.file( "modpacks" );
+			job.m_cache_folder        = folder.file( "cache" );
+			job.m_order               = parse_order( "Hats.VPK:1,pack_dir.vpk:1,lost_000.vpk:0,bad.vpk:1,loose:1" );
+			const scan_result_t first = scan( job );
+			const auto          find  = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+			};
+			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
+			std::error_code   error;
+			const auto        exists = [ &error ]( const std::string& path ) {
+                return fs::exists( fs::u8path( path ), error );
+			};
+			// in their order: Hats.VPK, then pack with both archives, then
+			// the folder's loose file; lost is off, bad is refused.
+			ok = ok && first.m_packs.size( ) == 5 && find( first, "Hats.VPK" ).m_vpks == 1 && find( first, "pack_dir.vpk" ).m_vpks == 1 &&
+			     find( first, "lost_000.vpk" ).m_vpks == 1 && find( first, "bad.vpk" ).m_refusal == std::string{ refusal_reason } + ": models/x.phy" &&
+			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) && exists( first.m_mounts[ 0 ].m_base ) &&
+			     first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" && first.m_mounts[ 1 ].m_files.size( ) == 2 && exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
+			     exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) && exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 2 ].m_pack == "loose" &&
+			     first.m_mounts[ 0 ].m_base.compare( 0, cache.size( ), cache ) == 0;
+			if( !ok )
+				return false;
+
+			// unchanged: the same copies.
+			job.m_mounted              = first.m_mounts;
+			job.m_generation           = first.m_generation;
+			const scan_result_t second = scan( job );
+			return second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			       second.m_generation == first.m_generation;
+		}
+
 		// a modpack may never change collision: a .phy anywhere in it, loose
 		// or in a VPK, refuses the whole pack, in any mode, and a pack that
 		// gains one while mounted comes out at the next scan.
@@ -699,6 +751,7 @@ namespace p2sr::tests {
 		    { "modpacks crc32", &test_crc },
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks own vpks", &test_pack_vpks },
+		    { "modpacks vpks in the modpacks folder", &test_top_vpks },
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
 		    { "modpacks apply rule", &test_apply_wait },

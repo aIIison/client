@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · A VPK in the modpacks folder is a modpack
+**Decision:** a VPK put straight into the `modpacks` folder should load, not just a folder.
+**Means:** #837: `find_packs` lists every single-file VPK and every `_dir.vpk` at the top of the
+modpacks folder as a modpack named after the file; a directory file's archives go with it. Such a
+modpack is read, refused for a `.phy` and mounted from a copy exactly as a folder's own VPK is.
+docs/guide/mods.md is updated.
+
 ### 2026-12-07 · maintainer · Practice can start maps in challenge mode
 **Decision:** the Practice screen should let the player choose whether a map starts in challenge
 mode, and practising with a recorded partner should always be in challenge mode.
