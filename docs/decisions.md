@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · Dev builds say which commit they are
+**Decision:** a build made from a checkout shouldn't all report the same `0.0.0-dev`; each one
+should carry its own version so testers and bug reports can tell builds apart.
+**Means:** #822 works the version out on every build (`cmake/version.cmake`):
+`0.0.0-dev.<commit count>+<short hash>`, with `.dirty` for uncommitted changes. Release builds
+keep the version they are given. Update checks still treat these as dev builds.
+
 ### 2026-12-07 · maintainer · Invites accept from a card; Swap host gets its own icon
 **Decision:** taking a friend's coop invite should be one click on a popup, not a trip through the
 challenge mode browser and a chamber to the coop lobby. The pause menu's Swap host entry should

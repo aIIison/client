@@ -3,6 +3,7 @@
 #include "boot_log.h"
 #include "files.h"
 #include "os.h"
+#include "p2sr_version.h"
 #include "text.h"
 #include "text_windows.h"
 #include "user_data.h"
