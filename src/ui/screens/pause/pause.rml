@@ -5,6 +5,8 @@
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../challenge_mode/chamber_panel.rml"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
+	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
+	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
@@ -117,7 +119,7 @@
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
-			<div class="menu-icon"><img src="../../theme/icons/p2sr.tga"/></div>
+			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div><div class="menu-subtitle">{{ swap_note }}</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
@@ -188,5 +190,6 @@
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>
+	<div class="invite-track"><template src="p2sr-invite-card"/></div>
 </body>
 </rml>

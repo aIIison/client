@@ -63,6 +63,8 @@ namespace p2sr {
 			sources.m_config  = &client.m_config;
 			sources.m_events  = &client.m_events;
 			sources.m_actions = actions;
+			// a friend's coop invite (#816), kept by the coop lobby.
+			sources.m_invite_card = &client.m_coop_lobby.invite_card( );
 			return client.m_menu.install( sources );
 		} );
 

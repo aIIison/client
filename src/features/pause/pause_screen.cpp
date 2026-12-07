@@ -139,7 +139,7 @@ namespace p2sr::pause {
 			return false;
 
 		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) &&
-		             ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
+		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) && ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
 		             ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) && ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart ) &&
 		             ui.bind_toggle( m_model, "restart_run", &m_view.m_restart_run ) &&
 		             ui.bind_text( m_model, "restart_note", m_view.m_restart_note, sizeof( m_view.m_restart_note ) ) &&
@@ -212,6 +212,8 @@ namespace p2sr::pause {
 	void PauseScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		if( m_sources.m_invite_card )
+			m_sources.m_invite_card->unbind( m_model );
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );

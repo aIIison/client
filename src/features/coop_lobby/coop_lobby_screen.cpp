@@ -133,7 +133,8 @@ namespace p2sr::coop_lobby {
 			return false;
 
 		remove( );
-		m_sources      = sources;
+		m_sources = sources;
+		m_card.set_sources( { sources.m_actions.m_invites, sources.m_actions.m_join, sources.m_actions.m_context } );
 		m_course_count = 0;
 		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
 			if( m_course_count == course_capacity )
@@ -250,6 +251,9 @@ namespace p2sr::coop_lobby {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 		m_avatars.release( );
+		// no invites without the lobby: the card goes.
+		m_card.set_sources( { } );
+		m_card.refresh( );
 		m_friend_count = 0;
 		m_model        = invalid_model;
 		m_open         = false;
@@ -342,9 +346,14 @@ namespace p2sr::coop_lobby {
 
 		const std::size_t invites_before = m_last_invites;
 		refresh( );
+		// the invite card on the main menu and the pause menu (#816) follows
+		// the invites too; in a map the toast says where it is.
+		const game_state_t* playing = m_sources.m_state;
+		const bool          in_map  = playing && playing->m_map[ 0 ] != '\0';
+		m_card.refresh( );
 		if( m_enabled.load( std::memory_order_relaxed ) && m_invite_count > invites_before ) {
 			char text[ 112 ];
-			std::snprintf( text, sizeof( text ), "%s invited you to coop: accept it in the coop lobby or the Steam overlay", m_invites[ m_invite_count - 1 ].m_name );
+			std::snprintf( text, sizeof( text ), in_map ? "%s invited you to coop: accept it in the pause menu" : "%s invited you to coop", m_invites[ 0 ].m_name );
 			notice( text );
 		}
 		if( now.m_role == lobby_role_t::host && now.m_partner && !m_last_partner ) {

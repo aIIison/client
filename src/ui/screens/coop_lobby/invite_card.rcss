@@ -1,0 +1,43 @@
+/* The invite card (invite_card.rml, #816): a friend's coop invite in the
+   top right corner of the main menu and the pause menu, under the run
+   badge. It only places the theme's components. */
+
+/* the track spans the screen and lets the clicks through around the card. */
+.invite-track {
+	position: absolute;
+	z-index: 3;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.invite-card {
+	position: absolute;
+	right: 64dp;
+	top: 92dp;
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	width: 320dp;
+	padding: 16dp;
+	box-sizing: border-box;
+	border-radius: 12dp;
+	border: 1dp #5B9DFF66;
+	background-color: #0E0F11F2;
+}
+
+.invite-text {
+	font-size: 15dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.invite-actions {
+	display: flex;
+	flex-direction: row;
+	gap: 8dp;
+	margin-top: 4dp;
+}

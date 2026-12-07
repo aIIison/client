@@ -3,6 +3,8 @@
 	<title>Main menu</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
+	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
 		The main menu (task 2.1, docs/mockups/main.png), bound to the 'menu'
 		data model from features/menu. focus is the highlighted entry: 0 to 4
@@ -150,5 +152,6 @@
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
 	</div>
+	<div class="invite-track"><template src="p2sr-invite-card"/></div>
 </body>
 </rml>

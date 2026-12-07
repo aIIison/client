@@ -22,7 +22,7 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		bool start( const std::string& badge );
+		bool start( const std::string& badge, bool invite = false );
 
 		// the game's frame while the menu shows, seconds after the last one:
 		// the chamber pictures behind it move on.
@@ -39,6 +39,7 @@ namespace p2sr::sandbox {
 		settings::SettingsScreen& m_settings;
 		Store                     m_store;
 		Events                    m_events;
+		coop_lobby::InviteCard    m_invite;
 		menu::MenuScreen          m_menu;
 		std::string               m_folder;
 		std::string               m_badge;

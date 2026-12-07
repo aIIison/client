@@ -35,7 +35,7 @@ namespace p2sr::sandbox {
 		static_cast< SamplePause* >( context )->m_ui.toast( text, toast_t::success );
 	}
 
-	bool SamplePause::start( const std::string& badge, bool preflight ) {
+	bool SamplePause::start( const std::string& badge, bool preflight, bool invite ) {
 		if( !m_chambers.start( m_events ) )
 			return false;
 
@@ -94,6 +94,9 @@ namespace p2sr::sandbox {
 		sources.m_store           = &m_chambers.store( );
 		sources.m_config          = &m_chambers.config( );
 		sources.m_chamber_actions = m_chambers.actions( );
+		sources.m_invite_card     = &m_invite;
+		if( invite )
+			sample_invite( m_invite );
 		if( !m_screen.install( sources ) || !start_preflight( ) )
 			return false;
 
