@@ -9,9 +9,11 @@
 
 namespace p2sr::hud {
 	namespace {
-		// in option_size, option_opacity, option_background's order.
+		// in option_size, option_opacity, option_background's order. the size
+		// takes any whole percent, so the editor's resize handle can snap
+		// (#875); its - and + still go by tens (HudEditor::step_option).
 		constexpr option_t common[]{
-		    { "size", "Size", option_type_t::number, 100, 50, 200, 10, nullptr, 0, "%" },
+		    { "size", "Size", option_type_t::number, 100, 50, 200, 1, nullptr, 0, "%" },
 		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%" },
 		    { "background", "Background", option_type_t::toggle, 1, 0, 1, 1, nullptr, 0, nullptr },
 		};

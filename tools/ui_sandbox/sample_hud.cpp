@@ -162,6 +162,8 @@ namespace p2sr::sandbox {
 		m_state.m_interval_per_tick = 1.0f / 60.0f;
 		m_state.m_demo_recording    = !grow;
 		m_state.m_player.m_known    = true;
+		if( coop )
+			m_state.m_coop_role = coop_role_t::host;
 
 		// --hud fullgame: a run 2.32 behind after Portal Carousel, now in Portal Gun.
 		if( layout == "fullgame" ) {

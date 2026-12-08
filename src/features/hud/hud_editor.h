@@ -64,13 +64,30 @@ namespace p2sr::hud {
 
 	// the strip the editor's info bar takes at the top or bottom edge, as a
 	// share of the screen height: 64 pixels at the UI's 900-pixel design
-	// height (ui_dp_ratio), the bar's height and its gap from the edge.
+	// height (ui_dp_ratio), the bar's height and its gap from the edge. On
+	// a screen narrower than editor_bar_wrap_aspect (4:3, 5:4) the bar takes
+	// two rows (#875; the document's @media rule), 104 pixels.
 	inline constexpr float editor_bar_share{ 64.0f / 900.0f };
+	inline constexpr float editor_bar_wrapped_share{ 104.0f / 900.0f };
+	inline constexpr float editor_bar_wrap_aspect{ 1.5f };
+
+	// the bar's strip in pixels on a screen of this size.
+	float editor_bar_strip( float screen_width, float screen_height ) noexcept;
 
 	// where the info bar goes: the bottom edge when the element (the
 	// selected or dragged one; an empty box for none) reaches into the
 	// bar's strip at the top, else the top.
-	bool editor_bar_bottom( const box_t& element, float screen_height ) noexcept;
+	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept;
+
+	// with nothing selected (#875): the edge whose strip the boxes (the
+	// elements shown) cover less of, so the bar starts off the default
+	// timer and chips at the top. the top when they cover both alike.
+	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept;
+
+	// the resize handle at a box's bottom-right corner (#875): size pixels
+	// across, centred on the corner; whether a press at x, y takes it.
+	inline constexpr float editor_handle_share{ 18.0f / 900.0f };
+	bool editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept;
 
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {
@@ -157,12 +174,15 @@ namespace p2sr::hud {
 
 		// input, as the document hands it over: positions in screen pixels.
 		// press picks the topmost element under the point (or none), and
-		// starts dragging it; free is Alt, which turns snapping off. select
-		// takes an element's index in the registry; one not shown selects none.
+		// starts dragging it; on the selected element's resize handle it
+		// starts resizing it instead (#875, snap_resize), which sets its size
+		// option on release. free is Alt, which turns snapping off. select
+		// takes an element's index in the registry; one not shown selects
+		// none. key takes Ctrl for Ctrl+Z (Undo).
 		void press( float x, float y );
 		void move( float x, float y, bool free );
 		void release( float x, float y, bool free );
-		void key( std::int32_t key, bool shift );
+		void key( std::int32_t key, bool shift, bool control = false );
 		void select( std::int32_t index );
 		void reset_selected( );
 
@@ -173,6 +193,18 @@ namespace p2sr::hud {
 
 		// Remove: hides the selected element.
 		void remove_selected( );
+
+		// Undo (#875): Remove, Reset, Reset layout, Copy to all and Copy to
+		// all layouts each keep every layout as it was first; Undo (and
+		// Ctrl+Z) puts back the last kept, with the element that was
+		// selected, up to max_undo back. false with nothing to undo or
+		// while dragging. Cleared when the editor opens.
+		static constexpr std::size_t max_undo{ 32 };
+		bool                         undo( );
+
+		bool can_undo( ) const noexcept {
+			return m_can_undo;
+		}
 
 		// copies the selected element's place, visibility and options into
 		// every other layout, so one setup serves all modes. false with no
@@ -297,6 +329,11 @@ namespace p2sr::hud {
 			return m_dragging;
 		}
 
+		// the drag is the resize handle's.
+		bool resizing( ) const noexcept {
+			return m_resizing;
+		}
+
 		bool bar_hidden( ) const noexcept {
 			return m_bar_hidden;
 		}
@@ -336,6 +373,15 @@ namespace p2sr::hud {
 		HudRegistry& registry( ) const noexcept {
 			return m_sources.m_hud->registry( );
 		}
+
+		// every element in every layout, and putting it back by id (a mod
+		// may have come or gone since): for Cancel and Undo.
+		void capture( std::vector< saved_t >& saved ) const;
+		void restore( const std::vector< saved_t >& saved );
+
+		// what Undo puts back: kept before an edit it can undo.
+		void keep_undo( );
+		void resize_move( float x, float y, bool free );
 
 		void close( bool saved );
 		void publish( );
@@ -401,6 +447,13 @@ namespace p2sr::hud {
 		std::vector< saved_t > m_saved;
 		std::string            m_saved_names[ layout_count ];
 
+		// Undo's steps, oldest first, each with the element then selected.
+		struct undo_t {
+			std::vector< saved_t > m_layouts;
+			std::int32_t           m_selected{ -1 };
+		};
+		std::vector< undo_t > m_undo;
+
 		// the Share panel, the edited layout before its preview, and each
 		// layout's name setting (invalid_setting without a config).
 		share::SharePanel       m_share;
@@ -418,6 +471,11 @@ namespace p2sr::hud {
 		float        m_grab_x{ };
 		float        m_grab_y{ };
 		layout_t     m_live{ };
+
+		// a resize: the element's box and size option when it started.
+		bool         m_resizing{ };
+		box_t        m_resize_from{ };
+		std::int32_t m_resize_size{ };
 
 		// each frame's slot by the element's index in the registry, -1 for
 		// none; sized when the editor opens or the registry's count changes.
@@ -454,6 +512,7 @@ namespace p2sr::hud {
 		std::int32_t                               m_layout{ };         // layout_id_t: the one edited
 		std::int32_t                               m_active_layout{ };  // layout_id_t: the one the mode uses
 		bool                                       m_all_layouts{ };    // Edit all layouts: edits land in every layout
+		bool                                       m_can_undo{ };
 		char                                       m_selected_label[ 48 ]{ };
 		char                                       m_selected_detail[ 64 ]{ };
 

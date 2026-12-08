@@ -153,6 +153,9 @@ namespace p2sr::hud {
 		layout_t             layout( std::size_t index ) const noexcept;
 		bool                 visible( std::size_t index ) const noexcept;
 
+		// drawn now: visible, and neither held hidden (hold) nor away.
+		bool drawn( std::size_t index ) const noexcept;
+
 		// saved in the element's setting for the selected layout (kept here
 		// without a config) and shown. false for a bad index or an offset
 		// the settings refuse.
@@ -376,7 +379,8 @@ namespace p2sr::hud {
 
 		// the status chip: the run badge's text (run_mode.h) and whether it
 		// says legal. the client hands it over only when it changed, and an
-		// unchanged one pushes nothing.
+		// unchanged one pushes nothing. while a demo plays the chip says
+		// "Demo" instead (#875): the badge is about the game being played.
 		void set_badge( const char* text, bool legal );
 
 		// the HUD layout editor: the HUD shows over whatever is on screen, with
@@ -571,6 +575,7 @@ namespace p2sr::hud {
 		// the coop connection: held hidden outside coop (one compare a frame
 		// there), read every connection_sample_seconds while it shows.
 		void update_connection( const game_state_t& state );
+		void show_status( );
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
@@ -708,8 +713,18 @@ namespace p2sr::hud {
 		std::size_t       m_connection_index{ static_cast< std::size_t >( -1 ) };
 		bool              m_connection_held{ };
 		bool              m_connection_live{ };
+		bool              m_connection_sample{ };  // the editor's sample shows, dimmed (#875)
 
-		// status
+		// the splits' partner column, and the partner's robot: orange while
+		// this player hosts (#875).
+		bool m_partner_column{ };
+		bool m_partner_orange{ };
+
+		// status: the badge as the client handed it, and as shown (with
+		// "Demo" during a demo's playback).
+		char m_badge[ 32 ]{ "Run" };
+		bool m_badge_ok{ true };
+		bool m_playback{ };
 		char m_status[ 32 ]{ "Run" };
 		bool m_status_ok{ true };
 		bool m_recording{ };

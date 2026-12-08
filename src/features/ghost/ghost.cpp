@@ -18,6 +18,10 @@ namespace p2sr::ghost {
 		constexpr float standing_eye_height{ 64.0f };
 		constexpr float ducked_eye_height{ 28.0f };
 		constexpr float ghost_middle{ 36.0f };
+
+		// the WR's colour: the theme's gold (#F2C14E, src/ui/theme/README.md),
+		// the colour of a gold split.
+		constexpr std::uint32_t gold_colour{ 0xFFF2C14Eu };
 	}
 
 	Ghost::~Ghost( ) {
@@ -456,7 +460,7 @@ namespace p2sr::ghost {
 
 		m_sources.m_draw->clear( draw_layer_t::ghost );
 		if( opacity > 0.0f )
-			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity );
+			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity, m_race );
 
 		// the player model where the game can draw it, else the figure. it
 		// stands as the sample does, moving as it did over the last step.
@@ -468,10 +472,13 @@ namespace p2sr::ghost {
 		sample_t sample          = m_ghost[ m_cursor ];
 		sample.m_position        = position;
 		sample.m_angles          = angles;
-		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity );
+		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity, m_race );
 		m_modelled               = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
 		if( !m_modelled && opacity > 0.0f )
-			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity );
+			draw_figure( *m_sources.m_draw, position, angles, m_ghost[ m_cursor ].m_ducked, opacity, m_race );
+		m_labelled = label_shown( m_labelled, opacity );
+		if( m_labelled )
+			draw_label( *m_sources.m_draw, position, m_ghost[ m_cursor ].m_ducked, m_race );
 		m_at    = { tick, position, angles };
 		m_shown = true;
 		++m_drawn;
@@ -485,6 +492,7 @@ namespace p2sr::ghost {
 			m_sources.m_model( m_sources.m_context, nullptr );
 		m_shown    = false;
 		m_modelled = false;
+		m_labelled = false;
 		m_clock    = -1.0e9;
 	}
 
@@ -508,6 +516,32 @@ namespace p2sr::ghost {
 		default:
 			return timer::comparison_t::personal_best;
 		}
+	}
+
+	const char* race_tag( race_t race ) noexcept {
+		switch( race ) {
+		case race_t::world_record:
+			return "WR";
+		case race_t::board_run:
+			return "Board run";
+		default:
+			return "PB";
+		}
+	}
+
+	std::uint32_t race_colour( race_t race ) noexcept {
+		switch( race ) {
+		case race_t::world_record:
+			return gold_colour;
+		case race_t::board_run:
+			return overlay::mint;
+		default:
+			return overlay::accent;
+		}
+	}
+
+	bool label_shown( bool shown, float opacity ) noexcept {
+		return shown ? opacity >= label_off : opacity >= label_on;
 	}
 
 	const char* race_label( race_t race ) noexcept {
@@ -538,16 +572,40 @@ namespace p2sr::ghost {
 		constexpr float trail_height{ 30.0f };
 		constexpr float trail_width{ 20.0f };
 
-		// the theme's accent (#5B9DFF, src/ui/theme/README.md): a flat fill
-		// at half opacity (#806), an outline halfway to white, and the trail.
-		constexpr std::uint32_t fill_colour{ 0x805B9DFFu };
+		// the label (#875): over the head, standing or ducked.
+		constexpr float label_height{ 84.0f };
+		constexpr float ducked_label_height{ 48.0f };
+
+		// in the race's colour (race_colour): a flat fill at half opacity
+		// (#806), an outline halfway to white, and the trail.
+		constexpr std::uint32_t fill_alpha{ 0x80u };
+		constexpr std::uint32_t rim_alpha{ 0xE6u };
+		constexpr std::uint32_t trail_alpha{ 0x80u };
+
+		// one channel of a colour (shift 16 red, 8 green, 0 blue) times scale, and halfway to white.
+		std::uint32_t channel( std::uint32_t colour, std::uint32_t shift, float scale ) noexcept {
+			return static_cast< std::uint32_t >( static_cast< float >( ( colour >> shift ) & 0xFFu ) * scale + 0.5f ) << shift;
+		}
+
+		std::uint32_t with_alpha( std::uint32_t colour, std::uint32_t alpha ) noexcept {
+			return ( colour & 0x00FFFFFFu ) | ( alpha << 24 );
+		}
+
+		std::uint32_t lighter( std::uint32_t colour ) noexcept {
+			std::uint32_t light{ };
+			for( const std::uint32_t shift : { 16u, 8u, 0u } )
+				light |= ( ( ( ( colour >> shift ) & 0xFFu ) + 0xFFu ) / 2u ) << shift;
+			return light;
+		}
+
 		// the player model's tint. the game brightens the model's colour on
 		// its way to the screen (about 1.5 times, so the accent's blue clips
 		// and it turns cyan, measured in game), so it is tinted with the
-		// accent at about half its brightness to look like the trail.
-		constexpr std::uint32_t model_colour{ 0x802E4E80u };
-		constexpr std::uint32_t rim_colour{ 0xE6ADCEFFu };
-		constexpr std::uint32_t trail_colour{ 0x805B9DFFu };
+		// race's colour at about half its brightness to look like the trail.
+		std::uint32_t model_colour( race_t race ) noexcept {
+			const std::uint32_t colour = race_colour( race );
+			return ( fill_alpha << 24 ) | channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) | channel( colour, 0, 0.5f );
+		}
 
 		vector_t above( const vector_t& feet, float height ) noexcept {
 			return { feet.m_x, feet.m_y, feet.m_z + height };
@@ -561,7 +619,7 @@ namespace p2sr::ghost {
 		}
 	}
 
-	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept {
+	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity, race_t race ) noexcept {
 		player_pose_t pose{ };
 		pose.m_position = sample.m_position;
 		pose.m_yaw      = sample.m_angles.m_y;
@@ -586,7 +644,7 @@ namespace p2sr::ghost {
 
 		const double turns = seconds / ( moving ? 1.2 : 3.0 );
 		pose.m_cycle       = static_cast< float >( turns - std::floor( turns ) );
-		pose.m_colour      = scale_alpha( model_colour, opacity );
+		pose.m_colour      = scale_alpha( model_colour( race ), opacity );
 		return pose;
 	}
 
@@ -605,7 +663,8 @@ namespace p2sr::ghost {
 		return smooth( 32.0f, 112.0f, distance ) * ( 1.0f - 0.5f * smooth( 768.0f, 2560.0f, distance ) );
 	}
 
-	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept {
+	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity, race_t race ) noexcept {
+		const std::uint32_t trail_colour = with_alpha( race_colour( race ), trail_alpha );
 		// a ribbon through the points it passed, narrowing and fading out.
 		vector_t from = above( position, trail_height );
 		for( std::size_t point = 0; trail && point < trail_count; ++point ) {
@@ -618,9 +677,10 @@ namespace p2sr::ghost {
 		}
 	}
 
-	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity ) noexcept {
-		const std::uint32_t fill = scale_alpha( fill_colour, opacity );
-		const std::uint32_t rim  = scale_alpha( rim_colour, opacity );
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity, race_t race ) noexcept {
+		const std::uint32_t colour = race_colour( race );
+		const std::uint32_t fill   = scale_alpha( with_alpha( colour, fill_alpha ), opacity );
+		const std::uint32_t rim    = scale_alpha( with_alpha( lighter( colour ), rim_alpha ), opacity );
 		const vector_t      head = above( position, ducked ? ducked_head_height : head_height );
 		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ), above( position, ducked ? ducked_body_top : body_top ), body_radius, fill, rim );
 		draw.add_capsule( draw_layer_t::ghost, head, head, head_radius, fill, rim );
@@ -632,6 +692,11 @@ namespace p2sr::ghost {
 		const vector_t  start{ head.m_x + view.m_x * head_radius, head.m_y + view.m_y * head_radius, head.m_z + view.m_z * head_radius };
 		const vector_t  end{ start.m_x + view.m_x * beam_length, start.m_y + view.m_y * beam_length, start.m_z + view.m_z * beam_length };
 		draw.add_ribbon( draw_layer_t::ghost, start, end, beam_width, 0.0f, rim, rim & 0x00FFFFFFu );
+	}
+
+	void draw_label( WorldDraw& draw, const vector_t& position, bool ducked, race_t race ) noexcept {
+		const char* tag = race_tag( race );
+		draw.add_label( draw_layer_t::ghost, above( position, ducked ? ducked_label_height : label_height ), tag, race_colour( race ), text_key( tag ) );
 	}
 
 	void Ghost::status( char* buffer, std::size_t size ) const noexcept {

@@ -136,6 +136,10 @@ namespace p2sr::hud {
 		for( std::size_t value = 1; value < jump_value_count; ++value )
 			changed = read_axis( view.m_jump[ value ], values[ value ], known, value == 1 ? 0 : 1, force ) || changed;
 		changed = read_percent( view.m_sync, sync, force ) || changed;
+		if( known != view.m_jumped ) {
+			changed       = true;
+			view.m_jumped = known;
+		}
 
 		return changed;
 	}

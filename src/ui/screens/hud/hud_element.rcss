@@ -10,3 +10,36 @@ body {
 	align-items: flex-start;
 	background-color: transparent;
 }
+/* the coop partner's robot (#875): a dot in its colour before their delta,
+   blue (Atlas) unless the partner plays orange (P-body). */
+.robot-dot {
+	display: inline-block;
+	width: 7dp;
+	height: 7dp;
+	margin-right: 6dp;
+	margin-bottom: 1dp;
+	border-radius: 3.5dp;
+	background-color: #5B9DFF;
+}
+
+.robot-dot.orange {
+	background-color: #FF9A4D;
+}
+
+/* a unit with no value before it (#875): it keeps its room, so the em dash
+   lines up with the numbers, but isn't shown. */
+.readout-unit.blank {
+	visibility: hidden;
+}
+
+/* an element only shown for the layout editor's sake (#875): the coop
+   connection in solo, its text dimmed. by colour: an opacity of its own
+   would stand in for the element's fade instead of adding to it. */
+.sample .connection-state,
+.sample .readout-value {
+	color: #868C96;
+}
+
+.sample .connection-state .dot {
+	background-color: #868C96;
+}

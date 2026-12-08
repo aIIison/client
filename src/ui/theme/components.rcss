@@ -1032,7 +1032,7 @@
 	line-height: 34dp;
 	padding: 0dp 12dp;
 	border: 1dp #FFFFFF14;
-	background-color: #0C0D0FA8;
+	background-color: #0C0D0FCC;
 	color: #ECEDEF;
 	font-size: 13dp;
 }
@@ -1092,7 +1092,7 @@
 	box-sizing: border-box;
 	border-radius: 14dp;
 	border: 1dp #FFFFFF14;
-	background-color: #0C0D0FA8;
+	background-color: #0C0D0FCC;
 	color: #ECEDEF;
 }
 
@@ -1220,7 +1220,7 @@
 	font-family: "JetBrains Mono";
 	font-weight: 500;
 	font-size: 12dp;
-	color: #868C96;
+	color: #B4B9C1;
 }
 
 .split-save.gold {
