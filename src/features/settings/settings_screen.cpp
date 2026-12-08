@@ -50,6 +50,7 @@ namespace p2sr::settings {
 		    { "kind", ui_value_t::integer, offsetof( search_result_t, m_kind ), 0 },
 		    { "label", ui_value_t::text, offsetof( search_result_t, m_label ), sizeof( search_result_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( search_result_t, m_description ), sizeof( search_result_t::m_description ) },
+		    { "turned", ui_value_t::toggle, offsetof( search_result_t, m_turned ), 0 },
 		};
 
 		const ui_field_t section_fields[]{
@@ -97,16 +98,13 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish( ) {
-		m_searching    = m_search.searching( );
-		m_truncated    = m_search.truncated( );
-		m_section      = m_searching ? -1 : m_model.selected( );
+		m_section      = m_search.searching( ) ? -1 : m_model.selected( );
 		m_list_page    = m_model.page( );
 		m_jump_section = m_model.jump_section( );
 		m_jump_row     = m_model.jump_row( );
 		m_jump_serial  = m_model.jump_serial( );
 		m_jump_instant = m_model.jump_instant( );
 		m_capturing    = m_model.capturing( );
-		copy_text( m_query, m_search.query( ) );
 
 		m_ui.dirty( m_handle, "rows" );
 		m_ui.dirty( m_handle, "sections" );
@@ -123,14 +121,32 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish_search( ) {
-		for( const navigation_t& slot : m_navigation ) {
+		m_truncated = m_search.truncated( );
+		m_found     = *m_search.result_count( ) > 0;
+		copy_text( m_query, m_search.query( ) );
+		const ui_model_t searcher = m_searcher != invalid_model ? m_searcher : m_handle;
+		for( navigation_t& slot : m_navigation ) {
 			if( slot.m_model == invalid_model || !slot.m_search )
 				continue;
 
+			const bool searching = m_search.searching( ) && slot.m_model == searcher;
+			const bool started   = searching && !slot.m_searching;
+			if( slot.m_searching != searching )
+				m_ui.dirty( slot.m_model, "searching" );
+			slot.m_searching = searching;
+			if( slot.m_model != searcher )
+				continue;
+
+			// its list keeps every row it had (SettingsSearch::rows): hidden
+			// with the search, changed in place by the next one. A key that
+			// finds the same matches changes nothing in it.
+			if( searching && ( started || m_search.changed( ) || slot.m_results != m_search.rows( ) ) ) {
+				slot.m_results = m_search.rows( );
+				m_ui.dirty( slot.m_model, "results" );
+			}
 			m_ui.dirty( slot.m_model, "query" );
-			m_ui.dirty( slot.m_model, "results" );
-			m_ui.dirty( slot.m_model, "searching" );
 			m_ui.dirty( slot.m_model, "truncated" );
+			m_ui.dirty( slot.m_model, "found" );
 		}
 	}
 
@@ -146,6 +162,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::set_query( const char* query ) {
+		const bool stale = m_stale;
 		refresh( );
 		// the list's pages first, then every other page in the navigation's
 		// order. a list page's results carry -1 - its index as their page.
@@ -164,11 +181,26 @@ namespace p2sr::settings {
 		for( std::size_t index = 0; index < m_page_count; ++index )
 			pages[ lists + index ] = { m_pages[ index ].m_label, static_cast< std::int32_t >( index ), m_search_sources[ index ] };
 
+		const bool was = m_search.searching( );
 		m_search.run( query, pages.data( ), lists + m_page_count );
 		if( m_search.searching( ) )
 			m_highlight = -1;
-		if( m_handle != invalid_model )
+		if( m_handle == invalid_model )
+			return;
+		if( stale ) {
 			publish( );
+			return;
+		}
+
+		// only what the search shows changes: a key never makes the page's
+		// rows or the navigation read again (#910). Starting or ending one
+		// hides or shows the rows ("searching") and the section's highlight.
+		publish_search( );
+		if( was != m_search.searching( ) ) {
+			m_section = m_search.searching( ) ? -1 : m_model.selected( );
+			m_ui.dirty( m_handle, "section" );
+			m_ui.dirty( m_handle, "highlight" );
+		}
 	}
 
 	void SettingsScreen::end_search( ) {
@@ -420,7 +452,7 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, subsection ) )
 				slot.m_screen->spy_subsection( slot.m_model, subsection );
 		};
-		*slot      = { this, invalid_model, 0, false, false, { 0, -1, 0, false } };
+		*slot      = { this, invalid_model, 0, false, false, { 0, -1, 0, false }, 0, false };
 		bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_nav.data( ), sizeof( page_t ), &m_nav_count ) &&
 		             m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
 		             m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
@@ -444,7 +476,9 @@ namespace p2sr::settings {
 		const auto search = []( void* context, const char* const* arguments, std::size_t count ) {
 			if( count > 1 && std::strcmp( arguments[ 1 ], "1" ) == 0 )
 				return;
-			static_cast< SettingsScreen* >( context )->set_query( count > 0 ? arguments[ 0 ] : "" );
+			const navigation_t& slot  = *static_cast< navigation_t* >( context );
+			slot.m_screen->m_searcher = slot.m_model;
+			slot.m_screen->set_query( count > 0 ? arguments[ 0 ] : "" );
 		};
 		const auto result = []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
@@ -457,9 +491,11 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, pressed ) )
 				static_cast< SettingsScreen* >( context )->search_key( pressed );
 		};
-		slot->m_search = m_ui.bind_list( model, "results", result_fields, sizeof( result_fields ) / sizeof( result_fields[ 0 ] ), m_search.results( ), sizeof( search_result_t ), m_search.result_count( ) ) &&
-		                 m_ui.bind_text( model, "query", m_query, sizeof( m_query ) ) && m_ui.bind_toggle( model, "searching", &m_searching ) && m_ui.bind_toggle( model, "truncated", &m_truncated ) &&
-		                 m_ui.bind_event( model, "search", search, this ) && m_ui.bind_event( model, "result", result, this ) && m_ui.bind_event( model, "search_key", key, this );
+		slot->m_results   = 0;
+		slot->m_searching = false;
+		slot->m_search    = m_ui.bind_list( model, "results", result_fields, sizeof( result_fields ) / sizeof( result_fields[ 0 ] ), m_search.results( ), sizeof( search_result_t ), &slot->m_results ) &&
+		                 m_ui.bind_text( model, "query", m_query, sizeof( m_query ) ) && m_ui.bind_toggle( model, "searching", &slot->m_searching ) && m_ui.bind_toggle( model, "truncated", &m_truncated ) && m_ui.bind_toggle( model, "found", &m_found ) &&
+		                 m_ui.bind_event( model, "search", search, slot ) && m_ui.bind_event( model, "result", result, this ) && m_ui.bind_event( model, "search_key", key, this );
 		return slot->m_search;
 	}
 
@@ -467,6 +503,8 @@ namespace p2sr::settings {
 		navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
 		if( slot )
 			slot->m_model = invalid_model;
+		if( m_searcher == model )
+			m_searcher = invalid_model;
 	}
 
 	void SettingsScreen::set_subsection( ui_model_t model, std::int32_t subsection, std::int32_t row, bool instant ) {

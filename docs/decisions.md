@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Searching never freezes the menu
+**Decision:** Typing in a search field must never stall the menu. What a key costs has to stay
+well inside one frame, and the results still fade instead of popping. Moving work to another
+thread was offered as one way; the aim is the frame time, not the thread.
+**Means:** the Settings search (#910) keeps the work per key small on the UI thread itself: only
+the page that is typed in shows the results, the results list keeps its rows and changes them in
+place (a row that shows something else fades in again), a key that finds the same matches
+changes nothing, the list shows at most 32 rows (the note asks to type more past that), result
+rows and the settings rows' text are laid out without nested flex boxes, and hidden documents
+aren't laid out (an RmlUi patch, `third_party/rmlui/P2SR_PATCHES.md`). Matching stays on the
+game thread: it takes about 0.2 ms. ui_sandbox's `--frame-times` prints what each recorded frame
+costs, to measure keys with a `--timeline`.
+
 ### 2026-12-08 · maintainer · Render scale and Intensity count as verified
 **Decision:** Render scale below 100% (`mat_viewportscale`) and Intensity other than 1.0
 (`r_intensity`) are now treated as verified. Changing either no longer marks a run as not

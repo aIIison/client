@@ -162,6 +162,8 @@ namespace p2sr::sandbox {
 				options.m_record_frames = std::atoi( arguments[ ++index ] );
 			else if( argument == "--fps" && index + 1 < count )
 				options.m_record_fps = std::max( 1, std::atoi( arguments[ ++index ] ) );
+			else if( argument == "--frame-times" )
+				options.m_frame_times = true;
 			else if( argument == "--warmup" && index + 1 < count )
 				options.m_warmup = std::max( 0, std::atoi( arguments[ ++index ] ) );
 			else if( argument == "--screenshot" && index + 1 < count )
@@ -520,7 +522,9 @@ namespace p2sr::sandbox {
 	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
 		// the sandbox's game thread is this loop: the screens' events raised
 		// by the last frame run first, as the client runs them (#504).
+		const auto frame_from = std::chrono::steady_clock::now( );
 		UiBackend::instance( ).run_events( );
+		const auto   events_to = std::chrono::steady_clock::now( );
 		const bool   recording = !m_options.m_record.empty( );
 		const double seconds   = recording ? static_cast< double >( m_frames ) / m_options.m_record_fps : std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
 		g_record_seconds       = seconds;
@@ -581,6 +585,12 @@ namespace p2sr::sandbox {
 		if( recording )
 			record_input( );
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		// --frame-times: what the game thread's events and the UI's frame
+		// cost, so a timeline's typing shows what each key costs.
+		if( m_options.m_frame_times && recording && m_frames > m_options.m_warmup )
+			std::printf( "frame %d: %.3f ms (events %.3f ms)\n", static_cast< int >( m_frames - 1 - m_options.m_warmup ),
+			             std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ) - frame_from ).count( ),
+			             std::chrono::duration< double, std::milli >( events_to - frame_from ).count( ) );
 		if( ( m_options.m_hud || m_options.m_pause ) && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
 			++m_hud_frames;

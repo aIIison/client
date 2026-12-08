@@ -1914,6 +1914,60 @@ namespace p2sr::tests {
 			return description && owner && pages_too && words && page && every && none && found && listed && blank && cleared && truncated;
 		}
 
+		// a key fills the same rows again in place (#910): the list keeps
+		// every row a search filled, those past the results show nothing,
+		// and only a row that shows something else is turned (fades in
+		// again). A key that finds the same matches changes nothing.
+		bool test_settings_search_rows( ) {
+			settings::search_source_t video{ };
+			video.m_entries = &video_entries;
+			const settings::search_page_t pages[]{ { "Video", 0, video } };
+			settings::SettingsSearch      search;
+			const auto                    turned = [ & ]( std::size_t index ) {
+                return search.results( )[ index ].m_turned;
+			};
+			const auto kind = [ & ]( std::size_t index ) {
+				return static_cast< settings::result_kind_t >( search.results( )[ index ].m_kind );
+			};
+
+			// "video": the page, Display with two rows, Picture with one.
+			search.run( "video", pages, 1 );
+			const bool filled = *search.result_count( ) == 6 && search.rows( ) == 6 && search.changed( );
+			bool       before[ 6 ]{ };
+			for( std::size_t index = 0; index < 6; ++index )
+				before[ index ] = turned( index );
+
+			// the same matches: nothing changes.
+			search.run( "vid", pages, 1 );
+			bool same = !search.changed( ) && *search.result_count( ) == 6;
+			for( std::size_t index = 0; index < 6; ++index )
+				same = same && turned( index ) == before[ index ];
+
+			// "display": the page, Display and its two rows stay as they
+			// were; the rows after them are kept and show nothing.
+			search.run( "display", pages, 1 );
+			const bool kept    = search.changed( ) && *search.result_count( ) == 4 && search.rows( ) == 6;
+			const bool steady  = turned( 0 ) == before[ 0 ] && turned( 1 ) == before[ 1 ] && turned( 2 ) == before[ 2 ] && turned( 3 ) == before[ 3 ];
+			const bool emptied = kind( 4 ) == settings::result_kind_t::none && kind( 5 ) == settings::result_kind_t::none && search.results( )[ 5 ].m_index == 5;
+
+			// "brightness": only Brightness under Picture; the second row
+			// shows another heading, so it fades in again.
+			search.run( "brightness", pages, 1 );
+			const bool moved = *search.result_count( ) == 3 && turned( 0 ) == before[ 0 ] && turned( 1 ) != before[ 1 ] && std::strcmp( search.results( )[ 1 ].m_label, "Picture" ) == 0 &&
+			                   kind( 3 ) == settings::result_kind_t::none && search.rows( ) == 6;
+
+			// ending the search keeps the rows, all showing nothing; the
+			// next one fills them again and fades every row in.
+			search.clear( );
+			bool cleared = !search.searching( ) && *search.result_count( ) == 0 && search.rows( ) == 6;
+			for( std::size_t index = 0; index < 6; ++index )
+				cleared = cleared && kind( index ) == settings::result_kind_t::none;
+			search.run( "video", pages, 1 );
+			const bool again = search.changed( ) && *search.result_count( ) == 6 && kind( 0 ) == settings::result_kind_t::page && search.first_match( ) == search.match( 2 );
+
+			return filled && same && kept && steady && emptied && moved && cleared && again;
+		}
+
 		// a setting changed while Settings is closed isn't worked into the
 		// list until something reads it: opening, or a search from a page.
 		// while it shows, at once (#763).
@@ -3098,6 +3152,7 @@ namespace p2sr::tests {
 		    { "popup kept on screen", test_popup_top },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
+		    { "settings search keeps its rows", test_settings_search_rows },
 		    { "settings closed changes", test_settings_closed_changes },
 		    { "settings search screen", test_settings_search_screen },
 		    { "settings feature reason", test_feature_reason },

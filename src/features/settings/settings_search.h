@@ -8,7 +8,8 @@
 // page (the client's list, Video, Audio, Controls, Binds and the rest), with
 // the matches grouped by page, then by the sub-section they sit in. Pages
 // hand their rows over through a search_source_t when a search runs, so
-// nothing is kept or run while nobody types. Portable and UI-free:
+// nothing is run while nobody types. A key fills the same rows again in
+// place, and only a row that changed fades in anew (#910). Portable and UI-free:
 // SettingsScreen binds the results, the tests drive it directly. All calls
 // on the game thread.
 namespace p2sr::settings {
@@ -43,11 +44,13 @@ namespace p2sr::settings {
 		search_source_t m_source;
 	};
 
-	// what a result row is: a page's heading, a sub-section's, or a match.
+	// what a result row is: a page's heading, a sub-section's, a match, or
+	// a row the list keeps for a later search that shows nothing now.
 	enum class result_kind_t : std::int32_t {
 		page,
 		section,
 		match,
+		none,
 	};
 
 	// one result row as RML binds it (plain fields, fixed buffers).
@@ -59,12 +62,15 @@ namespace p2sr::settings {
 		std::int32_t m_item;           // search_entry_t's
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
+		bool         m_turned;  // flips when the row shows something else, so it fades in again
 	};
 
 	class SettingsSearch {
 	public:
-		// generous: a one-letter search over every page fits.
-		static constexpr std::size_t max_results{ 320 };
+		// more than a screen shows; past it the player types more. Every
+		// row is laid out again on each key, so this bounds what a key
+		// costs (#910).
+		static constexpr std::size_t max_results{ 32 };
 		static constexpr std::size_t max_query{ 64 };
 
 		// runs the query over the pages' rows: a row matches when every word
@@ -73,7 +79,7 @@ namespace p2sr::settings {
 		// results. the pages' texts are copied; the array may go after.
 		void run( const char* query, const search_page_t* pages, std::size_t page_count );
 
-		// ends the search.
+		// ends the search; the rows it kept show nothing.
 		void clear( ) noexcept;
 
 		const char* query( ) const noexcept {
@@ -88,9 +94,23 @@ namespace p2sr::settings {
 			return m_results.data( );
 		}
 
-		// the live count RML reads; stable address.
+		// how many rows the results hold now; stable address.
 		const std::size_t* result_count( ) const noexcept {
 			return &m_count;
+		}
+
+		// the rows a list of the results keeps: the most a search has
+		// filled, those past result_count of kind none. A list bound to
+		// these only ever grows, so a key changes rows in place instead of
+		// building and dropping elements.
+		std::size_t rows( ) const noexcept {
+			return m_rows;
+		}
+
+		// whether the last run or clear changed a row: a key that keeps the
+		// same matches leaves the list as it is.
+		bool changed( ) const noexcept {
+			return m_changed;
 		}
 
 		// how many rows matched; past max_results some aren't listed.
@@ -115,9 +135,17 @@ namespace p2sr::settings {
 		// adds one row to the results, under its page's and section's headings.
 		static void add( void* sink, const search_entry_t& entry );
 		bool        push( result_kind_t kind, const char* label, const char* description, const search_entry_t* entry );
+		// puts a row in place; it fades in again only if it changed.
+		void put( std::size_t index, const search_result_t& row ) noexcept;
+		// the count, matches, query and changed back to none; the rows stay.
+		void reset( ) noexcept;
+		// the kept rows from there on show nothing.
+		void blank( std::size_t from ) noexcept;
 
 		std::array< search_result_t, max_results > m_results{ };
 		std::size_t                                m_count{ };
+		std::size_t                                m_rows{ };
+		bool                                       m_changed{ };
 		std::size_t                                m_matches{ };
 		bool                                       m_truncated{ };
 		char                                       m_query[ max_query ]{ };

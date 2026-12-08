@@ -121,9 +121,10 @@ namespace p2sr::sandbox {
 		std::int32_t m_record_frames{ 600 };
 		std::int32_t m_record_fps{ 60 };
 		std::int32_t m_warmup{ 30 };
-		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
-		std::string  m_mid_keys;     // --mid keys down,down,delete: the keys it presses
-		std::int32_t m_mid_x{ };     // --mid hover X Y: where the mouse moves, in pixels
+		bool         m_frame_times{ };  // --frame-times: with --record, each frame's cost (events, update and draw) in ms
+		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
+		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
+		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};
 

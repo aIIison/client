@@ -121,8 +121,12 @@ body {
 	gap: 16dp;
 }
 
+/* the list takes the room the bar and the hints leave: sized from that,
+   not from its rows, which would be laid out once more to measure them
+   (#910). */
 .settings-list {
-	flex: 1 1 auto;
+	flex: 1 1 0dp;
+	min-height: 0dp;
 	overflow-y: auto;
 	padding-right: 12dp;
 }
@@ -171,6 +175,13 @@ body {
 /* a page's empty list (the theme's .empty-state) under the bar. */
 .settings-list .empty-state {
 	padding: 24dp 4dp;
+}
+
+/* a row the search hides is gone at once (display: none): an opacity
+   transition on it would only be worked out on every frame for nothing
+   (#910). Shown again, it still fades in. */
+.settings-list .swap.hidden {
+	transition: none;
 }
 
 /* key binding, on every page that binds keys: a key row's button, and the
@@ -270,6 +281,45 @@ body {
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
+/* a match lays out as plain blocks, no flex boxes: every key lays the
+   matches out again, and a flex box formats what it holds over and over
+   to measure it, nine times the cost here (#910). Its padding centres the
+   text as the rows' flex box does, with the chevron placed on the right. */
+.setting.search-result {
+	display: block;
+	position: relative;
+	min-height: 0dp;
+	padding: 16dp 54dp 16dp 10dp;
+}
+
+.setting.search-result.single {
+	padding-top: 25dp;
+	padding-bottom: 25dp;
+}
+
+.search-result.single .setting-description {
+	display: none;
+}
+
+/* a key changes the matches in place: a row that shows something else
+   fades in again, one that stays the same doesn't move. */
+.search-row {
+	animation: 0.12s quadratic-out appear;
+}
+
+.search-row.turned {
+	animation: 0.12s quadratic-out search-row-turn;
+}
+
+@keyframes search-row-turn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
 .search-result:hover {
 	background-color: #FFFFFF08;
 	border-color: #FFFFFF0F;
@@ -280,10 +330,12 @@ body {
 }
 
 .search-result-go {
-	flex-shrink: 0;
+	position: absolute;
+	top: 50%;
+	right: 22dp;
 	width: 16dp;
 	height: 16dp;
-	margin-right: 12dp;
+	margin-top: -8dp;
 	image-color: #9BA1AB;
 }
 
@@ -320,8 +372,16 @@ body {
 	background-color: #5B9DFF0F;
 }
 
+/* a row's text stacks as plain blocks, not the theme's flex column, with
+   the same 2dp between its lines: laying the rows out (ending a search,
+   turning a page) then costs a quarter less (#910). */
 .setting-text {
+	display: block;
 	flex: 1 1 auto;
+}
+
+.setting-text > div + div {
+	margin-top: 2dp;
 }
 
 .setting-controls {

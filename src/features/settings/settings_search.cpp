@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -33,19 +34,34 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	void SettingsSearch::put( std::size_t index, const search_result_t& row ) noexcept {
+		search_result_t& kept    = m_results[ index ];
+		const bool       changed = kept.m_kind != row.m_kind || kept.m_page != row.m_page || kept.m_section_index != row.m_section_index || kept.m_item != row.m_item ||
+		                     std::strcmp( kept.m_label, row.m_label ) != 0 || std::strcmp( kept.m_description, row.m_description ) != 0;
+		if( !changed )
+			return;
+
+		m_changed = true;
+		// a row that goes shows nothing at once; one that shows something
+		// new fades in.
+		const bool turned = kept.m_turned;
+		kept              = row;
+		kept.m_index      = static_cast< std::int32_t >( index );
+		kept.m_turned     = row.m_kind == static_cast< std::int32_t >( result_kind_t::none ) ? turned : !turned;
+	}
+
 	bool SettingsSearch::push( result_kind_t kind, const char* label, const char* description, const search_entry_t* entry ) {
 		if( m_count >= max_results )
 			return false;
 
-		search_result_t& result = m_results[ m_count ];
-		result                  = { };
-		result.m_index          = static_cast< std::int32_t >( m_count );
-		result.m_kind           = static_cast< std::int32_t >( kind );
-		result.m_page           = m_page->m_page;
-		result.m_section_index  = entry ? entry->m_section_index : -1;
-		result.m_item           = entry ? entry->m_item : -1;
+		search_result_t result{ };
+		result.m_kind          = static_cast< std::int32_t >( kind );
+		result.m_page          = m_page->m_page;
+		result.m_section_index = entry ? entry->m_section_index : -1;
+		result.m_item          = entry ? entry->m_item : -1;
 		copy_text( result.m_label, label ? label : "" );
 		copy_text( result.m_description, description ? description : "" );
+		put( m_count, result );
 		++m_count;
 
 		return true;
@@ -78,16 +94,19 @@ namespace p2sr::settings {
 	}
 
 	void SettingsSearch::run( const char* query, const search_page_t* pages, std::size_t page_count ) {
-		clear( );
-		copy_text( m_query, query ? query : "" );
 		// only spaces search for nothing.
-		const char* first = m_query;
+		const char* first = query ? query : "";
 		while( *first == ' ' )
 			++first;
 		if( !*first ) {
-			m_query[ 0 ] = '\0';
+			clear( );
 			return;
 		}
+
+		// the rows are filled again in place: one that shows what it showed
+		// before stays as it is.
+		reset( );
+		copy_text( m_query, query );
 
 		for( std::size_t index = 0; index < page_count; ++index ) {
 			const search_page_t& page = pages[ index ];
@@ -108,13 +127,29 @@ namespace p2sr::settings {
 			add( this, { label, nullptr, nullptr, nullptr, -1, -1 } );
 		}
 		m_page = nullptr;
+
+		blank( m_count );
+		m_rows = std::max( m_rows, m_count );
 	}
 
-	void SettingsSearch::clear( ) noexcept {
+	void SettingsSearch::reset( ) noexcept {
 		m_count      = 0;
 		m_matches    = 0;
 		m_truncated  = false;
+		m_changed    = false;
 		m_query[ 0 ] = '\0';
+	}
+
+	void SettingsSearch::blank( std::size_t from ) noexcept {
+		search_result_t none{ };
+		none.m_kind = static_cast< std::int32_t >( result_kind_t::none );
+		for( std::size_t index = from; index < m_rows; ++index )
+			put( index, none );
+	}
+
+	void SettingsSearch::clear( ) noexcept {
+		reset( );
+		blank( 0 );
 	}
 
 	const search_result_t* SettingsSearch::match( std::size_t index ) const noexcept {

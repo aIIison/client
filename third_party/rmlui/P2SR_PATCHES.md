@@ -16,8 +16,19 @@ to about 28,700 (5.7 ms a frame), which halved the frame rate in menus and maps 
 
 Showing a document sets its visibility, which is a pending style change, so the document is
 updated on the frame it opens, before it's drawn. Changes made while it was hidden (data
-bindings, classes, a new stylesheet) are applied then. Layout still runs for a hidden document
-whose layout is dirty, as before.
+bindings, classes, a new stylesheet) are applied then. Since #910 a hidden document isn't laid
+out either (next patch).
+
+## Hidden documents aren't laid out (#910)
+
+`Source/Core/Context.cpp`, `Context::Update`: a document that isn't visible is skipped when the
+documents are laid out. Its layout stays dirty, so the frame it shows (a pending style change, as
+above) lays it out before it's drawn.
+
+Why: the game options pages share one data model across their documents, so a key in one page's
+search changed the results of every loaded one, and each hidden document was laid out again on
+every key (about 5 ms each in ui_sandbox). Nothing reads the layout of a hidden document: the UI
+only places, measures and draws documents that show.
 
 ## A text that keeps its width keeps its layout (#760)
 

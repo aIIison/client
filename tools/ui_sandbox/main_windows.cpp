@@ -27,7 +27,9 @@
 // the samples and the UI's own clock alike, and saves them as
 // <folder>/00000.bmp on, after N warm-up frames (30) that aren't saved;
 // --timeline plays scripted input over them (timeline.h), with a drawn
-// cursor where it moves the pointer.
+// cursor where it moves the pointer. --frame-times prints what each saved
+// frame cost (the screens' events, the UI's update and draw) in ms, so a
+// timeline that types shows what each key costs (#910).
 
 #include "os.h"
 #include "sandbox_common.h"

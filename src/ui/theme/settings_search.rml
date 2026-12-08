@@ -1,26 +1,28 @@
 <!--
 	Template for the matches of Settings' search (p2sr-settings-search,
 	settings/settings_search.h), listed in place of a page's rows while
-	searching: kind 0 is a page's heading, 1 a sub-section's, 2 a match. Every
-	page with a search field shows the same ones. Inject it into the page's
-	list with an inline template element whose src is p2sr-settings-search, in
-	a document whose model has SettingsScreen::bind_search. Keep markup out of
-	this comment: RmlUi finds the template's head and body by searching for
-	their tags.
+	searching: kind 0 is a page's heading, 1 a sub-section's, 2 a match, 3 a
+	row kept for a later search that shows nothing now. A key changes the rows
+	in place, and a row that shows something else fades in again (turned
+	flips; #910). Every page with a search field shows the same ones. Inject
+	it into the page's list with an inline template element whose src is
+	p2sr-settings-search, in a document whose model has
+	SettingsScreen::bind_search. Keep markup out of this comment: RmlUi finds
+	the template's head and body by searching for their tags.
 -->
 <template name="p2sr-settings-search">
 <head>
 </head>
 <body>
 	<div class="search-results swap" data-class-hidden="!searching">
-		<div class="empty-state swap" data-class-hidden="results.size != 0">No settings match your search.</div>
-		<div data-for="result : results">
-			<div class="owner-heading appear" data-if="result.kind == 0">{{ result.label }}</div>
-			<div class="eyebrow section-heading appear" data-if="result.kind == 1">{{ result.label }}</div>
-			<div class="setting search-result appear" data-if="result.kind == 2" data-event-click="result(result.index)">
+		<div class="empty-state swap" data-class-hidden="found">No settings match your search.</div>
+		<div class="search-row" data-class-turned="result.turned" data-for="result : results">
+			<div class="owner-heading" data-if="result.kind == 0">{{ result.label }}</div>
+			<div class="eyebrow section-heading" data-if="result.kind == 1">{{ result.label }}</div>
+			<div class="setting search-result" data-if="result.kind == 2" data-class-single="result.description == ''" data-event-click="result(result.index)">
 				<div class="setting-text">
 					<div class="setting-label">{{ result.label }}</div>
-					<div class="setting-description" data-if="result.description != ''">{{ result.description }}</div>
+					<div class="setting-description">{{ result.description }}</div>
 				</div>
 				<img class="search-result-go" src="/p2sr/theme/icons/chevron-right.tga"/>
 			</div>
