@@ -706,7 +706,7 @@ namespace p2sr::tests {
 			const auto at_x = [ & ]( std::int32_t tick, float x ) {
 				return path_at( moments, tick, path ) && path.m_position.m_x == x && !path.m_portal;
 			};
-			const bool between = at_x( 51, 51.0f ) && path.m_velocity.m_x == 60.0f && at_x( 50, 50.0f ) && at_x( 3, 10.0f ) && at_x( 900, 100.0f );
+			const bool                          between = at_x( 51, 51.0f ) && path.m_velocity.m_x == 60.0f && at_x( 50, 50.0f ) && at_x( 3, 10.0f ) && at_x( 900, 100.0f );
 			std::vector< demos::demo_moment_t > portal;
 			portal.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { 0.0f, 90.0f, 0.0f }, 0, 0, 0 } );
 			portal.push_back( { 13, { 900.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { }, 0, 0, 0 } );
@@ -718,7 +718,7 @@ namespace p2sr::tests {
 			// distance left each tick (60 a second); none on the path.
 			const path_t   ahead{ { 8.0f, -4.0f, 0.0f }, { 100.0f, 0.0f, 10.0f }, { }, false };
 			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, ahead ), kept = steer_velocity( ahead.m_position, ahead );
-			const bool     steer   = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == 10.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == 10.0f;
+			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == 10.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == 10.0f;
 
 			// the hard syncs: a press of attack, attack2 or use, not a hold or
 			// another button.
@@ -729,7 +729,7 @@ namespace p2sr::tests {
 			demos::usercmd_t use{ }, attack2{ };
 			use.m_buttons     = button_use | button_attack;
 			attack2.m_buttons = button_attack2;
-			const bool sync = syncs( pressed, nullptr ) && syncs( pressed, &other ) && !syncs( held, &pressed ) && syncs( use, &held ) && syncs( attack2, &held ) &&
+			const bool sync   = syncs( pressed, nullptr ) && syncs( pressed, &other ) && !syncs( held, &pressed ) && syncs( use, &held ) && syncs( attack2, &held ) &&
 			                  !syncs( other, nullptr ) && !syncs( other, &other ) && !syncs( { }, nullptr );
 
 			// a guest's demo: tick_counts out of the demo's order, another
@@ -916,7 +916,7 @@ namespace p2sr::tests {
 			state.m_partner.m_position = { 46.0f, 0.0f, 0.0f };
 			state.m_tick               = 1010;
 			events.dispatch( frame );
-			const bool stayed = rig.m_teleports.empty( ) && rig.m_steers.size( ) == 1 && rig.m_steers[ 0 ].m_x == 120.0f && rig.m_steers[ 0 ].m_y == 0.0f;
+			const bool stayed          = rig.m_teleports.empty( ) && rig.m_steers.size( ) == 1 && rig.m_steers[ 0 ].m_x == 120.0f && rig.m_steers[ 0 ].m_y == 0.0f;
 			state.m_partner.m_position = { 500.0f, 0.0f, 0.0f };
 			state.m_tick               = 1011;
 			events.dispatch( frame );

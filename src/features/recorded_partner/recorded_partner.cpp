@@ -76,11 +76,11 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the moments' ticks differ: after is the first past tick.
-		const demos::demo_moment_t& from = *( after - 1 );
-		const demos::demo_moment_t& to   = *after;
+		const demos::demo_moment_t& from  = *( after - 1 );
+		const demos::demo_moment_t& to    = *after;
 		const float                 ticks = static_cast< float >( to.m_tick - from.m_tick );
-		const vector_t step{ to.m_position.m_x - from.m_position.m_x, to.m_position.m_y - from.m_position.m_y, to.m_position.m_z - from.m_position.m_z };
-		const float    per_second = ticks_per_second / ticks;
+		const vector_t              step{ to.m_position.m_x - from.m_position.m_x, to.m_position.m_y - from.m_position.m_y, to.m_position.m_z - from.m_position.m_z };
+		const float                 per_second = ticks_per_second / ticks;
 		if( std::hypot( step.m_x, step.m_y, step.m_z ) * per_second >= fastest ) {
 			path = { from.m_position, from.m_velocity, from.m_angles, true };
 			return true;

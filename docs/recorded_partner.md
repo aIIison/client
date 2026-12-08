@@ -52,7 +52,8 @@ behind it by the guest's lead).
 In the game (Windows, the test's player standing still, so the partner gets stuck where the run
 needed the other robot) the pull-backs on Catapults' WR went from 108 to 95, the first 60 ticks
 into the run instead of 20. On Doors, whose demo's two clocks agree, nothing changed (65 and 68).
-Most pull-backs come from the world not being the run's, which steering (#853) is for.
+Most pull-backs come from the world not being the run's, which steering (#853) is for: with it,
+Catapults went from 95 to 16 (below).
 
 ## Behaving like a real player
 
@@ -80,7 +81,19 @@ velocity. Its command then runs, so the shot or use starts from the recorded eye
 syncs once, though a batch's older commands come again. A batch of several new commands is synced
 for its pressing command before any of them runs; in Solo Co-op a batch holds one.
 
-PLACEHOLDER_RESULTS
+In the game (Windows, the WR's orange partner, the test's player standing still as in #852;
+`tests/game/recorded_partner_catapult_1.cfg` and `recorded_partner_laser_crusher.cfg`):
+
+| Run | Jumps back before | After | Partner's portals before | After |
+|---|---|---|---|---|
+| Catapults | 95 | 16 | blue at (-2912.0, 256.0, 127.6), run tick 508; blue at (-2816.0, 287.2, 127.4), 657 | 3 hard syncs; blue at (-2912.0, 256.0, 127.6), 508; orange at (-3149.2, 83.8, -2.1), 597; none from the press at 656 |
+| Laser Crusher | 98 | 10 | blue at (3040.0, -1254.2, -72.0), 627 | 3 hard syncs; blue at (3040.0, -1255.5, -72.0), 627 |
+
+The run's own portals aren't in what the client reads of a demo (above), so they can't be
+compared directly. The shots both runs fired land on the same spot (within 1.3 units). On
+Catapults the synced partner also placed the orange portal at 597 that the drifted one missed,
+and its press at 656 placed no portal where the drifted one re-placed its blue one; which of the
+two the run did needs the run's portals from the packets.
 
 **What to send instead of inputs:** if a shot still lands elsewhere (the player's portals or a
 moving surface changed the world), placing the recorded portal outright needs the run's portal
