@@ -79,25 +79,22 @@ namespace p2sr::run_mode {
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
-	// native mod is loaded, whether a modpack is mounted, whether a display
-	// adjustment awaiting approval is on, and the game's settings. an active
-	// pending_approval feature (no_viewmodel_shadow, say) makes it "Unverified fixes
-	// on", and so does an unverified display adjustment (Render scale below
-	// 100% or Intensity other than 1, #497), except the modpacks row:
-	// modpacks count only while one is mounted, with their own reason (#464).
+	// native mod is loaded, whether a modpack is mounted, and the game's
+	// settings. an active pending_approval feature makes it "Unverified fixes
+	// on", except the modpacks row: modpacks count only while one is
+	// mounted, with their own reason (#464).
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,
 	                    bool                    unverified_mods,
 	                    bool                    modpacks_mounted,
-	                    bool                    display_unverified,
 	                    const game_setup_t&     game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
 	// gives: the feature table's, with the modpacks row counted only while a
 	// modpack is mounted, mounted ones counting even while the row waits to
-	// take them out, and an unverified display adjustment as pending_approval.
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted, bool display_unverified ) noexcept;
+	// take them out.
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
@@ -165,11 +162,6 @@ namespace p2sr::run_mode {
 		// whenever the modpacks change.
 		void set_modpacks_mounted( bool mounted );
 
-		// whether a display adjustment awaiting approval is on (Render scale
-		// below 100%, Intensity other than 1; #497), read every frame with
-		// sv_cheats. null: never.
-		void set_display_source( bool ( *unverified )( void* context ), void* context );
-
 		const badge_t& badge( ) const noexcept {
 			return m_badge;
 		}
@@ -202,11 +194,8 @@ namespace p2sr::run_mode {
 		bool ( *m_unverified_mods )( void* context ){ };
 		void* m_mods_context{ };
 		bool ( *m_cheats_allowed )( void* context ){ };
-		void* m_cheats_context{ };
-		bool  m_modpacks{ };
-		bool ( *m_display_unverified )( void* context ){ };
-		void*        m_display_context{ };
-		bool         m_display{ };
+		void*        m_cheats_context{ };
+		bool         m_modpacks{ };
 		game_setup_t m_game{ };
 		badge_t      m_badge{ };  // no text yet: the first update always hands one out
 

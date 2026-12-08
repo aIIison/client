@@ -216,7 +216,7 @@ namespace p2sr::sandbox {
 		run_mode::game_setup_t game{ };
 		game.m_plugins = state == "plugins";
 		game.m_cheats  = state == "cheats";
-		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", false, game );
+		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
 	}
 
 	Sandbox::Sandbox( const options_t& options )

@@ -58,11 +58,10 @@ namespace p2sr::run_mode {
 	                    const feature_flags_t&  available,
 	                    bool                    unverified_mods,
 	                    bool                    modpacks_mounted,
-	                    bool                    display_unverified,
 	                    const game_setup_t&     game ) noexcept {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
-		const bool    pending = display_unverified || strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
+		const bool    pending = strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
 		std::uint32_t reasons = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
 		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
 		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
@@ -88,9 +87,9 @@ namespace p2sr::run_mode {
 		return badge;
 	}
 
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted, bool display_unverified ) noexcept {
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted ) noexcept {
 		const run_status_t status = strictest_run_status( without_modpacks( values ), available, mode );
-		return ( modpacks_mounted || display_unverified ) && status < run_status_t::pending_approval ? run_status_t::pending_approval : status;
+		return modpacks_mounted && status < run_status_t::pending_approval ? run_status_t::pending_approval : status;
 	}
 
 	const char* reason_text( reason_t reason ) noexcept {
@@ -158,7 +157,6 @@ namespace p2sr::run_mode {
 		m_cheats    = nullptr;
 		m_timescale = nullptr;
 		m_modpacks  = false;
-		m_display   = false;
 		m_game      = { };
 		m_badge     = { };
 	}
@@ -207,18 +205,11 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	void RunMode::set_display_source( bool ( *unverified )( void* context ), void* context ) {
-		m_display_unverified = unverified;
-		m_display_context    = context;
-		m_display            = unverified && unverified( context );
-		refresh( );
-	}
-
 	// the badge only goes out when it changed, so neither the HUD nor the
 	// menu formats or pushes anything for an unchanged setup.
 	void RunMode::refresh( ) {
 		const bool    mods  = m_unverified_mods && m_unverified_mods( m_mods_context );
-		const badge_t badge = make_badge( m_mode, m_values, m_available, mods, m_modpacks, m_display, m_game );
+		const badge_t badge = make_badge( m_mode, m_values, m_available, mods, m_modpacks, m_game );
 		if( same_badge( badge, m_badge ) )
 			return;
 
@@ -232,13 +223,11 @@ namespace p2sr::run_mode {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow (#401).
 		const bool cheats    = m_cheats && m_cheats->value_integer( ) != 0 && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f;
-		const bool display   = m_display_unverified && m_display_unverified( m_display_context );
-		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale && display == m_display )
+		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale )
 			return;
 
 		m_game.m_cheats    = cheats;
 		m_game.m_timescale = timescale;
-		m_display          = display;
 		refresh( );
 	}
 
@@ -252,8 +241,8 @@ namespace p2sr::run_mode {
 		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
 		set_plugins( engine.server_plugins_loaded( ) );
 
-		// without both settings and the display there is nothing to read per frame.
-		if( m_game.m_unknown && !m_display_unverified && m_sources.m_events )
+		// without both settings there is nothing to read per frame.
+		if( m_game.m_unknown && m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 	}
 

@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Render scale and Intensity count as verified
+**Decision:** Render scale below 100% (`mat_viewportscale`) and Intensity other than 1.0
+(`r_intensity`) are now treated as verified. Changing either no longer marks a run as not
+verified. This reverses the 2026-12-02 entry that held them back.
+**Means:** the mechanism behind that entry is gone, not switched off:
+`DisplayAdjustments::unverified( )` and `display_unverified( )`, `RunMode::set_display_source`,
+the display argument of `run_mode::make_badge` and `setup_run_status`, and the pre-run check's
+Render scale and Intensity lines with their fixes. The two Video rows no longer say the badge
+changes. Only an active `pending_approval` row (none but the modpacks, which have their own
+reason) makes the badge say "fixes not verified" now. The wiki's pages were updated to match.
+
 ### 2026-12-08 · maintainer · The game options, Triggers and Modpacks pages scroll like the client pages
 **Decision:** Video, Audio, Controls, Binds, Triggers and Modpacks work the way the client's
 settings pages have since #898: each is one scrolling list of all its sections under their

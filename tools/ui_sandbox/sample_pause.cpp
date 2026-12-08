@@ -11,13 +11,13 @@ namespace p2sr::sandbox {
 		constexpr int reopen_frames = 60;
 
 		// the made-up setup's badge, as run mode works it out.
-		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, float render_scale, bool cheats, bool plugins ) {
+		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, bool cheats, bool plugins ) {
 			feature_flags_t available{ };
 			available.fill( true );
 			run_mode::game_setup_t game{ };
 			game.m_cheats  = cheats;
 			game.m_plugins = plugins;
-			return run_mode::make_badge( mode, values, available, mods, modpacks, render_scale < 1.0f, game );
+			return run_mode::make_badge( mode, values, available, mods, modpacks, game );
 		}
 	}
 
@@ -50,7 +50,6 @@ namespace p2sr::sandbox {
 		m_plugins                                                                = all || m_badge == "plugins";
 		m_mods                                                                   = all || m_badge == "mods" || m_badge == "both";
 		m_modpacks                                                               = all || m_badge == "modpacks";
-		m_render_scale                                                           = all ? 0.75f : 1.0f;
 		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 
 		pause::pause_actions_t actions{ };
@@ -116,7 +115,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::show_badge( ) {
-		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_render_scale, m_cheats, m_plugins );
+		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins );
 		m_screen.set_badge( shown );
 		m_preflight.refresh( );
 	}
@@ -128,11 +127,10 @@ namespace p2sr::sandbox {
 		actions.m_context = this;
 		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
             const auto& sample = *static_cast< const SamplePause* >( context );
-            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_render_scale, sample.m_cheats, sample.m_plugins );
+            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_cheats, sample.m_plugins );
             setup.m_mode       = sample.m_mode;
             setup.m_values     = sample.m_values;
             setup.m_available.fill( true );
-            setup.m_render_scale  = sample.m_render_scale;
             setup.m_mods_next_off = sample.m_mods_off;
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
@@ -149,10 +147,6 @@ namespace p2sr::sandbox {
 			case preflight::fix_t::feature_off:
 				sample.m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 0;
 				say( context, "The portal gun would receive shadows again now" );
-				break;
-			case preflight::fix_t::render_scale:
-				sample.m_render_scale = 1.0f;
-				say( context, "The game would run mat_viewportscale 1 now" );
 				break;
 			case preflight::fix_t::mods_off:
 				sample.m_mods_off = true;

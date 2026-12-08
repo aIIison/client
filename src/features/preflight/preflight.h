@@ -9,7 +9,7 @@
 // the pre-run check (#611): every reason on the run badge as a line that
 // says what it is and how to fix it. the badge's reasons are run mode's
 // (run_mode/run_mode.h); this only reads them, and splits "Unverified fixes
-// on" into the rows and display adjustments behind it. what a fix does to
+// on" into the rows behind it. what a fix does to
 // the game goes through the client (preflight_screen.h).
 namespace p2sr::preflight {
 	// what a line's button does.
@@ -19,8 +19,6 @@ namespace p2sr::preflight {
 		cheats,        // sv_cheats 0
 		timescale,     // host_timescale 1
 		feature_off,   // switch the line's feature row off
-		render_scale,  // Render scale back to 100%
-		intensity,     // Intensity back to 1.0
 		mods_off,      // switch the unverified native mods off, from the next start
 		modpacks_off,  // switch every modpack off
 	};
@@ -32,10 +30,8 @@ namespace p2sr::preflight {
 		run_mode_t        m_mode;
 		feature_values_t  m_values;
 		feature_flags_t   m_available;
-		float             m_render_scale{ 1.0f };  // mat_viewportscale
-		float             m_intensity{ 1.0f };     // r_intensity
-		bool              m_mods_next_off;         // every unverified mod is switched off: gone from the next start
-		bool              m_modpacks_leaving;      // modpacks are mounted, none switched on: out when the map ends
+		bool              m_mods_next_off;     // every unverified mod is switched off: gone from the next start
+		bool              m_modpacks_leaving;  // modpacks are mounted, none switched on: out when the map ends
 	};
 
 	// one line: bound to the screen's lists as they are.
@@ -51,8 +47,8 @@ namespace p2sr::preflight {
 		bool         m_can_fix;     // its button can act now
 	};
 
-	// more than the badge can give: six counting reasons, the pending rows,
-	// the two display adjustments and the modpacks.
+	// more than the badge can give: six counting reasons, the pending rows
+	// and the modpacks.
 	constexpr std::size_t max_lines = 24;
 
 	// the lines for this setup, the counting ones first, in the order of the

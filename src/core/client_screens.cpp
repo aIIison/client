@@ -290,9 +290,6 @@ namespace p2sr {
             setup.m_mode       = client.m_mode;
             setup.m_values     = client.m_features;
             setup.m_available  = client.m_available;
-            float scale{ 1.0f };
-            setup.m_render_scale = client.variable_value( "mat_viewportscale", scale ) ? scale : 1.0f;
-            setup.m_intensity    = client.m_display.installed( ) ? client.m_display.intensity( ) : 1.0f;
             bool unverified{ };
             bool switched_on{ };
             for( const mods::mod_status_t& mod : client.m_mods.status( ) ) {
@@ -319,15 +316,6 @@ namespace p2sr {
 				return client.run_command( "host_timescale 1" );
 			case preflight::fix_t::feature_off:
 				return client.set_feature( feature, 0 );
-			case preflight::fix_t::render_scale:
-			case preflight::fix_t::intensity: {
-				// as the Video page sets them, kept for the next start too.
-				const char* variable = fix == preflight::fix_t::render_scale ? "mat_viewportscale" : "r_intensity";
-				const bool  set      = client.run_command( fix == preflight::fix_t::render_scale ? "mat_viewportscale 1" : "r_intensity 1" );
-				if( set )
-					client.option_changed( variable, 1.0f );
-				return set;
-			}
 			case preflight::fix_t::mods_off: {
 				bool off{ };
 				for( const mods::mod_status_t& mod : client.m_mods.status( ) ) {
