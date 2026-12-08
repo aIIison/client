@@ -43,7 +43,7 @@ shutdown, while the modules it patched are still loaded.
 
 Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
-table). Players switch each row in *Settings → Client → Performance*, where a
+table). Players switch each row in *Settings → Performance → Performance fixes*, where a
 row whose fix didn't install is greyed with the reason (#263); the setting is
 saved with the config. *All performance fixes* at the top of that section does
 what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
@@ -144,8 +144,8 @@ there (#383). `scripts/lib/dxvk.ps1` downloads the pinned release, checks the
 archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.ps1`
 copy it into the client folder with DXVK's license; it is never committed.
 
-The row is on by default (#424), allowed in runs (#720), and in *Settings → Client →
-Performance* as *Newer DXVK*. It applies at the next start: the core reads it
+The row is on by default (#424), allowed in runs (#720), and in *Settings → Performance →
+Performance fixes* as *Newer DXVK*. It applies at the next start: the core reads it
 while `p2sr.exe` starts it, before `launcher.dll`, and loads
 `<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
 `dxvk_d3d9.dll` by bare name, so when the engine loads it later the Windows

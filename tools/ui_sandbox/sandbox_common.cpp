@@ -362,6 +362,9 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
 				return true; }, this );
+			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
+				return true; }, this );
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )

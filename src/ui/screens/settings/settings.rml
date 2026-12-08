@@ -147,7 +147,7 @@
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="row-menu" data-class-none="!row.menu">
-								<div class="button small icon-button row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip">Key &amp; conditions…</span></div>
+								<div class="button small icon-button row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip"><span>Key &amp; conditions…</span></span></div>
 								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
 									<div class="row-menu-about">Where this setting acts, and keys that change it.</div>
 									<div data-for="item : menu_items">
@@ -156,7 +156,7 @@
 									</div>
 								</div>
 							</div>
-							<div class="button small icon-button reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip">Reset</span></div>
+							<div class="button small icon-button reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip"><span>Reset</span></span></div>
 
 						</div>
 					</div>

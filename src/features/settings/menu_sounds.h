@@ -5,7 +5,7 @@
 
 // the menus' sounds as settings (#584): "Menu sounds" and its volume, rows
 // of Settings > Audio. They are the client's own settings (saved in its
-// config, dotted names, so the Client list leaves them to the Audio page),
+// config, dotted names, so the settings list leaves them to the Audio page),
 // and the Audio page, whose rows are named by console variable, reaches
 // them by the command names below: the client serves those names' values
 // like a cvar's, and the commands set them.

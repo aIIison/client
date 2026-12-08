@@ -34,7 +34,8 @@ body {
 }
 
 /* the pages and the sections under the open one: one line each, never
-   squeezed; a list too long for the screen scrolls. */
+   squeezed, all of them in view at 1600x900 and 1280x720 (#898); a list
+   too long for the screen scrolls. */
 .settings-nav-list {
 	flex: 1 1 0dp;
 	min-height: 0dp;
@@ -51,8 +52,8 @@ body {
 }
 
 .nav-page {
-	margin-bottom: 4dp;
-	padding: 10dp 16dp;
+	margin-bottom: 2dp;
+	padding: 8dp 16dp;
 	border-radius: 10dp;
 	border: 1dp transparent;
 	font-size: 16dp;
@@ -74,7 +75,7 @@ body {
 
 .nav-section {
 	margin-left: 16dp;
-	padding: 7dp 14dp;
+	padding: 6dp 14dp;
 	border-left: 2dp #FFFFFF14;
 	font-size: 14dp;
 	color: #9BA1AB;
@@ -379,11 +380,25 @@ body {
 	image-color: #FFFFFF;
 }
 
+/* the tip is a wide see-through strip ending left of the button, with its
+   label right-aligned in it, so the label's box fits the text. */
 .icon-tip {
 	position: absolute;
-	top: 6dp;
+	top: 0dp;
+	left: -400dp;
 	right: 52dp;
 	z-index: 2;
+	height: 100%;
+	line-height: 44dp;
+	text-align: right;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.icon-tip span {
+	display: inline-block;
+	vertical-align: middle;
 	height: 32dp;
 	line-height: 30dp;
 	padding: 0dp 10dp;
@@ -394,9 +409,6 @@ body {
 	background-color: #1A1D22;
 	font-size: 13dp;
 	color: #ECEDEF;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.12s quadratic-out;
 }
 
 .icon-button:hover .icon-tip {
@@ -444,8 +456,7 @@ scroll-spy {
 		font-size: 14dp;
 	}
 
-	.icon-tip {
-		top: 3dp;
+	.icon-tip span {
 		height: 38dp;
 		line-height: 36dp;
 		font-size: 16.5dp;

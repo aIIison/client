@@ -150,7 +150,7 @@ read its own run's demo (419, 1081 and 1108 commands) and the partner moved thro
 
 ## Playing as orange
 
-The player picks their own robot (#855): Settings > Client > Practice, **You play** (Blue or
+The player picks their own robot (#855): Settings > Practice > Recorded partner, **You play** (Blue or
 Orange). The partner plays the other robot from the demo of the runner who was that robot. The
 setting key stays `recorded_partner_robot` and keeps its meaning, the partner's robot (`orange`,
 the default, is "You play Blue"), so a saved config keeps the same partner. Playing orange goes
@@ -218,7 +218,7 @@ off, none did.
 
 ## Settings and UI
 
-Settings > Client > Practice, as now, with:
+Settings > Practice > Recorded partner, as now, with:
 
 | Row | Kind | Default | Notes |
 |---|---|---|---|
