@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Row popups stay on screen; number keys get the toggle rows' hold modes
+**Decision:** a row's menu (and any other popup opened from a row) must never run off the
+bottom of the screen; the bar that binds a number keeps its buttons inside its outline; and a
+number's key offers the same three modes as an on/off row's: toggle between the two values,
+the second value only while held, the first value only while held, worded and chosen the same
+way on Settings rows and on the game options' rows.
+**Means:** #903: `<keep-on-screen>` (`ui/keep_in_view.h`) opens the row menu and the theme's
+dropdown above their button when there is no room below, or as far up as fits, and keeps them
+unseen until placed so nothing jumps. The number bar grows down over the list with a segmented
+choice (Toggle · Second value while held · First value while held), the two fields and compact
+buttons; the key capture prompt's Cancel is compact too. The holds are
+`+p2sr_setting_second` / `+p2sr_setting_first <setting> <a> <b>`: down sets the held value,
+up the other one, each saved as typing it is. A `p2sr_setting_switch` bind saved before stays
+the toggle. The wiki's Settings and Binds pages describe the modes.
+
 ### 2026-12-08 · maintainer · Settings pages are balanced scroll lists; row buttons become icons
 **Decision:** the client's settings are spread over several pages of similar size instead of one
 "Client" page holding nearly everything. Each page is one scrolling list of its sections with

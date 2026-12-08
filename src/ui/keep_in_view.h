@@ -9,9 +9,9 @@
 // a popup that opens under its button and has to stay on screen (a row's
 // menu, a dropdown list, #903): put <keep-on-screen data-attrif-on="open"/>
 // in the popup, whose parent is the button's positioned box. When its on
-// attribute appears, while the popup is still fading in from nothing, the
-// popup moves above the button if it doesn't fit under it, or as far up as
-// keeps all of it on screen. It stays there while it fades out. Nothing
+// attribute appears, the popup stays unseen until it is laid out, then
+// shows, fading in, above the button if it doesn't fit under it, or as far
+// up as keeps all of it on screen. It stays there while it fades out. Nothing
 // runs otherwise.
 namespace p2sr {
 	// makes <keep-in-view> and <keep-on-screen> known to RmlUi: once, after

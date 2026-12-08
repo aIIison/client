@@ -24,6 +24,10 @@ namespace p2sr {
 		// a row made in this update has its place only in the next one.
 		constexpr int updates_to_layout{ 2 };
 
+		// a popup shows a little after its on attribute: it is measured in
+		// the first update it has a size, for this many.
+		constexpr int updates_to_show{ 8 };
+
 		// a popup keeps this far from the screen's edges.
 		constexpr float edge_margin_dp{ 12.0f };
 
@@ -69,20 +73,36 @@ namespace p2sr {
 
 				// back under the button while it opens, measured once laid out.
 				// closing leaves it where it is, so it fades out in place.
-				m_updates = HasAttribute( on_attribute ) ? updates_to_layout : 0;
-				if( Rml::Element* popup = GetParentNode( ); popup && m_updates != 0 )
+				m_updates = HasAttribute( on_attribute ) ? updates_to_show : 0;
+				// unseen until it is in its place, so it never jumps there.
+				if( Rml::Element* popup = GetParentNode( ); popup && m_updates != 0 ) {
 					popup->RemoveProperty( Rml::PropertyId::Top );
+					popup->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+				}
 			}
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
-				if( m_updates == 0 || --m_updates != 0 )
+				if( m_updates == 0 )
 					return;
 
+				// laid out under the button once it has a size: not before the
+				// next update, the one after it shows.
+				--m_updates;
 				Rml::Element* const popup  = GetParentNode( );
 				Rml::Element* const anchor = popup ? popup->GetParentNode( ) : nullptr;
 				Rml::Context* const screen = GetContext( );
-				if( !anchor || !screen )
+				if( !popup )
+					return;
+
+				const bool sized = popup->GetBox( ).GetSize( Rml::BoxArea::Border ).y > 0.0f;
+				if( m_updates > updates_to_show - updates_to_layout || ( !sized && m_updates != 0 ) )
+					return;
+
+				// shown where it is when it never got a size in time.
+				m_updates = 0;
+				popup->RemoveProperty( Rml::PropertyId::Visibility );
+				if( !sized || !anchor || !screen )
 					return;
 
 				const float anchor_top    = anchor->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
