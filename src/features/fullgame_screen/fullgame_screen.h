@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <string>
 
-// the Fullgame screen the main menu opens: speedrun.com's categories in
+// the Full game screen the main menu opens: speedrun.com's categories in
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
 // of best and attempts, single player's start choice (a new game or one of
 // the client's run saves), Play, Practice, Stats (the category's attempt
@@ -39,6 +39,10 @@ namespace p2sr::fullgame {
 	// per account); m_found is false without one. It reads the folder, so
 	// it runs when the screen opens, never per frame.
 	save_t newest_save( const char* folder );
+
+	// a save's name as players know it: the game's quick and auto saves as
+	// "Quicksave" and "Autosave", any other save by its file name.
+	const char* save_label( const char* name ) noexcept;
 
 	// speedrun.com's groups of the categories.
 	enum class group_t : std::int32_t {
@@ -168,7 +172,8 @@ namespace p2sr::fullgame {
 		void set_badge( const char* text, bool legal );
 
 		// keyboard: Left/Right the group, Up/Down the category, Enter Play,
-		// P Practice, C Continue, Escape back to the menu.
+		// P Practice, C Continue, S the stats, Tab the next start the client
+		// has (while the start choice shows), Escape back to the menu.
 		void key( std::int32_t key );
 
 		// a group picks its first offered category.
@@ -176,6 +181,9 @@ namespace p2sr::fullgame {
 		void select_category( std::int32_t index );
 		// a start choice the client can start from; else it says why not.
 		bool select_start( std::int32_t index );
+		// the next start choice after the selected one the client has, round
+		// the list; false without another.
+		bool next_start( );
 
 		// the selected category from its start (a map, a run save or the
 		// coop lobby): Play as a timed run in the current mode, Practice in
