@@ -449,15 +449,15 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 8;con_notifytime 8;";
+			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 0;con_notifytime 8;";
 			ok                      = ok && game.m_applied == start && game.m_ran.empty( );
 
 			// nothing again until a setting changes; then only that one.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			ok = ok && game.m_applied == start;
-			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
+			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 4 );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && game.m_applied == start + "contimes 0;";
+			ok = ok && game.m_applied == start + "contimes 4;";
 
 			game.m_applied.clear( );
 			ok = ok && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
