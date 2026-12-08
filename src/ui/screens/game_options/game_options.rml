@@ -32,79 +32,11 @@
 		Each line's animation ends in an event; a flip restarts it.
 	-->
 	<style>
-		.option {
-			height: auto;
-			min-height: 56dp;
-			padding: 6dp 4dp;
-			border: 1dp transparent;
-			transition: background-color border-color 0.12s quadratic-out;
-		}
-
-		/* the keyboard's row: the shared focus ring. */
-		.option.focused {
-			border-color: #5B9DFF;
-		}
-
-		/* the row's controls take no focus of their own: Enter and Space
-		   act on the focused row, never a second time on a clicked button. */
-		.option .button,
-		.option .toggle,
+		/* the rows, their focus ring, range, steppers, Reset's fade and the
+		   keys under the list are Settings' own (settings.rcss); a choice's
+		   button takes no focus either, so Enter never acts twice. */
 		.option .dropdown-button {
 			tab-index: none;
-		}
-
-		.option-text {
-			flex: 1 1 auto;
-		}
-
-		.option-note {
-			font-size: 12dp;
-			color: #868C96;
-		}
-
-		.option-note.conflict {
-			color: #FF8A5B;
-		}
-
-		.option-controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 12dp;
-			flex-shrink: 0;
-		}
-
-		.option-controls .text-field.number {
-			width: 72dp;
-		}
-
-		/* Reset keeps its place, unseen while the row holds its default;
-		   the steppers, the range and the keys under the list as on
-		   Settings' rows (#872). */
-		.option .reset {
-			transition: opacity background-color border-color color 0.12s quadratic-out;
-		}
-
-		.option .reset.unchanged {
-			opacity: 0;
-			pointer-events: none;
-		}
-
-		.stepper {
-			width: 44dp;
-			padding: 0dp;
-			text-align: center;
-			font-size: 18dp;
-		}
-
-		.setting-range {
-			font-size: 13dp;
-			color: #868C96;
-		}
-
-		.settings-hints {
-			flex-wrap: wrap;
-			row-gap: 8dp;
 		}
 
 		/* a row without a default keeps the place, so the controls line up. */
@@ -269,11 +201,11 @@
 				<div class="swap" data-class-hidden="searching" data-for="row : rows">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; row.section == subsection">{{ row.label }}</div>
 					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; row.section == subsection" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="point(row.id)">
-						<div class="option-text">
+						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
-							<div class="option-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
+							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
 							<div class="key-others" data-if="row.kind == 3 &amp;&amp; row.other_count &gt; 0">
 								<div class="key-other"><span>{{ row.other0 }}</span><div class="button compact" data-event-click="remove_other(row.id, 0)">Unbind there</div></div>
 								<div class="key-other" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="button compact" data-event-click="remove_other(row.id, 1)">Unbind there</div></div>
@@ -281,7 +213,7 @@
 								<div class="key-more" data-if="row.other_count &gt; 3">and {{ row.other_count - 3 }} more</div>
 							</div>
 						</div>
-						<div class="option-controls">
+						<div class="setting-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
 							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
