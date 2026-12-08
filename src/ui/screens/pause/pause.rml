@@ -15,7 +15,9 @@
 		whole fullgame or chapter run, as the restart key does), 6 Select
 		chamber (shown after Restart), 7 Swap host (shown after Select
 		chamber, only in coop with a P2SR partner, #431; both players press it, #783), 2 Settings, 5 HUD layout (shown after
-		Settings), 3 Exit to menu, 4 Quit to desktop. can_restart is false
+		Settings), 8 Edit triggers (after HUD layout), 3 Exit to menu, 4 Quit to desktop. confirm is the
+		entry that asks "Leave the run?" while a run's timer goes, -1 for none; confirm_switch is the
+		same for the switch to Practice (#877). can_restart is false
 		where the restart key can't act, and restart_note says what Restart
 		does or why it can't; can_select is false for a coop guest (the host
 		picks) and in a demo, and select_note says so. picking swaps the entries for
@@ -59,6 +61,20 @@
 			color: #ECEDEF;
 		}
 
+		/* "Leave the run?": in place of a subtitle, or after a link's text. */
+		.ask {
+			color: #F2C14E;
+		}
+
+		.menu-item.selected .menu-subtitle .ask {
+			color: #F2C14E;
+		}
+
+		.menu-link .ask {
+			margin-left: 12dp;
+			font-size: 13dp;
+		}
+
 		.picker {
 			padding: 24dp 64dp 0dp 64dp;
 			gap: 32dp;
@@ -92,7 +108,8 @@
 	<div class="row spread header">
 		<div class="column" style="gap: 2dp;">
 			<span class="title-m">Paused</span>
-			<span class="body-s text-4">{{ map }} · {{ detail }}</span>
+			<span class="body-s text-4 swap" data-class-hidden="confirm_switch">{{ map }} · {{ detail }}</span>
+			<span class="body-s ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
 		</div>
 		<div class="row" style="gap: 16dp;">
 			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
@@ -110,12 +127,12 @@
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
-			<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div><div class="menu-subtitle">{{ restart_note }}</div></div>
+			<div class="menu-icon"><img src="../../theme/icons/restart.tga"/></div>
+			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div><div class="menu-subtitle"><span class="swap" data-class-hidden="confirm == 1">{{ restart_note }}</span><span class="ask swap" data-class-hidden="confirm != 1">Leave the run? Enter again to confirm</span></div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
-			<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
+			<div class="menu-icon"><img src="../../theme/icons/chambers.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Select chamber</div><div class="menu-subtitle">{{ select_note }}</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
@@ -130,13 +147,18 @@
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
-			<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
+			<div class="menu-icon"><img src="../../theme/icons/layout.tga"/></div>
 			<div class="menu-text"><div class="menu-title">HUD layout</div><div class="menu-subtitle">Drag the HUD's elements into place</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
+		<div class="menu-item" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
+			<div class="menu-icon"><img src="../../theme/icons/trigger.tga"/></div>
+			<div class="menu-text"><div class="menu-title">Edit triggers</div><div class="menu-subtitle">This map's split triggers, in Practice</div></div>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
+		</div>
 		<div class="menu-separator"/>
-		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu</div>
-		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop</div>
+		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu<span class="ask swap" data-class-hidden="confirm != 3">Leave the run? Enter again to confirm</span></div>
+		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="ask swap" data-class-hidden="confirm != 4">Leave the run? Enter again to confirm</span></div>
 	</div>
 
 	<div class="row grow picker swap" data-class-hidden="!picking">
@@ -180,6 +202,7 @@
 			<span class="hint"><span class="kbd">Enter</span>Select</span>
 			<span class="hint"><span class="kbd">Esc</span>Resume</span>
 			<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
+			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
 		<div class="hints swap" data-class-hidden="!picking">

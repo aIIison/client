@@ -65,14 +65,14 @@
 
 		<div class="column clear-state swap" data-class-hidden="!clear">
 			<span class="title-s text-strong">Run · legal</span>
-			<span class="empty-state">Nothing to fix. Attempts count and show as verified.</span>
+			<span class="empty-state">Nothing in your setup to fix: attempts count, and nothing here marks them as not verified.</span>
 		</div>
 
 		<div class="column lines swap" data-class-hidden="clear">
 			<div class="column group swap" data-class-hidden="counting.size == 0">
 				<span class="eyebrow">Keeps attempts from counting</span>
 				<div class="menu-item appear" data-for="line : counting" data-class-selected="line.index == focus" data-event-mouseover="focus(line.index)">
-					<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
+					<div class="menu-icon"><img src="../../theme/icons/warning.tga"/></div>
 					<div class="menu-text"><div class="menu-title">{{ line.title }}</div><div class="menu-subtitle">{{ line.note }}</div></div>
 					<div class="row line-end">
 						<div class="button small swap" data-class-hidden="!line.can_fix" data-event-click="fix(line.index)">{{ line.button }}</div>
@@ -84,7 +84,7 @@
 			<div class="column group swap" data-class-hidden="unverified.size == 0">
 				<span class="eyebrow">Counts, but shows as not verified</span>
 				<div class="menu-item appear" data-for="line : unverified" data-class-selected="line.index == focus" data-event-mouseover="focus(line.index)">
-					<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
+					<div class="menu-icon"><img src="../../theme/icons/info.tga"/></div>
 					<div class="menu-text"><div class="menu-title">{{ line.title }}</div><div class="menu-subtitle">{{ line.note }}</div></div>
 					<div class="row line-end">
 						<div class="button small swap" data-class-hidden="!line.can_fix" data-event-click="fix(line.index)">{{ line.button }}</div>
@@ -95,14 +95,13 @@
 		</div>
 
 		<div class="row spread">
-			<span class="status text-5">Verifiers haven't approved the client itself yet</span>
+			<span class="status text-5">This checks your setup. The client itself still waits for the verifiers' approval.</span>
 			<div class="row" style="gap: 16dp;">
-				<div class="hints">
-					<span class="hint swap" data-class-hidden="clear"><span class="kbd">↑↓</span>Line</span>
-					<span class="hint swap" data-class-hidden="clear"><span class="kbd">Enter</span>Fix</span>
-					<span class="hint"><span class="kbd">Esc</span>Back</span>
+				<div class="hints swap" data-class-hidden="clear">
+					<span class="hint"><span class="kbd">↑↓</span>Line</span>
+					<span class="hint"><span class="kbd">Enter</span>Fix</span>
 				</div>
-				<div class="button small" data-event-click="close()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
 		</div>
 	</div>

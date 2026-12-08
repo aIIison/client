@@ -66,20 +66,33 @@ namespace p2sr::sandbox {
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		menu::MenuScreen::sources_t sources{ };
-		sources.m_ui          = &m_ui;
-		sources.m_store       = &m_store;
-		sources.m_config      = &m_config;
-		sources.m_events      = &m_events;
-		sources.m_actions     = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
+		sources.m_ui                     = &m_ui;
+		sources.m_store                  = &m_store;
+		sources.m_config                 = &m_config;
+		sources.m_events                 = &m_events;
+		sources.m_actions                = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
+		sources.m_actions.m_open_chamber = []( void* context, const char* map ) {
+			char text[ 160 ];
+			std::snprintf( text, sizeof( text ), "The challenge mode browser would open at %s", map );
+			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+			return true;
+		};
+		sources.m_actions.m_open_setting = []( void* context, const char* label ) {
+			char text[ 160 ];
+			std::snprintf( text, sizeof( text ), "Settings would open at %s", label );
+			static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+			return true;
+		};
 		sources.m_invite_card = &m_invite;
 		if( invite )
 			sample_invite( m_invite );
 		if( !m_menu.install( sources ) )
 			return false;
 
-		const char* status[]{ "Hooks ready", "Auto demo on", "LiveSplit not connected" };
-		const bool  on[]{ true, true, false };
-		m_menu.set_status( status, on, 3 );
+		// the client's status items: each is a Settings row's label.
+		const char* status[]{ "Auto demos", "Split triggers" };
+		const bool  on[]{ true, false };
+		m_menu.set_status( status, on, 2 );
 		m_badge = badge;
 		set_mode( this, sample_mode( badge ) );
 

@@ -9,9 +9,12 @@
 	<!--
 		The main menu (task 2.1, docs/mockups/main.png), bound to the 'menu'
 		data model from features/menu. focus is the highlighted entry: 0 to 4
-		the menu entries, 5 quit, 6 the Continue card. Behind it the chamber
+		the menu entries, 5 quit, 6 the Continue card. confirm_quit: Quit was
+		pressed once and asks (#877). recent(index) opens a Recent PBs row's
+		chamber, status(index) a status item's setting. Behind it the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
-		name in the bottom right corner (backdrop, #228).
+		name in the bottom right corner, labelled as the background (backdrop,
+		#228).
 	-->
 	<style>
 		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
@@ -34,6 +37,32 @@
 			color: #ECEDEF;
 		}
 
+		/* a Recent PBs row opens its chamber. */
+		.recent-row {
+			gap: 12dp;
+			font-size: 15dp;
+			color: #B4B9C1;
+			padding: 6dp 10dp;
+			margin: 0dp -10dp;
+			border-radius: 10dp;
+			align-items: center;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.recent-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.recent-number {
+			width: 20dp;
+			flex-shrink: 0;
+		}
+
+		.recent-name {
+			gap: 2dp;
+			min-width: 0dp;
+		}
+
 		.recent-time {
 			width: 72dp;
 			text-align: right;
@@ -42,6 +71,26 @@
 		.recent-delta {
 			width: 64dp;
 			text-align: right;
+		}
+
+		/* a status item opens its setting. */
+		.status.link {
+			transition: color 0.12s quadratic-out;
+		}
+
+		.status.link:hover {
+			color: #ECEDEF;
+		}
+
+		.ask {
+			margin-left: 12dp;
+			font-size: 13dp;
+			color: #F2C14E;
+		}
+
+		.backdrop-label {
+			color: #868C96;
+			margin-right: 8dp;
 		}
 
 		/* the theme's empty state, inside the card's own padding. */
@@ -56,8 +105,8 @@
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-class-drift="backdrop_motion_a == 1" data-class-drift-back="backdrop_motion_a == 2" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture second" data-class-shown="backdrop_front == 1" data-class-drift="backdrop_motion_b == 1" data-class-drift-back="backdrop_motion_b == 2" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 0">{{ backdrop_name_a }}</div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 1">{{ backdrop_name_b }}</div>
+		<div class="backdrop-caption" data-class-shown="backdrop_front == 0"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
+		<div class="backdrop-caption" data-class-shown="backdrop_front == 1"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
 	</div>
 	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
 		<div class="row" style="gap: 14dp;">
@@ -101,7 +150,7 @@
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-separator"/>
-			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop</div>
+			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="ask swap" data-class-hidden="!confirm_quit">Quit the game? Enter again to confirm</span></div>
 		</div>
 
 		<div class="column grow" style="gap: 20dp;">
@@ -130,8 +179,9 @@
 				</div>
 				<div class="card compact grow">
 					<div class="eyebrow">Recent PBs</div>
-					<div class="stat-line" data-for="row : recent">
-						<span class="grow">{{ row.name }}</span>
+					<div class="row recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
+						<span class="mono body-s text-5 recent-number">{{ row.number }}</span>
+						<div class="column grow recent-name"><span>{{ row.name }}</span><span class="body-s text-5">{{ row.ago }}</span></div>
 						<span class="mono strong text body-l recent-time">{{ row.time }}</span>
 						<span class="mono ahead body-s recent-delta">{{ row.delta }}</span>
 					</div>
@@ -144,12 +194,13 @@
 	<div class="row spread" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
 		<div class="row" style="gap: 24dp;">
 			<span class="status text-5">{{ version }}</span>
-			<span class="status" data-for="item : status"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
+			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
 		</div>
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>
 			<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
+			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
 	</div>

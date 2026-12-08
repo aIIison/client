@@ -1,5 +1,6 @@
 #include "menu_model.h"
 
+#include "cm/cm_model.h"
 #include "cm_maps.h"
 #include "display_format.h"
 #include "text.h"
@@ -61,21 +62,35 @@ namespace p2sr::menu {
 			display::format_duration( session.m_play_seconds, view.m_play_time, sizeof( view.m_play_time ) );
 		}
 
-		// Recent PBs, newest first, with how much each one improved. a local
-		// PB the player's board run beats isn't their PB (#360); one that
-		// beats a board run measures its gain against the better of the two.
+		// Recent PBs, newest first, with how much each one improved and
+		// when; a chamber's older PBs leave its row to the newest (#877). a
+		// local PB the player's board run beats isn't their PB (#360); one
+		// that beats a board run measures its gain against the better of
+		// the two.
 		std::array< pb_t, max_store_history > pbs{ };
 		const std::size_t                     count = store.recent_pbs( pbs.data( ), pbs.size( ) );
 		for( std::size_t index = 0; index < count && view.m_recent_count < menu_view_t::max_recent; ++index ) {
-			const pb_t&        pb = pbs[ index ];
+			const pb_t& pb = pbs[ index ];
+			bool        listed{ };
+			for( std::size_t row = 0; row < view.m_recent_count; ++row )
+				listed = listed || std::strcmp( view.m_recent[ row ].m_map, pb.m_map ) == 0;
+			if( listed )
+				continue;
+
 			chamber_stats_t    stats{ };
 			const std::int32_t board = store.chamber( pb.m_map, pb.m_category, stats ) ? stats.m_board_pb_ticks : no_time;
 			if( timer::board_pb_wins( pb.m_ticks, board ) )
 				continue;
 
 			const std::int32_t previous = board != no_time && board != pb.m_ticks && ( pb.m_previous_ticks == no_time || board < pb.m_previous_ticks ) ? board : pb.m_previous_ticks;
-			recent_pb_t&       row      = view.m_recent[ view.m_recent_count++ ];
+			recent_pb_t&       row      = view.m_recent[ view.m_recent_count ];
+			row.m_index                 = static_cast< std::int32_t >( view.m_recent_count++ );
+			copy_text( row.m_map, pb.m_map );
 			copy_text( row.m_name, chamber_name( pb.m_map ) );
+			const std::int32_t chamber = cm::map_index( pb.m_map );
+			if( chamber >= 0 )
+				display::format_chamber_number( cm::chamber_number( static_cast< std::size_t >( chamber ) ), row.m_number, sizeof( row.m_number ) );
+			display::format_ago( now - pb.m_set_at, row.m_ago, sizeof( row.m_ago ) );
 			timer::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
 			std::int64_t delta{ };
 			if( timer::delta_centiseconds( pb.m_ticks, previous, delta ) )
