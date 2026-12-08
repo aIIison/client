@@ -1032,8 +1032,8 @@ namespace p2sr::tests {
 
 			const std::size_t volume = model.find( "volume" );
 			const bool        rows   = row_of( model, "Master volume" )->m_resettable && !row_of( model, "Master volume" )->m_at_default && row_of( model, "Voice volume" )->m_at_default &&
-			                  !row_of( model, "Anti-aliasing" )->m_resettable && !row_of( model, "Resolution" )->m_resettable && std::strcmp( row_of( model, "Master volume" )->m_note, "0% to 100%" ) == 0 &&
-			                  std::strcmp( row_of( model, "Brightness" )->m_note, "1.6 to 2.6" ) == 0;
+			                  !row_of( model, "Anti-aliasing" )->m_resettable && !row_of( model, "Resolution" )->m_resettable && std::strcmp( row_of( model, "Master volume" )->m_range, "0% to 100%" ) == 0 &&
+			                  std::strcmp( row_of( model, "Brightness" )->m_range, "1.6 to 2.6" ) == 0;
 			const bool reset = model.reset( volume ) && game.m_variables[ "volume" ] == 1.0f && row_of( model, "Master volume" )->m_at_default && !model.can_undo( ) &&
 			                   !model.reset( model.find( "mat_antialias" ) );
 
@@ -1141,21 +1141,21 @@ namespace p2sr::tests {
 			const GameOptionsModel& model = screen.model( );
 
 			// Video's Display: Resolution first, then Display mode and Render scale.
-			screen.key( ui_key::down, false );
+			screen.key( ui_key::down, false, false );
 			const bool first = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
-			screen.key( ui_key::down, false );
-			screen.key( ui_key::down, false );
-			screen.key( ui_key::left, false );
+			screen.key( ui_key::down, false, false );
+			screen.key( ui_key::down, false, false );
+			screen.key( ui_key::left, false, false );
 			const bool stepped = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_viewportscale" ) ) && std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
-			screen.key( ui_key::del, false );
+			screen.key( ui_key::del, false, false );
 			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
-			screen.key( ui_key::end, false );
-			screen.key( ui_key::space, false );
+			screen.key( ui_key::end, false, false );
+			screen.key( ui_key::space, false, false );
 			const bool toggled = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) ) && game.m_variables[ "mat_vsync" ] == 1.0f;
-			screen.key( ui_key::right, false );
-			screen.key( ui_key::down, false );
+			screen.key( ui_key::right, false, false );
+			screen.key( ui_key::down, false, false );
 			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) );
-			screen.key( ui_key::home, false );
+			screen.key( ui_key::home, false, false );
 			const bool home = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
 
 			screen.remove( );

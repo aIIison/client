@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Menus get keyboard navigation, not controller input
+**Decision:** no one plays the client with a controller, so the UX work adds no gamepad or
+controller input; keyboard navigation of the menus stays wanted.
+**Means:** #873 (game options) and its sibling UX issues add keyboard navigation only; no
+gamepad code is written for them.
+
 ### 2026-12-08 · maintainer · The portal hitch on Future Starter's panel gets fixed, whoever causes it
 **Decision:** the one-frame hitch for each portal placed on the moving wall panel in sp_a1_intro6
 (#845) is to be fixed even if the stock game turns out to cause it. Before calling something stock,

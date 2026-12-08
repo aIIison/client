@@ -160,8 +160,9 @@ namespace p2sr::game_options {
 		constexpr std::size_t options_size = std::size( options );
 		static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
 
-		// the values Reset and Restore defaults set (#873): the game's own,
-		// or the client's where it keeps another (remembered_cvar.h). an
+		// the values Reset and Restore defaults set (#873): the game's own, as
+		// its console reports them, or the client's where it keeps another
+		// (remembered_cvar.h). an
 		// option missing here has none: the detail levels and the display,
 		// which the game picks for the hardware. Invert mouse's default is
 		// not inverted, whatever the sensitivity of its m_pitch.
@@ -186,7 +187,7 @@ namespace p2sr::game_options {
 		    { "p2sr_menu_sounds_volume", settings::MenuSounds::default_volume },
 		    { "sensitivity", 3.0f },
 		    { "m_pitch", 0.022f },
-		    { "m_rawinput", 0.0f },
+		    { "m_rawinput", 1.0f },
 		};
 
 		// the game's default keys for the Binds page's actions, from its
@@ -642,13 +643,13 @@ namespace p2sr::game_options {
 				break;
 
 			case option_kind_t::number: {
-				// the value, and its range in the note as on Settings' rows.
+				// the value, and its range as on Settings' rows.
 				char minimum[ 16 ];
 				char maximum[ 16 ];
 				number_text( row.m_value, sizeof( row.m_value ), option, value.m_value );
 				number_text( minimum, sizeof( minimum ), option, option.m_minimum );
 				number_text( maximum, sizeof( maximum ), option, option.m_maximum );
-				std::snprintf( row.m_note, sizeof( row.m_note ), "%s to %s", minimum, maximum );
+				std::snprintf( row.m_range, sizeof( row.m_range ), "%s to %s", minimum, maximum );
 				break;
 			}
 

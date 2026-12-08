@@ -32,6 +32,7 @@ namespace p2sr::game_options {
 		    { "label", ui_value_t::text, offsetof( option_row_t, m_label ), sizeof( option_row_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( option_row_t, m_description ), sizeof( option_row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( option_row_t, m_value ), sizeof( option_row_t::m_value ) },
+		    { "range", ui_value_t::text, offsetof( option_row_t, m_range ), sizeof( option_row_t::m_range ) },
 		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
 		    { "key_count", ui_value_t::integer, offsetof( option_row_t, m_key_count ), 0 },
 		    { "other_count", ui_value_t::integer, offsetof( option_row_t, m_other_count ), 0 },
@@ -244,10 +245,12 @@ namespace p2sr::game_options {
 		// the keyboard (#873); a capture takes its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
+			std::int32_t shift{ };
 			std::int32_t control{ };
-			argument_number( arguments, count, control, 1 );
+			argument_number( arguments, count, shift, 1 );
+			argument_number( arguments, count, control, 2 );
 			if( argument_number( arguments, count, key ) )
-				screen_of( context ).key( key, control != 0 );
+				screen_of( context ).key( key, shift != 0, control != 0 );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			screen_of( context ).close( );
@@ -320,7 +323,7 @@ namespace p2sr::game_options {
 		m_ui->dirty_all( m_handle );
 	}
 
-	void GameOptionsScreen::key( std::int32_t key, bool control ) {
+	void GameOptionsScreen::key( std::int32_t key, bool shift, bool control ) {
 		// a new video mode on trial: Enter keeps it, Escape goes back.
 		if( m_model.video_trial( ) && ( key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::escape ) ) {
 			if( key == ui_key::escape )
@@ -376,15 +379,13 @@ namespace p2sr::game_options {
 			move( focus_last );
 			break;
 		case ui_key::left:
-			change( -1 );
-			break;
 		case ui_key::right:
-			change( 1 );
+			change( key == ui_key::left ? -1 : 1, shift );
 			break;
 		case ui_key::enter:
 		case ui_key::numpad_enter:
 		case ui_key::space:
-			activate( );
+			activate( shift );
 			break;
 		case ui_key::del:
 			if( m_focus >= 0 && !m_model.clear_key( static_cast< std::size_t >( m_focus ) ) )
@@ -403,8 +404,8 @@ namespace p2sr::game_options {
 	}
 
 	// the focused row's value: a switch off (Left) or on (Right), a number
-	// or a list a step down or up.
-	void GameOptionsScreen::change( std::int32_t direction ) {
+	// or a list a step down or up (a number ten with Shift).
+	void GameOptionsScreen::change( std::int32_t direction, bool shift ) {
 		if( m_focus < 0 )
 			return;
 
@@ -414,7 +415,9 @@ namespace p2sr::game_options {
 			if( row.m_heading || row.m_id != m_focus )
 				continue;
 
-			if( row.m_kind != static_cast< std::int32_t >( option_kind_t::toggle ) )
+			if( row.m_kind == static_cast< std::int32_t >( option_kind_t::number ) )
+				m_model.step( option, direction * ( shift ? large_steps : 1.0 ) );
+			else if( row.m_kind == static_cast< std::int32_t >( option_kind_t::choice ) )
 				m_model.step( option, direction );
 			else if( row.m_on != ( direction > 0 ) )
 				m_model.toggle( option );
@@ -425,8 +428,8 @@ namespace p2sr::game_options {
 	}
 
 	// Enter on the focused row: a switch flips, a list opens, a key row
-	// waits for a key.
-	void GameOptionsScreen::activate( ) {
+	// waits for a key; Shift+Enter on a number opens Key & conditions.
+	void GameOptionsScreen::activate( bool shift ) {
 		if( m_focus < 0 )
 			return;
 
@@ -447,6 +450,8 @@ namespace p2sr::game_options {
 				m_model.begin_capture( option );
 				break;
 			case option_kind_t::number:
+				if( settings::value_row_t values{ }; shift && m_model.value_row( option, values ) )
+					m_values.open( values );
 				break;
 			}
 			m_focus_shown = true;

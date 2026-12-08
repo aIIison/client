@@ -94,11 +94,12 @@ namespace p2sr::game_options {
 		// the focus between the sub-section's rows (Home and End to its
 		// ends), Left and Right change the focused row's value, Enter or
 		// Space toggles it, opens its list or waits for a key, Delete resets
-		// it (clears a key row), Page Up and Page Down go to the previous or
-		// next sub-section and on to the next page, Ctrl+Z undoes. While a new
+		// it (clears a key row), Shift+Enter opens a number's Key & conditions,
+		// Page Up and Page Down go to the previous or next sub-section and on
+		// to the next page, Ctrl+Z undoes. Shift steps a number by ten. While a new
 		// video mode is on trial Enter keeps it and Escape goes back; Escape
 		// otherwise leaves the page. Nothing moves while typing in a field.
-		void key( std::int32_t key, bool control );
+		void key( std::int32_t key, bool shift, bool control );
 
 		// the focused row's option id; -1 for none.
 		std::int32_t focus( ) const noexcept {
@@ -110,8 +111,8 @@ namespace p2sr::game_options {
 		void publish( );
 
 		// the focused row: Left or Right (direction), and Enter.
-		void change( std::int32_t direction );
-		void activate( );
+		void change( std::int32_t direction, bool shift );
+		void activate( bool shift );
 
 		// the next (1) or previous (-1) sub-section, past the page's ends
 		// to the next game options page.
