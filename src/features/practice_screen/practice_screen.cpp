@@ -117,7 +117,8 @@ namespace p2sr::practice {
 		             text( "partner_time", m_partner_time, sizeof( m_partner_time ) ) && text( "partner_demo", m_partner_demo, sizeof( m_partner_demo ) ) &&
 		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) && ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
 		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
-		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) &&
+		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) && ui.bind_integer( m_model, "with_partner", &m_with_partner ) &&
+		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -138,8 +139,13 @@ namespace p2sr::practice {
 		event( "start", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->start( );
 		} );
-		event( "start_partner", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PracticeScreen* >( context )->start_partner( );
+		event( "start_with", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t partner{ };
+			if( argument_number( arguments, count, partner ) )
+				static_cast< PracticeScreen* >( context )->set_start_partner( partner != 0 );
+		} );
+		event( "retry", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PracticeScreen* >( context )->retry_partner( );
 		} );
 		event( "robot", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t orange{ };
@@ -204,8 +210,14 @@ namespace p2sr::practice {
 		m_open = false;
 	}
 
+	// every start here is in practice, so the badge says so whatever the
+	// mode is now; the setup's other reasons stay for its check.
 	void PracticeScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) )
+		run_mode::badge_t shown = badge;
+		shown.m_level           = run_mode::badge_level_t::practice;
+		shown.m_text            = "Practice";
+		shown.m_reasons |= 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice );
+		if( m_badge.set( shown ) )
 			publish( );
 	}
 
@@ -229,7 +241,7 @@ namespace p2sr::practice {
 			const cm_map_t& map = game_maps( )[ m_selected ];
 			copy_text( m_name, map.m_name );
 			copy_text( m_file, map.m_file );
-			std::snprintf( m_where, sizeof( m_where ), "Map %s \xC2\xB7 %s %u", m_rows[ row ].m_number, map.m_mode == cm_mode_t::coop ? "Coop course" : "Chapter",
+			std::snprintf( m_where, sizeof( m_where ), "Chamber %s \xC2\xB7 %s %u", m_rows[ row ].m_number, map.m_mode == cm_mode_t::coop ? "Coop course" : "Chapter",
 			               static_cast< unsigned >( map.m_chapter ) );
 		}
 		m_backdrop.select( m_selected >= 0 ? game_maps( )[ m_selected ].m_file : nullptr );
@@ -257,9 +269,12 @@ namespace p2sr::practice {
 			copy_text( m_partner_run.m_runners, display::missing_text );
 		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
 		copy_text( m_partner_demo, demo_text( m_partner_run.m_demo, m_partner_run.m_player == robot_t::orange ? robot_t::blue : robot_t::orange ) );
-		m_player_orange = m_partner_run.m_player == robot_t::orange;
-		m_partner_timed = m_partner_run.m_ticks != no_time;
-		m_partner_state = static_cast< std::int32_t >( m_partner_run.m_demo );
+		m_player_orange  = m_partner_run.m_player == robot_t::orange;
+		m_partner_timed  = m_partner_run.m_ticks != no_time;
+		m_partner_state  = static_cast< std::int32_t >( m_partner_run.m_demo );
+		m_partner_usable = m_partner_run.m_demo != recorded_partner::demo_state_t::no_demo && m_partner_run.m_demo != recorded_partner::demo_state_t::failed;
+		if( !m_partner_usable )
+			m_with_partner = 0;
 	}
 
 	void PracticeScreen::publish( ) {
@@ -284,6 +299,10 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::start( ) {
+		return m_partner != 0 && m_with_partner != 0 ? start_partner( ) : start_alone( );
+	}
+
+	bool PracticeScreen::start_alone( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
 		if( m_selected < 0 )
 			return false;
@@ -291,7 +310,7 @@ namespace p2sr::practice {
 		const char* map = game_maps( )[ m_selected ].m_file;
 		if( !actions.m_start || !actions.m_start( actions.m_context, map, m_challenge ) ) {
 			if( m_sources.m_ui )
-				m_sources.m_ui->toast( "The map couldn't start", toast_t::info );
+				m_sources.m_ui->toast( "The chamber couldn't start", toast_t::info );
 			return false;
 		}
 
@@ -332,7 +351,7 @@ namespace p2sr::practice {
 		const char* map = game_maps( )[ m_selected ].m_file;
 		if( !actions.m_start_partner( actions.m_context, map ) ) {
 			if( m_sources.m_ui )
-				m_sources.m_ui->toast( "The map couldn't start with a recorded partner", toast_t::info );
+				m_sources.m_ui->toast( "The chamber couldn't start with a recorded partner", toast_t::info );
 			return false;
 		}
 
@@ -352,7 +371,31 @@ namespace p2sr::practice {
 		m_chapter  = chapter;
 		m_selected = index;
 		build( );
-		return partner ? start_partner( ) : start( );
+		return partner ? start_partner( ) : start_alone( );
+	}
+
+	bool PracticeScreen::set_start_partner( bool partner ) {
+		if( partner && !m_partner_usable ) {
+			if( m_sources.m_ui )
+				m_sources.m_ui->toast( m_partner_state == static_cast< std::int32_t >( recorded_partner::demo_state_t::failed ) ? "The partner's demo couldn't be downloaded: Retry download tries again"
+				                                                                                                                   : "This run has no demo of the partner's robot",
+				                       toast_t::info );
+			return false;
+		}
+
+		m_with_partner = partner ? 1 : 0;
+		publish( );
+		return true;
+	}
+
+	void PracticeScreen::retry_partner( ) {
+		const practice_actions_t& actions = m_sources.m_actions;
+		if( m_partner == 0 || !actions.m_retry_partner )
+			return;
+
+		actions.m_retry_partner( actions.m_context );
+		build_partner( );
+		publish( );
 	}
 
 	void PracticeScreen::key( std::int32_t key ) {
@@ -378,6 +421,10 @@ namespace p2sr::practice {
 			break;
 		case ui_key::enter:
 			start( );
+			break;
+		case ui_key::tab:
+			if( m_partner != 0 )
+				set_start_partner( m_with_partner == 0 );
 			break;
 		case ui_key::escape:
 			close( );

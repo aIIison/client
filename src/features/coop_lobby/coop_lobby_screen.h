@@ -156,8 +156,13 @@ namespace p2sr::coop_lobby {
 		// course, Enter creates the lobby or starts, I invites through the
 		// Steam overlay, R lists the friends again, Tab switches the mode,
 		// Escape takes back the Reset progress question, or else leaves the
-		// lobby and closes it.
+		// lobby and closes it. A guest's Tab says the host picks the mode.
 		void key( std::int32_t key );
+
+		// Tab and the header's switch: Challenge mode or Practice, through the
+		// client's mode. a guest plays in the host's mode (#844): false, with
+		// a notice.
+		bool switch_mode( );
 
 		// the primary button: create the lobby on the chamber, or start it.
 		// a campaign run started without a progress reset says so, and starts.

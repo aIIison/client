@@ -354,6 +354,7 @@ namespace p2sr {
 			}
 		};
 		practice_sources.m_actions.m_set_player_robot = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
+		practice_sources.m_actions.m_retry_partner    = member_callback< &Client::m_boards, &boards::Boards::retry_partner_demo >;
 		practice_sources.m_actions.m_partner_revision = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
 			return client.m_boards.revision( ) + client.m_boards.runs_revision( );
