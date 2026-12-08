@@ -96,8 +96,11 @@ body {
 	background-color: #5B9DFF14;
 }
 
-.settings-nav .hints {
+/* the keys under the list, outside its scrolling. */
+.settings-hints {
 	flex-shrink: 0;
+	flex-wrap: wrap;
+	row-gap: 8dp;
 }
 
 .settings-main {
@@ -258,12 +261,147 @@ body {
 	padding: 16dp 4dp;
 }
 
-/* a row opened from the search, until the page shows something else. */
+/* a setting row: its text grows, its controls keep their size. A row
+   opened from the search is highlighted until the page shows something
+   else; the keyboard's row (#872) has the focus ring. The row itself never
+   takes RmlUi's focus or its Enter: the screen's keys act on the
+   keyboard's row, so nothing is pressed twice. */
 .setting {
+	height: auto;
+	min-height: 56dp;
+	padding: 6dp 10dp;
 	border-radius: 10dp;
-	transition: background-color 0.12s quadratic-out;
+	border: 1dp transparent;
+	tab-index: none;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.setting .toggle,
+.setting .button {
+	tab-index: none;
 }
 
 .setting.highlighted {
 	background-color: #5B9DFF1F;
+}
+
+.setting.focused {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF0F;
+}
+
+.setting-text {
+	flex: 1 1 auto;
+}
+
+.setting-controls {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	flex-shrink: 0;
+}
+
+/* a number row's range and a row's note: read once, in the text's own
+   grey; a key that clashes with another in the theme's orange. a locked
+   row dims its label and controls, never its note. */
+.setting-range,
+.setting-note {
+	font-size: 13dp;
+	color: #868C96;
+}
+
+.setting-note.conflict {
+	color: #FF8A5B;
+}
+
+.setting-note.locked {
+	color: #B4B9C1;
+}
+
+.setting.disabled {
+	opacity: 1;
+}
+
+.setting.disabled .setting-label,
+.setting.disabled .setting-description,
+.setting.disabled .setting-range,
+.setting.disabled .setting-controls {
+	opacity: 0.4;
+}
+
+/* Reset, and a heading's Reset section, fade in only when they'd change
+   something, and keep their place so nothing moves. */
+.reset,
+.reset-section {
+	transition: opacity background-color border-color color 0.12s quadratic-out;
+}
+
+.reset.unchanged,
+.reset-section.unchanged {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.heading-buttons {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+/* a stepper's - and +: square, the sign centred. */
+.stepper {
+	width: 44dp;
+	padding: 0dp;
+	text-align: center;
+	font-size: 18dp;
+}
+
+/* the row menu's line on what it is for. */
+.row-menu-about {
+	display: block;
+	padding: 8dp 10dp 4dp 10dp;
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+/* small screens (#872): the UI scales with the window's height, so below
+   900 pixels the small text is set larger to stay at least 13 pixels. */
+@media (max-height: 860px) {
+	.setting-description,
+	.setting-range,
+	.setting-note,
+	.row-menu-about,
+	.hint,
+	.search-more {
+		font-size: 16.5dp;
+	}
+
+	.setting-label {
+		font-size: 18dp;
+	}
+
+	.setting .button.small,
+	.heading-buttons .button.small,
+	.settings-bar .button.small {
+		font-size: 16.5dp;
+	}
+
+	.hint .kbd,
+	.settings-bar .kbd {
+		font-size: 14dp;
+	}
+
+	/* the navigation holds every section and page without scrolling. */
+	.nav-section {
+		padding: 4dp 14dp;
+		font-size: 16.5dp;
+	}
+
+	.nav-page {
+		margin-bottom: 2dp;
+		padding: 7dp 16dp;
+		font-size: 17dp;
+	}
 }

@@ -20,6 +20,9 @@ namespace p2sr::settings {
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
+	    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
+	    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
+	    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
@@ -27,7 +30,8 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( row_t, m_label ), sizeof( row_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( row_t, m_description ), sizeof( row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
-		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
+		    { "range", ui_value_t::text, offsetof( row_t, m_range ), sizeof( row_t::m_range ) },
+	    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
 		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
@@ -159,9 +163,15 @@ namespace p2sr::settings {
 			publish( );
 	}
 
-	void SettingsScreen::key( std::int32_t key ) {
-		if( key != ui_key::escape )
+	void SettingsScreen::key( std::int32_t key, bool shift ) {
+		// a text field's keys are its own, but for Escape.
+		const bool field = key == m_field_key;
+		m_field_key      = -1;
+		if( key != ui_key::escape ) {
+			if( !field && !m_model.capturing( ) && !m_values.showing( ) && !m_search.searching( ) )
+				row_key( key, shift );
 			return;
+		}
 
 		if( m_model.capturing( ) ) {
 			m_model.cancel_capture( );
@@ -175,7 +185,87 @@ namespace p2sr::settings {
 		}
 	}
 
+	void SettingsScreen::row_key( std::int32_t key, bool shift ) {
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down:
+			m_model.move_focus( key == ui_key::up ? -1 : 1 );
+			break;
+		case ui_key::home:
+		case ui_key::end:
+			m_model.focus_edge( key == ui_key::home ? -1 : 1 );
+			break;
+		case ui_key::page_up:
+		case ui_key::page_down:
+			turn_section( key == ui_key::page_up ? -1 : 1 );
+			return;
+		default: {
+			// the rest act on the focused row; a press first shows which.
+			const setting_id_t    setting = m_model.focused( );
+			const setting_info_t* info    = m_config.info( setting );
+			if( !info )
+				return;
+			if( !m_model.showing_focus( ) ) {
+				m_model.set_focus( setting, true );
+				break;
+			}
+
+			const bool enter = key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::space;
+			if( key == ui_key::left || key == ui_key::right ) {
+				const std::int32_t direction = key == ui_key::left ? -1 : 1;
+				if( info->m_type == setting_type_t::toggle ) {
+					if( ( m_config.saved( setting ) != 0.0 ) != ( direction > 0 ) )
+						m_model.toggle( setting );
+				} else {
+					m_model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
+				}
+			} else if( key == ui_key::del ) {
+				m_model.reset( setting );
+			} else if( enter && shift ) {
+				m_menu.open( setting );
+				return;
+			} else if( enter && info->m_type == setting_type_t::toggle ) {
+				m_model.toggle( setting );
+			} else if( enter && info->m_type == setting_type_t::choice ) {
+				m_dropdown.open( static_cast< std::int32_t >( setting ) );
+				return;
+			} else if( enter && info->m_type == setting_type_t::key ) {
+				m_model.begin_capture( setting );
+			} else {
+				return;
+			}
+		}
+		}
+
+		publish( );
+	}
+
+	void SettingsScreen::turn_section( std::int32_t direction ) {
+		const std::int32_t next = m_model.selected( ) + direction;
+		if( next >= static_cast< std::int32_t >( *m_model.section_count( ) ) ) {
+			// past the last section, the pages after the list.
+			if( m_page_count > 0 )
+				show( 0 );
+			return;
+		}
+		if( next < 0 || !m_model.select( static_cast< std::size_t >( next ) ) )
+			return;
+
+		m_search.clear( );
+		m_highlight = -1;
+		m_model.focus_edge( -1 );
+		turn_page( m_handle );
+		publish( );
+	}
+
+	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button ) {
+		m_model.set_focus( setting, false );
+		m_menu.press( setting, button );
+		publish( );
+	}
+
 	void SettingsScreen::search_key( std::int32_t key ) {
+		m_field_key                  = key;
 		const search_result_t* first = m_search.first_match( );
 		if( ( key == ui_key::enter || key == ui_key::numpad_enter ) && first )
 			open_result( static_cast< std::size_t >( first->m_index ) );
@@ -422,6 +512,7 @@ namespace p2sr::settings {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t section{ };
 			if( argument_number( arguments, count, section ) && section >= 0 && screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
+				screen->m_model.set_focus( invalid_setting, false );
 				screen->m_search.clear( );
 				screen->m_highlight = -1;
 				screen->turn_page( screen->m_handle );
@@ -477,8 +568,28 @@ namespace p2sr::settings {
 		// its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
-				static_cast< SettingsScreen* >( context )->key( key );
+				static_cast< SettingsScreen* >( context )->key( key, shift != 0 );
+		} );
+		event( "field_key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) )
+				static_cast< SettingsScreen* >( context )->field_key( key );
+		} );
+		// a press on a row: the keyboard's row, and the right button's menu.
+		event( "row_press", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t setting{ -1 };
+			std::int32_t button{ -1 };
+			if( argument_number( arguments, count, setting ) && setting >= 0 && argument_number( arguments, count, button, 1 ) )
+				static_cast< SettingsScreen* >( context )->press_row( static_cast< setting_id_t >( setting ), button );
+		} );
+		event( "reset_section", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
+			std::int32_t heading{ -1 };
+			if( argument_number( arguments, count, heading ) && heading >= 0 && screen->m_model.reset_section( static_cast< std::size_t >( heading ) ) )
+				screen->publish( );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->close( );
@@ -538,6 +649,7 @@ namespace p2sr::settings {
 		m_search.clear( );
 		m_highlight = -1;
 		m_stale     = false;
+		m_model.set_focus( m_model.focused( ), false );
 		m_model.rebuild( );
 		publish( );
 
