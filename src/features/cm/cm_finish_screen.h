@@ -8,15 +8,15 @@
 
 // the run-finished panel (#326): in place of the game's own scoreboard, it
 // opens over the chamber with the screen fade once a challenge mode attempt
-// is finished, and shows what cm_finish builds. Restart, Next chamber, Back
-// to chamber list and Watch demo each have a button and a key (R, N, B, W);
-// Esc closes it and leaves the player in the chamber. While it is open the
-// game is paused, as behind the stock scoreboard, until an action runs or
-// it closes. Next chamber, Back and Watch demo leave the map first and act
-// at the menu. It closes by itself when the map ends or loads, or when the
-// pause ends elsewhere. What it does to the game goes through
-// finish_actions_t, which the client provides. While it is closed no frame
-// reaches it. Everything on the game thread.
+// is finished, and shows what cm_finish builds. Restart, Next (named for
+// the next chamber), Chamber list and Watch demo each have a button and a
+// key (R, N, B, W); Esc closes it and leaves the player in the chamber.
+// While it is open the game is paused, as behind the stock scoreboard,
+// until an action runs or it closes. Next, Chamber list and Watch demo
+// leave the map first and act at the menu. It closes by itself when the
+// map ends or loads, or when the pause ends elsewhere. What it does to the
+// game goes through finish_actions_t, which the client provides. While it
+// is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::cm {
 	// what the panel does.
 	enum class finish_action_t : std::int32_t {
@@ -138,5 +138,6 @@ namespace p2sr::cm {
 		bool          m_can_next{ };
 		bool          m_can_watch{ };
 		bool          m_has_eyebrow{ };
+		bool          m_has_fix{ };
 	};
 }
