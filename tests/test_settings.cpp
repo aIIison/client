@@ -563,7 +563,7 @@ namespace p2sr::tests {
 			     value == 60.0;
 			ok = ok && !press_value( bind_kind_t::hold_on, pair, 40.0, true, value );
 
-			// as the Binds page names them.
+			// as the Controls page names them.
 			return ok && values_label( bind_kind_t::values, pair ) == "40 / 60" && values_label( bind_kind_t::hold_second, pair ) == "60 while held, else 40" &&
 			       values_label( bind_kind_t::hold_first, pair ) == "40 while held, else 60";
 		}

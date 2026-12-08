@@ -46,7 +46,7 @@ namespace p2sr::game_options {
 			setting_id_t setting = config.find( old.m_setting );
 			if( setting == invalid_setting ) {
 				// added (never listed) so a value config.ini kept for it is read.
-				setting = config.add( { old.m_setting, "client", "Binds", old.m_command, "A key from before the Binds page, moved there once.", setting_type_t::key,
+				setting = config.add( { old.m_setting, "client", "Binds", old.m_command, "A key from before every key became a game bind, moved there once.", setting_type_t::key,
 				                        static_cast< double >( old.m_default ), 0.0, 0.0, nullptr } );
 			}
 			const std::int32_t code = setting != invalid_setting ? config.key( setting ) : settings::key_none;

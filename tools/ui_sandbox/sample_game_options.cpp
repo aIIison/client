@@ -132,8 +132,6 @@ namespace p2sr::sandbox {
 			m_page = game_options::page_t::audio;
 		else if( page == "controls" )
 			m_page = game_options::page_t::controls;
-		else if( page == "binds" )
-			m_page = game_options::page_t::binds;
 		return m_screen.open( m_page );
 	}
 }

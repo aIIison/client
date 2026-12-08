@@ -254,8 +254,7 @@ namespace p2sr::tests {
 				return text;
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
-			                        names( page_t::controls ) == "Mouse" &&
-			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game" && count == 16;
+			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds" && count == 17;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;
@@ -277,12 +276,12 @@ namespace p2sr::tests {
 			}
 			every = every && options == GameOptionsModel::option_count( );
 
-			const bool found = model.find_section( page_t::binds, "Portal gun" ) == 1 && model.find_section( page_t::video, "Voice" ) == -1;
-			const bool row   = row_of( model, "Fire orange portal" )->m_section == 1 && row_of( model, "Zoom" )->m_section == 2 && row_of( model, "Voice volume" )->m_section == 1;
+			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 && model.find_section( page_t::video, "Voice" ) == -1;
+			const bool row   = row_of( model, "Fire orange portal" )->m_section == 2 && row_of( model, "Zoom" )->m_section == 3 && row_of( model, "Voice volume" )->m_section == 1;
 
 			if( !( navigation && every && found && row ) )
 				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found, row, names( page_t::video ).c_str( ), names( page_t::audio ).c_str( ),
-				             names( page_t::binds ).c_str( ) );
+				             names( page_t::controls ).c_str( ) );
 			return navigation && every && found && row;
 		}
 
@@ -647,8 +646,7 @@ namespace p2sr::tests {
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			const bool pages = settings.page_count( ) == 4 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0 &&
-			                   std::strcmp( settings.pages( )[ 3 ].m_label, "Binds" ) == 0;
+			const bool pages = settings.page_count( ) == 3 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0;
 
 			std::string printed;
 			const auto  print = []( void* context, const char* line ) {
@@ -699,14 +697,14 @@ namespace p2sr::tests {
 			const bool         opened    = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
 			                    !ui.showing( settings::SettingsScreen::screen_id ) && screen.highlight( ) == static_cast< std::int32_t >( antialias ) && quality > 0;
 
-			// another page's rows, by their help text; the binds' too.
+			// another page's rows, by their help text; the keys on Controls too.
 			settings.show( -1 );
 			settings.set_query( "music" );
 			const settings::search_result_t* music = settings.search( ).first_match( );
 			const bool                       audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
 			settings.set_query( "jump" );
 			const settings::search_result_t* jump  = settings.search( ).first_match( );
-			const bool                       binds = jump && jump->m_page == 3 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+			const bool                       binds = jump && jump->m_page == 2 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
 
 			screen.select_section( 0 );
 			const bool ended = screen.highlight( ) == -1;
@@ -724,7 +722,7 @@ namespace p2sr::tests {
 			                  !ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) && settings.highlight( ) == static_cast< std::int32_t >( config.find( "sample_scale" ) );
 
 			// picking a sub-section, or leaving the page, ends a search.
-			screen.open( page_t::binds );
+			screen.open( page_t::controls );
 			settings.set_query( "jump" );
 			screen.select_section( 1 );
 			const bool picked = !settings.search( ).searching( );
@@ -830,9 +828,10 @@ namespace p2sr::tests {
 			return restart && rows && held == 2;
 		}
 
-		// #424: every key a player binds is a game bind on the Binds page,
-		// the client's actions too, and no other page has one.
-		bool test_binds_page( ) {
+		// #424: every key a player binds is a game bind on the Controls page,
+		// the client's actions too, after the mouse (#909), and no other page
+		// has one.
+		bool test_keys_on_controls( ) {
 			fake_game_t game                           = sample_game( );
 			game.m_binds[ settings::key_named( "r" ) ] = "p2sr_restart";
 			GameOptionsModel model( game.sources( ) );
@@ -845,7 +844,7 @@ namespace p2sr::tests {
 				if( row.m_heading )
 					continue;
 				const bool key = row.m_kind == static_cast< std::int32_t >( option_kind_t::key );
-				only_binds     = only_binds && key == ( row.m_page == static_cast< std::int32_t >( page_t::binds ) );
+				only_binds     = only_binds && ( !key || row.m_page == static_cast< std::int32_t >( page_t::controls ) );
 				keys += key ? 1 : 0;
 			}
 			const char* const client[]{ "p2sr_restart",
@@ -873,8 +872,30 @@ namespace p2sr::tests {
 			return only_binds && keys > 13 && all && restart;
 		}
 
+		// #909: Setting binds is Controls' last sub-section even while it has
+		// no row, its heading's note saying how to add one, until a bind gets
+		// its row there.
+		bool test_setting_binds_section( ) {
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::setting_binds_section );
+			const option_row_t* heading{ };
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const option_row_t& row = model.rows( )[ index ];
+				if( row.m_heading && row.m_section == section && row.m_page == static_cast< std::int32_t >( page_t::controls ) )
+					heading = &row;
+			}
+			const bool        empty = model.setting_bind_count( ) == 0 && section > 0 && heading && std::strcmp( heading->m_note, GameOptionsModel::no_setting_binds ) == 0;
+			const std::size_t added = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
+			const bool        noted = added != GameOptionsModel::no_option && heading->m_note[ 0 ] == '\0' && model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) == section;
+			if( !( empty && noted ) )
+				std::printf( "\n  empty=%d noted=%d\n", empty, noted );
+			return empty && noted;
+		}
+
 		// #609: Settings rows' binds are listed in their own group on the
-		// Binds page, named after their row, and bound and cleared as any
+		// Controls page, named after their row, and bound and cleared as any
 		// other key row; one picked from a row's menu waits there without a key.
 		bool test_setting_binds( ) {
 			fake_game_t game                           = sample_game( );
@@ -894,8 +915,8 @@ namespace p2sr::tests {
 			const std::size_t held  = model.find( "+p2sr_setting_on feature_hud" );
 			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base && value_is( model, "HUD: on while held", "K" ) &&
 			                   value_is( model, "mystery_row: toggle", "J" ) && std::strcmp( row_of( model, "HUD: on while held" )->m_description, "Draw the in-run HUD." ) == 0 &&
-			                   row_of( model, "HUD: on while held" )->m_page == static_cast< std::int32_t >( page_t::binds ) &&
-			                   model.find_section( page_t::binds, GameOptionsModel::setting_binds_section ) >= 0 && value_is( model, "Jump", "J" );
+			                   row_of( model, "HUD: on while held" )->m_page == static_cast< std::int32_t >( page_t::controls ) &&
+			                   model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) >= 0 && value_is( model, "Jump", "J" );
 
 			// one from a row's menu: listed without a key, then bound.
 			const std::size_t off   = model.add_setting_bind( "+p2sr_setting_off feature_hud" );
@@ -963,7 +984,7 @@ namespace p2sr::tests {
 			return bound && cleared && once && hidden;
 		}
 
-		// #712: the Binds page's old quick save and load become the game's own
+		// #712: the Controls page's old quick save and load become the game's own
 		// commands; whatever else a key runs stays.
 		bool test_old_commands( ) {
 			fake_game_t game                            = sample_game( );
@@ -1094,9 +1115,9 @@ namespace p2sr::tests {
 			                   game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) && row_of( model, "Jump" )->m_at_default && !row_of( model, "Restart" )->m_resettable;
 
 			// every action the game binds, and the client's Restart stays.
-			const bool restored = model.restore_defaults( page_t::binds ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
+			const bool restored = model.restore_defaults( page_t::controls ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
 			                      game.m_binds[ settings::key_named( "TAB" ) ] == "+remote_view" && game.m_binds[ settings::key_named( "CTRL" ) ] == "+duck" &&
-			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" && std::strcmp( model.undo_text( ), "Restored the default binds" ) == 0;
+			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" && std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
 			const bool back = model.undo( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward; +remote_view" && game.m_binds[ settings::key_named( "TAB" ) ].empty( );
 
 			if( !( cleared && undone && kept && reset && restored && back ) )
@@ -1206,8 +1227,9 @@ namespace p2sr::tests {
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },
-		    { "game options binds page", test_binds_page },
+		    { "game options keys on controls", test_keys_on_controls },
 		    { "game options setting binds", test_setting_binds },
+		    { "game options setting binds section", test_setting_binds_section },
 		    { "game options old keys to game binds", test_old_keys },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },

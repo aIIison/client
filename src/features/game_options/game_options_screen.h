@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the Video, Audio, Controls and Binds pages in Settings (#142, #424): one document
+// the Video, Audio and Controls pages in Settings (#142, #424): one document
 // (screens/game_options/game_options.rml) added as a screen per page, all
 // bound to the "game_options" data model. Values are read when a page opens
 // and nothing runs while the pages are closed. All calls on the game thread.
@@ -20,9 +20,9 @@ namespace p2sr::game_options {
 		static constexpr const char* document = "screens/game_options/game_options.rml";
 
 		// per page: its id in Settings' navigation, its screen and its title.
-		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls", "binds" };
-		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls", "game_options_binds" };
-		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls", "Binds" };
+		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls" };
+		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls" };
+		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls" };
 
 		GameOptionsScreen( ) = default;
 		~GameOptionsScreen( );
@@ -40,8 +40,9 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
-		// a Settings row's bind picked from its menu (#609): the Binds page
-		// opens at Setting binds with the bind's row waiting for a key.
+		// a Settings row's bind picked from its menu (#609): Controls opens,
+		// or stays, and scrolls smoothly to the bind's row in Setting binds,
+		// which waits for a key there.
 		// false for a command that isn't a setting bind, or no page.
 		bool capture_setting_bind( const char* command );
 
@@ -130,6 +131,10 @@ namespace p2sr::game_options {
 		// a page's document was shown: which page it is, and its values.
 		void opened( );
 
+		// capture_setting_bind's bind: its row on Controls, scrolled to and
+		// waiting for a key.
+		void take_pending_bind( );
+
 		// a page's rows for Settings' search, read as opening it does when
 		// no page was open yet.
 		void search_entries( page_t page, settings::search_add_fn_t add, void* sink );
@@ -174,7 +179,7 @@ namespace p2sr::game_options {
 		};
 		std::array< search_page_t, page_count > m_search_pages{ };
 
-		// capture_setting_bind's bind, until the Binds page shows.
+		// capture_setting_bind's bind, until Controls shows.
 		char m_pending_bind[ 96 ]{ };
 	};
 }

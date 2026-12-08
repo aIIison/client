@@ -153,7 +153,7 @@ namespace p2sr {
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		// each row's menu (#609): its "only in…" conditions, and a bind that
-		// opens the Binds page for its key.
+		// opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };
 		row_menu.m_context       = this;
 		row_menu.m_offers        = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
@@ -168,7 +168,7 @@ namespace p2sr {
                 client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
 		// the row's menu can remove a bind it made (#655), instead of
-		// sending the player to the Binds page for it.
+		// sending the player to the Controls page for it.
 		row_menu.m_bound = []( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
 			auto&                 client = *static_cast< Client* >( context );
 			const setting_info_t* info   = client.m_config.info( setting );

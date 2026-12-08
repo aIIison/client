@@ -107,7 +107,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--options" ) {
 				options.m_game_options = true;
 				const std::string page = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( page == "video" || page == "audio" || page == "controls" || page == "binds" )
+				if( page == "video" || page == "audio" || page == "controls" )
 					options.m_options_page = arguments[ ++index ];
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
@@ -341,7 +341,7 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			// the rows' menus (#609), with one row limited to where it acts; a
-			// bind opens the sample Binds page with its key waiting.
+			// bind opens the sample Controls page at its row, waiting for a key.
 			settings::RowMenu::source_t row_menu{ };
 			row_menu.m_context = this;
 			row_menu.m_offers  = []( void* context, setting_id_t setting ) {

@@ -260,7 +260,7 @@ namespace p2sr::settings {
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
 		// HUD element's settings from before the layouts (#336), and the
-		// client's key settings: its keys are game binds on the Binds page (#424).
+		// client's key settings: its keys are game binds on the Controls page (#424).
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:

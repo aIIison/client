@@ -19,7 +19,7 @@
 #include <vector>
 
 // the trigger editor and the trigger view (task 3.13), both practice only:
-// - the editor (row trigger_editor): p2sr_trigger zone, bound on the Binds
+// - the editor (row trigger_editor): p2sr_trigger zone, bound on the Controls
 //   page (#424), drops a split zone where the player stands, p2sr_trigger
 //   edit opens the editor panel (screens/triggers/
 //   editor.rml), where zone faces are dragged with the mouse in the world,
