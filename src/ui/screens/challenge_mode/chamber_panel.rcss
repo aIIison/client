@@ -558,6 +558,7 @@
 	flex-direction: column;
 	gap: 2dp;
 	padding: 8dp 10dp;
+	margin: 0 -10dp;
 	border-radius: 8dp;
 	background-color: #FFFFFF00;
 	transition: background-color 0.2s quadratic-out;
