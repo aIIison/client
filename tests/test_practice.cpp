@@ -1051,7 +1051,7 @@ namespace p2sr::tests {
 			const bool early = rig.m_commands.empty( );
 			play( 1020, 1045 );
 			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "script ", 0 ) == 0 &&
-			                    rig.m_commands[ 1 ].find( R"(SendToConsole("cmd2 signify look -1 0 ")" ) != std::string::npos &&
+			                    rig.m_commands[ 1 ].find( R"("Command","signify look -1 0 ")" ) != std::string::npos &&
 			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
 
 			// a restart: again; with the setting off, none.
@@ -1107,7 +1107,7 @@ namespace p2sr::tests {
 			// straight down: the view ray reaches 8192 below the eye.
 			const bool point = looked && lines == 3 && longest < 512 && command.find( R"({::p2sr_e<-Entities.FindByClassname(null,"player")})" ) != std::string::npos &&
 			                   command.find( "{::p2sr_a<-Vector(0.00,0.00,-8192.00)}" ) != std::string::npos &&
-			                   command.find( R"(SendToConsole("cmd1 signify look -1 0 ")" ) != std::string::npos && command.find( ';' ) == std::string::npos;
+			                   command.find( R"("Command","signify look -1 0 ")" ) != std::string::npos && command.find( ';' ) == std::string::npos;
 
 			copy_text( signal.m_name, sizeof( signal.m_name ), "look;quit" );
 			const bool refused = !signal_command( signal, 0, { }, command ) && command.empty( ) && ( copy_text( signal.m_name, sizeof( signal.m_name ), "look" ), true ) &&

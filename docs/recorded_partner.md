@@ -193,12 +193,28 @@ sent to the server isn't recorded. The choice does reach every client as the ser
 `portal_player_ping` event and as the robot's taunt animation, in the packets' game events and
 entity updates.
 
-**Planned:** read those from the partner's demo (the game event list from the signon, the events
-from the packets), then at the same server tick have the partner send the same `signify` or
-`taunt` as the second split-screen player. That needs RE first: whether a game event can be read
-out of a coop demo this way, and whether the second player's client commands go out as that
-player (`cmd2`). The menu keys alone are of no use: replaying them would only open a menu on the
-partner's half of the screen.
+**Played (#856):** when the partner's demo loads, `demos::read_signals` reads its runner's
+pings, countdowns and taunts out of the packets (docs/re/coop.md, "A partner's pings, countdowns
+and taunts in its demo"), and the partner sends each at the same run tick as the second
+split-screen player's own command:
+
+| In the demo | What the partner sends |
+|---|---|
+| a countdown, or a ping with a delay: its `AddLocator` (user message 40) | `cmd<N> signify <name> -1 <delay> <position> <normal>` |
+| a plain ping: only its player's pointing condition, for a second | a `look` ping where the run's view points at that tick, found by a VScript trace from the partner's eye and sent back as the partner through a `point_clientcommand` |
+| a taunt: the taunting condition and `m_szTauntForce` | `cmd<N> taunt <name>` |
+
+`<N>` is the partner's split-screen player (2 when the player is blue). A signal more than 3 ticks
+late (after a jump) is skipped; a restart or a pull-back to an earlier tick plays them again from
+there. A demo that isn't a two-player coop demo, or that can't be read to the end, gives none.
+The **Partner pings and taunts** row turns them off.
+
+**Checking it:** `tests/game/recorded_partner_pings.cfg`. No board run with a partner who pinged
+turned up among the cached ones, so it was checked (Windows) with a demo recorded here: its
+recording player set to orange and saved as the board demo's cache file
+(`<data>/demo_cache/board_<id>.dem`, which the client takes as downloaded). A look ping at run
+tick 290, a plain ping at 353 and a `laugh` taunt at 657 each played as player 2; with the row
+off, none did.
 
 ## Settings and UI
 
@@ -209,7 +225,7 @@ Settings > Client > Practice, as now, with:
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
 | Show partner pull-backs | toggle | on | unchanged |
-| Partner pings and taunts | toggle | on | new, with the pings step |
+| Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
 
 - **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
   **With a recorded partner**: You play (Blue / Orange, the same setting as the Settings row) and

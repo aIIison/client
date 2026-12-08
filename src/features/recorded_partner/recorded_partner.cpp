@@ -198,10 +198,16 @@ namespace p2sr::recorded_partner {
 		command = line;
 		command += "script {::p2sr_p<-p2sr_s+p2sr_a*TraceLine(p2sr_s,p2sr_s+p2sr_a,p2sr_e)} "
 		           "{::p2sr_n<-(p2sr_s+p2sr_b*TraceLine(p2sr_s,p2sr_s+p2sr_b,p2sr_e)-p2sr_p).Cross(p2sr_s+p2sr_c*TraceLine(p2sr_s,p2sr_s+p2sr_c,p2sr_e)-p2sr_p)}\n";
+		// the ping goes back through a point_clientcommand aimed at the
+		// partner: the client doesn't know signify, so it passes the line on
+		// to the server as that splitscreen player's (a cmd2 the server sends
+		// is refused, docs/re/coop.md).
 		std::snprintf( line, sizeof( line ),
 		               "script {if(p2sr_n.Norm()<0.001)::p2sr_n=Vector(0,0,1)} {if(p2sr_n.Dot(p2sr_a)>0)::p2sr_n=p2sr_n*-1} "
-		               R"(SendToConsole("cmd%d signify %s -1 0 "+p2sr_p.x+" "+p2sr_p.y+" "+p2sr_p.z+" "+p2sr_n.x+" "+p2sr_n.y+" "+p2sr_n.z))",
-		               player, signal.m_name );
+		               R"({::p2sr_q<-Entities.CreateByClassname("point_clientcommand")} )"
+		               R"({EntFireByHandle(p2sr_q,"Command","signify %s -1 0 "+p2sr_p.x+" "+p2sr_p.y+" "+p2sr_p.z+" "+p2sr_n.x+" "+p2sr_n.y+" "+p2sr_n.z,0,p2sr_e,p2sr_e)} )"
+		               R"({EntFireByHandle(p2sr_q,"Kill","",0.1,null,null)})",
+		               signal.m_name );
 		command += line;
 		return true;
 	}
