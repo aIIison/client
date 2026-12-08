@@ -18,6 +18,12 @@ namespace p2sr::modpacks {
 			return std::binary_search( paths.begin( ), paths.end( ), normalize_path( name ) );
 		}
 
+		// applying the plan changes nothing the game sees.
+		bool changes_nothing( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes ) {
+			const std::size_t kept = kept_tail( mounted, plan );
+			return kept == mounted.size( ) && kept == plan.size( ) && changes.m_materials.empty( ) && changes.m_models == 0 && changes.m_sounds.empty( ) && changes.m_later == 0;
+		}
+
 		std::string user_folder( const char* user_data, const char* name ) {
 			return ( std::filesystem::u8path( user_data ? user_data : "" ) / name ).generic_u8string( );
 		}
@@ -160,13 +166,30 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return false;
 
+		// the player's own reload applies at once, as it always did.
 		m_quiet_reload = false;
+		m_held         = false;
+		m_load_seen    = false;
 		if( m_scanning )
 			m_rescan = true;
 		else
 			start_scan( );
 
 		return m_enabled;
+	}
+
+	void Modpacks::reload_changed( ) {
+		if( !m_installed )
+			return;
+
+		// a scan already running reads the folders again when it ends, and
+		// says what it found as any reload does.
+		if( m_scanning ) {
+			m_rescan = true;
+			return;
+		}
+		m_quiet_reload = true;
+		start_scan( );
 	}
 
 	bool Modpacks::set_pack_enabled( const std::string& name, bool on ) {
@@ -238,6 +261,9 @@ namespace p2sr::modpacks {
 		auto& modpacks = *static_cast< Modpacks* >( context );
 		if( modpacks.m_scanning && modpacks.m_scan_done.load( std::memory_order_acquire ) )
 			modpacks.finish_scan( );
+		// a held change waits for a load, or the menu.
+		if( modpacks.m_held && ( event.m_state->m_loading || !event.m_state->m_map[ 0 ] ) )
+			modpacks.m_load_seen = true;
 		if( modpacks.m_plan_pending && !modpacks.m_scanning && modpacks.try_apply( *event.m_state ) )
 			modpacks.changed( );
 		if( !modpacks.m_sounds_pending.empty( ) && modpacks.try_drop_sounds( *event.m_state ) )
@@ -324,6 +350,12 @@ namespace p2sr::modpacks {
 		if( !mounts )
 			return false;
 
+		// a change the watch found while a run's timer goes never restarts
+		// the level: it waits for the next load, then applies without one.
+		const bool hold = m_quiet_reload && level_reload( state ) != level_reload_t::none && !changes_nothing( m_mounted, m_plan, m_changes ) &&
+		                  ( m_held || ( m_sources.m_run_going && m_sources.m_run_going( m_sources.m_context ) ) );
+		m_held = m_held || hold;
+
 		// a modpack's own VPK, or the one of its loose sounds, may hold a
 		// sound the map streams: it comes out only when no map is loaded.
 		// the client's VPK of a modpack's materials, read whole, comes out
@@ -345,10 +377,13 @@ namespace p2sr::modpacks {
 			waiting = "Applies when you leave the map: the game's model reload wasn't found, so models can't change in a running map.";
 			break;
 		case wait_t::level_end:
-			// says what it waits for itself, once.
-			wait_for_level_end( state );
+			// says what it waits for itself, once; the level's own next
+			// load is the one a held change waits for.
+			wait_for_level_end( state, !hold );
 			return false;
 		}
+		if( !waiting && hold && !m_load_seen )
+			waiting = "Applies at the next load: a run's timer is going, so the level doesn't restart.";
 		if( waiting ) {
 			if( m_state != waiting ) {
 				m_state = waiting;
@@ -357,7 +392,7 @@ namespace p2sr::modpacks {
 			return false;
 		}
 
-		if( apply( *mounts ) )
+		if( apply( *mounts ) && !hold )
 			reload_level( state );
 		return true;
 	}
@@ -402,11 +437,12 @@ namespace p2sr::modpacks {
 			m_sounds_pending.erase( std::unique( m_sounds_pending.begin( ), m_sounds_pending.end( ) ), m_sounds_pending.end( ) );
 			m_menu_frames = 0;
 		}
-		const bool nothing = kept == m_mounted.size( ) && kept == m_plan.size( ) && m_changes.m_materials.empty( ) && m_changes.m_models == 0 &&
-		                     m_changes.m_sounds.empty( ) && m_changes.m_later == 0;
-		m_mounted      = std::move( m_plan );
-		m_plan         = { };
-		m_plan_pending = false;
+		const bool nothing = changes_nothing( m_mounted, m_plan, m_changes );
+		m_held             = false;
+		m_load_seen        = false;
+		m_mounted          = std::move( m_plan );
+		m_plan             = { };
+		m_plan_pending     = false;
 		if( !( nothing && m_quiet_reload ) )
 			m_state = change_text( m_changes, textures_kept, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };
@@ -438,7 +474,7 @@ namespace p2sr::modpacks {
 			append_sentence( m_state, reload == level_reload_t::chamber ? "Restarted the chamber so every change shows." : "Restarted the level so every change shows." );
 	}
 
-	void Modpacks::wait_for_level_end( const game_state_t& state ) {
+	void Modpacks::wait_for_level_end( const game_state_t& state, bool restart ) {
 		if( !m_level_end_listening )
 			m_level_end_listening = m_sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
 		if( m_level_end_waiting )
@@ -446,8 +482,10 @@ namespace p2sr::modpacks {
 
 		m_level_end_waiting         = true;
 		const level_reload_t reload = level_reload( state );
-		m_restart_asked             = reload != level_reload_t::guest && restart_level( reload );
-		if( m_restart_asked )
+		m_restart_asked             = restart && reload != level_reload_t::guest && restart_level( reload );
+		if( !restart )
+			m_state = "Model files change at the next load: a run's timer is going, so the level doesn't restart.";
+		else if( m_restart_asked )
 			m_state = reload == level_reload_t::chamber ? "Restarting the chamber: model files change as it loads again."
 			                                            : "Restarting the level: model files change as it loads again.";
 		else if( reload == level_reload_t::guest )
@@ -583,13 +621,6 @@ namespace p2sr::modpacks {
 		if( !modpacks.m_debounce.update( changes, watch_clock_t::now( ) ) )
 			return;
 
-		// a scan already running reads the folders again when it ends, and
-		// says what it found as any reload does.
-		if( modpacks.m_scanning ) {
-			modpacks.m_rescan = true;
-			return;
-		}
-		modpacks.m_quiet_reload = true;
-		modpacks.start_scan( );
+		modpacks.reload_changed( );
 	}
 }

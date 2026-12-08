@@ -667,6 +667,7 @@ namespace p2sr::tests {
 			game_state_t               m_state{ };
 			std::vector< std::string > m_commands;
 			std::size_t                m_restarts{ };
+			bool                       m_run_going{ };
 
 			bool install( const char* folder ) {
 				modpacks_sources_t sources{ };
@@ -685,6 +686,9 @@ namespace p2sr::tests {
 					static_cast< reload_rig_t* >( context )->m_commands.emplace_back( command );
 					return true;
 				};
+				sources.m_run_going = []( void* context ) {
+					return static_cast< reload_rig_t* >( context )->m_run_going;
+				};
 				return m_config.load( folder ) && m_modpacks.install( sources );
 			}
 
@@ -701,6 +705,17 @@ namespace p2sr::tests {
 
 			std::size_t reloads( ) const noexcept {
 				return m_commands.size( ) + m_restarts;
+			}
+
+			// frames until the state says this; false if it never does.
+			bool until_state( const char* text ) {
+				for( int frame = 0; frame < 5000; ++frame ) {
+					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+					if( m_modpacks.state_text( ).find( text ) != std::string::npos )
+						return true;
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+				}
+				return false;
 			}
 		};
 
@@ -746,6 +761,53 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #880: a change "Apply changes on their own" finds while a run's
+		// timer goes never restarts the level: it waits for the next load and
+		// applies then, without a restart. the player's own Reload still
+		// restarts it, and without a run the watch's change does too.
+		bool test_watch_waits_for_load( ) {
+			const TempFolder folder{ "modpacks_run" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+			reload_rig_t     rig;
+			ok = ok && rig.install( folder.path( ) );
+			if( !ok )
+				return false;
+
+			rig.m_modpacks.set_enabled( true );
+			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+			ok = ok && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.reloads( ) == 1;
+
+			// a run goes: the watch's change waits, nothing restarts.
+			rig.m_run_going = true;
+			ok              = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) );
+			rig.m_modpacks.reload_changed( );
+			const bool held = ok && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) && rig.reloads( ) == 1;
+
+			// still waiting a while later, the run still going.
+			for( int frame = 0; frame < 30; ++frame )
+				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+			const bool waits = held && rig.m_modpacks.busy( ) && rig.reloads( ) == 1;
+
+			// the next map loads: the change applies once it is in, without a restart.
+			rig.m_state.m_loading = true;
+			rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+			rig.m_state.m_loading = false;
+			copy_text( rig.m_state.m_map, "sp_a1_intro4" );
+			const bool applied = waits && rig.settle( ) && rig.reloads( ) == 1 && rig.m_modpacks.state_text( ).find( "Reloaded" ) != std::string::npos &&
+			                     rig.m_modpacks.state_text( ).find( "Restarted" ) == std::string::npos;
+
+			// the player's own Reload during the run restarts the level, as ever.
+			ok = applied && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2;
+
+			// no run: the watch's change restarts the level at once.
+			rig.m_run_going = false;
+			ok              = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) );
+			rig.m_modpacks.reload_changed( );
+			ok = ok && rig.settle( ) && rig.reloads( ) == 3;
+			rig.m_modpacks.remove( );
+			return ok;
+		}
+
 		const test_t tests[]{
 		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks crc32", &test_crc },
@@ -764,6 +826,7 @@ namespace p2sr::tests {
 		    { "modpacks watch debounce", &test_watch_debounce },
 		    { "modpacks level reload rule", &test_level_reload },
 		    { "modpacks apply reloads the level once", &test_apply_reloads_level },
+		    { "modpacks watch waits for the next load in a run", &test_watch_waits_for_load },
 		};
 	}
 

@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Applying a mod change: restart only if it is safe, else quit
+**Decision:** the Mods page's way to apply a changed switch restarts the game only through a
+restart path the client already has, or by closing the game cleanly and starting it again
+through the client's own launcher without touching the game folder. If that can't be done
+safely, the page offers to quit instead and says so.
+**Means:** the client has no game restart path (only the level restart), so #880 adds "Quit to
+apply", which asks before it quits. A real restart would need the launcher to wait for the old
+game to end, which is a separate task.
+
 ### 2026-12-08 · maintainer · The console: developer always on, no penetration error boxes, its display settings in Settings
 **Decision:** the game's developer output stays on without being a player setting; the console's
 display settings players use belong in Settings; the game's physics penetration error boxes are
