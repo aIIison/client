@@ -144,6 +144,9 @@ namespace p2sr {
 		mods_sources.m_safe_mode = m_safe_mode;
 		mods_sources.m_context   = &m_mods;
 		mods_sources.m_status    = member_callback< &mods::ModLoader::status >;
+		// a mod's switch applies at the next start: the page offers to quit.
+		mods_sources.m_quit         = member_callback< &Client::quit_game >;
+		mods_sources.m_quit_context = this;
 		require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
 
 		// the Modpacks page, after Mods; it says why modpacks are off.
@@ -231,8 +234,7 @@ namespace p2sr {
 			// a challenge mode attempt or a fullgame run.
 			actions.m_run_going = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
-				return client.m_mode == run_mode_t::run &&
-				       ( client.m_timer.state( ) == timer::timer_state_t::running || client.m_fullgame.state( ) == timer::timer_state_t::running );
+				return client.m_mode == run_mode_t::run && client.timer_running( );
 			};
 			actions.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
 			// Select chamber's panel is the CM browser's, with its actions (#491).
@@ -543,6 +545,10 @@ namespace p2sr {
 
 	bool Client::quit_game( ) {
 		return run_command( "quit" );
+	}
+
+	bool Client::timer_running( ) const noexcept {
+		return m_timer.state( ) == timer::timer_state_t::running || m_fullgame.state( ) == timer::timer_state_t::running;
 	}
 
 	bool Client::open_hud_editor( ) {

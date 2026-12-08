@@ -7,6 +7,7 @@
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
+#include "screen_input.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "store.h"
@@ -781,6 +782,82 @@ namespace p2sr::tests {
 			return shown && page && toggled && again;
 		}
 
+		// #880: every mod in one list, its state in capitals; the keyboard
+		// works it as Settings' list does, the search finds a mod by its
+		// name, and "Quit to apply" asks before it quits.
+		bool test_mods_page_keys( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			mods::ModsScreen         screen;
+			std::size_t              quits{ };
+			if( !settings.install( ) )
+				return false;
+
+			mods::mods_sources_t sources{ };
+			sources.m_ui       = &ui;
+			sources.m_config   = &config;
+			sources.m_settings = &settings;
+			sources.m_folder   = "C:/user data/mods";
+			sources.m_context  = &config;
+			sources.m_status   = []( void* context ) {
+                return sample_status( *static_cast< Config* >( context ) );
+			};
+			sources.m_quit = []( void* context ) {
+				++*static_cast< std::size_t* >( context );
+				return true;
+			};
+			sources.m_quit_context = &quits;
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			const mods::mod_row_t* rows  = screen.rows( );
+			const bool             words = std::strcmp( rows[ 0 ].m_state_name, "Loaded" ) == 0 && std::strcmp( rows[ 1 ].m_state_name, "Off in Run mode" ) == 0 &&
+			                   std::strcmp( rows[ 2 ].m_state_name, "Error" ) == 0;
+
+			// the first press shows the focus, the next ones move it; End and Home go to the ends.
+			screen.key( ui_key::down );
+			const bool shown = screen.focused( ) == 0 && rows[ 0 ].m_focused;
+			screen.key( ui_key::down );
+			const bool moved = screen.focused( ) == 1 && rows[ 1 ].m_focused && !rows[ 0 ].m_focused;
+			screen.key( ui_key::end );
+			const bool end = screen.focused( ) == 2;
+			screen.key( ui_key::down );
+			const bool stays = screen.focused( ) == 2;
+			screen.key( ui_key::home );
+			const bool home = screen.focused( ) == 0;
+
+			// Right on a mod that is on changes nothing; Left switches it off, Enter back on.
+			const setting_id_t jumps = config.find( "mods.jumps" );
+			screen.key( ui_key::right );
+			const bool kept = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending;
+			screen.key( ui_key::left );
+			const bool off = !config.toggle( jumps ) && screen.rows( )[ 0 ].m_pending;
+
+			// a changed switch offers to quit: the first press asks, Escape takes it back, Enter quits.
+			const bool asked = !screen.quit( ) && screen.confirming( ) && quits == 0;
+			screen.key( ui_key::escape );
+			const bool backed = !screen.confirming( ) && ui.showing( mods::ModsScreen::screen_id ) && quits == 0;
+			screen.quit( );
+			screen.key( ui_key::enter );
+			const bool quit = quits == 1 && !screen.confirming( ) && !rows[ 0 ].m_enabled;
+			screen.key( ui_key::enter );
+			const bool on = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending && !screen.quit( ) && !screen.confirming( );
+
+			// the search lists a mod under the page; opening it focuses that mod.
+			settings.set_query( "noclip" );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
+
+			// Page Up goes to the page before: the settings list.
+			screen.key( ui_key::page_up );
+			const bool turned = ui.showing( settings::SettingsScreen::screen_id ) && !ui.showing( mods::ModsScreen::screen_id );
+			screen.remove( );
+
+			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on && found && turned;
+		}
+
 		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
 		bool test_client_ids( ) {
 			const std::vector< std::string >& ids = mods::client_ids( );
@@ -808,6 +885,7 @@ namespace p2sr::tests {
 		    { "mod switch", test_switch },
 		    { "mod first party", test_first_party },
 		    { "mods screen", test_mods_screen },
+		    { "mods page keys, search and quit", test_mods_page_keys },
 		};
 	}
 

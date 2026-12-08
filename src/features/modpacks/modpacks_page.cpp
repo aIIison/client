@@ -1,14 +1,19 @@
 #include "modpacks_page.h"
 
 #include "screen_input.h"
+#include "shell.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr::modpacks {
 	namespace {
-		// RmlUi's KeyIdentifier for Escape, as RML hands it over.
-		constexpr std::int32_t ui_escape = 81;
+		// the sub-sections in the navigation: the list, then how they load.
+		constexpr std::int32_t load_order{ 0 };
+		constexpr std::int32_t section_count{ 2 };
+		constexpr const char*  section_labels[ section_count ]{ "Load order", "How they load" };
 
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( page_row_t, m_index ), 0 },
@@ -79,7 +84,8 @@ namespace p2sr::modpacks {
 		bool bound = ui.bind_list( m_model, "modpacks", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
 		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_toggle( m_model, "busy", &m_busy ) &&
-		             ui.bind_toggle( m_model, "watch", &m_watch );
+		             ui.bind_toggle( m_model, "watch", &m_watch ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
+		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -107,18 +113,55 @@ namespace p2sr::modpacks {
 			page.m_sources.m_modpacks->reload( );
 			page.refresh( );
 		} );
+		event( "open_folder", []( void* context, const char* const*, std::size_t ) {
+			static_cast< ModpacksPage* >( context )->open_folder( );
+		} );
+		// a click on a row moves the keys there, without the ring.
+		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) )
+				static_cast< ModpacksPage* >( context )->focus( row, false );
+		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) && key == ui_escape )
-				static_cast< ModpacksPage* >( context )->close( );
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
+			if( argument_number( arguments, count, key ) )
+				static_cast< ModpacksPage* >( context )->key( key, shift != 0 );
+		} );
+		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t editing{ };
+			argument_number( arguments, count, editing );
+			static_cast< ModpacksPage* >( context )->m_editing = editing != 0;
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< ModpacksPage* >( context )->close( );
 		} );
 
-		// the page sits in Settings' navigation, which its document shows too.
-		if( settings::SettingsScreen* settings = sources.m_settings )
-			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Modpacks", screen_id );
+		// the page sits in Settings' navigation and search, which its
+		// document shows too; the search finds the switch and each modpack.
+		if( settings::SettingsScreen* settings = sources.m_settings ) {
+			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Modpacks", screen_id );
+
+			settings::search_source_t search{ };
+			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
+				const ModpacksPage& page  = *static_cast< ModpacksPage* >( context );
+				const char*         order = section_labels[ load_order ];
+				add( sink, { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.", order, "watch reload", load_order, 0 } );
+				for( std::size_t index = 0; index < page.m_count; ++index )
+					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order, static_cast< std::int32_t >( index ) + 1 } );
+			};
+			search.m_show = []( void* context, std::int32_t section, std::int32_t item ) {
+				ModpacksPage&      page  = *static_cast< ModpacksPage* >( context );
+				const std::int32_t index = page.page_index( );
+				if( index < 0 || !page.m_sources.m_settings->show( index, section ) )
+					return false;
+				page.focus( item, true );
+				return true;
+			};
+			search.m_context = this;
+			bound            = bound && settings->add_search_source( page_id, search );
+		}
 
 		bound = bound && ui.add_screen( screen_id, document );
 		// the list is there when the page first opens.
@@ -172,9 +215,11 @@ namespace p2sr::modpacks {
 		else if( !modpacks.state_text( ).empty( ) )
 			copy_text( m_notice, modpacks.state_text( ) );
 		else
-			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what changed without a restart." );
+			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what changed without restarting the game." );
 		m_busy  = modpacks.busy( );
 		m_watch = modpacks.watch_enabled( );
+		if( m_focus > static_cast< std::int32_t >( m_count ) )
+			m_focus = static_cast< std::int32_t >( m_count );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}
@@ -202,7 +247,117 @@ namespace p2sr::modpacks {
 		return done;
 	}
 
+	bool ModpacksPage::open_folder( ) {
+		// the scan makes the folder when it first reads it.
+		return os::open_folder( m_folder );
+	}
+
+	void ModpacksPage::focus( std::int32_t row, bool shown ) {
+		if( m_model == invalid_model || row < 0 || row > static_cast< std::int32_t >( m_count ) )
+			return;
+
+		m_focus       = row;
+		m_focus_shown = shown;
+		m_sources.m_ui->dirty( m_model, "focus" );
+		m_sources.m_ui->dirty( m_model, "focus_shown" );
+	}
+
+	void ModpacksPage::key( std::int32_t key, bool shift ) {
+		settings::SettingsScreen* settings  = m_sources.m_settings;
+		const bool                searching = settings && settings->search( ).searching( );
+		if( key == ui_key::escape ) {
+			if( searching )
+				settings->end_search( );
+			else
+				close( );
+			return;
+		}
+
+		// the search field's keys are its own, and the search lists its matches.
+		if( m_editing || searching )
+			return;
+		if( key == ui_key::page_up || key == ui_key::page_down ) {
+			turn( key == ui_key::page_up ? -1 : 1 );
+			return;
+		}
+		// the other keys act on the load order's rows.
+		if( settings && settings->subsection( m_model ) != load_order )
+			return;
+
+		const auto last = static_cast< std::int32_t >( m_count );
+		const auto pack = static_cast< std::size_t >( m_focus - 1 );
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down:
+		case ui_key::home:
+		case ui_key::end: {
+			const std::int32_t direction = key == ui_key::up || key == ui_key::home ? -1 : 1;
+			// Shift moves the focused modpack, and the focus goes with it.
+			if( shift && ( key == ui_key::up || key == ui_key::down ) && m_focus_shown && m_focus > 0 ) {
+				if( move( pack, direction ) )
+					focus( std::clamp( m_focus + direction, std::int32_t{ 1 }, last ), true );
+				return;
+			}
+			std::int32_t row = m_focus;
+			if( m_focus_shown )
+				row = key == ui_key::home ? 0 : key == ui_key::end ? last
+				                                                   : std::clamp( m_focus + direction, std::int32_t{ 0 }, last );
+			focus( row, true );
+			return;
+		}
+		case ui_key::left:
+		case ui_key::right:
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+		case ui_key::space: {
+			if( !m_focus_shown ) {
+				focus( m_focus, true );
+				return;
+			}
+			const bool on   = m_focus == 0 ? m_watch : m_rows[ pack ].m_enabled;
+			const bool flip = ( key != ui_key::left && key != ui_key::right ) || on != ( key == ui_key::right );
+			if( flip && m_focus == 0 )
+				toggle_watch( );
+			else if( flip )
+				toggle( pack );
+			return;
+		}
+		default:
+			return;
+		}
+	}
+
+	std::int32_t ModpacksPage::page_index( ) const noexcept {
+		const settings::SettingsScreen* settings = m_sources.m_settings;
+		for( std::size_t index = 0; settings && index < settings->page_count( ); ++index ) {
+			if( std::strcmp( settings->pages( )[ index ].m_id, page_id ) == 0 )
+				return static_cast< std::int32_t >( index );
+		}
+
+		return -1;
+	}
+
+	void ModpacksPage::turn( std::int32_t direction ) {
+		settings::SettingsScreen* settings = m_sources.m_settings;
+		const std::int32_t        page     = page_index( );
+		if( page < 0 )
+			return;
+
+		// the sub-sections first, then the page before (the settings list
+		// is -1) or after, at its first sub-section.
+		const std::int32_t section = settings->subsection( m_model ) + direction;
+		if( section >= 0 && section < section_count ) {
+			settings->set_subsection( m_model, section );
+			focus( 0, section == load_order );
+			return;
+		}
+		const std::int32_t next = page + direction;
+		if( next >= -1 && next < static_cast< std::int32_t >( settings->page_count( ) ) )
+			settings->show( next );
+	}
+
 	void ModpacksPage::close( ) {
+		m_focus_shown = false;
 		if( m_model != invalid_model )
 			m_sources.m_ui->close( screen_id );
 	}

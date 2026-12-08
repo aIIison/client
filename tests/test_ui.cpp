@@ -2363,10 +2363,10 @@ namespace p2sr::tests {
 			const ui_model_t other = ui.create_model( "sample_other" );
 			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) && screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
 
-			// each page's document lists its sub-sections under its own entry.
+			// each page's document lists its sub-sections under its own entry
+			// (Mods lists its mods there, all of them in one list, #880).
 			bool listed = true;
-			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/mods/mods.rml", "../src/ui/screens/triggers/triggers.rml",
-			                          "../src/ui/screens/modpacks/modpacks.rml" } ) {
+			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/triggers/triggers.rml", "../src/ui/screens/modpacks/modpacks.rml" } ) {
 				const std::string document = read_text( fixture_path( path ) );
 				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos;
 			}
