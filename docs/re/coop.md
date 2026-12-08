@@ -1501,6 +1501,66 @@ offset or slot the client uses yet; the build-out steps add their own notes.
 - **Confidence:** static for the commands, observed (files) for the demos. **Status:** Windows;
   Linux not read (the command strings are the game's own, the same on both).
 
+### The second player's name (#855)
+
+Whether the coop scoreboard can show a recorded partner's runner. Binary: `bin/engine.dll`,
+`a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` (the build in
+[The session's cheat mark](#the-sessions-cheat-mark-849)), copied to `research/rea/bin/`. REA
+(Ghidra 12.1.2), evidence bundle `research/rea/coop_partner_name_855.evidence.json`; the
+listings around them were read with a capstone script (`research/rea/dis.py`), and those facts
+say "(script)".
+
+- **The setting:** the engine registers `name` ("Current user name", default `unnamed`) at
+  `0x1032e1c0` with flags `0x10008680` (`ev_abca73fb0afa` for the bytes, the strings'
+  references `ev_0860abd6bcf2`): `FCVAR_ARCHIVE | FCVAR_USERINFO | FCVAR_PRINTABLEONLY` and
+  `0x8000`, the split-screen flag, plus `FCVAR_SERVER_CAN_EXECUTE`. With that flag the game makes a
+  copy for each further split-screen player: `name2` (`help name2` lists it as `archive
+  server_can_execute user ss_added`, observed in game). It is the second player's userinfo `name`.
+- **The change callback:** `0x10068ae0` (`ev_da7605c3a783`) first tries a dynamic cast of the
+  changed variable to `CSplitScreenAddedConVar` (the RTTI name at `0x10432898`,
+  `ev_d752184f52a3`; script for the cast's arguments) and returns at once when it is one. Only
+  `name` itself goes on to the Steam code (`0x100681d0`) and to writing its value into the
+  registry as `HKCU\Software\Valve\Steam\LastGameNameUsed`. So a change of `name2` has neither;
+  the registry value stayed the same after the game tests below.
+- **What the game does with it (in game, Windows, Solo Co-op, `research/rea/exp/names.cfg` and
+  `names2.cfg`, not shipped):**
+  - The second player joins as `split`, whatever `name2` holds: `name2` set at the menu before
+    `ss_map` left `status` listing `"split" BOT` for player 2.
+  - A change of `name2` in the level renames it: `Player split changed name to <name>` in the
+    chat, `status` lists it under the new name, and the coop scoreboard (`+showscores`) shows it on
+    the orange side.
+  - Setting the value it already has does nothing (no message, no rename); the name stays on a
+    `changelevel`.
+  - `name2` is archived: the game's config writer saves it into `cfg/config.cfg`, which Portal 2
+    keeps in Steam Cloud (`[Cloud]: SUCCEESS saving cfg/config.cfg in remote storage` at
+    shutdown), so a renamed `name2` left set would stay in the player's own config.
+- **The first player can't be renamed the same way.** Its name is `name`, the player's Steam
+  name; changing it runs the Steam code and writes the registry value above, and it is archived
+  too. A blue partner (the player orange) therefore keeps the player's own name on the
+  scoreboard; only an orange partner is renamed. Renaming the first player otherwise would mean
+  writing the server's userinfo string table, which the server rewrites on its own updates: not
+  done.
+- **Used by:** `EngineBridge::name_second_player` (`src/engine/coop_bridge.cpp`), for the recorded
+  partner (`src/features/recorded_partner/`). It finds `name2` by name, clears `FCVAR_ARCHIVE`
+  (`0x80`) while the partner is named, so no config the game writes holds a runner's name (a quit
+  in the middle of a session writes no `name2` line, which reads back as the default), and runs
+  `name2 "<runner>"` (`second_player_name_command`: no quotes, semicolons or control characters,
+  31 bytes). It skips a name player 2 already has (`GetPlayerInfo( 2 )`'s name at 8, see
+  engine_events.md), and when `name2` already holds it for a player that joined since, sets the
+  saved value first so the game sees a change. The session's end, and the bridge's removal, put
+  the saved value and flags back. The runner is the partner demo's header `client` (the name the
+  runner's game had when it recorded), not the board's name.
+- **Signature (Windows / Linux):** n/a: a ConVar by name, and `IVEngineClient` slot 8 (already
+  noted in engine_events.md).
+- **Checked in game (Windows):** `tests/game/recorded_partner_orange.ps1`'s second run
+  (`tests/game/recorded_partner_name.cfg`): the WR's orange partner on Doors, `status` lists
+  player 2 under the demo's runner, the scoreboard capture shows it, and after the session ends at
+  the menu `name2` has its value from before.
+- **Linux:** not checked. `name2` and the callback's early return are the engine's own split-screen
+  convar code, expected the same; nothing here is an offset.
+- **Confidence:** observed (static for the flags and the callback; in game for the rename and the
+  Cloud save).
+
 ---
 
 ## Unverified, and how to check it

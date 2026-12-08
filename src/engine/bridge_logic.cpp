@@ -191,7 +191,9 @@ namespace p2sr {
 		for( const char* at = name; *at; ) {
 			const auto byte = static_cast< unsigned char >( *at );
 			// a UTF-8 character's bytes: its lead byte says how many.
-			const std::size_t bytes = byte >= 0xF0u ? 4 : byte >= 0xE0u ? 3 : byte >= 0xC0u ? 2 : 1;
+			std::size_t bytes = 1;
+			if( byte >= 0xC0u )
+				bytes = byte >= 0xF0u ? 4 : ( byte >= 0xE0u ? 3 : 2 );
 			if( byte < 0x20u || byte == 0x7Fu || byte == '"' || byte == ';' ) {
 				++at;
 				continue;

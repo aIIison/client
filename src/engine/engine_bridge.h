@@ -831,13 +831,14 @@ namespace p2sr {
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		const con_var_t* m_primary_fullscreen{ };
 		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
+		bool             m_change_callback{ };  // ConVarChanged is installed
+
 		// name2, the second splitscreen player's name, and what it had
-		// before name_second_player renamed it.
+		// before name_second_player renamed it (#855).
 		con_var_t*  m_second_name{ };
 		std::string m_second_name_saved;
 		int         m_second_name_flags{ };
 		bool        m_second_named{ };
-		bool             m_change_callback{ };  // ConVarChanged is installed
 
 		// a guest's own players (coop_bridge.cpp, #428): its buttons from
 		// the client's button commands, wrapped ('+' then '-' per button),

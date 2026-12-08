@@ -1079,8 +1079,8 @@ namespace p2sr::tests {
 			const setting_id_t    setting = config.find( recorded_partner::robot_setting );
 			const setting_info_t* info    = config.info( setting );
 			const bool            row     = info && std::strcmp( info->m_label, "You play" ) == 0 && info->m_choice_count == 2 &&
-			                     std::strcmp( info->m_choices[ 0 ].m_id, "orange" ) == 0 && std::strcmp( info->m_choices[ 0 ].m_label, "Blue (Atlas)" ) == 0 &&
-			                     std::strcmp( info->m_choices[ 1 ].m_id, "blue" ) == 0 && std::strcmp( info->m_choices[ 1 ].m_label, "Orange (P-body)" ) == 0;
+			                 std::strcmp( info->m_choices[ 0 ].m_id, "orange" ) == 0 && std::strcmp( info->m_choices[ 0 ].m_label, "Blue (Atlas)" ) == 0 &&
+			                 std::strcmp( info->m_choices[ 1 ].m_id, "blue" ) == 0 && std::strcmp( info->m_choices[ 1 ].m_label, "Orange (P-body)" ) == 0;
 
 			// the saved "blue": the partner plays blue, the player takes orange, no name.
 			const bool kept = std::strcmp( config.text( setting ), "blue" ) == 0 && partner.arm( "mp_coop_doors" ) &&
@@ -1094,8 +1094,8 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
 			const bool restart = rig.m_names.back( ) == "player";
 			partner.stop( );
-			const bool given_back = rig.m_names.back( ).empty( );
-			const std::size_t names = rig.m_names.size( );
+			const bool        given_back = rig.m_names.back( ).empty( );
+			const std::size_t names      = rig.m_names.size( );
 			partner.stop( );
 			const bool once = rig.m_names.size( ) == names;
 			partner.remove( );

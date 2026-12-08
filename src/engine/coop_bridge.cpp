@@ -300,8 +300,8 @@ namespace p2sr {
 		if( !name ) {
 			if( !m_second_named )
 				return true;
-			m_second_named          = false;
-			m_second_name->m_flags  = m_second_name_flags;
+			m_second_named         = false;
+			m_second_name->m_flags = m_second_name_flags;
 			return second_player_name_command( m_second_name_saved.c_str( ), command, sizeof( command ) ) && run_command( command );
 		}
 		if( !second_player_name_command( name, command, sizeof( command ) ) )
