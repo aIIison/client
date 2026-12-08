@@ -10,9 +10,11 @@
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
 		sits behind it all (backdrop, #243). On a coop map with a recorded
-		partner offered (partner), the card shows You play and the partner's
-		run (#857): its runners, time and demo (partner_state is
-		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed).
+		partner offered (partner), the card shows the start choice
+		(with_partner: 0 alone, 1 with the partner, #881), You play and the
+		partner's run (#857): its runners, time and demo (partner_state is
+		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
+		Retry download shows; partner_usable is off for 3 and 4).
 	-->
 	<style>
 		body {
@@ -93,8 +95,8 @@
 			margin: 4dp 0dp;
 		}
 
-		.partner-start {
-			margin-top: 6dp;
+		.partner-retry {
+			align-self: flex-start;
 		}
 
 		.partner-value {
@@ -163,7 +165,7 @@
 	<div class="row grow main">
 		<div class="column grow">
 			<div class="table-head">
-				<span class="col-num">#</span><span class="col-name">Map</span><span class="col-file">File</span>
+				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-file">File</span>
 			</div>
 			<div class="table grow maps" data-class-dense="rows.size &gt; 9">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
@@ -174,7 +176,7 @@
 			</div>
 		</div>
 
-		<div class="card detail" data-if="selected &gt;= 0">
+		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ where }}</span>
 				<span class="detail-name">{{ name }}</span>
@@ -182,11 +184,18 @@
 			</div>
 			<span class="note">Practice mode: savestates, noclip and the other practice tools are on, and nothing is timed as a run.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Start the map in challenge mode, with its timer and the Restart key</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Start the chamber in challenge mode, with its timer and the Restart key</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 			<div class="column partner swap" data-class-hidden="!partner">
 				<span class="eyebrow">Recorded partner</span>
+				<div class="setting">
+					<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">Who plays the other robot</span></div>
+					<div class="segmented">
+						<div class="segment" data-class-selected="with_partner == 0" data-event-click="start_with(0)">Alone</div>
+						<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable" data-event-click="start_with(1)">With recorded partner</div>
+					</div>
+				</div>
 				<div class="setting">
 					<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
 					<div class="segmented">
@@ -197,8 +206,8 @@
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
 				<div class="stat-line"><span>Demo</span><span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span></div>
-				<span class="note">In Solo Co-op and challenge mode, the other robot replays the run chosen on the Board tab, or the world record.</span>
-				<div class="button partner-start" data-event-click="start_partner()">With a recorded partner</div>
+				<div class="button small partner-retry swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+				<span class="note">With a recorded partner, the chamber starts in Solo Co-op and challenge mode, and the other robot replays the run above.</span>
 			</div>
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
@@ -209,8 +218,9 @@
 
 	<div class="row footer">
 		<div class="hints" style="gap: 22dp;">
-			<span class="hint"><span class="kbd">↑↓</span>Select map</span>
+			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
+			<span class="hint swap" data-class-hidden="partner == 0"><span class="kbd">Tab</span>Alone or with partner</span>
 			<span class="hint"><span class="kbd">Enter</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
