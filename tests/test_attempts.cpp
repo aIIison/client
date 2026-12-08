@@ -267,11 +267,16 @@ namespace p2sr::tests {
 			return chamber;
 		}
 
-		// rounding to the nearest tick, and the bounds.
-		bool test_stats_mean( ) {
-			const std::int32_t times[]{ 600, 601, 601, 601 };
-			return attempts::mean_ticks( times, 4 ) == 601 && attempts::mean_ticks( times, 2 ) == 601 && attempts::mean_ticks( times, 1 ) == 600 &&
-			       attempts::mean_ticks( times, 0 ) == no_time && attempts::mean_ticks( nullptr, 3 ) == no_time;
+		// the finish rate and the reset shares (#876): whole percent, rounded,
+		// and a share that rounds to nothing or everything says it isn't.
+		bool test_stats_shares( ) {
+			const auto share = []( std::uint64_t part, std::uint64_t whole ) {
+				char text[ 8 ]{ };
+				display::format_share( part, whole, text, sizeof( text ) );
+				return std::string{ text };
+			};
+			return share( 3, 1000 ) == "<1%" && share( 5, 1000 ) == "1%" && share( 4, 6 ) == "67%" && share( 999, 1000 ) == ">99%" && share( 1000, 1000 ) == "100%" &&
+			       share( 0, 1000 ) == "0%" && share( 0, 0 ) == "0%" && share( 1, 1 ) == "100%";
 		}
 
 		// no attempts: counts of 0, every time missing, an empty reset map;
@@ -289,12 +294,13 @@ namespace p2sr::tests {
 			attempts::build_stats( input, view );
 
 			return !unknown.m_has_reset_map && text_is( view.m_attempts, "0" ) && !view.m_has_attempts && text_is( view.m_finished, display::missing_text ) &&
-			       text_is( view.m_rate, display::missing_text ) && !view.m_has_average && text_is( view.m_average, display::missing_text ) &&
-			       text_is( view.m_average_note, "No finished runs yet" ) && !view.m_has_best && text_is( view.m_best, display::missing_text ) && view.m_has_reset_map &&
-			       view.m_resets == 0 && view.m_reset_row_count == 0 && text_is( view.m_reset_note, "" );
+			       text_is( view.m_rate, display::missing_text ) && !view.m_has_median && text_is( view.m_median, display::missing_text ) && text_is( view.m_median_note, "" ) &&
+			       !view.m_has_best && text_is( view.m_best, display::missing_text ) && !view.m_has_reset_map && view.m_resets == 0 && view.m_reset_row_count == 0 &&
+			       text_is( view.m_reset_note, "" );
 		}
 
-		// one attempt: a finish, then a reset in a chamber without splits.
+		// one attempt: a finish, then a reset in a chamber without splits,
+		// which is one segment and has no reset map (#876).
 		bool test_stats_one( ) {
 			const std::int32_t      history[]{ 600 };
 			attempts::stats_input_t input{ };
@@ -304,7 +310,7 @@ namespace p2sr::tests {
 			attempts::stats_view_t finished;
 			attempts::build_stats( input, finished );
 			const bool one_finish = text_is( finished.m_attempts, "1" ) && text_is( finished.m_finished, "1 / 1" ) && text_is( finished.m_rate, "100%" ) &&
-			                        finished.m_has_average && text_is( finished.m_average, shown_time( 600 ).c_str( ) ) && text_is( finished.m_average_note, "Average of 1 finished run" ) &&
+			                        finished.m_has_median && text_is( finished.m_median, shown_time( 600 ).c_str( ) ) && text_is( finished.m_median_note, "Median of 1 finished run" ) &&
 			                        text_is( finished.m_best, shown_time( 600 ).c_str( ) ) && !finished.m_has_reset_map;
 
 			const std::uint32_t counts[]{ 1 };
@@ -314,11 +320,20 @@ namespace p2sr::tests {
 			input.m_reset_segments = 1;
 			attempts::stats_view_t reset;
 			attempts::build_stats( input, reset );
-			const attempts::reset_map_row_t& row = reset.m_reset_rows[ 0 ];
+			const bool one_segment = text_is( reset.m_finished, "0 / 1" ) && text_is( reset.m_rate, "0%" ) && !reset.m_has_median &&
+			                         text_is( reset.m_median_note, "No finished runs yet" ) && !reset.m_has_reset_map && reset.m_reset_row_count == 0;
 
-			return one_finish && text_is( reset.m_finished, "0 / 1" ) && text_is( reset.m_rate, "0%" ) && !reset.m_has_average && reset.m_resets == 1 &&
-			       reset.m_reset_row_count == 1 && text_is( row.m_name, "End" ) && text_is( row.m_count, "1" ) && text_is( row.m_share, "100%" ) && row.m_width == 100 && row.m_most &&
-			       text_is( reset.m_reset_note, "Most resets: End \xC2\xB7 100%" );
+			// with a split, the same reset is broken down by segment.
+			split_t door{ };
+			copy_text( door.m_name, "Door" );
+			input.m_splits      = &door;
+			input.m_split_count = 1;
+			attempts::stats_view_t split;
+			attempts::build_stats( input, split );
+			const attempts::reset_map_row_t& row = split.m_reset_rows[ 0 ];
+
+			return one_finish && one_segment && split.m_has_reset_map && split.m_resets == 1 && split.m_reset_row_count == 1 && text_is( row.m_name, "Door" ) &&
+			       text_is( row.m_count, "1" ) && text_is( row.m_share, "100%" ) && row.m_width == 100 && row.m_most && text_is( split.m_reset_note, "Most resets: Door \xC2\xB7 100%" );
 		}
 
 		// 1000 attempts over named splits: shares round to the nearest, a
@@ -346,8 +361,8 @@ namespace p2sr::tests {
 			attempts::build_stats( input, view );
 			const auto& rows = view.m_reset_rows;
 
-			const bool numbers = text_is( view.m_attempts, "1000" ) && text_is( view.m_finished, "3 / 1000" ) && text_is( view.m_rate, "0%" ) &&
-			                     text_is( view.m_average, shown_time( 1032 ).c_str( ) ) && text_is( view.m_average_note, "Average of the last 64 finished runs" ) &&
+			const bool numbers = text_is( view.m_attempts, "1000" ) && text_is( view.m_finished, "3 / 1000" ) && text_is( view.m_rate, "<1%" ) &&
+			                     text_is( view.m_median, shown_time( 1032 ).c_str( ) ) && text_is( view.m_median_note, "Median of the last 64 finished runs" ) &&
 			                     text_is( view.m_best, shown_time( 990 ).c_str( ) );
 			const bool map = view.m_resets == 997 && view.m_reset_row_count == 4 && text_is( rows[ 0 ].m_name, "Door" ) && text_is( rows[ 0 ].m_count, "400" ) &&
 			                 text_is( rows[ 0 ].m_share, "40%" ) && rows[ 0 ].m_width == 100 && rows[ 0 ].m_most && text_is( rows[ 1 ].m_name, "Fling" ) &&
@@ -363,6 +378,8 @@ namespace p2sr::tests {
 			input.m_chamber                          = chamber_counts( 3, 0, no_time );
 			input.m_resets                           = far;
 			input.m_reset_segments                   = attempts::reset_segment_count + 2;
+			input.m_splits                           = splits;
+			input.m_split_count                      = 4;
 			attempts::stats_view_t folded;
 			attempts::build_stats( input, folded );
 
@@ -405,8 +422,8 @@ namespace p2sr::tests {
 			// one reset before the door, one after it.
 			attempts::stats_view_t view;
 			attempts::read_stats( &store, "sp_a1_intro3", timer::cm_category, view );
-			const bool chamber = text_is( view.m_attempts, "6" ) && text_is( view.m_finished, "4 / 6" ) && text_is( view.m_rate, "66%" ) &&
-			                     text_is( view.m_average, shown_time( 733 ).c_str( ) ) && text_is( view.m_average_note, "Average of 3 finished runs" ) &&
+			const bool chamber = text_is( view.m_attempts, "6" ) && text_is( view.m_finished, "4 / 6" ) && text_is( view.m_rate, "67%" ) &&
+			                     text_is( view.m_median, shown_time( 700 ).c_str( ) ) && text_is( view.m_median_note, "Median of 3 finished runs" ) &&
 			                     text_is( view.m_best, shown_time( 600 ).c_str( ) ) && view.m_reset_row_count == 2 && text_is( view.m_reset_rows[ 0 ].m_name, "Door" ) &&
 			                     text_is( view.m_reset_rows[ 1 ].m_name, "End" ) && view.m_reset_rows[ 0 ].m_most && text_is( view.m_reset_rows[ 1 ].m_share, "50%" );
 
@@ -430,7 +447,7 @@ namespace p2sr::tests {
 		    { "attempts counts", test_counts },
 		    { "attempts session", test_session },
 		    { "attempts session lifecycle", test_session_lifecycle },
-		    { "attempts stats mean", test_stats_mean },
+		    { "attempts stats shares", test_stats_shares },
 		    { "attempts stats none", test_stats_none },
 		    { "attempts stats one", test_stats_one },
 		    { "attempts stats many", test_stats_many },

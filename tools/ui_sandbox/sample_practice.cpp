@@ -29,10 +29,16 @@ namespace p2sr::sandbox {
 		m_player = partner.find( "orange" ) != std::string::npos ? robot_t::orange : robot_t::blue;
 
 		practice::PracticeScreen::sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_config  = &m_config;
-		sources.m_events  = &m_events;
-		sources.m_actions = { &start_map, this };
+		sources.m_ui                      = &m_ui;
+		sources.m_config                  = &m_config;
+		sources.m_events                  = &m_events;
+		sources.m_actions                 = { &start_map, this };
+		sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool ) {
+			char text[ 160 ];
+			std::snprintf( text, sizeof( text ), "The game would start %s in practice and open its trigger editor", map );
+			static_cast< SamplePractice* >( context )->m_ui.toast( text, toast_t::success );
+			return true;
+		};
 		if( !partner.empty( ) ) {
 			sources.m_actions.m_start_partner   = &start_partner;
 			sources.m_actions.m_partner_offered = []( void* ) {

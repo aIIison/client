@@ -28,7 +28,10 @@ namespace p2sr::menu {
 		};
 
 		const ui_field_t recent_fields[]{
+		    { "index", ui_value_t::integer, offsetof( recent_pb_t, m_index ), 0 },
 		    { "name", ui_value_t::text, offsetof( recent_pb_t, m_name ), sizeof( recent_pb_t::m_name ) },
+		    { "number", ui_value_t::text, offsetof( recent_pb_t, m_number ), sizeof( recent_pb_t::m_number ) },
+		    { "ago", ui_value_t::text, offsetof( recent_pb_t, m_ago ), sizeof( recent_pb_t::m_ago ) },
 		    { "time", ui_value_t::text, offsetof( recent_pb_t, m_time ), sizeof( recent_pb_t::m_time ) },
 		    { "delta", ui_value_t::text, offsetof( recent_pb_t, m_delta ), sizeof( recent_pb_t::m_delta ) },
 		};
@@ -77,7 +80,8 @@ namespace p2sr::menu {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "confirm_quit", &m_confirm_quit ) &&
+		             m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
 		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
 		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
@@ -88,10 +92,11 @@ namespace p2sr::menu {
 		             ui.bind_list( m_model, "recent", recent_fields, sizeof( recent_fields ) / sizeof( recent_fields[ 0 ] ), view.m_recent.data( ), sizeof( recent_pb_t ), &view.m_recent_count );
 
 		const ui_field_t status_fields[]{
+		    { "index", ui_value_t::integer, offsetof( status_row_t, m_index ), 0 },
 		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
 		    { "on", ui_value_t::toggle, offsetof( status_row_t, m_on ), 0 },
 		};
-		bound = bound && ui.bind_list( m_model, "status", status_fields, 2, m_status.data( ), sizeof( status_row_t ), &m_status_count );
+		bound = bound && ui.bind_list( m_model, "status", status_fields, sizeof( status_fields ) / sizeof( status_fields[ 0 ] ), m_status.data( ), sizeof( status_row_t ), &m_status_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -116,6 +121,16 @@ namespace p2sr::menu {
 			std::int32_t key{ };
 			if( argument_number( arguments, count, key ) )
 				static_cast< MenuScreen* >( context )->key( key );
+		} );
+		event( "recent", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< MenuScreen* >( context )->open_recent( index );
+		} );
+		event( "status", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< MenuScreen* >( context )->open_status( index );
 		} );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -167,6 +182,7 @@ namespace p2sr::menu {
 		// the pictures start at the Continue card's chamber, then go on in a
 		// new order every time the menu comes back.
 		refresh( );
+		m_confirm_quit       = false;
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
 		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "", static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
@@ -187,6 +203,7 @@ namespace p2sr::menu {
 	void MenuScreen::set_status( const char* const* texts, const bool* on, std::size_t count ) {
 		m_status_count = count < max_status ? count : max_status;
 		for( std::size_t index = 0; index < m_status_count; ++index ) {
+			m_status[ index ].m_index = static_cast< std::int32_t >( index );
 			std::snprintf( m_status[ index ].m_text, sizeof( m_status[ index ].m_text ), "%s", texts && texts[ index ] ? texts[ index ] : "" );
 			m_status[ index ].m_on = on && on[ index ];
 		}
@@ -202,6 +219,9 @@ namespace p2sr::menu {
 		if( focus < 0 || focus >= static_cast< std::int32_t >( entry_t::count ) || ( focus == static_cast< std::int32_t >( entry_t::resume ) && !m_view.m_has_continue ) )
 			return;
 
+		// another entry drops Quit's question.
+		if( focus != m_focus )
+			m_confirm_quit = false;
 		m_focus = focus;
 		publish( );
 	}
@@ -230,11 +250,22 @@ namespace p2sr::menu {
 				set_focus( static_cast< std::int32_t >( entry_t::challenge_mode ) );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			activate( static_cast< entry_t >( m_focus ) );
+			break;
+		case ui_key::escape:
+			if( m_confirm_quit ) {
+				m_confirm_quit = false;
+				publish( );
+			}
 			break;
 		case ui_key::tab:
 			if( m_sources.m_actions.m_set_mode )
 				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			break;
+		case ui_key::c:
+			if( g_badge_click.m_open )
+				g_badge_click.m_open( g_badge_click.m_context );
 			break;
 		case ui_key::f1:
 			activate( entry_t::settings );
@@ -249,10 +280,14 @@ namespace p2sr::menu {
 		set_focus( static_cast< std::int32_t >( entry ) );
 
 		if( entry == entry_t::quit ) {
-			if( actions.m_quit )
+			// the first press asks; the next one quits.
+			m_confirm_quit = !m_confirm_quit;
+			publish( );
+			if( !m_confirm_quit && actions.m_quit )
 				actions.m_quit( actions.m_context );
 			return;
 		}
+		m_confirm_quit = false;
 		if( entry == entry_t::resume ) {
 			if( !m_view.m_has_continue || !actions.m_resume || !actions.m_resume( actions.m_context, m_view.m_continue_map ) )
 				notice( "Nothing to resume yet" );
@@ -267,6 +302,28 @@ namespace p2sr::menu {
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", target.m_name );
 			notice( text );
 		}
+	}
+
+	bool MenuScreen::open_recent( std::int32_t index ) {
+		const menu_actions_t& actions = m_sources.m_actions;
+		if( index < 0 || static_cast< std::size_t >( index ) >= m_view.m_recent_count )
+			return false;
+		if( actions.m_open_chamber && actions.m_open_chamber( actions.m_context, m_view.m_recent[ index ].m_map ) )
+			return true;
+
+		notice( "That chamber can't open in Challenge mode" );
+		return false;
+	}
+
+	bool MenuScreen::open_status( std::int32_t index ) {
+		const menu_actions_t& actions = m_sources.m_actions;
+		if( index < 0 || static_cast< std::size_t >( index ) >= m_status_count )
+			return false;
+		if( actions.m_open_setting && actions.m_open_setting( actions.m_context, m_status[ index ].m_text ) )
+			return true;
+
+		notice( "Settings isn't available yet" );
+		return false;
 	}
 
 	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {

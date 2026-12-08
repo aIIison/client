@@ -33,6 +33,11 @@ namespace p2sr::display {
 	// part of a whole: "7 / 12".
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
 
+	// a share of a whole in whole percent, rounded: "34%". a share that
+	// rounds to nothing says "<1%", one that rounds to everything without
+	// being all of it ">99%"; "0%" for an empty whole.
+	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept;
+
 	// a date and time, UTC, to the minute: "2026-11-30 14:05".
 	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 

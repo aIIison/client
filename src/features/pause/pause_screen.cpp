@@ -12,7 +12,7 @@ namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
 		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber, entry_t::swap_host, entry_t::settings,
-		                           entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
+		                           entry_t::hud_layout, entry_t::edit_triggers, entry_t::exit_to_menu, entry_t::quit };
 		static_assert( sizeof( shown ) / sizeof( shown[ 0 ] ) == static_cast< std::size_t >( entry_t::count ), "every entry is shown once" );
 
 		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::count ) - 1;
@@ -138,7 +138,8 @@ namespace p2sr::pause {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) &&
+		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
+		             ui.bind_toggle( m_model, "confirm_switch", &m_confirm_switch ) && m_badge.bind( ui, m_model ) &&
 		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) && ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
 		             ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) && ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart ) &&
 		             ui.bind_toggle( m_model, "restart_run", &m_view.m_restart_run ) &&
@@ -191,11 +192,9 @@ namespace p2sr::pause {
 				static_cast< PauseScreen* >( context )->activate( static_cast< entry_t >( entry ) );
 		} );
 		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*                  screen  = static_cast< PauseScreen* >( context );
-			const pause_actions_t& actions = screen->m_sources.m_actions;
-			std::int32_t           mode{ };
-			if( argument_number( arguments, count, mode ) && mode != screen->m_mode && actions.m_set_mode )
-				actions.m_set_mode( actions.m_context, mode == 0 ? run_mode_t::run : run_mode_t::practice );
+			std::int32_t mode{ };
+			if( argument_number( arguments, count, mode ) )
+				static_cast< PauseScreen* >( context )->switch_mode( mode == 0 ? run_mode_t::run : run_mode_t::practice );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -241,8 +240,10 @@ namespace p2sr::pause {
 			copy_text( m_view.m_select_note, "Not available here" );
 		}
 		read_swap( );
-		m_focus   = static_cast< std::int32_t >( entry_t::resume );
-		m_picking = false;
+		m_focus          = static_cast< std::int32_t >( entry_t::resume );
+		m_picking        = false;
+		m_confirm        = -1;
+		m_confirm_switch = false;
 		publish( );
 		if( m_open )
 			return true;
@@ -283,6 +284,9 @@ namespace p2sr::pause {
 		if( focus < 0 || focus > last_entry || off )
 			return;
 
+		// another entry drops the question.
+		if( focus != m_focus )
+			drop_question( );
 		m_focus = focus;
 		publish( );
 	}
@@ -404,7 +408,6 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::key( std::int32_t key ) {
-		const pause_actions_t& actions = m_sources.m_actions;
 		if( picking( ) ) {
 			switch( key ) {
 			case ui_key::up:
@@ -445,14 +448,21 @@ namespace p2sr::pause {
 			move_focus( 1 );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			activate( static_cast< entry_t >( m_focus ) );
 			break;
 		case ui_key::escape:
-			activate( entry_t::resume );
+			if( drop_question( ) )
+				publish( );
+			else
+				activate( entry_t::resume );
 			break;
 		case ui_key::tab:
-			if( actions.m_set_mode )
-				actions.m_set_mode( actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			switch_mode( m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			break;
+		case ui_key::c:
+			if( g_badge_click.m_open )
+				g_badge_click.m_open( g_badge_click.m_context );
 			break;
 		case ui_key::f1:
 			activate( entry_t::settings );
@@ -465,6 +475,9 @@ namespace p2sr::pause {
 	void PauseScreen::activate( entry_t entry ) {
 		const pause_actions_t& actions = m_sources.m_actions;
 		void* const            context = actions.m_context;
+		if( ask_first( entry ) )
+			return;
+
 		switch( entry ) {
 		case entry_t::resume:
 			close( );
@@ -507,6 +520,14 @@ namespace p2sr::pause {
 			if( !actions.m_hud_layout || !actions.m_hud_layout( context ) )
 				notice( "The HUD layout editor isn't available" );
 			break;
+		case entry_t::edit_triggers:
+			set_focus( static_cast< std::int32_t >( entry ) );
+			// the editor closes the menu and resumes when it opens, and says why when it can't.
+			if( !actions.m_edit_triggers )
+				notice( "The trigger editor isn't available" );
+			else
+				actions.m_edit_triggers( context );
+			break;
 		case entry_t::swap_host:
 			if( !m_swap.m_can_act ) {
 				if( m_swap.m_shown )
@@ -524,9 +545,51 @@ namespace p2sr::pause {
 		}
 	}
 
+	bool PauseScreen::ask_first( entry_t entry ) {
+		const pause_actions_t& actions = m_sources.m_actions;
+		const bool             leaves  = entry == entry_t::exit_to_menu || entry == entry_t::quit || ( entry == entry_t::restart && m_view.m_can_restart );
+		const auto             index   = static_cast< std::int32_t >( entry );
+		if( !leaves || m_confirm == index || !actions.m_run_going || !actions.m_run_going( actions.m_context ) ) {
+			drop_question( );
+			return false;
+		}
+
+		set_focus( index );
+		m_confirm_switch = false;
+		m_confirm        = index;
+		publish( );
+		return true;
+	}
+
+	bool PauseScreen::drop_question( ) {
+		const bool asked = m_confirm >= 0 || m_confirm_switch;
+		m_confirm        = -1;
+		m_confirm_switch = false;
+		return asked;
+	}
+
+	void PauseScreen::switch_mode( run_mode_t mode ) {
+		const pause_actions_t& actions = m_sources.m_actions;
+		if( ( mode == run_mode_t::practice ) == ( m_mode != 0 ) || !actions.m_set_mode )
+			return;
+
+		// Run to Practice ends a going run: the first press asks.
+		const bool going = mode == run_mode_t::practice && actions.m_run_going && actions.m_run_going( actions.m_context );
+		if( going && !m_confirm_switch ) {
+			m_confirm        = -1;
+			m_confirm_switch = true;
+			publish( );
+			return;
+		}
+		if( drop_question( ) )
+			publish( );
+		actions.m_set_mode( actions.m_context, mode );
+	}
+
 	void PauseScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
-		auto* screen   = static_cast< PauseScreen* >( context );
-		screen->m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
+		auto* screen             = static_cast< PauseScreen* >( context );
+		screen->m_mode           = event.m_mode == run_mode_t::run ? 0 : 1;
+		screen->m_confirm_switch = false;
 		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
 		if( screen->picking( ) )
 			screen->m_panel.select( screen->m_picked );

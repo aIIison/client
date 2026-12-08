@@ -2594,13 +2594,18 @@ namespace p2sr::tests {
 			                  std::strcmp( view.m_continue_detail, "Challenge mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.41" ) == 0 &&
 			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
 
-			// recent PBs, newest first, with what each one improved.
-			const bool recent = view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.12" ) == 0 && view.m_recent[ 1 ].m_delta[ 0 ] == '\0' && std::strcmp( view.m_recent[ 2 ].m_delta, "-0.05" ) == 0;
+			// recent PBs, newest first, with what each one improved and when:
+			// one row per chamber, its newest PB (#877).
+			const bool recent = view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.12" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_map, "sp_a1_intro2" ) == 0 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_number, "02" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_ago, "1 min ago" ) == 0 && view.m_recent[ 1 ].m_index == 1 &&
+			                    std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0 && std::strcmp( view.m_recent[ 1 ].m_delta, "-0.05" ) == 0;
+			if( !recent )
+				std::printf( "  recent: %zu, %s / %s\n", view.m_recent_count, view.m_recent[ 0 ].m_ago, view.m_recent[ 1 ].m_name );
 
 			// nothing to continue, and no WR yet.
 			menu::build_view( store.m_store, "", 0, no_time, view );
-			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 && view.m_recent_count == 3;
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 && view.m_recent_count == 2;
 			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
 
 			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
@@ -2616,15 +2621,15 @@ namespace p2sr::tests {
 			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 && view.m_attempts == 0;
 
 			// #360: Portal Carousel's local PBs are slower than its board time,
-			// so Recent PBs leaves them out; Smooth Jazz's stay.
-			const bool beaten = view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0 && std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0;
+			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
+			const bool beaten = view.m_recent_count == 1 && std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
 
 			// a board time slower than the local PB: the local PB shows, its
 			// gain measured against the better of the board time and the PB before.
 			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
 			store.m_store.set_board_pbs( "cm", slower, 1 );
 			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
+			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
 			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
 
 			return card && recent && empty && unknown && board && board_only && beaten && local;
@@ -2724,6 +2729,16 @@ namespace p2sr::tests {
 			screen.key( 70 );   // Tab: practice
 			const bool practice = screen.mode( ) == run_mode_t::practice;
 			screen.key( 70 );
+			// Quit asks first (#877): Escape or another entry drops the
+			// question, a second press quits.
+			screen.activate( menu::entry_t::quit );
+			const bool asked = screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
+			screen.key( 81 );
+			const bool dropped = !screen.confirming_quit( );
+			screen.activate( menu::entry_t::quit );
+			screen.key( 91 );
+			const bool moved = !screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
+			screen.activate( menu::entry_t::quit );
 			screen.activate( menu::entry_t::quit );
 
 			const std::string expected = "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
@@ -2731,7 +2746,8 @@ namespace p2sr::tests {
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
 			screen.remove( );
-			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && asked && dropped && moved && log.m_log == expected &&
+			       screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
