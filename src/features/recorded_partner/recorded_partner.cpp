@@ -22,6 +22,11 @@ namespace p2sr::recorded_partner {
 		// faster than the game lets a player move (sv_maxvelocity on each
 		// axis): a portal, not a speed.
 		constexpr float fastest{ 6100.0f };
+
+		// a map the partner can play: coop, and its name fits.
+		bool partner_map( const char* map ) noexcept {
+			return map && std::strncmp( map, "mp_coop", 7 ) == 0 && std::strlen( map ) < max_map_name;
+		}
 	}
 
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks ) noexcept {
@@ -178,10 +183,18 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool RecordedPartner::arm( const char* map ) {
-		if( !m_installed || !m_enabled || !map || std::strncmp( map, "mp_coop", 7 ) != 0 || std::strlen( map ) >= sizeof( m_map ) )
+		if( !m_installed || !m_enabled || !partner_map( map ) )
 			return false;
 
 		stop( );
+		m_session = true;
+		return arm_map( map );
+	}
+
+	// the partner for one map of the session, its run chosen as for the
+	// first: the Board tab's, else the WR.
+	bool RecordedPartner::arm_map( const char* map ) {
+		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
 		const char* robot = m_sources.m_config->text( m_robot_setting );
 		m_robot           = robot && std::strcmp( robot, "blue" ) == 0 ? robot_t::blue : robot_t::orange;
@@ -191,6 +204,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	void RecordedPartner::stop( ) {
+		drop( );
+		m_session = m_session_started = m_left_to_menu = false;
+	}
+
+	// the partner in play goes; the session stays.
+	void RecordedPartner::drop( ) {
 		join_loader( );
 		if( m_source_set && m_sources.m_set_source )
 			m_sources.m_set_source( m_sources.m_context, robot_slot( m_robot ), nullptr, nullptr );
@@ -268,7 +287,7 @@ namespace p2sr::recorded_partner {
 		m_loaded.store( false, std::memory_order_relaxed );
 		if( !m_load_ok ) {
 			say( "The partner's demo couldn't be read, so there is no recorded partner" );
-			stop( );
+			drop( );
 			return;
 		}
 
@@ -282,10 +301,22 @@ namespace p2sr::recorded_partner {
 		               m_robot == robot_t::blue ? "blue" : "orange", m_commands.size( ), m_run_start, m_last_command, m_commands.front( ).m_tick );
 	}
 
+	// in a session every coop map arms the partner for it (the same map, a
+	// restart, keeps it); any other map ends the session.
 	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && ( !event.m_map || std::strcmp( event.m_map, partner.m_map ) != 0 ) )
+		auto& partner          = *static_cast< RecordedPartner* >( context );
+		partner.m_left_to_menu = false;
+		if( !partner.m_session )
+			return;
+		if( !partner_map( event.m_map ) ) {
 			partner.stop( );
+			return;
+		}
+		if( std::strcmp( event.m_map, partner.m_map ) == 0 )
+			return;
+
+		console_print( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
+		partner.arm_map( event.m_map );
 	}
 
 	// the level's start is the timeline's: the run's start in the demo. the
@@ -295,10 +326,11 @@ namespace p2sr::recorded_partner {
 		if( !partner.armed( ) || !event.m_map || std::strcmp( event.m_map, partner.m_map ) != 0 )
 			return;
 
-		partner.m_level_start = event.m_tick;
-		partner.m_last_tick   = -1;
-		partner.m_last_sync   = -1;
-		partner.m_ended       = false;
+		partner.m_session_started = true;
+		partner.m_level_start     = event.m_tick;
+		partner.m_last_tick       = -1;
+		partner.m_last_sync       = -1;
+		partner.m_ended           = false;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_source_set ) {
@@ -318,7 +350,7 @@ namespace p2sr::recorded_partner {
 
 	void RecordedPartner::on_frame( void* context, const frame_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_state )
+		if( partner.m_session && event.m_state )
 			partner.frame( *event.m_state );
 	}
 
@@ -333,7 +365,15 @@ namespace p2sr::recorded_partner {
 		               run_tick_for( event.m_tick, partner.m_level_start, partner.m_run_start ) );
 	}
 
+	// the menu ends a session once a level of it started (a start from a
+	// map passes the menu before its own load).
 	void RecordedPartner::frame( const game_state_t& state ) {
+		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
+			console_print( "[p2sr] recorded_partner: the session ended at the menu\n" );
+			stop( );
+			m_left_to_menu = true;
+			return;
+		}
 		if( m_fetching )
 			fetch( );
 		if( m_loaded.load( std::memory_order_acquire ) )

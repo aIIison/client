@@ -176,10 +176,28 @@ namespace p2sr {
 		// the run-finished panel (#326) replaces the stock scoreboard,
 		// which hide_cm_popup keeps closed: it opens at each challenge
 		// mode finish while that row is active (finish_opened).
+		// a coop map with a recorded partner (#797): Solo Co-op even beside
+		// a partner, always in challenge mode (#833).
+		static constexpr auto start_partner = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			client.set_mode( run_mode_t::practice );
+			if( !client.m_recorded_partner.arm( map ) )
+				return false;
+			if( client.start_solo_coop( map, true ) )
+				return true;
+			client.m_recorded_partner.stop( );
+			return false;
+		};
+
 		cm::finish_actions_t finish_actions{ };
 		finish_actions.m_context = this;
 		finish_actions.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
-		finish_actions.m_next    = member_callback< &Client::m_cm, &cm::CmScreen::play_map >;
+		// Next chamber passes the menu, which ends a recorded-partner
+		// session; the next chamber carries it on (#854).
+		finish_actions.m_next = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			return client.m_recorded_partner.left_to_menu( ) ? start_partner( context, map ) : client.m_cm.play_map( map );
+		};
 		finish_actions.m_leave   = member_callback< &Client::leave_map >;
 		finish_actions.m_browser = member_callback< &Client::m_cm, &cm::CmScreen::open >;
 		// the attempt's demo, filed at the finish (#350), through the
@@ -300,18 +318,8 @@ namespace p2sr {
 			                              return client.start_map( map, challenge );
 		                              },
 		                               this };
-		// with a recorded partner (#797): Solo Co-op even beside a partner,
-		// always in challenge mode (#833).
-		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.set_mode( run_mode_t::practice );
-			if( !client.m_recorded_partner.arm( map ) )
-				return false;
-			if( client.start_solo_coop( map, true ) )
-				return true;
-			client.m_recorded_partner.stop( );
-			return false;
-		};
+		// with a recorded partner, a session that follows its chamber changes (#854).
+		practice_sources.m_actions.m_start_partner   = start_partner;
 		practice_sources.m_actions.m_partner_offered = []( void* context ) {
 			// offered in run mode too: starting it switches to practice.
 			const auto& client = *static_cast< const Client* >( context );
