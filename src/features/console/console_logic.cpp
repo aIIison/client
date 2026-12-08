@@ -613,4 +613,24 @@ namespace p2sr::console {
 		return walk.m_result;
 	}
 
+	std::int32_t filter_mode( const char* choice ) noexcept {
+		if( !choice )
+			return 0;
+
+		return std::strcmp( choice, filter_console ) == 0 ? 1 : std::strcmp( choice, filter_console_and_top_left ) == 0 ? 2
+		                                                                                                                : 0;
+	}
+
+	std::string text_variable_line( const char* variable, const char* text ) {
+		std::string line{ variable };
+		line += " \"";
+		for( const char* at = text; at && *at; ++at ) {
+			const auto byte = static_cast< unsigned char >( *at );
+			if( byte >= 0x20 && byte != 0x7F && *at != '"' && *at != ';' )
+				line += *at;
+		}
+		line += '"';
+		return line;
+	}
+
 }

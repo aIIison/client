@@ -304,4 +304,17 @@ namespace p2sr::console {
 	// rows come unmarked: their whole text in m_before.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
+	// the console filter setting's choices (#897), as the game's
+	// con_filter_enable takes them: 0 off, 1 the console, 2 the console and
+	// the lines at the top left. an unknown choice is off.
+	inline constexpr const char* filter_off{ "off" };
+	inline constexpr const char* filter_console{ "console" };
+	inline constexpr const char* filter_console_and_top_left{ "console_and_top_left" };
+	std::int32_t                 filter_mode( const char* choice ) noexcept;
+
+	// the console line that sets the game's variable to a text setting's
+	// value: variable "text", the text without the quotes, semicolons and
+	// control characters that would end or split the line (#897).
+	std::string text_variable_line( const char* variable, const char* text );
+
 }

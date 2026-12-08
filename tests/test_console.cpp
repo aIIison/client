@@ -432,8 +432,10 @@ namespace p2sr::tests {
 			return sources;
 		}
 
-		// #847: developer and contimes follow their settings, at the first
-		// frame and on a change, without echoing.
+		// #847, #897: developer 1 and no penetration error boxes once at the
+		// start, with no setting; contimes, con_notifytime and the console
+		// filter follow their settings, at the first frame and on a change
+		// (only the one that changed), without echoing.
 		bool test_engine_settings( ) {
 			Ui                         ui;
 			Events                     events;
@@ -445,20 +447,39 @@ namespace p2sr::tests {
                 static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
 			};
 			game_state_t state{ };
-			bool         ok = console.install( sources );
+			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;" && game.m_ran.empty( );
+			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 8;con_notifytime 8;con_filter_enable 0;con_filter_text \"\";con_filter_text_out \"\";";
+			ok                      = ok && game.m_applied == start && game.m_ran.empty( );
 
-			// nothing again until a setting changes.
+			// nothing again until a setting changes; then only that one.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;";
-			ok = ok && config.set_toggle( config.find( console::Console::developer_setting ), false ) &&
-			     config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
+			ok = ok && game.m_applied == start;
+			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;developer 0;contimes 0;";
+			ok = ok && game.m_applied == start + "contimes 0;";
+
+			// the filter rows apply at the next frame.
+			game.m_applied.clear( );
+			ok = ok && config.set_text( config.find( console::Console::filter_setting ), console::filter_console_and_top_left ) &&
+			     config.set_text( config.find( console::Console::filter_text_setting ), "portal" ) &&
+			     config.set_text( config.find( console::Console::filter_out_setting ), "bad \"x\"; quit" ) &&
+			     config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			ok = ok && game.m_applied == "con_notifytime 3;con_filter_enable 2;con_filter_text \"portal\";con_filter_text_out \"bad x quit\";";
+			game.m_applied.clear( );
+			ok = ok && config.set_text( config.find( console::Console::filter_setting ), console::filter_console );
+			events.dispatch( frame_event_t{ 4, 0.0f, &state } );
+			ok = ok && game.m_applied == "con_filter_enable 1;";
 
 			console.remove( );
 			return ok;
+		}
+
+		bool test_filter_lines( ) {
+			return console::filter_mode( console::filter_off ) == 0 && console::filter_mode( console::filter_console ) == 1 &&
+			       console::filter_mode( console::filter_console_and_top_left ) == 2 && console::filter_mode( "other" ) == 0 && console::filter_mode( nullptr ) == 0 &&
+			       console::text_variable_line( "con_filter_text", "a\tb\"c;d" ) == "con_filter_text \"abcd\"" && console::text_variable_line( "con_filter_text", nullptr ) == "con_filter_text \"\"";
 		}
 
 		// the console key (its toggleconsole bind) and the console's own key
@@ -608,6 +629,7 @@ namespace p2sr::tests {
 		    { "console completions", &test_completions },
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
+		    { "console filter lines", &test_filter_lines },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
 		    { "console history file", &test_history_file },

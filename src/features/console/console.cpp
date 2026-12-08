@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace p2sr::console {
 	namespace {
@@ -27,6 +28,36 @@ namespace p2sr::console {
 
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
+
+		// the Console settings that set a game variable (#847, #897), in
+		// Console::m_engine_settings' order. the one choice is the filter.
+		struct engine_setting_t {
+			setting_info_t m_info;
+			const char*    m_variable;
+		};
+		constexpr setting_choice_t filter_choices[]{
+		    { filter_off, "Off" },
+		    { filter_console, "In the console" },
+		    { filter_console_and_top_left, "In the console and at the top left" },
+		};
+		constexpr engine_setting_t engine_settings[]{
+		    { { Console::notify_lines_setting, "client", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.",
+		        setting_type_t::integer, Console::default_notify_lines, 0.0, Console::max_notify_lines, nullptr },
+		      "contimes" },
+		    { { Console::notify_time_setting, "client", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.",
+		        setting_type_t::integer, Console::default_notify_time, 1.0, Console::max_notify_time, nullptr },
+		      "con_notifytime" },
+		    { { Console::filter_setting, "client", "Console", "Filter lines",
+		        "Show only the console lines that match the two texts below, in the console or also at the top left of the screen.", setting_type_t::choice, 0.0, 0.0, 0.0,
+		        filter_off, filter_choices, std::size( filter_choices ) },
+		      "con_filter_enable" },
+		    { { Console::filter_text_setting, "client", "Console", "Show lines with",
+		        "While Filter lines is on, only lines that contain this text show; empty shows every line.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
+		      "con_filter_text" },
+		    { { Console::filter_out_setting, "client", "Console", "Hide lines with", "While Filter lines is on, lines that contain this text don't show; empty hides none.",
+		        setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
+		      "con_filter_text_out" },
+		};
 
 		// the binds that open the stock console.
 		bool console_binding( const char* binding ) noexcept {
@@ -77,37 +108,16 @@ namespace p2sr::console {
 				m_height_setting     = config.add( height );
 			}
 
-			// developer 1 by default, as the client's console shows the
-			// game's developer lines dimmed; contimes stays the game's 8.
-			m_developer_setting = config.find( developer_setting );
-			if( m_developer_setting == invalid_setting ) {
-				setting_info_t developer{ };
-				developer.m_name        = developer_setting;
-				developer.m_owner       = "client";
-				developer.m_section     = "Console";
-				developer.m_label       = "Developer messages";
-				developer.m_description = "Show the game's developer messages in the console and, for a few seconds, at the top left of the screen.";
-				developer.m_type        = setting_type_t::toggle;
-				developer.m_default     = 1;
-				m_developer_setting     = config.add( developer );
+			// the game's defaults: 8 lines for 8 seconds, no filter.
+			static_assert( std::size( engine_settings ) == engine_setting_count );
+			for( std::size_t index = 0; index < engine_setting_count; ++index ) {
+				const setting_id_t found   = config.find( engine_settings[ index ].m_info.m_name );
+				m_engine_settings[ index ] = found != invalid_setting ? found : config.add( engine_settings[ index ].m_info );
 			}
-			m_notify_setting = config.find( notify_lines_setting );
-			if( m_notify_setting == invalid_setting ) {
-				setting_info_t notify{ };
-				notify.m_name        = notify_lines_setting;
-				notify.m_owner       = "client";
-				notify.m_section     = "Console";
-				notify.m_label       = "Lines at the top left";
-				notify.m_description = "How many recent console lines show at the top left of the screen while developer messages are on; 0 shows none.";
-				notify.m_type        = setting_type_t::integer;
-				notify.m_default     = default_notify_lines;
-				notify.m_minimum     = 0;
-				notify.m_maximum     = max_notify_lines;
-				m_notify_setting     = config.add( notify );
-			}
-			m_listening_config      = config.add_listener( &on_setting, this );
-			m_apply_engine_settings = true;
+			m_listening_config = config.add_listener( &on_setting, this );
+			m_engine_pending   = ( 1u << engine_setting_count ) - 1;
 		}
+		m_start_pending = true;
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -721,7 +731,7 @@ namespace p2sr::console {
 			refresh_keys( );
 
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
-		if( m_apply_engine_settings && enabled )
+		if( ( m_start_pending || m_engine_pending ) && enabled )
 			apply_engine_settings( );
 		if( m_toggle.exchange( false, std::memory_order_acquire ) ) {
 			if( m_open )
@@ -870,25 +880,51 @@ namespace p2sr::console {
 		++m_state_revision;
 	}
 
-	// developer and contimes as the settings say; at the first frame and
-	// whenever one of them changes.
+	// the start lines at the first frame, and each game variable as its
+	// setting says, at the first frame and whenever the setting changes.
 	void Console::apply_engine_settings( ) {
-		m_apply_engine_settings = false;
-		if( !m_sources.m_config || m_developer_setting == invalid_setting || m_notify_setting == invalid_setting )
+		const auto run = m_sources.m_apply ? m_sources.m_apply : m_sources.m_run;
+		if( m_start_pending ) {
+			m_start_pending = false;
+			for( const char* line : start_lines )
+				run( m_sources.m_context, line );
+		}
+
+		const std::uint32_t pending = m_engine_pending;
+		m_engine_pending            = 0;
+		if( !m_sources.m_config )
 			return;
 
-		const auto run = m_sources.m_apply ? m_sources.m_apply : m_sources.m_run;
-		char       line[ 32 ];
-		std::snprintf( line, sizeof( line ), "developer %d", m_sources.m_config->toggle( m_developer_setting ) ? 1 : 0 );
-		run( m_sources.m_context, line );
-		std::snprintf( line, sizeof( line ), "contimes %d", static_cast< int >( m_sources.m_config->integer( m_notify_setting ) ) );
-		run( m_sources.m_context, line );
+		const Config& config = *m_sources.m_config;
+		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
+			const setting_id_t setting = m_engine_settings[ index ];
+			if( !( pending & ( 1u << index ) ) || setting == invalid_setting )
+				continue;
+
+			const engine_setting_t& entry = engine_settings[ index ];
+			char                    line[ 48 ];
+			switch( entry.m_info.m_type ) {
+			case setting_type_t::integer:
+				std::snprintf( line, sizeof( line ), "%s %d", entry.m_variable, static_cast< int >( config.integer( setting ) ) );
+				run( m_sources.m_context, line );
+				break;
+			case setting_type_t::choice:
+				std::snprintf( line, sizeof( line ), "%s %d", entry.m_variable, static_cast< int >( filter_mode( config.text( setting ) ) ) );
+				run( m_sources.m_context, line );
+				break;
+			default:
+				run( m_sources.m_context, text_variable_line( entry.m_variable, config.text( setting ) ).c_str( ) );
+				break;
+			}
+		}
 	}
 
 	void Console::on_setting( void* context, setting_id_t setting ) {
 		auto& console = *static_cast< Console* >( context );
-		if( setting == console.m_developer_setting || setting == console.m_notify_setting )
-			console.m_apply_engine_settings = true;
+		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
+			if( setting == console.m_engine_settings[ index ] )
+				console.m_engine_pending |= 1u << index;
+		}
 	}
 
 	// what the screen shows besides the output: the suggestions, the fields
