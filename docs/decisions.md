@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · A run that had cheats on stays not legal
+**Decision:** The run badge reflects the whole attempt or run, not only the present moment. If
+sv_cheats or host_timescale were changed at any point while an attempt or run was going, it stays
+"Run · not legal" after they are set back, until that attempt is over. Such a run never counts:
+challenge mode already held this for storing attempts and the leaderboard upload, and full game
+runs now do too. Solo Co-op runs, where cheats are allowed, are not affected.
+**Means:** run mode remembers the two settings for the attempt or run going on (#911), with two
+new reasons ("sv_cheats was on in this run", and the same for the timescale). This memory clears
+when the attempt resets or starts again, when a map loads outside a run, or when the mode
+switches. A finish keeps it until the next start, so the badge agrees with the finish panel. The
+pre-run check and the finish panel name the new reasons. A full game run that had a counting
+reason is no longer stored, so it can't set a PB or golds. Wiki: What-counts-as-a-legal-run.
+
 ### 2026-12-08 · maintainer · Searching never freezes the menu
 **Decision:** Typing in a search field must never stall the menu. What a key costs has to stay
 well inside one frame, and the results still fade instead of popping. Moving work to another

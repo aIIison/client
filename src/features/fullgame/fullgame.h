@@ -331,6 +331,13 @@ namespace p2sr::fullgame {
 		// null gives nothing. false, with why, when it couldn't.
 		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
 		void* m_give_context{ };
+
+		// run mode's reasons a run doesn't count (run_mode::counting_reasons
+		// of the badge), read every frame a map is played so a setting
+		// changed for a moment still marks the run, as the cm timer does.
+		// null: every run counts.
+		std::uint32_t ( *m_not_legal )( void* context ){ };
+		void* m_not_legal_context{ };
 	};
 
 	class Timer {
@@ -406,6 +413,19 @@ namespace p2sr::fullgame {
 		// finished, 0 when idle.
 		std::int32_t ticks( ) const noexcept {
 			return m_ticks;
+		}
+
+		// every reason (m_not_legal's bits) the setup had at any point of the
+		// running (or last) run.
+		std::uint32_t not_legal( ) const noexcept {
+			return m_not_legal;
+		}
+
+		// the running (or last) run counts: run mode from start to end, and
+		// a legal setup. one that doesn't is never stored, so it is no PB
+		// or gold; a practice one is stored as practice, which isn't either.
+		bool counts( ) const noexcept {
+			return !m_practice && m_not_legal == 0;
 		}
 
 		// the PB's final time for this category; no_time without one.
@@ -584,6 +604,7 @@ namespace p2sr::fullgame {
 		double               m_extra_seconds{ };  // loads (without load removal) and the menu (SLA), by frame time
 		std::int64_t         m_started_at{ };
 		bool                 m_practice{ };
+		std::uint32_t        m_not_legal{ };  // every reason this run had (counts( ))
 		bool                 m_run_coop{ };
 		std::uint32_t        m_ends_fired{ };                    // bit per end rule
 		char                 m_segment_map[ max_store_map ]{ };  // where the current split began

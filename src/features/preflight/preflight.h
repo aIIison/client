@@ -47,7 +47,7 @@ namespace p2sr::preflight {
 		bool         m_can_fix;     // its button can act now
 	};
 
-	// more than the badge can give: six counting reasons, the pending rows
+	// more than the badge can give: eight counting reasons, the pending rows
 	// and the modpacks.
 	constexpr std::size_t max_lines = 24;
 

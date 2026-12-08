@@ -21,6 +21,7 @@ namespace p2sr::tests {
 			fullgame::Timer m_timer;
 			game_state_t    m_state{ };
 			std::uint64_t   m_frame{ };
+			std::uint32_t   m_not_legal{ };  // run mode's reasons right now
 
 			static std::int64_t fixed_clock( ) {
 				return 1700000000;
@@ -28,7 +29,12 @@ namespace p2sr::tests {
 
 			bool install( const char* folder, Config* config = nullptr ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
-				return ( !folder || m_store.open( folder ) ) && m_timer.install( { &m_events, folder ? &m_store : nullptr, config, &fixed_clock } );
+				fullgame::fullgame_sources_t sources{ &m_events, folder ? &m_store : nullptr, config, &fixed_clock };
+				sources.m_not_legal = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_not_legal;
+				};
+				sources.m_not_legal_context = this;
+				return ( !folder || m_store.open( folder ) ) && m_timer.install( sources );
 			}
 
 			// a frame at this tick; frame time only counts between levels.
@@ -214,6 +220,52 @@ namespace p2sr::tests {
 				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
 
 			return first && practiced && counted;
+		}
+
+		// a run the setup kept from counting, even for one frame in a map
+		// (sv_cheats on and off again), is never stored: no PB, no gold, no
+		// attempt. what the badge says on a loading screen isn't counted.
+		bool test_fullgame_legality( ) {
+			TempFolder folder{ "fullgame" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			constexpr std::uint32_t cheats = 1u << 1;
+			const auto              run    = [ & ]( bool cheat ) {
+                rig.load( "sp_a1_intro1", 0 );
+                rig.input( "camera_intro", "TeleportToView", "", 10 );
+                rig.m_not_legal = cheat ? cheats : 0;
+                rig.frame( 20 );
+                rig.m_not_legal = 0;
+                rig.level_end( 210 );
+                rig.load( "sp_a4_finale4", 0 );
+                rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+                return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
+			};
+			const auto stats = [ & ]( ) {
+				chamber_stats_t stats{ };
+				rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats );
+				return stats;
+			};
+
+			const bool cheated = run( true ) && !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == cheats && rig.m_timer.sum_of_best( ) == no_time && stats( ).m_attempts == 0;
+			const bool loading = [ & ]( ) {
+				rig.load( "sp_a1_intro1", 0 );
+				rig.input( "camera_intro", "TeleportToView", "", 10 );
+				rig.m_not_legal       = cheats;
+				rig.m_state.m_loading = true;
+				rig.frame( 20 );
+				rig.m_state.m_loading = false;
+				rig.m_not_legal       = 0;
+				rig.frame( 30 );
+				return rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.counts( );
+			}( );
+			const bool counted = run( false ) && rig.m_timer.counts( ) && stats( ).m_pb_ticks == 290;
+			if( !( cheated && loading && counted ) )
+				std::printf( "  cheated=%d loading=%d counted=%d\n", cheated, loading, counted );
+
+			return cheated && loading && counted;
 		}
 
 		// the fullgame HUD element's sum of best, the last split's possible
@@ -1169,6 +1221,7 @@ namespace p2sr::tests {
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame hud gold", test_fullgame_hud_gold },
 		    { "fullgame practice golds", test_fullgame_practice_golds },
+		    { "fullgame legality", test_fullgame_legality },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },

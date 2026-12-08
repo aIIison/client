@@ -79,6 +79,15 @@ namespace p2sr::tests {
 			    !shows( cheating, badge_level_t::practice, "Practice" ) || !cheating.has( reason_t::cheats ) )
 				return false;
 
+			// set back, but on earlier in the run: still not legal, with its
+			// own reason; on now, the live reason alone.
+			const badge_t earlier = make_badge( run_mode_t::run, values, available, false, false, { false, false, false, false, true, true } );
+			const badge_t again   = make_badge( run_mode_t::run, values, available, false, false, { true, false, false, false, true, false } );
+			if( !shows( earlier, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !earlier.has( reason_t::cheats_earlier ) || !earlier.has( reason_t::timescale_earlier ) ||
+			    earlier.has( reason_t::cheats ) || counting_reasons( earlier.m_reasons ) != earlier.m_reasons || !again.has( reason_t::cheats ) || again.has( reason_t::cheats_earlier ) ||
+			    std::strcmp( reason_text( reason_t::cheats_earlier ), "sv_cheats was on in this run" ) != 0 )
+				return false;
+
 			return std::strcmp( reason_text( reason_t::fixes ), "Unverified fixes on" ) == 0 && std::strcmp( reason_text( reason_t::mods ), "Unverified mods loaded" ) == 0 &&
 			       same_badge( legal, make_badge( run_mode_t::run, values, available, false, false, clean ) ) && !same_badge( legal, mods );
 		}
@@ -296,6 +305,175 @@ namespace p2sr::tests {
 			return solo && other && allow.m_asked == asked && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
+		// sv_cheats or host_timescale on at any point of an attempt or a run
+		// keep the badge not legal after they are set back, until the attempt
+		// resets or starts again, a map loads outside a run, or the mode
+		// switches. outside a run, and on a loading screen, the badge is live.
+		bool test_badge_remembers( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
+			const badge_t& badge = rig.m_run_mode.badge( );
+			const auto     legal = [ & ]( ) {
+                return shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
+			};
+			const auto not_legal = [ & ]( ) {
+				return shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+			};
+			// on for one frame, then back as it was.
+			const auto blink = [ & ]( con_var_t& variable ) {
+				const con_var_t before = variable;
+				variable.m_integer     = before.m_integer == 0 ? 1 : 0;
+				variable.m_float       = before.m_float == 1.0f ? 0.5f : 1.0f;
+				rig.frames( 1 );
+				variable = before;
+				rig.frames( 3 );
+			};
+			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
+
+			// no attempt going: nothing to remember.
+			blink( cheats );
+			const bool live = legal( );
+
+			// on and off in an attempt; a reset forgets it.
+			rig.m_events.dispatch( cm_start );
+			blink( cheats );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool remembered = not_legal( ) && badge.has( reason_t::cheats_earlier ) && !badge.has( reason_t::cheats ) && counting_reasons( badge.m_reasons ) != 0 &&
+			                        status.find( "sv_cheats was on in this run" ) != std::string::npos;
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			const bool reset = legal( );
+
+			// a finish keeps it, as the finish panel says; the next start forgets it.
+			rig.m_events.dispatch( cm_start );
+			blink( timescale );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			const bool finished = not_legal( ) && badge.has( reason_t::timescale_earlier );
+			rig.m_events.dispatch( cm_start );
+			const bool started = legal( );
+
+			// a map loaded after a finish forgets it.
+			blink( cheats );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
+			const bool loaded = legal( );
+
+			// a fullgame run keeps it across its loads; a loading screen's
+			// frames aren't remembered.
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
+			rig.m_state.m_loading = true;
+			blink( cheats );
+			const bool loading    = legal( );
+			rig.m_state.m_loading = false;
+			blink( cheats );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			const bool across = not_legal( ) && badge.has( reason_t::cheats_earlier );
+
+			// a mode switch forgets it.
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			const bool switched = legal( );
+
+			if( !( live && remembered && reset && finished && started && loaded && loading && across && switched ) )
+				std::printf( "  live=%d remembered=%d reset=%d finished=%d started=%d loaded=%d loading=%d across=%d switched=%d\n", live, remembered, reset, finished, started, loaded,
+				             loading, across, switched );
+
+			return live && remembered && reset && finished && started && loaded && loading && across && switched;
+		}
+
+		// a Solo Co-op run keeps sv_cheats on (#401): its run remembers
+		// nothing, even when the allowance can't be told for a moment on a
+		// loading screen.
+		bool test_solo_coop_not_remembered( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "1", 1.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			bool      allowed   = true;
+			rig.m_run_mode.set_cheats_source(
+			    []( void* context ) {
+				    return *static_cast< bool* >( context );
+			    },
+			    &allowed );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_doors" );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "mp_coop_start", "fullgame:coop_solo", 0 } );
+			rig.frames( 3 );
+			const bool solo = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// between maps the map is gone, so the run isn't Solo Co-op's for a moment.
+			allowed                = false;
+			rig.m_state.m_map[ 0 ] = '\0';
+			rig.m_state.m_loading  = true;
+			rig.frames( 2 );
+			allowed               = true;
+			rig.m_state.m_loading = false;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_race_2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			rig.frames( 3 );
+			const bool loads = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// cheats off: nothing was remembered.
+			cheats.m_integer = 0;
+			rig.frames( 3 );
+			return solo && loads && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+		}
+
+		// the cm timer reads the badge: an attempt with sv_cheats on and off
+		// again isn't stored, and the next attempt, started straight after
+		// the finish, isn't marked by what the last one had.
+		bool test_timer_reads_memory( ) {
+			const TempFolder temp{ "run_mode_timer" };
+			run_rig_t        rig;
+			Store            store;
+			timer::Timer     timer;
+			if( !rig.install( ) || !store.open( temp.path( ) ) )
+				return false;
+
+			timer::timer_sources_t sources{ &rig.m_events, &store, nullptr };
+			sources.m_not_legal = []( void* context ) {
+				return counting_reasons( static_cast< const RunMode* >( context )->badge( ).m_reasons );
+			};
+			sources.m_context = &rig.m_run_mode;
+			if( !timer.install( sources ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			rig.m_state.m_challenge_mode    = true;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
+
+			rig.m_events.dispatch( cm_timer_start_event_t{ 100 } );
+			cheats.m_integer = 1;
+			rig.frames( 1 );
+			cheats.m_integer = 0;
+			rig.frames( 3 );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 300, 200, true } );
+			const bool cheated = timer.state( ) == timer::timer_state_t::finished && !timer.counts( ) && !timer.saved( ) &&
+			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+
+			rig.m_events.dispatch( cm_timer_start_event_t{ 400 } );
+			rig.frames( 3 );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 600, 200, true } );
+			const bool clean = timer.counts( ) && timer.saved( ) && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			timer.remove( );
+			store.close( );
+
+			return cheated && clean;
+		}
+
 		// p2sr_mode switches and prints the mode and the badge; anything
 		// else prints the usage.
 		bool test_mode_command( ) {
@@ -455,6 +633,9 @@ namespace p2sr::tests {
 		    { "run_mode_parsing", &test_mode_parsing },
 		    { "run_mode_badge_changes", &test_badge_changes },
 		    { "run_mode_cheats_allowed", &test_cheats_allowed },
+		    { "run_mode_badge_remembers", &test_badge_remembers },
+		    { "run_mode_solo_coop_not_remembered", &test_solo_coop_not_remembered },
+		    { "run_mode_timer_reads_memory", &test_timer_reads_memory },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
 		    { "run_mode_screen_badge", &test_screen_badge },
