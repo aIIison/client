@@ -1393,18 +1393,21 @@
 	transition: opacity 0.12s quadratic-out;
 }
 
+/* the toast keeps to the slot's bottom, so a growing slot shows it rising
+   and a folding one lowers it out of sight. RmlUi counts no absolute
+   child as overflow, hence clip: always. */
 .toast-slot {
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
-	align-items: flex-end;
+	position: relative;
 	flex-shrink: 0;
 	width: 100%;
 	overflow: hidden;
+	clip: always;
 }
 
 .toast-slot .toast {
-	flex-shrink: 0;
+	position: absolute;
+	right: 0dp;
+	bottom: 0dp;
 }
 
 .toast {

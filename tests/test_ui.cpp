@@ -134,9 +134,9 @@ namespace p2sr::tests {
 		// back from encode_png and stb_image as the same RGB: flat runs, a
 		// gradient and noise, so every filter and the matches are used.
 		bool test_png_encode( ) {
-			constexpr std::int32_t width  = 67;
-			constexpr std::int32_t height = 41;
-			constexpr std::size_t  pitch  = width * 4 + 12;
+			constexpr std::int32_t      width  = 67;
+			constexpr std::int32_t      height = 41;
+			constexpr std::size_t       pitch  = width * 4 + 12;
 			std::vector< std::uint8_t > bgrx( pitch * height, 0xEE );
 			std::uint32_t               noise = 12345;
 			for( std::int32_t y = 0; y < height; ++y ) {
@@ -145,9 +145,12 @@ namespace p2sr::tests {
 					noise               = noise * 1103515245u + 12345u;
 					const bool flat     = x < 20;
 					const bool ramp     = x >= 20 && x < 45;
-					pixel[ 0 ]          = flat ? 0x1B : ramp ? static_cast< std::uint8_t >( x * 5 + y ) : static_cast< std::uint8_t >( noise >> 16 );
-					pixel[ 1 ]          = flat ? 0x17 : ramp ? static_cast< std::uint8_t >( y * 6 ) : static_cast< std::uint8_t >( noise >> 8 );
-					pixel[ 2 ]          = flat ? 0x15 : ramp ? 200 : static_cast< std::uint8_t >( noise >> 24 );
+					pixel[ 0 ]          = flat ? 0x1B : ramp ? static_cast< std::uint8_t >( x * 5 + y )
+					                                         : static_cast< std::uint8_t >( noise >> 16 );
+					pixel[ 1 ]          = flat ? 0x17 : ramp ? static_cast< std::uint8_t >( y * 6 )
+					                                         : static_cast< std::uint8_t >( noise >> 8 );
+					pixel[ 2 ]          = flat ? 0x15 : ramp ? 200
+					                                         : static_cast< std::uint8_t >( noise >> 24 );
 				}
 			}
 
@@ -172,8 +175,8 @@ namespace p2sr::tests {
 		// toasts: errors stay longest, and the stack rises above what reaches
 		// into its column at the bottom of the screen, and nothing else.
 		bool test_toast_stack( ) {
-			const bool  times  = toast_stack::seconds( toast_t::error ) == 8.0 && toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
-			                     toast_stack::seconds( toast_t::success ) == toast_stack::seconds( toast_t::info );
+			const bool times = toast_stack::seconds( toast_t::error ) == 8.0 && toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
+			                   toast_stack::seconds( toast_t::success ) == toast_stack::seconds( toast_t::info );
 			const float dp     = 0.8f;  // 720 pixels high
 			const float start  = toast_stack::margin_dp * dp;
 			const float corner = toast_stack::clear( start, { 1050.0f, 560.0f, 200.0f, 128.0f }, 1280.0f, 720.0f, dp );

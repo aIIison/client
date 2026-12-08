@@ -97,19 +97,19 @@ namespace p2sr {
 			bits.put( 1, 1 );  // the last block
 			bits.put( 1, 2 );  // fixed codes
 
-			const auto* bytes = reinterpret_cast< const std::uint8_t* >( data.data( ) );
-			const std::size_t size = data.size( );
+			const auto*                 bytes = reinterpret_cast< const std::uint8_t* >( data.data( ) );
+			const std::size_t           size  = data.size( );
 			std::vector< std::int32_t > head( std::size_t{ 1 } << hash_bits, -1 );
 			std::vector< std::int32_t > previous( window, -1 );
-			const auto hash = [ bytes ]( std::size_t at ) {
-				return ( ( static_cast< std::uint32_t >( bytes[ at ] ) << 10 ) ^ ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) & ( ( 1u << hash_bits ) - 1 );
+			const auto                  hash = [ bytes ]( std::size_t at ) {
+                return ( ( static_cast< std::uint32_t >( bytes[ at ] ) << 10 ) ^ ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) & ( ( 1u << hash_bits ) - 1 );
 			};
 			const auto insert = [ & ]( std::size_t at ) {
 				if( at + 2 >= size )
 					return;
-				const std::uint32_t key       = hash( at );
-				previous[ at % window ]       = head[ key ];
-				head[ key ]                   = static_cast< std::int32_t >( at );
+				const std::uint32_t key = hash( at );
+				previous[ at % window ] = head[ key ];
+				head[ key ]             = static_cast< std::int32_t >( at );
 			};
 
 			std::size_t at = 0;
@@ -117,8 +117,8 @@ namespace p2sr {
 				std::size_t best_length   = 0;
 				std::size_t best_distance = 0;
 				if( at + 2 < size ) {
-					std::int32_t candidate = head[ hash( at ) ];
-					const std::size_t limit = std::min( max_length, size - at );
+					std::int32_t      candidate = head[ hash( at ) ];
+					const std::size_t limit     = std::min( max_length, size - at );
 					for( int step = 0; step < chain && candidate >= 0 && at - static_cast< std::size_t >( candidate ) <= window; ++step ) {
 						const std::size_t from   = static_cast< std::size_t >( candidate );
 						std::size_t       length = 0;
@@ -148,7 +148,7 @@ namespace p2sr {
 			put_symbol( bits, 256 );
 			bits.flush( );
 
-			std::uint32_t low = 1;
+			std::uint32_t low  = 1;
 			std::uint32_t high = 0;
 			for( std::size_t index = 0; index < size; ++index ) {
 				low  = ( low + bytes[ index ] ) % 65521u;
@@ -178,7 +178,8 @@ namespace p2sr {
 			const int to_left  = std::abs( estimate - left );
 			const int to_up    = std::abs( estimate - up );
 			const int to_both  = std::abs( estimate - up_left );
-			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left : to_up <= to_both ? up : up_left );
+			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left : to_up <= to_both ? up
+			                                                                                                     : up_left );
 		}
 	}
 
@@ -188,9 +189,9 @@ namespace p2sr {
 
 		// the rows as RGB, then each one filtered the way that leaves the
 		// smallest values (PNG's usual guess at what deflates best).
-		const std::size_t row_bytes = static_cast< std::size_t >( width ) * 3;
-		std::vector< std::uint8_t > current( row_bytes );
-		std::vector< std::uint8_t > above( row_bytes, 0 );
+		const std::size_t                            row_bytes = static_cast< std::size_t >( width ) * 3;
+		std::vector< std::uint8_t >                  current( row_bytes );
+		std::vector< std::uint8_t >                  above( row_bytes, 0 );
 		std::array< std::vector< std::uint8_t >, 5 > filtered;
 		for( auto& row : filtered )
 			row.resize( row_bytes );
@@ -204,16 +205,19 @@ namespace p2sr {
 				current[ x * 3 + 2 ] = source[ x * 4 ];
 			}
 
-			std::size_t best = 0;
+			std::size_t   best      = 0;
 			std::uint64_t best_cost = std::numeric_limits< std::uint64_t >::max( );
 			for( std::size_t filter = 0; filter < filtered.size( ); ++filter ) {
 				std::uint64_t cost = 0;
 				for( std::size_t index = 0; index < row_bytes; ++index ) {
-					const int left    = index >= 3 ? current[ index - 3 ] : 0;
-					const int up      = above[ index ];
-					const int up_left = index >= 3 ? above[ index - 3 ] : 0;
-					const int predicted = filter == 1 ? left : filter == 2 ? up : filter == 3 ? ( left + up ) / 2 : filter == 4 ? paeth( left, up, up_left ) : 0;
-					const auto value  = static_cast< std::uint8_t >( current[ index ] - predicted );
+					const int  left             = index >= 3 ? current[ index - 3 ] : 0;
+					const int  up               = above[ index ];
+					const int  up_left          = index >= 3 ? above[ index - 3 ] : 0;
+					const int  predicted        = filter == 1 ? left : filter == 2 ? up
+					                                               : filter == 3   ? ( left + up ) / 2
+					                                               : filter == 4   ? paeth( left, up, up_left )
+					                                                               : 0;
+					const auto value            = static_cast< std::uint8_t >( current[ index ] - predicted );
 					filtered[ filter ][ index ] = value;
 					cost += value < 128 ? value : 256 - value;
 				}

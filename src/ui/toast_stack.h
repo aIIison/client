@@ -10,9 +10,9 @@
 // clears the HUD's elements in that corner and a screen's bottom bar (an
 // element with the id toast-clear, such as the demo playback bar).
 namespace p2sr::toast_stack {
-	constexpr std::size_t max_shown{ 3 };       // a fourth makes the oldest leave
-	constexpr float       margin_dp{ 40.0f };   // from the right and bottom edges
-	constexpr float       width_dp{ 420.0f };   // the column the stack fills
+	constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
+	constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
+	constexpr float       width_dp{ 420.0f };     // the column the stack fills
 	constexpr float       clearance_dp{ 16.0f };  // between the stack and what it clears
 	constexpr float       move_seconds{ 0.2f };   // a toast growing in or folding away, the stack moving; the theme's medium motion
 	constexpr double      fade_seconds{ 0.2 };    // a toast fading out: the theme's .toast transition
@@ -20,7 +20,8 @@ namespace p2sr::toast_stack {
 	// how long a toast stays before it fades: errors longest, so they can be
 	// read, warnings longer than news.
 	constexpr double seconds( toast_t kind ) noexcept {
-		return kind == toast_t::error ? 8.0 : kind == toast_t::warning ? 6.0 : 4.0;
+		return kind == toast_t::error ? 8.0 : kind == toast_t::warning ? 6.0
+		                                                               : 4.0;
 	}
 
 	// a box on the screen, in pixels from the top left.

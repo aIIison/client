@@ -2,7 +2,7 @@
 
 #include "events.h"
 #include "game_state.h"
-#include "run_mode.h"
+#include "run_mode/run_mode.h"
 #include "text.h"
 #include "ui.h"
 
