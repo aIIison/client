@@ -412,7 +412,6 @@ namespace p2sr::sandbox {
 			return m_settings.select_section( section.c_str( ) );
 		}
 		for( std::size_t page = 0; page < m_settings.page_count( ); ++page ) {
-
 			if( equal_without_case( name, m_settings.pages( )[ page ].m_id ) || equal_without_case( name, m_settings.pages( )[ page ].m_label ) )
 				return m_settings.show( static_cast< std::int32_t >( page ), subsection - 1 );
 		}
