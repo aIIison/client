@@ -384,7 +384,8 @@ body {
 
 	.setting .button.small,
 	.heading-buttons .button.small,
-	.settings-bar .button.small {
+	.settings-bar .button.small,
+	.settings-bar .search {
 		font-size: 16.5dp;
 	}
 
