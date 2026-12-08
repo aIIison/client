@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -144,6 +145,8 @@ namespace p2sr::sandbox {
 				options.m_mid = arguments[ ++index ];
 				if( options.m_mid == "section" && index + 1 < count )
 					options.m_mid_section = arguments[ ++index ];
+				if( options.m_mid == "keys" && index + 1 < count )
+					options.m_mid_keys = arguments[ ++index ];
 				if( options.m_mid == "hover" && index + 2 < count ) {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
@@ -424,7 +427,40 @@ namespace p2sr::sandbox {
 			m_settings.close( );
 		else if( m_options.m_mid == "section" )
 			m_settings.select_section( m_options.m_mid_section.c_str( ) );
-		else if( m_options.m_mid == "hover" ) {
+		else if( m_options.m_mid == "keys" ) {
+			// each key pressed and let go, through the window's input as a player's.
+			const std::pair< const char*, os::key_t > names[]{
+			    { "up", os::key_t::up },
+			    { "down", os::key_t::down },
+			    { "left", os::key_t::left },
+			    { "right", os::key_t::right },
+			    { "home", os::key_t::home },
+			    { "end", os::key_t::end },
+			    { "pageup", os::key_t::page_up },
+			    { "pagedown", os::key_t::page_down },
+			    { "delete", os::key_t::delete_key },
+			    { "enter", os::key_t::enter },
+			    { "escape", os::key_t::escape },
+			    { "space", os::key_t::space },
+			};
+			std::size_t start = 0;
+			while( start <= m_options.m_mid_keys.size( ) ) {
+				std::size_t end        = m_options.m_mid_keys.find( ',', start );
+				end                    = end == std::string::npos ? m_options.m_mid_keys.size( ) : end;
+				const std::string name = m_options.m_mid_keys.substr( start, end - start );
+				for( const auto& [ known, key ] : names ) {
+					if( name != known )
+						continue;
+					os::input_event_t press{ };
+					press.m_kind = os::input_kind_t::key_down;
+					press.m_key  = key;
+					UiBackend::instance( ).push_input( press );
+					press.m_kind = os::input_kind_t::key_up;
+					UiBackend::instance( ).push_input( press );
+				}
+				start = end + 1;
+			}
+		} else if( m_options.m_mid == "hover" ) {
 			os::input_event_t move{ };
 			move.m_kind = os::input_kind_t::mouse_move;
 			move.m_x    = m_options.m_mid_x;

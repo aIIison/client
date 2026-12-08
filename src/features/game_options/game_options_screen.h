@@ -90,9 +90,32 @@ namespace p2sr::game_options {
 			return m_dropdown;
 		}
 
+		// a key on a page (#873), as the page hands it over: Up and Down move
+		// the focus between the sub-section's rows (Home and End to its
+		// ends), Left and Right change the focused row's value, Enter or
+		// Space toggles it, opens its list or waits for a key, Delete resets
+		// it (clears a key row), Page Up and Page Down go to the previous or
+		// next sub-section and on to the next page, Ctrl+Z undoes. While a new
+		// video mode is on trial Enter keeps it and Escape goes back; Escape
+		// otherwise leaves the page. Nothing moves while typing in a field.
+		void key( std::int32_t key, bool control );
+
+		// the focused row's option id; -1 for none.
+		std::int32_t focus( ) const noexcept {
+			return m_focus;
+		}
+
 	private:
 		// the model changed: the document and the navigation show it.
 		void publish( );
+
+		// the focused row: Left or Right (direction), and Enter.
+		void change( std::int32_t direction );
+		void activate( );
+
+		// the next (1) or previous (-1) sub-section, past the page's ends
+		// to the next game options page.
+		void turn( std::int32_t direction );
 
 		// a page's document was shown: which page it is, and its values.
 		void opened( );
@@ -115,6 +138,23 @@ namespace p2sr::game_options {
 		char         m_page_id[ 16 ]{ "video" };
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
+
+		// the keyboard's focus (an option id, -1 for none), and whether its
+		// ring shows: after a key moved it, not after a click.
+		std::int32_t m_focus{ -1 };
+		bool         m_focus_shown{ };
+		bool         m_editing{ };  // a text field has the focus: its keys are its own
+
+		// the undo bar and the new video mode's trial; each flip starts its
+		// countdown over (a new animation name restarts it), once per new
+		// edit or mode (the model's serials).
+		std::uint32_t m_undo_serial{ };
+		std::uint32_t m_trial_serial{ };
+		bool          m_undo_shown{ };
+		bool          m_undo_flip{ };
+		char          m_undo_text[ 96 ]{ };
+		bool          m_trial_shown{ };
+		bool          m_trial_flip{ };
 
 		// each page's search source context: this screen and the page.
 		struct search_page_t {
