@@ -1566,10 +1566,10 @@ namespace p2sr::tests {
 			const settings::row_t* shown  = settings_row( model, "Show the timer" );
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
 			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
-			                   std::strcmp( digits->m_note, "0 to 3" ) == 0;
+			                   std::strcmp( digits->m_range, "0 to 3" ) == 0;
 			model.select( 1 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
-			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_note, "0.5 to 2" ) == 0;
+			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_range, "0.5 to 2" ) == 0;
 			model.select( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
