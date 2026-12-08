@@ -38,7 +38,10 @@
 	font-size: 13dp;
 }
 
+/* the value takes the room between its label and its unit, so the values
+   (an em dash too) end on one line whatever the label's width (#875). */
 .readout-value {
+	flex: 1 0 auto;
 	font-size: 16dp;
 	min-width: 88dp;
 	text-align: right;
@@ -53,6 +56,7 @@
 }
 
 .line .readout-value {
+	flex: 0 0 auto;
 	min-width: 0dp;
 }
 

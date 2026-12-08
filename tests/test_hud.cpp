@@ -1177,10 +1177,10 @@ namespace p2sr::tests {
 		// one below the strip, leaves it at the top. With nothing selected it
 		// starts on the edge the elements cover less (#875).
 		bool test_editor_bar_rule( ) {
-			const bool top    = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
-			const bool below  = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1600.0f, 900.0f );
-			const bool none   = !hud::editor_bar_bottom( { }, 1600.0f, 900.0f );
-			const bool scaled = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 3200.0f, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
+			const bool top     = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
+			const bool below   = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1600.0f, 900.0f );
+			const bool none    = !hud::editor_bar_bottom( { }, 1600.0f, 900.0f );
+			const bool scaled  = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 3200.0f, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
 			const bool wrapped = near( hud::editor_bar_strip( 1600.0f, 900.0f ), 64.0f ) && near( hud::editor_bar_strip( 1200.0f, 900.0f ), 104.0f ) &&
 			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1200.0f, 900.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
 
@@ -1204,7 +1204,7 @@ namespace p2sr::tests {
 			                 !hud::editor_handle_hit( box, 280.0f, 200.0f, 18.0f ) && !hud::editor_handle_hit( { }, 0.0f, 0.0f, 18.0f );
 
 			// free: the farther edge follows, the shape stays.
-			const hud::snap_t free = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f );
+			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f );
 			const bool        followed = near( free.m_box.m_x, 100.0f ) && near( free.m_box.m_y, 100.0f ) && near( free.m_box.m_width, 300.0f ) && near( free.m_box.m_height, 150.0f ) &&
 			                      free.m_guide_count == 0;
 
@@ -1233,10 +1233,10 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			hud::HudRegistry& registry = rig.m_hud.registry( );
-			hud::HudEditor&   editor   = rig.m_editor;
-			const std::size_t chip     = rig.find( "hud_value_chip" );
-			const auto        selected = static_cast< std::int32_t >( chip );
+			hud::HudRegistry&      registry = rig.m_hud.registry( );
+			hud::HudEditor&        editor   = rig.m_editor;
+			const std::size_t      chip     = rig.find( "hud_value_chip" );
+			const auto             selected = static_cast< std::int32_t >( chip );
 			const hud::placement_t practice{ { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false };
 			registry.set_placement( chip, layout_id_t::practice, practice );
 			if( !rig.open( ) )

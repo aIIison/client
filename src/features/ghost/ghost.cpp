@@ -681,7 +681,7 @@ namespace p2sr::ghost {
 		const std::uint32_t colour = race_colour( race );
 		const std::uint32_t fill   = scale_alpha( with_alpha( colour, fill_alpha ), opacity );
 		const std::uint32_t rim    = scale_alpha( with_alpha( lighter( colour ), rim_alpha ), opacity );
-		const vector_t      head = above( position, ducked ? ducked_head_height : head_height );
+		const vector_t      head   = above( position, ducked ? ducked_head_height : head_height );
 		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ), above( position, ducked ? ducked_body_top : body_top ), body_radius, fill, rim );
 		draw.add_capsule( draw_layer_t::ghost, head, head, head_radius, fill, rim );
 

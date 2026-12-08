@@ -299,8 +299,23 @@ namespace p2sr::sandbox {
 
 		// once the editor has sizes: the speed element taken by its middle
 		// and held 200 px up, 5 px right of the centre line, which it snaps
-		// to; or, for top, dropped at the top edge on the centre line.
+		// to; or, for top, dropped at the top edge on the centre line; or,
+		// for resize (#875), the timer selected and its handle held, grown
+		// until its bottom edge is 4 px short of the screen's middle line,
+		// which it snaps to.
 		const bool drag = m_edit_state == "drag";
+		if( m_edit_state == "resize" && m_frame == 20 ) {
+			for( std::size_t at = 0; at < m_editor.item_count( ); ++at ) {
+				const hud::editor_item_t& item = m_editor.items( )[ at ];
+				if( m_hud.registry( ).element( static_cast< std::size_t >( item.m_index ) )->m_id != "timer" || !item.m_measured )
+					continue;
+
+				m_editor.select( item.m_index );
+				m_editor.press( item.m_left + item.m_width, item.m_top + item.m_height );
+				m_editor.move( item.m_left + item.m_width, m_editor.screen_height( ) * 0.5f - 4.0f, false );
+			}
+			return;
+		}
 		if( ( !drag && m_edit_state != "top" ) || m_editor.selected( ) >= 0 || m_frame < 20 )
 			return;
 		for( std::size_t at = 0; at < m_editor.item_count( ); ++at ) {

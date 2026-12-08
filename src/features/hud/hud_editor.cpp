@@ -1082,8 +1082,8 @@ namespace p2sr::hud {
 			return;
 
 		move( x, y, free );
-		const auto index = static_cast< std::size_t >( m_selected );
-		const box_t box  = item_box( static_cast< std::size_t >( slot( index ) ) );
+		const auto  index = static_cast< std::size_t >( m_selected );
+		const box_t box   = item_box( static_cast< std::size_t >( slot( index ) ) );
 		if( m_resizing ) {
 			// the size the handle left, saved with the place that keeps its corner.
 			const std::int32_t size = nearest_value( *common_options( ), m_resize_size * box.m_width / m_resize_from.m_width );
@@ -1117,9 +1117,9 @@ namespace p2sr::hud {
 		const float        most        = static_cast< float >( size_option.m_maximum ) / static_cast< float >( m_resize_size );
 		const float        margin      = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float        distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t       snap = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
-		const std::int32_t size = nearest_value( size_option, m_resize_size * snap.m_box.m_width / m_resize_from.m_width );
-		const float        scale = static_cast< float >( size ) / static_cast< float >( m_resize_size );
+		const snap_t       snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
+		const std::int32_t size        = nearest_value( size_option, m_resize_size * snap.m_box.m_width / m_resize_from.m_width );
+		const float        scale       = static_cast< float >( size ) / static_cast< float >( m_resize_size );
 		const box_t        box{ m_resize_from.m_x, m_resize_from.m_y, m_resize_from.m_width * scale, m_resize_from.m_height * scale };
 
 		// shown at once: the place that keeps the corner, and the scale.

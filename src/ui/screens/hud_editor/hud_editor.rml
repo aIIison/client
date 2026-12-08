@@ -239,6 +239,19 @@
 			pointer-events: none;
 		}
 
+		/* a disabled button's own opacity stands in for the bar's or the
+		   panel's (RmlUi hands opacity down instead of multiplying it), so
+		   it fades out with them by itself. */
+		.bar .button.disabled,
+		.options .button.disabled {
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.bar.passive .button.disabled,
+		.options.hidden .button.disabled {
+			opacity: 0;
+		}
+
 		.bar-gap {
 			width: 1dp;
 			height: 20dp;

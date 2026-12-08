@@ -87,7 +87,7 @@ namespace p2sr::hud {
 	// the resize handle at a box's bottom-right corner (#875): size pixels
 	// across, centred on the corner; whether a press at x, y takes it.
 	inline constexpr float editor_handle_share{ 18.0f / 900.0f };
-	bool editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept;
+	bool                   editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept;
 
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {

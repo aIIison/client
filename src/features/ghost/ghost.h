@@ -182,7 +182,7 @@ namespace p2sr::ghost {
 	// below label_off again, so a ghost at the edge doesn't flicker.
 	inline constexpr float label_on{ 0.7f };
 	inline constexpr float label_off{ 0.5f };
-	bool label_shown( bool shown, float opacity ) noexcept;
+	bool                   label_shown( bool shown, float opacity ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
