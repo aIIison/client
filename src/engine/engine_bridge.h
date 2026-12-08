@@ -317,6 +317,11 @@ namespace p2sr {
 		void set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept {
 			m_scene_depth.set_draw( draw, context );
 		}
+		// a game test run (-p2sr_test, #866): the game never copies a config
+		// it writes into the player's Steam Cloud. set it before install( ).
+		void keep_config_out_of_cloud( ) noexcept {
+			m_keep_config_out_of_cloud = true;
+		}
 
 		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
 		// registered once the bridge reached the console. it lives as long as
@@ -699,6 +704,7 @@ namespace p2sr {
 		bool                          m_installed{ };
 		bool                          m_game_thread_ready{ };
 		bool                          m_hooks_removed{ };
+		bool                          m_keep_config_out_of_cloud{ };
 
 		// problems are fixed strings, written before the count is raised.
 		const char*                m_problems[ max_problems ]{ };

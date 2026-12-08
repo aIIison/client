@@ -293,6 +293,22 @@ namespace p2sr {
 			m_second_name   = m_commands.find_variable( "name2" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
+			// a test run's config stays out of the player's Steam Cloud (#866,
+			// docs/re/cloud_config.md): the config writer copies each file it
+			// writes into remote storage only while cl_cloud_settings' value
+			// has bit 0 set. the value is set directly, as SetValue's change
+			// callback would write it into the player's registry. kept until
+			// the game exits: its config is written at quit before the hooks
+			// come out.
+			if( m_keep_config_out_of_cloud ) {
+				con_var_t* cloud = m_commands.find_variable( "cl_cloud_settings" );
+				if( cloud && cloud->m_parent ) {
+					cloud->m_parent->m_integer = 0;
+					cloud->m_parent->m_float   = 0.0f;
+				} else {
+					add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the player's Steam Cloud" );
+				}
+			}
 		} else {
 			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
