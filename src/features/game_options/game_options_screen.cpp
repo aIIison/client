@@ -24,19 +24,21 @@ namespace p2sr::game_options {
 		    { "capturing", ui_value_t::toggle, offsetof( option_row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( option_row_t, m_conflict ), 0 },
 		    { "disabled", ui_value_t::toggle, offsetof( option_row_t, m_disabled ), 0 },
+		    { "resettable", ui_value_t::toggle, offsetof( option_row_t, m_resettable ), 0 },
+		    { "at_default", ui_value_t::toggle, offsetof( option_row_t, m_at_default ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( option_row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( option_row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( option_row_t, m_maximum ), 0 },
 		    { "label", ui_value_t::text, offsetof( option_row_t, m_label ), sizeof( option_row_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( option_row_t, m_description ), sizeof( option_row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( option_row_t, m_value ), sizeof( option_row_t::m_value ) },
+		    { "range", ui_value_t::text, offsetof( option_row_t, m_range ), sizeof( option_row_t::m_range ) },
 		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
 		    { "key_count", ui_value_t::integer, offsetof( option_row_t, m_key_count ), 0 },
 		    { "other_count", ui_value_t::integer, offsetof( option_row_t, m_other_count ), 0 },
 		    { "other0", ui_value_t::text, offsetof( option_row_t, m_others ) + 0 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
 		    { "other1", ui_value_t::text, offsetof( option_row_t, m_others ) + 1 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
 		    { "other2", ui_value_t::text, offsetof( option_row_t, m_others ) + 2 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
-		    { "shared_key", ui_value_t::text, offsetof( option_row_t, m_shared_key ), sizeof( option_row_t::m_shared_key ) },
 		    { "code0", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 0 * sizeof( std::int32_t ), 0 },
 		    { "code1", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 1 * sizeof( std::int32_t ), 0 },
 		    { "code2", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 2 * sizeof( std::int32_t ), 0 },
@@ -111,7 +113,10 @@ namespace p2sr::game_options {
 		                           m_model.section_count( ) ) &&
 		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
 		             ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
+		             ui.bind_integer( m_handle, "highlight", &m_highlight ) && ui.bind_integer( m_handle, "focus", &m_focus ) &&
+		             ui.bind_toggle( m_handle, "focus_shown", &m_focus_shown ) && ui.bind_toggle( m_handle, "undo_shown", &m_undo_shown ) &&
+		             ui.bind_toggle( m_handle, "undo_flip", &m_undo_flip ) && ui.bind_text( m_handle, "undo_text", m_undo_text, sizeof( m_undo_text ) ) &&
+		             ui.bind_toggle( m_handle, "trial_shown", &m_trial_shown ) && ui.bind_toggle( m_handle, "trial_flip", &m_trial_flip ) &&
 		             m_dropdown.bind( ui, m_handle, dropdown ) && m_values.bind( ui, m_handle );
 		m_values.set_capture( member_callback< &GameOptionsScreen::capture_setting_bind >, this );
 
@@ -160,6 +165,54 @@ namespace p2sr::game_options {
 			screen.m_model.clear_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
+		// a row back to its default, and the page's Restore defaults (#873).
+		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.reset( argument_option( arguments, count ) );
+			screen.publish( );
+		} );
+		event( "restore", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.restore_defaults( static_cast< page_t >( screen.m_page ) );
+			screen.publish( );
+		} );
+		// the undo bar: Undo, and its time running out.
+		event( "undo", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.undo( );
+			screen.publish( );
+		} );
+		event( "undo_over", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.forget_undo( );
+			screen.publish( );
+		} );
+		// a new video mode's trial: Keep, Revert, and its time running out.
+		event( "keep", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.keep_video( );
+			screen.publish( );
+		} );
+		event( "revert", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.revert_video( );
+			screen.publish( );
+		} );
+		// a click on a row moves the keyboard's focus there, without its ring.
+		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       id{ };
+			if( argument_number( arguments, count, id ) && id != screen.m_focus ) {
+				screen.m_focus       = id;
+				screen.m_focus_shown = false;
+				screen.publish( );
+			}
+		} );
+		// a text field took or lost the focus.
+		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t on{ };
+			screen_of( context ).m_editing = argument_number( arguments, count, on ) && on != 0;
+		} );
 		event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       code{ };
@@ -167,17 +220,12 @@ namespace p2sr::game_options {
 				screen.m_model.remove_key( argument_option( arguments, count ), code );
 			screen.publish( );
 		} );
-		// what else a row's keys do (#710): one of them, or the key's all.
+		// what else a row's keys do (#710): one of them off its key.
 		event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       index{ };
 			if( argument_number( arguments, count, index, 1 ) && index >= 0 )
 				screen.m_model.remove_other( argument_option( arguments, count ), static_cast< std::size_t >( index ) );
-			screen.publish( );
-		} );
-		event( "clear_shared", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.clear_shared_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
@@ -194,23 +242,15 @@ namespace p2sr::game_options {
 			screen.m_model.cancel_capture( );
 			screen.publish( );
 		} );
-		// Escape leaves the page; a capture takes its keys before they get here.
+		// the keyboard (#873); a capture takes its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       key{ };
-			if( !argument_number( arguments, count, key ) || key != ui_key::escape )
-				return;
-
-			if( screen.m_model.capturing( ) ) {
-				screen.m_model.cancel_capture( );
-				screen.publish( );
-			} else if( screen.m_values.showing( ) ) {
-				screen.m_values.close( );
-			} else if( screen.m_settings->search( ).searching( ) ) {
-				screen.m_settings->end_search( );
-			} else {
-				screen.close( );
-			}
+			std::int32_t key{ };
+			std::int32_t shift{ };
+			std::int32_t control{ };
+			argument_number( arguments, count, shift, 1 );
+			argument_number( arguments, count, control, 2 );
+			if( argument_number( arguments, count, key ) )
+				screen_of( context ).key( key, shift != 0, control != 0 );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			screen_of( context ).close( );
@@ -266,8 +306,183 @@ namespace p2sr::game_options {
 		if( sections > 0 && m_settings->subsection( m_handle ) >= sections )
 			m_settings->set_subsection( m_handle, 0 );
 
-		m_capturing = m_model.capturing( );
+		m_capturing   = m_model.capturing( );
+		m_undo_shown  = m_model.can_undo( );
+		m_trial_shown = m_model.video_trial( );
+		if( m_undo_shown )
+			copy_text( m_undo_text, m_model.undo_text( ) );
+		// a new undoable edit, or a new mode on trial: its time starts over.
+		if( m_undo_serial != m_model.undo_serial( ) ) {
+			m_undo_serial = m_model.undo_serial( );
+			m_undo_flip   = !m_undo_flip;
+		}
+		if( m_trial_serial != m_model.trial_serial( ) ) {
+			m_trial_serial = m_model.trial_serial( );
+			m_trial_flip   = !m_trial_flip;
+		}
 		m_ui->dirty_all( m_handle );
+	}
+
+	void GameOptionsScreen::key( std::int32_t key, bool shift, bool control ) {
+		// a new video mode on trial: Enter keeps it, Escape goes back.
+		if( m_model.video_trial( ) && ( key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::escape ) ) {
+			if( key == ui_key::escape )
+				m_model.revert_video( );
+			else
+				m_model.keep_video( );
+			publish( );
+			return;
+		}
+
+		if( key == ui_key::escape ) {
+			if( m_model.capturing( ) ) {
+				m_model.cancel_capture( );
+				publish( );
+			} else if( m_values.showing( ) ) {
+				m_values.close( );
+			} else if( m_settings->search( ).searching( ) ) {
+				m_settings->end_search( );
+			} else {
+				close( );
+			}
+			return;
+		}
+
+		// a field's keys are its own, and the search lists its matches.
+		if( m_editing || m_values.showing( ) || m_model.capturing( ) || m_settings->search( ).searching( ) )
+			return;
+
+		if( control ) {
+			if( key == ui_key::z && m_model.undo( ) )
+				publish( );
+			return;
+		}
+
+		const std::int32_t section = m_settings->subsection( m_handle );
+		const auto         move    = [ this, section ]( std::int32_t direction ) {
+            m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, section, m_focus, direction );
+            m_focus_shown = true;
+            m_highlight   = -1;
+            publish( );
+		};
+		switch( key ) {
+		case ui_key::up:
+			move( -1 );
+			break;
+		case ui_key::down:
+			move( 1 );
+			break;
+		case ui_key::home:
+			move( focus_first );
+			break;
+		case ui_key::end:
+			move( focus_last );
+			break;
+		case ui_key::left:
+		case ui_key::right:
+			change( key == ui_key::left ? -1 : 1, shift );
+			break;
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+		case ui_key::space:
+			activate( shift );
+			break;
+		case ui_key::del:
+			if( m_focus >= 0 && !m_model.clear_key( static_cast< std::size_t >( m_focus ) ) )
+				m_model.reset( static_cast< std::size_t >( m_focus ) );
+			publish( );
+			break;
+		case ui_key::page_up:
+			turn( -1 );
+			break;
+		case ui_key::page_down:
+			turn( 1 );
+			break;
+		default:
+			break;
+		}
+	}
+
+	// the focused row's value: a switch off (Left) or on (Right), a number
+	// or a list a step down or up (a number ten with Shift).
+	void GameOptionsScreen::change( std::int32_t direction, bool shift ) {
+		if( m_focus < 0 )
+			return;
+
+		const auto option = static_cast< std::size_t >( m_focus );
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			const option_row_t& row = m_model.rows( )[ index ];
+			if( row.m_heading || row.m_id != m_focus )
+				continue;
+
+			if( row.m_kind == static_cast< std::int32_t >( option_kind_t::number ) )
+				m_model.step( option, direction * ( shift ? large_steps : 1.0 ) );
+			else if( row.m_kind == static_cast< std::int32_t >( option_kind_t::choice ) )
+				m_model.step( option, direction );
+			else if( row.m_on != ( direction > 0 ) )
+				m_model.toggle( option );
+			m_focus_shown = true;
+			publish( );
+			return;
+		}
+	}
+
+	// Enter on the focused row: a switch flips, a list opens, a key row
+	// waits for a key; Shift+Enter on a number opens Key & conditions.
+	void GameOptionsScreen::activate( bool shift ) {
+		if( m_focus < 0 )
+			return;
+
+		const auto option = static_cast< std::size_t >( m_focus );
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			const option_row_t& row = m_model.rows( )[ index ];
+			if( row.m_heading || row.m_id != m_focus )
+				continue;
+
+			switch( static_cast< option_kind_t >( row.m_kind ) ) {
+			case option_kind_t::toggle:
+				m_model.toggle( option );
+				break;
+			case option_kind_t::choice:
+				m_dropdown.open( m_focus );
+				break;
+			case option_kind_t::key:
+				m_model.begin_capture( option );
+				break;
+			case option_kind_t::number:
+				if( settings::value_row_t values{ }; shift && m_model.value_row( option, values ) )
+					m_values.open( values );
+				break;
+			}
+			m_focus_shown = true;
+			publish( );
+			return;
+		}
+	}
+
+	void GameOptionsScreen::turn( std::int32_t direction ) {
+		const auto sections_of = [ this ]( std::int32_t page ) {
+			std::int32_t sections{ };
+			for( std::size_t index = 0; index < *m_model.section_count( ); ++index )
+				sections += m_model.sections( )[ index ].m_page == page ? 1 : 0;
+			return sections;
+		};
+
+		// the next sub-section; past the page's ends the next page from its
+		// first, or the previous from its last.
+		std::int32_t page    = m_page;
+		std::int32_t section = m_settings->subsection( m_handle ) + direction;
+		if( section < 0 || section >= sections_of( page ) ) {
+			page += direction;
+			if( page < 0 || page >= static_cast< std::int32_t >( page_count ) || !open( static_cast< page_t >( page ) ) )
+				return;
+
+			section = direction > 0 ? 0 : sections_of( page ) - 1;
+		}
+		select_section( section );
+		m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), page, section, -1, focus_first );
+		m_focus_shown = true;
+		publish( );
 	}
 
 	bool GameOptionsScreen::select_section( std::int32_t section ) {
@@ -320,8 +535,10 @@ namespace p2sr::game_options {
 			}
 		}
 		m_model.cancel_capture( );
+		m_model.forget_undo( );
 		m_dropdown.close( );
 		m_values.close( );
+		m_editing = false;
 
 		// the display's sizes for Resolution, read again in case it changed.
 		os::display_size_t sizes[ os::max_display_sizes ];
@@ -387,6 +604,8 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return;
 
+		// a video mode not kept goes back.
+		m_model.revert_video( );
 		m_model.cancel_capture( );
 		m_dropdown.close( );
 		m_settings->end_search( );
