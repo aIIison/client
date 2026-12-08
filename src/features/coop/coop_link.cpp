@@ -352,7 +352,8 @@ namespace p2sr::coop {
 		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                   events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< coop_level_resume_event_t >( &on_coop_resume, this ) &&
 		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) && events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
-		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this );
+		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
+		                   ( !m_sources.m_mode || events.add_listener< frame_event_t >( &on_frame, this ) );
 		if( !added )
 			remove( );
 
@@ -372,6 +373,11 @@ namespace p2sr::coop {
 		m_lines          = 0;
 		m_dropped        = 0;
 		m_published[ 0 ] = '\0';
+		m_mode_role      = coop_role_t::none;
+		m_mode_sent      = false;
+		m_mode_wait      = 0;
+		m_host_mode      = false;
+		m_mode_pending   = false;
 		clear_partner_pb( );
 	}
 
@@ -488,6 +494,13 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
+		// the host's mode line, the link on or not (#844).
+		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], mode_line_kind ) == 0 ) {
+			if( !guest_take_mode( count - 1, arguments + 1 ) )
+				return false;
+			++m_lines;
+			return true;
+		}
 		// a host spawn line goes to the spawn fix as it is, the link on or not.
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], spawn_line_kind ) == 0 ) {
 			if( !connected( coop_role_t::guest ) || !m_spawn_listener || !m_spawn_listener( m_spawn_context, count - 1, arguments + 1 ) )
@@ -866,6 +879,85 @@ namespace p2sr::coop {
 
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, swap_setting );
 		return value ? value : "";
+	}
+
+	// ---- the host's mode ------------------------------------------------------------
+
+	void Link::mode_follow_role( ) {
+		const coop_role_t role = m_sources.m_role( m_sources.m_context );
+		if( role == m_mode_role )
+			return;
+
+		m_mode_role    = role;
+		m_mode_sent    = false;
+		m_mode_wait    = 0;
+		m_host_mode    = false;
+		m_mode_pending = false;
+	}
+
+	void Link::host_send_mode( ) {
+		// a guest that left is told again when one comes back.
+		if( !connected( coop_role_t::host ) ) {
+			m_mode_sent = false;
+			return;
+		}
+
+		const run_mode_t mode = m_sources.m_mode( m_sources.m_context );
+		if( m_mode_sent && mode == m_sent_mode )
+			return;
+		if( m_mode_wait > 0 ) {
+			--m_mode_wait;
+			return;
+		}
+
+		char text[ 32 ];
+		std::snprintf( text, sizeof( text ), "%s %s", mode_line_kind, run_mode_name( mode ) );
+		if( !m_sources.m_send( m_sources.m_context, text ) ) {
+			// about a second between tries, so a failing send costs nothing per frame.
+			m_mode_wait = mode_retry_frames;
+			return;
+		}
+
+		m_mode_sent = true;
+		m_sent_mode = mode;
+		++m_lines;
+	}
+
+	bool Link::guest_take_mode( std::int32_t count, const char* const* arguments ) {
+		mode_follow_role( );
+		if( count != 1 || !arguments[ 0 ] || !connected( coop_role_t::guest ) || !m_mode_listener )
+			return false;
+
+		run_mode_t mode{ };
+		if( std::strcmp( arguments[ 0 ], run_mode_name( run_mode_t::run ) ) == 0 )
+			mode = run_mode_t::run;
+		else if( std::strcmp( arguments[ 0 ], run_mode_name( run_mode_t::practice ) ) == 0 )
+			mode = run_mode_t::practice;
+		else
+			return false;
+
+		// applied on the next frame: the line runs as a command the server
+		// sent, and the engine refuses commands the switch runs from inside
+		// it (a guest's noclip 0 when it leaves practice).
+		m_host_mode    = true;
+		m_pending_mode = mode;
+		m_mode_pending = true;
+		return true;
+	}
+
+	bool Link::host_leads_mode( ) const {
+		return m_host_mode && m_sources.m_events && m_sources.m_role( m_sources.m_context ) == m_mode_role && connected( coop_role_t::guest );
+	}
+
+	void Link::on_frame( void* context, const frame_event_t& ) {
+		auto* link = static_cast< Link* >( context );
+		link->mode_follow_role( );
+		if( link->m_mode_role == coop_role_t::host )
+			link->host_send_mode( );
+		if( link->m_mode_pending && link->host_leads_mode( ) && link->m_mode_listener ) {
+			link->m_mode_pending = false;
+			link->m_mode_listener( link->m_mode_context, link->m_pending_mode );
+		}
 	}
 
 	// ---- the coop spawn fix --------------------------------------------------------

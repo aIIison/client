@@ -302,7 +302,7 @@ namespace p2sr {
 			switch( fix ) {
 			case preflight::fix_t::run_mode:
 				client.set_mode( run_mode_t::run );
-				return true;
+				return client.mode( ) == run_mode_t::run;
 			case preflight::fix_t::cheats:
 				return client.run_command( "sv_cheats 0" );
 			case preflight::fix_t::timescale:

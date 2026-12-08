@@ -15,8 +15,11 @@
 // and segment loops, each behind its practice_only row (teleports,
 // savestates, noclip, timescale, segment_loops). Every tool checks run mode
 // first (run_mode::require_practice) and is unavailable on a coop guest,
-// where the server isn't in this process; as host it moves the host's own
-// player and changes the partner's game too, which practice mode allows.
+// where the server isn't in this process, except noclip: the game sends a
+// guest's noclip to the host's server, which runs it while the host has
+// sv_cheats on, as it has in practice mode (#844; a P2SR host's mode is
+// its guest's). as host a tool moves the host's own player and changes the
+// partner's game too, which practice mode allows.
 // Savestates are the game's own save and load; the engine keeps their files
 // in <user data>/savestates (#208). They are kept in memory instead (#619,
 // always since #769) when that could start: a load takes a moment, shows no loading
@@ -39,6 +42,10 @@ namespace p2sr::practice {
 	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
+
+	// #844: how long a coop host holds sv_cheats on after leaving practice,
+	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
+	inline constexpr float cheats_hold_seconds{ 2.0f };
 
 	// how an instant savestate's save or load went (#619).
 	struct instant_done_t {
@@ -68,6 +75,11 @@ namespace p2sr::practice {
 		// whether the run's category keeps sv_cheats on (Solo Co-op, #401),
 		// so leaving practice leaves it on. null: never.
 		bool ( *m_keep_cheats )( void* context );
+		// a coop host whose P2SR guest follows its mode (#844): leaving
+		// practice holds sv_cheats off for cheats_hold_seconds, so the
+		// guest's own noclip 0 reaches the server while it still takes it
+		// (the server's noclip needs sv_cheats on). null: never.
+		bool ( *m_guest_follows )( void* context );
 		// both coop players are on this computer (split screen), so an
 		// instant savestate holds both (#771). null: never.
 		bool ( *m_splitscreen )( void* context );
@@ -136,6 +148,9 @@ namespace p2sr::practice {
 
 		// for tests: put back what the tools changed, as switching to run mode does.
 		void restore( );
+		// the held sv_cheats command (#844) runs now; true when one was held.
+		bool        release_cheats( );
+		static void on_cheats_hold( void* context, const frame_event_t& event );
 
 	private:
 		static void on_mode( void* context, const mode_changed_event_t& event );
@@ -154,8 +169,9 @@ namespace p2sr::practice {
 		// an action's message: the console, and a toast the player sees.
 		static void action_say( void* context, const char* line );
 
-		// whether the tool may act now; says why not through print.
-		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const;
+		// whether the tool may act now; says why not through print. on_guest:
+		// the tool works on a coop guest too.
+		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest = false ) const;
 		// sv_cheats on, remembering what to put back; false when it couldn't.
 		bool cheats_on( print_fn_t print, void* context );
 		bool save_bookmark( std::size_t slot, print_fn_t print, void* context );
@@ -188,7 +204,9 @@ namespace p2sr::practice {
 		SegmentLoop        m_loop;
 		Restore            m_restore;
 		bool               m_listening_frame{ };
-		bool               m_cheats_failed{ };  // at the switch to Practice mode
+		char               m_held_cheats[ Restore::command_length ]{ };  // "" while none is held
+		float              m_cheats_hold{ };                             // seconds left to hold it
+		bool               m_cheats_failed{ };                           // at the switch to Practice mode
 		setting_id_t       m_slot_setting{ invalid_setting };
 		setting_id_t       m_savestate_slot_setting{ invalid_setting };
 		setting_id_t       m_timescale_setting{ invalid_setting };

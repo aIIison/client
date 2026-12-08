@@ -266,6 +266,86 @@ namespace p2sr::tests {
 			return refused && on && back && engine.m_commands.empty( );
 		}
 
+		// #844: a coop guest's noclip goes to the host's server, which runs it
+		// while the host has sv_cheats on; the guest never sets sv_cheats.
+		// timescale stays the host's.
+		bool test_practice_guest_noclip( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
+			engine.m_state.m_coop_role = coop_role_t::guest;
+			engine.m_mode              = run_mode_t::practice;
+			Practice practice;
+			if( !practice.install( fake_sources( engine, events, config ) ) )
+				return false;
+
+			const char* noclip[ 1 ]{ "p2sr_noclip" };
+			const char* slow[ 2 ]{ "p2sr_timescale", "0.5" };
+			practice.noclip( 1, noclip, &collect, &engine );
+			const bool cheats_off = engine.m_commands.empty( ) && engine.said( "host's game" );
+
+			engine.m_cheats = 1;  // the host's practice mode turned it on
+			practice.noclip( 1, noclip, &collect, &engine );
+			practice.timescale( 2, slow, &collect, &engine );
+			const bool on = engine.m_commands == std::vector< std::string >{ "noclip 1" } && engine.said( "coop guest" );
+
+			// back to run mode, as the host's line says: noclip goes off, and
+			// sv_cheats is left to the host.
+			engine.m_commands.clear( );
+			engine.m_mode = run_mode_t::run;
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool back = engine.m_commands == std::vector< std::string >{ "noclip 0" };
+			practice.remove( );
+			return cheats_off && on && back;
+		}
+
+		// #844: a coop host whose P2SR guest follows its mode holds sv_cheats
+		// on for a moment after leaving practice, so the guest's noclip 0
+		// still reaches the server; going back to practice first lets it go.
+		bool test_practice_host_holds_cheats( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
+			engine.m_state.m_coop_role = coop_role_t::host;
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_guest_follows    = []( void* ) {
+                return true;
+			};
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			const auto frame = [ & ]( float seconds ) {
+				events.dispatch( frame_event_t{ 1, seconds, &engine.m_state } );
+			};
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool held = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000" };
+			frame( 1.0f );
+			const bool still = engine.m_commands.size( ) == 1;
+			frame( 1.5f );
+			frame( 1.0f );
+			const bool released = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" };
+
+			// practice again while it is held: it goes out first, and the next
+			// run mode puts that value back.
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool first = engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "host_timescale 1.000", "sv_cheats 0", "sv_cheats 1" };
+
+			// removing the tools lets a held one go too.
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			practice.remove( );
+			const bool removed = engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" };
+			return held && still && released && first && removed;
+		}
+
 		// #269, #424: every tool from a game bind of p2sr_practice <action>,
 		// with the player told in a toast: the bookmark slot setting, noclip,
 		// the timescale switch and a loop between bookmarks 1 and 2.
@@ -802,6 +882,8 @@ namespace p2sr::tests {
 		    { "practice tools bookmarks", test_practice_bookmarks },
 		    { "practice mode cheats", test_practice_mode_cheats },
 		    { "practice tools cheats", test_practice_cheats },
+		    { "practice guest noclip", test_practice_guest_noclip },
+		    { "practice host holds cheats", test_practice_host_holds_cheats },
 		    { "practice tools segment", test_practice_segment },
 		    { "practice keys", test_practice_keys },
 		};

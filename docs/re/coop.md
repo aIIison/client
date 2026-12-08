@@ -433,6 +433,33 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   P2SR, or a stock guest prints `Unknown command`.
 - **Evidence:** `ev_cb39d8b5883b`, `ev_ce6c6362526e`, `ev_2e221b6ce059`, `ev_e0a92ec67598`.
 - **Confidence:** observed. **Status:** verified (static, Windows).
+- **Inherited by what such a command runs (#844):** commands that a server-sent command runs
+  from inside its own callback count as the server's too. When the host's mode line
+  (`p2sr_coop_sync mode run`) switched a guest to Run inside the callback, the guest's
+  `noclip 0` was refused with the warning above. That's why the guest applies the host's mode
+  on its next frame. Seen in game (Windows, two copies, `tests/game/coop_host_mode_*.cfg`).
+
+### A guest's noclip and the host's `sv_cheats` (#844)
+
+- **Module:** `server.dll` (installed build). `noclip` is registered at `0x1055e650` with
+  flags `0x4000` (`FCVAR_CHEAT`); its handler is `0x10118f90`, and noclip off is `0x10118e80`
+  (it prints `noclip OFF` and `%s left NOCLIP mode`).
+- **Fact:** the handler returns at once when `sv_cheats`' integer is 0, before it looks at
+  the player. It is the only caller of noclip off (`0x10118e80` has two xrefs, both in the
+  handler), so nothing on the server turns a player's noclip off when `sv_cheats` goes to 0.
+  A guest's `noclip` reaches the host's server as a forwarded command, so it works only while
+  the host has `sv_cheats` on, both ways.
+- **Seen in game:** with the host switching back to Run (its `sv_cheats 0` first), a guest
+  that noclipped kept flying: looking straight up, `+forward` still climbed from z 490 to 776.
+- **Means:** a host whose P2SR guest follows its mode holds its `sv_cheats 0` for two seconds
+  after leaving Practice (`cheats_hold_seconds`), and the guest sends `noclip 0` on its switch
+  to Run. In the same test the guest then printed `noclip OFF` and `+forward` no longer
+  climbed.
+- **Evidence:** IDA on the installed `server.dll`: string `noclip` `0x105c77e8` (one xref,
+  the registration), `noclip OFF` `0x105c7050` (one xref, `0x10118e80`), xrefs to
+  `0x10118e80`.
+- **Confidence:** observed. **Status:** verified in game (Windows, real online coop on one
+  computer). Linux: no Linux-only value is used.
 
 ### Version, protocol and content checks
 

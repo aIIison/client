@@ -44,6 +44,8 @@ namespace p2sr::tests {
 			std::string                m_spawn;      // its p2sr_coop_spawn
 			std::size_t                m_resets{ };  // the link's reset listener calls
 			std::size_t                m_settings{ };
+			bool                       m_share_mode{ };  // the link shares the mode (#844)
+			run_mode_t                 m_mode{ run_mode_t::run };
 
 			static std::int64_t fixed_clock( ) {
 				return 1700000000;
@@ -100,6 +102,10 @@ namespace p2sr::tests {
 				};
 
 				sources.m_fullgame = &m_fullgame;
+				if( m_share_mode )
+					sources.m_mode = []( void* context ) {
+						return static_cast< player_t* >( context )->m_mode;
+					};
 				m_link.set_reset_listener(
 				    []( void* context ) {
 					    ++static_cast< player_t* >( context )->m_resets;
@@ -1581,6 +1587,71 @@ namespace p2sr::tests {
 			return sent && unheard && heard_ok && refused && posted && stock;
 		}
 
+		// ---- the host's mode (#844) -------------------------------------------------
+
+		// the host's mode goes to its P2SR guest once it is known and again on
+		// every switch, the link's row on or not; the guest follows it and is
+		// led until the session ends. a stock partner gets nothing.
+		bool test_coop_link_mode( ) {
+			pair_t pair;
+			pair.m_host.m_share_mode  = true;
+			pair.m_guest.m_share_mode = true;
+			if( !pair.install( ) )
+				return false;
+			pair.m_host.m_link.set_enabled( false );
+			pair.m_guest.m_link.set_enabled( false );
+
+			struct heard_t {
+				std::vector< run_mode_t > m_modes;
+			} heard;
+			const auto listener = []( void* context, run_mode_t mode ) {
+				static_cast< heard_t* >( context )->m_modes.push_back( mode );
+			};
+
+			// the first frame sends the mode once; nobody listens yet, so the
+			// guest refuses it and isn't led.
+			pair.m_host.frame( 10 );
+			pair.m_host.frame( 11 );
+			const bool sent    = pair.m_host.m_sent == std::vector< std::string >{ "mode run" };
+			const bool unheard = !pair.deliver( 0 ) && !pair.m_guest.m_link.host_leads_mode( );
+			pair.m_guest.m_link.set_mode_listener( listener, &heard );
+			// the guest applies it on its next frame, outside the line's command.
+			const bool taken = pair.deliver( 0 ) && heard.m_modes.empty( ) && pair.m_guest.m_link.host_leads_mode( );
+			pair.m_guest.frame( 11 );
+			const bool led = heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run } && !pair.m_host.m_link.host_leads_mode( );
+
+			// a switch goes out on the next frame, once.
+			pair.m_host.m_mode = run_mode_t::practice;
+			pair.m_host.frame( 12 );
+			pair.m_host.frame( 13 );
+			const bool delivered = pair.m_host.m_sent.size( ) == 2 && pair.m_host.m_sent[ 1 ] == "mode practice" && pair.deliver( 1 );
+			pair.m_guest.frame( 12 );
+			pair.m_guest.frame( 13 );
+			const bool switched = delivered && heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run, run_mode_t::practice };
+			// a broken line is refused.
+			const bool broken = !pair.deliver_text( "mode fly" ) && !pair.deliver_text( "mode" ) && heard.m_modes.size( ) == 2;
+
+			// the guest leaves: it isn't led any more. the host tells the next
+			// P2SR guest again.
+			pair.m_guest.m_role = coop_role_t::none;
+			pair.m_guest.frame( 14 );
+			const bool left       = !pair.m_guest.m_link.host_leads_mode( );
+			pair.m_host.m_partner = coop_partner_t::unknown;
+			pair.m_host.frame( 15 );
+			pair.m_host.m_partner = coop_partner_t::p2sr;
+			pair.m_host.frame( 16 );
+			const bool again = pair.m_host.m_sent.size( ) == 3 && pair.m_host.m_sent[ 2 ] == "mode practice";
+
+			// a stock partner: nothing goes out.
+			pair.m_host.m_partner = coop_partner_t::stock;
+			pair.m_host.m_mode    = run_mode_t::run;
+			pair.m_host.frame( 17 );
+			const bool stock = pair.m_host.m_sent.size( ) == 3;
+
+			pair.m_guest.m_link.set_mode_listener( nullptr, nullptr );
+			return sent && unheard && taken && led && switched && broken && left && again && stock;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
@@ -1591,6 +1662,7 @@ namespace p2sr::tests {
 		    { "coop link disconnect", test_coop_link_disconnect },
 		    { "coop link stock", test_coop_link_stock },
 		    { "coop link spawn", test_coop_link_spawn },
+		    { "coop link mode", test_coop_link_mode },
 		    { "coop reset progress", test_coop_reset_progress },
 		    { "coop final time", test_coop_final_time },
 		    { "coop fullgame lines", test_coop_fullgame_lines },

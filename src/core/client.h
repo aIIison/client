@@ -147,7 +147,9 @@ namespace p2sr {
 			return m_mode;
 		}
 
-		// switch run and practice mode, reapply every feature, and fire mode_changed.
+		// switch run and practice mode, reapply every feature, and fire
+		// mode_changed. a coop guest whose P2SR host leads the mode (#844)
+		// can't: a toast says the host picks it.
 		void set_mode( run_mode_t mode );
 
 		// a feature's value, as set by p2sr_feature or the settings screen.
@@ -195,6 +197,11 @@ namespace p2sr {
 		void require( bool installed, const char* error );
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
+
+		// client.cpp: the switch itself; the host's mode line (#844) comes
+		// in through follow_host_mode.
+		void        apply_mode( run_mode_t mode );
+		static void follow_host_mode( void* client, run_mode_t mode );
 
 		// client.cpp: a UI feature installs only when the UI can draw and its
 		// document is next to the core; otherwise its row says why it's off.

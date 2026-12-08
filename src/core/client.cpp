@@ -415,6 +415,7 @@ namespace p2sr {
 		m_events.remove_listener< frame_event_t >( &held_keys_frame, this );
 		m_coop_link.set_swap_listener( nullptr, nullptr );
 		m_coop_link.set_spawn_listener( nullptr, nullptr );
+		m_coop_link.set_mode_listener( nullptr, nullptr );
 		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.
@@ -490,6 +491,23 @@ namespace p2sr {
 	}
 
 	void Client::set_mode( run_mode_t mode ) {
+		if( mode == m_mode )
+			return;
+
+		// in coop the P2SR host's mode is both players' (#844).
+		if( m_coop_link.host_leads_mode( ) ) {
+			m_ui.toast( "In coop, the host picks Run or Practice mode", toast_t::info );
+			return;
+		}
+
+		apply_mode( mode );
+	}
+
+	void Client::follow_host_mode( void* client, run_mode_t mode ) {
+		static_cast< Client* >( client )->apply_mode( mode );
+	}
+
+	void Client::apply_mode( run_mode_t mode ) {
 		if( mode == m_mode )
 			return;
 

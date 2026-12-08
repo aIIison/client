@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-07 · maintainer · In coop the host's Run / Practice mode is both players'
+**Decision:** in coop, the host's Run or Practice mode applies to the guest too: the guest
+follows each switch, can't switch on its own, and gets the practice tools the game allows a
+guest while the host is in Practice.
+**Means:** #844: a P2SR host sends its mode over the coop link (`mode run|practice`, even with
+the link's row off); the guest's switch and bind show a toast saying the host picks the mode. A
+guest can noclip while the host has `sv_cheats` on; its other tools stay unavailable with the
+reason. On leaving Practice the host holds `sv_cheats 0` for two seconds so the guest's noclip
+goes off first (docs/re/coop.md). With a stock partner nothing changes.
+
 ### 2026-12-07 · maintainer · A coop run finishes at the flags
 **Decision:** a coop challenge mode run that goes to Practice and back to Run, restarts and
 reaches the flags must finish.
