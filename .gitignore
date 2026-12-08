@@ -8,3 +8,5 @@ artifacts/
 __pycache__/
 research/rea/
 .claude/worktrees/
+# the sample user data a tool or test run may leave in the repository root
+/user data/
