@@ -31,25 +31,34 @@ host's (it joins after the load), and its commands run 0 to 5 ticks ahead of the
 
 ## The timeline: the server's clock
 
-**Today:** the server's tick since the level started is lined up with the demo's own tick, counted
-back from the demo's end by the run's final time. A demo's own ticks don't follow the server's one
-for one: the difference changes while the game waits for the start (docs/re/demo_playback.md,
-"Switching sides"), so the partner can start tens of ticks early or late. That is enough to miss
-a button press or a timed jump.
+**Before #852:** the server's tick since the level started was lined up with the demo's own tick,
+counted back from the demo's end by the run's final time. A demo's own ticks don't follow the
+server's one for one: the difference changes while the game waits for the start
+(docs/re/demo_playback.md, "Switching sides"). Within a run it is nearly steady, but the demo's
+end sits 1 or 2 ticks off it, one run in 30 moved by 20 ticks, and a demo that starts less than
+its run's time before its end had its start clamped to its first tick (Catapults' WR: 9 ticks
+early).
 
-**Planned:** the partner's command for a server tick is the recorded command whose `tick_count` is
-the same distance into the run. The run's start is on the server's clock too: the last packet's
-`NET_Tick` less the run's final time, as `WatchedRun` (`src/features/demos/watched_run.cpp`)
-already counts a coop board run. In Solo Co-op the level's start is ours. Every
-recorded command then runs on the server tick it was made for, on both sides, with no demo-tick
-conversion. Pull-backs use the same timeline: the recorded position at a server tick is the
-packet with that `NET_Tick` (the nearest one before it on a guest's demo).
+**Since #852:** the partner's command for a server tick is the recorded command whose
+`tick_count` is the same distance into the run. The run's start is on the server's clock too: the
+last packet's `NET_Tick` less the run's final time, as `WatchedRun`
+(`src/features/demos/watched_run.cpp`) already counts a coop board run. In Solo Co-op the
+level's start is ours. Every recorded command then runs on the server tick it was made for, with
+no demo-tick conversion. Pull-backs use the same clock: a packet's position is keyed by the
+`tick_count` of the last command before it, as the position a client records is its own
+prediction up to that command (not the server's position at the packet's `NET_Tick`, which is
+behind it by the guest's lead).
+
+In the game (Windows, the test's player standing still, so the partner gets stuck where the run
+needed the other robot) the pull-backs on Catapults' WR went from 108 to 95, the first 60 ticks
+into the run instead of 20. On Doors, whose demo's two clocks agree, nothing changed (65 and 68).
+Most pull-backs come from the world not being the run's, which steering (#853) is for.
 
 ## Behaving like a real player
 
 | What it does today | Why | Fix |
 |---|---|---|
-| Starts off its run by tens of ticks | the demo-tick timeline (above) | the server's clock |
+| Starts off its run by a few ticks | the demo-tick timeline (above) | the server's clock (#852) |
 | Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (below) |
 | Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` |
 | Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot |

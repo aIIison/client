@@ -20,18 +20,42 @@ namespace p2sr::recorded_partner {
 		constexpr std::size_t max_demo_bytes{ 256u * 1024u * 1024u };
 	}
 
-	std::int32_t run_start_tick( const std::vector< demos::demo_moment_t >& moments, std::int32_t final_ticks ) noexcept {
-		if( moments.empty( ) )
+	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks ) noexcept {
+		if( ticks.empty( ) )
 			return -1;
 
-		const std::int32_t first = moments.front( ).m_tick;
+		const std::int32_t first = ticks.front( ).m_server;
 		if( final_ticks <= 0 )
 			return first;
-		return std::max( first, moments.back( ).m_tick - final_ticks );
+		return std::max( first, ticks.back( ).m_server - final_ticks );
 	}
 
-	std::int32_t demo_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept {
+	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept {
 		return run_start + ( server_tick - level_start );
+	}
+
+	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments ) {
+		std::size_t kept{ };
+		for( const demos::demo_usercmd_t& command : commands ) {
+			if( command.m_slot == 0 && command.m_command.m_tick > 0 )
+				commands[ kept++ ] = { command.m_command.m_tick, command.m_slot, command.m_command };
+		}
+		commands.resize( kept );
+		std::stable_sort( commands.begin( ), commands.end( ), []( const demos::demo_usercmd_t& left, const demos::demo_usercmd_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
+
+		kept = 0;
+		for( demos::demo_moment_t moment : moments ) {
+			if( moment.m_command_tick <= 0 )
+				continue;
+			moment.m_tick     = moment.m_command_tick;
+			moments[ kept++ ] = moment;
+		}
+		moments.resize( kept );
+		std::stable_sort( moments.begin( ), moments.end( ), []( const demos::demo_moment_t& left, const demos::demo_moment_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
 	}
 
 	const demos::demo_moment_t* moment_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick ) noexcept {
@@ -149,6 +173,7 @@ namespace p2sr::recorded_partner {
 		m_loaded.store( false, std::memory_order_relaxed );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
+		m_load_run_start = -1;
 	}
 
 	void RecordedPartner::say( const char* text ) {
@@ -186,10 +211,14 @@ namespace p2sr::recorded_partner {
             std::string bytes;
             m_load_ok = read_file( m_load_path, bytes, max_demo_bytes );
             if( m_load_ok ) {
-                const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+                const auto*                         data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+                std::vector< demos::server_tick_t > ticks;
                 demos::read_usercmds( data, bytes.size( ), m_load_commands );
                 demos::read_moments( data, bytes.size( ), m_load_moments );
-                m_load_ok = !m_load_commands.empty( ) && !m_load_moments.empty( );
+                demos::read_server_ticks( data, bytes.size( ), ticks );
+                to_run_clock( m_load_commands, m_load_moments );
+                m_load_run_start = run_start_tick( ticks, m_final_ticks );
+                m_load_ok        = !m_load_commands.empty( ) && !m_load_moments.empty( ) && m_load_run_start >= 0;
             }
             m_loaded.store( true, std::memory_order_release );
         } );
@@ -208,10 +237,10 @@ namespace p2sr::recorded_partner {
 		m_moments.swap( m_load_moments );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
-		m_run_start    = run_start_tick( m_moments, m_final_ticks );
+		m_run_start    = m_load_run_start;
 		m_last_command = m_commands.back( ).m_tick;
-		console_print( "[p2sr] recorded_partner: %s plays %s from a demo of %zu commands, its run from tick %d to %d\n", m_map, m_robot == robot_t::blue ? "blue" : "orange",
-		               m_commands.size( ), m_run_start, m_moments.back( ).m_tick );
+		console_print( "[p2sr] recorded_partner: %s plays %s from a demo of %zu commands, its run from server tick %d to %d, its first command at %d\n", m_map,
+		               m_robot == robot_t::blue ? "blue" : "orange", m_commands.size( ), m_run_start, m_last_command, m_commands.front( ).m_tick );
 	}
 
 	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
@@ -269,7 +298,7 @@ namespace p2sr::recorded_partner {
 		if( m_ended || !state.m_partner.m_known )
 			return;
 
-		const std::int32_t tick = demo_tick_for( state.m_tick, m_level_start, m_run_start );
+		const std::int32_t tick = run_tick_for( state.m_tick, m_level_start, m_run_start );
 		if( tick > m_last_command ) {
 			m_ended = true;
 			say( "The recorded partner's run has ended" );
@@ -284,25 +313,25 @@ namespace p2sr::recorded_partner {
 			return;
 
 		++m_pull_backs;
-		console_print( "[p2sr] recorded_partner: pulled back at demo tick %d, %u so far\n", tick, m_pull_backs );
+		console_print( "[p2sr] recorded_partner: pulled back at run tick %d, %u so far\n", tick, m_pull_backs );
 		if( m_sources.m_toast && m_sources.m_config->toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}
 	}
 
-	// the command the partner made at the demo's tick for the server's
-	// tick the engine asks about; nothing before the run or after it.
+	// the command the partner made for the run's tick the engine asks
+	// about; nothing before the run or after it.
 	bool RecordedPartner::command_for( void* context, std::int32_t tick, player_command_t& command ) {
 		const auto& partner = *static_cast< const RecordedPartner* >( context );
 		if( partner.m_commands.empty( ) || partner.m_level_start < 0 )
 			return false;
 
-		const std::int32_t demo_tick = demo_tick_for( tick, partner.m_level_start, partner.m_run_start );
-		if( demo_tick < partner.m_run_start || demo_tick > partner.m_last_command )
+		const std::int32_t run_tick = run_tick_for( tick, partner.m_level_start, partner.m_run_start );
+		if( run_tick < partner.m_run_start || run_tick > partner.m_last_command )
 			return false;
 
-		const demos::demo_usercmd_t* recorded = demos::usercmd_at( partner.m_commands, demo_tick );
+		const demos::demo_usercmd_t* recorded = demos::usercmd_at( partner.m_commands, run_tick );
 		if( !recorded )
 			return false;
 		command_from( recorded->m_command, command );

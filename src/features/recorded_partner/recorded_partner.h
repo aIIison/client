@@ -3,6 +3,7 @@
 #include "bridge_logic.h"
 #include "callback.h"
 #include "config.h"
+#include "demos/demo_positions.h"
 #include "demos/demo_usercmds.h"
 #include "demos/demo_values.h"
 #include "events.h"
@@ -23,9 +24,11 @@
 // command source (#796), and when it drifts further than the pull-back
 // distance from where the demo had it, it is moved back there with the
 // recorded angles and velocity; a short notice says so unless that is
-// turned off. Both run on one timeline: the server's tick since the level
-// started, lined up with the run's start in the demo, so a savestate load,
-// a restart or the player's death needs nothing of its own. It drives a
+// turned off. Both run on the server's clock (#852): each recorded command
+// carries the server's tick its client made it for, and each position the
+// tick of the command before it, and the server's tick since the level
+// started is as far into the run as that, so a savestate load, a restart
+// or the player's death needs nothing of its own. It drives a
 // player and teleports it: practice only. Nothing allocates per frame; the
 // demo is read once, on a thread of its own.
 namespace p2sr::recorded_partner {
@@ -39,16 +42,23 @@ namespace p2sr::recorded_partner {
 	// the fewest ticks between two notices of a pull-back.
 	inline constexpr std::int32_t cue_ticks{ 120 };
 
-	// ---- the timeline ------------------------------------------------------------
+	// ---- the timeline: the run's server clock ---------------------------------
 
-	// the demo's tick where its run starts: a demo ends with its run, so its
-	// last packet less the run's final time. the first packet's tick without
-	// a time or when the demo starts later than that; -1 without moments.
-	std::int32_t run_start_tick( const std::vector< demos::demo_moment_t >& moments, std::int32_t final_ticks ) noexcept;
+	// the run's server tick where it starts: a demo ends with its run, so its
+	// last packet's server tick less the run's final time. the first packet's
+	// without a time or when the demo starts later than that; -1 without any.
+	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks ) noexcept;
 
-	// the demo's tick for a server tick: as far into the demo's run as the
-	// server is into the level.
-	std::int32_t demo_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept;
+	// the run's server tick for ours: as far into the run as the server is
+	// into the level.
+	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept;
+
+	// puts a demo's commands and moments on the run's server clock: a
+	// command's tick becomes its tick_count, a moment's the tick of the
+	// command before it, each sorted by it (the file's order among equal
+	// ones). commands of another slot or without a tick_count, and moments
+	// before any command, are left out.
+	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments );
 
 	// the last moment at or before tick; the first before it, null without
 	// any.
@@ -160,8 +170,8 @@ namespace p2sr::recorded_partner {
 		bool          m_source_set{ };
 		std::int32_t  m_final_ticks{ };
 		std::int32_t  m_level_start{ -1 };  // the server's tick the level started on
-		std::int32_t  m_run_start{ -1 };    // the demo's tick its run started on
-		std::int32_t  m_last_command{ };    // the demo's tick of its last command
+		std::int32_t  m_run_start{ -1 };    // the run's server tick it started on
+		std::int32_t  m_last_command{ };    // the run's server tick of its last command
 		std::int32_t  m_last_tick{ -1 };    // the server tick last followed
 		std::int32_t  m_last_cue{ };
 		bool          m_ended{ };
@@ -175,6 +185,7 @@ namespace p2sr::recorded_partner {
 		std::atomic< bool >                  m_loaded{ };
 		bool                                 m_load_ok{ };
 		std::string                          m_load_path;
+		std::int32_t                         m_load_run_start{ -1 };
 		std::vector< demos::demo_usercmd_t > m_load_commands;
 		std::vector< demos::demo_moment_t >  m_load_moments;
 	};

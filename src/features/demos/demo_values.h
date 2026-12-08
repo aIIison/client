@@ -20,6 +20,10 @@ namespace p2sr::demos {
 		vector_t      m_angles;
 		std::uint32_t m_buttons;       // the last user command's button_* bits
 		std::uint32_t m_buttons_seen;  // those of every command since the moment before
+		// the last user command's tick_count before this packet: the server's
+		// tick its client had reached, so the position is on the server's
+		// clock (#852, docs/re/coop.md); 0 before any command.
+		std::int32_t m_command_tick;
 	};
 
 	// a demo's moments, a packet each, in order. empty for a file that isn't

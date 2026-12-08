@@ -1354,11 +1354,17 @@ offset or slot the client uses yet; the build-out steps add their own notes.
 - **The guest's demo:** a packet every 3 or 4 ticks; the commands' `tick_count` runs 0 to 5 ticks
   ahead of the last packet's `NET_Tick` (median 1 or 2). The first packet's server tick is 271 to
   373: the guest joins after the load.
+- **Within a run (#852):** over the last 600 ticks of 30 more random coop demos, a command's
+  `tick_count` less its demo tick stays within 2 ticks in 29 of them (20 in one). The demo's last
+  packet's `NET_Tick` less its demo tick is 1 or 2 more than that.
 - **So:** a recorded command can be placed on the run's server clock by its own `tick_count`,
   without the demo's own ticks, whose difference to the server's changes while the game waits
   for the start ("Switching sides" in demo_playback.md).
-- **Confidence:** observed (files). **Status:** the 27 demos above; the client doesn't use it
-  yet.
+- **Used by:** `recorded_partner::to_run_clock` (#852): commands by their `tick_count`,
+  positions by the `tick_count` of the command before their packet (`demo_moment_t::
+  m_command_tick`); `run_start_tick` from the last packet's `NET_Tick`.
+- **Confidence:** observed (files). **Status:** the demos above; in game on Windows,
+  `tests/game/recorded_partner.cfg` on Doors (both robots) and Catapults.
 
 ### Pings, countdowns and taunts are client commands to the server
 

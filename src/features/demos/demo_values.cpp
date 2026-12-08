@@ -34,6 +34,7 @@ namespace p2sr::demos {
 			return;
 
 		std::uint32_t held{ }, seen{ };
+		std::int32_t  command_tick{ };
 		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
 			if( frame.m_command == command_user_command ) {
 				// a command cut short still has the buttons if they came first.
@@ -41,6 +42,8 @@ namespace p2sr::demos {
 				decode_usercmd( frame.m_body, frame.m_body_size, command );
 				held = command.m_buttons;
 				seen |= held;
+				if( command.m_tick > 0 )
+					command_tick = command.m_tick;
 			}
 
 			if( frame.m_command != command_packet || frame.m_tick < 0 || ( !moments.empty( ) && frame.m_tick <= moments.back( ).m_tick ) )
@@ -54,6 +57,7 @@ namespace p2sr::demos {
 				moment.m_velocity = velocity( moments.back( ), moment );
 			moment.m_buttons      = held;
 			moment.m_buttons_seen = held | seen;
+			moment.m_command_tick = command_tick;
 			seen                  = 0;
 			moments.push_back( moment );
 			return true;

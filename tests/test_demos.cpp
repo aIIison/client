@@ -103,14 +103,6 @@ namespace p2sr::tests {
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
-		// a packet that starts with the server's tick.
-		void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& origin ) {
-			add_packet( bytes, 2, tick, origin, 8 );
-			const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
-			for( std::size_t index = 0; index < 8; ++index )
-				bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
-		}
-
 		// the sign-on that gives the recording player their slot.
 		void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
 			std::vector< std::uint8_t > message( 64, 0 );

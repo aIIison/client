@@ -60,6 +60,14 @@ namespace p2sr::tests {
 		bytes.insert( bytes.end( ), static_cast< std::size_t >( body_size ), 0xAB );
 	}
 
+	// a packet that starts with the server's tick.
+	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& origin ) {
+		add_packet( bytes, 2, tick, origin, 8 );
+		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+		for( std::size_t index = 0; index < 8; ++index )
+			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
+	}
+
 	// a demo whose player walks 10 units along x per tick from the
 	// origin (the feet), on the floor, for 30 ticks.
 	inline std::string walking_demo( const char* map ) {
