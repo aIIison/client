@@ -4,8 +4,8 @@ The plan for practising a coop map with a partner played back from a board run's
 (#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
 other robot runs the demo's recorded inputs through the engine's command source (#796). Near the
 demo's position it is steered back to it, beyond the pull-back distance moved back, and each
-recorded shot or use starts from the recorded position (#853). It doesn't follow a chamber change,
-and the player's side is a setting. This document covers what each build-out step changes and
+recorded shot or use starts from the recorded position (#853). It follows the session's chamber
+changes (#854), and the player's side is a setting. This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
 [docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
 [docs/re/demo_playback.md](re/demo_playback.md).
@@ -123,19 +123,30 @@ setting is left out until a run shows a need.
 
 ## Chamber changes
 
-**Today:** the partner stops on any map load that isn't its map.
+**Before #854:** the partner stopped on any map load that wasn't its map.
 
-**Planned:** the partner belongs to the session, not to one map. While a recorded-partner session
-is on (Solo Co-op, practice mode, the feature on), every coop map that loads arms the partner for
-that map. Its run is chosen as now: the Board tab's run for that map, else the WR. That covers:
+**Since #854:** the partner belongs to the session, not to one map. A session starts with
+**With a recorded partner** on the Practice screen (Solo Co-op, practice mode, the feature on).
+While it is on, every coop map that loads arms the partner for that map, its run chosen as for
+the first: the Board tab's run for that map, else the WR. That covers:
 
-- the next chamber, from the end-of-chamber screen or the game's own transition;
-- a chamber picked from the Practice screen or the chamber list;
-- a restart, the same map (unchanged).
+- the game's own transition and a `changelevel`;
+- a chamber picked from the pause menu's chamber list (its `changelevel` keeps Solo Co-op);
+- a restart, the same map (unchanged);
+- **Next chamber** on the run-finished panel. It leaves the map for the menu first, which ends a
+  session, so the panel's Next starts the next chamber with a recorded partner again when the
+  session was ended by that menu and no map loaded since (`left_to_menu`). Without that, Next at
+  the menu would open the coop lobby, as Solo Co-op has no partner there.
 
-The session ends when a single-player map or the menu loads, the mode goes to Run, or the
-feature is turned off. A map without a demo of the partner's robot says so and plays without a
-partner. The session goes on, so the next chamber has one again.
+The session ends when a single-player map or the menu loads, the mode goes to Run, the feature
+is turned off, or the Practice screen starts a map without a partner. The menu ends it only once
+a level of it has started, as the Practice screen's own start passes the menu before its load. A
+map without a demo of the partner's robot says so and plays without a partner. The session goes
+on, so the next chamber has one again.
+
+In the game (Windows, `tests/game/recorded_partner_chambers.cfg`): the WR's orange partner on
+Doors, the chamber finished and Next chamber to Buttons, then `changelevel` to Lasers. Each map
+read its own run's demo (419, 1081 and 1108 commands) and the partner moved through it.
 
 ## Playing as orange
 
