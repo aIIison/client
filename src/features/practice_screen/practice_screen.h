@@ -5,6 +5,8 @@
 #include "config.h"
 #include "events.h"
 #include "game_maps.h"
+#include "recorded_partner/recorded_partner.h"
+#include "robot.h"
 #include "ui.h"
 #include "screen_shared.h"
 
@@ -39,6 +41,18 @@ namespace p2sr::practice {
 	// false for a map that isn't official.
 	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept;
 
+	// the run a recorded partner would play on a map (#857), as the card
+	// shows it.
+	struct partner_run_t {
+		robot_t                        m_player;          // You play; the partner plays the other
+		recorded_partner::demo_state_t m_demo;            // how far its demo got
+		std::int32_t                   m_ticks;           // the run's time; no_time while unknown
+		char                           m_runners[ 160 ];  // "a & b (WR)"; empty while unknown
+	};
+
+	// how the card says a partner's demo is doing.
+	const char* demo_text( recorded_partner::demo_state_t state, robot_t partner ) noexcept;
+
 	// what the screen asks of the client.
 	struct practice_actions_t {
 		// switch to practice mode, then start the official map, in
@@ -49,6 +63,13 @@ namespace p2sr::practice {
 		// challenge mode (#833); null, or m_partner_offered false: not offered.
 		bool ( *m_start_partner )( void* context, const char* map ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+		// the partner's run on a map and the player's robot (#857); null
+		// shows neither. asking may start its demo's download.
+		void ( *m_partner_run )( void* context, const char* map, partner_run_t& run ){ };
+		// You play on the card: the partner plays the other robot.
+		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
+		// moves when the partner's run or demo may have changed; null never.
+		std::uint32_t ( *m_partner_revision )( void* context ){ };
 	};
 
 	class PracticeScreen {
@@ -102,6 +123,13 @@ namespace p2sr::practice {
 		// the selected coop map with a recorded partner (#797).
 		bool start_partner( );
 
+		// You play: the player's robot with a recorded partner.
+		void set_player_robot( robot_t robot );
+
+		const partner_run_t& partner_run( ) const noexcept {
+			return m_partner_run;
+		}
+
 		// the Challenge mode switch: maps start in challenge mode while on.
 		void set_challenge( bool challenge );
 		bool challenge( ) const noexcept {
@@ -131,6 +159,7 @@ namespace p2sr::practice {
 
 	private:
 		void build( );
+		void build_partner( );
 		void publish( );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -154,7 +183,15 @@ namespace p2sr::practice {
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
 		std::int32_t                                       m_partner{ };      // 1: the selected map offers a recorded partner
-		bool                                               m_challenge{ };    // the Challenge mode switch
+		partner_run_t                                      m_partner_run{ };
+		std::uint32_t                                      m_partner_revision{ };
+		bool                                               m_player_orange{ };  // You play
+		bool                                               m_partner_timed{ };
+		bool                                               m_partner_known{ };  // the run's runners are known
+		std::int32_t                                       m_partner_state{ };  // m_partner_run.m_demo, bound
+		char                                               m_partner_time[ 16 ]{ };
+		char                                               m_partner_demo[ 64 ]{ };
+		bool                                               m_challenge{ };  // the Challenge mode switch
 		char                                               m_subtitle[ 96 ]{ };
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };

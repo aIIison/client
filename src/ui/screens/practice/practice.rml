@@ -8,7 +8,10 @@
 		features/practice_screen. chapter is the selected pill (single player
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
-		sits behind it all (backdrop, #243).
+		sits behind it all (backdrop, #243). On a coop map with a recorded
+		partner offered (partner), the card shows You play and the partner's
+		run (#857): its runners, time and demo (partner_state is
+		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed).
 	-->
 	<style>
 		body {
@@ -81,6 +84,47 @@
 			flex: 1 1 0dp;
 		}
 
+		.partner {
+			gap: 8dp;
+		}
+
+		.partner .setting {
+			margin: 4dp 0dp;
+		}
+
+		.partner-start {
+			margin-top: 6dp;
+		}
+
+		.partner-value {
+			min-width: 0dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			color: #ECEDEF;
+		}
+
+		.partner-value.empty {
+			color: #868C96;
+		}
+
+		.partner .note {
+			margin-top: 4dp;
+		}
+
+		.partner-demo {
+			color: #868C96;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.partner-demo.ready {
+			color: #ECEDEF;
+		}
+
+		.partner-demo.trouble {
+			color: #FF9A4D;
+		}
+
 		.footer {
 			height: 56dp;
 			padding: 0dp 48dp;
@@ -140,11 +184,24 @@
 				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Start the map in challenge mode, with its timer and the Restart key</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
+			<div class="column partner swap" data-class-hidden="!partner">
+				<span class="eyebrow">Recorded partner</span>
+				<div class="setting">
+					<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
+					<div class="segmented">
+						<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
+						<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
+					</div>
+				</div>
+				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
+				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
+				<div class="stat-line"><span>Demo</span><span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span></div>
+				<span class="note">In Solo Co-op and challenge mode, the other robot replays the run chosen on the Board tab, or the world record.</span>
+				<div class="button partner-start" data-event-click="start_partner()">With a recorded partner</div>
+			</div>
 			<div class="row actions">
 				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
-				<div class="button" data-if="partner" data-event-click="start_partner()">With a recorded partner</div>
 			</div>
-			<span class="note" data-if="partner">With a recorded partner, you play Solo Co-op in challenge mode and the other robot replays the partner of the run chosen on the Board tab, or the world record's.</span>
 		</div>
 	</div>
 

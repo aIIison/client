@@ -211,11 +211,15 @@ Settings > Client > Practice, as now, with:
 | Show partner pull-backs | toggle | on | unchanged |
 | Partner pings and taunts | toggle | on | new, with the pings step |
 
-- **Practice screen:** next to **With a recorded partner**, the robot choice (You play: Blue /
-  Orange) and the run it plays: its runners and time, and the demo's state (downloading, no demo
-  of that robot, failed).
-- **Board tab:** a coop run's row gets **Practice with this partner**, which picks that run and
-  starts the chamber with it.
+- **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
+  **With a recorded partner**: You play (Blue / Orange, the same setting as the Settings row) and
+  the run the partner plays (the Board tab's chosen run, else the WR): its runners and time, and
+  its demo's state (waiting for the board, downloading, ready, no demo of the partner's robot,
+  couldn't be downloaded). Showing it starts the demo's download, so the start is quicker.
+- **Board tab (since #857):** while a recorded partner is offered, a coop run's row with a demo
+  gets **Practice with this partner** on a line under its players. It makes that run the
+  chamber's chosen one (as Compare does, so the timer compares against it too) and starts the
+  chamber with a recorded partner.
 
 ## Limits
 

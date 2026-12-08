@@ -130,7 +130,8 @@ namespace p2sr::cm {
 		        ui.bind_list( model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( model, "download_percent", &panel.m_download_percent ) &&
-		        text( "download", panel.m_download, sizeof( panel.m_download ) ) && toggle( "can_compare", &m_can_compare ) && toggle( "comparing", &panel.m_comparing ) &&
+		        text( "download", panel.m_download, sizeof( panel.m_download ) ) && toggle( "can_compare", &m_can_compare ) && toggle( "can_practice", &m_can_practice ) &&
+		        toggle( "comparing", &panel.m_comparing ) &&
 		        text( "compare_line", panel.m_compare, sizeof( panel.m_compare ) ) && text( "compare_note", panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		// Compare against: the timer's setting, picked from a dropdown as in Settings.
@@ -207,6 +208,11 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, row ) )
 				static_cast< ChamberPanel* >( context )->compare_run( row );
 		} );
+		event( "practice_partner", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) )
+				static_cast< ChamberPanel* >( context )->practice_partner( row );
+		} );
 		event( "cancel_download", []( void* context, const char* const*, std::size_t ) {
 			const cm_actions_t& actions = static_cast< ChamberPanel* >( context )->m_sources.m_actions;
 			if( actions.m_cancel_download )
@@ -256,6 +262,7 @@ namespace p2sr::cm {
 		}
 
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+		m_can_practice = actions.m_practice_partner && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
 	}
 
 	// the stats are read only while their tab shows.
@@ -410,6 +417,21 @@ namespace p2sr::cm {
 		build_board( );
 		publish( );
 		return chosen;
+	}
+
+	// the run is the one the partner plays, and the chamber starts with it.
+	bool ChamberPanel::practice_partner( std::int32_t row ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( m_index < 0 || !m_can_practice )
+			return false;
+
+		const bool started = actions.m_practice_partner( actions.m_context, cm_maps[ m_index ].m_file, row );
+		if( !started )
+			notice( "The chamber couldn't start with this partner" );
+		read_comparison( );
+		build_board( );
+		publish( );
+		return started;
 	}
 
 	bool ChamberPanel::watch_video( std::int32_t row ) {

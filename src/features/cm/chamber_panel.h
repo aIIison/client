@@ -19,7 +19,7 @@
 // chamber a screen highlights it shows its PB and where it comes from, the
 // boards' numbers, four tabs (the last finished attempts, the PB history,
 // the attempt stats (#614) and the chamber's board with Watch, Video and
-// Compare on its rows), three
+// Compare on its rows, and Practice with this partner on a coop run's), three
 // feature toggles and the Compare against dropdown. Its markup is the
 // p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
 // bound into the screen's own data model next to the screen's values. The
@@ -75,6 +75,12 @@ namespace p2sr::cm {
 		bool ( *m_board_pending )( void* context, const char* map, bool changes );
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
+		// Practice with this partner on a coop row of the board (#857): the
+		// run becomes the chamber's chosen one and the chamber starts with
+		// a recorded partner from it; false when it can't. null, or
+		// m_partner_offered false, hides the button.
+		bool ( *m_practice_partner )( void* context, const char* map, std::int32_t row ){ };
+		bool ( *m_partner_offered )( void* context ){ };
 	};
 
 	// the panel's choice row (a dropdown): what the timer's splits compare
@@ -150,6 +156,7 @@ namespace p2sr::cm {
 		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row );
 		bool compare_run( std::int32_t row );
+		bool practice_partner( std::int32_t row );
 
 		// picks the comparison's entry (in the setting's order), as the
 		// dropdown does; false without the setting or for a bad index.
@@ -225,11 +232,12 @@ namespace p2sr::cm {
 		detail_t                                                          m_detail{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
-		bool                                                              m_has_board{ };    // the Board tab shows
-		bool                                                              m_can_compare{ };  // its rows have Compare
-		std::int32_t                                                      m_tab{ };          // a panel_tab_t
-		std::int32_t                                                      m_waiting{ };      // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView                                               m_stats;           // built only while its tab shows
+		bool                                                              m_has_board{ };     // the Board tab shows
+		bool                                                              m_can_compare{ };   // its rows have Compare
+		bool                                                              m_can_practice{ };  // its coop rows have Practice with this partner
+		std::int32_t                                                      m_tab{ };           // a panel_tab_t
+		std::int32_t                                                      m_waiting{ };       // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView                                               m_stats;            // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };
 		choice_row_t                                                      m_compare{ };
 		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists

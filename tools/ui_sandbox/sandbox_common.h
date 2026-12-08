@@ -88,6 +88,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_fullgame_menu{ };
 		std::string                                          m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool                                                 m_practice{ };
+		std::string                                          m_practice_partner;  // --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
 		bool                                                 m_demos{ };
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]

@@ -1103,11 +1103,44 @@ namespace p2sr::tests {
 			return row && kept && named && restart && given_back && once;
 		}
 
+		// #857: the Practice screen's view: You play reads and writes the
+		// stored partner robot, and the demo is asked for the partner's side,
+		// except while the partner in play waits for another map's.
+		bool test_recorded_partner_practice_view( ) {
+			partner_rig_t rig;
+			rig.m_state = recorded_partner::demo_state_t::downloading;
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			const bool                        off = partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::unknown && partner.player_robot( ) == robot_t::blue;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+
+			const setting_id_t setting = config.find( recorded_partner::robot_setting );
+			const bool         blue    = partner.player_robot( ) == robot_t::blue && std::strcmp( config.text( setting ), "orange" ) == 0;
+			partner.set_player_robot( robot_t::orange );
+			const bool orange = partner.player_robot( ) == robot_t::orange && std::strcmp( config.text( setting ), "blue" ) == 0;
+			partner.set_player_robot( robot_t::none );
+			const bool kept = partner.player_robot( ) == robot_t::orange;
+
+			const bool asked = partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading && rig.m_maps.size( ) == 1 && rig.m_maps[ 0 ] == "mp_coop_doors";
+			// the partner in play waits for Doors: Lasers isn't asked for.
+			const bool armed = partner.arm( "mp_coop_doors" );
+			rig.m_maps.clear( );
+			const bool waits = partner.demo( "mp_coop_lasers" ) == recorded_partner::demo_state_t::unknown && rig.m_maps.empty( ) &&
+			                   partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading && rig.m_maps.size( ) == 1;
+			partner.remove( );
+			std::printf( "    recorded partner practice view: off %d blue %d orange %d kept %d asked %d armed %d waits %d\n", off, blue, orange, kept, asked, armed, waits );
+			return off && blue && orange && kept && asked && armed && waits;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },
+		    { "practice recorded partner practice view", test_recorded_partner_practice_view },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },

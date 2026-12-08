@@ -193,6 +193,14 @@ namespace p2sr::recorded_partner {
 			return m_syncs;
 		}
 
+		// for the Practice screen (#857), in partner_run.cpp: the robot the
+		// player plays (You play; the partner plays the other), and how far
+		// the demo the partner would play on a map got. asking starts its
+		// download, unless the partner in play still waits for another map's.
+		robot_t      player_robot( ) const noexcept;
+		void         set_player_robot( robot_t robot );
+		demo_state_t demo( const char* map ) const;
+
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
