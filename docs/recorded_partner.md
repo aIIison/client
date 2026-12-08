@@ -1,0 +1,201 @@
+# Recorded partner: playing like with a real player
+
+The plan for practising a coop map with a partner played back from a board run's demo
+(#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
+other robot runs the demo's recorded inputs through the engine's command source (#796). When it
+strays more than the pull-back distance from the demo's position, it is moved back. It doesn't
+follow a chamber change, the player's side is a setting, and it drifts, misses buttons and
+fires portals that land elsewhere. This document covers what each build-out step changes and
+why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
+[docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
+[docs/re/demo_playback.md](re/demo_playback.md).
+
+## What a recording holds
+
+Each runner of a coop board run uploads their own demo. The partner plays from the demo of the
+player who was its robot, as `Boards::partner_demo` picks it today. The measurements are from
+board demos copied out of the archive (docs/re/coop.md, "A recorded partner's timing").
+
+| What | Where in the demo | Notes |
+|---|---|---|
+| Inputs, every tick | `dem_usercmd`: angles, moves, buttons, impulse, mouse (#795) | each carries its `tick_count`, the server's tick the client meant it for |
+| The server's tick | every packet starts with `NET_Tick` | the same ticks in both runners' demos |
+| Position and view | each packet's command info | the recording player's own view, as their client predicted it |
+| Key binds of the radial menus | `dem_consolecmd` `+mouse_menu`, `+mouse_menu_taunt` | the ping or taunt picked from them is **not** recorded |
+| The other robot, portals, cubes | the packets' entity updates | not read by the client today |
+
+The host's demo has a packet every tick, and its commands' `tick_count` equals the server's tick.
+The guest's demo has a packet every 3 or 4 ticks, starts 170 to 270 server ticks later than the
+host's (it joins after the load), and its commands run 0 to 5 ticks ahead of the last packet
+(median 1 to 2): its latency.
+
+## The timeline: the server's clock
+
+**Today:** the server's tick since the level started is lined up with the demo's own tick, counted
+back from the demo's end by the run's final time. A demo's own ticks don't follow the server's one
+for one: the difference changes while the game waits for the start (docs/re/demo_playback.md,
+"Switching sides"), so the partner can start tens of ticks early or late. That is enough to miss
+a button press or a timed jump.
+
+**Planned:** the partner's command for a server tick is the recorded command whose `tick_count` is
+the same distance into the run. The run's start is on the server's clock too: the last packet's
+`NET_Tick` less the run's final time, as `WatchedRun` (`src/features/demos/watched_run.cpp`)
+already counts a coop board run. In Solo Co-op the level's start is ours. Every
+recorded command then runs on the server tick it was made for, on both sides, with no demo-tick
+conversion. Pull-backs use the same timeline: the recorded position at a server tick is the
+packet with that `NET_Tick` (the nearest one before it on a guest's demo).
+
+## Behaving like a real player
+
+| What it does today | Why | Fix |
+|---|---|---|
+| Starts off its run by tens of ticks | the demo-tick timeline (above) | the server's clock |
+| Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (below) |
+| Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` |
+| Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot |
+| Holds a cube in the wrong place | cubes aren't followed | out of reach (Limits) |
+
+**Steering:** within the pull-back distance, each tick nudges the partner's velocity toward the
+recorded path, by the distance left over a few ticks. It gets there without a visible jump.
+Beyond the pull-back distance, and across a portal (a recorded step too large to be movement),
+it still moves back at once, as today.
+
+**Hard syncs:** on a tick whose recorded command presses `+attack`, `+attack2` or `+use`, the
+partner is first put exactly on the recorded position and view angles, then its command runs. The
+shot or use then starts from the recorded eye, so the same portal lands on the same surface
+whenever the world is the same.
+
+**What to send instead of inputs:** if a shot still lands elsewhere (the player's portals or a
+moving surface changed the world), placing the recorded portal outright needs the run's portal
+positions. Those are in the demo's entity updates, which the client doesn't read. The hard syncs
+come first. Reading portals from the packets is a later step, only if the hard syncs aren't
+enough in practice.
+
+## Ping
+
+A real partner's inputs reach the server late. On the host's screen this shows as:
+
+- the partner's actions take effect a few ticks after its client made them;
+- after a late packet, several of its commands run on one tick.
+
+What the game makes of it on the server side is already measured. The guest's clock runs 0 to 8
+ticks ahead of the server, and the coop spawn fix (#624, docs/re/coop_spawn.md) puts its respawn
+and drop on the server's clock.
+
+**Decision: the partner doesn't simulate a latency.** On the server's clock, each recorded
+command runs on the server tick its client made it for. A guest's client sets that tick ahead of
+the last snapshot it got by about its latency (the 0 to 5 ticks measured), so it is about when
+the command reached the run's server (inferred, to be checked against the run in #852). The
+partner's timing is then the run's, latency included, and a delay on top would count it twice. The player's own side can't get a real
+latency either: in Solo Co-op both robots are local split-screen players. A delay of the player's
+own commands would only add input lag, with none of a real guest's prediction (Limits). A delay
+setting is left out until a run shows a need.
+
+## Chamber changes
+
+**Today:** the partner stops on any map load that isn't its map.
+
+**Planned:** the partner belongs to the session, not to one map. While a recorded-partner session
+is on (Solo Co-op, practice mode, the feature on), every coop map that loads arms the partner for
+that map. Its run is chosen as now: the Board tab's run for that map, else the WR. That covers:
+
+- the next chamber, from the end-of-chamber screen or the game's own transition;
+- a chamber picked from the Practice screen or the chamber list;
+- a restart, the same map (unchanged).
+
+The session ends when a single-player map or the menu loads, the mode goes to Run, or the
+feature is turned off. A map without a demo of the partner's robot says so and plays without a
+partner. The session goes on, so the next chamber has one again.
+
+## Playing as orange
+
+The player picks their own robot. The partner plays the other robot from the run's demo of that
+robot. This already works through `p2sr_switch_robot` (`in_forceuser`), so the player's robot
+is the second split-screen player. What follows from that:
+
+- **Spawn and team triggers:** the player is the orange robot's entity. Its spawn, the team
+  filters (`filter_activator_team`) and the orange-only triggers already follow it. To check in
+  the game for each coop chamber group, not changed.
+- **View:** the full-screen view follows the controlled robot (#772).
+- **HUD and timer:** the comparison (PB, ghost, splits) is the run of the player's robot.
+- **Scoreboard:** the coop scoreboard names both robots with the local player's name in Solo
+  Co-op. Showing the partner's runner there means renaming the second split-screen player, which
+  needs RE (its name comes from that player's user info).
+
+The setting becomes **You play** (Blue or Orange), with the partner the other robot. The setting
+key stays `recorded_partner_robot` and keeps its meaning, the partner's robot. Only its label and
+choices read from the player's side.
+
+## Pings, countdowns and taunts
+
+**What the game does:** the radial menus (`+mouse_menu`, `+mouse_menu_taunt`) send the choice to
+the server as a client command. A ping or countdown is
+`signify <name> <entity> <delay> <x> <y> <z> <nx> <ny> <nz>`, a taunt `taunt <name>`
+(`CRadialMenu_SendCommand`). The server's `CPortal_Player::ClientCommand` handles them: it fires
+`portal_player_ping`, starts the locator, and plays the taunt.
+
+**What the recording holds:** the menu keys only. Across 300 coop board demos, 13 opened the
+ping menu and 8 the taunt menu, and none holds a `signify` or `taunt` command. A client command
+sent to the server isn't recorded. The choice does reach every client as the server's
+`portal_player_ping` event and as the robot's taunt animation, in the packets' game events and
+entity updates.
+
+**Planned:** read those from the partner's demo (the game event list from the signon, the events
+from the packets), then at the same server tick have the partner send the same `signify` or
+`taunt` as the second split-screen player. That needs RE first: whether a game event can be read
+out of a coop demo this way, and whether the second player's client commands go out as that
+player (`cmd2`). The menu keys alone are of no use: replaying them would only open a menu on the
+partner's half of the screen.
+
+## Settings and UI
+
+Settings > Client > Practice, as now, with:
+
+| Row | Kind | Default | Notes |
+|---|---|---|---|
+| You play | Blue / Orange | Blue | today's "Recorded partner's robot", read from the player's side |
+| Recorded partner pull-back | units, 0 to 256 | 16 | now the distance beyond which it moves back at once; within it, it steers |
+| Show partner pull-backs | toggle | on | unchanged |
+| Partner pings and taunts | toggle | on | new, with the pings step |
+
+- **Practice screen:** next to **With a recorded partner**, the robot choice (You play: Blue /
+  Orange) and the run it plays: its runners and time, and the demo's state (downloading, no demo
+  of that robot, failed).
+- **Board tab:** a coop run's row gets **Practice with this partner**, which picks that run and
+  starts the chamber with it.
+
+## Limits
+
+- **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
+  a latency or the prediction a guest has. A real one would mean a second game copy over a
+  loopback with a fake lag: a test setup, not something to ship.
+- **The partner can't react.** It replays a run: if the player does something else (another
+  portal, standing where the run's robot didn't, a late button), the partner's inputs no longer
+  fit. Pull-backs keep it on its path; they can't make it wait for the player.
+- **Cubes and other props** the partner carries follow the inputs only. Moving them back needs
+  their recorded positions from the entity updates and a way to place a held object, which is
+  beyond this plan.
+- **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
+  portals or a moving surface changed what it hits, it lands where it lands, until the portals
+  can be read from the demo.
+- **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
+
+## Build-out steps
+
+Each is an issue that links back to #848:
+
+1. [#852](https://github.com/aIIison/client/issues/852) **The server's clock** for the
+   partner's commands and positions.
+2. [#853](https://github.com/aIIison/client/issues/853) **Steering and hard syncs** instead of
+   jumps.
+3. [#854](https://github.com/aIIison/client/issues/854) **Chamber changes:** the partner follows
+   the session.
+4. [#855](https://github.com/aIIison/client/issues/855) **Playing as orange:** You play, the HUD's
+   comparison, and the scoreboard name (RE).
+5. [#856](https://github.com/aIIison/client/issues/856) **Pings, countdowns and taunts** from the
+   demo (RE first).
+6. [#857](https://github.com/aIIison/client/issues/857) **Practice and Board UI** for the run, the
+   robot and the demo's state.
+
+They go in that order, one at a time: each touches `src/features/recorded_partner/`, and 2 uses
+1's timeline.
