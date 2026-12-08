@@ -685,8 +685,8 @@ namespace p2sr::tests {
 			return run && listed && defaults && stopped && picked && same;
 		}
 
-		// #797, #852: the recorded partner's timeline on the run's server
-		// clock, lookups and drift.
+		// #797, #852, #853: the recorded partner's timeline on the run's
+		// server clock, its path, drift, steering and hard syncs.
 		bool test_partner_logic( ) {
 			using namespace recorded_partner;
 			std::vector< demos::demo_moment_t > moments;
@@ -700,8 +700,37 @@ namespace p2sr::tests {
 			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
 			                   run_start_tick( { }, 60 ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
-			const bool found = moment_at( moments, 51 )->m_tick == 50 && moment_at( moments, 50 )->m_tick == 50 && moment_at( moments, 3 )->m_tick == 10 &&
-			                   moment_at( moments, 900 )->m_tick == 100 && !moment_at( { }, 5 );
+			// #853: the path in between moments, before and after them, and
+			// not across a portal.
+			path_t     path{ };
+			const auto at_x = [ & ]( std::int32_t tick, float x ) {
+				return path_at( moments, tick, path ) && path.m_position.m_x == x && !path.m_portal;
+			};
+			const bool                          between = at_x( 51, 51.0f ) && path.m_velocity.m_x == 60.0f && at_x( 50, 50.0f ) && at_x( 3, 10.0f ) && at_x( 900, 100.0f );
+			std::vector< demos::demo_moment_t > portal;
+			portal.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { 0.0f, 90.0f, 0.0f }, 0, 0, 0 } );
+			portal.push_back( { 13, { 900.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { }, 0, 0, 0 } );
+			const bool crossed = path_at( portal, 12, path ) && path.m_portal && path.m_position.m_x == 0.0f && path.m_velocity.m_x == 120.0f &&
+			                     path.m_angles.m_y == 90.0f && path_at( portal, 13, path ) && !path.m_portal && path.m_position.m_x == 900.0f;
+			const bool found = between && crossed && !path_at( { }, 5, path );
+
+			// the steering: the recorded velocity plus a quarter of the
+			// distance left each tick (60 a second); none on the path.
+			const path_t   ahead{ { 8.0f, -4.0f, 0.0f }, { 100.0f, 0.0f, 10.0f }, { }, false };
+			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, ahead ), kept = steer_velocity( ahead.m_position, ahead );
+			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == 10.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == 10.0f;
+
+			// the hard syncs: a press of attack, attack2 or use, not a hold or
+			// another button.
+			demos::usercmd_t pressed{ }, held{ }, other{ };
+			pressed.m_buttons = button_attack;
+			held.m_buttons    = button_attack | button_jump;
+			other.m_buttons   = button_jump | button_duck;
+			demos::usercmd_t use{ }, attack2{ };
+			use.m_buttons     = button_use | button_attack;
+			attack2.m_buttons = button_attack2;
+			const bool sync   = syncs( pressed, nullptr ) && syncs( pressed, &other ) && !syncs( held, &pressed ) && syncs( use, &held ) && syncs( attack2, &held ) &&
+			                  !syncs( other, nullptr ) && !syncs( other, &other ) && !syncs( { }, nullptr );
 
 			// a guest's demo: tick_counts out of the demo's order, another
 			// slot's command, one without a tick; a moment before any command.
@@ -741,14 +770,16 @@ namespace p2sr::tests {
 			command_from( recorded, command );
 			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
 			                    robot_slot( robot_t::orange ) == 1;
-			if( !( start && ticks && found && drift && copied && clock ) )
-				std::printf( "    partner logic: start %d ticks %d found %d drift %d copied %d clock %d\n", start, ticks, found, drift, copied, clock );
-			return start && ticks && found && drift && copied && clock;
+			if( !( start && ticks && found && drift && copied && clock && steer && sync ) )
+				std::printf( "    partner logic: start %d ticks %d found %d drift %d copied %d clock %d steer %d sync %d\n", start, ticks, found, drift, copied, clock, steer,
+				             sync );
+			return start && ticks && found && drift && copied && clock && steer && sync;
 		}
 
 		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
 		// at x = tick, on server tick 500 + tick, and a command every tick made
-		// for the server's 501 + tick, whose yaw is that tick.
+		// for the server's 501 + tick, whose yaw is that tick. the one made
+		// for 561 presses attack, the next holds it.
 		std::string partner_demo( ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
 			for( std::int32_t tick = 10; tick <= 100; ++tick ) {
@@ -756,7 +787,8 @@ namespace p2sr::tests {
 				if( tick % 2 == 0 )
 					add_server_packet( demo, tick, static_cast< std::uint32_t >( 500 + tick ), { static_cast< float >( tick ), 0.0f, 0.0f } );
 				// number, tick, pitch absent, yaw, roll absent, forward,
-				// then nothing (13 more absent fields).
+				// side and up absent, buttons, then nothing (10 more absent
+				// fields).
 				std::vector< std::uint8_t > body( 32, 0 );
 				std::size_t                 at{ };
 				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
@@ -771,6 +803,7 @@ namespace p2sr::tests {
 				put( 1, 1 ), put( static_cast< std::uint32_t >( made ), 32 );
 				put( 0, 1 ), put( 1, 1 ), put( yaw_bits, 32 ), put( 0, 1 );
 				put( 1, 1 ), put( forward_bits, 32 );
+				put( 0, 1 ), put( 0, 1 ), put( 1, 1 ), put( made == 561 || made == 562 ? button_attack : 0u, 32 );
 				add_frame( demo, 5, tick );
 				add_int( demo, tick );
 				add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
@@ -786,7 +819,9 @@ namespace p2sr::tests {
 			std::int32_t                   m_player{ -1 };
 			command_source_fn_t            m_source{ };
 			void*                          m_source_context{ };
-			std::vector< vector_t >        m_teleports;
+			std::vector< vector_t >        m_teleports;  // moves
+			std::vector< vector_t >        m_angles;     // a move's angles
+			std::vector< vector_t >        m_steers;     // velocities set alone
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
 
@@ -807,8 +842,14 @@ namespace p2sr::tests {
 					rig.m_source_context = source_context;
 					return true;
 				};
-				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* ) {
-					static_cast< partner_rig_t* >( context )->m_teleports.push_back( *position );
+				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+					auto& rig = *static_cast< partner_rig_t* >( context );
+					if( position ) {
+						rig.m_teleports.push_back( *position );
+						rig.m_angles.push_back( angles ? *angles : vector_t{ } );
+					} else if( velocity && !angles ) {
+						rig.m_steers.push_back( *velocity );
+					}
 					return true;
 				};
 				sources.m_run = []( void* context, const char* command ) {
@@ -823,9 +864,10 @@ namespace p2sr::tests {
 			}
 		};
 
-		// #797: armed for a map, the partner's demo is read, the level's start
-		// sets its commands on orange, it is pulled back when it strays, the
-		// run's end is said, and leaving practice hands the controls back.
+		// #797, #853: armed for a map, the partner's demo is read, the level's
+		// start sets its commands on orange, it is steered back near its run
+		// and pulled back when it strays, put on its run for a shot, the run's
+		// end is said, and leaving practice hands the controls back.
 		bool test_recorded_partner( ) {
 			TempFolder    folder{ "recorded_partner" };
 			partner_rig_t rig;
@@ -866,27 +908,41 @@ namespace p2sr::tests {
 			                    !rig.m_source( rig.m_source_context, 999, command ) && rig.m_source( rig.m_source_context, 1061, command ) &&
 			                    !rig.m_source( rig.m_source_context, 1062, command );
 
-			// on its run: nothing; strayed: back to x 50, the packet after the
-			// command made for the run's 550, once per tick, with one notice.
+			// within the pull-back distance: steered, its velocity alone (60
+			// a second along the path, plus the 4 units left over 4 ticks);
+			// strayed: back to x 51, between the packets after the commands
+			// made for the run's 550 and 552, once per tick, with one notice.
 			state.m_partner.m_known    = true;
-			state.m_partner.m_position = { 50.0f, 0.0f, 0.0f };
+			state.m_partner.m_position = { 46.0f, 0.0f, 0.0f };
 			state.m_tick               = 1010;
 			events.dispatch( frame );
-			const bool stayed          = rig.m_teleports.empty( );
+			const bool stayed          = rig.m_teleports.empty( ) && rig.m_steers.size( ) == 1 && rig.m_steers[ 0 ].m_x == 120.0f && rig.m_steers[ 0 ].m_y == 0.0f;
 			state.m_partner.m_position = { 500.0f, 0.0f, 0.0f };
 			state.m_tick               = 1011;
 			events.dispatch( frame );
 			events.dispatch( frame );
 			state.m_tick = 1012;
 			events.dispatch( frame );
-			const bool pulled = rig.m_teleports.size( ) == 2 && rig.m_teleports[ 0 ].m_x == 50.0f && partner.pull_backs( ) == 2 && rig.m_toasts.size( ) == 1;
+			const bool pulled = rig.m_teleports.size( ) == 2 && rig.m_teleports[ 0 ].m_x == 51.0f && partner.pull_backs( ) == 2 && rig.m_toasts.size( ) == 1 &&
+			                    rig.m_steers.size( ) == 1;
+
+			// the command made for 561 presses attack: first put at x 60,
+			// where the run had it after the one before, with its own view;
+			// once, as a batch's older commands come again; the held one
+			// after it doesn't.
+			player_command_t shot{ };
+			rig.m_source( rig.m_source_context, 1021, shot );
+			rig.m_source( rig.m_source_context, 1021, shot );
+			rig.m_source( rig.m_source_context, 1022, shot );
+			const bool synced = rig.m_teleports.size( ) == 3 && rig.m_teleports[ 2 ].m_x == 60.0f && rig.m_angles[ 2 ].m_y == 561.0f &&
+			                    ( shot.m_buttons & button_attack ) != 0 && partner.hard_syncs( ) == 1 && partner.pull_backs( ) == 2;
 
 			// past its last command (made for 601), the run's end is said once.
 			state.m_tick = 1062;
 			events.dispatch( frame );
 			state.m_tick = 1063;
 			events.dispatch( frame );
-			const bool ended = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 2;
+			const bool ended = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 3;
 
 			// run mode: the controls go back.
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
@@ -902,9 +958,9 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "mp_coop_paint_come_along" } );
 			const bool other_map = !partner.armed( ) && rig.m_source == nullptr;
 			partner.remove( );
-			std::printf( "    recorded partner: off %d refused %d orange %d driven %d stayed %d pulled %d ended %d stopped %d blue %d other %d\n", off, refused, orange, driven,
-			             stayed, pulled, ended, stopped, blue, other_map );
-			return off && refused && orange && driven && stayed && pulled && ended && stopped && blue && other_map;
+			std::printf( "    recorded partner: off %d refused %d orange %d driven %d stayed %d pulled %d synced %d ended %d stopped %d blue %d other %d\n", off, refused,
+			             orange, driven, stayed, pulled, synced, ended, stopped, blue, other_map );
+			return off && refused && orange && driven && stayed && pulled && synced && ended && stopped && blue && other_map;
 		}
 
 		constexpr test_t tests[]{
