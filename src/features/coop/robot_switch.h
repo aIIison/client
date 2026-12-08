@@ -8,7 +8,7 @@
 #include <cstdint>
 
 // Solo Co-op's Switch robot key (#401): p2sr_switch_robot, which the Switch
-// robot bind on the Binds page runs, hands the keyboard and mouse to the
+// robot bind on the Controls page runs, hands the keyboard and mouse to the
 // other robot of a splitscreen coop game, as srconfigs' swapsplit does: the
 // held movement and fire buttons are let go first, so nothing sticks, then
 // in_forceuser picks the robot (docs/re/coop.md, "in_forceuser"). The game

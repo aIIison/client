@@ -1548,7 +1548,7 @@ namespace p2sr::tests {
 			Config config;
 			add_settings_fixture( config );
 			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			// the client's keys are game binds on the Binds page (#424): a
+			// the client's keys are game binds on the Controls page (#424): a
 			// client key setting, like the old ones kept to move them there,
 			// is never listed.
 			config.add( { "restart_key", "client", "Challenge mode", "Restart", "An old key.", setting_type_t::key, 28.0, 0.0, 0.0, nullptr } );

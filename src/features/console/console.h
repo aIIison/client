@@ -30,7 +30,7 @@
 // selects with Shift and the arrows, a drag or Ctrl+A for Ctrl+C and Ctrl+X;
 // Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is bound to, ` by
-// default; the Binds page sets it) opens and closes it, over the menus and
+// default; the Controls page sets it) opens and closes it, over the menus and
 // in a map alike; the game keeps running behind it.
 //
 // Threads: the UI's events (keys, text, clicks) arrive on the thread that

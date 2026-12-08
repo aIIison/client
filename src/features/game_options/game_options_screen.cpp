@@ -298,9 +298,8 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return;
 
-		// each page's sub-sections, for Page Up from the page after it.
-		// Setting binds is the Binds page's last sub-section, and goes with
-		// its last row (#711): the highlight moves to the one before.
+		// each page's sub-sections, for Page Up from the page after it, and
+		// the highlight on one the page has.
 		for( std::size_t page = 0; page < page_count; ++page )
 			m_settings->set_page_sections( page_ids[ page ], sections_of( static_cast< std::int32_t >( page ) ) );
 		const std::int32_t sections = sections_of( m_page );
@@ -561,16 +560,24 @@ namespace p2sr::game_options {
 		m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
 		m_model.refresh( );
 
-		// a Settings row's bind: its row, waiting for a key.
-		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::binds ) ) {
+		take_pending_bind( );
+		publish( );
+	}
+
+	void GameOptionsScreen::take_pending_bind( ) {
+		// the list glides down to the new row, as a section picked in the
+		// navigation does, and the row keeps in view while it waits.
+		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
 			const std::size_t  option  = m_model.add_setting_bind( m_pending_bind );
-			const std::int32_t section = m_model.find_section( page_t::binds, GameOptionsModel::setting_binds_section );
-			if( section >= 0 )
-				m_settings->set_subsection( m_handle, section, static_cast< std::int32_t >( option ), true );
-			m_model.begin_capture( option );
+			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::setting_binds_section );
+			if( option != GameOptionsModel::no_option && section >= 0 ) {
+				m_highlight = -1;
+				m_focus     = static_cast< std::int32_t >( option );
+				m_settings->set_subsection( m_handle, section, m_focus );
+				m_model.begin_capture( option );
+			}
 		}
 		m_pending_bind[ 0 ] = '\0';
-		publish( );
 	}
 
 	bool GameOptionsScreen::clear_setting_bind( const char* command ) {
@@ -593,9 +600,15 @@ namespace p2sr::game_options {
 		if( !settings::parse_setting_bind( command, kind, setting ) )
 			return false;
 
-		// set first: the page's opened event takes it, whenever it comes.
+		// set first: the page's opened event takes it, whenever it comes;
+		// a Controls page that shows already takes it now.
 		copy_text( m_pending_bind, command );
-		if( open( page_t::binds ) )
+		if( m_ui && m_ui->showing( screen_ids[ static_cast< std::size_t >( page_t::controls ) ] ) && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
+			take_pending_bind( );
+			publish( );
+			return true;
+		}
+		if( open( page_t::controls ) )
 			return true;
 
 		m_pending_bind[ 0 ] = '\0';

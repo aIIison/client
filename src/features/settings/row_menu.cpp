@@ -112,7 +112,7 @@ namespace p2sr::settings {
 		}
 		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds | row_offer::value_bind ) ) {
 			// each kind names the keys it is on, and can be taken off them
-			// here as well as on the Binds page (#655).
+			// here as well as on the Controls page (#655).
 			char        keys[ bind_kind_count ][ 32 ]{ };
 			bool        bound[ bind_kind_count ]{ };
 			std::size_t bound_count{ };

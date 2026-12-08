@@ -23,7 +23,7 @@
 #include <algorithm>
 
 namespace p2sr::mods {
-	static_assert( game_options::page_count == 4, "list every game options screen id below" );
+	static_assert( game_options::page_count == 3, "list every game options screen id below" );
 
 	const std::vector< std::string >& client_ids( ) {
 		static const std::vector< std::string > ids{
@@ -68,7 +68,6 @@ namespace p2sr::mods {
 		    game_options::GameOptionsScreen::screen_ids[ 0 ],
 		    game_options::GameOptionsScreen::screen_ids[ 1 ],
 		    game_options::GameOptionsScreen::screen_ids[ 2 ],
-		    game_options::GameOptionsScreen::screen_ids[ 3 ],
 		};
 		return ids;
 	}

@@ -86,7 +86,7 @@ unit tested), `trigger_tools.h` the editor panel, the world overlay and `p2sr_tr
 The `trigger_editor` row is practice only: in Run mode the binds and `p2sr_trigger` refuse with
 the practice tools' message, and switching to Run mode while editing stops the edit.
 
-The two keys are binds on the Binds page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
+The two keys are binds on the Controls page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
 and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
 settings, `game_options/old_keys.h`).
 

@@ -110,51 +110,51 @@ namespace p2sr::game_options {
 		    // (settings/menu_sounds.h).
 		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds", "The client's menus play the game's own UI sounds when you point at, click and switch things.", "p2sr_menu_sounds", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, "Menus", "Menu sound volume", "How loud the menu sounds are, on top of the master volume.", "p2sr_menu_sounds_volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    // controls: the mouse. every key is on the Binds page.
+		    // controls: the mouse, then every key a player binds.
 		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, 0.05f, false, 2, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::toggle, special_t::none, "Mouse", "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    // binds: every key a player binds, the game's actions and the client's.
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    // the keys: the game's actions and the client's.
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    // the client's own actions (#424): console commands bound like any
 		    // other, so the game's input runs them and its config keeps them.
-		    { page_t::binds, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Run", "Switch robot", "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
+		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Switch robot", "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
 		      "p2sr_switch_robot", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Save bookmark", "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Load bookmark", "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Save savestate", "Practice mode: save the game to the savestate slot set in Settings.", "p2sr_practice save_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Load savestate", "Practice mode: load the savestate slot set in Settings, on the map it was saved on.", "p2sr_practice load_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Noclip", "Practice mode: fly through walls, or stop.", "p2sr_practice noclip", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Timescale", "Practice mode: switch between normal speed and the practice timescale set in Settings.", "p2sr_practice timescale", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Restart segment", "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.", "p2sr_practice loop_bookmarks", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Loop between splits", "Practice mode: loop the segment between the two split zones set in Settings, or stop the loop.", "p2sr_practice loop_splits", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Set slot serial", "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity is removed (custom EHM).", "p2sr_practice slot_serial", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Demos", "Hide UI", "While a demo plays: hide the playback bar, the HUD and notices, or show them again.", "p2sr_playback hide", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Demos", "Hide playback bar", "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.", "p2sr_playback bar", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Triggers", "Trigger editor", "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone", "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::binds, option_kind_t::key, special_t::none, "Game", "Console", "Opens and closes the console: the client's own while its console is on.", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save bookmark", "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load bookmark", "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save savestate", "Practice mode: save the game to the savestate slot set in Settings.", "p2sr_practice save_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load savestate", "Practice mode: load the savestate slot set in Settings, on the map it was saved on.", "p2sr_practice load_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Noclip", "Practice mode: fly through walls, or stop.", "p2sr_practice noclip", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Timescale", "Practice mode: switch between normal speed and the practice timescale set in Settings.", "p2sr_practice timescale", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Restart segment", "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.", "p2sr_practice loop_bookmarks", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between splits", "Practice mode: loop the segment between the two split zones set in Settings, or stop the loop.", "p2sr_practice loop_splits", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Set slot serial", "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity is removed (custom EHM).", "p2sr_practice slot_serial", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide UI", "While a demo plays: hide the playback bar, the HUD and notices, or show them again.", "p2sr_playback hide", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide playback bar", "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.", "p2sr_playback bar", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Trigger editor", "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone", "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save quick", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load quick", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Console", "Opens and closes the console: the client's own while its console is on.", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
 		};
 
 		constexpr std::size_t options_size = std::size( options );
@@ -190,7 +190,7 @@ namespace p2sr::game_options {
 		    { "m_rawinput", 1.0f },
 		};
 
-		// the game's default keys for the Binds page's actions, from its
+		// the game's default keys for the Controls page's actions, from its
 		// cfg/config_default.cfg. an action missing here (the client's
 		// own, Team chat) is unbound by default and has no Reset: Clear
 		// does that.
@@ -689,13 +689,11 @@ namespace p2sr::game_options {
 		}
 
 		// the Settings rows' binds (#609), a sub-section of their own after
-		// the page's.
-		if( m_setting_bind_count == 0 )
-			return;
-
-		const auto binds   = static_cast< std::size_t >( page_t::binds );
-		const auto section = page_sections[ binds ]++;
-		const auto page    = static_cast< std::int32_t >( page_t::binds );
+		// the page's other keys, listed in the navigation even while there
+		// are none: its heading then says how to add one.
+		const auto controls = static_cast< std::size_t >( page_t::controls );
+		const auto section  = page_sections[ controls ]++;
+		const auto page     = static_cast< std::int32_t >( page_t::controls );
 		if( m_section_count < max_sections ) {
 			option_section_t& entry = m_sections[ m_section_count++ ];
 			entry                   = { };
@@ -703,20 +701,19 @@ namespace p2sr::game_options {
 			entry.m_page            = page;
 			copy_text( entry.m_label, setting_binds_section );
 		}
-		bool heading{ };
+		if( m_count < max_rows ) {
+			option_row_t& title = m_rows[ m_count++ ];
+			title               = { };
+			title.m_id          = -1;
+			title.m_page        = page;
+			title.m_section     = section;
+			title.m_heading     = true;
+			copy_text( title.m_label, setting_binds_section );
+			if( m_setting_bind_count == 0 )
+				copy_text( title.m_note, no_setting_binds );
+		}
 		for( std::size_t index = 0; index < m_setting_bind_count && m_count < max_rows; ++index ) {
 			const std::size_t option = setting_bind_base + index;
-
-			if( !heading && m_count < max_rows - 1 ) {
-				heading             = true;
-				option_row_t& title = m_rows[ m_count++ ];
-				title               = { };
-				title.m_id          = -1;
-				title.m_page        = page;
-				title.m_section     = section;
-				title.m_heading     = true;
-				copy_text( title.m_label, setting_binds_section );
-			}
 
 			option_row_t& row = m_rows[ m_count++ ];
 			row               = { };
@@ -1296,8 +1293,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::restore_defaults( page_t page ) {
-		const char* text = page == page_t::binds ? "Restored the default binds" : "Restored the defaults";
-		return undoable( text, [ this, page ] {
+		return undoable( "Restored the defaults", [ this, page ] {
 			bool done = true;
 			for( std::size_t index = 0; index < options_size; ++index ) {
 				const option_t& option = options[ index ];
@@ -1320,7 +1316,7 @@ namespace p2sr::game_options {
 
 		bool found{ };
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			// read the engine's bind when it is there: the Binds page may
+			// read the engine's bind when it is there: Controls may
 			// never have opened, so m_binds can still be empty.
 			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 			if( !settings::bind_has( current, command ) )

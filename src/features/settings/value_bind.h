@@ -8,7 +8,7 @@
 // the bar that gives a number a key with two values (#662): what the key
 // does with them, as a toggle row's binds do (#903: toggles between them,
 // the second while held, the first while held), two fields in the row's
-// range, then the Binds page takes the key. Over the page's top bar, like a
+// range, then the Controls page takes the key. Over the page's top bar, like a
 // key capture's prompt. The template p2sr-value-bind (theme/value_bind.rml)
 // shows it; bound into the page's model:
 //   value_shown, value_label, value_first, value_second, value_note,

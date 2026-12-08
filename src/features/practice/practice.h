@@ -31,7 +31,7 @@
 // the game thread.
 namespace p2sr::practice {
 	// #269: the tools without the console. their keys are game binds of
-	// p2sr_practice <action> on the Binds page (#424).
+	// p2sr_practice <action> on the Controls page (#424).
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
 	// #208: savestates, the game's own save and load kept in the user data.
@@ -125,7 +125,7 @@ namespace p2sr::practice {
 		// (a split name may be "first", or "next" for the end: see SplitZones)
 		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
 
-		// p2sr_practice <action>, what a key on the Binds page runs: save or
+		// p2sr_practice <action>, what a key on the Controls page runs: save or
 		// load the bookmark or savestate slot from Settings, noclip, switch
 		// to and from the practice timescale, restart the segment, or start
 		// and stop a loop between bookmarks 1 and 2 or the split zones from

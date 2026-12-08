@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's own key settings from before the Binds page (#424). Each
+// the client's own key settings from before every key became a game bind (#424). Each
 // gameplay action is now a console command the game's own bind runs, so a
 // key a player picked (or a default they kept) becomes that bind once, then
 // the old setting is cleared for good. The key does what it did before:
@@ -17,7 +17,7 @@ namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
 		std::int32_t m_default;  // the engine's code it had by default; 0 for none
-		const char*  m_command;  // what the Binds page binds for it
+		const char*  m_command;  // what the Controls page binds for it
 	};
 
 	inline constexpr old_key_t old_keys[]{
@@ -36,7 +36,7 @@ namespace p2sr::game_options {
 	    { "console_key", 0, "toggleconsole" },
 	};
 
-	// what the Binds page bound before #712, and the game's own command.
+	// what the Controls page bound before #712, and the game's own command.
 	struct old_command_t {
 		const char* m_old;
 		const char* m_command;
