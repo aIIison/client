@@ -328,9 +328,9 @@ namespace p2sr::recorded_partner {
 
 		partner.m_session_started = true;
 		partner.m_level_start     = event.m_tick;
-		partner.m_last_tick   = -1;
-		partner.m_last_sync   = -1;
-		partner.m_ended       = false;
+		partner.m_last_tick       = -1;
+		partner.m_last_sync       = -1;
+		partner.m_ended           = false;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_source_set ) {

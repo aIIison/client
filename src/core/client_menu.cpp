@@ -318,7 +318,8 @@ namespace p2sr {
 			                              return client.start_map( map, challenge );
 		                              },
 		                               this };
-		practice_sources.m_actions.m_start_partner = start_partner;
+		// with a recorded partner, a session that follows its chamber changes (#854).
+		practice_sources.m_actions.m_start_partner   = start_partner;
 		practice_sources.m_actions.m_partner_offered = []( void* context ) {
 			// offered in run mode too: starting it switches to practice.
 			const auto& client = *static_cast< const Client* >( context );
