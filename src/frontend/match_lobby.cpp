@@ -595,6 +595,32 @@ namespace p2sr {
 		return avatar_status_t::ready;
 	}
 
+	bool MatchLobby::cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings ) {
+		return settings && sdk::find_key( symbols, settings, "game/sv_cheats" );
+	}
+
+	bool MatchLobby::cheat_marked( ) const {
+		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
+		return current && cheat_marked( m_symbols, current->GetSessionSettings( ) );
+	}
+
+	bool MatchLobby::clear_cheat_mark( ) {
+		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
+		if( !current || !cheat_marked( m_symbols, current->GetSessionSettings( ) ) )
+			return current != nullptr;
+
+		// a guest's settings follow its host's; an offline session has no
+		// system data.
+		const sdk::key_values_t* system = current->GetSessionSystemData( );
+		if( std::strcmp( sdk::key_text( m_symbols, system, "type" ), "client" ) == 0 )
+			return false;
+		if( !call_with_tree( current, &sdk::IMatchSession::UpdateSessionSettings, m_symbols, "settings", cheat_mark_delete ) )
+			return false;
+
+		m_dirty = true;
+		return !cheat_marked( m_symbols, current->GetSessionSettings( ) );
+	}
+
 	void MatchLobby::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
@@ -604,10 +630,10 @@ namespace p2sr {
 		char                         line[ 256 ];
 		const char*                  link = m_subscription ? "connected" : m_gave_up ? "unavailable"
 		                                                                             : "waiting";
-		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby %s, partner %s%s", link, m_friends ? "yes" : "no",
+		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby %s, partner %s%s, cheat mark %s", link, m_friends ? "yes" : "no",
 		               m_holding ? "yes" : "no", roles[ static_cast< std::size_t >( m_state.m_role ) ], phases[ static_cast< std::size_t >( m_state.m_phase ) ],
 		               m_state.m_mode[ 0 ] ? m_state.m_mode : "none", m_state.m_map[ 0 ] ? m_state.m_map : "none", m_state.m_lobby ? "yes" : "no", m_state.m_partner ? m_state.m_partner_name : "none",
-		               m_state.m_partner_ready ? " (ready)" : "" );
+		               m_state.m_partner_ready ? " (ready)" : "", cheat_marked( ) ? "yes" : "no" );
 		print( context, line );
 	}
 

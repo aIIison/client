@@ -320,7 +320,9 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
     `disconnect`, or the client's Solo Co-op.
   - **Session settings have `game/sv_cheats`:** it broadcasts the user message
     `ChallengeModeCheatSession` instead, reliably to everyone, and skips the writer. The client's
-    noclip and teleports turn `sv_cheats` on, and the setting stays for the session.
+    noclip and teleports turn `sv_cheats` on, and the game keeps the setting for the whole session;
+    since #849 the client clears it on a clean restart ([The session's cheat
+    mark](#the-sessions-cheat-mark-849)).
 
   `leaderboard_open` runs in every case.
 - **Seen in game** (Solo Co-op in challenge mode on `mp_coop_doors`, both players moved onto the
@@ -340,8 +342,117 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   `game/sv_cheats` checks, `ChallengeModeCheatSession` string `0x106730b0`), `0x103d6bc0`
   (writer, `ScoreboardTempUpdate` string `0x106730cc`), `0x103d69d0` (`leaderboard_open %i`
   `0x1068bfc8`).
-- **Confidence:** observed. **Status:** no-session case verified in game (Windows). The cheat
-  session case is static only: a real coop lobby session wasn't run.
+- **Confidence:** observed. **Status:** no-session case verified in game (Windows); the cheat
+  session case too since #849 ([The session's cheat mark](#the-sessions-cheat-mark-849)).
+
+### The session's cheat mark (#849)
+
+Who puts `game/sv_cheats` into the match session's settings, why it never goes, and how the client
+clears it when a level starts clean. Binaries: the installed build at the time of #849, copied to
+`research/rea/bin849/` (only the copies were opened):
+
+| File | SHA-256 |
+|---|---|
+| `portal2/bin/matchmaking.dll` | `bc73b6e2987a746c3a7aa68d2ac80fc5e66246627b0cc0d1da931b3778752582` |
+| `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` |
+| `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` |
+
+`matchmaking.dll` was read in REA (Ghidra 12.1.2), evidence bundle
+`research/rea/coop_cheat_mark_849_matchmaking.evidence.json`. `engine.dll`, `server.dll` and the
+`matchmaking.dll` functions Ghidra left outside a procedure were read with a capstone script
+(`research/rea/pdis.py`, `vt.py`, `xref.py`); its listing is
+`research/rea/coop_cheat_mark_849_script.txt`. Those facts say "(script)".
+
+**Where the mark is written: `matchmaking.dll`, not `server.dll`.**
+- `CMatchTitle` (RTTI `.?AVCMatchTitle@@`, vtable `0x1003f36c`) slot 13, `0x10001500`, runs every
+  frame: the framework's `RunFrame` (`0x10010a70`) calls the session's slot 4 and then the title
+  `[0x10064d00]` vtable `+0x34` (script).
+- It takes the session (framework `+0x30`, slot 12) and its settings (session slot 1). When the
+  settings have no `game/sv_cheats` (`FindKey`, `0x1001f090`, create 0), it reads the ConVar
+  `sv_cheats_flagged` through a ConVarRef (`0x10064bc8`). If that is 0 it stops. Otherwise, while
+  the engine client is connected (`[0x10060e64] + 0x5c`, vtable `+0x68`: `IVEngineClient` slot 26,
+  `IsConnected`), it calls `SetInt( "game/sv_cheats", 1 )` (`0x1001f380`) **on the settings tree
+  directly**, not through `UpdateSessionSettings` (script).
+- Nothing removes the key: the string `game/sv_cheats` (`0x1003f4d4`) has three references,
+  the two in `0x10001500` and the stats gate `0x10003110`, which refuses stat writes other than
+  `GI.lesson.`, `CFG.` and `DLC.` while the key exists (REA `ev_9310a85313e2`; the stats gate is the
+  one #399 names).
+- Every game with a session does this for its own copy, a guest too: `sv_cheats_flagged` is
+  replicated (below), so a guest's copy is marked as well. Only the host's copy matters, since only
+  the host's server reads it.
+
+**`sv_cheats_flagged`** (`engine.dll`, script):
+- Registered at `0x103335a0`: the ConVar `0x1066c650`, default `"0"`, flags `0x2012`
+  (`FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY`). The string (`0x10377600`) has
+  that one reference.
+- Written only through its `IConVar` part `0x1066c668` (`SetValue( int )`, `0x10278cd0`):
+  - `sv_cheats`' change callback `0x10132470` (registered with `sv_cheats` at `0x10333660`): on,
+    it sets 1; off, it only reverts the `FCVAR_CHEAT` cvars ("FCVAR_CHEAT cvars reverted to
+    defaults.") and **leaves it at 1**;
+  - the client's connect code in `cl_main.cpp` (`0x1009a469`, `0x1009a635`) and `disconnect`'s
+    handler (`0x1019a800`, registered at `0x10336980`) set 0.
+- So once `sv_cheats` was on, the title marks the session again on every frame until the client
+  disconnects, even after `sv_cheats 0`.
+
+**What the level end reads** (`server.dll` `0x103d6e90`, the level end #843 found; script):
+`FindKey( "game/sv_cheats", false )` on the session's settings (`0x104c3dc0`) and only the result
+being null decides: a null key sends the result (`0x103d6bc0`), any key, whatever its value, sends
+`ChallengeModeCheatSession` (string `0x106730b0`, reference `0x103d6f60`). So setting the key to 0
+doesn't help; it has to go.
+
+**How the client clears it** (`Client::clear_session_cheats`, `client_run.cpp`): at a
+`level_start` in a coop map, when this game hosts (`coop_role_t::host`, the server is this game's),
+the client is in Run mode, the server's own `sv_cheats` reads 0 and the session is marked:
+1. `EngineBridge::clear_cheats_flagged`: `sv_cheats_flagged 0` through `IVEngineClient` slot 104
+   (`ExecuteClientCmd`, run at once, so the title can't mark the session again in between). The
+   bridge clears the ConVar's development-only and hidden flags at start so the console takes it,
+   and puts them back in `remove( )`. On the host the server is active, so the replicated ConVar
+   takes a client's console value; the server then sends 0 to its guest.
+2. `MatchLobby::clear_cheat_mark`: `IMatchSession` slot 2, `UpdateSessionSettings`, with
+   `delete { game { sv_cheats delete } }` (`MatchLobby::cheat_mark_delete`). Not on a session
+   whose system data says `type client` (a guest).
+   - The host session's slot 2 (`0x10014240`, vtable `0x1004530c`) needs state 2 or more (it
+     warns "unavailable in state %d" otherwise), then applies the update to its settings with
+     `0x1001f720( settings, update, 0 )` and hands it to its Steam lobby (`[this+0x1c]`,
+     `0x1000b230`), so the guest's copy loses the key too (REA `ev_44807366f4f8`). The offline
+     session's slot 2 (`0x100160b0`, vtable `0x100457c8`) applies it the same way without a lobby
+     (REA `ev_924af516650d`).
+   - `0x1001f720` takes the update's `update`, `delete` and `borrow` branches. Under `delete` it
+     walks the subkeys into the matching subkeys of the settings and **removes and frees every
+     value it names** there; the value's own text is ignored (REA `ev_2a77101925e3`). The tree the
+     client builds is its own (`KeyValuesBuilder`); the call only reads it, as for the lobby's
+     `update`.
+   - The update is the same text on both OSes; the slot is the one #219 checked on Linux.
+
+The client prints `[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark
+is cleared`. If `sv_cheats` goes on again in that level, the engine sets `sv_cheats_flagged` and the
+title marks the session again within a frame, so that level's end still sends
+`ChallengeModeCheatSession`. A level that starts with `sv_cheats` still on (Practice, a Solo Co-op
+run, or a host that typed it) keeps the mark. `p2sr_coop_lobby` and `p2sr_status` show `cheat mark
+yes|no` for the current session.
+
+- **Signature (Windows / Linux):** none. A ConVar by name, `IVEngineClient` slot 104 and
+  `IMatchSession` slot 2, all already in `src/engine/interfaces/`.
+- **Seen in game** (Windows, 2026-12-08, `scripts/coop_test.ps1` with
+  `tests/game/coop_cheat_mark_host.cfg` and `_guest.cfg`, two copies over loopback). The host
+  makes the game's own session with `p2sr_coop_lobby open mp_coop_doors` and loads the map with
+  `map`, which keeps it (`session host, lobby, mode coop_challenge`); the guest connects as in
+  #782.
+  - Practice (`sv_cheats` on): `cheat mark yes`, and it stayed after Run and `sv_cheats 0`.
+  - Run, restart: the clear line, then `cheat mark no`. At the flags both games' leaderboard
+    guards kept a `write_leaderboard` from the boards (the result arrived; test mode never
+    submits), the guest's timer finished from `ScoreboardTempUpdate` (its own flag check didn't
+    fire in that run), and `p2sr_debug_coop` read `portals 0 centiseconds 103` on both. No
+    `ChallengeModeCheatSession`.
+  - `sv_cheats 1` in Run, restart: no clear line, `cheat mark yes`, and at the flags both games
+    got `ChallengeModeCheatSession` (`hide_cm_popup` kept the popup closed) and no new result.
+- **Linux:** not read; this host has no Linux binaries (`matchmaking.so`, `engine.so`,
+  `server.so`). The client uses no Linux-only value, but that the Linux title marks and the Linux
+  level end reads the session the same way is unverified (port issue linked in the PR).
+- **Confidence:** observed (static, Windows).
+- **Risks:** a game update that marks the session somewhere else as well, or reads another key,
+  would make the level end keep sending `ChallengeModeCheatSession`; nothing is sent that the
+  stock game wouldn't send, and the client's own timer finishes at the flags either way (#843).
 
 ### The coop CM flags (`challenge_mode_end_node`)
 

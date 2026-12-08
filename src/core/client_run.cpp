@@ -626,7 +626,28 @@ namespace p2sr {
 		return true;
 	}
 
+	// once sv_cheats was on in a match session, the game marks the session
+	// for good, and every later level end sends ChallengeModeCheatSession
+	// instead of the result (docs/re/coop.md, "The session's cheat mark").
+	// a level that starts in run mode with the host's sv_cheats off is a
+	// clean run, so the mark goes; sv_cheats going on again marks it again.
+	// read from the server's own cvar, so only where this game hosts.
+	void Client::clear_session_cheats( const char* map ) {
+		if( m_mode != run_mode_t::run || !map || !cm::coop_map( map ) || m_game_state.m_coop_role != coop_role_t::host || !m_match_lobby.cheat_marked( ) )
+			return;
+
+		const con_var_t* cheats = m_engine.find_variable( "sv_cheats" );
+		if( !cheats || cheats->value_integer( ) != 0 )
+			return;
+
+		if( m_engine.clear_cheats_flagged( ) && m_match_lobby.clear_cheat_mark( ) )
+			console_print( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
+		else
+			console_print( "[p2sr] coop: the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
+	}
+
 	void Client::level_started( const char* map ) {
+		clear_session_cheats( map );
 		remember_options( );
 		restore_options( true );
 		// the client's keys from before the Binds page become game binds
