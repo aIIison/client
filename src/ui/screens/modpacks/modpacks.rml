@@ -8,7 +8,11 @@
 		The Modpacks page in Settings (#230, #880). Every row comes from the
 		'modpacks' data model (features/modpacks/modpacks_page): the modpack
 		folders in their order, first wins, each with its switch and Up and
-		Down (sub-section 0), and how they load (1). Reload reads the folders
+		Down (sub-section 0), and how they load (1), one under the other in
+		one scrolling list, as on the settings list (#902): each
+		sub-section's block carries spy-section, and the scroll-spy element
+		scrolls to the one picked (jump_*) and reports the one the scroll
+		shows (spied), which the highlight (subsection) follows. Reload reads the folders
 		again and reloads what changed in the running game, then the level (#503); busy is true
 		while it reads or waits to apply. watch is the "Apply changes on
 		their own" switch above the list (#417): watch() turns it over. Open
@@ -89,8 +93,9 @@
 			<div class="modpacks-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching || subsection != 0">
+				<div class="swap" spy-section="0" data-class-hidden="searching">
 					<div class="owner-heading">Load order</div>
 					<div class="setting" data-class-focused="focus == 0 &amp;&amp; focus_shown" data-event-mousedown="point(0)">
 						<div class="setting-text">
@@ -119,7 +124,7 @@
 					</div>
 				</div>
 
-				<div class="swap" data-class-hidden="searching || subsection != 1">
+				<div class="swap" spy-section="1" data-class-hidden="searching">
 					<div class="owner-heading">How they load</div>
 					<div class="setting">
 						<div class="setting-text">

@@ -141,7 +141,8 @@ namespace p2sr::modpacks {
 		// the page sits in Settings' navigation and search, which its
 		// document shows too; the search finds the switch and each modpack.
 		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Modpacks", screen_id );
+			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Modpacks", screen_id ) &&
+			        settings->set_page_sections( page_id, section_count );
 
 			settings::search_source_t search{ };
 			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
@@ -281,9 +282,6 @@ namespace p2sr::modpacks {
 			return;
 		}
 		// the other keys act on the load order's rows.
-		if( settings && settings->subsection( m_model ) != load_order )
-			return;
-
 		const auto last = static_cast< std::int32_t >( m_count );
 		const auto pack = static_cast< std::size_t >( m_focus - 1 );
 		switch( key ) {
@@ -339,21 +337,18 @@ namespace p2sr::modpacks {
 
 	void ModpacksPage::turn( std::int32_t direction ) {
 		settings::SettingsScreen* settings = m_sources.m_settings;
-		const std::int32_t        page     = page_index( );
-		if( page < 0 )
+		if( !settings )
 			return;
 
-		// the sub-sections first, then the page before (the settings list
-		// is -1) or after, at its first sub-section.
+		// the sub-sections scroll into view first, then the page before (at
+		// its last sub-section) or after.
 		const std::int32_t section = settings->subsection( m_model ) + direction;
 		if( section >= 0 && section < section_count ) {
 			settings->set_subsection( m_model, section );
 			focus( 0, section == load_order );
 			return;
 		}
-		const std::int32_t next = page + direction;
-		if( next >= -1 && next < static_cast< std::int32_t >( settings->page_count( ) ) )
-			settings->show( next );
+		settings->turn_from( page_id, direction );
 	}
 
 	void ModpacksPage::close( ) {

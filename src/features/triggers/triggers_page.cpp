@@ -25,6 +25,7 @@ namespace p2sr::triggers {
 		    { "user", ui_value_t::toggle, offsetof( page_row_t, m_user ), 0 },
 		    { "base", ui_value_t::toggle, offsetof( page_row_t, m_base ), 0 },
 		    { "current", ui_value_t::toggle, offsetof( page_row_t, m_current ), 0 },
+		    { "first_base", ui_value_t::toggle, offsetof( page_row_t, m_first_base ), 0 },
 		    { "map", ui_value_t::text, offsetof( page_row_t, m_map ), sizeof( page_row_t::m_map ) },
 		    { "title", ui_value_t::text, offsetof( page_row_t, m_title ), sizeof( page_row_t::m_title ) },
 		    { "state", ui_value_t::text, offsetof( page_row_t, m_state ), sizeof( page_row_t::m_state ) },
@@ -179,7 +180,7 @@ namespace p2sr::triggers {
 		bool bound = ui.bind_list( m_model, "sets", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
 		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		             ui.bind_toggle( m_model, "can_make", &m_can_make );
+		             ui.bind_toggle( m_model, "can_make", &m_can_make ) && ui.bind_integer( m_model, "yours", &m_yours );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -214,15 +215,8 @@ namespace p2sr::triggers {
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
-			if( !argument_number( arguments, count, key ) || key != ui_key::escape )
-				return;
-
-			// Escape takes back a confirm first.
-			auto& page = *static_cast< TriggersPage* >( context );
-			if( page.m_confirm >= 0 )
-				page.cancel_revert( );
-			else
-				page.close( );
+			if( argument_number( arguments, count, key ) )
+				static_cast< TriggersPage* >( context )->key( key );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggersPage* >( context )->close( );
@@ -230,7 +224,7 @@ namespace p2sr::triggers {
 
 		// the page sits in Settings' navigation, which its document shows too.
 		if( settings::SettingsScreen* settings = sources.m_settings )
-			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Triggers", screen_id );
+			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Triggers", screen_id ) && settings->set_page_sections( page_id, section_count );
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
@@ -270,17 +264,24 @@ namespace p2sr::triggers {
 		m_count                                 = 0;
 		m_confirm                               = -1;
 		m_can_make                              = loaded && loaded[ 0 ];
-		for( const set_entry_t& entry : entries ) {
-			if( m_count >= max_rows )
-				break;
+		// the player's own sets first, then the base sets, each under its
+		// heading: the first base set's row carries the second.
+		for( const bool user : { true, false } ) {
+			for( const set_entry_t& entry : entries ) {
+				if( entry.m_user != user || m_count >= max_rows )
+					continue;
 
-			page_row( entry, commit.m_commit.c_str( ), current_map( ), m_rows[ m_count ] );
-			m_rows[ m_count ].m_index = static_cast< std::int32_t >( m_count );
-			yours += entry.m_user ? 1 : 0;
-			m_can_make = m_can_make && !m_rows[ m_count ].m_current;
-			++m_count;
+				page_row_t& row = m_rows[ m_count ];
+				page_row( entry, commit.m_commit.c_str( ), loaded, row );
+				row.m_index      = static_cast< std::int32_t >( m_count );
+				row.m_first_base = !user && m_count == yours;
+				yours += user ? 1 : 0;
+				m_can_make = m_can_make && !row.m_current;
+				++m_count;
+			}
 		}
 
+		m_yours = static_cast< std::int32_t >( yours );
 		if( entries.empty( ) )
 			copy_text( m_status, "No sets yet" );
 		else
@@ -356,6 +357,30 @@ namespace p2sr::triggers {
 
 		m_sources.m_ui->dirty( m_model, "notice" );
 		return exported;
+	}
+
+	void TriggersPage::key( std::int32_t key ) {
+		// Escape takes back a confirm first.
+		if( key == ui_key::escape ) {
+			if( m_confirm >= 0 )
+				cancel_revert( );
+			else
+				close( );
+			return;
+		}
+
+		// Page Up and Page Down: the other sub-section scrolls into view,
+		// then the pages around, as on Settings' list.
+		settings::SettingsScreen* settings = m_sources.m_settings;
+		if( !settings || m_model == invalid_model || ( key != ui_key::page_up && key != ui_key::page_down ) )
+			return;
+
+		const std::int32_t direction = key == ui_key::page_up ? -1 : 1;
+		const std::int32_t section   = settings->subsection( m_model ) + direction;
+		if( section >= 0 && section < section_count )
+			settings->set_subsection( m_model, section );
+		else
+			settings->turn_from( page_id, direction );
 	}
 
 	bool TriggersPage::open( ) {

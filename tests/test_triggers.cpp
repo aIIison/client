@@ -1289,13 +1289,16 @@ namespace p2sr::tests {
                 return true;
 			};
 			sources.m_context = &edits;
-			ok                = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 );
+			ok                = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current && page.rows( )[ 0 ].m_user && !page.revert( 1 ) && page.export_set( 0 );
+
+			// the player's own sets come first, then the base sets under their heading (#902).
+			ok = ok && !page.rows( )[ 0 ].m_first_base && page.rows( )[ 1 ].m_first_base && std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 && !page.rows( )[ 2 ].m_first_base;
 
 			// revert asks first; cancel takes the question back, a base set's row never asks.
-			ok = ok && page.confirming( ) == -1 && !page.ask_revert( 1 ) && page.ask_revert( 2 ) && page.confirming( ) == 2 &&
+			ok = ok && page.confirming( ) == -1 && !page.ask_revert( 1 ) && page.ask_revert( 0 ) && page.confirming( ) == 0 &&
 			     fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_mine" ) ), error_code );
 			page.cancel_revert( );
-			ok = ok && page.confirming( ) == -1 && page.ask_revert( 2 ) && page.revert( 2 ) && page.row_count( ) == 2 && page.confirming( ) == -1;
+			ok = ok && page.confirming( ) == -1 && page.ask_revert( 0 ) && page.revert( 0 ) && page.row_count( ) == 2 && page.confirming( ) == -1 && page.rows( )[ 0 ].m_first_base;
 
 			// Edit works on the loaded map's row only; another row says to load it.
 			copy_text( state.m_map, "mp_coop_doors" );

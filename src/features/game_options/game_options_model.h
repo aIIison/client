@@ -138,9 +138,9 @@ namespace p2sr::game_options {
 	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept;
 
 	// keyboard navigation (#873): the row after (move 1) or before (-1) the
-	// focused one among a page's sub-section's rows, focus_first or
-	// focus_last for its ends; the first or last row when focus isn't one
-	// of them. -1 when it has none.
+	// focused one among a page's sub-section's rows (section -1: all the
+	// page's rows, #902), focus_first or focus_last for their ends; the
+	// first or last row when focus isn't one of them. -1 when there are none.
 	inline constexpr std::int32_t focus_first{ -2 };
 	inline constexpr std::int32_t focus_last{ 2 };
 	std::int32_t                  next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept;

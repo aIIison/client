@@ -15,7 +15,8 @@
 // base set's commit), reverting a user set to base (deleting only the
 // user's file, after a second press to confirm, #874), exporting a user set
 // to SAR's cfg syntax, and Edit, which opens the trigger editor on the map
-// loaded now. The "triggers"
+// loaded now. Its two sub-sections, the player's own sets and the base
+// sets, show one under the other in one scrolling list (#902). The "triggers"
 // data model and screen (screens/triggers/triggers.rml). It changes no
 // gameplay, so it works in both modes. All calls on the game thread, when
 // the page opens or a button is pressed; never per frame.
@@ -44,10 +45,11 @@ namespace p2sr::triggers {
 
 	// one map as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
-		std::int32_t m_index;    // for revert( index ) and export( index )
-		bool         m_user;     // the user's set is active: it can be reverted and exported
-		bool         m_base;     // a base set is there
-		bool         m_current;  // the map loaded now
+		std::int32_t m_index;       // for revert( index ) and export( index )
+		bool         m_user;        // the user's set is active: it can be reverted and exported
+		bool         m_base;        // a base set is there
+		bool         m_current;     // the map loaded now
+		bool         m_first_base;  // the first base set, under the base sets' heading (the player's own come first)
 		char         m_map[ 64 ];
 		char         m_title[ 64 ];    // the chamber's name, or the map
 		char         m_state[ 32 ];    // "Your set" or "Base set"
@@ -83,6 +85,8 @@ namespace p2sr::triggers {
 		static constexpr const char* model_name = "triggers";
 		static constexpr const char* document   = "screens/triggers/triggers.rml";
 		static constexpr std::size_t max_rows{ 512 };
+		// the sub-sections: the player's own sets (0), then the base sets (1).
+		static constexpr std::int32_t section_count{ 2 };
 
 		TriggersPage( ) = default;
 		~TriggersPage( );
@@ -120,6 +124,11 @@ namespace p2sr::triggers {
 		bool open( );
 		void close( );
 
+		// a key on the page (ui_key): Escape takes back a confirm, else
+		// leaves; Page Up and Page Down scroll to the other sub-section, then
+		// go on to the pages around.
+		void key( std::int32_t key );
+
 		const page_row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
@@ -148,6 +157,7 @@ namespace p2sr::triggers {
 		char                      m_notice[ 320 ]{ };
 		char                      m_folder[ 260 ]{ };
 		std::int32_t              m_confirm{ -1 };
+		std::int32_t              m_yours{ };     // rows that are the player's own sets
 		bool                      m_can_make{ };  // a map is loaded and it has no set: Make a set shows
 		bool                      m_listening{ };
 	};

@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The game options, Triggers and Modpacks pages scroll like the client pages
+**Decision:** Video, Audio, Controls, Binds, Triggers and Modpacks work the way the client's
+settings pages have since #898: each is one scrolling list of all its sections under their
+headings, a section clicked in the navigation is scrolled to smoothly and highlighted, and the
+highlight follows the scroll. Page Up and Page Down walk the sections and go on to the pages
+around, as on the client pages.
+**Means:** #902 reuses the one scroll spy (`ui/scroll_spy.h`) through Settings' shared
+navigation (`SettingsScreen::bind_navigation`, `set_subsection`, `turn_from`), so no page has its
+own copy. Up and Down on the game options pages move through the whole page. The Triggers page
+lists the player's own sets first, then the base sets, and gets Page Up and Page Down too. The
+wiki's pages for these screens were updated.
+
 ### 2026-12-08 · maintainer · The notify area at the top left is off by default
 **Decision:** **Lines at the top left** (`contimes`) starts at 0, so no console lines show at
 the top left of the screen unless the player turns it up in Settings.

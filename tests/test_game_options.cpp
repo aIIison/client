@@ -1132,7 +1132,7 @@ namespace p2sr::tests {
 			return none && trial && reverted && kept && by_hand;
 		}
 
-		// #873: the keyboard moves between a sub-section's rows and changes them.
+		// #873: the keyboard moves between a page's rows and changes them.
 		bool test_keyboard( ) {
 			Ui                       ui;
 			Config                   config;
@@ -1159,19 +1159,43 @@ namespace p2sr::tests {
 			const bool stepped = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_viewportscale" ) ) && std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
 			screen.key( ui_key::del, false, false );
 			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
-			screen.key( ui_key::end, false, false );
+			const auto vsync = static_cast< std::int32_t >( model.find( "mat_vsync" ) );
+			for( int step = 0; step < 10 && screen.focus( ) != vsync; ++step )
+				screen.key( ui_key::down, false, false );
 			screen.key( ui_key::space, false, false );
-			const bool toggled = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) ) && game.m_variables[ "mat_vsync" ] == 1.0f;
+			const bool toggled = screen.focus( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
 			screen.key( ui_key::right, false, false );
+			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == vsync;
+
+			// #902: the page is one list, so Down goes on past Display's last
+			// row into Quality, and Home and End reach the page's ends.
+			const auto antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
 			screen.key( ui_key::down, false, false );
-			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) );
+			const bool onward = screen.focus( ) == antialias;
+			screen.key( ui_key::end, false, false );
+			const bool end = screen.focus( ) != antialias && screen.focus( ) >= 0;
 			screen.key( ui_key::home, false, false );
 			const bool home = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
 
+			// Page Down scrolls smoothly to the next sub-section, the focus on
+			// its first row; Page Up back. Picking one in the navigation
+			// scrolls there too, and the keyboard goes on from it.
+			const ui_model_t handle = screen.handle( );
+			screen.select_section( 0 );
+			screen.key( ui_key::page_down, false, false );
+			const settings::page_jump_t down  = settings.page_jump( handle );
+			const bool                  paged = settings.subsection( handle ) == 1 && down.m_section == 1 && !down.m_instant && screen.focus( ) == antialias;
+			screen.key( ui_key::page_up, false, false );
+			const bool up = settings.subsection( handle ) == 0 && settings.page_jump( handle ).m_serial == down.m_serial + 1;
+			screen.select_section( 1 );
+			screen.key( ui_key::down, false, false );
+			const bool picked = settings.subsection( handle ) == 1 && screen.focus( ) == antialias;
+
 			screen.remove( );
-			if( !( first && stepped && reset && toggled && stays && home ) )
-				std::printf( "\n  first=%d stepped=%d reset=%d toggled=%d stays=%d home=%d\n", first, stepped, reset, toggled, stays, home );
-			return first && stepped && reset && toggled && stays && home;
+			if( !( first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked ) )
+				std::printf( "\n  first=%d stepped=%d reset=%d toggled=%d stays=%d onward=%d end=%d home=%d paged=%d up=%d picked=%d\n", first, stepped, reset, toggled, stays, onward, end, home, paged,
+				             up, picked );
+			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
 		}
 
 		constexpr test_t tests[]{

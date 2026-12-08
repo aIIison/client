@@ -5,6 +5,7 @@
 #include "settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 
@@ -413,10 +414,21 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, subsection ) )
 				slot.m_screen->set_subsection( slot.m_model, subsection );
 		};
-		*slot            = { this, invalid_model, 0, false, false };
-		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_nav.data( ), sizeof( page_t ), &m_nav_count ) &&
-		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
-		                   m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
+		const auto spied = []( void* context, const char* const* arguments, std::size_t count ) {
+			const navigation_t& slot = *static_cast< navigation_t* >( context );
+			std::int32_t        subsection{ };
+			if( argument_number( arguments, count, subsection ) )
+				slot.m_screen->spy_subsection( slot.m_model, subsection );
+		};
+		*slot      = { this, invalid_model, 0, false, false, { 0, -1, 0, false } };
+		bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_nav.data( ), sizeof( page_t ), &m_nav_count ) &&
+		             m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
+		             m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
+		// the list's own model scrolls by its own (SettingsModel's jump).
+		if( model != m_handle )
+			bound = bound && m_ui.bind_integer( model, "jump_section", &slot->m_jump.m_section ) && m_ui.bind_integer( model, "jump_row", &slot->m_jump.m_row ) &&
+			        m_ui.bind_integer( model, "jump_serial", &slot->m_jump.m_serial ) && m_ui.bind_toggle( model, "jump_instant", &slot->m_jump.m_instant ) &&
+			        m_ui.bind_event( model, "spied", spied, slot );
 		if( bound )
 			slot->m_model = model;
 
@@ -457,16 +469,75 @@ namespace p2sr::settings {
 			slot->m_model = invalid_model;
 	}
 
-	void SettingsScreen::set_subsection( ui_model_t model, std::int32_t subsection ) {
+	void SettingsScreen::set_subsection( ui_model_t model, std::int32_t subsection, std::int32_t row, bool instant ) {
 		navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
 		if( !slot || subsection < 0 )
 			return;
 
 		end_search( );
-		if( slot->m_subsection != subsection )
-			turn_page( model );
 		slot->m_subsection = subsection;
 		m_ui.dirty( model, "subsection" );
+		jump( *slot, subsection, row, instant );
+	}
+
+	void SettingsScreen::spy_subsection( ui_model_t model, std::int32_t subsection ) {
+		navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
+		if( !slot || subsection < 0 || m_search.searching( ) || slot->m_subsection == subsection )
+			return;
+
+		slot->m_subsection = subsection;
+		m_ui.dirty( model, "subsection" );
+	}
+
+	void SettingsScreen::jump( navigation_t& slot, std::int32_t subsection, std::int32_t row, bool instant ) {
+		slot.m_jump = { subsection, row, slot.m_jump.m_serial + 1, instant };
+		m_ui.dirty( slot.m_model, "jump_section" );
+		m_ui.dirty( slot.m_model, "jump_row" );
+		m_ui.dirty( slot.m_model, "jump_instant" );
+		m_ui.dirty( slot.m_model, "jump_serial" );
+	}
+
+	page_jump_t SettingsScreen::page_jump( ui_model_t model ) noexcept {
+		const navigation_t* slot = model != invalid_model ? slot_of( model ) : nullptr;
+		return slot ? slot->m_jump : page_jump_t{ };
+	}
+
+	bool SettingsScreen::set_page_sections( const char* id, std::int32_t count ) {
+		for( std::size_t index = 0; id && index < m_page_count; ++index ) {
+			if( std::strcmp( m_pages[ index ].m_id, id ) == 0 ) {
+				m_pages[ index ].m_sections = count > 0 ? count : 0;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool SettingsScreen::turn_from( const char* id, std::int32_t direction ) {
+		std::size_t index = 0;
+		while( id && index < m_page_count && std::strcmp( m_pages[ index ].m_id, id ) != 0 )
+			++index;
+		if( !id || index == m_page_count || direction == 0 )
+			return false;
+
+		if( direction > 0 )
+			return index + 1 < m_page_count && show( static_cast< std::int32_t >( index + 1 ) );
+		if( index == 0 )
+			return show_list_end( );
+
+		const std::int32_t sections = m_pages[ index - 1 ].m_sections;
+		return show( static_cast< std::int32_t >( index - 1 ), sections > 0 ? sections - 1 : 0 );
+	}
+
+	bool SettingsScreen::show_list_end( ) {
+		const std::size_t pages = m_model.page_count( );
+		if( pages == 0 || !show_list_page( pages - 1 ) || *m_model.section_count( ) == 0 )
+			return false;
+
+		m_model.select( *m_model.section_count( ) - 1, true );
+		m_model.focus_section( static_cast< std::size_t >( m_model.selected( ) ) );
+		publish( );
+		return true;
 	}
 
 	void SettingsScreen::turn_page( ui_model_t model ) {
@@ -536,12 +607,15 @@ namespace p2sr::settings {
 		// every page's model, since the navigation doesn't say which model is
 		// which page's: a page left behind starts at its first one again.
 		// the page itself fades in, so its rows don't as well.
+		if( page >= 0 && m_pages[ static_cast< std::size_t >( page ) ].m_sections > 0 )
+			subsection = std::min( subsection, m_pages[ static_cast< std::size_t >( page ) ].m_sections - 1 );
 		for( navigation_t& slot : m_navigation ) {
 			if( slot.m_model == invalid_model || slot.m_model == m_handle || subsection < 0 )
 				continue;
 
 			slot.m_subsection = subsection;
 			m_ui.dirty( slot.m_model, "subsection" );
+			jump( slot, subsection, -1, true );
 		}
 
 		return page < 0 ? open( ) : m_ui.open( m_pages[ static_cast< std::size_t >( page ) ].m_screen );

@@ -53,13 +53,14 @@ namespace p2sr::game_options {
 		// #903); false for a name that is none of these pages' numbers.
 		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
-		// shows one sub-section of the page (its index on the page, as the
-		// navigation's section( index ) does) and ends a search.
+		// scrolls the page's list to one sub-section (its index on the
+		// page, as the navigation's section( index ) does), where the
+		// keyboard goes on, and ends a search.
 		bool select_section( std::int32_t section );
 
-		// a match of Settings' search (#610): opens a page at a sub-section
-		// with an option's row highlighted, until the page shows something
-		// else. false for no page.
+		// a match of Settings' search (#610): opens a page scrolled to a
+		// sub-section with an option's row in view and highlighted, until the
+		// page shows something else. false for no page.
 		bool reveal( page_t page, std::int32_t section, std::int32_t option );
 
 		// the highlighted option; -1 for none.
@@ -91,15 +92,20 @@ namespace p2sr::game_options {
 		}
 
 		// a key on a page (#873), as the page hands it over: Up and Down move
-		// the focus between the sub-section's rows (Home and End to its
-		// ends), Left and Right change the focused row's value, Enter or
-		// Space toggles it, opens its list or waits for a key, Delete resets
-		// it (clears a key row), Shift+Enter opens a number's Key & conditions,
-		// Page Up and Page Down go to the previous or next sub-section and on
-		// to the next page, Ctrl+Z undoes. Shift steps a number by ten. While a new
+		// the focus between the page's rows (Home and End to its ends), Left
+		// and Right change the focused row's value, Enter or Space toggles
+		// it, opens its list or waits for a key, Delete resets it (clears a
+		// key row), Shift+Enter opens a number's Key & conditions, Page Up
+		// and Page Down scroll to the previous or next sub-section and on to
+		// the pages around (#902), Ctrl+Z undoes. Shift steps a number by ten. While a new
 		// video mode is on trial Enter keeps it and Escape goes back; Escape
 		// otherwise leaves the page. Nothing moves while typing in a field.
 		void key( std::int32_t key, bool shift, bool control );
+
+		// the pages' data model, as Settings' navigation knows it.
+		ui_model_t handle( ) const noexcept {
+			return m_handle;
+		}
 
 		// the focused row's option id; -1 for none.
 		std::int32_t focus( ) const noexcept {
@@ -115,8 +121,11 @@ namespace p2sr::game_options {
 		void activate( bool shift );
 
 		// the next (1) or previous (-1) sub-section, past the page's ends
-		// to the next game options page.
+		// to the next page.
 		void turn( std::int32_t direction );
+
+		// how many sub-sections a page has.
+		std::int32_t sections_of( std::int32_t page ) const noexcept;
 
 		// a page's document was shown: which page it is, and its values.
 		void opened( );
@@ -133,8 +142,9 @@ namespace p2sr::game_options {
 		ui_model_t                m_handle{ invalid_model };
 
 		// bound scalars: the page showing and its id, the search and
-		// how many of the page's options it lists. the sub-section shown is
-		// the navigation's ("subsection", SettingsScreen::bind_navigation).
+		// how many of the page's options it lists. the sub-section
+		// highlighted, and where the list scrolls, are the navigation's
+		// ("subsection", SettingsScreen::bind_navigation).
 		std::int32_t m_page{ };
 		char         m_page_id[ 16 ]{ "video" };
 		bool         m_capturing{ };

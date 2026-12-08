@@ -305,7 +305,7 @@ namespace p2sr::game_options {
 		std::size_t at    = count;
 		for( std::size_t index = 0; rows && index < count; ++index ) {
 			const option_row_t& row = rows[ index ];
-			if( row.m_heading || row.m_page != page || row.m_section != section )
+			if( row.m_heading || row.m_page != page || ( section >= 0 && row.m_section != section ) )
 				continue;
 
 			first = first == count ? index : first;
@@ -326,7 +326,7 @@ namespace p2sr::game_options {
 		while( next != end ) {
 			next                    = move > 0 ? next + 1 : next - 1;
 			const option_row_t& row = rows[ next ];
-			if( !row.m_heading && row.m_page == page && row.m_section == section )
+			if( !row.m_heading && row.m_page == page && ( section < 0 || row.m_section == section ) )
 				return row.m_id;
 		}
 
