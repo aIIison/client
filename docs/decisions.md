@@ -28,6 +28,15 @@ and reset, and the hints under the list still name them. "Reset section" in head
 text button. The labelled button of the keyboard entry (#872) becomes the key icon, its label
 the tip. The wiki's Settings paths were updated to the new pages.
 
+### 2026-12-08 · maintainer · The console's filter text is a setting kept between sessions
+**Decision:** for the console filter asked for in #897, the maintainer chose the client console's
+own filter, not the game's `con_filter_*` variables: its text is remembered from one session to
+the next and can be edited both in the console and in Settings.
+**Means:** #897: *Settings > Client > Console* gets **Filter** (text, empty by default: no filter).
+The console's Filter box starts with the saved text; what is typed into the box is stored in the
+setting and saved when the console closes; changing the row changes the box at once. The game's
+`con_filter_enable`, `con_filter_text` and `con_filter_text_out` stay untouched.
+
 ### 2026-12-08 · maintainer · Applying a mod change: restart only if it is safe, else quit
 **Decision:** the Mods page's way to apply a changed switch restarts the game only through a
 restart path the client already has, or by closing the game cleanly and starting it again
