@@ -187,13 +187,13 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
-		row_t& row  = m_rows[ m_count ];
-		row         = { };
+		row_t& row   = m_rows[ m_count ];
+		row          = { };
 		row.m_id     = static_cast< std::int32_t >( setting );
 		row.m_index  = static_cast< std::int32_t >( m_count++ );
 		row.m_anchor = -1;
-		row.m_kind  = static_cast< std::int32_t >( row_kind_t::setting );
-		row.m_type  = static_cast< std::int32_t >( info.m_type );
+		row.m_kind   = static_cast< std::int32_t >( row_kind_t::setting );
+		row.m_type   = static_cast< std::int32_t >( info.m_type );
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
@@ -347,7 +347,7 @@ namespace p2sr::settings {
 				if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) == 0 )
 					continue;
 				if( std::none_of( keys.begin( ), keys.end( ), [ info ]( const section_key_t& key ) { return key.m_owner == info->m_owner; } ) )
-					keys.push_back( { info->m_owner, { } } );
+					keys.push_back( { info->m_owner, {} } );
 			}
 			std::sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
 				return left.m_owner < right.m_owner;
@@ -410,12 +410,12 @@ namespace p2sr::settings {
 			if( m_section_count >= max_sections )
 				break;
 
-			const bool   client  = key.m_owner == client_owner;
-			const auto   section = static_cast< std::int32_t >( m_section_count );
-			const char*  label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
-			section_t&   entry   = m_sections[ m_section_count ];
-			entry.m_index        = section;
-			entry.m_row          = static_cast< std::int32_t >( m_count );
+			const bool  client  = key.m_owner == client_owner;
+			const auto  section = static_cast< std::int32_t >( m_section_count );
+			const char* label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+			section_t&  entry   = m_sections[ m_section_count ];
+			entry.m_index       = section;
+			entry.m_row         = static_cast< std::int32_t >( m_count );
 			copy_text( entry.m_label, label );
 			m_keys[ m_section_count++ ] = key;
 

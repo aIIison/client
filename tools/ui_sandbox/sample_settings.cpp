@@ -86,8 +86,8 @@ namespace p2sr::sandbox {
 		    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)", "How much disk downloaded board demos may use; the least recently watched go first.", setting_type_t::integer, 1024.0, 32.0, 65536.0 ),
 		    toggle( "menu_cycle_pictures", "client", "Menu", "Cycle chamber pictures", "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", true ),
 		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 45.0, 20.0, 90.0 ),
-		    toggle( "console_developer", "client", "Console", "Developer messages", "Show the game's developer messages in the console and, for a few seconds, at the top left of the screen.", true ),
-		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen while developer messages are on; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
+		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
+		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
 		    toggle( "update_check", "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so. Nothing is downloaded or installed.", true ),
 		    // a HUD element's settings as HudRegistry adds them: its placement
 		    // belongs to the HUD layout editor, so no row lists them.

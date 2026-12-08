@@ -1554,8 +1554,8 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool pages  = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|mod_settings:Mod settings|";
-			const bool first  = model.page( ) == 0 && model.selected( ) == 0 && sections_outline( model ) == "0:Timer|1:Fullgame|" &&
+			const bool pages = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|mod_settings:Mod settings|";
+			const bool first = model.page( ) == 0 && model.selected( ) == 0 && sections_outline( model ) == "0:Timer|1:Fullgame|" &&
 			                   settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|0:Fullgame|2:Split per chapter|";
 			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 && model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
 
@@ -1665,7 +1665,7 @@ namespace p2sr::tests {
 			model.select_page( 3 );
 			const settings::row_t* restart = settings_row( model, "Restart" );
 			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
-			const settings::row_t* reset = settings_row( model, "Reset alpha" );
+			const settings::row_t* reset   = settings_row( model, "Reset alpha" );
 
 			return timer && hud && general && binds && reset && reset->m_conflict;
 		}

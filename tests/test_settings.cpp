@@ -747,7 +747,7 @@ namespace p2sr::tests {
 			std::vector< std::string > after;
 			std::string                tree;
 			for( std::size_t page = 0; page < model.page_count( ); ++page ) {
-				ok   = ok && model.select_page( page );
+				ok = ok && model.select_page( page );
 				tree += std::string( model.pages( )[ page ].m_label ) + ":";
 				for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
 					const row_t& shown = model.rows( )[ row ];

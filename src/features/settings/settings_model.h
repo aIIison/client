@@ -283,30 +283,30 @@ namespace p2sr::settings {
 		void                         mark_focus( );                                          // each row's m_focused
 		std::int32_t                 row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
-		Config&                                         m_config;
-		std::array< row_t, max_rows >                   m_rows{ };
-		std::size_t                                     m_count{ };
-		std::array< list_page_t, layout_page_count >    m_pages{ };
-		std::array< std::size_t, layout_page_count >    m_layouts{ };  // each shown page's place in layout_pages
-		std::size_t                                     m_page_count{ };
-		std::int32_t                                    m_page{ };
-		std::string                                     m_page_id;  // kept by id, so it survives new settings
-		std::array< section_t, max_sections >           m_sections{ };
-		std::array< section_key_t, max_sections >       m_keys{ };
-		std::size_t                                     m_section_count{ };
-		std::int32_t                                    m_selected{ };
-		section_key_t                                   m_selection{ };  // kept by name, so it survives new settings
-		std::int32_t                                    m_jump_section{ };
-		std::int32_t                                    m_jump_row{ -1 };
-		std::int32_t                                    m_jump_serial{ };
-		bool                                            m_jump_instant{ };
-		setting_id_t                                    m_capturing{ invalid_setting };
-		setting_id_t                              m_focus{ invalid_setting };
-		bool                                      m_focus_shown{ };
-		row_state_fn_t                            m_row_state{ };
-		void*                                     m_row_state_context{ };
-		row_menu_fn_t                             m_row_menu{ };
-		void*                                     m_row_menu_context{ };
+		Config&                                      m_config;
+		std::array< row_t, max_rows >                m_rows{ };
+		std::size_t                                  m_count{ };
+		std::array< list_page_t, layout_page_count > m_pages{ };
+		std::array< std::size_t, layout_page_count > m_layouts{ };  // each shown page's place in layout_pages
+		std::size_t                                  m_page_count{ };
+		std::int32_t                                 m_page{ };
+		std::string                                  m_page_id;  // kept by id, so it survives new settings
+		std::array< section_t, max_sections >        m_sections{ };
+		std::array< section_key_t, max_sections >    m_keys{ };
+		std::size_t                                  m_section_count{ };
+		std::int32_t                                 m_selected{ };
+		section_key_t                                m_selection{ };  // kept by name, so it survives new settings
+		std::int32_t                                 m_jump_section{ };
+		std::int32_t                                 m_jump_row{ -1 };
+		std::int32_t                                 m_jump_serial{ };
+		bool                                         m_jump_instant{ };
+		setting_id_t                                 m_capturing{ invalid_setting };
+		setting_id_t                                 m_focus{ invalid_setting };
+		bool                                         m_focus_shown{ };
+		row_state_fn_t                               m_row_state{ };
+		void*                                        m_row_state_context{ };
+		row_menu_fn_t                                m_row_menu{ };
+		void*                                        m_row_menu_context{ };
 
 		// a section's label and its heading's button.
 		struct heading_button_t {

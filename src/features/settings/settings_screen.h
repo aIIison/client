@@ -295,6 +295,5 @@ namespace p2sr::settings {
 		std::array< page_t, layout_page_count + max_pages > m_nav{ };
 		std::size_t                                         m_nav_count{ };
 		std::array< navigation_t, max_pages + 1 >           m_navigation{ };
-
 	};
 }

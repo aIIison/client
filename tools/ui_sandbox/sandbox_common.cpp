@@ -404,7 +404,6 @@ namespace p2sr::sandbox {
 
 			const std::string section = model.sections( )[ std::min< std::size_t >( static_cast< std::size_t >( subsection - 1 ), *model.section_count( ) - 1 ) ].m_label;
 			return m_settings.select_section( section.c_str( ) );
-
 		}
 		for( std::size_t page = 0; page < m_settings.page_count( ); ++page ) {
 

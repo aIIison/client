@@ -21,7 +21,7 @@ namespace p2sr::settings {
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
 		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
-	    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
+		    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
 		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
 		    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
@@ -96,8 +96,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish( ) {
-		m_searching = m_search.searching( );
-		m_truncated = m_search.truncated( );
+		m_searching    = m_search.searching( );
+		m_truncated    = m_search.truncated( );
 		m_section      = m_searching ? -1 : m_model.selected( );
 		m_list_page    = m_model.page( );
 		m_jump_section = m_model.jump_section( );
