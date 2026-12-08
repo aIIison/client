@@ -45,6 +45,11 @@
 			border-color: #5B9DFF;
 		}
 
+		/* scrolls the focused row into view; out of the row's flow. */
+		.option keep-in-view {
+			position: absolute;
+		}
+
 		/* the row's controls take no focus of their own: Enter and Space
 		   act on the focused row, never a second time on a clicked button. */
 		.option .button,
@@ -236,13 +241,13 @@
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>
-					<div class="button small" data-event-click="undo()">Undo</div>
+					<div class="button compact" data-event-click="undo()">Undo</div>
 					<div class="countdown" data-event-animationend="undo_over()"/>
 				</div>
 				<div class="key-capture timed-bar trial-bar reveal" data-class-hidden="!trial_shown" data-class-flip="trial_flip">
 					<span class="key-capture-text">Keep this display mode? It goes back in 10 s.</span>
-					<div class="button small primary" data-event-click="keep()">Keep</div>
-					<div class="button small" data-event-click="revert()">Revert</div>
+					<div class="button compact primary" data-event-click="keep()">Keep</div>
+					<div class="button compact" data-event-click="revert()">Revert</div>
 					<div class="countdown" data-event-animationend="revert()"/>
 				</div>
 			</div>
@@ -278,7 +283,7 @@
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 3"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
 							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
 							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
-							<div class="button small" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0" data-event-click="clear(row.id)">Clear</div>
+							<div class="button small" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)">Clear</div>
 							<div class="button small reset" data-class-none="!row.resettable" data-class-at-default="row.at_default" data-event-click="reset(row.id)">Reset</div>
 						</div>
 					</div>
