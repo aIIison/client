@@ -30,15 +30,11 @@ namespace p2sr::console {
 		constexpr float wheel_lines{ 3.0f };
 
 		// the Console settings that set a game variable (#847, #897), in
-		// Console::m_engine_settings' order. the one choice is the filter.
+		// Console::m_engine_settings' order: the game's notify area at the
+		// top left.
 		struct engine_setting_t {
 			setting_info_t m_info;
 			const char*    m_variable;
-		};
-		constexpr setting_choice_t filter_choices[]{
-		    { filter_off, "Off" },
-		    { filter_console, "In the console" },
-		    { filter_console_and_top_left, "In the console and at the top left" },
 		};
 		constexpr engine_setting_t engine_settings[]{
 		    { { Console::notify_lines_setting, "client", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.",
@@ -47,16 +43,6 @@ namespace p2sr::console {
 		    { { Console::notify_time_setting, "client", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.",
 		        setting_type_t::integer, Console::default_notify_time, 1.0, Console::max_notify_time, nullptr },
 		      "con_notifytime" },
-		    { { Console::filter_setting, "client", "Console", "Filter lines",
-		        "Show only the console lines that match the two texts below, in the console or also at the top left of the screen.", setting_type_t::choice, 0.0, 0.0, 0.0,
-		        filter_off, filter_choices, std::size( filter_choices ) },
-		      "con_filter_enable" },
-		    { { Console::filter_text_setting, "client", "Console", "Show lines with",
-		        "While Filter lines is on, only lines that contain this text show; empty shows every line.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
-		      "con_filter_text" },
-		    { { Console::filter_out_setting, "client", "Console", "Hide lines with", "While Filter lines is on, lines that contain this text don't show; empty hides none.",
-		        setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
-		      "con_filter_text_out" },
 		};
 
 		// the binds that open the stock console.
@@ -108,7 +94,7 @@ namespace p2sr::console {
 				m_height_setting     = config.add( height );
 			}
 
-			// the game's defaults: 8 lines for 8 seconds, no filter.
+			// the game's defaults: 8 lines for 8 seconds.
 			static_assert( std::size( engine_settings ) == engine_setting_count );
 			for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 				const setting_id_t found   = config.find( engine_settings[ index ].m_info.m_name );
@@ -901,21 +887,9 @@ namespace p2sr::console {
 			if( !( pending & ( 1u << index ) ) || setting == invalid_setting )
 				continue;
 
-			const engine_setting_t& entry = engine_settings[ index ];
-			char                    line[ 48 ];
-			switch( entry.m_info.m_type ) {
-			case setting_type_t::integer:
-				std::snprintf( line, sizeof( line ), "%s %d", entry.m_variable, static_cast< int >( config.integer( setting ) ) );
-				run( m_sources.m_context, line );
-				break;
-			case setting_type_t::choice:
-				std::snprintf( line, sizeof( line ), "%s %d", entry.m_variable, static_cast< int >( filter_mode( config.text( setting ) ) ) );
-				run( m_sources.m_context, line );
-				break;
-			default:
-				run( m_sources.m_context, text_variable_line( entry.m_variable, config.text( setting ) ).c_str( ) );
-				break;
-			}
+			char line[ 48 ];
+			std::snprintf( line, sizeof( line ), "%s %d", engine_settings[ index ].m_variable, static_cast< int >( config.integer( setting ) ) );
+			run( m_sources.m_context, line );
 		}
 	}
 

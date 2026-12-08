@@ -58,8 +58,8 @@ namespace p2sr::console {
 		const char* ( *m_binding )( void* context, std::int32_t code );
 		// runs one line, as typed into the console.
 		void ( *m_run )( void* context, const char* line );
-		// runs one of the console's own settings (contimes, the filter) or
-		// start lines without echoing it. null: m_run.
+		// runs one of the console's own settings or start lines without
+		// echoing it. null: m_run.
 		void ( *m_apply )( void* context, const char* line );
 		void* m_context;
 
@@ -85,13 +85,9 @@ namespace p2sr::console {
 		static constexpr std::int32_t default_height{ 40 };
 		// the game's console settings the Settings screen sets (#847, #897):
 		// how many lines its notify area at the top left keeps and for how
-		// long (contimes, con_notifytime), and its console filter
-		// (con_filter_enable, con_filter_text, con_filter_text_out).
+		// long (contimes, con_notifytime).
 		static constexpr const char*  notify_lines_setting = "console_notify_lines";
 		static constexpr const char*  notify_time_setting  = "console_notify_time";
-		static constexpr const char*  filter_setting       = "console_filter";
-		static constexpr const char*  filter_text_setting  = "console_filter_text";
-		static constexpr const char*  filter_out_setting   = "console_filter_out";
 		static constexpr std::int32_t default_notify_lines{ 8 };
 		static constexpr std::int32_t max_notify_lines{ 32 };
 		static constexpr std::int32_t default_notify_time{ 8 };
@@ -290,8 +286,8 @@ namespace p2sr::console {
 		bool          m_rows_stale{ true };
 
 		// the settings that set a game variable, in engine_settings' order.
-		static constexpr std::size_t engine_setting_count{ 5 };
-		setting_id_t                 m_engine_settings[ engine_setting_count ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting, invalid_setting };
+		static constexpr std::size_t engine_setting_count{ 2 };
+		setting_id_t                 m_engine_settings[ engine_setting_count ]{ invalid_setting, invalid_setting };
 		std::uint32_t                m_engine_pending{ };  // bits of m_engine_settings to send at the next frame
 		bool                         m_start_pending{ };   // start_lines go to the game at the next frame
 
