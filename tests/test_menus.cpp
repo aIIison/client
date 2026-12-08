@@ -229,9 +229,11 @@ namespace p2sr::tests {
 
 			save = { true, "quick", 300 };
 			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ], found, save, view );
-			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "quick \xC2\xB7 ", 8 ) == 0;
+			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave \xC2\xB7 ", 12 ) == 0;
+			const bool labels = text_is( fullgame::save_label( "autosave" ), "Autosave" ) && text_is( fullgame::save_label( "autosavedangerous" ), "Autosave" ) &&
+			                    text_is( fullgame::save_label( "p2sr_containerride" ), "p2sr_containerride" );
 
-			return sp && chapter && coop && resume;
+			return sp && chapter && coop && resume && labels;
 		}
 
 		// the start choice shows for single player's full game and chapter

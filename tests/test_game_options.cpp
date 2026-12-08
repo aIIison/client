@@ -336,7 +336,7 @@ namespace p2sr::tests {
 
 			const option_row_t* forward = row_of( model, "Move forward" );
 			const bool          shown   = value_is( model, "Jump", "Space, Wheel Down" ) && value_is( model, "Move back", "Not bound" ) && forward && forward->m_other_count == 1 &&
-			                   std::strcmp( forward->m_others[ 0 ], "W: Remote view" ) == 0 && std::strcmp( forward->m_shared_key, "W" ) == 0 && row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
+			                   std::strcmp( forward->m_others[ 0 ], "W also does Remote view" ) == 0 && row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
 
 			const std::size_t jump   = model.find( "+jump" );
 			const bool        escape = model.begin_capture( jump ) && value_is( model, "Jump", "Press a key" ) && !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
@@ -344,7 +344,7 @@ namespace p2sr::tests {
 
 			// E did Use: it does both now (#710), as one bind, and each row shows the other.
 			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+use; +jump\";" &&
-			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) && std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E: Use" ) == 0 &&
+			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) && std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E also does Use" ) == 0 &&
 			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" && row_of( model, "Jump" )->m_key_count == 3 &&
 			                   row_of( model, "Jump" )->m_key_codes[ 1 ] == settings::key_named( "SPACE" ) && std::strcmp( row_of( model, "Jump" )->m_key_names[ 2 ], "Wheel Down" ) == 0;
 			game.m_log.clear( );
@@ -354,7 +354,7 @@ namespace p2sr::tests {
 
 			// a key that runs something off the list keeps it, and the row shows it as text.
 			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) && game.m_log == "bind \"1\" \"toggle developer; +use\";" &&
-			                   std::strcmp( row_of( model, "Use" )->m_others[ 0 ], "1: toggle developer" ) == 0 && row_of( model, "Use" )->m_other_count == 2;
+			                   std::strcmp( row_of( model, "Use" )->m_others[ 0 ], "1 also does toggle developer" ) == 0 && row_of( model, "Use" )->m_other_count == 2;
 			game.m_log.clear( );
 
 			// clearing one action of a shared key keeps the other on it.
@@ -986,7 +986,7 @@ namespace p2sr::tests {
 			// the row's own remove buttons: the setting bind, then the text.
 			const std::size_t jump = model.find( "+jump" );
 			const bool        one  = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump; say hi" && model.setting_bind_count( ) == 0 && !model.remove_other( jump, 1 );
-			const bool        all  = model.clear_shared_key( jump ) && game.m_binds[ settings::key_named( "k" ) ].empty( ) && !model.clear_shared_key( jump );
+			const bool        all  = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump" && !model.remove_other( jump, 0 );
 
 			// more than the game's console takes on one line: nothing is lost.
 			const std::string full( 490, 'x' );
@@ -1022,7 +1022,153 @@ namespace p2sr::tests {
 			return lines && log == "-use 20";
 		}
 
+		// #873: Reset and Restore defaults set the game's values; rows the
+		// game picks for the hardware have none.
+		bool test_defaults( ) {
+			fake_game_t game              = sample_game( );
+			game.m_variables[ "m_pitch" ] = -0.03f;
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const std::size_t volume = model.find( "volume" );
+			const bool        rows   = row_of( model, "Master volume" )->m_resettable && !row_of( model, "Master volume" )->m_at_default && row_of( model, "Voice volume" )->m_at_default &&
+			                  !row_of( model, "Anti-aliasing" )->m_resettable && !row_of( model, "Resolution" )->m_resettable && std::strcmp( row_of( model, "Master volume" )->m_range, "0% to 100%" ) == 0 &&
+			                  std::strcmp( row_of( model, "Brightness" )->m_range, "1.6 to 2.6" ) == 0;
+			const bool reset = model.reset( volume ) && game.m_variables[ "volume" ] == 1.0f && row_of( model, "Master volume" )->m_at_default && !model.can_undo( ) &&
+			                   !model.reset( model.find( "mat_antialias" ) );
+
+			// Invert mouse goes back to not inverted at the same sensitivity.
+			const bool invert = model.reset( model.find( "m_pitch" ) ) && std::fabs( game.m_variables[ "m_pitch" ] - 0.03f ) < 1e-6f;
+
+			// a page at once, and back with one undo.
+			game.m_log.clear( );
+			const bool restored = model.restore_defaults( page_t::video ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f && game.m_variables[ "save_screenshot" ] == 0.0f &&
+			                      game.m_variables[ "mat_antialias" ] == 4.0f && game.m_log.find( "mat_setvideomode" ) == std::string::npos && model.can_undo( ) &&
+			                      std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
+			const bool undone = model.undo( ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 1.0f && game.m_variables[ "save_screenshot" ] == 1.0f && !model.can_undo( );
+
+			if( !( rows && reset && invert && restored && undone ) )
+				std::printf( "\n  rows=%d reset=%d invert=%d restored=%d undone=%d\n", rows, reset, invert, restored, undone );
+			return rows && reset && invert && restored && undone;
+		}
+
+		// #873: Clear and Reset on key rows can be taken back, but never over
+		// a key that changed since; Restore default binds keeps the client's.
+		bool test_bind_undo( ) {
+			fake_game_t game                                    = sample_game( );
+			game.m_binds[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
+			game.m_binds[ settings::key_named( "SPACE" ) ]      = "+jump";
+			game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
+			game.m_binds[ settings::key_named( "r" ) ]          = "p2sr_restart";
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const std::size_t jump    = model.find( "+jump" );
+			const bool        cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) && model.can_undo( ) &&
+			                     std::strcmp( model.undo_text( ), "Cleared the keys of Jump" ) == 0;
+			const std::uint32_t serial = model.undo_serial( );
+			const bool          undone = model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" && game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
+			                    !model.can_undo( ) && value_is( model, "Jump", "Space, Wheel Down" );
+
+			// a key bound again after the clear keeps its new bind.
+			model.clear_key( jump );
+			model.begin_capture( model.find( "+use" ) );
+			model.capture_key( settings::key_named( "SPACE" ) );
+			const bool kept = model.undo_serial( ) == serial + 1 && model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
+			                  game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
+
+			// Reset: the game's keys only, after what they do already.
+			game.m_binds[ settings::key_named( "SPACE" ) ] = "";
+			model.refresh( );
+			const bool reset = !row_of( model, "Jump" )->m_at_default && model.reset( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" &&
+			                   game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) && row_of( model, "Jump" )->m_at_default && !row_of( model, "Restart" )->m_resettable;
+
+			// every action the game binds, and the client's Restart stays.
+			const bool restored = model.restore_defaults( page_t::binds ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
+			                      game.m_binds[ settings::key_named( "TAB" ) ] == "+remote_view" && game.m_binds[ settings::key_named( "CTRL" ) ] == "+duck" &&
+			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" && std::strcmp( model.undo_text( ), "Restored the default binds" ) == 0;
+			const bool back = model.undo( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward; +remote_view" && game.m_binds[ settings::key_named( "TAB" ) ].empty( );
+
+			if( !( cleared && undone && kept && reset && restored && back ) )
+				std::printf( "\n  cleared=%d undone=%d kept=%d reset=%d restored=%d back=%d\n", cleared, undone, kept, reset, restored, back );
+			return cleared && undone && kept && reset && restored && back;
+		}
+
+		// #873: a new resolution or display mode is on trial until kept;
+		// reverting goes back to the mode before the trial's first change.
+		bool test_video_trial( ) {
+			fake_game_t game = sample_game( );
+			game.m_mode      = { 1920, 1080, display_mode_t::fullscreen };
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const std::size_t resolution = option_of( model, "Resolution" );
+			const std::size_t display    = option_of( model, "Display mode" );
+			const bool        none       = !model.video_trial( ) && !model.revert_video( ) && !model.keep_video( );
+			const bool        trial      = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) && model.trial_serial( ) == 2;
+			game.m_log.clear( );
+			const bool reverted = model.revert_video( ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && !model.video_trial( ) &&
+			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Fullscreen" );
+
+			game.m_log.clear( );
+			const bool kept = model.step( resolution, 1 ) && model.keep_video( ) && !model.video_trial( ) && !model.revert_video( ) &&
+			                  game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;";
+
+			// back to the mode before by hand ends the trial; other rows start none.
+			const bool by_hand = model.step( resolution, 1 ) && model.step( resolution, -1 ) && !model.video_trial( ) && model.step( model.find( "mat_antialias" ), 1 ) && !model.video_trial( );
+
+			if( !( none && trial && reverted && kept && by_hand ) )
+				std::printf( "\n  none=%d trial=%d reverted=%d kept=%d by_hand=%d log=%s\n", none, trial, reverted, kept, by_hand, game.m_log.c_str( ) );
+			return none && trial && reverted && kept && by_hand;
+		}
+
+		// #873: the keyboard moves between a sub-section's rows and changes them.
+		bool test_keyboard( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
+				return false;
+
+			std::string printed;
+			const auto  print = []( void* context, const char* line ) {
+                *static_cast< std::string* >( context ) += line;
+			};
+			const char* refresh[]{ "p2sr_options", "refresh" };
+			screen.command( 2, refresh, print, &printed );
+			const GameOptionsModel& model = screen.model( );
+
+			// Video's Display: Resolution first, then Display mode and Render scale.
+			screen.key( ui_key::down, false, false );
+			const bool first = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
+			screen.key( ui_key::down, false, false );
+			screen.key( ui_key::down, false, false );
+			screen.key( ui_key::left, false, false );
+			const bool stepped = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_viewportscale" ) ) && std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
+			screen.key( ui_key::del, false, false );
+			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
+			screen.key( ui_key::end, false, false );
+			screen.key( ui_key::space, false, false );
+			const bool toggled = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) ) && game.m_variables[ "mat_vsync" ] == 1.0f;
+			screen.key( ui_key::right, false, false );
+			screen.key( ui_key::down, false, false );
+			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_vsync" ) );
+			screen.key( ui_key::home, false, false );
+			const bool home = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
+
+			screen.remove( );
+			if( !( first && stepped && reset && toggled && stays && home ) )
+				std::printf( "\n  first=%d stepped=%d reset=%d toggled=%d stays=%d home=%d\n", first, stepped, reset, toggled, stays, home );
+			return first && stepped && reset && toggled && stays && home;
+		}
+
 		constexpr test_t tests[]{
+		    { "game options defaults", test_defaults },
+		    { "game options bind undo", test_bind_undo },
+		    { "game options video trial", test_video_trial },
+		    { "game options keyboard", test_keyboard },
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },

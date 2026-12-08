@@ -14,10 +14,12 @@
 // --switch <page> opens a Settings page (-1 the list) two frames before
 // --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
 // e.g. --probe settings "type 1 -0.5" types into the first number field (0 is
-// the search). --mid dropdown|toast|hover X Y|close|section NAME opens
+// the search). --mid dropdown|toast|hover X Y|close|section NAME|keys LIST opens
 // --settings' or --options' first dropdown, adds a toast, moves the mouse to
-// X Y, closes Settings or opens one of its sections about 0.05 s before --screenshot, so the picture shows the transition on its
-// way (#331). --toasts shows a stack of three toasts from the start, over any
+// X Y, closes Settings, opens one of its sections or presses keys (LIST:
+// up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space) about
+// 0.05 s before --screenshot, so the picture shows the transition on its way
+// (#331). --toasts shows a stack of three toasts from the start, over any
 // screen or HUD, which --mid toast pushes a fourth onto.
 //
 // --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]

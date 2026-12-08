@@ -1,8 +1,8 @@
 <rml>
 <head>
-	<title>Fullgame timer</title>
+	<title>Full game timer</title>
 	<link type="text/template" href="../../theme/hud.rml"/>
-	<!-- the fullgame run: category, time and the last split against the PB with its possible time save and a short gold highlight, and the sum of best (#613); the 'fullgame' data model is features/fullgame. -->
+	<!-- the full game run: category, time and the last split against the PB with its possible time save and a short gold highlight, and the sum of best (#613); the 'fullgame' data model is features/fullgame. -->
 	<style>
 		#hud-content {
 			flex-direction: column;
@@ -14,8 +14,8 @@
 <body template="p2sr-hud" data-model="fullgame">
 	<div class="row spread"><span class="hud-title">{{ category }}</span></div>
 	<div class="row spread" style="align-items: baseline;"><span class="hud-time">{{ time }}</span></div>
-	<div class="hud-divider" data-if="split != ''"/>
-	<div class="split" data-if="split != ''" data-class-gold-flash="flash">
+	<div class="hud-divider swap" data-class-hidden="split == ''"/>
+	<div class="split swap" data-class-hidden="split == ''" data-class-gold-flash="flash">
 		<span class="split-name">{{ split }}</span>
 		<span class="split-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind" data-class-gold="gold">{{ delta }}</span>
 		<span class="split-save swap" data-class-hidden="!show_save" data-class-gold="gold">{{ save }}</span>

@@ -101,6 +101,15 @@ namespace p2sr::fullgame {
 		return save;
 	}
 
+	const char* save_label( const char* name ) noexcept {
+		if( std::strcmp( name, "quick" ) == 0 )
+			return "Quicksave";
+		if( std::strcmp( name, "autosave" ) == 0 || std::strcmp( name, "autosavedangerous" ) == 0 )
+			return "Autosave";
+
+		return name;
+	}
+
 	group_t category_group( const category_t& category ) noexcept {
 		if( category.m_coop )
 			return std::strcmp( category.m_first_map, coop_start.m_map ) == 0 ? group_t::full_game : group_t::courses;
@@ -191,7 +200,7 @@ namespace p2sr::fullgame {
 		if( save.m_found ) {
 			char ago[ 32 ]{ };
 			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
-			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save.m_name, ago );
+			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ), ago );
 		} else {
 			copy_text( view.m_continue, "No save yet" );
 		}
@@ -424,6 +433,17 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	bool FullgameScreen::next_start( ) {
+		const std::size_t selected = static_cast< std::size_t >( &start( ) - start_choices );
+		for( std::size_t step = 1; step < start_choice_count; ++step ) {
+			const std::size_t index = ( selected + step ) % start_choice_count;
+			if( m_found[ index ] )
+				return select_start( static_cast< std::int32_t >( index ) );
+		}
+
+		return false;
+	}
+
 	// how the category's run begins (start_plan): a coop map never starts
 	// alone (#390), the coop lobby plays it as a campaign run or says why
 	// it can't; Solo Co-op starts a splitscreen game of its own (#401); a
@@ -539,6 +559,10 @@ namespace p2sr::fullgame {
 		case ui_key::c:
 			resume( );
 			break;
+		case ui_key::tab:
+			if( m_view.m_start_choice && !m_stats_shown )
+				next_start( );
+			break;
 		case ui_key::escape:
 			// the stats card first, then the screen.
 			if( m_stats_shown )
@@ -547,6 +571,8 @@ namespace p2sr::fullgame {
 				close( );
 			break;
 		default:
+			if( ui_key::character( key ) == 's' )
+				show_stats( !m_stats_shown );
 			break;
 		}
 	}
