@@ -23,6 +23,21 @@ safely, the page offers to quit instead and says so.
 apply", which asks before it quits. A real restart would need the launcher to wait for the old
 game to end, which is a separate task.
 
+### 2026-12-08 · maintainer · The console: developer always on, no penetration error boxes, its display settings in Settings
+**Decision:** the game's developer output stays on without being a player setting; the console's
+display settings players use belong in Settings; the game's physics penetration error boxes are
+off by default. All of it stays changeable from the console for the session.
+**Means:** #897: the **Developer messages** row is gone; the client runs `developer 1` and
+`phys_penetration_error_time 0` once at the start (the game's help: it only sets how long the
+vphysics penetration error boxes show; no cheat flag, no gameplay change). *Settings > Client >
+Console* keeps **Lines at the top left** (`contimes`) and gets **Seconds at the top left**
+(`con_notifytime`, 8 by default, 1 to 60). These are display settings: the feature table and Run
+mode treat them like the console itself (allowed). The game's own console filter
+(`con_filter_enable`, `con_filter_text`, `con_filter_text_out`) got no rows: in the game it passes
+on only the matched pieces of a line, not whole lines, so the client's console showed fragments;
+the console's own filter field stays the console filter (#847) until the maintainer decides
+otherwise on #897.
+
 ### 2026-12-08 · maintainer · Settings works by keyboard; one label for a row's menu
 **Decision:** following the entry below, the Settings screen gets full keyboard use with no
 gamepad code, and a row's menu is opened by one labelled button everywhere.

@@ -432,8 +432,10 @@ namespace p2sr::tests {
 			return sources;
 		}
 
-		// #847: developer and contimes follow their settings, at the first
-		// frame and on a change, without echoing.
+		// #847, #897: developer 1 and no penetration error boxes once at the
+		// start, with no setting; contimes and con_notifytime follow their
+		// settings, at the first frame and on a change (only the one that
+		// changed), without echoing.
 		bool test_engine_settings( ) {
 			Ui                         ui;
 			Events                     events;
@@ -445,17 +447,22 @@ namespace p2sr::tests {
                 static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
 			};
 			game_state_t state{ };
-			bool         ok = console.install( sources );
+			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;" && game.m_ran.empty( );
+			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 8;con_notifytime 8;";
+			ok                      = ok && game.m_applied == start && game.m_ran.empty( );
 
-			// nothing again until a setting changes.
+			// nothing again until a setting changes; then only that one.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;";
-			ok = ok && config.set_toggle( config.find( console::Console::developer_setting ), false ) &&
-			     config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
+			ok = ok && game.m_applied == start;
+			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && game.m_applied == "developer 1;contimes 8;developer 0;contimes 0;";
+			ok = ok && game.m_applied == start + "contimes 0;";
+
+			game.m_applied.clear( );
+			ok = ok && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			ok = ok && game.m_applied == "con_notifytime 3;";
 
 			console.remove( );
 			return ok;

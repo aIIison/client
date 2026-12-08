@@ -455,6 +455,49 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
+		// the panel takes the CM browser's keys here too (#893): 1 to 4 open
+		// its tabs, Tab walks the focus through the run settings and out
+		// again, with the focus the arrows and Enter act on the setting and
+		// not the list, and Escape gives the focus back before it leaves.
+		bool test_screen_select_panel_keys( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen&     screen = rig.m_screen;
+			const cm::ChamberPanel& panel  = screen.panel( );
+			screen.open( );
+			screen.activate( pause::entry_t::select_chamber );
+
+			screen.key( ui_key::digit_0 + 4 );
+			const bool board = panel.board_shown( );
+			screen.key( ui_key::digit_0 + 3 );
+			const bool stats = panel.stats_shown( ) && !panel.board_shown( );
+			screen.key( ui_key::digit_0 + 2 );
+			const bool history = panel.history_shown( ) && !panel.stats_shown( );
+			screen.key( ui_key::digit_0 + 1 );
+			const bool runs = !panel.history_shown( ) && !panel.board_shown( ) && !panel.stats_shown( );
+
+			// Tab: the ghost is the one run setting here; the list's arrows stay off it.
+			screen.key( ui_key::tab );
+			const bool focused = panel.focus( ) == cm::panel_focus_t::ghost;
+			const auto picked  = screen.picked( );
+			screen.key( ui_key::down );
+			const bool held = screen.picked( ) == picked && panel.focus( ) == cm::panel_focus_t::ghost;
+			screen.key( ui_key::enter );
+			const bool toggled = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;" && screen.picking( ) && screen.showing( );
+			screen.key( ui_key::tab );
+			const bool out = panel.focus( ) == cm::panel_focus_t::none;
+			screen.key( ui_key::tab, true );
+			screen.key( ui_key::escape );
+			const bool kept = panel.focus( ) == cm::panel_focus_t::none && screen.picking( );
+			screen.key( ui_key::escape );
+			const bool back = !screen.picking( ) && screen.showing( );
+
+			screen.remove( );
+			return board && stats && history && runs && focused && held && toggled && out && kept && back;
+		}
+
 		// the host swap's entry (#431): hidden and skipped while the swap
 		// isn't offered; shown after Select chamber once it is, one entry
 		// both players press (#783, no Decline), and it follows the swap at
@@ -582,6 +625,7 @@ namespace p2sr::tests {
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
+		    { "pause select chamber panel keys", &test_screen_select_panel_keys },
 		    { "pause host swap entries", &test_screen_swap },
 		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },
