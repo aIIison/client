@@ -28,14 +28,41 @@ namespace p2sr::demos {
 		    { "missing", ui_value_t::toggle, offsetof( demo_row_t, m_missing ), 0 },
 		};
 
+		const ui_field_t map_row_fields[]{
+		    { "id", ui_value_t::integer, offsetof( DemosScreen::map_row_t, m_id ), 0 },
+		    { "value", ui_value_t::text, offsetof( DemosScreen::map_row_t, m_value ), sizeof( DemosScreen::map_row_t::m_value ) },
+		};
+
+		// what the card's verification lines say while the file is read.
+		constexpr const char* checking_text{ "Checking\xE2\x80\xA6" };
+
+		// the rows Page Up and Page Down move by.
+		constexpr std::int32_t page_rows{ 8 };
+
 		// where a map sits in the game's play order; unknown maps go last.
-		std::size_t game_order( const std::string& map ) noexcept {
+		std::size_t game_order( const char* map ) noexcept {
 			const cm_map_t* maps = game_maps( );
 			std::size_t     index{ };
-			while( index < game_map_count && map != maps[ index ].m_file )
+			while( index < game_map_count && std::strcmp( map, maps[ index ].m_file ) != 0 )
 				++index;
 
 			return index;
+		}
+
+		// -1, 0 or 1: where left goes against right, from the top.
+		template < typename value_t >
+		int three_way( value_t left, value_t right ) noexcept {
+			return left < right ? -1 : right < left ? 1
+			                                        : 0;
+		}
+
+		void set_lines( stamp_summary_t& summary, const char* text ) noexcept {
+			summary = { };
+			copy_text( summary.m_checksum, text );
+			copy_text( summary.m_client, text );
+			copy_text( summary.m_settings, text );
+			copy_text( summary.m_files, text );
+			copy_text( summary.m_timer, text );
 		}
 
 		void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept {
@@ -63,25 +90,140 @@ namespace p2sr::demos {
 		return chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode";
 	}
 
-	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const char* map, bool pbs_only, demo_row_t* rows, std::size_t capacity ) {
+	bool sorts_descending( sort_t sort ) noexcept {
+		return sort == sort_t::date || sort == sort_t::size;
+	}
+
+	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const row_filter_t& filter, demo_row_t* rows, std::size_t capacity ) {
+		const bool  by_map = filter.m_map && filter.m_map[ 0 ];
+		const char* search = filter.m_search && filter.m_search[ 0 ] ? filter.m_search : nullptr;
 		std::size_t built{ };
 		for( std::size_t entry = 0; entry < count && built < capacity; ++entry ) {
 			const demo_t& demo = index[ entry ];
-			if( ( map && map[ 0 ] && std::strcmp( demo.m_map, map ) != 0 ) || ( pbs_only && !demo.m_pb ) )
+			if( ( by_map && std::strcmp( demo.m_map, filter.m_map ) != 0 ) || ( filter.m_pbs_only && !demo.m_pb ) )
+				continue;
+
+			// the file's name holds the map's file name.
+			const char* name     = map_display_name( demo.m_map );
+			const char* category = demo_category( demo.m_map );
+			if( search && !contains_without_case( name, search ) && !contains_without_case( category, search ) && !contains_without_case( demo.m_file, search ) )
 				continue;
 
 			demo_row_t& row = rows[ built++ ];
 			row.m_index     = static_cast< std::int32_t >( entry );
-			copy_text( row.m_map, map_display_name( demo.m_map ) );
-			copy_text( row.m_category, demo_category( demo.m_map ) );
+			copy_text( row.m_map, name );
+			copy_text( row.m_category, category );
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
 			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
 			display::format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
-			row.m_pb      = demo.m_pb;
-			row.m_missing = sizes[ entry ] == missing_file;
+			row.m_pb        = demo.m_pb;
+			row.m_missing   = sizes[ entry ] == missing_file;
+			row.m_map_order = static_cast< std::uint32_t >( game_order( demo.m_map ) );
 		}
 
 		return built;
+	}
+
+	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort, bool descending ) noexcept {
+		if( !rows || count < 2 )
+			return;
+
+		// the column's own order, from the top.
+		const auto compare = [ index, sizes, sort ]( const demo_row_t& left, const demo_row_t& right ) {
+			const demo_t& first  = index[ left.m_index ];
+			const demo_t& second = index[ right.m_index ];
+			switch( sort ) {
+			case sort_t::map:
+				return left.m_map_order != right.m_map_order ? three_way( left.m_map_order, right.m_map_order ) : three_way( std::strcmp( first.m_map, second.m_map ), 0 );
+			case sort_t::category:
+				// "Challenge mode", "Coop", "Other".
+				return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
+			case sort_t::time:
+				return three_way( first.m_ticks, second.m_ticks );
+			case sort_t::date:
+				return three_way( first.m_recorded_at, second.m_recorded_at );
+			case sort_t::size:
+				return three_way( sizes[ left.m_index ], sizes[ right.m_index ] );
+			default:
+				return 0;
+			}
+		};
+		std::sort( rows, rows + count, [ & ]( const demo_row_t& left, const demo_row_t& right ) {
+			// a reset has no time: it goes after the times either way.
+			if( sort == sort_t::time ) {
+				const bool left_reset  = reset_demo( index[ left.m_index ].m_file );
+				const bool right_reset = reset_demo( index[ right.m_index ].m_file );
+				if( left_reset != right_reset )
+					return right_reset;
+			}
+			const int order = compare( left, right );
+			if( order != 0 )
+				return descending ? order > 0 : order < 0;
+
+			return left.m_index < right.m_index;
+		} );
+	}
+
+	void demo_name( const char* file, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		buffer[ 0 ] = '\0';
+		if( !file )
+			return;
+
+		const char* slash  = std::strrchr( file, '/' );
+		const char* name   = slash ? slash + 1 : file;
+		std::size_t length = std::strlen( name );
+		if( length > 4 && starts_without_case( name + length - 4, ".dem" ) )
+			length -= 4;
+		copy_text( buffer, size, name, length );
+	}
+
+	bool rename_target( const char* file, const char* name, char* target, std::size_t size ) noexcept {
+		if( !file || !name || !target || size == 0 )
+			return false;
+
+		const char* start = name;
+		while( *start == ' ' )
+			++start;
+		std::size_t length = std::strlen( start );
+		while( length > 0 && start[ length - 1 ] == ' ' )
+			--length;
+		if( length > 4 && starts_without_case( start + length - 4, ".dem" ) )
+			length -= 4;
+		while( length > 0 && start[ length - 1 ] == ' ' )
+			--length;
+		// Windows drops a dot at a name's end.
+		if( length == 0 || length > max_demo_name || start[ 0 ] == '.' || start[ length - 1 ] == '.' )
+			return false;
+		for( std::size_t at = 0; at < length; ++at ) {
+			const auto character = static_cast< unsigned char >( start[ at ] );
+			if( character < 0x20 || character == 0x7F || std::strchr( "/\\:*?\"<>|", character ) )
+				return false;
+		}
+
+		const char*       slash  = std::strrchr( file, '/' );
+		const std::size_t folder = slash ? static_cast< std::size_t >( slash - file ) + 1 : 0;
+		if( folder + length + 5 > size )
+			return false;
+
+		std::memcpy( target, file, folder );
+		std::memcpy( target + folder, start, length );
+		std::memcpy( target + folder + length, ".dem", 5 );
+		return true;
+	}
+
+	void fill_missing_lines( stamp_summary_t& summary ) noexcept {
+		const auto fill = []( char* line, std::size_t size ) {
+			if( !line[ 0 ] )
+				copy_text( line, size, display::missing_text );
+		};
+		fill( summary.m_checksum, sizeof( summary.m_checksum ) );
+		fill( summary.m_client, sizeof( summary.m_client ) );
+		fill( summary.m_settings, sizeof( summary.m_settings ) );
+		fill( summary.m_files, sizeof( summary.m_files ) );
+		fill( summary.m_timer, sizeof( summary.m_timer ) );
 	}
 
 	DemosScreen::~DemosScreen( ) {
@@ -121,8 +263,9 @@ namespace p2sr::demos {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		             text( "map_label", m_map_label, sizeof( m_map_label ) ) && ui.bind_integer( m_model, "map_filter", &m_map_filter ) &&
-		             ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
+		             ui.bind_integer( m_model, "map_filter", &m_map_filter ) && text( "search", m_search, sizeof( m_search ) ) &&
+		             ui.bind_integer( m_model, "sort", &m_sort ) && ui.bind_toggle( m_model, "descending", &m_descending ) && text( "rename_name", m_rename, sizeof( m_rename ) ) &&
+		             ui.bind_toggle( m_model, "rename_focus", &m_rename_focus ) && ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
 		             text( "file", m_file, sizeof( m_file ) ) && text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
 		             text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) && ui.bind_toggle( m_model, "pb", &m_pb ) &&
@@ -132,6 +275,25 @@ namespace p2sr::demos {
 		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( demo_row_t ), &m_row_count );
 
+		// the map filter: a dropdown of every map with demos, All maps first.
+		Dropdown::source_t maps{ };
+		maps.m_fill = []( void* context, std::int32_t, Dropdown& list ) {
+			const auto* screen = static_cast< DemosScreen* >( context );
+			list.add( "All maps", screen->m_map_filter < 0 );
+			for( std::size_t map = 0; map < screen->m_maps.size( ); ++map )
+				list.add( map_display_name( screen->m_maps[ map ].c_str( ) ), static_cast< std::int32_t >( map ) == screen->m_map_filter );
+			return true;
+		};
+		maps.m_pick = []( void* context, std::int32_t, std::size_t index ) {
+			static_cast< DemosScreen* >( context )->select_map( static_cast< std::int32_t >( index ) - 1 );
+		};
+		maps.m_step = []( void* context, std::int32_t, std::int32_t direction ) {
+			static_cast< DemosScreen* >( context )->key( direction < 0 ? ui_key::left : ui_key::right );
+		};
+		maps.m_context = this;
+		bound          = bound && ui.bind_list( m_model, "map_rows", map_row_fields, sizeof( map_row_fields ) / sizeof( map_row_fields[ 0 ] ), &m_map_row, sizeof( map_row_t ), &m_map_row_count ) &&
+		        m_map_list.bind( ui, m_model, maps );
+
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
@@ -140,12 +302,29 @@ namespace p2sr::demos {
 			if( argument_number( arguments, count, index ) )
 				static_cast< DemosScreen* >( context )->select( index );
 		} );
-		// map_step(-1) and map_step(1): the previous and next map filter.
-		event( "map_step", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< DemosScreen* >( context );
-			std::int32_t step{ };
-			if( argument_number( arguments, count, step ) )
-				screen->key( step < 0 ? ui_key::left : ui_key::right );
+		event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
+			static_cast< DemosScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
+		} );
+		// the search field's focus: while it has it, letters are its own.
+		event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t focused{ };
+			static_cast< DemosScreen* >( context )->m_searching = argument_number( arguments, count, focused ) && focused != 0;
+		} );
+		event( "sort", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t column{ };
+			if( argument_number( arguments, count, column ) && column >= 0 && column < static_cast< std::int32_t >( sort_t::count ) )
+				static_cast< DemosScreen* >( context )->sort_by( static_cast< sort_t >( column ) );
+		} );
+		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
+			static_cast< DemosScreen* >( context )->rename( count > 0 ? arguments[ 0 ] : "" );
+		} );
+		// the name field lost the focus: F2 can put it back.
+		event( "rename_left", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< DemosScreen* >( context );
+			if( screen->m_rename_focus ) {
+				screen->m_rename_focus = false;
+				screen->publish( );
+			}
 		} );
 		event( "pbs_only", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t on{ };
@@ -169,8 +348,10 @@ namespace p2sr::demos {
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
-				static_cast< DemosScreen* >( context )->key( key );
+				static_cast< DemosScreen* >( context )->key( key, shift != 0 );
 		} );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -201,7 +382,9 @@ namespace p2sr::demos {
 
 		m_watch.cancel( );
 		read_index( );
-		m_confirm = static_cast< std::int32_t >( confirm_t::none );
+		m_confirm      = static_cast< std::int32_t >( confirm_t::none );
+		m_searching    = false;
+		m_rename_focus = false;
 		build( );
 		if( m_open )
 			return true;
@@ -213,6 +396,7 @@ namespace p2sr::demos {
 	}
 
 	void DemosScreen::close( ) {
+		m_map_list.close( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
@@ -239,8 +423,8 @@ namespace p2sr::demos {
 				m_maps.emplace_back( m_index[ entry ].m_map );
 		}
 		std::sort( m_maps.begin( ), m_maps.end( ), []( const std::string& left, const std::string& right ) {
-			const std::size_t left_order  = game_order( left );
-			const std::size_t right_order = game_order( right );
+			const std::size_t left_order  = game_order( left.c_str( ) );
+			const std::size_t right_order = game_order( right.c_str( ) );
 			return left_order != right_order ? left_order < right_order : left < right;
 		} );
 
@@ -248,13 +432,14 @@ namespace p2sr::demos {
 		m_map_filter     = !filter.empty( ) && found != m_maps.end( ) ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
 	}
 
-	// the filtered rows and the selection's card; the selection stays when it
-	// passes the filters, else the newest row.
+	// the filtered, sorted rows and the selection's card; the selection
+	// stays when it passes the filters, else the top row.
 	void DemosScreen::build( ) {
 		const char* map = m_map_filter >= 0 ? m_maps[ static_cast< std::size_t >( m_map_filter ) ].c_str( ) : nullptr;
-		m_row_count     = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, map, m_pbs_only, m_rows.data( ), m_rows.size( ) );
-		m_total         = static_cast< std::int32_t >( m_index_count );
-		copy_text( m_map_label, map ? map_display_name( map ) : "All maps" );
+		m_row_count     = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, { map, m_pbs_only, m_search }, m_rows.data( ), m_rows.size( ) );
+		sort_rows( m_rows.data( ), m_row_count, m_index.data( ), m_sizes.data( ), static_cast< sort_t >( m_sort ), m_descending );
+		m_total = static_cast< std::int32_t >( m_index_count );
+		copy_text( m_map_row.m_value, map ? map_display_name( map ) : "All maps" );
 
 		std::size_t pbs{ };
 		for( std::size_t entry = 0; entry < m_index_count; ++entry )
@@ -270,7 +455,7 @@ namespace p2sr::demos {
 		if( row == m_row_count )
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 
-		m_name[ 0 ] = m_file[ 0 ] = m_category[ 0 ] = m_time[ 0 ] = m_date[ 0 ] = m_size[ 0 ] = '\0';
+		m_name[ 0 ] = m_file[ 0 ] = m_category[ 0 ] = m_time[ 0 ] = m_date[ 0 ] = m_size[ 0 ] = m_rename[ 0 ] = '\0';
 		m_pb = m_missing = false;
 		if( m_selected >= 0 ) {
 			const demo_t& demo = m_index[ static_cast< std::size_t >( m_selected ) ];
@@ -283,15 +468,16 @@ namespace p2sr::demos {
 			display::format_size( size, m_size, sizeof( m_size ) );
 			m_pb      = demo.m_pb;
 			m_missing = size == missing_file;
+			demo_name( demo.m_file, m_rename, sizeof( m_rename ) );
 		}
 
-		// the card's verification lines come from the file, on a worker.
+		// the card's verification lines come from the file, on a worker;
+		// until then each says so.
 		const std::string stamp_path = m_selected >= 0 && !m_missing ? m_folder + "/" + m_file : std::string{ };
 		if( stamp_path != m_stamp_path ) {
 			m_stamp_path = stamp_path;
 			m_stamp_reader.request( stamp_path );
-			m_stamp = { };
-			copy_text( m_stamp.m_checksum, stamp_path.empty( ) ? display::missing_text : "Checking\xE2\x80\xA6" );
+			set_lines( m_stamp, stamp_path.empty( ) ? display::missing_text : checking_text );
 		}
 		m_backdrop.select( m_selected >= 0 ? m_index[ static_cast< std::size_t >( m_selected ) ].m_map : nullptr );
 		publish( );
@@ -327,6 +513,80 @@ namespace p2sr::demos {
 		m_pbs_only = pbs_only;
 		m_confirm  = static_cast< std::int32_t >( confirm_t::none );
 		build( );
+	}
+
+	void DemosScreen::search( const char* text ) {
+		if( std::strcmp( m_search, text ? text : "" ) == 0 )
+			return;
+
+		copy_text( m_search, text ? text : "" );
+		m_confirm = static_cast< std::int32_t >( confirm_t::none );
+		build( );
+	}
+
+	void DemosScreen::sort_by( sort_t sort ) {
+		if( sort == static_cast< sort_t >( m_sort ) )
+			m_descending = !m_descending;
+		else {
+			m_sort       = static_cast< std::int32_t >( sort );
+			m_descending = sorts_descending( sort );
+		}
+		build( );
+	}
+
+	bool DemosScreen::rename( const char* name ) {
+		// Escape in the field sends nothing: it shows the name again.
+		if( m_selected < 0 || !name || !name[ 0 ] ) {
+			publish( );
+			return false;
+		}
+
+		const auto selected = static_cast< std::size_t >( m_selected );
+		demo_t&    demo     = m_index[ selected ];
+		char       target[ max_store_path ];
+		const auto refuse = [ this ]( const char* why ) {
+			if( m_sources.m_ui )
+				m_sources.m_ui->toast( why, toast_t::warning );
+			publish( );
+			return false;
+		};
+		if( !rename_target( demo.m_file, name, target, sizeof( target ) ) )
+			return refuse( "A demo's name can't start with a dot or use / \\ : * ? \" < > |" );
+		if( std::strcmp( target, demo.m_file ) == 0 ) {
+			publish( );
+			return false;
+		}
+		if( m_sizes[ selected ] == missing_file )
+			return refuse( "The demo's file is missing" );
+
+		// another demo of that name, in the folder or the list; a change of
+		// case alone is the same file on Windows.
+		namespace fs = std::filesystem;
+		std::error_code error;
+		const fs::path  from  = fs::u8path( m_folder + "/" + demo.m_file );
+		const fs::path  to    = fs::u8path( m_folder + "/" + target );
+		bool            taken = !equal_without_case( target, demo.m_file ) && fs::exists( to, error );
+		for( std::size_t entry = 0; entry < m_index_count && !taken; ++entry )
+			taken = entry != selected && equal_without_case( m_index[ entry ].m_file, target );
+		if( taken )
+			return refuse( "Another demo already has that name" );
+
+		fs::rename( from, to, error );
+		if( error )
+			return refuse( "The demo couldn't be renamed" );
+
+		// the index under the new name; the store writes it on its worker.
+		if( m_sources.m_store ) {
+			demo_t renamed = demo;
+			copy_text( renamed.m_file, target );
+			m_sources.m_store->forget_demo( demo.m_file );
+			m_sources.m_store->record_demo( renamed );
+		}
+		copy_text( demo.m_file, target );
+		build( );
+		if( m_sources.m_ui )
+			m_sources.m_ui->toast( "Demo renamed", toast_t::success );
+		return true;
 	}
 
 	bool DemosScreen::play( ) {
@@ -427,19 +687,43 @@ namespace p2sr::demos {
 		return false;
 	}
 
-	void DemosScreen::key( std::int32_t key ) {
+	// moves the selection by rows, stopping at the first and the last.
+	void DemosScreen::move_selection( std::int32_t step ) {
+		if( m_row_count == 0 )
+			return;
+
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+		const auto last   = static_cast< std::int64_t >( m_row_count ) - 1;
+		const auto from   = row < m_row_count ? static_cast< std::int64_t >( row ) : 0;
+		const auto target = std::clamp< std::int64_t >( from + step, 0, last );
+		select( m_rows[ static_cast< std::size_t >( target ) ].m_index );
+	}
+
+	void DemosScreen::key( std::int32_t key, bool shift ) {
+		// typing in the search field: its letters and caret keys are its own.
+		if( m_searching && key != ui_key::up && key != ui_key::down && key != ui_key::page_up && key != ui_key::page_down && key != ui_key::enter && key != ui_key::escape )
+			return;
 
 		switch( key ) {
 		case ui_key::up:
-			if( row > 0 && row < m_row_count )
-				select( m_rows[ row - 1 ].m_index );
+			move_selection( -1 );
 			break;
 		case ui_key::down:
-			if( row + 1 < m_row_count )
-				select( m_rows[ row + 1 ].m_index );
+			move_selection( 1 );
+			break;
+		case ui_key::page_up:
+			move_selection( -page_rows );
+			break;
+		case ui_key::page_down:
+			move_selection( page_rows );
+			break;
+		case ui_key::home:
+			move_selection( -static_cast< std::int32_t >( max_listed ) );
+			break;
+		case ui_key::end:
+			move_selection( static_cast< std::int32_t >( max_listed ) );
 			break;
 		case ui_key::left:
 			select_map( m_map_filter >= 0 ? m_map_filter - 1 : static_cast< std::int32_t >( m_maps.size( ) ) - 1 );
@@ -447,8 +731,20 @@ namespace p2sr::demos {
 		case ui_key::right:
 			select_map( m_map_filter + 1 < static_cast< std::int32_t >( m_maps.size( ) ) ? m_map_filter + 1 : -1 );
 			break;
+		case ui_key::m:
+			m_map_list.open( 0 );
+			break;
+		case ui_key::s:
+			sort_by( shift ? static_cast< sort_t >( m_sort ) : static_cast< sort_t >( ( m_sort + 1 ) % static_cast< std::int32_t >( sort_t::count ) ) );
+			break;
 		case ui_key::p:
 			set_pbs_only( !m_pbs_only );
+			break;
+		case ui_key::f2:
+			if( m_selected >= 0 && !m_missing ) {
+				m_rename_focus = true;
+				publish( );
+			}
 			break;
 		case ui_key::enter:
 			play( );
@@ -481,6 +777,8 @@ namespace p2sr::demos {
 		// both run every frame: the backdrop's tween and the verification read.
 		const bool backdrop = screen->m_backdrop.tick( event.m_frame_time );
 		const bool stamp    = screen->m_stamp_reader.poll( screen->m_stamp );
+		if( stamp )
+			fill_missing_lines( screen->m_stamp );
 		if( backdrop || stamp )
 			screen->publish( );
 	}

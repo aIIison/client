@@ -3,6 +3,7 @@
 #include "screen_input.h"
 
 #include <RmlUi/Core.h>
+#include <RmlUi/Core/ElementInstancer.h>
 
 #include <cstdlib>
 #include <vector>
@@ -206,6 +207,44 @@ namespace p2sr {
 		          "; the next probe shows the value\n";
 
 		return report;
+	}
+
+	namespace {
+		class FocusField final : public Rml::Element {
+		public:
+			explicit FocusField( const Rml::String& tag )
+			    : Rml::Element( tag ) {
+			}
+
+		protected:
+			// the field may show only from this update on, so it is looked
+			// for in the next one.
+			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
+				Rml::Element::OnAttributeChange( changed );
+				if( changed.count( "on" ) != 0 )
+					m_waiting = HasAttribute( "on" );
+			}
+
+			void OnUpdate( ) override {
+				Rml::Element::OnUpdate( );
+				if( !m_waiting )
+					return;
+
+				m_waiting            = false;
+				Rml::Element* around = GetParentNode( );
+				if( Rml::Element* field = around ? field_in( around ) : nullptr )
+					focus_text( field );
+			}
+
+		private:
+			bool m_waiting{ };
+		};
+	}
+
+	void register_focus_field_element( ) {
+		// never destroyed: the UI shuts down after this file's statics are gone.
+		static auto* const instancer = new Rml::ElementInstancerGeneric< FocusField >;
+		Rml::Factory::RegisterElementInstancer( "focus-field", instancer );
 	}
 
 	void watch_commit_fields( Rml::ElementDocument* document ) {

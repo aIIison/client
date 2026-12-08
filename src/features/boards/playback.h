@@ -23,7 +23,9 @@ namespace p2sr::hud {
 // controls stay up through that. The length comes from the demo's header when
 // the demo was played through the client. The whole demo UI (the controls,
 // the HUD and notices) can fade out while the demo plays on (#717), or only
-// the bar (#805); the keys still work. Everything on the game thread.
+// the bar (#805); the keys still work, and a hint at the bottom says how to
+// bring it back for a few seconds after, and again when the mouse moves
+// (#878). Everything on the game thread.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -40,6 +42,10 @@ namespace p2sr::boards {
 
 	// the seek bar's clickable steps.
 	inline constexpr std::size_t seek_segments{ 40 };
+
+	// how long the hint to bring the bar back stays after the bar went or
+	// the mouse last moved, in seconds.
+	inline constexpr float hint_seconds{ 3.0f };
 
 	// demo_gototick's line: to an absolute tick or by a relative step,
 	// paused after or not.
@@ -130,10 +136,15 @@ namespace p2sr::boards {
 			return m_bar_hidden;
 		}
 
-		// the bar is out of sight, alone or with the whole demo UI: nothing
-		// on screen takes a click.
+		// the bar is out of sight, alone or with the whole demo UI, and no
+		// hint shows: nothing on screen takes a click.
 		bool bar_out_of_sight( ) const noexcept {
-			return m_clean || m_bar_hidden;
+			return ( m_clean || m_bar_hidden ) && !m_hint;
+		}
+
+		// the hint that says how to bring the bar back shows.
+		bool hint( ) const noexcept {
+			return m_hint;
 		}
 
 		bool paused( ) const noexcept {
@@ -175,6 +186,13 @@ namespace p2sr::boards {
 		// the whole demo UI hides the bar whatever this says.
 		bool set_bar_hidden( bool hidden );
 
+		// the mouse moved over the demo: with the bar out of sight, the hint
+		// shows again.
+		void pointer_moved( );
+
+		// the hint's button: the bar and the demo UI back.
+		void show_bar( );
+
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
 		// step, R back to the start, H the demo UI, C the bar, Escape stop.
 		void key( std::int32_t key );
@@ -193,6 +211,7 @@ namespace p2sr::boards {
 		void publish( );
 		void read_side( );
 		void take_demo( );
+		void show_hint( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -222,6 +241,8 @@ namespace p2sr::boards {
 		bool                                   m_paused{ };
 		bool                                   m_clean{ };
 		bool                                   m_bar_hidden{ };
+		bool                                   m_hint{ };
+		float                                  m_hint_left{ };  // seconds
 		std::int32_t                           m_speed{ normal_speed };
 		std::int32_t                           m_position{ };
 		bool                                   m_has_length{ };

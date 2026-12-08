@@ -77,7 +77,7 @@ namespace p2sr::boards {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
-		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "hint", &m_hint ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
 		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -119,6 +119,12 @@ namespace p2sr::boards {
 		} );
 		event( "stop", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->stop( );
+		} );
+		event( "pointer", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->pointer_moved( );
+		} );
+		event( "show_bar", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->show_bar( );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -176,7 +182,7 @@ namespace p2sr::boards {
 			m_sources.m_ui->add_stylesheet( clean_style_id, clean_style );
 		else
 			m_sources.m_ui->remove_stylesheet( clean_style_id );
-		publish( );
+		show_hint( );
 		return true;
 	}
 
@@ -185,8 +191,32 @@ namespace p2sr::boards {
 			return false;
 
 		m_bar_hidden = hidden;
-		publish( );
+		show_hint( );
 		return true;
+	}
+
+	// with the bar out of sight the hint shows for hint_seconds; with the
+	// bar back it goes.
+	void PlaybackControls::show_hint( ) {
+		const bool out = m_clean || m_bar_hidden;
+		m_hint         = out;
+		m_hint_left    = out ? hint_seconds : 0.0f;
+		publish( );
+	}
+
+	void PlaybackControls::pointer_moved( ) {
+		if( !m_clean && !m_bar_hidden )
+			return;
+
+		// one publish when it comes back, none while it stays.
+		m_hint_left = hint_seconds;
+		if( !m_hint )
+			show_hint( );
+	}
+
+	void PlaybackControls::show_bar( ) {
+		set_clean( false );
+		set_bar_hidden( false );
 	}
 
 	void PlaybackControls::read_side( ) {
@@ -466,6 +496,15 @@ namespace p2sr::boards {
 			else
 				controls->hide( );
 			return;
+		}
+
+		// the hint goes once its time is up.
+		if( controls->m_hint ) {
+			controls->m_hint_left -= event.m_frame_time;
+			if( controls->m_hint_left <= 0.0f ) {
+				controls->m_hint = false;
+				controls->publish( );
+			}
 		}
 
 		// the shown time changes only when the tick does.

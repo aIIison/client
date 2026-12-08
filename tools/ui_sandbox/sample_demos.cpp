@@ -102,6 +102,10 @@ namespace p2sr::sandbox {
 		return m_screen.open( );
 	}
 
+	void SampleDemos::frame( ) {
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+	}
+
 	bool SampleDemos::play( void* context, const char* path, const char* ) {
 		char text[ 400 ];
 		std::snprintf( text, sizeof( text ), "The game would play %s now", std::filesystem::u8path( path ).filename( ).u8string( ).c_str( ) );
