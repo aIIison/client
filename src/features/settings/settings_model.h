@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "settings_layout.h"
 #include "settings_search.h"
 
 #include <array>
@@ -15,8 +16,8 @@
 namespace p2sr::settings {
 	// what a row is. headings are rows too, so the list stays one flat array.
 	enum class row_kind_t : std::int32_t {
-		owner,    // "Client", then each mod
-		section,  // a section inside an owner
+		owner,    // a section of a client page, or a mod on Mod settings
+		section,  // a mod's section under its name
 		setting,
 	};
 
@@ -34,6 +35,7 @@ namespace p2sr::settings {
 	struct row_t {
 		std::int32_t m_id;         // the setting id; -1 for headings
 		std::int32_t m_index;      // its place in the list, for reset_section( index )
+		std::int32_t m_anchor;     // a heading the navigation lists: that section's index; -1 for other rows
 		std::int32_t m_kind;       // row_kind_t
 		std::int32_t m_type;       // setting_type_t, settings only
 		bool         m_on;         // a toggle's value
@@ -57,11 +59,19 @@ namespace p2sr::settings {
 		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
 	};
 
-	// one entry under the settings list's page in the navigation: a section
-	// of the client's own settings, or a mod with all of its sections.
+	// one entry under the page in the navigation: a section of the client's
+	// own settings, or a mod with all of its sections.
 	struct section_t {
-		std::int32_t m_index;  // its place in the list, for select( index )
+		std::int32_t m_index;  // its place on the page, for select( index )
+		std::int32_t m_row;    // its heading's row
 		char         m_label[ 48 ];
+	};
+
+	// one of the list's pages (settings_layout.h) that has rows.
+	struct list_page_t {
+		std::int32_t m_index;  // its place among them, for select_page( index )
+		char         m_id[ 32 ];
+		char         m_label[ 32 ];
 	};
 
 	class SettingsModel {
@@ -74,26 +84,66 @@ namespace p2sr::settings {
 
 		explicit SettingsModel( Config& config );
 
-		// rebuilds the sections and rows from the config, the selected
-		// section and the capture state.
+		// rebuilds the pages, the page's sections and its rows from the
+		// config, the selected page and the capture state.
 		void rebuild( );
 
-		// shows one section's rows. false out of range.
-		bool select( std::size_t section );
+		// the pages with rows, in the navigation's order (settings_layout.h).
+		const list_page_t* pages( ) const noexcept {
+			return m_pages.data( );
+		}
 
-		// shows the section that lists a setting (a mod's for a mod's
-		// setting). false for one the list doesn't show.
+		std::size_t page_count( ) const noexcept {
+			return m_page_count;
+		}
+
+		// the page shown: all of its sections, one under the other.
+		std::int32_t page( ) const noexcept {
+			return m_page;
+		}
+
+		// shows a page, its first section highlighted and in view at once.
+		// false out of range.
+		bool select_page( std::size_t page );
+
+		// highlights a section of the page and asks the list to scroll to
+		// it (jump_serial), smoothly unless instant. false out of range.
+		bool select( std::size_t section, bool instant = false );
+
+		// the section the list's scroll shows (the scroll spy): the
+		// highlight follows it, nothing scrolls. false when it changed nothing.
+		bool spied( std::size_t section );
+
+		// shows the page and section that list a setting (a mod's for a
+		// mod's setting) and asks the list to bring its row into view.
+		// false for one the list doesn't show.
 		bool reveal( setting_id_t setting );
 
-		// the section shown.
+		// the highlighted section.
 		std::int32_t selected( ) const noexcept {
 			return m_selected;
 		}
 
-		// every row the list shows, for the search (#610), section by section
+		// what the list scrolls to (select, select_page, reveal): a section's
+		// heading at the top, and a row kept in view under it (-1 for none),
+		// at once (instant) or smoothly. each request has a new serial.
+		std::int32_t jump_section( ) const noexcept {
+			return m_jump_section;
+		}
+		std::int32_t jump_row( ) const noexcept {
+			return m_jump_row;
+		}
+		std::int32_t jump_serial( ) const noexcept {
+			return m_jump_serial;
+		}
+		bool jump_instant( ) const noexcept {
+			return m_jump_instant;
+		}
+
+		// every row a page shows, for the search (#610), section by section
 		// in the navigation's order: its label, description, section (a mod's
 		// name for a mod's) and name, with the setting id as the item.
-		void search_entries( search_add_fn_t add, void* sink ) const;
+		void search_entries( std::size_t page, search_add_fn_t add, void* sink ) const;
 
 		const section_t* sections( ) const noexcept {
 			return m_sections.data( );
@@ -150,8 +200,10 @@ namespace p2sr::settings {
 		// focused one gone) it takes the first. focus_edge takes the first
 		// (< 0) or last. showing_focus is whether the keyboard is in use, so
 		// the row shows its ring; the mouse ends it (set_focus with false).
+		// focus_section takes a section's first row.
 		bool         move_focus( std::int32_t direction );
 		bool         focus_edge( std::int32_t direction );
+		bool         focus_section( std::size_t section );
 		void         set_focus( setting_id_t setting, bool shown );
 		setting_id_t focused( ) const noexcept {
 			return m_focus;
@@ -192,7 +244,7 @@ namespace p2sr::settings {
 		// what a row's menu offers; 0 without one.
 		std::uint32_t offers( setting_id_t setting ) const;
 
-		// a button on the heading of the section with this label, which
+		// a button on the heading of the section with this name, which
 		// carries it as m_button; setting a section again replaces its
 		// label, an empty one takes the button away. false for a full table.
 		bool set_heading_button( const char* section, const char* label );
@@ -218,31 +270,43 @@ namespace p2sr::settings {
 			std::string m_section;
 		};
 
-		void                       build_sections( );
-		void                       add_heading( row_kind_t kind, const char* label );
-		void                       add_setting( setting_id_t setting, const setting_info_t& info );
-		void                       add_settings( const std::string& owner, const std::string& section );
-		std::vector< std::string > sections_of( const std::string& owner ) const;
-		const char*                owner_label( const std::string& owner ) const;
-		bool                       changed( bool result );
-		void                       mark_focus( );                                          // each row's m_focused
-		std::int32_t               row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
+		void                         build_pages( );
+		std::vector< section_key_t > sections_on( std::size_t layout ) const;  // a layout page's, in order
+		void                         add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
+		void                         add_setting( setting_id_t setting, const setting_info_t& info );
+		void                         add_settings( const std::string& owner, const std::string& section );
+		std::vector< std::string >   sections_of( const std::string& owner ) const;  // a mod's
+		const char*                  owner_label( const std::string& owner ) const;
+		bool                         in_section( const setting_info_t& info, const section_key_t& key ) const;
+		bool                         changed( bool result );
+		void                         jump( std::int32_t section, std::int32_t row, bool instant );
+		void                         mark_focus( );                                          // each row's m_focused
+		std::int32_t                 row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
-		Config&                                   m_config;
-		std::array< row_t, max_rows >             m_rows{ };
-		std::size_t                               m_count{ };
-		std::array< section_t, max_sections >     m_sections{ };
-		std::array< section_key_t, max_sections > m_keys{ };
-		std::size_t                               m_section_count{ };
-		std::int32_t                              m_selected{ };
-		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
-		setting_id_t                              m_capturing{ invalid_setting };
-		setting_id_t                              m_focus{ invalid_setting };
-		bool                                      m_focus_shown{ };
-		row_state_fn_t                            m_row_state{ };
-		void*                                     m_row_state_context{ };
-		row_menu_fn_t                             m_row_menu{ };
-		void*                                     m_row_menu_context{ };
+		Config&                                      m_config;
+		std::array< row_t, max_rows >                m_rows{ };
+		std::size_t                                  m_count{ };
+		std::array< list_page_t, layout_page_count > m_pages{ };
+		std::array< std::size_t, layout_page_count > m_layouts{ };  // each shown page's place in layout_pages
+		std::size_t                                  m_page_count{ };
+		std::int32_t                                 m_page{ };
+		std::string                                  m_page_id;  // kept by id, so it survives new settings
+		std::array< section_t, max_sections >        m_sections{ };
+		std::array< section_key_t, max_sections >    m_keys{ };
+		std::size_t                                  m_section_count{ };
+		std::int32_t                                 m_selected{ };
+		section_key_t                                m_selection{ };  // kept by name, so it survives new settings
+		std::int32_t                                 m_jump_section{ };
+		std::int32_t                                 m_jump_row{ -1 };
+		std::int32_t                                 m_jump_serial{ };
+		bool                                         m_jump_instant{ };
+		setting_id_t                                 m_capturing{ invalid_setting };
+		setting_id_t                                 m_focus{ invalid_setting };
+		bool                                         m_focus_shown{ };
+		row_state_fn_t                               m_row_state{ };
+		void*                                        m_row_state_context{ };
+		row_menu_fn_t                                m_row_menu{ };
+		void*                                        m_row_menu_context{ };
 
 		// a section's label and its heading's button.
 		struct heading_button_t {

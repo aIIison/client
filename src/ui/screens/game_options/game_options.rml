@@ -161,7 +161,6 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div class="nav-page" data-event-click="settings()">Client</div>
 				<div data-for="entry : pages">
 					<div class="nav-page" data-class-selected="entry.id == page_id" data-event-click="page(entry.index)">{{ entry.label }}</div>
 					<div class="nav-sections" data-if="entry.id == page_id">
@@ -218,7 +217,7 @@
 							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
 							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
 							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-							<div class="button small" data-if="row.kind == 1" data-event-click="bind_values(row.id)">Key &amp; conditions&#8230;</div>
+							<div class="button small icon-button" data-if="row.kind == 1" data-event-click="bind_values(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip"><span>Key &amp; conditions&#8230;</span></span></div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
@@ -228,7 +227,8 @@
 							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
 							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
 							<div class="button small" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)">Clear</div>
-							<div class="button small reset" data-class-none="!row.resettable" data-class-unchanged="row.at_default" data-event-click="reset(row.id)">Reset</div>
+							<div class="button small icon-button reset" data-class-none="!row.resettable" data-class-unchanged="row.at_default" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip"><span>Reset</span></span></div>
+
 						</div>
 					</div>
 				</div>

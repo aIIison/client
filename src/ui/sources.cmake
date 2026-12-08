@@ -15,6 +15,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/text_hit.cpp
   src/ui/graph_element.cpp
   src/ui/keep_in_view.cpp
+  src/ui/scroll_spy.cpp
   src/ui/commit_field.cpp
   src/ui/find_field.cpp
   src/ui/pointer_cursor.cpp

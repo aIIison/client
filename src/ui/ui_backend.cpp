@@ -8,6 +8,7 @@
 #include "keep_in_view.h"
 #include "os.h"
 #include "screen_input.h"
+#include "scroll_spy.h"
 #include "text.h"
 #include "text_hit.h"
 #include "toast_stack.h"
@@ -405,6 +406,7 @@ namespace p2sr {
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_graph_element( );
 			register_keep_in_view_element( );
+			register_scroll_spy_element( );
 			register_focus_field_element( );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );

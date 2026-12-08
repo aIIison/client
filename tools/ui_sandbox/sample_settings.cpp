@@ -1,6 +1,6 @@
 #include "sample_settings.h"
 
-#include "hud/hud_layout.h"
+#include <iterator>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -12,12 +12,28 @@ namespace p2sr::sandbox {
 			return { name, "client", section, label, description, type, value, minimum, maximum, nullptr };
 		}
 
-		// a choice the settings screen shows as a dropdown.
+		// choices the settings screen shows as dropdowns.
 		constexpr setting_choice_t comparisons[]{
 		    { "pb", "Personal best" },
 		    { "sum_of_best", "Sum of best" },
-		    { "none", "Nothing" },
+		    { "world_record", "World record" },
 		};
+		constexpr setting_choice_t categories[]{ { "sp", "Single Player" }, { "coop", "Coop" }, { "coop_amc", "Coop AMC" } };
+		constexpr setting_choice_t starts[]{ { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
+		constexpr setting_choice_t zones[]{ { "first", "First split" }, { "next", "Next split" } };
+		constexpr setting_choice_t robots[]{ { "blue", "Atlas (blue)" }, { "orange", "P-body (orange)" } };
+		constexpr setting_choice_t styles[]{ { "classic", "Classic" }, { "t", "T" }, { "dot", "Dot" } };
+		constexpr setting_choice_t pictures[]{ { "shapes", "Shapes" } };
+		constexpr setting_choice_t indicators[]{ { "brackets", "Brackets" }, { "bars", "Bars" }, { "squares", "Squares" } };
+		constexpr setting_choice_t blocks[]{ { "all", "All" }, { "list", "The list" }, { "none", "None" } };
+
+		setting_info_t choice( const char* name, const char* section, const char* label, const char* description, const char* value, const setting_choice_t* choices, std::size_t count ) {
+			return { name, "client", section, label, description, setting_type_t::choice, 0.0, 0.0, 0.0, value, choices, count };
+		}
+
+		setting_info_t text( const char* name, const char* section, const char* label, const char* description, const char* value ) {
+			return { name, "client", section, label, description, setting_type_t::text, 0.0, 0.0, 0.0, value };
+		}
 
 		setting_info_t key( const char* name, const char* owner, const char* label, const char* description, double code ) {
 			return { name, owner, "Binds", label, description, setting_type_t::key, code, 0.0, 0.0, nullptr };
@@ -25,24 +41,58 @@ namespace p2sr::sandbox {
 	}
 
 	void add_sample_settings( Config& config ) {
-		// key codes are the engine's: 29 is S. the client's own keys are
-		// game binds on the Binds page, so only a mod's key is here.
+		// the client's own settings besides the feature rows, as its features
+		// add them (labels, sections, types), so Settings' pages look as in
+		// the game. key codes are the engine's: 29 is S. the client's own
+		// keys are game binds on the Binds page, so only a mod's key is here.
 		const setting_info_t samples[]{
-		    toggle( "timer_visible", "client", "Timer", "Show the timer", "Shows the in-game timer while you play.", true ),
-		    toggle( "timer_splits", "client", "Timer", "Show splits", "Lists each chamber's split under the timer.", true ),
-		    number( "timer_precision", "Timer", "Decimal places", "How many digits the timer shows after the point.", setting_type_t::integer, 3.0, 0.0, 3.0 ),
-		    { "timer_comparison", "client", "Timer", "Compare against", "What the timer's splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb",
-		      comparisons, sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) },
-		    number( "cm_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
-		    { "demo_folder_name", "client", "Demos", "Folder name", "The folder inside your user data where demos go.", setting_type_t::text, 0.0, 0.0, 0.0, "demos" },
-		    // a HUD element's settings as HudRegistry adds them: only the switch
-		    // is listed, its placement belongs to the HUD layout editor.
+		    choice( "timer_compare", "Timer", "Compare against", "What the timer's splits and final time are measured against: your PB, your best segments added up, the world record, or a run you chose on a chamber's board.", "pb", comparisons, std::size( comparisons ) ),
+		    number( "auto_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
+		    choice( "fullgame_category", "Fullgame", "Category", "The category runs are timed and kept under.", "sp", categories, std::size( categories ) ),
+		    toggle( "fullgame_chapter_splits", "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.", false ),
+		    toggle( "fullgame_experimental", "client", "Fullgame", "Experimental categories", "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.", false ),
+		    choice( "fullgame_start", "Fullgame", "Single player start", "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.", "new_game", starts, std::size( starts ) ),
+		    toggle( "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapter runs start with betsrighter", "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.", true ),
+		    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly", "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.", true ),
+		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
+		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
+		    number( "practice_timescale", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
+		    choice( "split_loop_start", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.", "first", zones, std::size( zones ) ),
+		    choice( "split_loop_end", "Practice", "Loop end split", "The split zone that ends a pass of Loop between splits.", "next", zones, std::size( zones ) ),
+		    number( "ehm_slot", "Practice", "EHM entity slot", "The entity slot, 0 to 8191, whose serial Set slot serial changes.", setting_type_t::integer, 0.0, 0.0, 8191.0 ),
+		    number( "ehm_serial", "Practice", "EHM serial", "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.", setting_type_t::integer, 16384.0, 0.0, 32767.0 ),
+		    choice( "recorded_partner_robot", "Practice", "You play", "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", "orange", robots, std::size( robots ) ),
+		    number( "recorded_partner_reach", "Practice", "Recorded partner pull-back", "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.", setting_type_t::integer, 64.0, 0.0, 256.0 ),
+		    toggle( "recorded_partner_cue", "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.", true ),
+		    toggle( "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "The recorded partner pings, counts down and taunts where its runner did in the run.", true ),
+		    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).", false ),
+		    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets", "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.", true ),
+		    choice( "crosshair_picture", "Crosshair", "Crosshair picture", "A PNG picture from the crosshairs folder in place of the shapes, drawn at its own size. Open folder shows the folder.", "shapes", pictures, std::size( pictures ) ),
+		    choice( "crosshair_style", "Crosshair", "Crosshair style", "Four arms round a gap, the same without the top arm, or a dot.", "classic", styles, std::size( styles ) ),
+		    number( "crosshair_size", "Crosshair", "Arm length", "How long each arm of the crosshair is, in pixels.", setting_type_t::integer, 6.0, 0.0, 64.0 ),
+		    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::integer, 3.0, 0.0, 64.0 ),
+		    number( "crosshair_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::integer, 2.0, 1.0, 16.0 ),
+		    number( "crosshair_outline", "Crosshair", "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none.", setting_type_t::integer, 1.0, 0.0, 4.0 ),
+		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, for example #00FF00 for green.", "#00FF00" ),
+		    number( "crosshair_alpha", "Crosshair", "Opacity", "How opaque the crosshair is, from 0 (unseen) to 255 (solid).", setting_type_t::integer, 255.0, 0.0, 255.0 ),
+		    toggle( "crosshair_centre_dot", "client", "Crosshair", "Centre dot", "A dot on the centre as well as the arms.", false ),
+		    choice( "quickhud_style", "Crosshair", "Portal indicator style", "How the portal indicator shows each portal: brackets like the game's, bars or squares. Filled while the portal is placed.", "brackets", indicators, std::size( indicators ) ),
+		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB.", "#40A0FF" ),
+		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB.", "#FFA020" ),
+		    number( "demos_keep", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as one. 0 keeps them all.", setting_type_t::integer, 100.0, 0.0, 100000.0 ),
+		    choice( "demo_commands_block", "Demos", "Block demo commands", "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. Its input commands, and the ones coop timing needs, still run.", "all", blocks, std::size( blocks ) ),
+		    text( "demo_commands_blocked", "Demos", "Blocked demo commands", "Command names, or the start of names (m_ is every mouse setting), separated by commas. Used when Block demo commands is set to the list.", "m_,sensitivity,fov" ),
+		    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline", "When the boards can't be reached, read single player times and demos from board.portal2.sr instead.", true ),
+		    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)", "How much disk downloaded board demos may use; the least recently watched go first.", setting_type_t::integer, 1024.0, 32.0, 65536.0 ),
+		    toggle( "menu_cycle_pictures", "client", "Menu", "Cycle chamber pictures", "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", true ),
+		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 45.0, 20.0, 90.0 ),
+		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
+		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
+		    toggle( "update_check", "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so. Nothing is downloaded or installed.", true ),
+		    // a HUD element's settings as HudRegistry adds them: its placement
+		    // belongs to the HUD layout editor, so no row lists them.
 		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true ),
-		    { "hud_timer_anchor", "client", "HUD", "Timer anchor", "Placed in the HUD layout editor.", setting_type_t::choice, 0.0, 0.0, 0.0, "top_left",
-		      hud::anchor_choices( ), hud::anchor_count },
 		    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.02, -1.0, 1.0 ),
-		    number( "hud_timer_y", "HUD", "Timer position (down)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.04, -1.0, 1.0 ),
-		    number( "hud_inputs_hold", "HUD", "Inputs: shortest press shown", "A HUD option that isn't placement, so it's listed.", setting_type_t::integer, 2.0, 0.0, 10.0 ),
 		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
 		    // label is the manifest's name: the mod's section shows it.
 		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true ),

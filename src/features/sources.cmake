@@ -50,6 +50,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/value_bind.cpp
   src/features/settings/setting_binds.cpp
   src/features/settings/settings_keys.cpp
+  src/features/settings/settings_layout.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp
   src/features/settings/settings_search.cpp

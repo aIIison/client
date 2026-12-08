@@ -15,13 +15,16 @@
 // the settings screen: binds SettingsModel to the UI as the "settings" data
 // model and screen (screens/settings/settings.rml). Whoever owns the Config
 // and Ui creates one and opens it (the main menu, #11; ui_sandbox --settings).
-// The navigation lists the settings list's page ("Client") with its sections
-// under it, then the other pages (Video, Mods, Triggers...), each its own
-// screen. All calls on the game thread.
+// The navigation lists the settings list's pages (Timer & splits, Practice,
+// ... settings_layout.h), the shown one with its sections under it, then the
+// other pages (Video, Mods, Triggers...), each its own screen. A list page
+// shows all its sections one under the other: a section picked in the
+// navigation scrolls into view, and the highlight follows the scroll
+// (<scroll-spy>, ui/scroll_spy.h). All calls on the game thread.
 namespace p2sr::settings {
 	// one page in the navigation, as RML binds it ({{ page.label }}).
 	struct page_t {
-		std::int32_t m_index;  // its place in the list, for page( index )
+		std::int32_t m_index;  // its place in the navigation, for page( index )
 		char         m_id[ 32 ];
 		char         m_label[ 32 ];
 		char         m_screen[ 48 ];
@@ -32,7 +35,7 @@ namespace p2sr::settings {
 		static constexpr const char* screen_id = "settings";
 		static constexpr const char* document  = "screens/settings/settings.rml";
 
-		static constexpr std::size_t max_pages{ 8 };
+		static constexpr std::size_t max_pages{ 12 };
 
 		SettingsScreen( Config& config, Ui& ui );
 		~SettingsScreen( );
@@ -46,17 +49,19 @@ namespace p2sr::settings {
 		bool open( );
 		void close( );
 
-		// a page after the settings list in the navigation: its screen (the
-		// page's owner adds it to the Ui) opens in place of the list. Pages
-		// keep the order they were added in; adding an id again updates it.
-		// false for a full table or empty text.
+		// a page after the settings list's pages in the navigation: its
+		// screen (the page's owner adds it to the Ui) opens in place of the
+		// list. Pages keep the order they were added in; adding an id again
+		// updates it. false for a full table or empty text.
 		bool add_page( const char* id, const char* label, const char* screen );
 
 		// a page's document shows the same navigation: this binds the pages
-		// ("pages"), the page's sub-section shown ("subsection", listed under
-		// the page by its document as the list's sections are) and the events
-		// "settings( )", "page( index )" and "subsection( index )" into the
-		// page's own data model. false when the UI refused them.
+		// ("pages": the list's pages, then the added ones, so page.index is
+		// the navigation's), the page's sub-section shown ("subsection",
+		// listed under the page by its document as the list's sections are)
+		// and the events "settings( )", "page( index )" and
+		// "subsection( index )" into the page's own data model. false when
+		// the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
 		// the search's field and matches on that page too (#721): binds "query",
@@ -68,9 +73,13 @@ namespace p2sr::settings {
 		// before the page destroys that model.
 		void unbind_navigation( ui_model_t model ) noexcept;
 
-		// open the list (-1) or a page, closing whichever was showing. a page
-		// opens at that sub-section (its first by default).
+		// open the list (-1, at the list page it shows) or an added page,
+		// closing whichever was showing. a page opens at that sub-section (its
+		// first by default).
 		bool show( std::int32_t page, std::int32_t subsection = 0 );
+
+		// open the list at one of its pages (SettingsModel::pages), at the top.
+		bool show_list_page( std::size_t page );
 
 		// the sub-section a page's model shows, as its "subsection( index )"
 		// event sets it; -1 for a model without the navigation.
@@ -94,7 +103,8 @@ namespace p2sr::settings {
 		// preview (#774). an empty source takes it away.
 		bool set_heading_image( const char* section, const char* source );
 
-		// show the section with this label in the list; false when none has it.
+		// show the list's page with a section of this label, at that
+		// section; false when none has it.
 		bool select_section( const char* label );
 
 		// the search (#610): the bar's field on every page (#721) searches every
@@ -120,8 +130,8 @@ namespace p2sr::settings {
 		// Left and Right change a value (shift: ten steps), Enter or Space
 		// switches a toggle, opens a choice or binds a key, Delete resets,
 		// Shift+Enter opens the row's menu (its "Key & conditions…"
-		// button), and Page Up
-		// and Page Down go through the sections, then the pages.
+		// button), and Page Up and Page Down go through the sections, then
+		// the pages.
 		void key( std::int32_t key, bool shift = false );
 
 		// a key in a text field (the search, a text row): the screen's key( )
@@ -225,6 +235,11 @@ namespace p2sr::settings {
 
 		// bound scalars.
 		std::int32_t m_section{ };
+		std::int32_t m_list_page{ };
+		std::int32_t m_jump_section{ };
+		std::int32_t m_jump_row{ -1 };
+		std::int32_t m_jump_serial{ };
+		bool         m_jump_instant{ };
 		bool         m_capturing{ };
 		char         m_query[ SettingsSearch::max_query ]{ };
 		bool         m_searching{ };
@@ -234,12 +249,21 @@ namespace p2sr::settings {
 
 		// the keyboard's section or page change (Page Up, Page Down).
 		void turn_section( std::int32_t direction );
+		// the list's page changes: its rows fade in again.
+		bool turn_list_page( std::size_t page );
 		// a key on the focused row.
 		void row_key( std::int32_t key, bool shift );
 
 		// the search, and each page's source by its place in m_pages.
 		SettingsSearch                           m_search;
 		std::array< search_source_t, max_pages > m_search_sources{ };
+
+		// the context of a list page's search source.
+		struct list_source_t {
+			SettingsScreen* m_screen;
+			std::size_t     m_page;
+		};
+		std::array< list_source_t, layout_page_count > m_list_sources{ };
 
 		// what each heading's button runs, by the section's label.
 		struct heading_action_t {
@@ -264,9 +288,12 @@ namespace p2sr::settings {
 		// the slot a model's navigation is bound in; null for none.
 		navigation_t* slot_of( ui_model_t model ) noexcept;
 
-		// the pages and every model showing them: the list's, then each page's.
-		std::array< page_t, max_pages >           m_pages{ };
-		std::size_t                               m_page_count{ };
-		std::array< navigation_t, max_pages + 1 > m_navigation{ };
+		// the added pages, the navigation's pages (the list's, then those)
+		// and every model showing them: the list's, then each page's.
+		std::array< page_t, max_pages >                     m_pages{ };
+		std::size_t                                         m_page_count{ };
+		std::array< page_t, layout_page_count + max_pages > m_nav{ };
+		std::size_t                                         m_nav_count{ };
+		std::array< navigation_t, max_pages + 1 >           m_navigation{ };
 	};
 }

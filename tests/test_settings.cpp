@@ -12,12 +12,14 @@
 #include "tests.h"
 #include "text.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
-// a Settings row's menu (#609): where a row acts ("only in…"), its binds, and
+// a Settings row's menu (#609): where a row acts ("only inâ€¦"), its binds, and
 // that Run mode and the run stamp stay what the client really runs.
 namespace p2sr::tests {
 	namespace {
@@ -619,9 +621,16 @@ namespace p2sr::tests {
 			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second && model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
 			                   ringed( model ) == third;
 
-			// another section: the focused row isn't there, so a key starts at its first.
-			const bool other = model.select( 1 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == config.find( "kb_other" );
-			return start && down && kept && mouse && other;
+			// another page: the focused row isn't there, so a key starts at its first.
+			const bool other = model.select_page( 1 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == config.find( "kb_other" );
+
+			// a section's first row (Page Down), on a page of two sections.
+			config.add( { "kb_menu", "client", "Menu", "Menu row", "On General.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "kb_console", "client", "Console", "Console row", "On General too.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			model.rebuild( );
+			const bool section = model.select_page( 2 ) && model.focus_section( 1 ) && ringed( model ) == config.find( "kb_console" ) && model.move_focus( -1 ) &&
+			                     ringed( model ) == config.find( "kb_menu" ) && !model.focus_section( 2 );
+			return start && down && kept && mouse && other && section;
 		}
 
 		// Reset shows only on a changed row, Reset section on a heading over
@@ -662,6 +671,110 @@ namespace p2sr::tests {
 
 		// the Triggers page has the trigger sets: the client's section of
 		// trigger switches isn't a second "Triggers" (#872).
+		// the regrouping (#898) shows the same rows as before: every row the
+		// old single Client page listed (each listed setting, by owner and
+		// section) is on exactly one page now, and nothing else is. The
+		// config is the client's: every feature row, and the other client
+		// settings the features add, by name and section as they add them.
+		bool test_regroup_keeps_rows( ) {
+			fake_client_t              client;
+			FeatureSettings::sources_t sources = client.sources( );
+			sources.m_set_performance          = []( void*, bool ) {};
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = rows.install( config, sources );
+
+			struct client_setting_t {
+				const char* m_name;
+				const char* m_section;
+			};
+			constexpr client_setting_t others[]{
+			    { "timer_compare", "Timer" },
+			    { "auto_restart_margin", "Challenge mode" },
+			    { "fullgame_category", "Fullgame" },
+			    { "fullgame_chapter_splits", "Fullgame" },
+			    { "fullgame_experimental", "Fullgame" },
+			    { "fullgame_start", "Fullgame" },
+			    { "fullgame_chapter_betsrighter", "Fullgame" },
+			    { "fullgame_chapter_fly", "Fullgame" },
+			    { "bookmark_slot", "Practice" },
+			    { "savestate_slot", "Practice" },
+			    { "practice_timescale", "Practice" },
+			    { "split_loop_start", "Practice" },
+			    { "split_loop_end", "Practice" },
+			    { "ehm_slot", "Practice" },
+			    { "ehm_serial", "Practice" },
+			    { "recorded_partner_robot", "Practice" },
+			    { "recorded_partner_reach", "Practice" },
+			    { "recorded_partner_cue", "Practice" },
+			    { "recorded_partner_pings", "Practice" },
+			    { "trigger_view_every_trigger", "Triggers" },
+			    { "triggers_base_updates", "Triggers" },
+			    { "crosshair_style", "Crosshair" },
+			    { "crosshair_size", "Crosshair" },
+			    { "crosshair_colour", "Crosshair" },
+			    { "quickhud_style", "Crosshair" },
+			    { "crosshair_picture", "Crosshair" },
+			    { "demos_keep", "Demos" },
+			    { "demo_commands_block", "Demos" },
+			    { "demo_commands_blocked", "Demos" },
+			    { "leaderboard_old_fallback", "Leaderboards" },
+			    { "leaderboard_demo_cache_mb", "Leaderboards" },
+			    { "menu_cycle_pictures", "Menu" },
+			    { "console_height", "Console" },
+			    { "console_developer", "Console" },
+			    { "console_notify_lines", "Console" },
+			    { "update_check", "Updates" },
+			    // a section the layout doesn't know yet, and settings kept off the list.
+			    { "brand_new", "Something new" },
+			    { "leaderboards.steam_id", "Leaderboards" },
+			    { "audio.menu_sounds", "Audio" },
+			};
+			for( const client_setting_t& other : others )
+				ok = ok && config.add( { other.m_name, "client", other.m_section, other.m_name, "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
+			ok = ok && config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
+
+			// before: the rows the old page listed, every listed setting.
+			std::vector< std::string > before;
+			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
+				if( SettingsModel::listed( *config.info( setting ) ) )
+					before.emplace_back( config.info( setting )->m_name );
+			}
+
+			// after: every page's rows, with the tree as "page/section".
+			SettingsModel model( config );
+			model.rebuild( );
+			std::vector< std::string > after;
+			std::string                tree;
+			for( std::size_t page = 0; page < model.page_count( ); ++page ) {
+				ok = ok && model.select_page( page );
+				tree += std::string( model.pages( )[ page ].m_label ) + ":";
+				for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
+					const row_t& shown = model.rows( )[ row ];
+					if( shown.m_anchor >= 0 )
+						tree += std::string( " " ) + shown.m_label;
+					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
+						after.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
+				}
+				tree += "|";
+			}
+			std::sort( before.begin( ), before.end( ) );
+			std::sort( after.begin( ), after.end( ) );
+			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
+			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
+			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
+			                           "Practice: Practice tools Segment loops EHM Trigger tools Recorded partner|"
+			                           "HUD & crosshair: HUD Crosshair Portal gun|"
+			                           "Demos & boards: Demos Leaderboards|"
+			                           "Performance: Performance fixes Fixes|"
+			                           "General: Menu Console Updates Something new|"
+			                           "Mod settings: zeta|";
+			if( !shape )
+				std::printf( "\n  tree: %s\n", tree.c_str( ) );
+			rows.remove( );
+			return ok && same && shape;
+		}
+
 		bool test_trigger_section_label( ) {
 			Config config;
 			config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
@@ -728,6 +841,8 @@ namespace p2sr::tests {
 		    { "settings keyboard rows", test_keyboard_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },
+		    { "settings regroup keeps every row", test_regroup_keeps_rows },
+
 		    { "settings player descriptions", test_player_descriptions },
 		};
 	}

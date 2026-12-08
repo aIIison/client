@@ -50,7 +50,6 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div class="nav-page" data-event-click="settings()">Client</div>
 				<div class="nav-page" data-for="page : pages" data-class-selected="page.id == 'about'" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
 		</div>

@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Settings pages are balanced scroll lists; row buttons become icons
+**Decision:** the client's settings are spread over several pages of similar size instead of one
+"Client" page holding nearly everything. Each page is one scrolling list of its sections with
+headings; the navigation scrolls smoothly to a clicked section and its highlight follows the
+scroll. A row's "Key & conditions…" and Reset buttons are small icon buttons whose names show as
+tips, on Settings and on the game options pages alike.
+**Means:** #898 puts the grouping in one table (`features/settings/settings_layout.cpp`):
+Timer & splits, Practice, HUD & crosshair, Demos & boards, Performance, General, then Mod
+settings. The list's scroll spy is `ui/scroll_spy.h`. The icons are `key` and `reset` in
+`ui/theme/icons` (`restart` keeps meaning restart). Shift+Enter and Delete still open the menu
+and reset, and the hints under the list still name them. "Reset section" in headings stays a
+text button. The labelled button of the keyboard entry (#872) becomes the key icon, its label
+the tip. The wiki's Settings paths were updated to the new pages.
+
 ### 2026-12-08 · maintainer · The console's filter text is a setting kept between sessions
 **Decision:** for the console filter asked for in #897, the maintainer chose the client console's
 own filter, not the game's `con_filter_*` variables: its text is remembered from one session to

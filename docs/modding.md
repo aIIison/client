@@ -128,7 +128,7 @@ and switching the mod off on the Mods page takes them away at the next start.
 Its documents bind to the data models the client publishes (for example the timer's), which the
 features that own them document as they land; a content mod can't create new data.
 
-The player moves every element, a mod's included, in the HUD layout editor (Settings > HUD >
+The player moves every element, a mod's included, in the HUD layout editor (Settings > HUD & crosshair >
 Edit layout, the pause menu, or `p2sr_hud_edit`). The `x` and `y` you declare are the element's
 default top-left corner, and it shows in every HUD layout (challenge mode, fullgame, practice) by
 default; once moved or hidden, its place in each layout is saved in that layout's setting
