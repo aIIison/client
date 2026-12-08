@@ -127,6 +127,7 @@ namespace p2sr::practice {
 		if( !m_installed )
 			return;
 
+		release_cheats( );
 		m_sources.m_events->remove_listeners( this );
 		m_listening_frame = false;
 		m_loop.stop( );
@@ -134,7 +135,7 @@ namespace p2sr::practice {
 		m_installed = false;
 	}
 
-	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const {
+	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest ) const {
 		char line[ 160 ];
 		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] %s is off: switch it on in Settings, under Practice", tool );
@@ -143,7 +144,7 @@ namespace p2sr::practice {
 		}
 		if( !run_mode::require_practice( m_sources.m_mode( m_sources.m_context ), tool ) )
 			return false;
-		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+		if( !on_guest && m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on a coop guest: the host's game runs the server", tool );
 			say( print, context, line );
 			return false;
@@ -353,14 +354,22 @@ namespace p2sr::practice {
 	// ---- noclip and timescale -------------------------------------------------------
 
 	void Practice::noclip( int count, const char* const* arguments, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::noclip, "noclip", print, context ) )
+		if( !allowed( feature_t::noclip, "noclip", print, context, true ) )
 			return;
 
 		bool on = !m_restore.noclip( );
 		if( count > 1 )
 			on = arguments[ 1 ][ 0 ] != '0';
-		if( !cheats_on( print, context ) )
+		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+			// the host's sv_cheats, which the game copies to its guest.
+			float cheats = 0.0f;
+			if( on && ( !m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) || cheats == 0.0f ) ) {
+				say( print, context, "[p2sr] noclip needs sv_cheats on in the host's game" );
+				return;
+			}
+		} else if( !cheats_on( print, context ) ) {
 			return;
+		}
 
 		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {
 			say( print, context, "[p2sr] noclip: the console command couldn't run" );
@@ -389,10 +398,35 @@ namespace p2sr::practice {
 		char              commands[ Restore::max_commands ][ Restore::command_length ];
 		const std::size_t count = m_restore.take_commands( commands );
 		const bool        keep  = m_sources.m_keep_cheats && m_sources.m_keep_cheats( m_sources.m_context );
+		const bool        hold  = m_sources.m_guest_follows && m_sources.m_guest_follows( m_sources.m_context );
 		for( std::size_t index = 0; index < count; ++index ) {
-			if( !keep || std::strncmp( commands[ index ], "sv_cheats", 9 ) != 0 )
-				m_sources.m_run( m_sources.m_context, commands[ index ] );
+			const bool cheats = std::strncmp( commands[ index ], "sv_cheats", 9 ) == 0;
+			if( cheats && keep )
+				continue;
+			if( cheats && hold && m_sources.m_events->add_listener< frame_event_t >( &on_cheats_hold, this ) ) {
+				copy_text( m_held_cheats, commands[ index ] );
+				m_cheats_hold = cheats_hold_seconds;
+				continue;
+			}
+			m_sources.m_run( m_sources.m_context, commands[ index ] );
 		}
+	}
+
+	bool Practice::release_cheats( ) {
+		if( !m_held_cheats[ 0 ] )
+			return false;
+
+		m_sources.m_events->remove_listener< frame_event_t >( &on_cheats_hold, this );
+		m_sources.m_run( m_sources.m_context, m_held_cheats );
+		m_held_cheats[ 0 ] = '\0';
+		return true;
+	}
+
+	void Practice::on_cheats_hold( void* context, const frame_event_t& event ) {
+		auto& practice = *static_cast< Practice* >( context );
+		practice.m_cheats_hold -= event.m_frame_time;
+		if( practice.m_cheats_hold <= 0.0f )
+			practice.release_cheats( );
 	}
 
 	const char* Practice::cheats_problem( ) const {
@@ -545,7 +579,10 @@ namespace p2sr::practice {
 		if( event.m_mode != run_mode_t::run ) {
 			// practice mode has cheats on from the start, not only once a
 			// tool is used; the value from before is put back on run mode.
-			// a coop guest's game can't change the host's.
+			// a coop guest's game can't change the host's. an sv_cheats
+			// still held from the last switch to run (#844) goes first, so
+			// the value from before is the one remembered.
+			practice.release_cheats( );
 			if( event.m_mode == run_mode_t::practice && practice.m_sources.m_state->m_coop_role != coop_role_t::guest )
 				practice.m_cheats_failed = !practice.cheats_on( nullptr, nullptr );
 			practice.refresh_zones( practice.m_sources.m_state->m_map );

@@ -42,6 +42,16 @@ namespace p2sr::coop {
 	inline constexpr const char* spawn_setting{ "p2sr_coop_spawn" };
 	inline constexpr const char* spawn_line_kind{ "spawn" };
 
+	// the host's Run / Practice mode (#844): "mode run" or "mode practice".
+	// the host sends it once its guest is known to run P2SR and again on
+	// every switch; the guest's mode follows it, and the guest can't switch
+	// on its own while a host leads. like the spawn lines, it rides on the
+	// link whether or not the link's own row is on. a client without this
+	// kind refuses it, and its host never leads its mode.
+	inline constexpr const char* mode_line_kind{ "mode" };
+	// frames between two tries when the host's mode line couldn't go out.
+	inline constexpr std::uint32_t mode_retry_frames{ 60 };
+
 	// ---- sync lines ----------------------------------------------------------
 
 	// a host line, after "p2sr_coop_sync ":
@@ -156,6 +166,10 @@ namespace p2sr::coop {
 
 		// the fullgame timer (#237); may be null: CM runs only.
 		fullgame::Timer* m_fullgame;
+
+		// this player's Run / Practice mode, which a host sends its guest
+		// (#844); null: the mode isn't shared.
+		run_mode_t ( *m_mode )( void* context );
 	};
 
 	class Link {
@@ -238,6 +252,19 @@ namespace p2sr::coop {
 			m_spawn_context  = context;
 		}
 
+		// the host's mode (#844). the guest's half: whether a P2SR host leads
+		// this player's mode, which it does from its first mode line until
+		// the coop session ends. the listener gets each line's mode on the
+		// frame after it came; null stops, and while none listens, the line
+		// is refused.
+		bool host_leads_mode( ) const;
+
+		using mode_fn_t = void ( * )( void* context, run_mode_t mode );
+		void set_mode_listener( mode_fn_t listener, void* context ) noexcept {
+			m_mode_listener = listener;
+			m_mode_context  = context;
+		}
+
 		// the partner's PB for the chamber running, and its time at the
 		// shared attempt's split index; no_time when unknown. the partner's
 		// delta at a split is the attempt's time there minus that.
@@ -272,6 +299,13 @@ namespace p2sr::coop {
 		static void on_timer_split( void* context, const timer_split_event_t& event );
 		static void on_timer_finish( void* context, const timer_finish_event_t& event );
 		static void on_timer_reset( void* context, const timer_reset_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+
+		// the host's mode line (#844): a new coop session starts over; the
+		// host sends its mode when the guest is new or the mode changed.
+		void mode_follow_role( );
+		void host_send_mode( );
+		bool guest_take_mode( std::int32_t count, const char* const* arguments );
 
 		// the partner runs the client and the link is on, as role.
 		bool linked( coop_role_t role ) const;
@@ -313,10 +347,23 @@ namespace p2sr::coop {
 		void*            m_swap_context{ };
 		swap_fn_t        m_spawn_listener{ };
 		void*            m_spawn_context{ };
-		coop_role_t      m_role{ coop_role_t::none };
-		std::uint32_t    m_lines{ };
-		std::uint32_t    m_dropped{ };
-		char             m_published[ max_pb_setting + 1 ]{ };
+		mode_fn_t        m_mode_listener{ };
+		void*            m_mode_context{ };
+
+		// the host's mode line: the session's role it belongs to, whether
+		// the guest has the mode sent, and the frames to wait before trying
+		// again after a send failed. the guest: whether the host leads.
+		coop_role_t   m_mode_role{ coop_role_t::none };
+		bool          m_mode_sent{ };
+		run_mode_t    m_sent_mode{ run_mode_t::run };
+		std::uint32_t m_mode_wait{ };
+		bool          m_host_mode{ };
+		bool          m_mode_pending{ };  // the guest: a host line to apply on the next frame
+		run_mode_t    m_pending_mode{ run_mode_t::run };
+		coop_role_t   m_role{ coop_role_t::none };
+		std::uint32_t m_lines{ };
+		std::uint32_t m_dropped{ };
+		char          m_published[ max_pb_setting + 1 ]{ };
 
 		// the host's attempt as sent.
 		struct host_attempt_t {

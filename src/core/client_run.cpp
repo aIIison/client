@@ -209,6 +209,11 @@ namespace p2sr {
 		tool_sources.m_keep_cheats = []( void* client ) {
 			return static_cast< const Client* >( client )->solo_coop_run( );
 		};
+		// a P2SR guest follows the host's mode over the coop link (#844).
+		tool_sources.m_guest_follows = []( void* client ) {
+			const Client& self = *static_cast< const Client* >( client );
+			return self.m_coop_link.installed( ) && self.m_game_state.m_coop_role == coop_role_t::host && self.m_engine.coop_partner( ) == coop_partner_t::p2sr;
+		};
 		tool_sources.m_splitscreen = []( void* client ) {
 			return static_cast< const Client* >( client )->m_engine.coop_partner( ) == coop_partner_t::splitscreen;
 		};
@@ -302,6 +307,8 @@ namespace p2sr {
 		link_sources.m_partner_setting = member_callback< &Client::m_engine, &EngineBridge::coop_partner_setting >;
 		// coop fullgame runs too (#237); the timer refuses to follow until it is installed below.
 		link_sources.m_fullgame = &m_fullgame;
+		// the host's Run / Practice mode is its guest's too (#844).
+		link_sources.m_mode = member_callback< &Client::mode >;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
 		if( feature_available( feature_t::coop_link ) ) {
@@ -315,6 +322,7 @@ namespace p2sr {
 			spawn.m_context = this;
 			m_fixes.coop_spawn( ).set_link( spawn );
 			m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &m_fixes.coop_spawn( ) );
+			m_coop_link.set_mode_listener( &Client::follow_host_mode, this );
 		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
