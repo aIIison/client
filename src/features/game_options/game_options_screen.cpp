@@ -298,13 +298,14 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return;
 
-		// Setting binds is the Binds page's last sub-section, and goes with its
-		// last row (#711): back to the first rather than an empty list.
-		std::int32_t sections{ };
-		for( std::size_t index = 0; index < *m_model.section_count( ); ++index )
-			sections += m_model.sections( )[ index ].m_page == m_page ? 1 : 0;
+		// each page's sub-sections, for Page Up from the page after it.
+		// Setting binds is the Binds page's last sub-section, and goes with
+		// its last row (#711): the highlight moves to the one before.
+		for( std::size_t page = 0; page < page_count; ++page )
+			m_settings->set_page_sections( page_ids[ page ], sections_of( static_cast< std::int32_t >( page ) ) );
+		const std::int32_t sections = sections_of( m_page );
 		if( sections > 0 && m_settings->subsection( m_handle ) >= sections )
-			m_settings->set_subsection( m_handle, 0 );
+			m_settings->spy_subsection( m_handle, sections - 1 );
 
 		m_capturing   = m_model.capturing( );
 		m_undo_shown  = m_model.can_undo( );
@@ -358,9 +359,9 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		const std::int32_t section = m_settings->subsection( m_handle );
-		const auto         move    = [ this, section ]( std::int32_t direction ) {
-            m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, section, m_focus, direction );
+		// the page is one list: the focus goes on through its sub-sections.
+		const auto move = [ this ]( std::int32_t direction ) {
+            m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, -1, m_focus, direction );
             m_focus_shown = true;
             m_highlight   = -1;
             publish( );
@@ -460,26 +461,33 @@ namespace p2sr::game_options {
 		}
 	}
 
-	void GameOptionsScreen::turn( std::int32_t direction ) {
-		const auto sections_of = [ this ]( std::int32_t page ) {
-			std::int32_t sections{ };
-			for( std::size_t index = 0; index < *m_model.section_count( ); ++index )
-				sections += m_model.sections( )[ index ].m_page == page ? 1 : 0;
-			return sections;
-		};
+	std::int32_t GameOptionsScreen::sections_of( std::int32_t page ) const noexcept {
+		std::int32_t sections{ };
+		for( std::size_t index = 0; index < *m_model.section_count( ); ++index )
+			sections += m_model.sections( )[ index ].m_page == page ? 1 : 0;
+		return sections;
+	}
 
-		// the next sub-section; past the page's ends the next page from its
-		// first, or the previous from its last.
+	void GameOptionsScreen::turn( std::int32_t direction ) {
+		// the next sub-section scrolls into view; past the page's ends the
+		// next page from its first, or the previous from its last, and past
+		// these pages' ends Settings' pages around them.
 		std::int32_t page    = m_page;
 		std::int32_t section = m_settings->subsection( m_handle ) + direction;
-		if( section < 0 || section >= sections_of( page ) ) {
+		const bool   turned  = section < 0 || section >= sections_of( page );
+		if( turned ) {
 			page += direction;
-			if( page < 0 || page >= static_cast< std::int32_t >( page_count ) || !open( static_cast< page_t >( page ) ) )
+			if( page < 0 || page >= static_cast< std::int32_t >( page_count ) ) {
+				m_settings->turn_from( page_ids[ m_page ], direction );
+				return;
+			}
+			if( !open( static_cast< page_t >( page ) ) )
 				return;
 
 			section = direction > 0 ? 0 : sections_of( page ) - 1;
 		}
-		select_section( section );
+		m_highlight = -1;
+		m_settings->set_subsection( m_handle, section, -1, turned );
 		m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), page, section, -1, focus_first );
 		m_focus_shown = true;
 		publish( );
@@ -489,16 +497,21 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model || section < 0 )
 			return false;
 
-		m_highlight = -1;
+		// the keyboard goes on from the section's first row.
+		m_highlight   = -1;
+		m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, section, -1, focus_first );
+		m_focus_shown = false;
 		m_settings->set_subsection( m_handle, section );
 		publish( );
 		return true;
 	}
 
 	bool GameOptionsScreen::reveal( page_t page, std::int32_t section, std::int32_t option ) {
-		if( !open( page ) || !select_section( section ) )
+		if( !open( page ) || section < 0 )
 			return false;
 
+		// the page opens there, with the row in view.
+		m_settings->set_subsection( m_handle, section, option, true );
 		m_highlight = option;
 		publish( );
 		return true;
@@ -550,7 +563,7 @@ namespace p2sr::game_options {
 			const std::size_t  option  = m_model.add_setting_bind( m_pending_bind );
 			const std::int32_t section = m_model.find_section( page_t::binds, GameOptionsModel::setting_binds_section );
 			if( section >= 0 )
-				m_settings->set_subsection( m_handle, section );
+				m_settings->set_subsection( m_handle, section, static_cast< std::int32_t >( option ), true );
 			m_model.begin_capture( option );
 		}
 		m_pending_bind[ 0 ] = '\0';
@@ -592,11 +605,14 @@ namespace p2sr::game_options {
 			return false;
 
 		// Settings closes the list and the other pages first; the page
-		// starts at its first sub-section, as from the navigation.
+		// starts at its top, as from the navigation.
 		m_settings->close( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
-		select_section( 0 );
+		m_highlight = -1;
+		m_focus     = -1;
+		m_settings->set_subsection( m_handle, 0, -1, true );
+		publish( );
 		return m_ui->open( screen_ids[ index ] );
 	}
 

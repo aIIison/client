@@ -2429,14 +2429,15 @@ namespace p2sr::tests {
 			return shown && page && again && bound;
 		}
 
-		// #327: every page under the navigation shows one sub-section at a
-		// time, as the list does. each page's model keeps its own; opening a
-		// page starts it at the one asked for (the first by default), and a
-		// model given back frees its slot.
+		// #327: every page under the navigation highlights one sub-section,
+		// as the list does. each page's model keeps its own; opening a page
+		// starts it at the one asked for (the first by default), and a model
+		// given back frees its slot.
 		bool test_settings_subsections( ) {
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen screen( config, ui );
+			add_settings_fixture( config );
 			const ui_model_t         video = ui.create_model( "sample_video" );
 			const ui_model_t         mods  = ui.create_model( "sample_mods" );
 			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) || !screen.add_page( "video", "Video", "sample_video" ) ||
@@ -2449,6 +2450,28 @@ namespace p2sr::tests {
 			const bool picked = screen.subsection( video ) == 2 && screen.subsection( mods ) == 0;
 			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) && screen.subsection( video ) == 0 && !screen.show( 2, 1 );
 
+			// #902: each page is one scrolling list. picking a sub-section
+			// scrolls there smoothly (a new jump), with a row kept in view; the
+			// scroll's own sub-section moves only the highlight; a page that
+			// opens scrolls there at once.
+			const settings::page_jump_t start = screen.page_jump( video );
+			screen.set_subsection( video, 1, 7 );
+			const settings::page_jump_t to = screen.page_jump( video );
+			const bool jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 && to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
+			screen.spy_subsection( video, 2 );
+			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
+
+			// Page Up and Page Down past a page's ends: the page before at
+			// its last sub-section (the list's last page before the first
+			// page), the one after at its first; nothing past the last.
+			const bool counted = screen.set_page_sections( "video", 3 ) && !screen.set_page_sections( "none", 1 );
+			const bool back    = screen.turn_from( "mods", -1 ) && ui.showing( "sample_video" ) && !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 && screen.page_jump( video ).m_section == 2 &&
+			                  screen.page_jump( video ).m_instant;
+			const bool on   = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) && screen.subsection( mods ) == 0 && !screen.turn_from( "mods", 1 ) && !screen.turn_from( "none", 1 );
+			const bool list = screen.turn_from( "video", -1 ) && ui.showing( settings::SettingsScreen::screen_id ) && screen.model( ).page( ) + 1 == static_cast< std::int32_t >( screen.model( ).page_count( ) ) &&
+			                  screen.model( ).selected( ) + 1 == static_cast< std::int32_t >( *screen.model( ).section_count( ) );
+			const bool walked = jumps && spied && counted && back && on && list;
+
 			screen.unbind_navigation( video );
 			const ui_model_t other = ui.create_model( "sample_other" );
 			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) && screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
@@ -2458,15 +2481,17 @@ namespace p2sr::tests {
 			bool listed = true;
 			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/triggers/triggers.rml", "../src/ui/screens/modpacks/modpacks.rml" } ) {
 				const std::string document = read_text( fixture_path( path ) );
-				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos;
+				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos &&
+				         document.find( "<scroll-spy" ) != std::string::npos && document.find( "spy-section" ) != std::string::npos;
 			}
 
 			ui.destroy_model( video );
 			ui.destroy_model( mods );
 			ui.destroy_model( other );
-			if( !( first && picked && opened && freed && listed ) )
-				std::printf( "\n  first=%d picked=%d opened=%d freed=%d listed=%d\n", first, picked, opened, freed, listed );
-			return first && picked && opened && freed && listed;
+			if( !( first && picked && opened && walked && freed && listed ) )
+				std::printf( "\n  first=%d picked=%d opened=%d jumps=%d spied=%d counted=%d back=%d on=%d list=%d freed=%d listed=%d\n", first, picked, opened, jumps, spied, counted, back, on, list, freed,
+				             listed );
+			return first && picked && opened && walked && freed && listed;
 		}
 
 		// - and + move a number by its step and stop at the range's ends.

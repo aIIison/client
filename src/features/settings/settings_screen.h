@@ -28,6 +28,17 @@ namespace p2sr::settings {
 		char         m_id[ 32 ];
 		char         m_label[ 32 ];
 		char         m_screen[ 48 ];
+		std::int32_t m_sections;  // an added page's sub-sections; 0 for unknown
+	};
+
+	// where a page's list scrolls (its <scroll-spy>, ui/scroll_spy.h): to a
+	// sub-section's heading, with a row (spy-row; -1 for none) in view under
+	// it, smoothly unless instant. Each new jump has a new serial.
+	struct page_jump_t {
+		std::int32_t m_section;
+		std::int32_t m_row;
+		std::int32_t m_serial;
+		bool         m_instant;
 	};
 
 	class SettingsScreen {
@@ -57,11 +68,14 @@ namespace p2sr::settings {
 
 		// a page's document shows the same navigation: this binds the pages
 		// ("pages": the list's pages, then the added ones, so page.index is
-		// the navigation's), the page's sub-section shown ("subsection",
-		// listed under the page by its document as the list's sections are)
-		// and the events "settings( )", "page( index )" and
-		// "subsection( index )" into the page's own data model. false when
-		// the UI refused them.
+		// the navigation's), the page's highlighted sub-section
+		// ("subsection", listed under the page by its document as the list's
+		// sections are) and the events "settings( )", "page( index )" and
+		// "subsection( index )" into the page's own data model. A page shows
+		// all its sub-sections in one scrolling list, as the list does
+		// (#902): its <scroll-spy> binds "jump_section", "jump_row",
+		// "jump_serial" and "jump_instant" and sends "spied( section )".
+		// false when the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
 		// the search's field and matches on that page too (#721): binds "query",
@@ -74,21 +88,45 @@ namespace p2sr::settings {
 		void unbind_navigation( ui_model_t model ) noexcept;
 
 		// open the list (-1, at the list page it shows) or an added page,
-		// closing whichever was showing. a page opens at that sub-section (its
-		// first by default).
+		// closing whichever was showing. a page opens scrolled to that
+		// sub-section (its first by default; past its last, set_page_sections,
+		// its last).
 		bool show( std::int32_t page, std::int32_t subsection = 0 );
+
+		// how many sub-sections an added page lists, so the page before it
+		// can turn to its last (turn_from); 0, the default, for unknown.
+		// false for an unknown page.
+		bool set_page_sections( const char* id, std::int32_t count );
+
+		// Page Up and Page Down past an added page's ends, as on the list:
+		// the page before (-1) at its last sub-section (before the first
+		// added page, the list's last page at its last section), or the one
+		// after (1) at its first. false when there is none that way.
+		bool turn_from( const char* id, std::int32_t direction );
 
 		// open the list at one of its pages (SettingsModel::pages), at the top.
 		bool show_list_page( std::size_t page );
 
-		// the sub-section a page's model shows, as its "subsection( index )"
-		// event sets it; -1 for a model without the navigation.
-		void set_subsection( ui_model_t model, std::int32_t subsection );
+		// highlights a page's sub-section and scrolls its list there
+		// smoothly, with a row (spy-row) kept in view under it when row
+		// isn't -1, as its "subsection( index )" event does; instant for a
+		// page that just opened. It ends a search.
+		void set_subsection( ui_model_t model, std::int32_t subsection, std::int32_t row = -1, bool instant = false );
+
+		// the sub-section the page's list scrolled to ("spied( section )"):
+		// only the highlight follows. Not while searching.
+		void spy_subsection( ui_model_t model, std::int32_t subsection );
 
 		// the page's rows change: they fade in again (.page-turn, "turned").
 		void turn_page( ui_model_t model );
 
+		// the highlighted sub-section of a page's model; -1 for a model
+		// without the navigation.
 		std::int32_t subsection( ui_model_t model ) noexcept;
+
+		// where that page's list last scrolled; all zero for a model without
+		// the navigation.
+		page_jump_t page_jump( ui_model_t model ) noexcept;
 
 		// a button on the heading of the section with this label: "Edit
 		// layout" on HUD opens the HUD layout editor (#189), "Import my
@@ -251,6 +289,9 @@ namespace p2sr::settings {
 		void turn_section( std::int32_t direction );
 		// the list's page changes: its rows fade in again.
 		bool turn_list_page( std::size_t page );
+		// the list's last page, at its last section (Page Up before the
+		// first added page).
+		bool show_list_end( );
 		// a key on the focused row.
 		void row_key( std::int32_t key, bool shift );
 
@@ -283,7 +324,11 @@ namespace p2sr::settings {
 			std::int32_t    m_subsection;
 			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 			bool            m_search;  // it shows the search too
+			page_jump_t     m_jump;    // where its list scrolls
 		};
+
+		// a page's list scrolls to its sub-section (and row).
+		void jump( navigation_t& slot, std::int32_t subsection, std::int32_t row, bool instant );
 
 		// the slot a model's navigation is bound in; null for none.
 		navigation_t* slot_of( ui_model_t model ) noexcept;

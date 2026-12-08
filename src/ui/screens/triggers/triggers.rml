@@ -13,8 +13,13 @@
 		editor on the map loaded now (set.current); can_make offers it for a
 		loaded map without a set. The navigation is
 		Settings' own (SettingsScreen::bind_navigation), bound into this model;
-		under this page it lists two sub-sections, the player's own sets (0) and
-		the base sets (1), and the one picked (subsection) shows.
+		under this page it lists two sub-sections, the player's own sets (0,
+		yours of them, listed first) and the base sets (1, from the row with
+		set.first_base). Both show one under the other in one scrolling list,
+		as on the settings list (#902): each heading's block carries
+		spy-section, and the scroll-spy element scrolls to the one picked
+		(jump_*) and reports the one the scroll shows (spied), which the
+		highlight (subsection) follows.
 	-->
 	<style>
 		.triggers-heading {
@@ -99,7 +104,7 @@
 					</div>
 				</div>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+			<div class="hints"><span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
@@ -114,13 +119,18 @@
 			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Edit opens the trigger editor on the map you are playing (Practice mode). Reverting deletes only your file.</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
-				<div class="owner-heading" data-if="subsection == 0">Your sets</div>
-				<div class="owner-heading" data-if="subsection == 1">Base sets</div>
-				<div class="setting-description" data-if="subsection == 0">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
-				<div class="setting-description" data-if="subsection == 1">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
-				<div class="empty-state swap" data-class-hidden="sets.size != 0">No trigger sets yet. They live in {{ folder }}.</div>
-				<div data-for="set : sets">
-					<div class="trigger-set" data-if="set.user == (subsection == 0)">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<div spy-section="0">
+					<div class="owner-heading">Your sets</div>
+					<div class="setting-description">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
+					<div class="empty-state" data-if="yours == 0">None yet. Load a map, then press Make a set for this map, or Edit on its base set.</div>
+				</div>
+				<div data-for="set : sets" data-attr-spy-section="set.first_base ? 1 : -1">
+					<div data-if="set.first_base">
+						<div class="owner-heading">Base sets</div>
+						<div class="setting-description">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
+					</div>
+					<div class="trigger-set">
 						<div class="trigger-text">
 							<div class="trigger-title">
 								<span class="setting-label">{{ set.title }}</span><span class="trigger-map" data-if="set.title != set.map">{{ set.map }}</span>
@@ -140,6 +150,11 @@
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 						</div>
 					</div>
+				</div>
+				<div data-attr-spy-section="sets.size == yours ? 1 : -1" data-if="sets.size == yours">
+					<div class="owner-heading">Base sets</div>
+					<div class="setting-description">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
+					<div class="empty-state">No base sets yet. They live in {{ folder }}.</div>
 				</div>
 			</div>
 		</div>

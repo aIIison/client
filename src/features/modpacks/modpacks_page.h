@@ -16,7 +16,8 @@
 // works the page as on Settings' list (#880): Up and Down (Home, End) move
 // between "Apply changes on their own" and the modpacks, Left and Right or
 // Enter switch one, Shift with Up or Down moves a modpack in the order, Page
-// Up and Page Down go through the sub-sections, then the pages. The
+// Up and Page Down scroll through the sub-sections, which show one under the
+// other in one list (#902), then go on to the pages around. The
 // "modpacks" data model and screen (screens/modpacks/modpacks.rml). All
 // calls on the game thread, when the page is used or a scan comes back;
 // never per frame.
