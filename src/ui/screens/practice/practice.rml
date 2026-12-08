@@ -201,6 +201,7 @@
 				<div class="button partner-start" data-event-click="start_partner()">With a recorded partner</div>
 			</div>
 			<div class="row actions">
+				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
 				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>

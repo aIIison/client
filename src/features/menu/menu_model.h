@@ -10,11 +10,16 @@
 // session and recent PBs. Portable and UI-free, so the tests check it with a
 // real store; menu_screen binds it to the UI.
 namespace p2sr::menu {
-	// one recent PB as RML binds it.
+	// one recent PB as RML binds it: the chamber's newest, one row per
+	// chamber (#877).
 	struct recent_pb_t {
-		char m_name[ 64 ];   // the chamber's display name
-		char m_time[ 16 ];   // "9.42"
-		char m_delta[ 16 ];  // "-0.11"; empty for a first PB
+		std::int32_t m_index;                 // its place in the list, for a click
+		char         m_map[ max_store_map ];  // map file, which a click opens
+		char         m_name[ 64 ];            // the chamber's display name
+		char         m_number[ 4 ];           // "02", its place in its chapter as the CM browser shows it; empty off CM
+		char         m_ago[ 24 ];             // when it was set: "2 h ago"
+		char         m_time[ 16 ];            // "9.42"
+		char         m_delta[ 16 ];           // "-0.11"; empty for a first PB
 	};
 
 	struct menu_view_t {
@@ -36,7 +41,7 @@ namespace p2sr::menu {
 		std::int32_t m_session_pbs;
 		char         m_play_time[ 16 ];  // "1 h 12 min"
 
-		// Recent PBs, newest first.
+		// Recent PBs, newest first, one per chamber.
 		std::array< recent_pb_t, max_recent > m_recent;
 		std::size_t                           m_recent_count;
 	};

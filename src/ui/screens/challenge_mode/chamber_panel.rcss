@@ -1,6 +1,15 @@
 /* The chamber panel (chamber_panel.rml, #491): the card beside the challenge
    mode browser's table and the pause menu's chamber list. A screen places the
-   card (.detail) and puts its own buttons (.actions) under the panel. */
+   card (.detail) and puts its own buttons (.actions) under the panel. The
+   panel's controls never take RmlUi's focus or its Enter: the screen's keys
+   act on the panel's own focus (#876), so nothing is pressed twice. */
+
+.detail .segment,
+.detail .button,
+.detail .toggle,
+.detail .dropdown-button {
+	tab-index: none;
+}
 
 .detail {
 	width: 540dp;
@@ -23,14 +32,229 @@
 	padding-right: 18dp;
 }
 
+/* the PB and the board's numbers on the runs and the PB history; the note
+   on where the PB comes from has a line of its own, so the numbers sit the
+   same way for every chamber (#876). */
+.pb-summary {
+	display: flex;
+	flex-direction: column;
+	gap: 6dp;
+	flex-shrink: 0;
+}
+
+.pb-numbers {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16dp;
+}
+
+.pb-board {
+	gap: 24dp;
+	padding-bottom: 4dp;
+	flex-shrink: 0;
+}
+
+.pb-note {
+	height: 18dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* on the stats and the board the same numbers fold into one line with
+   short labels, so more of the tab fits (#876). */
+.pb-compact {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 24dp;
+	flex-shrink: 0;
+	height: 24dp;
+}
+
+.compact-stat {
+	white-space: nowrap;
+}
+
+.compact-label {
+	font-size: 13dp;
+	color: #868C96;
+}
+
+.compact-value {
+	display: inline-block;
+	margin-left: 8dp;
+	font-size: 16dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.compact-value.ahead {
+	color: #5B9DFF;
+}
+
+.compact-value.behind {
+	color: #FF9A4D;
+}
+
+.compact-value.empty {
+	color: #868C96;
+}
+
+/* a value still on its way from the boards (#643): a muted dash or line
+   holds its place while the value is unseen, and fades out as it fades
+   in (#876). */
+.pending {
+	position: relative;
+}
+
+.pending-text {
+	position: absolute;
+	top: 0dp;
+	right: 0dp;
+	white-space: nowrap;
+	color: #5E646E;
+	opacity: 0;
+	transition: opacity 0.15s quadratic-out;
+}
+
+.waiting .pending-text {
+	opacity: 1;
+	transition: none;
+}
+
+/* the line in place of a large or missing value. */
+.pending-text.loading {
+	left: 0dp;
+	right: auto;
+	font-family: Inter;
+	font-size: 15dp;
+	font-weight: 400;
+	letter-spacing: 0dp;
+	line-height: 24dp;
+	color: #868C96;
+}
+
+.stat.large .pending-text.loading {
+	top: 16dp;
+}
+
+.no-history .pending-text.loading {
+	right: 0dp;
+	line-height: 96dp;
+	text-align: center;
+}
+
+/* the run settings (#876): always in view above the screen's buttons,
+   outside the scrolling body. Their rows take the shared focus ring when
+   the keyboard is on them; the margin keeps their content in line with the
+   body's. */
+.run-settings {
+	display: flex;
+	flex-direction: column;
+	gap: 6dp;
+	flex-shrink: 0;
+	margin: -8dp -9dp 0dp -9dp;
+	padding-top: 10dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+.run-compare,
+.run-toggle {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF00;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.run-compare {
+	gap: 12dp;
+	height: 44dp;
+	padding: 0dp 8dp;
+}
+
+.run-label {
+	font-size: 14dp;
+	color: #B4B9C1;
+	white-space: nowrap;
+}
+
+.compare-quick .segment {
+	height: 30dp;
+	line-height: 30dp;
+	padding: 0dp 12dp;
+	font-size: 13dp;
+}
+
+.compare-quick {
+	padding: 3dp;
+	gap: 2dp;
+	border-radius: 10dp;
+}
+
+.run-toggles {
+	display: flex;
+	flex-direction: row;
+	gap: 4dp;
+}
+
+.run-toggle {
+	gap: 10dp;
+	height: 36dp;
+	padding: 0dp 8dp;
+	font-size: 14dp;
+	color: #ECEDEF;
+	white-space: nowrap;
+}
+
+.run-toggle:hover {
+	background-color: #FFFFFF0A;
+}
+
+.run-toggle:hover .toggle {
+	background-color: #353A43;
+}
+
+.run-toggle:hover .toggle.on {
+	background-color: #78AFFF;
+}
+
+.run-toggle.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+.run-compare.focused,
+.run-toggle.focused,
+.board-row.focused {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF0F;
+}
+
+/* the dropdown opens upward: under it are only the screen's buttons. */
+.run-settings .dropdown-list {
+	top: auto;
+	bottom: 40dp;
+}
+
 /* the body grows, so the buttons sit at the card's foot. */
 .detail .actions {
 	flex-shrink: 0;
-	gap: 10dp;
+	gap: 8dp;
+}
+
+/* three buttons, each with its key, fit the card's width. */
+.detail .actions .button {
+	padding: 0dp 14dp;
+	flex-shrink: 0;
 }
 
 .detail .actions .primary {
-	flex: 1 1 0dp;
+	flex: 1 0 auto;
 }
 
 .detail-name {
@@ -119,13 +343,14 @@
 	color: #868C96;
 }
 
-/* the Compare against dropdown, narrower than in Settings to fit the panel. */
+/* the Compare against dropdown takes the rest of its row. */
 .compare-choice {
-	flex-shrink: 0;
+	flex: 1 1 0dp;
+	min-width: 0dp;
 }
 
 .compare-choice .dropdown {
-	width: 168dp;
+	width: 100%;
 }
 
 .panel-tabs {
@@ -182,12 +407,18 @@
 	color: #5E646E;
 }
 
+.board-head {
+	align-items: baseline;
+}
+
 .board-row .list-time {
 	flex-basis: 56dp;
 }
 
+/* room for "#999" in the mono face. */
 .board-rank {
-	width: 32dp;
+	width: 40dp;
+	flex-shrink: 0;
 	color: #868C96;
 }
 
@@ -236,13 +467,13 @@
 	width: 100%;
 	flex-direction: row;
 	align-items: center;
-	padding-left: 34dp;
+	padding-left: 46dp;
 	box-sizing: border-box;
 	gap: 8dp;
 }
 
 .board-row.coop .board-rank {
-	width: 24dp;
+	width: 36dp;
 }
 
 .board-players {
@@ -286,7 +517,7 @@
 	display: flex;
 	flex-direction: row;
 	gap: 14dp;
-	padding: 4dp 0dp 4dp 45dp;
+	padding: 4dp 0dp 4dp 57dp;
 	font-size: 12dp;
 }
 
@@ -327,6 +558,7 @@
 	flex-direction: column;
 	gap: 2dp;
 	padding: 8dp 10dp;
+	margin: 0 -10dp;
 	border-radius: 8dp;
 	background-color: #FFFFFF00;
 	transition: background-color 0.2s quadratic-out;

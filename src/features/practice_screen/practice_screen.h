@@ -70,6 +70,8 @@ namespace p2sr::practice {
 		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
 		// moves when the partner's run or demo may have changed; null never.
 		std::uint32_t ( *m_partner_revision )( void* context ){ };
+		// start the map as m_start does, then open its trigger editor (#877); null: no button.
+		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
 	};
 
 	class PracticeScreen {

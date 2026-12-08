@@ -124,18 +124,18 @@ namespace p2sr::tests {
 			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 
 			const auto        board  = long_board( 300 );
 			const std::size_t far    = boards::build_rows( board.data( ), board.size( ), "1000142", rows.data( ), rows.size( ) );
-			const bool        around = far == boards::top_rows + 2 * boards::around_rows + 1 && rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "140" ) == 0 &&
-			                    rows[ 12 ].m_you && std::strcmp( rows[ 14 ].m_rank, "144" ) == 0 && !rows[ 11 ].m_gap_before && rows[ 14 ].m_entry == 143;
+			const bool        around = far == boards::top_rows + 2 * boards::around_rows + 1 && rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#140" ) == 0 &&
+			                    rows[ 12 ].m_you && std::strcmp( rows[ 14 ].m_rank, "#144" ) == 0 && !rows[ 11 ].m_gap_before && rows[ 14 ].m_entry == 143;
 
 			// just below the top: no gap, nothing shown twice.
 			const std::size_t close  = boards::build_rows( board.data( ), board.size( ), "100012", rows.data( ), rows.size( ) );
-			const bool        joined = close == 14 && !rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "11" ) == 0 && rows[ 11 ].m_you;
+			const bool        joined = close == 14 && !rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#11" ) == 0 && rows[ 11 ].m_you;
 
 			// the last place: nothing after it.
 			const std::size_t last  = boards::build_rows( board.data( ), board.size( ), "1000300", rows.data( ), rows.size( ) );
@@ -176,12 +176,16 @@ namespace p2sr::tests {
 			const leaderboard::runner_t* runner = boards::demo_runner( entries[ 0 ] );
 			const bool                   demo   = runner && runner->m_demo_id == 166711;
 
-			char rank[ 32 ];
+			// the board's line says how many runs it has; the rank itself is
+			// the panel's Board rank, shown once (#876).
+			char rank[ 48 ];
 			char note[ 96 ];
 			boards::format_rank( 142, 2311, true, rank, sizeof( rank ) );
-			const bool ranked = std::strcmp( rank, "#142 of 2311" ) == 0;
+			const bool ranked = std::strcmp( rank, "2311 runs on the board" ) == 0;
 			boards::format_rank( 0, 2311, true, rank, sizeof( rank ) );
-			const bool unranked = std::strcmp( rank, "No time on the board" ) == 0;
+			bool unranked = std::strcmp( rank, "2311 runs, none of them yours" ) == 0;
+			boards::format_rank( 0, 1, false, rank, sizeof( rank ) );
+			unranked = unranked && std::strcmp( rank, "Load a map once to show your place" ) == 0;
 			boards::format_note( board_status_t::ok, leaderboard::source_t::new_boards, true, 10, note, sizeof( note ) );
 			const bool fresh = note[ 0 ] == '\0';
 			boards::format_note( board_status_t::stale, leaderboard::source_t::new_boards, true, 3 * 3600, note, sizeof( note ) );
@@ -387,7 +391,7 @@ namespace p2sr::tests {
 			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, default_interval_per_tick ) && entry.m_rank == 4 &&
 			                     rig.m_network.m_urls.find( "/map/sp/47458" ) != std::string::npos && rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
-			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strncmp( panel.m_rank, "#4 of ", 6 ) == 0 && panel.m_note[ 0 ] == '\0';
+			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strcmp( panel.m_rank, "8 runs on the board" ) == 0 && panel.m_note[ 0 ] == '\0';
 
 			// asking again within the time-to-live sends nothing.
 			for( int again = 0; again < 5; ++again )
@@ -522,13 +526,14 @@ namespace p2sr::tests {
 			record( ticks_from_centiseconds( 1550, default_interval_per_tick ), 1100 );
 
 			// before the answer (nothing polls the boards yet): the local PB,
-			// once the store's worker has it, and Recent PBs lists both.
+			// once the store's worker has it, and Recent PBs lists its newest
+			// (one row per chamber, #877).
 			menu::menu_view_t view{ };
-			for( int attempt = 0; attempt < 500 && view.m_recent_count < 2; ++attempt ) {
+			for( int attempt = 0; attempt < 500 && std::strcmp( view.m_pb, "15.50" ) != 0; ++attempt ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 				menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
 			}
-			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 2;
+			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 1 && std::strcmp( view.m_recent[ 0 ].m_time, "15.50" ) == 0;
 
 			// the answer arrives with no lookup, history or peek: the board PB
 			// takes over the card, and the local PBs it beat leave Recent PBs.
@@ -821,9 +826,10 @@ namespace p2sr::tests {
 			                  walked.m_ticks == ticks_from_centiseconds( 2000, default_interval_per_tick ) && walked.m_path_count == 30 && path[ 29 ].m_ticks == 29 &&
 			                  path[ 29 ].m_position.m_x == 290.0f && path[ 29 ].m_position.m_z == 0.0f && text_is( walked.m_label, "runner 1 (#1)" );
 
-			// comparing against your PB: the panel only says what Compare does.
+			// comparing against your PB: the panel only says what Compare does,
+			// in one plain line (#876).
 			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::personal_best );
-			const bool quiet = !panel.m_comparing && !panel.m_rows[ 2 ].m_compared && std::strstr( panel.m_compare, "Compare against this run" );
+			const bool quiet = !panel.m_comparing && !panel.m_rows[ 2 ].m_compared && text_is( panel.m_compare, "Pick a run to race its splits." ) && panel.m_compare_note[ 0 ] == '\0';
 
 			if( !( chosen && pending && times && shown && cached && world && no_demo && no_demo_note && chosen_other && no_triggers && none && quiet ) )
 				std::printf( "  chosen=%d pending=%d times=%d shown=%d cached=%d world=%d no_demo=%d note=%d other=%d no_triggers=%d none=%d quiet=%d\n", chosen, pending, times, shown, cached, world,
@@ -1530,7 +1536,7 @@ namespace p2sr::tests {
 			                   !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 			screen.key( ui_key::b );
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
-			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
+			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
 
 			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
 			                         screen.panel( ).practice_partner( 4 ) &&
@@ -1543,6 +1549,29 @@ namespace p2sr::tests {
 			screen.key( ui_key::b );
 			const bool not_offered = !screen.panel( ).practice_partner( 4 ) && log.m_log.empty( );
 			log.m_offered          = true;
+
+			// the keyboard reaches the rows' buttons (#876): Tab focuses the
+			// first row on its first button, Right moves to the next, Enter
+			// presses it; Down goes to a row without a demo, where only Compare
+			// is left; Shift+Tab from the first row and Escape give the keys back.
+			cm::ChamberPanel& keys = screen.panel( );
+			screen.key( ui_key::tab );
+			const bool on_row = keys.focus( ) == cm::panel_focus_t::board_row && keys.board_button( ) == cm::board_button_t::compare;
+			screen.key( ui_key::right );
+			screen.key( ui_key::enter );
+			const bool pressed = keys.board_button( ) == cm::board_button_t::watch && log.m_log == "watch:sp_a1_intro1:0;";
+			screen.key( ui_key::down );
+			screen.key( ui_key::right );
+			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + 1 && keys.board_button( ) == cm::board_button_t::compare;
+			screen.key( ui_key::up );
+			screen.key( ui_key::tab, true );
+			const bool left_rows = keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
+			screen.key( ui_key::tab );
+			screen.key( ui_key::escape );
+			const bool row_keys = on_row && pressed && no_demo && left_rows && keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
+			if( !row_keys )
+				std::printf( "  on_row=%d pressed=%d no_demo=%d left_rows=%d log=%s\n", on_row, pressed, no_demo, left_rows, log.m_log.c_str( ) );
+			log.m_log.clear( );
 
 			// a newer answer is picked up at the next frame.
 			auto quicker         = long_board( 300 );
@@ -1568,7 +1597,7 @@ namespace p2sr::tests {
 			screen.remove( );
 			boards.remove( );
 			store.close( );
-			return table && shown && actions_ran && not_offered && rebuilt && back && history && swapped && runs;
+			return table && shown && actions_ran && not_offered && row_keys && rebuilt && back && history && swapped && runs;
 		}
 
 		// --- the first start's import (#523) ---

@@ -23,9 +23,9 @@ namespace p2sr::attempts {
 		    { "finished", ui_value_t::text, offsetof( stats_view_t, m_finished ), sizeof( stats_view_t::m_finished ) },
 		    { "rate", ui_value_t::text, offsetof( stats_view_t, m_rate ), sizeof( stats_view_t::m_rate ) },
 		    { "has_attempts", ui_value_t::toggle, offsetof( stats_view_t, m_has_attempts ), 0 },
-		    { "average", ui_value_t::text, offsetof( stats_view_t, m_average ), sizeof( stats_view_t::m_average ) },
-		    { "has_average", ui_value_t::toggle, offsetof( stats_view_t, m_has_average ), 0 },
-		    { "average_note", ui_value_t::text, offsetof( stats_view_t, m_average_note ), sizeof( stats_view_t::m_average_note ) },
+		    { "median", ui_value_t::text, offsetof( stats_view_t, m_median ), sizeof( stats_view_t::m_median ) },
+		    { "has_median", ui_value_t::toggle, offsetof( stats_view_t, m_has_median ), 0 },
+		    { "median_note", ui_value_t::text, offsetof( stats_view_t, m_median_note ), sizeof( stats_view_t::m_median_note ) },
 		    { "best", ui_value_t::text, offsetof( stats_view_t, m_best ), sizeof( stats_view_t::m_best ) },
 		    { "has_best", ui_value_t::toggle, offsetof( stats_view_t, m_has_best ), 0 },
 		    { "has_reset_map", ui_value_t::toggle, offsetof( stats_view_t, m_has_reset_map ), 0 },
@@ -38,19 +38,12 @@ namespace p2sr::attempts {
 			return count;
 		}
 
-		// a share of a whole in whole percent, rounded to the nearest; a
-		// share that rounds to nothing still shows it isn't: "<1%".
-		void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept {
-			const std::uint64_t percent = whole ? ( part * 100 + whole / 2 ) / whole : 0;
-			if( percent == 0 && part > 0 )
-				copy_text( buffer, size, "<1%" );
-			else
-				std::snprintf( buffer, size, "%u%%", static_cast< unsigned >( percent ) );
-		}
-
 		// the reset map: the segments with a reset, their shares and bars.
 		void build_reset_map( const stats_input_t& input, stats_view_t& view ) noexcept {
-			view.m_has_reset_map = input.m_resets != nullptr;
+			// a route without splits is one segment: every reset ended in
+			// it, so there is nothing to break down (#876).
+			const std::size_t split_count = input.m_splits ? input.m_split_count : 0;
+			view.m_has_reset_map          = input.m_resets != nullptr && split_count > 0;
 			if( !view.m_has_reset_map )
 				return;
 
@@ -68,14 +61,9 @@ namespace p2sr::attempts {
 				return;
 
 			std::array< hud::reset_row_t, reset_segment_count > named{ };
-			const std::size_t                                   split_count = input.m_splits ? input.m_split_count : 0;
-			std::size_t                                         count       = hud::reset_rows( counts, input.m_splits, split_count, named.data( ), named.size( ) );
-			if( count == 0 ) {
-				// without splits the whole chamber is one segment.
-				copy_text( named[ 0 ].m_name, "End" );
-				named[ 0 ].m_count = static_cast< std::int32_t >( counts.m_resets[ 0 ] );
-				count              = 1;
-			}
+			const std::size_t                                   count = hud::reset_rows( counts, input.m_splits, split_count, named.data( ), named.size( ) );
+			if( count == 0 )
+				return;
 
 			std::size_t most{ };
 			for( std::size_t index = 1; index < count; ++index ) {
@@ -89,7 +77,7 @@ namespace p2sr::attempts {
 				const std::uint64_t resets = static_cast< std::uint64_t >( named[ index ].m_count );
 				copy_text( row.m_name, named[ index ].m_name );
 				std::snprintf( row.m_count, sizeof( row.m_count ), "%u", static_cast< unsigned >( resets ) );
-				format_share( resets, total, row.m_share, sizeof( row.m_share ) );
+				display::format_share( resets, total, row.m_share, sizeof( row.m_share ) );
 				// a bar always shows, however short next to the longest.
 				row.m_width = std::max( 2, static_cast< std::int32_t >( resets * 100 / highest ) );
 				row.m_most  = index == most;
@@ -102,18 +90,6 @@ namespace p2sr::attempts {
 		}
 	}
 
-	std::int32_t mean_ticks( const std::int32_t* ticks, std::size_t count ) noexcept {
-		if( !ticks || count == 0 )
-			return no_time;
-
-		std::int64_t total{ };
-		for( std::size_t index = 0; index < count; ++index )
-			total += ticks[ index ];
-
-		const auto whole = static_cast< std::int64_t >( count );
-		return static_cast< std::int32_t >( ( total + whole / 2 ) / whole );
-	}
-
 	void build_stats( const stats_input_t& input, stats_view_t& view ) noexcept {
 		view = { };
 
@@ -123,26 +99,27 @@ namespace p2sr::attempts {
 		std::snprintf( view.m_attempts, sizeof( view.m_attempts ), "%u", static_cast< unsigned >( chamber.m_attempts ) );
 		if( view.m_has_attempts ) {
 			display::format_count( chamber.m_finished, chamber.m_attempts, view.m_finished, sizeof( view.m_finished ) );
-			attempt_counts_t counts{ };
-			counts.m_attempts = chamber.m_attempts;
-			counts.m_finished = chamber.m_finished;
-			std::snprintf( view.m_rate, sizeof( view.m_rate ), "%u%%", static_cast< unsigned >( finish_rate( counts ) ) );
+			display::format_share( chamber.m_finished, chamber.m_attempts, view.m_rate, sizeof( view.m_rate ) );
 		} else {
 			copy_text( view.m_finished, display::missing_text );
 			copy_text( view.m_rate, display::missing_text );
 		}
 
-		// the average of the finished run-mode times the store keeps, and the best.
-		const std::size_t  timed   = input.m_history ? input.m_history_count : 0;
-		const std::int32_t average = mean_ticks( input.m_history, timed );
-		view.m_has_average         = average != no_time;
-		display::format_time( average, view.m_average, sizeof( view.m_average ) );
-		if( timed == 0 )
-			copy_text( view.m_average_note, "No finished runs yet" );
+		// the median of the finished run-mode times the store keeps, as the
+		// chamber panel's runs tab names it (#876), and the best. without
+		// attempts the empty state says so, once.
+		const std::size_t  timed  = input.m_history ? input.m_history_count : 0;
+		const std::int32_t median = median_ticks( input.m_history, timed );
+		view.m_has_median         = median != no_time;
+		display::format_time( median, view.m_median, sizeof( view.m_median ) );
+		if( !view.m_has_attempts )
+			copy_text( view.m_median_note, "" );
+		else if( timed == 0 )
+			copy_text( view.m_median_note, "No finished runs yet" );
 		else if( timed == 1 )
-			copy_text( view.m_average_note, "Average of 1 finished run" );
+			copy_text( view.m_median_note, "Median of 1 finished run" );
 		else
-			std::snprintf( view.m_average_note, sizeof( view.m_average_note ), timed >= max_store_history ? "Average of the last %u finished runs" : "Average of %u finished runs",
+			std::snprintf( view.m_median_note, sizeof( view.m_median_note ), timed >= max_store_history ? "Median of the last %u finished runs" : "Median of %u finished runs",
 			               static_cast< unsigned >( timed ) );
 
 		view.m_has_best = chamber.m_local_pb_ticks != no_time;

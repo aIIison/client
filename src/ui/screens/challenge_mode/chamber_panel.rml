@@ -2,29 +2,40 @@
 	Template for the chamber panel (p2sr-chamber-panel, #491): the challenge
 	mode browser's sidebar, which the pause menu's Select chamber shows too.
 	Inject it with an inline template element whose src is p2sr-chamber-panel
-	at the top of a card with the detail class: it adds the card's title row
-	and its scrolling body. The screen's own row of buttons with the actions
-	class follows it. The document links this file and the theme's
-	dropdown.rml as templates and chamber_panel.rcss as a style sheet, and
-	binds a ChamberPanel (features/cm/chamber_panel.h) into its model. panel_tab is
-	the open tab (cm::panel_tab_t: 0 the runs, 1 the PB history, 2 the stats,
-	3 the board). The board is the chamber's (task 3.11):
-	board_rows are its top places and the ones around the player's, each
-	with Watch (the run's demo) and Video (its page in the browser); in coop each player has a Watch (#714). The PB
-	is the better of the player's board time and their local PB; pb_note
-	says which. The PB history shows pb_history, the board's and the local PBs
-	merged (#166). panel_waiting says which of them still wait for the boards
-	(#643): 1 the PB history, 2 the numbers too. compare_rows is the one choice row, the timer's Compare
-	against setting, with the theme's dropdown (#250). On the board,
-	compare_run(row) makes a run what the splits compare against (#304);
-	compare_line and compare_note say which run and how far its splits got,
-	and entry.compared marks its row. While a recorded partner is offered
-	(can_practice), a coop row with a demo has practice_partner(row), which
-	starts the chamber with that run's partner (#857). The stats are the chamber's attempt
-	stats (#614), the p2sr-attempt-stats template; this template's head
-	links it and its style sheet, so the documents need nothing more. Keep
-	markup out of this comment: RmlUi finds the template's head and body by
-	searching for their tags.
+	at the top of a card with the detail class: it adds the card's title row,
+	its scrolling body and the run settings under it. The screen's own row of
+	buttons with the actions class follows it. The document links this file
+	and the theme's dropdown.rml as templates and chamber_panel.rcss as a
+	style sheet, and binds a ChamberPanel (features/cm/chamber_panel.h) into
+	its model. panel_tab is the open tab (cm::panel_tab_t: 0 the runs, 1 the
+	PB history, 2 the stats, 3 the board). The PB, WR, gap and rank head the
+	runs and the PB history; on the stats and the board they fold into one
+	compact line, so more rows fit (#876). The board is the chamber's (task
+	3.11): board_rows are its top places and the ones around the player's,
+	each with Watch (the run's demo) and Video (its page in the browser); in
+	coop each player has a Watch (#714), and board_coop shows the robots' key.
+	The PB is the better of the player's board time and their local PB;
+	pb_note says which, on a line of its own. The PB history shows
+	pb_history, the board's and the local PBs merged (#166). panel_waiting
+	says which of them still wait for the boards (#643): 1 the PB history, 2
+	the numbers too; a muted dash or line holds their place meanwhile. The
+	run settings (#876) stay in view under the body: compare_rows is the one
+	choice row, the timer's Compare against setting, with vs PB and vs WR one
+	click away (row.entry is the timer::comparison_t it holds) and the
+	theme's dropdown (#250) for the rest, then the three toggles. On the
+	board, compare_run(row) makes a run what the splits compare against
+	(#304); compare_line and compare_note say which run and how far its
+	splits got, and entry.compared marks its row. While a recorded partner
+	is offered (can_practice), a coop row with a demo has
+	practice_partner(row), which starts the chamber with that run's partner
+	(#857). panel_focus is the keyboard's focus (cm::panel_focus_t: -1 none,
+	0 Compare against, 1 to 3 the toggles, 4 and up a board row by its row)
+	with the focus ring, and board_button the focused row's button
+	(cm::board_button_t). The stats are the chamber's attempt stats (#614),
+	the p2sr-attempt-stats template; this template's head links it and its
+	style sheet, so the documents need nothing more. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
 -->
 <template name="p2sr-chamber-panel">
 <head>
@@ -40,17 +51,27 @@
 		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
 		<div class="segment" data-class-selected="panel_tab == 1" data-event-click="history_tab(1)">PB history</div>
 		<div class="segment" data-class-selected="panel_tab == 2" data-event-click="stats_tab(1)">Stats</div>
-		<div class="segment" data-if="has_board" data-class-selected="panel_tab == 3" data-event-click="board_tab(1)">Board</div>
+		<div class="segment swap" data-class-hidden="!has_board" data-class-selected="panel_tab == 3" data-event-click="board_tab(1)">Board</div>
 	</div>
 
 	<div class="detail-body">
-		<div class="row spread" data-class-waiting="panel_waiting == 2" style="align-items: flex-end; gap: 16dp; flex-wrap: wrap;">
-			<div class="stat large" style="flex: 1 0 auto;"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5 late" data-if="pb_note != ''">{{ pb_note }}</div></div>
-			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-				<div class="stat small"><div class="stat-label">World record</div><div class="stat-value late">{{ world_record }}</div></div>
-				<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
-				<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value late">{{ rank }}</div></div>
+		<div class="pb-summary swap" data-class-hidden="panel_tab &gt;= 2" data-class-waiting="panel_waiting == 2">
+			<div class="pb-numbers">
+				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text loading">Loading the board…</span></div></div>
+				<div class="row pb-board">
+					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></div></div>
+					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></div></div>
+					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value pending"><span class="late">{{ rank }}</span><span class="pending-text">—</span></div></div>
+				</div>
 			</div>
+			<span class="caption text-5 pb-note late">{{ pb_note }}</span>
+		</div>
+
+		<div class="pb-compact swap" data-class-hidden="panel_tab &lt; 2" data-class-waiting="panel_waiting == 2">
+			<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">Gap</span><span class="mono compact-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending"><span class="late">{{ rank }}</span><span class="pending-text">—</span></span></span>
 		</div>
 
 		<div class="download swap" data-class-hidden="!downloading">
@@ -58,44 +79,44 @@
 			<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
 			<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
 		</div>
-		<span class="board-line appear" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+		<span class="board-line swap" data-class-hidden="downloading || download == ''">{{ download }}</span>
 
 		<div class="board swap" data-class-hidden="panel_tab != 3">
-			<div class="row spread" style="align-items: baseline;">
-				<span class="session-line">Your place: {{ board_rank }}</span>
+			<div class="row spread board-head">
+				<span class="session-line">{{ board_rank }}</span>
 				<span class="caption text-5">{{ board_note }}</span>
 			</div>
-			<div class="compare-run" data-if="can_compare" data-class-comparing="comparing">
+			<div class="compare-run swap" data-class-hidden="!can_compare" data-class-comparing="comparing">
 				<span class="board-line">{{ compare_line }}</span>
-				<span class="caption text-5">{{ compare_note }}</span>
+				<span class="caption text-5 swap" data-class-hidden="!comparing">{{ compare_note }}</span>
 			</div>
-			<div class="board-roles" data-if="board_rows.size &gt; 0 &amp;&amp; board_rows[0].coop">
+			<div class="board-roles swap" data-class-hidden="!board_coop">
 				<span class="atlas">Atlas (blue)</span>
 				<span class="pbody">P-body (orange)</span>
 			</div>
 			<div data-for="entry : board_rows">
-				<div class="board-gap" data-if="entry.gap_before">···</div>
-				<div class="board-row" data-class-coop="entry.coop" data-class-practice="entry.coop &amp;&amp; can_practice" data-class-you="entry.you" data-class-compared="entry.compared">
+				<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
+				<div class="board-row" data-class-coop="entry.coop" data-class-practice="entry.coop &amp;&amp; can_practice" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
 					<span class="mono board-rank">{{ entry.rank }}</span>
-					<span class="board-name" data-if="!entry.coop">{{ entry.name }}</span>
-					<div class="board-players" data-if="entry.coop">
+					<span class="board-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
+					<div class="board-players swap" data-class-hidden="!entry.coop">
 						<div class="board-player" data-class-atlas="entry.roles">
 							<span class="board-name">{{ entry.runner }}</span>
-							<div class="button small" data-if="entry.has_demo" data-event-click="watch_run(entry.row, 0)">Watch</div>
-							<span class="no-demo" data-if="!entry.has_demo">No demo</span>
+							<div class="button small reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)">Watch</div>
+							<span class="no-demo reveal" data-class-hidden="entry.has_demo">No demo</span>
 						</div>
 						<div class="board-player" data-class-pbody="entry.roles">
 							<span class="board-name">{{ entry.partner }}</span>
-							<div class="button small" data-if="entry.partner_has_demo" data-event-click="watch_run(entry.row, 1)">Watch</div>
-							<span class="no-demo" data-if="!entry.partner_has_demo">No demo</span>
+							<div class="button small reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 2" data-event-click="watch_run(entry.row, 1)">Watch</div>
+							<span class="no-demo reveal" data-class-hidden="entry.partner_has_demo">No demo</span>
 						</div>
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 					<div class="board-buttons">
-						<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
-						<div class="board-link" data-if="!entry.coop"><div class="button small" data-if="entry.has_demo" data-event-click="watch_run(entry.row, 0)">Watch</div></div>
-						<div class="board-link" data-if="!entry.coop || entry.has_video"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
-						<div class="board-practice" data-if="entry.coop &amp;&amp; can_practice"><div class="button small" data-if="entry.has_demo || entry.partner_has_demo" data-event-click="practice_partner(entry.row)">Practice with this partner</div></div>
+						<div class="board-compare swap" data-class-hidden="!can_compare"><div class="button small compare" data-class-on="entry.compared" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 0" data-event-click="compare_run(entry.row)">Compare</div></div>
+						<div class="board-link swap" data-class-hidden="entry.coop"><div class="button small reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)">Watch</div></div>
+						<div class="board-link swap" data-class-hidden="entry.coop &amp;&amp; !entry.has_video"><div class="button small reveal" data-class-hidden="!entry.has_video" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 3" data-event-click="watch_video(entry.row)">Video</div></div>
+						<div class="board-practice swap" data-class-hidden="!entry.coop || !can_practice"><div class="button small reveal" data-class-hidden="!entry.has_demo &amp;&amp; !entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 4" data-event-click="practice_partner(entry.row)">Practice with this partner</div></div>
 					</div>
 				</div>
 			</div>
@@ -106,12 +127,12 @@
 				<span class="session-line">Last 16 finished attempts</span>
 				<span class="caption text-5">{{ median }}</span>
 			</div>
-			<div class="bars" data-if="bars.size &gt; 0">
+			<div class="bars swap" data-class-hidden="bars.size == 0">
 				<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
 			</div>
 			<div class="no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
-			<span class="session-line">{{ session }}</span>
-			<div class="reset-list" data-if="resets.size &gt; 0">
+			<span class="session-line swap" data-class-hidden="session == ''">{{ session }}</span>
+			<div class="reset-list swap" data-class-hidden="resets.size == 0">
 				<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
 			</div>
 		</div>
@@ -126,29 +147,32 @@
 				<span class="pb-date">{{ entry.date }}</span>
 				<span class="pb-source">{{ entry.source }}</span>
 			</div>
-			<div class="no-history swap" data-class-hidden="pb_history.size != 0">No PB yet.</div>
+			<div class="no-history pending swap" data-class-hidden="pb_history.size != 0"><span class="late">No PB yet.</span><span class="pending-text loading">Loading the board…</span></div>
 		</div>
 
 		<div class="panel-stats swap" data-class-hidden="panel_tab != 2">
 			<template src="p2sr-attempt-stats"/>
 		</div>
+	</div>
 
-		<div class="column" style="gap: 4dp;" data-if="panel_tab &lt; 2">
-			<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
-				<div class="setting-text"><span class="setting-label">Ghost</span><span class="setting-description">Race the run your splits compare against</span></div>
-				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
+	<div class="run-settings">
+		<div class="run-compare" data-for="row : compare_rows" data-class-focused="panel_focus == 0">
+			<span class="run-label">Compare against</span>
+			<div class="segmented compare-quick">
+				<div class="segment" data-class-selected="row.entry == 0" data-event-click="compare_with(0)">vs PB</div>
+				<div class="segment" data-class-selected="row.entry == 2" data-event-click="compare_with(2)">vs WR</div>
 			</div>
-			<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">
-				<div class="setting-text"><span class="setting-label">Auto-restart when behind</span><span class="setting-description">Restarts once you fall behind PB pace</span></div>
-				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
+			<div class="compare-choice"><template src="p2sr-dropdown"/></div>
+		</div>
+		<div class="run-toggles">
+			<div class="run-toggle" data-class-disabled="!ghost_available" data-class-focused="panel_focus == 1" data-event-click="toggle(0)">
+				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div><span>Ghost</span>
 			</div>
-			<div class="setting" data-class-disabled="!record_demo_available" data-event-click="toggle(2)">
-				<div class="setting-text"><span class="setting-label">Record demo</span><span class="setting-description">Saves every attempt, keeps PBs forever</span></div>
-				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div>
+			<div class="run-toggle" data-class-disabled="!auto_restart_available" data-class-focused="panel_focus == 2" data-event-click="toggle(1)">
+				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div><span>Auto-restart when behind</span>
 			</div>
-			<div class="setting compare-row" data-for="row : compare_rows">
-				<div class="setting-text"><span class="setting-label">Compare against</span><span class="setting-description">What your splits are measured against</span></div>
-				<div class="compare-choice"><template src="p2sr-dropdown"/></div>
+			<div class="run-toggle" data-class-disabled="!record_demo_available" data-class-focused="panel_focus == 3" data-event-click="toggle(2)">
+				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div><span>Record demo</span>
 			</div>
 		</div>
 	</div>

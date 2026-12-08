@@ -20,6 +20,10 @@ namespace p2sr::cm {
 	// single player chapters first, then the coop courses (cm_chapters).
 	inline constexpr std::size_t chapter_count{ sizeof( cm_chapters ) / sizeof( cm_chapters[ 0 ] ) };
 
+	// a chamber's place in its chapter or course (into cm_maps), from 1; 0
+	// for an index out of range.
+	std::uint32_t chamber_number( std::size_t index ) noexcept;
+
 	// a chamber's place (into cm_maps): "Chamber 02 · Chapter 1"; empty for
 	// an index out of range.
 	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept;
@@ -123,10 +127,10 @@ namespace p2sr::cm {
 		bool                                           m_has_pb;
 		bool                                           m_has_gap;
 		bool                                           m_gap_behind;
-		char                                           m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"
+		char                                           m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"; empty without history
 		std::array< bar_t, attempts::max_graph_bars >  m_bars;
 		std::size_t                                    m_bar_count;
-		char                                           m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"
+		char                                           m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"; empty for a chamber never finished
 		std::array< hud::reset_row_t, max_reset_rows > m_resets;
 		std::size_t                                    m_reset_count;
 		pb_source_t                                    m_pb_source;
