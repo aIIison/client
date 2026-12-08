@@ -206,8 +206,12 @@ namespace p2sr::triggers {
 		}
 		m_dirty    = false;
 		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
+		m_undo.clear( );
+		seal( );
 	}
 
+	// the undo steps stay: after an import is kept, undo puts back the set
+	// from before it.
 	void Editor::replace( const trigger_set_t& set, bool dirty ) {
 		m_set      = set;
 		m_dirty    = dirty;
@@ -231,6 +235,8 @@ namespace p2sr::triggers {
 		m_origin   = set_origin_t::none;
 		m_dirty    = false;
 		m_selected = -1;
+		m_undo.clear( );
+		seal( );
 	}
 
 	bool Editor::select( std::int32_t index ) noexcept {
@@ -293,6 +299,7 @@ namespace p2sr::triggers {
 	}
 
 	void Editor::append( rule_t rule ) {
+		remember( "Added " + rule.m_name );
 		m_set.m_rules.push_back( std::move( rule ) );
 		m_selected = static_cast< std::int32_t >( m_set.m_rules.size( ) - 1 );
 		m_dirty    = true;
@@ -303,6 +310,7 @@ namespace p2sr::triggers {
 			return false;
 
 		const std::string name = m_set.m_rules[ index ].m_name;
+		remember( "Removed " + name );
 		m_set.m_rules.erase( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( index ) );
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == name )
@@ -321,6 +329,7 @@ namespace p2sr::triggers {
 		if( index >= m_set.m_rules.size( ) || target < 0 || target >= static_cast< std::int64_t >( m_set.m_rules.size( ) ) )
 			return false;
 
+		remember( "Moved " + m_set.m_rules[ index ].m_name + ( by < 0 ? " up" : " down" ) );
 		rule_t rule = std::move( m_set.m_rules[ index ] );
 		m_set.m_rules.erase( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( index ) );
 		m_set.m_rules.insert( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( target ), std::move( rule ) );
@@ -337,6 +346,7 @@ namespace p2sr::triggers {
 		if( current == name )
 			return true;
 
+		remember( "Renamed " + current, merge_t::rename, index );
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == current )
 				rule.m_after = name;
@@ -350,16 +360,26 @@ namespace p2sr::triggers {
 		if( index >= m_set.m_rules.size( ) || action >= action_t::count )
 			return false;
 
-		m_set.m_rules[ index ].m_action = action;
-		m_dirty                         = true;
+		rule_t& rule = m_set.m_rules[ index ];
+		if( rule.m_action == action )
+			return true;
+
+		remember( "Changed " + rule.m_name + "'s action" );
+		rule.m_action = action;
+		m_dirty       = true;
 		return true;
 	}
 
 	bool Editor::set_zone( std::size_t index, const zone_t& zone ) {
+		return apply_zone( index, zone, merge_t::zone, "Changed " );
+	}
+
+	bool Editor::apply_zone( std::size_t index, const zone_t& zone, merge_t merge, const char* verb ) {
 		rule_t* rule = zone_rule( index );
 		if( !rule || !( zone.m_size.m_x > 0.0f ) || !( zone.m_size.m_y > 0.0f ) || !( zone.m_size.m_z > 0.0f ) )
 			return false;
 
+		remember( verb + rule->m_name + ( merge == merge_t::zone ? "'s zone" : "" ), merge, index );
 		rule->m_zone         = zone;
 		rule->m_zone.m_angle = wrap_degrees( zone.m_angle );
 		m_dirty              = true;
@@ -383,7 +403,7 @@ namespace p2sr::triggers {
 
 		zone_t zone = rule->m_zone;
 		zone.m_angle += degrees;
-		return set_zone( index, zone );
+		return apply_zone( index, zone, merge_t::turn, "Turned " );
 	}
 
 	bool Editor::save( const char* user_data, std::string& error ) {
@@ -406,7 +426,40 @@ namespace p2sr::triggers {
 
 		m_origin = set_origin_t::user;
 		m_dirty  = false;
+		// the file holds this set now: any step back differs from it.
+		for( undo_step_t& step : m_undo )
+			step.m_dirty = true;
+		seal( );
 		return true;
+	}
+
+	const std::string& Editor::undo_label( ) const noexcept {
+		static const std::string none;
+		return m_undo.empty( ) ? none : m_undo.back( ).m_label;
+	}
+
+	bool Editor::undo( ) {
+		if( m_undo.empty( ) )
+			return false;
+
+		undo_step_t& step = m_undo.back( );
+		m_set             = std::move( step.m_set );
+		m_selected        = step.m_selected;
+		m_dirty           = step.m_dirty;
+		m_undo.pop_back( );
+		seal( );
+		return true;
+	}
+
+	void Editor::remember( std::string label, merge_t merge, std::size_t index ) {
+		if( merge != merge_t::none && merge == m_merge && index == m_merge_index && !m_undo.empty( ) )
+			return;
+
+		if( m_undo.size( ) >= undo_depth )
+			m_undo.erase( m_undo.begin( ) );
+		m_undo.push_back( { m_set, m_selected, m_dirty, std::move( label ) } );
+		m_merge       = merge;
+		m_merge_index = index;
 	}
 
 	rule_t* Editor::zone_rule( std::size_t index ) noexcept {

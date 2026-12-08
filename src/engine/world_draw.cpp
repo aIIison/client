@@ -279,7 +279,44 @@ namespace p2sr {
 		return drawn;
 	}
 
+	void WorldDraw::set_label_shade( shade_side_t side, float width ) noexcept {
+		m_shade_side   = side;
+		m_shade_target = width > 0.0f ? width : 0.0f;
+		// a side that starts dimming starts at its full width.
+		const std::size_t index = side == shade_side_t::left ? 0 : 1;
+		if( side != shade_side_t::none && m_shade_amount[ index ] <= 0.0f )
+			m_shade_width[ index ] = m_shade_target;
+	}
+
+	float WorldDraw::label_shade( float x, float width, float dp ) const noexcept {
+		// labels this far past the panel's edge start to dim, in dp.
+		constexpr float ramp = 48.0f;
+		float           kept = 1.0f;
+		if( m_shade_amount[ 0 ] > 0.0f ) {
+			const float edge = m_shade_width[ 0 ] * dp;
+			kept -= ( 1.0f - label_shade_alpha ) * overlay::ease_out( m_shade_amount[ 0 ] ) * ( 1.0f - overlay::smooth( edge, edge + ramp * dp, x ) );
+		}
+		if( m_shade_amount[ 1 ] > 0.0f ) {
+			const float edge = width - m_shade_width[ 1 ] * dp;
+			kept -= ( 1.0f - label_shade_alpha ) * overlay::ease_out( m_shade_amount[ 1 ] ) * overlay::smooth( edge - ramp * dp, edge, x );
+		}
+
+		return kept < label_shade_alpha ? label_shade_alpha : kept;
+	}
+
 	void WorldDraw::advance( float step ) noexcept {
+		// the label shade: the side set dims in, the other fades out, and the
+		// width eases to the one set.
+		for( std::size_t side = 0; side < 2; ++side ) {
+			const bool  on         = m_shade_side == ( side == 0 ? shade_side_t::left : shade_side_t::right );
+			const float amount     = m_shade_amount[ side ] + ( on ? step : -step );
+			m_shade_amount[ side ] = amount < 0.0f ? 0.0f : ( amount > 1.0f ? 1.0f : amount );
+			if( on ) {
+				const float gap       = m_shade_target - m_shade_width[ side ];
+				m_shade_width[ side ] = std::fabs( gap ) < 0.5f || step >= 1.0f ? m_shade_target : m_shade_width[ side ] + gap * step;
+			}
+		}
+
 		constexpr std::size_t layers = static_cast< std::size_t >( draw_layer_t::count );
 		bool                  live[ layers ]{ };
 		for( std::size_t index = 0; index < m_count; ++index )
@@ -436,7 +473,7 @@ namespace p2sr {
 				screen_point_t at{ };
 				if( !world_to_screen( view, shape.m_a, width, height, at.m_x, at.m_y, at.m_w ) || at.m_w < near || label_count >= ScreenLines::label_capacity )
 					break;
-				const float opacity = alpha * label_fade( at.m_w );
+				const float opacity = alpha * label_fade( at.m_w ) * label_shade( at.m_x, width, dp );
 				if( opacity <= 0.004f )
 					break;
 				screen_label_t& label = labels[ label_count++ ];

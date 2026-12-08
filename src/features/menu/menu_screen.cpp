@@ -193,8 +193,8 @@ namespace p2sr::menu {
 		publish( );
 	}
 
-	void MenuScreen::set_badge( const char* text, bool legal ) {
-		if( m_badge.set( text, legal ) )
+	void MenuScreen::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) )
 			publish( );
 	}
 

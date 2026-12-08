@@ -146,8 +146,8 @@ namespace p2sr::pause {
 			return m_open;
 		}
 
-		// the tag next to the switch: the run badge's text and whether it says legal.
-		void set_badge( const char* text, bool legal );
+		// the run badge next to the switch: its text and level.
+		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down move through the entries, Enter activates, Escape
 		// resumes, Tab switches the mode, F1 opens the settings. in the

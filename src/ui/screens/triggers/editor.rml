@@ -16,33 +16,81 @@
 		their own beside it (#661). selected_action is action_t: 1 start,
 		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml,
 		#616) over the world: export the set, or import one for this map.
+		The panel moves to the screen's other side (panel_left) and folds to
+		its title bar (collapsed), sliding and fading; Undo and Ctrl+Z take
+		back the last change, and Stop editing with unsaved changes asks
+		Save / Discard / Cancel in place of the buttons (stop_prompt, #874).
 	-->
 	<style>
 		body {
 			background-color: transparent;
 		}
 
-		.editor {
-			display: flex;
-			flex-direction: row;
+		/* the world takes the presses everywhere the panels don't. */
+		.world {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
 			height: 100%;
 		}
 
-		.world {
-			flex: 1 1 auto;
-			height: 100%;
+		/* a track places a panel on the screen's right or, with .left, its
+		   left. left and margin-left move together, so the panel slides
+		   across instead of jumping. it lets the clicks through around the
+		   panel. */
+		.track {
+			position: absolute;
+			top: 24dp;
+			left: 100%;
+			pointer-events: none;
+			transition: left margin-left 0.2s quadratic-out;
+		}
+
+		.panel-track {
+			bottom: 24dp;
+			width: 480dp;
+			margin-left: -504dp;
+		}
+
+		.panel-track.left {
+			left: 0%;
+			margin-left: 24dp;
 		}
 
 		.panel {
 			display: flex;
 			flex-direction: column;
-			flex: 0 0 440dp;
-			margin: 24dp;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
 			padding: 20dp;
 			gap: 14dp;
 			border-radius: 14dp;
 			background-color: #0E0F11E6;
 			border: 1dp #FFFFFF14;
+			pointer-events: auto;
+		}
+
+		/* folded: the title bar alone, where the panel's top was. */
+		.panel-bar {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			box-sizing: border-box;
+			padding: 12dp 12dp 12dp 20dp;
+			border-radius: 14dp;
+			background-color: #0E0F11E6;
+			border: 1dp #FFFFFF14;
+			pointer-events: auto;
+		}
+
+		.panel-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 10dp;
 		}
 
 		.panel-title {
@@ -51,11 +99,11 @@
 			color: #FFFFFF;
 		}
 
-		.section {
-			font-size: 12dp;
-			font-weight: 600;
-			color: #9BA1AB;
-			margin-top: 6dp;
+		.head-tools {
+			display: flex;
+			flex-direction: row;
+			gap: 6dp;
+			margin-left: auto;
 		}
 
 		/* the rules take what the rest of the panel leaves, and scroll. */
@@ -121,10 +169,6 @@
 			border: 1dp #FFFFFF14;
 		}
 
-		.selected-block .section {
-			margin-top: 0;
-		}
-
 		.controls {
 			display: flex;
 			flex-direction: row;
@@ -145,27 +189,50 @@
 		}
 
 		.detail {
-			min-height: 18dp;
 			font-family: "JetBrains Mono";
 			font-size: 12dp;
 			color: #B4B9C1;
 		}
 
-		/* the inputs' own panel, left of the editor's. */
-		.inputs-panel {
-			position: absolute;
-			z-index: 2;
-			top: 24dp;
-			right: 518dp;
+		/* the zone's place, size and turn, each under its label; an input's
+		   detail takes the same room, so the block keeps its height. */
+		.readout {
+			min-height: 34dp;
+		}
+
+		.readout-cells {
+			display: flex;
+			flex-direction: row;
+			gap: 20dp;
+		}
+
+		.readout-cell {
 			display: flex;
 			flex-direction: column;
+			gap: 3dp;
+		}
+
+		/* the inputs' own panel, beside the editor's on the side it is on. */
+		.inputs-track {
 			width: 340dp;
+			margin-left: -858dp;
+		}
+
+		.inputs-track.left {
+			left: 0%;
+			margin-left: 518dp;
+		}
+
+		.inputs-panel {
+			display: flex;
+			flex-direction: column;
 			padding: 16dp;
 			gap: 10dp;
 			box-sizing: border-box;
 			border-radius: 14dp;
 			background-color: #0E0F11E6;
 			border: 1dp #FFFFFF14;
+			pointer-events: auto;
 		}
 
 		.inputs {
@@ -201,33 +268,56 @@
 			color: #B4B9C1;
 		}
 
-		/* the Share panel sits over the world, left of the editor panel
-		   (506dp with its padding and margin) and of the inputs while they show. */
+		/* Stop editing's question, in place of the panel's buttons. */
+		.stop-prompt {
+			gap: 12dp;
+			padding: 14dp;
+			border-radius: 12dp;
+			border: 1dp #FF9A4D59;
+			background-color: #FF9A4D14;
+		}
+
+		/* the Share panel sits over the world beside the editor panel (506dp
+		   with its margin) and the inputs while they show, on its side. */
 		.share-track {
 			width: auto;
 			right: 506dp;
-			transition: right 0.12s quadratic-out;
+			transition: left right 0.2s quadratic-out;
 		}
 
 		.share-track.beside {
 			right: 858dp;
 		}
+
+		.share-track.left {
+			left: 506dp;
+			right: 0dp;
+		}
+
+		.share-track.left.beside {
+			left: 858dp;
+		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="trigger_editor" data-event-keydown="key(ev.key_identifier)" data-event-mouseup="release()">
-	<div class="editor">
-		<div class="world" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)" data-event-mousemove="drag(ev.mouse_x, ev.mouse_y)"/>
-		<div class="panel">
-			<div class="row spread">
+<body template="p2sr-screen" data-model="trigger_editor" data-event-keydown="key(ev.key_identifier, ev.ctrl_key)" data-event-mouseup="release()">
+	<div class="world" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)" data-event-mousemove="drag(ev.mouse_x, ev.mouse_y)"/>
+
+	<div class="track panel-track" data-class-left="panel_left">
+		<div class="panel reveal" data-class-hidden="collapsed">
+			<div class="panel-head">
 				<span class="panel-title">Trigger editor</span>
-				<span class="badge behind" data-if="dirty">Unsaved</span>
+				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Collapse</div>
+				</div>
 			</div>
 			<div class="column">
 				<span class="text-strong">{{ title }}</span>
 				<span class="caption text-3">{{ origin }}</span>
 			</div>
 
-			<div class="section">SPLITS, IN ORDER</div>
+			<span class="eyebrow">Splits, in order</span>
 			<div class="rules">
 				<div class="rule" data-for="rule : rules" data-class-selected="rule.selected" data-event-click="select(rule.index)">
 					<keep-in-view data-attrif-on="rule.selected"/><span class="rule-kind">{{ rule.kind }}</span><div class="rule-name"><div>{{ rule.name }}</div><div class="caption text-3 swap" data-class-hidden="!rule.missing">Map trigger not in this level</div></div><span class="rule-action">{{ rule.action }}</span>
@@ -241,11 +331,12 @@
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="up()">Up</div>
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="down()">Down</div>
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>
+				<div class="button small" data-class-disabled="!can_undo" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
 			</div>
 
 			<div class="column">
 				<div class="selected-block">
-					<div class="section">{{ selected_kind }}</div>
+					<span class="eyebrow">{{ selected_kind }}</span>
 					<div class="controls part" data-class-off="!has_selection">
 						<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
 					</div>
@@ -261,12 +352,29 @@
 						<div class="button small" data-event-click="rotate(1)">Turn right</div>
 						<span class="caption text-3">Drag a face's handle in the world to resize, the centre to move.</span>
 					</div>
-					<span class="detail">{{ zone_text }}</span>
+					<div class="readout">
+						<div class="readout-cells swap" data-class-hidden="!selected_zone">
+							<div class="readout-cell"><span class="eyebrow">Centre</span><span class="detail">{{ zone_centre }}</span></div>
+							<div class="readout-cell"><span class="eyebrow">Size</span><span class="detail">{{ zone_size }}</span></div>
+							<div class="readout-cell"><span class="eyebrow">Turn</span><span class="detail">{{ zone_turn }}</span></div>
+						</div>
+						<div class="readout-cell swap" data-class-hidden="selected_zone || zone_text == ''">
+							<span class="eyebrow">Fires on</span><span class="detail">{{ zone_text }}</span>
+						</div>
+					</div>
 				</div>
 			</div>
 
 			<span class="message">{{ message }}</span>
-			<div class="controls">
+			<div class="column stop-prompt swap" data-class-hidden="!stop_prompt">
+				<span class="body-s text">Save your changes before you stop editing?</span>
+				<div class="controls">
+					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
+					<div class="button small" data-event-click="discard()">Discard</div>
+					<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+				</div>
+			</div>
+			<div class="controls swap" data-class-hidden="stop_prompt">
 				<div class="button small primary" data-event-click="save()">Save and test</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<div class="button small" data-event-click="stop()">Stop editing</div>
@@ -275,22 +383,35 @@
 				<span class="hint"><span class="kbd">Esc</span>Hide; zones stay drawn</span>
 			</div>
 		</div>
-	</div>
 
-	<div class="inputs-panel reveal" data-class-hidden="!inputs_open">
-		<div class="row spread">
-			<span class="text-strong">Inputs that just fired</span>
-			<div class="button small" data-event-click="inputs()">Close</div>
-		</div>
-		<span class="reason swap" data-class-hidden="can_pick">{{ inputs_reason }}</span>
-		<span class="reason swap" data-class-hidden="!can_pick || input_total != 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>
-		<div class="inputs swap" data-class-hidden="!can_pick || input_total == 0">
-			<div class="input" data-for="input : inputs" data-event-click="pick(input.index)">
-				<span class="input-name">{{ input.name }}</span><span class="detail">{{ input.detail }}</span>
+		<div class="panel-bar reveal" data-class-hidden="!collapsed">
+			<div class="panel-head">
+				<span class="panel-title">Trigger editor</span>
+				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Expand</div>
+				</div>
 			</div>
 		</div>
 	</div>
 
-	<div class="share-track" data-class-beside="inputs_open"><template src="p2sr-share-panel"/></div>
+	<div class="track inputs-track" data-class-left="panel_left">
+		<div class="inputs-panel reveal" data-class-hidden="!inputs_open || collapsed">
+			<div class="row spread">
+				<span class="text-strong">Inputs that just fired</span>
+				<div class="button small" data-event-click="inputs()">Close</div>
+			</div>
+			<span class="reason swap" data-class-hidden="can_pick">{{ inputs_reason }}</span>
+			<span class="reason swap" data-class-hidden="!can_pick || input_total != 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>
+			<div class="inputs swap" data-class-hidden="!can_pick || input_total == 0">
+				<div class="input" data-for="input : inputs" data-event-click="pick(input.index)">
+					<span class="input-name">{{ input.name }}</span><span class="detail">{{ input.detail }}</span>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="share-track" data-class-beside="inputs_open" data-class-left="panel_left"><template src="p2sr-share-panel"/></div>
 </body>
 </rml>

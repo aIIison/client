@@ -38,6 +38,21 @@ namespace p2sr::run_mode {
 		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons;
 	}
 
+	const char* level_class( badge_level_t level ) noexcept {
+		switch( level ) {
+		case badge_level_t::legal:
+			return "legal";
+		case badge_level_t::unverified:
+			return "unverified";
+		case badge_level_t::not_legal:
+			return "not-legal";
+		case badge_level_t::practice:
+			break;
+		}
+
+		return "practice";
+	}
+
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,

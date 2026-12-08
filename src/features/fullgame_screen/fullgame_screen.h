@@ -165,7 +165,7 @@ namespace p2sr::fullgame {
 			return m_open;
 		}
 
-		void set_badge( const char* text, bool legal );
+		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Left/Right the group, Up/Down the category, Enter Play,
 		// P Practice, C Continue, Escape back to the menu.

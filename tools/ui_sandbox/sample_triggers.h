@@ -14,10 +14,13 @@
 #include <memory>
 #include <string>
 
-// ui_sandbox --triggers [page|editor]: the Triggers page in Settings over a
-// made-up user data folder (base sets at a commit, two of the player's own),
-// or the trigger editor's panel in practice mode on sp_a1_intro3 with a few
-// entity inputs that just fired. The editor draws its zones through the
+// ui_sandbox --triggers [page|revert|make|editor|...]: the Triggers page in
+// Settings over a made-up user data folder (base sets at a commit, two of the
+// player's own; revert: one asking before it goes; make: a chamber without a
+// set loaded), or the trigger editor's panel in practice mode on sp_a1_intro3
+// with a few entity inputs that just fired (removed: a rule taken out, with
+// Undo; stop: Stop editing's prompt; left, collapsed: the panel moved or
+// folded; inputs: the inputs' panel). The editor draws its zones through the
 // world overlay with a fixed camera, so dragging a handle with the mouse
 // works here as in game. The folder is a temporary one, removed at the end.
 namespace p2sr::sandbox {

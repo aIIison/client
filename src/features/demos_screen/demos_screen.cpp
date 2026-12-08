@@ -217,8 +217,8 @@ namespace p2sr::demos {
 		m_open = false;
 	}
 
-	void DemosScreen::set_badge( const char* text, bool legal ) {
-		if( m_badge.set( text, legal ) )
+	void DemosScreen::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) )
 			publish( );
 	}
 
