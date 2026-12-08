@@ -100,6 +100,15 @@ namespace p2sr::console {
 				const setting_id_t found   = config.find( engine_settings[ index ].m_info.m_name );
 				m_engine_settings[ index ] = found != invalid_setting ? found : config.add( engine_settings[ index ].m_info );
 			}
+			m_filter_setting = config.find( filter_setting );
+			if( m_filter_setting == invalid_setting )
+				m_filter_setting = config.add( { filter_setting, "client", "Console", "Filter",
+				                                 "The console shows only the lines that contain this text, ignoring case; empty shows every line. The console's Filter box changes it too.",
+				                                 setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
+			if( m_filter_setting != invalid_setting ) {
+				const std::lock_guard lock{ m_mutex };
+				m_filter.set( config.text( m_filter_setting ) );
+			}
 			m_listening_config = config.add_listener( &on_setting, this );
 			m_engine_pending   = ( 1u << engine_setting_count ) - 1;
 		}
@@ -283,6 +292,8 @@ namespace p2sr::console {
 	}
 
 	void Console::remove( ) {
+		close( );
+		keep_filter( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
@@ -336,6 +347,7 @@ namespace p2sr::console {
 		if( m_sources.m_ui )
 			m_sources.m_ui->close( screen_id );
 		save_history( );
+		keep_filter( );
 		// the next open lists what the game has registered by then.
 		m_completions.clear( );
 	}
@@ -788,8 +800,10 @@ namespace p2sr::console {
 		if( state == m_built_revision && revision == m_built_log && !m_rows_stale )
 			return;
 
-		if( state != m_built_revision )
+		if( state != m_built_revision ) {
+			store_filter( );
 			build_fields( );
+		}
 		build_rows( *log );
 		m_built_revision = state;
 		m_built_log      = revision;
@@ -893,8 +907,47 @@ namespace p2sr::console {
 		}
 	}
 
+	// the filter box's text into its setting when they differ; game thread.
+	void Console::store_filter( ) {
+		if( !m_sources.m_config || m_filter_setting == invalid_setting )
+			return;
+
+		char text[ LineEditor::capacity ];
+		{
+			const std::lock_guard lock{ m_mutex };
+			if( std::strcmp( m_filter.text( ), m_sources.m_config->text( m_filter_setting ) ) == 0 )
+				return;
+			copy_text( text, m_filter.text( ) );
+		}
+		m_filter_unsaved = m_sources.m_config->set_text( m_filter_setting, text ) || m_filter_unsaved;
+	}
+
+	// the filter stored and, when the box changed it, saved: as the console
+	// closes and goes away.
+	void Console::keep_filter( ) {
+		store_filter( );
+		if( m_filter_unsaved && m_sources.m_config )
+			m_sources.m_config->save( );
+		m_filter_unsaved = false;
+	}
+
+	std::string Console::filter( ) const {
+		const std::lock_guard lock{ m_mutex };
+		return m_filter.text( );
+	}
+
 	void Console::on_setting( void* context, setting_id_t setting ) {
 		auto& console = *static_cast< Console* >( context );
+		// the Settings row: the box shows its text.
+		if( setting == console.m_filter_setting && console.m_sources.m_config ) {
+			const char*           text = console.m_sources.m_config->text( setting );
+			const std::lock_guard lock{ console.m_mutex };
+			if( std::strcmp( console.m_filter.text( ), text ) != 0 ) {
+				console.m_filter.set( text );
+				console.m_scroll = 0;
+				++console.m_state_revision;
+			}
+		}
 		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 			if( setting == console.m_engine_settings[ index ] )
 				console.m_engine_pending |= 1u << index;

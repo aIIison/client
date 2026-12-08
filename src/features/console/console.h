@@ -96,6 +96,10 @@ namespace p2sr::console {
 		// developer messages on, and no physics penetration error boxes.
 		// the console still changes either for the session.
 		static constexpr const char* start_lines[]{ "developer 1", "phys_penetration_error_time 0" };
+		// the filter box's text, kept between sessions (#897): the box starts
+		// with it, editing the box changes it, and the Settings row edits the
+		// same value. empty: no filter.
+		static constexpr const char* filter_setting = "console_filter";
 
 		// rows bound: more than the screen shows at once, so it is always full.
 		static constexpr std::size_t row_capacity{ 64 };
@@ -138,6 +142,8 @@ namespace p2sr::console {
 		void scroll( float lines );
 		void set_input( const char* text );
 		void set_filter( const char* text );
+		// the filter box's text.
+		std::string filter( ) const;
 		// runs what the input line holds, as Enter does.
 		void submit( );
 
@@ -215,6 +221,8 @@ namespace p2sr::console {
 		void        refresh_commands( );
 		void        refresh_arguments( );
 		void        apply_engine_settings( );
+		void        store_filter( );
+		void        keep_filter( );
 		static void on_setting( void* context, setting_id_t setting );
 		void        build_fields( );
 		void        build_rows( ConsoleLog& log );
@@ -290,6 +298,8 @@ namespace p2sr::console {
 		setting_id_t                 m_engine_settings[ engine_setting_count ]{ invalid_setting, invalid_setting };
 		std::uint32_t                m_engine_pending{ };  // bits of m_engine_settings to send at the next frame
 		bool                         m_start_pending{ };   // start_lines go to the game at the next frame
+		setting_id_t                 m_filter_setting{ invalid_setting };
+		bool                         m_filter_unsaved{ };  // the box changed the setting; saved when the console closes
 
 		// bound values. each field shows as the text before its selection (or
 		// its caret), the selection and the rest; the caret sits at the
