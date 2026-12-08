@@ -104,7 +104,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="row spread header">
 		<div class="column" style="gap: 2dp;">
 			<span class="title-m">Paused</span>
@@ -205,13 +205,23 @@
 			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
-		<div class="hints swap" data-class-hidden="!picking">
+		<div class="hints swap" data-class-hidden="!picking || panel_focus &gt;= 0" style="gap: 20dp;">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint"><span class="kbd">Enter</span>Load</span>
-			<span class="hint"><span class="kbd">G</span>Toggle ghost</span>
-			<span class="hint" data-if="has_board"><span class="kbd">B</span>Board</span>
+			<span class="hint"><span class="kbd">1–4</span>Panel tabs</span>
+			<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
+			<span class="hint"><span class="kbd">Tab</span>Run settings and board</span>
+			<span class="hint"><span class="kbd">G</span>Ghost</span>
+			<span class="hint"><span class="kbd">C</span>vs PB or WR</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+		<div class="hints swap" data-class-hidden="!picking || panel_focus &lt; 0" style="gap: 20dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Move</span>
+			<span class="hint"><span class="kbd">←→</span>Change</span>
+			<span class="hint"><span class="kbd">Enter</span>Select</span>
+			<span class="hint"><span class="kbd">Tab</span>Next</span>
+			<span class="hint"><span class="kbd">Esc</span>Back to the list</span>
 		</div>
 	</div>
 	<div class="invite-track"><template src="p2sr-invite-card"/></div>

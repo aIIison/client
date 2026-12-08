@@ -198,8 +198,10 @@ namespace p2sr::pause {
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
-				static_cast< PauseScreen* >( context )->key( key );
+				static_cast< PauseScreen* >( context )->key( key, shift != 0 );
 		} );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -407,8 +409,12 @@ namespace p2sr::pause {
 			notice( "The chamber couldn't load" );
 	}
 
-	void PauseScreen::key( std::int32_t key ) {
+	void PauseScreen::key( std::int32_t key, bool shift ) {
 		if( picking( ) ) {
+			// the panel's keys first, as the CM browser passes them (#876, #893).
+			if( m_panel.key( key, shift ) )
+				return;
+
 			switch( key ) {
 			case ui_key::up:
 				step_chamber( -1 );
@@ -427,12 +433,7 @@ namespace p2sr::pause {
 				load_chamber( );
 				break;
 			case ui_key::escape:
-				if( !m_panel.key( key ) )
-					close_picker( );
-				break;
-			case ui_key::b:
-			case ui_key::g:
-				m_panel.key( key );
+				close_picker( );
 				break;
 			default:
 				break;
