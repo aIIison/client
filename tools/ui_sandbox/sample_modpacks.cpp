@@ -2,14 +2,26 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <system_error>
 
 namespace p2sr::sandbox {
 	namespace {
-		constexpr const char* user_data = "user data";
+		// the sample's user data folder, in the system's temp folder so a
+		// sandbox run never leaves files in the folder it was started from.
+		const std::string& user_data( ) {
+			static const std::string folder = [] {
+				std::error_code       error;
+				std::filesystem::path temp = std::filesystem::temp_directory_path( error );
+				if( error )
+					temp = ".";
+				return ( temp / "p2sr-sandbox" / "user data" ).u8string( );
+			}( );
+			return folder;
+		}
 
 		bool write_file( const char* path, const char* text ) {
-			const std::filesystem::path file = std::filesystem::u8path( user_data ) / "modpacks" / std::filesystem::u8path( path );
+			const std::filesystem::path file = std::filesystem::u8path( user_data( ) ) / "modpacks" / std::filesystem::u8path( path );
 			std::error_code             error;
 			std::filesystem::create_directories( file.parent_path( ), error );
 			std::ofstream out( file, std::ios::binary );
@@ -39,7 +51,7 @@ namespace p2sr::sandbox {
 		modpacks::modpacks_sources_t sources{ };
 		sources.m_config    = &m_config;
 		sources.m_events    = &m_events;
-		sources.m_user_data = user_data;
+		sources.m_user_data = user_data( ).c_str( );
 		sources.m_mounts    = []( void* ) -> AssetMounts* {
             return nullptr;
 		};
