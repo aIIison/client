@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · A recorded partner should play like a real player
+**Decision:** practising with a recorded partner should feel like playing with a real player: it
+follows chamber changes, the player can be either robot, and ping is taken into account. The
+work starts from a written plan.
+**Means:** #848: `docs/recorded_partner.md` is the plan, and #852 to #857 are its steps (the
+server's clock, steering and exact shots, chamber changes, playing as orange, pings and taunts,
+the Practice and Board UI). The partner doesn't simulate a latency: its recorded commands run on
+the server ticks their client made them for, which already carry the recording player's latency.
+
 ### 2026-12-08 · maintainer · The console: developer on, its settings, the game's completion
 **Decision:** the client's console starts with the game's developer messages on, with settings
 for them and the on-screen line count. It offers the game's own argument completion (map names

@@ -1337,6 +1337,55 @@ opened as a copy in IDA; nothing was written to the game folder.
   slots. **Confidence:** observed (runtime, Windows). **Status:** verified on Windows; Linux not
   tried.
 
+## A recorded partner's timing, pings and taunts (#848)
+
+What [docs/recorded_partner.md](../recorded_partner.md) relies on. Nothing here is a signature,
+offset or slot the client uses yet; the build-out steps add their own notes.
+
+### A coop demo's commands are on the server's clock
+
+- **Files:** coop board demos read out of the board archive (read only), with a script that walks
+  the demo frames: the first net message of each packet (`NET_Tick`, type 4: 6 bits, then a 32-bit
+  tick) and each `dem_usercmd`'s `tick_count` (docs/re/demo_playback.md, "A demo's user
+  commands"). 27 demos: the three of one Catapults run and 24 at random over 13 coop chambers.
+- **The host's demo:** a packet every tick, and every command's `tick_count` equals the last
+  packet's `NET_Tick` (median and 10th to 90th percentile 0). The first packet's server tick is
+  102 to 107.
+- **The guest's demo:** a packet every 3 or 4 ticks; the commands' `tick_count` runs 0 to 5 ticks
+  ahead of the last packet's `NET_Tick` (median 1 or 2). The first packet's server tick is 271 to
+  373: the guest joins after the load.
+- **So:** a recorded command can be placed on the run's server clock by its own `tick_count`,
+  without the demo's own ticks, whose difference to the server's changes while the game waits
+  for the start ("Switching sides" in demo_playback.md).
+- **Confidence:** observed (files). **Status:** the 27 demos above; the client doesn't use it
+  yet.
+
+### Pings, countdowns and taunts are client commands to the server
+
+- **Module:** `client.dll` and `server.dll` (Windows, the files in the table above), read in the
+  p2decompiled Ghidra output.
+- **Client:** `CRadialMenu_SendCommand` (`0x103c4770`) builds the command for the radial menu's
+  choice: a taunt as `taunt ...`, a ping or a countdown as
+  `signify <name> <entity> <delay> <x> <y> <z> <nx> <ny> <nz>` (`V_snprintf` with
+  `"signify %s %d %.2f ..."`), and hands it to `VEngineClient015` slot 7 (`ClientCmd`). Without a
+  local command of that name the engine sends it to the server.
+- **Server:** `CPortal_Player::ClientCommand` (`0x103667a0`) handles `taunt`, `taunt_auto` and
+  `signify` (10 arguments). For a ping it fires the `portal_player_ping` game event (`userid`,
+  `ping_x`, `ping_y`, `ping_z`) and adds the locator; a `CoopPingTool` command runs the map's
+  `PingToolCommand` script.
+- **In demos:** across 300 coop board demos at random, 13 hold `+mouse_menu` and 8
+  `+mouse_menu_taunt` (the menu keys, as `dem_consolecmd`), and none holds a `signify` or `taunt`
+  command. A command sent to the server isn't recorded. 32 hold `mp_earn_taunt`, a command the
+  server runs on the client.
+- **Not traced:** how the event and the taunt's animation look in a demo's packets (the game
+  event list in the signon, the events and entity updates in the packets), and whether a
+  second split-screen player's client command reaches the server as that player (`cmd2`).
+  Both are for the pings step.
+- **Confidence:** static for the commands, observed (files) for the demos. **Status:** Windows;
+  Linux not read (the command strings are the game's own, the same on both).
+
+---
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |
