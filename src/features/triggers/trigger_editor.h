@@ -9,13 +9,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // the trigger editor's logic (task 3.13): a copy of one map's trigger set
 // that the editor changes (zones dropped at the player and dragged with the
 // mouse, entity inputs picked from the ones that just fired, renamed,
-// reordered, start/split/stop), saved to the user's own file only. Pure
-// logic with no UI or engine, so the tests drive it; trigger_tools.h puts
-// it on the screen and in the world.
+// reordered, start/split/stop, each change one step undo takes back), saved
+// to the user's own file only. Pure logic with no UI or engine, so the
+// tests drive it; trigger_tools.h puts it on the screen and in the world.
 namespace p2sr::triggers {
 	// ---- zones ------------------------------------------------------------------
 
@@ -199,7 +200,50 @@ namespace p2sr::triggers {
 		// written. afterwards the origin is user and nothing is dirty.
 		bool save( const char* user_data, std::string& error );
 
+		// ---- undo -----------------------------------------------------------------
+
+		// how many changes undo can take back; the oldest go first.
+		static constexpr std::size_t undo_depth{ 64 };
+
+		bool can_undo( ) const noexcept {
+			return !m_undo.empty( );
+		}
+
+		// what the next undo takes back ("Removed Split 2"); empty with nothing to undo.
+		const std::string& undo_label( ) const noexcept;
+
+		// puts the set, the selection and the unsaved state back as they were
+		// before the last change. false with nothing to undo.
+		bool undo( );
+
+		// the next change starts an undo step of its own. Changes of one kind
+		// to one rule in a row (the letters of a name, the moves of one drag)
+		// are one step until then.
+		void seal( ) noexcept {
+			m_merge = merge_t::none;
+		}
+
 	private:
+		// what the last change was, to fold a run of them into one undo step.
+		enum class merge_t : std::uint8_t {
+			none,
+			rename,
+			zone,
+			turn,
+		};
+
+		struct undo_step_t {
+			trigger_set_t m_set;
+			std::int32_t  m_selected;
+			bool          m_dirty;
+			std::string   m_label;
+		};
+
+		// keeps the set as it is before a change, unless the change continues
+		// the last one (same merge kind on the same rule).
+		void remember( std::string label, merge_t merge = merge_t::none, std::size_t index = 0 );
+		bool apply_zone( std::size_t index, const zone_t& zone, merge_t merge, const char* verb );
+
 		void    append( rule_t rule );
 		rule_t* zone_rule( std::size_t index ) noexcept;
 		bool    name_taken( const std::string& name, std::size_t except ) const noexcept;
@@ -215,6 +259,10 @@ namespace p2sr::triggers {
 		set_origin_t  m_origin{ set_origin_t::none };
 		bool          m_dirty{ };
 		std::int32_t  m_selected{ -1 };
+
+		std::vector< undo_step_t > m_undo;  // oldest first
+		merge_t                    m_merge{ merge_t::none };
+		std::size_t                m_merge_index{ };
 	};
 
 	// ---- the world overlay ------------------------------------------------------

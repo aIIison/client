@@ -485,9 +485,23 @@ namespace p2sr {
 			page_sources.m_user_data = m_user_data.c_str( );
 			page_sources.m_state     = &m_game_state;
 			page_sources.m_reload    = reload_triggers;
+			page_sources.m_edit      = member_callback< &Client::open_trigger_editor >;
 			page_sources.m_context   = this;
 			require( m_triggers_page.install( page_sources ), "the Triggers page couldn't start: the UI refused its document or data" );
 		}
+	}
+
+	bool Client::open_trigger_editor( ) {
+		if( !m_trigger_tools.edit( ) )
+			return false;
+
+		if( m_pause.showing( ) )
+			m_pause.close( );
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
+			m_settings.close( );
+		m_triggers_page.close( );
+		resume_game( );
+		return true;
 	}
 
 	// the custom crosshair and portal indicator (#774): screen rects in the

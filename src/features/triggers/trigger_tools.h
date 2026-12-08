@@ -24,7 +24,11 @@
 //   edit opens the editor panel (screens/triggers/
 //   editor.rml), where zone faces are dragged with the mouse in the world,
 //   entity inputs that just fired become splits, and rules are renamed,
-//   reordered and set to start, split or stop. Saving writes
+//   reordered and set to start, split or stop; Undo and Ctrl+Z take a
+//   change back, Stop editing with unsaved changes asks Save / Discard /
+//   Cancel, and the panel moves to either side or folds to its title bar,
+//   dimming the world labels under it while it shows (#874). The Triggers
+//   page's Edit opens it too (Client::open_trigger_editor). Saving writes
 //   <user data>/triggers/user/<map>.triggers.json and has the matcher read
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
 //   from the console. Share (#616, share/share_panel.h) exports the edited
@@ -53,6 +57,18 @@ namespace p2sr::triggers {
 
 	// how near a drag handle a click must be, in pixels.
 	inline constexpr float handle_pick_radius{ 16.0f };
+
+	// how much of the screen's side the editor's panel covers, in dp, with
+	// its margin (editor.rml): the world labels there are dimmed. (The
+	// inputs' panel beside it is short, so the labels below it stay.)
+	inline constexpr float panel_cover{ 504.0f };
+
+	// what Stop editing's prompt was answered, with unsaved changes.
+	enum class stop_answer_t : std::uint8_t {
+		save,     // save, then stop
+		discard,  // stop, dropping them
+		cancel,   // keep editing
+	};
 
 	// one rule in the panel's list.
 	struct editor_rule_row_t {
@@ -149,8 +165,34 @@ namespace p2sr::triggers {
 		// writes the user's file and reloads it into the matcher.
 		bool save( );
 
+		// takes the set back to before the last change (Ctrl+Z, the Undo
+		// button). false with nothing to undo or while the Share panel shows.
+		bool undo( );
+
 		// stops editing; unsaved changes are dropped.
 		void stop( );
+
+		// Stop editing in the panel: stops at once when nothing is unsaved,
+		// else asks Save / Discard / Cancel (stop_prompt( )). true when it stopped.
+		bool request_stop( );
+		void answer_stop( stop_answer_t answer );
+
+		bool stop_prompt( ) const noexcept {
+			return m_stop_prompt;
+		}
+
+		// the panel on the screen's left instead of its right, and folded to
+		// its title bar; both slide or fade, and the world labels under it dim.
+		void set_panel_left( bool left );
+		void set_collapsed( bool collapsed );
+
+		bool panel_left( ) const noexcept {
+			return m_panel_left;
+		}
+
+		bool collapsed( ) const noexcept {
+			return m_collapsed;
+		}
 
 		// the Share panel, on the editor panel.
 		share::SharePanel& share_panel( ) noexcept {
@@ -174,6 +216,8 @@ namespace p2sr::triggers {
 		// aims there (#574). false when nothing is edited or it is off screen.
 		bool handle_on_screen( const char* name, float& x, float& y ) const;
 
+		// the panel, unfolded; edit( ) is the way in for the menus
+		// (Client::open_trigger_editor) and the keys.
 		bool open( );
 		void close( );
 
@@ -253,6 +297,11 @@ namespace p2sr::triggers {
 		// tells which rule was just added, and draws and lists it.
 		void show_added( const char* where );
 		void say( const char* text );
+		// the message from the last action goes: a new selection or an
+		// import makes it stale.
+		void quiet( );
+		// the world labels under the panel dim while it shows unfolded.
+		void update_shade( );
 		bool bind_panel( );
 
 		tools_sources_t  m_sources{ };
@@ -302,11 +351,19 @@ namespace p2sr::triggers {
 		char                              m_inputs_reason[ 160 ]{ };
 		char                              m_selected_name[ 64 ]{ };
 		char                              m_selected_kind[ 32 ]{ };
-		char                              m_zone_text[ 128 ]{ };
+		char                              m_zone_text[ 128 ]{ };   // an input rule's input, or the map trigger clicked
+		char                              m_zone_centre[ 48 ]{ };  // the selected zone's readout, each part labelled in the panel
+		char                              m_zone_size[ 48 ]{ };
+		char                              m_zone_turn[ 16 ]{ };
 		std::int32_t                      m_selected_action{ };
 		bool                              m_dirty{ };
 		bool                              m_has_selection{ };
 		bool                              m_selected_zone{ };
 		bool                              m_can_pick{ };
+		bool                              m_can_undo{ };
+		bool                              m_stop_prompt{ };
+		bool                              m_panel_left{ };
+		bool                              m_collapsed{ };
+		bool                              m_open{ };  // the panel shows
 	};
 }

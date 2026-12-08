@@ -1360,6 +1360,25 @@ namespace p2sr::tests {
 			draw->frame( *frame, view, 1280, 720, 2.5 );
 			draw->frame( *frame, view, 1280, 720, 2.7 );
 
+			// a panel over the screen's right dims the labels under it, fading
+			// in; moved to the left, away from the label, it fades out (#874).
+			draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u );
+			draw->frame( *frame, view, 1280, 720, 3.0 );
+			draw->frame( *frame, view, 1280, 720, 3.2 );
+			draw->set_label_shade( shade_side_t::right, 900.0f );
+			draw->frame( *frame, view, 1280, 720, 3.26 );
+			const float dimming = frame->m_labels[ 0 ].m_opacity;
+			draw->frame( *frame, view, 1280, 720, 3.4 );
+			const float dimmed = frame->m_labels[ 0 ].m_opacity;
+			draw->set_label_shade( shade_side_t::left, 100.0f );
+			draw->frame( *frame, view, 1280, 720, 3.6 );
+			if( frame->m_label_count != 1 || !( dimming < 1.0f && dimming > dimmed ) || std::fabs( dimmed - WorldDraw::label_shade_alpha ) > 0.01f || frame->m_labels[ 0 ].m_opacity != 1.0f )
+				return false;
+			draw->set_label_shade( shade_side_t::none, 0.0f );
+			draw->clear( draw_layer_t::triggers );
+			draw->frame( *frame, view, 1280, 720, 3.8 );
+			draw->frame( *frame, view, 1280, 720, 4.0 );
+
 			// a full list refuses more.
 			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
 				draw->add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
