@@ -5,7 +5,7 @@ The plan for practising a coop map with a partner played back from a board run's
 other robot runs the demo's recorded inputs through the engine's command source (#796). Near the
 demo's position it is steered back to it, beyond the pull-back distance moved back, and each
 recorded shot or use starts from the recorded position (#853). It follows the session's chamber
-changes (#854), and the player's side is a setting. This document covers what each build-out step changes and
+changes (#854), and the player picks their robot (#855). This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
 [docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
 [docs/re/demo_playback.md](re/demo_playback.md).
@@ -150,22 +150,34 @@ read its own run's demo (419, 1081 and 1108 commands) and the partner moved thro
 
 ## Playing as orange
 
-The player picks their own robot. The partner plays the other robot from the run's demo of that
-robot. This already works through `p2sr_switch_robot` (`in_forceuser`), so the player's robot
-is the second split-screen player. What follows from that:
+The player picks their own robot (#855): Settings > Client > Practice, **You play** (Blue or
+Orange). The partner plays the other robot from the demo of the runner who was that robot. The
+setting key stays `recorded_partner_robot` and keeps its meaning, the partner's robot (`orange`,
+the default, is "You play Blue"), so a saved config keeps the same partner. Playing orange goes
+through `p2sr_switch_robot` (`in_forceuser`) at the level's start, so the player's robot is the
+second split-screen player. What follows from that:
 
-- **Spawn and team triggers:** the player is the orange robot's entity. Its spawn, the team
-  filters (`filter_activator_team`) and the orange-only triggers already follow it. To check in
-  the game for each coop chamber group, not changed.
+- **Spawn and team triggers:** the player is the orange robot's entity, with its spawn, the team
+  filters and the orange triggers and splits.
 - **View:** the full-screen view follows the controlled robot (#772).
-- **HUD and timer:** the comparison (PB, ghost, splits) is the run of the player's robot.
-- **Scoreboard:** the coop scoreboard names both robots with the local player's name in Solo
-  Co-op. Showing the partner's runner there means renaming the second split-screen player, which
-  needs RE (its name comes from that player's user info).
+- **HUD and timer:** a coop run's time and splits belong to the run, not to one robot: the timer
+  compares against the run as a whole (the board's splits fold each player's half into one
+  checkpoint). The ghost is the one per-robot comparison: it follows the controlled robot, so
+  playing orange races the orange runner's demo.
+- **Scoreboard:** an orange partner is the second split-screen player, which joins as `split`.
+  Once the level has it, it is renamed after the runner (the name in the partner demo's header)
+  through the engine's `name2` setting, kept out of the game's config while renamed and given back
+  when the session ends ([docs/re/coop.md](re/coop.md#the-second-players-name-855)). A blue
+  partner is the first player, whose name is the player's own Steam name: it isn't renamed, as
+  changing `name` goes to Steam and the registry.
 
-The setting becomes **You play** (Blue or Orange), with the partner the other robot. The setting
-key stays `recorded_partner_robot` and keeps its meaning, the partner's robot. Only its label and
-choices read from the player's side.
+In the game (Windows, `tests/game/recorded_partner_orange.ps1`): playing orange with the WR's
+blue partner, on Doors and then Behind The Scenes in one session, the player was the second
+split-screen player (`in_forceuser 1`) at the orange spawn and stayed there while the blue partner
+played its run, the orange ground split fired, the ghost raced the orange runner's demo and the
+timer compared against the WR, and the player's arrival on the flags finished Doors. Playing blue,
+the WR's orange partner was listed under its runner on the scoreboard, and `name2` had its old
+value again after the session.
 
 ## Pings, countdowns and taunts
 
@@ -194,7 +206,7 @@ Settings > Client > Practice, as now, with:
 
 | Row | Kind | Default | Notes |
 |---|---|---|---|
-| You play | Blue / Orange | Blue | today's "Recorded partner's robot", read from the player's side |
+| You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
 | Show partner pull-backs | toggle | on | unchanged |
 | Partner pings and taunts | toggle | on | new, with the pings step |

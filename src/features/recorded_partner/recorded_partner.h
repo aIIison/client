@@ -34,7 +34,10 @@
 // or the player's death needs nothing of its own. The partner belongs to
 // the session, not to one map (#854): while it is on, every coop map that
 // loads arms it for that map; a single-player map, the menu, run mode or
-// the feature off ends it. It drives a player and teleports it: practice
+// the feature off ends it. The player picks their robot (#855): the setting
+// stores the partner's, which plays from the demo of the runner who was
+// that robot; an orange partner takes its runner's name on the coop
+// scoreboard. It drives a player and teleports it: practice
 // only. Nothing allocates per frame; each map's demo is read once, on a
 // thread of its own.
 namespace p2sr::recorded_partner {
@@ -128,6 +131,9 @@ namespace p2sr::recorded_partner {
 		bool ( *m_teleport )( void* context, std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 		run_command_fn_t m_run;  // a console command
 		void ( *m_toast )( void* context, const char* text );
+		// the second splitscreen player's name on the coop scoreboard; null
+		// gives it back. optional.
+		bool ( *m_name )( void* context, const char* name );
 		void* m_context;
 	};
 
@@ -203,6 +209,8 @@ namespace p2sr::recorded_partner {
 		void         follow( const game_state_t& state );
 		void         sync( const demos::demo_usercmd_t& recorded );
 		void         join_loader( );
+		void         name_partner( );
+		void         unname( );
 		void         say( const char* text );
 		setting_id_t find_or_add( const setting_info_t& info );
 
@@ -232,6 +240,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_last_cue{ };
 		std::int32_t  m_last_sync{ -1 };  // the run's tick of the last command synced for
 		bool          m_ended{ };
+		char          m_runner[ 64 ]{ };  // who recorded the demo, from its header
+		bool          m_named{ };         // the scoreboard names the partner after them
 		std::uint32_t m_pull_backs{ };
 		std::uint32_t m_syncs{ };
 
@@ -244,6 +254,7 @@ namespace p2sr::recorded_partner {
 		bool                                 m_load_ok{ };
 		std::string                          m_load_path;
 		std::int32_t                         m_load_run_start{ -1 };
+		char                                 m_load_runner[ 64 ]{ };
 		std::vector< demos::demo_usercmd_t > m_load_commands;
 		std::vector< demos::demo_moment_t >  m_load_moments;
 	};

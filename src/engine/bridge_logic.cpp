@@ -182,6 +182,38 @@ namespace p2sr {
 		return account ? steam_id_base + account : 0;
 	}
 
+	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept {
+		if( !name || !out || size == 0 )
+			return false;
+
+		char        kept[ player_info_name_size ]{ };
+		std::size_t length{ };
+		for( const char* at = name; *at; ) {
+			const auto byte = static_cast< unsigned char >( *at );
+			// a UTF-8 character's bytes: its lead byte says how many.
+			std::size_t bytes = 1;
+			if( byte >= 0xC0u )
+				bytes = byte >= 0xF0u ? 4 : ( byte >= 0xE0u ? 3 : 2 );
+			if( byte < 0x20u || byte == 0x7Fu || byte == '"' || byte == ';' ) {
+				++at;
+				continue;
+			}
+			std::size_t whole{ };
+			while( whole < bytes && at[ whole ] )
+				++whole;
+			if( whole < bytes || length + bytes >= sizeof( kept ) )
+				break;
+			std::memcpy( kept + length, at, bytes );
+			length += bytes;
+			at += bytes;
+		}
+		if( length == 0 )
+			return false;
+
+		const int written = std::snprintf( out, size, "name2 \"%s\"", kept );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
+
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept {
 		if( !path || !out || size == 0 )
 			return false;

@@ -186,6 +186,18 @@ namespace p2sr {
 	// the Steam ID from a filled player_info_t; 0 when it has no account id.
 	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept;
 
+	// the player's name in player_info_t: 32 bytes from 8, ending in a zero
+	// (docs/re/engine_events.md).
+	inline constexpr std::size_t player_info_name{ 8 };
+	inline constexpr std::size_t player_info_name_size{ 32 };
+
+	// the console line that names Solo Co-op's second splitscreen player
+	// (#855, docs/re/coop.md): name2 "<name>". the name keeps at most 31
+	// bytes, never half a UTF-8 character, and loses the quotes, semicolons
+	// and control characters that would end or split the line. false when
+	// nothing is left of it or out is too small.
+	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept;
+
 	// the playdemo line for a demo at path: true and the command in out when
 	// path ends in .dem (any case) and has no character that would break the
 	// console line (quote, semicolon, newline). The command keeps the .dem:

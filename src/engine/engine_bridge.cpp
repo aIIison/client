@@ -290,6 +290,7 @@ namespace p2sr {
 			// so the console couldn't. it stays a cheat: sv_cheats still decides.
 			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 			m_force_user    = m_commands.find_variable( "in_forceuser" );
+			m_second_name   = m_commands.find_variable( "name2" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {
@@ -871,6 +872,8 @@ namespace p2sr {
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
 		remove_client_buttons( );
+		name_second_player( nullptr );
+		m_second_name = nullptr;
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );

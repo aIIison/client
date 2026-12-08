@@ -826,6 +826,7 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_toasts;
 			std::vector< std::string >     m_maps;     // the maps a demo was asked for
 			std::string                    m_no_demo;  // a map whose run has no demo of the partner
+			std::vector< std::string >     m_names;    // the scoreboard's partner names; "" gave it back
 
 			recorded_partner::sources_t sources( Events& events, Config& config ) {
 				recorded_partner::sources_t sources{ };
@@ -863,6 +864,10 @@ namespace p2sr::tests {
 				};
 				sources.m_toast = []( void* context, const char* text ) {
 					static_cast< partner_rig_t* >( context )->m_toasts.emplace_back( text );
+				};
+				sources.m_name = []( void* context, const char* name ) {
+					static_cast< partner_rig_t* >( context )->m_names.emplace_back( name ? name : "" );
+					return true;
 				};
 				sources.m_context = this;
 				return sources;
@@ -1054,10 +1059,55 @@ namespace p2sr::tests {
 			return doors && restart && buttons && no_demo && next && at_menu && menu_gone && before_load && single && run_mode && feature_off && stays_off;
 		}
 
+		// #855: the row reads from the player's side (You play) while its
+		// stored value stays the partner's robot, so a saved config keeps the
+		// same partner; an orange partner takes its runner's name (the demo's
+		// client) on the scoreboard, and a blue one, the first player, doesn't.
+		bool test_recorded_partner_you_play( ) {
+			TempFolder    folder{ "recorded_partner_you_play" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			write_file( folder.file( "config.ini" ), "version = 2\nrecorded_partner_robot = \"blue\"\n" );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+
+			const setting_id_t    setting = config.find( recorded_partner::robot_setting );
+			const setting_info_t* info    = config.info( setting );
+			const bool            row     = info && std::strcmp( info->m_label, "You play" ) == 0 && info->m_choice_count == 2 &&
+			                 std::strcmp( info->m_choices[ 0 ].m_id, "orange" ) == 0 && std::strcmp( info->m_choices[ 0 ].m_label, "Blue (Atlas)" ) == 0 &&
+			                 std::strcmp( info->m_choices[ 1 ].m_id, "blue" ) == 0 && std::strcmp( info->m_choices[ 1 ].m_label, "Orange (P-body)" ) == 0;
+
+			// the saved "blue": the partner plays blue, the player takes orange, no name.
+			const bool kept = std::strcmp( config.text( setting ), "blue" ) == 0 && partner.arm( "mp_coop_doors" ) &&
+			                  partner_drives( events, rig, "mp_coop_doors", 1000 ) && rig.m_player == 0 && rig.m_commands.size( ) == 1 &&
+			                  rig.m_commands[ 0 ] == "p2sr_switch_robot" && rig.m_names.empty( );
+
+			// You play Blue: an orange partner, named after its runner until the session ends.
+			config.set_text( setting, "orange" );
+			const bool named = partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 2000 ) && rig.m_player == 1 &&
+			                   rig.m_commands.size( ) == 1 && !rig.m_names.empty( ) && rig.m_names.back( ) == "player";
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
+			const bool restart = rig.m_names.back( ) == "player";
+			partner.stop( );
+			const bool        given_back = rig.m_names.back( ).empty( );
+			const std::size_t names      = rig.m_names.size( );
+			partner.stop( );
+			const bool once = rig.m_names.size( ) == names;
+			partner.remove( );
+			std::printf( "    recorded partner you play: row %d kept %d named %d restart %d given back %d once %d\n", row, kept, named, restart, given_back, once );
+			return row && kept && named && restart && given_back && once;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner session", test_recorded_partner_session },
+		    { "practice recorded partner you play", test_recorded_partner_you_play },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },
