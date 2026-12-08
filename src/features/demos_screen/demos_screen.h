@@ -279,8 +279,8 @@ namespace p2sr::demos {
 		bool                      m_descending{ true };
 		char                      m_rename[ max_demo_name + 8 ]{ };  // the selected demo's name, as the field shows it
 		bool                      m_rename_focus{ };                 // F2 put the focus in the name field
-		std::int32_t              m_selected{ -1 };  // into the index
-		std::int32_t              m_confirm{ };      // confirm_t
+		std::int32_t              m_selected{ -1 };                  // into the index
+		std::int32_t              m_confirm{ };                      // confirm_t
 		bool                      m_can_open_folder{ };
 		char                      m_subtitle[ 96 ]{ };
 		char                      m_name[ 64 ]{ };

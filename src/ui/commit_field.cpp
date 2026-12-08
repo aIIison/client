@@ -230,7 +230,7 @@ namespace p2sr {
 				if( !m_waiting )
 					return;
 
-				m_waiting = false;
+				m_waiting            = false;
 				Rml::Element* around = GetParentNode( );
 				if( Rml::Element* field = around ? field_in( around ) : nullptr )
 					focus_text( field );

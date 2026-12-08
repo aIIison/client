@@ -172,8 +172,8 @@ namespace p2sr::demos {
 		if( !file )
 			return;
 
-		const char* slash = std::strrchr( file, '/' );
-		const char* name  = slash ? slash + 1 : file;
+		const char* slash  = std::strrchr( file, '/' );
+		const char* name   = slash ? slash + 1 : file;
 		std::size_t length = std::strlen( name );
 		if( length > 4 && starts_without_case( name + length - 4, ".dem" ) )
 			length -= 4;
@@ -317,9 +317,6 @@ namespace p2sr::demos {
 		} );
 		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< DemosScreen* >( context )->rename( count > 0 ? arguments[ 0 ] : "" );
-		} );
-		event( "rename_start", []( void* context, const char* const*, std::size_t ) {
-			static_cast< DemosScreen* >( context )->key( ui_key::f2 );
 		} );
 		// the name field lost the focus: F2 can put it back.
 		event( "rename_left", []( void* context, const char* const*, std::size_t ) {
@@ -566,8 +563,8 @@ namespace p2sr::demos {
 		// case alone is the same file on Windows.
 		namespace fs = std::filesystem;
 		std::error_code error;
-		const fs::path  from = fs::u8path( m_folder + "/" + demo.m_file );
-		const fs::path  to   = fs::u8path( m_folder + "/" + target );
+		const fs::path  from  = fs::u8path( m_folder + "/" + demo.m_file );
+		const fs::path  to    = fs::u8path( m_folder + "/" + target );
 		bool            taken = !equal_without_case( target, demo.m_file ) && fs::exists( to, error );
 		for( std::size_t entry = 0; entry < m_index_count && !taken; ++entry )
 			taken = entry != selected && equal_without_case( m_index[ entry ].m_file, target );

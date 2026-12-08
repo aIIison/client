@@ -451,6 +451,9 @@ namespace p2sr::sandbox {
 			    { "enter", os::key_t::enter },
 			    { "escape", os::key_t::escape },
 			    { "space", os::key_t::space },
+			    { "f2", os::key_t::f2 },
+			    { "s", os::key_t::s },
+			    { "m", os::key_t::m },
 			};
 			std::size_t start = 0;
 			while( start <= m_options.m_mid_keys.size( ) ) {
@@ -539,6 +542,8 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_cm )
 			m_cm.frame( );
+		if( m_options.m_demos )
+			m_demos.frame( );
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
 		if( m_options.m_coop_lobby )

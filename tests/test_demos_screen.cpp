@@ -80,7 +80,7 @@ namespace p2sr::tests {
 		// missing file is the smallest, and ties keep the index's order.
 		bool test_sort( ) {
 			const demo_t       index[]{ make_demo( "sp_a1_intro4", 690, now, false ), make_demo( "mp_coop_doors", 1930, now - 60, true ), make_demo( "sp_a1_intro2", -1, now - 120, false ),
-                                  make_demo( "sp_a1_intro2", 565, now - 180, true ), make_demo( "sp_a2_bts6", 9000, now - 240, false ) };
+			                            make_demo( "sp_a1_intro2", 565, now - 180, true ), make_demo( "sp_a2_bts6", 9000, now - 240, false ) };
 			const std::int64_t sizes[]{ 3000, 5000, demos::missing_file, 1000, 2000 };
 			demos::demo_row_t  rows[ 5 ]{ };
 			const auto         order = [ & ]( demos::sort_t sort, bool descending ) {
@@ -433,9 +433,9 @@ namespace p2sr::tests {
 
 			// another demo's name is taken, in the folder or only in the list.
 			screen.key( ui_key::down );
-			const std::string other = screen.demo( screen.selected( ) ).m_file;
-			const bool        taken = !screen.rename( "MY PB" ) && text_is( screen.demo( screen.selected( ) ).m_file, other.c_str( ) );
-			const std::string gone  = std::string( rig.m_demos[ 1 ].m_file ).substr( 0, std::strlen( rig.m_demos[ 1 ].m_file ) - 4 );
+			const std::string other  = screen.demo( screen.selected( ) ).m_file;
+			const bool        taken  = !screen.rename( "MY PB" ) && text_is( screen.demo( screen.selected( ) ).m_file, other.c_str( ) );
+			const std::string gone   = std::string( rig.m_demos[ 1 ].m_file ).substr( 0, std::strlen( rig.m_demos[ 1 ].m_file ) - 4 );
 			const bool        listed = !screen.rename( gone.c_str( ) ) && fs::exists( fs::u8path( folder + other ), error );
 
 			// a demo whose file is gone can't be renamed.

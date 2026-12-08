@@ -156,7 +156,6 @@
 		.rename-row {
 			margin-top: 6dp;
 			gap: 8dp;
-			align-items: center;
 		}
 
 		.rename-field {
@@ -171,8 +170,14 @@
 			gap: 6dp;
 		}
 
+		/* checking, or nothing to say: the theme's empty value colour. */
 		.verdict {
 			text-align: right;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.verdict.empty {
+			color: #868C96;
 		}
 
 		.note {
@@ -207,6 +212,45 @@
 			padding: 0dp 48dp;
 			flex-shrink: 0;
 			border-top: 1dp #FFFFFF0F;
+		}
+
+		.footer .hints {
+			gap: 22dp;
+		}
+
+		/* a hint never breaks over two lines. */
+		.footer .hint {
+			flex-shrink: 0;
+			white-space: nowrap;
+		}
+
+		/* a 4:3 window is 1200dp wide: a narrower card leaves the names room,
+		   and the hints sit closer. */
+		@media (max-aspect-ratio: 3/2) {
+			.detail {
+				width: 440dp;
+			}
+
+			.col-category {
+				width: 104dp;
+			}
+
+			.col-time {
+				flex: 0 0 84dp;
+			}
+
+			.col-date {
+				width: 140dp;
+				margin-left: 16dp;
+			}
+
+			.footer .hints {
+				gap: 14dp;
+			}
+
+			.footer .wide-only {
+				display: none;
+			}
 		}
 	</style>
 </head>
@@ -271,7 +315,6 @@
 				<div class="row rename-row" number-row="">
 					<input type="text" class="text-field rename-field" placeholder="Name" data-attr-value="rename_name" data-attrif-disabled="missing" data-event-commit="rename(ev.value)" data-event-blur="rename_left()"/>
 					<span class="caption text-5 mono">.dem</span>
-					<div class="button small" data-class-disabled="missing" data-event-click="rename_start()">Rename<span class="kbd">F2</span></div>
 					<focus-field data-attrif-on="rename_focus"/>
 				</div>
 			</div>
@@ -312,10 +355,11 @@
 	</div>
 
 	<div class="row footer">
-		<div class="hints" style="gap: 22dp;">
-			<span class="hint"><span class="kbd">↑↓</span>Select demo</span>
+		<div class="hints">
+			<span class="hint"><span class="kbd">↑↓</span>Select</span>
 			<span class="hint"><span class="kbd">←→</span><span class="kbd">M</span>Map</span>
-			<span class="hint"><span class="kbd">S</span><span class="kbd">Shift+S</span>Sort</span>
+			<span class="hint"><span class="kbd">S</span>Sort</span>
+			<span class="hint wide-only"><span class="kbd">Shift+S</span>Reverse</span>
 			<span class="hint"><span class="kbd">P</span>PBs only</span>
 			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
 			<span class="hint"><span class="kbd">F2</span>Rename</span>
