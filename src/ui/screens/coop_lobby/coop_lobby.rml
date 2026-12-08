@@ -16,7 +16,10 @@
 		Reset progress step (#399). partner_reset is 0 not reset, 1 reset,
 		2 reset by the host's game but not confirmed by the partner's.
 		confirm_reset: Reset progress was pressed once and asks before it
-		runs, as the demos screen's Delete does.
+		runs, as the demos screen's Delete does. A guest (role 2) plays in
+		the host's mode, so its mode switch is locked and its footer leaves
+		out what only the host does (#881). The card bottom leaves room for
+		a toast, so one never sits on its buttons.
 	-->
 	<style>
 		body {
@@ -79,8 +82,8 @@
 		.lobby {
 			width: 540dp;
 			flex-shrink: 0;
-			gap: 18dp;
-			margin-bottom: 20dp;
+			gap: 12dp;
+			margin-bottom: 44dp;
 		}
 
 		.lobby-map {
@@ -104,7 +107,7 @@
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			height: 48dp;
+			height: 42dp;
 			padding: 0dp 14dp;
 			gap: 12dp;
 			border-radius: 10dp;
@@ -134,13 +137,13 @@
 			display: flex;
 			flex-direction: column;
 			gap: 6dp;
-			padding-top: 14dp;
+			padding-top: 12dp;
 			border-top: 1dp #FFFFFF12;
 		}
 
 		.lobby > .section.invite {
 			flex: 1 1 0dp;
-			min-height: 160dp;
+			min-height: 150dp;
 		}
 
 		.friends {
@@ -157,7 +160,7 @@
 			flex-direction: row;
 			flex-shrink: 0;
 			align-items: center;
-			height: 48dp;
+			height: 38dp;
 			padding: 0dp 10dp;
 			gap: 12dp;
 			border-radius: 10dp;
@@ -211,8 +214,8 @@
 
 		.friend-row .button.small {
 			flex-shrink: 0;
-			height: 36dp;
-			line-height: 34dp;
+			height: 32dp;
+			line-height: 30dp;
 			padding: 0dp 16dp;
 		}
 		.actions {
@@ -240,20 +243,20 @@
 	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
-			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/><span>{{ in_session ? 'Leave' : 'Back' }}</span></div>
+			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<div class="column" style="gap: 2dp;">
 				<span class="title-m">Coop lobby</span>
-				<span class="body-s text-4">{{ status }}</span>
+				<span class="body-s text-4">{{ campaign ? 'A full game run with a friend' : 'Challenge mode chambers with a friend' }}</span>
 			</div>
 		</div>
 		<div class="segmented">
-			<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Challenge mode</div>
-			<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+			<div class="segment" data-class-selected="mode == 0" data-class-disabled="role == 2" data-event-click="mode(0)">Challenge mode</div>
+			<div class="segment" data-class-selected="mode == 1" data-class-disabled="role == 2" data-event-click="mode(1)">Practice</div>
 		</div>
 	</div>
 
 	<div class="row spread course-bar">
-		<span class="eyebrow swap" data-class-hidden="!campaign">Fullgame</span>
+		<span class="eyebrow swap" data-class-hidden="!campaign">Full game</span>
 		<div class="chapters swap" data-class-hidden="campaign">
 			<span class="eyebrow">Course</span>
 			<div class="chapter" data-for="entry : courses" data-class-selected="entry.index == course" data-class-disabled="!can_pick" data-event-click="course(entry.index)">{{ entry.label }}</div>
@@ -351,12 +354,12 @@
 
 	<div class="row footer">
 		<div class="hints" style="gap: 22dp;">
-			<span class="hint swap" data-class-hidden="campaign"><span class="kbd">↑↓</span>Chamber</span>
-			<span class="hint swap" data-class-hidden="campaign"><span class="kbd">←→</span>Course</span>
-			<span class="hint"><span class="kbd">Enter</span>Create or start</span>
-			<span class="hint"><span class="kbd">I</span>Invite</span>
-			<span class="hint"><span class="kbd">Tab</span>Mode</span>
-			<span class="hint"><span class="kbd">Esc</span>Leave</span>
+			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">↑↓</span>Chamber</span>
+			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">←→</span>Course</span>
+			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Enter</span>{{ role == 1 &amp;&amp; phase != 4 ? 'Start' : 'Create lobby' }}</span>
+			<span class="hint swap" data-class-hidden="!can_invite"><span class="kbd">I</span>Invite</span>
+			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Tab</span>Mode</span>
+			<span class="hint"><span class="kbd">Esc</span>{{ in_session ? 'Leave lobby' : 'Back' }}</span>
 		</div>
 	</div>
 </body>

@@ -530,6 +530,10 @@ namespace p2sr::tests {
 
 			const bool refused = !screen.pick( screen.selected( ) ) && !screen.primary( ) && !screen.select_course( 2 ) && !screen.invite( 0 ) && log.m_log.empty( );
 
+			// the host picks the mode (#881): Tab asks for none.
+			screen.key( ui_key::tab );
+			const bool mode_locked = !screen.switch_mode( ) && log.m_log.empty( );
+
 			// the host moves the session to another chamber.
 			copy_text( log.m_state.m_map, "mp_coop_paint_come_along" );
 			screen.changed( );
@@ -545,7 +549,7 @@ namespace p2sr::tests {
 			const bool in_level = !screen.showing( );
 
 			screen.remove( );
-			return opened && refused && follows && in_level;
+			return opened && refused && mode_locked && follows && in_level;
 		}
 
 		// a campaign run (#390): the lobby opens on the calibration course and

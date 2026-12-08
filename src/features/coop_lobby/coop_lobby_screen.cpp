@@ -226,11 +226,10 @@ namespace p2sr::coop_lobby {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::r );
 		} );
 		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto&        screen  = *static_cast< CoopLobbyScreen* >( context );
-			const auto&  actions = screen.m_sources.m_actions;
+			auto&        screen = *static_cast< CoopLobbyScreen* >( context );
 			std::int32_t mode{ };
-			if( argument_number( arguments, count, mode ) && mode != screen.m_mode && actions.m_set_mode )
-				actions.m_set_mode( actions.m_context, mode == 0 ? run_mode_t::run : run_mode_t::practice );
+			if( argument_number( arguments, count, mode ) && mode != screen.m_mode )
+				screen.switch_mode( );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -759,12 +758,26 @@ namespace p2sr::coop_lobby {
 			refresh_friends( );
 			break;
 		case ui_key::tab:
-			if( actions.m_set_mode )
-				actions.m_set_mode( actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			switch_mode( );
 			break;
 		default:
 			break;
 		}
+	}
+
+	// a guest plays in the host's mode (#844), so only the host or a player
+	// without a lobby switches it.
+	bool CoopLobbyScreen::switch_mode( ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
+			notice( "The host picks Challenge mode or Practice" );
+			return false;
+		}
+		if( !actions.m_set_mode )
+			return false;
+
+		actions.m_set_mode( actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+		return true;
 	}
 
 	void CoopLobbyScreen::publish( ) {
