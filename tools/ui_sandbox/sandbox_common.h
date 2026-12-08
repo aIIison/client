@@ -18,6 +18,7 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
+#include "settings/about_page.h"
 #include "settings/feature_settings.h"
 #include "sample_console.h"
 #include "settings/settings_screen.h"
@@ -248,6 +249,8 @@ namespace p2sr::sandbox {
 		SampleGameOptions m_game_options;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
+		// --settings: the About page, so the navigation lists every page as the client's does.
+		settings::AboutPage m_about;
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;
 		// --loading: the loading screen over a load that moves on by itself.

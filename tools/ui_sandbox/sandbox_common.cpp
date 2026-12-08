@@ -371,7 +371,9 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );
-			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
+			// every page the client adds, in its order (core/client_screens.cpp).
+			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_modpacks.start( ) || !m_triggers.start( "page" ) ||
+			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
@@ -569,7 +571,7 @@ namespace p2sr::sandbox {
 			m_coop_lobby.frame( );
 		if( m_options.m_console )
 			m_console.frame( );
-		if( m_options.m_modpacks )
+		if( m_options.m_modpacks || m_options.m_settings )
 			m_modpacks.frame( );
 		if( m_options.m_menu )
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
