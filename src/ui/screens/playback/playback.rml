@@ -7,6 +7,9 @@
 		from features/boards: a bar at the bottom while a demo plays, the
 		demo itself showing through the rest of the screen. segments are the
 		seek bar's clickable steps; played marks the ones behind the position.
+		With the bar or the whole demo UI hidden, hint shows a pill that says
+		how to bring it back for a few seconds, and again when the mouse moves
+		(#878); the bar comes back where it was.
 	-->
 	<style>
 		body {
@@ -71,9 +74,22 @@
 			font-size: 14dp;
 			color: #ECEDEF;
 		}
+
+		/* where the bar was, so the way back sits where the eye looks. */
+		.hint-pill {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			bottom: 32dp;
+			text-align: center;
+		}
+
+		.hint-pill .button {
+			background-color: #0E0F11E6;
+		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)" data-event-mousemove="pointer()">
 	<div class="spacer"/>
 	<div id="toast-clear" class="column bar reveal" data-class-hidden="clean || bar_hidden">
 		<div class="row spread">
@@ -100,12 +116,15 @@
 				<div class="button small" data-event-click="speed(-1)">Slower<span class="kbd">↓</span></div>
 				<span class="mono speed">{{ speed }}</span>
 				<div class="button small" data-event-click="speed(1)">Faster<span class="kbd">↑</span></div>
-				<div class="button small" data-if="side != ''" data-event-click="side()">{{ side }}<span class="kbd">B</span></div>
+				<div class="button small swap" data-class-hidden="side == ''" data-event-click="side()">{{ side }}<span class="kbd">B</span></div>
 				<div class="button small" data-event-click="hide_bar()">Hide bar<span class="kbd">C</span></div>
 				<div class="button small" data-event-click="hide()">Hide UI<span class="kbd">H</span></div>
 				<div class="button small" data-event-click="stop()">Stop<span class="kbd">Esc</span></div>
 			</div>
 		</div>
+	</div>
+	<div class="hint-pill reveal" data-class-hidden="!hint">
+		<div class="button small" data-event-click="show_bar()"><span class="swap" data-class-hidden="clean">Show the bar</span><span class="swap" data-class-hidden="!clean">Show the demo UI</span><span class="kbd swap" data-class-hidden="clean">C</span><span class="kbd swap" data-class-hidden="!clean">H</span></div>
 	</div>
 </body>
 </rml>

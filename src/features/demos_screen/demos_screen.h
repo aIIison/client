@@ -2,6 +2,7 @@
 
 #include "boards/demo_watch.h"
 #include "chamber_backdrop.h"
+#include "dropdown.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
@@ -15,9 +16,10 @@
 #include <vector>
 
 // the Demos screen the main menu opens: every recorded demo in the store's
-// demo index, newest first, filtered by map and to PBs only. Play plays one
-// and the screen comes back when the demo ends; Delete asks first, and a PB
-// demo asks twice. What it does to the game and the files goes through
+// demo index, newest first or sorted by a column, filtered by map, by a
+// search and to PBs only. Play plays one and the screen comes back when the
+// demo ends; Delete asks first, and a PB demo asks twice; the card's name
+// field renames the file (#878). What it does to the game and the files goes through
 // demos_actions_t, which the client provides. Built when it opens (it reads
 // each file's size then); while it is closed no frame reaches it. Coming
 // back after a demo is the shared watch flow (boards/demo_watch.h).
@@ -30,17 +32,44 @@ namespace p2sr::demos {
 	// a demo's file size for a missing file.
 	inline constexpr std::int64_t missing_file{ -1 };
 
+	// the longest name the card's field takes, without its ".dem".
+	inline constexpr std::size_t max_demo_name{ 96 };
+
 	// one demo row, as RML binds it.
 	struct demo_row_t {
-		std::int32_t m_index;  // into the screen's index, which pick( ) takes
-		char         m_map[ 64 ];
-		char         m_category[ 24 ];
-		char         m_time[ 24 ];  // "1:35.13", or "Reset"
-		char         m_date[ 24 ];  // "2026-11-29 14:03", UTC like the file names
-		char         m_size[ 16 ];  // "2.4 MB", or "Missing"
-		bool         m_pb;
-		bool         m_missing;
+		std::int32_t  m_index;  // into the screen's index, which pick( ) takes
+		char          m_map[ 64 ];
+		char          m_category[ 24 ];
+		char          m_time[ 24 ];  // "1:35.13", or "Reset"
+		char          m_date[ 24 ];  // "2026-11-29 14:03", UTC like the file names
+		char          m_size[ 16 ];  // "2.4 MB", or "Missing"
+		bool          m_pb;
+		bool          m_missing;
+		std::uint32_t m_map_order;  // not shown: the map's place in the game, for sorting
 	};
+
+	// what the rows are cut down to. map null or empty is every map, search
+	// null or empty everything; a search matches the map's name, its file
+	// name, the category or the demo's file name, ignoring case.
+	struct row_filter_t {
+		const char* m_map;
+		bool        m_pbs_only;
+		const char* m_search;
+	};
+
+	// the column the rows are sorted by, in the order of the table's heads.
+	enum class sort_t : std::int32_t {
+		map,       // game order
+		category,  // challenge mode, coop, other
+		time,      // resets last either way
+		date,
+		size,  // a missing file counts as the smallest
+		count,
+	};
+
+	// the order a column sorts in when it is picked: newest and largest
+	// first, the rest from the top.
+	bool sorts_descending( sort_t sort ) noexcept;
 
 	// the map's name for people ("Portal Carousel"), else the file name.
 	const char* map_display_name( const char* map ) noexcept;
@@ -49,10 +78,28 @@ namespace p2sr::demos {
 	// else "Other". The index keeps no category, so it comes from the map.
 	const char* demo_category( const char* map ) noexcept;
 
-	// the rows of index (newest first) that pass the filters: map (null or
-	// empty for every map) and PBs only. sizes holds each entry's file
-	// size, missing_file when it isn't there. returns the row count.
-	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const char* map, bool pbs_only, demo_row_t* rows, std::size_t capacity );
+	// the rows of index (newest first) that pass the filter, in the index's
+	// order. sizes holds each entry's file size, missing_file when it isn't
+	// there. returns the row count.
+	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const row_filter_t& filter, demo_row_t* rows, std::size_t capacity );
+
+	// sorts built rows by a column; rows that tie keep the index's order.
+	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort, bool descending ) noexcept;
+
+	// the name the card's field shows for a file: its own name without the
+	// folder and ".dem".
+	void demo_name( const char* file, char* buffer, std::size_t size ) noexcept;
+
+	// the file a rename makes: name (spaces around it and a ".dem" it ends
+	// with dropped) in the folder file is in, with ".dem". false for a name
+	// a file can't have: empty, starting with a dot, ending with one,
+	// longer than max_demo_name, or with a path separator, a control
+	// character or any of :*?"<>|.
+	bool rename_target( const char* file, const char* name, char* target, std::size_t size ) noexcept;
+
+	// the card's verification lines that a read left empty get the em dash,
+	// so none is ever blank.
+	void fill_missing_lines( stamp_summary_t& summary ) noexcept;
 
 	// what the screen asks of the client. open_folder may be null: the
 	// screen then has no Open folder.
@@ -83,6 +130,12 @@ namespace p2sr::demos {
 			Events*         m_events;  // may be null: it never closes by itself and doesn't come back after a demo
 			const char*     m_folder;  // <user data>/demos, which the index's files are relative to
 			demos_actions_t m_actions;
+		};
+
+		// the map filter as the dropdown template binds it (row.id, row.value).
+		struct map_row_t {
+			std::int32_t m_id;
+			char         m_value[ 64 ];
 		};
 
 		// the confirm step Delete is at.
@@ -119,16 +172,25 @@ namespace p2sr::demos {
 
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down the demo, Left/Right the map filter, P PBs only,
-		// Enter plays, Delete deletes (again to confirm), O opens the folder,
-		// Escape cancels a confirm or goes back to the menu.
-		void key( std::int32_t key );
+		// keyboard: Up/Down, Page Up/Down, Home/End the demo, Left/Right the
+		// map filter, M the map list, S the next sort column and Shift+S the
+		// other way, P PBs only, Enter plays, Delete deletes (again to
+		// confirm), F2 renames, O opens the folder, Escape cancels a confirm
+		// or goes back to the menu. While the search field has the focus,
+		// only Up and Down, the page keys, Enter and Escape act.
+		void key( std::int32_t key, bool shift = false );
 
 		void select( std::int32_t index );
 		// the map filter: -1 every map, else into maps( ).
 		void select_map( std::int32_t map );
 		void set_pbs_only( bool pbs_only );
+		void search( const char* text );
+		// sorts by a column; the column it already sorts by turns around.
+		void sort_by( sort_t sort );
 		bool play( );
+		// renames the selected demo's file, keeping its folder; an empty
+		// name or the same one changes nothing. false when it didn't.
+		bool rename( const char* name );
 		// one step: ask, ask again for a PB, then delete.
 		void request_delete( );
 		void cancel_delete( );
@@ -140,6 +202,14 @@ namespace p2sr::demos {
 
 		std::int32_t selected( ) const noexcept {
 			return m_selected;
+		}
+
+		sort_t sort( ) const noexcept {
+			return static_cast< sort_t >( m_sort );
+		}
+
+		bool descending( ) const noexcept {
+			return m_descending;
 		}
 
 		confirm_t confirm( ) const noexcept {
@@ -159,6 +229,11 @@ namespace p2sr::demos {
 			return m_maps;
 		}
 
+		// the map filter's list; its one row's id is 0.
+		Dropdown& map_list( ) noexcept {
+			return m_map_list;
+		}
+
 		const demo_t& demo( std::int32_t index ) const noexcept {
 			return m_index[ static_cast< std::size_t >( index ) ];
 		}
@@ -167,6 +242,7 @@ namespace p2sr::demos {
 		void read_index( );
 		void build( );
 		void publish( );
+		void move_selection( std::int32_t step );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -193,8 +269,16 @@ namespace p2sr::demos {
 		std::size_t               m_row_count{ };
 		std::int32_t              m_total{ };
 		std::int32_t              m_map_filter{ -1 };
-		char                      m_map_label[ 64 ]{ };
+		map_row_t                 m_map_row{ };  // the map list's one row: id 0, the filter's name
+		std::size_t               m_map_row_count{ 1 };
+		Dropdown                  m_map_list;
 		bool                      m_pbs_only{ };
+		char                      m_search[ 64 ]{ };
+		bool                      m_searching{ };  // the search field has the focus
+		std::int32_t              m_sort{ static_cast< std::int32_t >( sort_t::date ) };
+		bool                      m_descending{ true };
+		char                      m_rename[ max_demo_name + 8 ]{ };  // the selected demo's name, as the field shows it
+		bool                      m_rename_focus{ };                 // F2 put the focus in the name field
 		std::int32_t              m_selected{ -1 };  // into the index
 		std::int32_t              m_confirm{ };      // confirm_t
 		bool                      m_can_open_folder{ };

@@ -1326,12 +1326,31 @@ namespace p2sr::tests {
 			// hiding the whole UI on top keeps the bar hidden, and showing it
 			// again brings back the rest without the bar.
 			controls.set_clean( false );
+			const auto wait_out = [ & ] {
+				events.dispatch( frame_event_t{ 0, boards::hint_seconds + 0.5f, &state } );
+			};
 			commands.clear( );
 			controls.key( ui_key::c );
-			const bool bar = controls.bar_hidden( ) && !controls.clean( ) && controls.bar_out_of_sight( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			const bool bar = controls.bar_hidden( ) && !controls.clean( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			// the hint says how to bring it back (#878), takes clicks while it
+			// shows, goes after a while and comes back when the mouse moves.
+			const bool hinted = controls.hint( ) && !controls.bar_out_of_sight( );
+			wait_out( );
+			const bool hint_gone = !controls.hint( ) && controls.bar_out_of_sight( );
+			controls.pointer_moved( );
+			const bool hint_back = controls.hint( ) && !controls.bar_out_of_sight( );
+			controls.show_bar( );
+			const bool shown_again = !controls.bar_hidden( ) && !controls.hint( ) && !controls.bar_out_of_sight( );
+			controls.pointer_moved( );
+			const bool no_hint = !controls.hint( );
+			if( !hinted || !hint_gone || !hint_back || !shown_again || !no_hint )
+				return false;
+
+			controls.key( ui_key::c );
 			controls.key( ui_key::h );
-			const bool both = controls.clean( ) && controls.bar_hidden( );
+			const bool both = controls.clean( ) && controls.bar_hidden( ) && controls.hint( );
 			controls.key( ui_key::h );
+			wait_out( );
 			const bool rest     = !controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( );
 			const bool back_bar = controls.command( "bar", "" ) && !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && !controls.set_bar_hidden( false ) && controls.set_bar_hidden( true ) && controls.set_clean( true );
 			if( !bar || !both || !rest || !back_bar )
