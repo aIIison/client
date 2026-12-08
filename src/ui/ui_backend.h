@@ -101,8 +101,8 @@ namespace p2sr {
 	// folder from any document, a mod's included.
 	std::string ui_file_path( const std::string& ui_folder, const std::string& path );
 
-	// write the device's back buffer to a 32-bit BMP at a UTF-8 path; false
-	// for other formats.
+	// write the device's back buffer to a UTF-8 path: a PNG when the name
+	// ends in .png, a 32-bit BMP otherwise; false for other surface formats.
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
 
 	// the clock the UI's animations, fades, toasts and world labels read, in
@@ -509,7 +509,8 @@ namespace p2sr {
 		};
 
 		struct toast_t {
-			void*  m_element{ };  // Rml::Element*
+			void*  m_element{ };  // Rml::Element*: its .toast-slot, which grows in and folds away
+			void*  m_toast{ };    // Rml::Element*: the .toast in it
 			double m_expires{ };  // when it starts fading out, then when it goes
 			bool   m_leaving{ };  // fading out (.toast.leaving)
 		};
@@ -529,7 +530,9 @@ namespace p2sr {
 		// marks what the models changed dirty in RmlUi; true when anything was.
 		bool        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
+		void        leave_toast( toast_t& toast, double now );
 		void        expire_toasts( );
+		void        place_toasts( bool jump );
 		void        load( screen_t& screen );
 		void        route_pointer( );
 		screen_t*   top_screen( );
@@ -595,6 +598,7 @@ namespace p2sr {
 		double                                 m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
+		float                                  m_toast_bottom{ };  // the stack's bottom offset, in pixels
 		std::string                            m_folder;
 		void*                                  m_window{ };
 		std::int32_t                           m_width{ };

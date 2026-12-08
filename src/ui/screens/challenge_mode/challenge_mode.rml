@@ -2,6 +2,7 @@
 <head>
 	<title>Challenge mode</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="chamber_panel.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
@@ -117,7 +118,7 @@
 				<input type="text" find-field="" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
-			<div class="tag large action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 		</div>
 	</div>
 

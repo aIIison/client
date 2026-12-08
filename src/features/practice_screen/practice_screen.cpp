@@ -204,8 +204,8 @@ namespace p2sr::practice {
 		m_open = false;
 	}
 
-	void PracticeScreen::set_badge( const char* text, bool legal ) {
-		if( m_badge.set( text, legal ) )
+	void PracticeScreen::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) )
 			publish( );
 	}
 

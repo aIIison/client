@@ -109,7 +109,8 @@ namespace p2sr::sandbox {
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" )
+				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" || screen == "revert" || screen == "make" || screen == "removed" || screen == "stop" ||
+				    screen == "left" || screen == "collapsed" || screen == "inputs" )
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
@@ -162,6 +163,8 @@ namespace p2sr::sandbox {
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
+			else if( argument == "--toasts" )
+				options.m_toasts = true;
 			else if( argument == "--badge" && index + 1 < count )
 				options.m_badge = arguments[ ++index ];
 			else if( argument == "--compare" && index + 1 < count )
@@ -372,6 +375,12 @@ namespace p2sr::sandbox {
 		}
 		if( !m_options.m_stylesheet.empty( ) )
 			m_ui.add_stylesheet( "sandbox", m_options.m_stylesheet.c_str( ) );
+		// --toasts: a full stack, one of each kind but success.
+		if( m_options.m_toasts ) {
+			m_ui.toast( "Demo saved as portal_carousel_212.dem", toast_t::info );
+			m_ui.toast( "Board offline, showing cached times", toast_t::warning );
+			m_ui.toast( "Couldn't load the mod \"fancy_hud\"", toast_t::error );
+		}
 
 		m_start = std::chrono::steady_clock::now( );
 		return true;

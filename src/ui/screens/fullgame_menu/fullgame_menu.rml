@@ -2,6 +2,7 @@
 <head>
 	<title>Full game</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../attempt_stats/attempt_stats.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../attempt_stats/attempt_stats.rcss"/>
@@ -130,7 +131,7 @@
 				<span class="body-s text-4">Timed full game, chapter and course runs</span>
 			</div>
 		</div>
-		<div class="tag large action" data-event-click="check()"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
+		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
 	<div class="row grow main">

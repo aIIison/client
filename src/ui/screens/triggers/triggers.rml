@@ -8,7 +8,10 @@
 		trigger set in user data comes from the 'triggers' data model
 		(features/triggers/triggers_page): set.user is the player's own set,
 		which wins over the base set and can be reverted (only the player's
-		file is deleted) or exported to SAR's cfg syntax. The navigation is
+		file is deleted, after a second press: confirm is the row asking, -1
+		for none) or exported to SAR's cfg syntax. Edit opens the trigger
+		editor on the map loaded now (set.current); can_make offers it for a
+		loaded map without a set. The navigation is
 		Settings' own (SettingsScreen::bind_navigation), bound into this model;
 		under this page it lists two sub-sections, the player's own sets (0) and
 		the base sets (1), and the one picked (subsection) shows.
@@ -66,6 +69,21 @@
 			gap: 12dp;
 			flex-shrink: 0;
 		}
+
+		/* the second press: the row's buttons give way to the question. the
+		   negative margin keeps the row's height, so nothing below moves. */
+		.trigger-confirm {
+			gap: 16dp;
+			margin: -7dp 0dp;
+			padding: 6dp 6dp 6dp 16dp;
+			border-radius: 12dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
+		.bar-actions {
+			gap: 12dp;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="triggers" data-event-keydown="key(ev.key_identifier)">
@@ -88,10 +106,13 @@
 		<div class="settings-main">
 			<div class="settings-bar">
 				<div class="triggers-heading"><span class="title-s text-strong">Triggers</span><span class="status">{{ status }}</span></div>
-				<div class="button small" data-event-click="close()">Close</div>
+				<div class="row bar-actions">
+					<div class="button small swap" data-class-hidden="!can_make" data-event-click="make()">Make a set for this map</div>
+					<div class="button small" data-event-click="close()">Close</div>
+				</div>
 			</div>
 			<div class="triggers-notice" data-if="notice != ''">{{ notice }}</div>
-			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Make one in game with the trigger editor (Practice mode). Reverting deletes only your file.</div>
+			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Edit opens the trigger editor on the map you are playing (Practice mode). Reverting deletes only your file.</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<div class="owner-heading" data-if="subsection == 0">Your sets</div>
@@ -103,15 +124,21 @@
 					<div class="trigger-set" data-if="set.user == (subsection == 0)">
 						<div class="trigger-text">
 							<div class="trigger-title">
-								<span class="setting-label">{{ set.title }}</span><span class="trigger-map">{{ set.map }}</span>
+								<span class="setting-label">{{ set.title }}</span><span class="trigger-map" data-if="set.title != set.map">{{ set.map }}</span>
 								<span class="badge accent" data-if="set.user">{{ set.state }}</span><span class="badge" data-if="!set.user">{{ set.state }}</span>
 								<span class="badge behind" data-if="set.current">Loaded now</span>
 							</div>
 							<div class="setting-description">{{ set.detail }}</div>
 						</div>
-						<div class="trigger-controls" data-if="set.user">
-							<div class="button small" data-event-click="export(set.index)">Export for SAR</div>
-							<div class="button small" data-event-click="revert(set.index)">Revert to base</div>
+						<div class="trigger-controls swap" data-class-hidden="confirm == set.index">
+							<div class="button small" data-event-click="edit(set.index)">Edit</div>
+							<div class="button small" data-if="set.user" data-event-click="export(set.index)">Export for SAR</div>
+							<div class="button small" data-if="set.user" data-event-click="revert(set.index)">{{ set.revert }}</div>
+						</div>
+						<div class="trigger-controls trigger-confirm swap" data-class-hidden="confirm != set.index">
+							<span class="body-s text">{{ set.confirm }}</span>
+							<div class="button small primary" data-event-click="revert(set.index)">{{ set.revert }}</div>
+							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 						</div>
 					</div>
 				</div>

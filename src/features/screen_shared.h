@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "game_state.h"
+#include "run_mode/run_mode.h"
 #include "text.h"
 #include "ui.h"
 
@@ -22,28 +23,31 @@ namespace p2sr {
 
 	inline badge_click_t g_badge_click{ };
 
-	// the tag in a screen's corner: the run badge's text and whether it says
-	// legal, bound to the model's "badge" and "legal", and the model's
-	// "check" event, which opens g_badge_click.
+	// the run badge in a screen's corner (the theme's p2sr-run-badge
+	// template): its text and its level's class, bound to the model's
+	// "badge" and "badge_level", and the model's "check" event, which opens
+	// g_badge_click.
 	struct screen_badge_t {
 		char m_text[ 40 ]{ };
-		bool m_legal{ true };
+		char m_level[ 12 ]{ "legal" };
 
 		bool bind( Ui& ui, ui_model_t model ) {
 			const ui_event_fn_t check = []( void*, const char* const*, std::size_t ) {
 				if( g_badge_click.m_open )
 					g_badge_click.m_open( g_badge_click.m_context );
 			};
-			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) && ui.bind_toggle( model, "legal", &m_legal ) && ui.bind_event( model, "check", check, nullptr );
+			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) && ui.bind_text( model, "badge_level", m_level, sizeof( m_level ) ) &&
+			       ui.bind_event( model, "check", check, nullptr );
 		}
 
 		// true when the badge changed and the model needs publishing.
-		bool set( const char* text, bool legal ) noexcept {
-			if( !text || ( legal == m_legal && std::strcmp( text, m_text ) == 0 ) )
+		bool set( const run_mode::badge_t& badge ) noexcept {
+			const char* level = run_mode::level_class( badge.m_level );
+			if( !badge.m_text || ( std::strcmp( level, m_level ) == 0 && std::strcmp( badge.m_text, m_text ) == 0 ) )
 				return false;
 
-			copy_text( m_text, text );
-			m_legal = legal;
+			copy_text( m_text, badge.m_text );
+			copy_text( m_level, level );
 			return true;
 		}
 	};

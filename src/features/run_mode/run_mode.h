@@ -66,6 +66,10 @@ namespace p2sr::run_mode {
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept;
 
+	// the class the run badge template (theme/run_badge.rml) gives a level:
+	// "legal", "unverified", "not-legal" or "practice".
+	const char* level_class( badge_level_t level ) noexcept;
+
 	// the reasons that keep an attempt from being saved or submitted. the
 	// unverified fixes and the modpacks awaiting approval only show on the
 	// badge: they are part of the client, whose approval is a separate

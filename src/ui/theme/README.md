@@ -62,7 +62,8 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 | Accent / ahead | `#5B9DFF` | `.accent`, `.ahead`, `.bg-accent` | The one accent; ahead of pace |
 | Accent soft | `#5B9DFF1F` | `.bg-accent-soft` | Selected backgrounds |
 | Accent line | `#5B9DFF59` | | Selected borders |
-| Behind | `#FF9A4D` | `.behind` | Behind pace, gaps |
+| Behind | `#FF9A4D` | `.behind` | Behind pace, gaps; the run badge when not legal |
+| Warning | `#F2C14E` | | The run badge when unverified |
 | Recording | `#FF5C5C` | `.recording` | The recording dot, errors |
 | Success | `#7FD1B9` | `.success` | Success toasts |
 
@@ -92,8 +93,9 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 | Chapter pill | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
+| Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.unverified`, `.not-legal`, `.practice`), `.run-badge-check`, `.tag-chevron` |
 | HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`, `.gold-flash`; `.split-delta` and `.split-save`, each `.gold`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
-| Toast | `.toasts`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text` |
+| Toast | `.toasts`, `.toast-slot`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text`; the stack rises above the HUD's bottom-right elements and a screen element with the id `toast-clear` |
 | Text field | `.text-field` (`.number`) |
 | Empty state | `.empty-state` |
 | Motion | `.reveal`, `.swap` (with `.hidden`), `.appear` |

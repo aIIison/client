@@ -418,16 +418,15 @@ namespace p2sr {
 		run_sources.m_context  = this;
 		run_sources.m_set_mode = member_callback< &Client::set_mode >;
 		run_sources.m_badge    = []( void* context, const run_mode::badge_t& badge ) {
-            auto&      client = *static_cast< Client* >( context );
-            const bool legal  = badge.m_level == run_mode::badge_level_t::legal;
-            client.m_hud.set_badge( badge.m_text, legal );
-            client.m_menu.set_badge( badge.m_text, legal );
-            client.m_cm.set_badge( badge.m_text, legal );
-            client.m_fullgame_menu.set_badge( badge.m_text, legal );
-            client.m_practice.set_badge( badge.m_text, legal );
-            client.m_demos_screen.set_badge( badge.m_text, legal );
-            client.m_pause.set_badge( badge.m_text, legal );
-            client.m_loading.set_badge( badge.m_text, legal );
+            auto& client = *static_cast< Client* >( context );
+            client.m_hud.set_badge( badge.m_text, badge.m_level == run_mode::badge_level_t::legal );
+            client.m_menu.set_badge( badge );
+            client.m_cm.set_badge( badge );
+            client.m_fullgame_menu.set_badge( badge );
+            client.m_practice.set_badge( badge );
+            client.m_demos_screen.set_badge( badge );
+            client.m_pause.set_badge( badge );
+            client.m_loading.set_badge( badge );
             client.m_preflight.refresh( );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
@@ -485,9 +484,23 @@ namespace p2sr {
 			page_sources.m_user_data = m_user_data.c_str( );
 			page_sources.m_state     = &m_game_state;
 			page_sources.m_reload    = reload_triggers;
+			page_sources.m_edit      = member_callback< &Client::open_trigger_editor >;
 			page_sources.m_context   = this;
 			require( m_triggers_page.install( page_sources ), "the Triggers page couldn't start: the UI refused its document or data" );
 		}
+	}
+
+	bool Client::open_trigger_editor( ) {
+		if( !m_trigger_tools.edit( ) )
+			return false;
+
+		if( m_pause.showing( ) )
+			m_pause.close( );
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
+			m_settings.close( );
+		m_triggers_page.close( );
+		resume_game( );
+		return true;
 	}
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
