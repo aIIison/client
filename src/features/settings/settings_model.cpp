@@ -17,13 +17,7 @@
 
 namespace p2sr::settings {
 	namespace {
-		constexpr const char* client_owner    = "client";
-		constexpr const char* default_section = "General";
-		// sections in the order the navigation lists them, related ones
-		// together: running a chamber or a run first, then what you see
-		// and keep, then the menus. any other section follows in the order
-		// its first setting was added.
-		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Portal gun", "Demos", "Leaderboards", "Menu", "Console", "Fixes", "Performance" };
+		constexpr const char* client_owner = "client";
 		// a number steps by the smallest of these that crosses its range in
 		// at most max_steps presses; a whole number by at least 1. a wide
 		// range (a rate up to 1000) also takes a typed value.
@@ -58,22 +52,9 @@ namespace p2sr::settings {
 			return 0;
 		}
 
-		// a client section shown under another name: the Triggers page has
-		// the trigger sets, so the section of switches for them isn't a
-		// second "Triggers" in the navigation (#872).
-		const char* section_label( const std::string& section ) noexcept {
-			return section == "Triggers" ? "Trigger tools" : section.c_str( );
-		}
-
+		// a mod's section as it names it.
 		const char* section_of( const setting_info_t& info ) noexcept {
-			return info.m_section && info.m_section[ 0 ] ? info.m_section : default_section;
-		}
-
-		std::size_t section_rank( const std::string& section ) noexcept {
-			std::size_t rank = 0;
-			while( rank < std::size( section_order ) && section != section_order[ rank ] )
-				++rank;
-			return rank;
+			return info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
 		}
 
 		// a decimal setting's value in its range, as the float the config
@@ -129,22 +110,25 @@ namespace p2sr::settings {
 		return info && info->m_label && info->m_label[ 0 ] ? info->m_label : owner.c_str( );
 	}
 
-	void SettingsModel::add_heading( row_kind_t kind, const char* label ) {
+	// name is what heading buttons and pictures are set by: a client
+	// section's shown name, a mod's section's own.
+	void SettingsModel::add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor ) {
 		if( m_count >= max_rows )
 			return;
 
-		row_t& row  = m_rows[ m_count ];
-		row         = { };
-		row.m_id    = -1;
-		row.m_index = static_cast< std::int32_t >( m_count++ );
-		row.m_kind  = static_cast< std::int32_t >( kind );
+		row_t& row   = m_rows[ m_count ];
+		row          = { };
+		row.m_id     = -1;
+		row.m_index  = static_cast< std::int32_t >( m_count++ );
+		row.m_anchor = anchor;
+		row.m_kind   = static_cast< std::int32_t >( kind );
 		copy_text( row.m_label, label );
 		for( const heading_button_t& button : m_buttons ) {
-			if( button.m_label[ 0 ] && std::strcmp( button.m_section, label ) == 0 )
+			if( button.m_label[ 0 ] && std::strcmp( button.m_section, name ) == 0 )
 				copy_text( row.m_button, button.m_label );
 		}
 		for( const heading_image_t& image : m_images ) {
-			if( image.m_source[ 0 ] && std::strcmp( image.m_section, label ) == 0 )
+			if( image.m_source[ 0 ] && std::strcmp( image.m_section, name ) == 0 )
 				copy_text( row.m_image, image.m_source );
 		}
 	}
@@ -205,8 +189,9 @@ namespace p2sr::settings {
 
 		row_t& row  = m_rows[ m_count ];
 		row         = { };
-		row.m_id    = static_cast< std::int32_t >( setting );
-		row.m_index = static_cast< std::int32_t >( m_count++ );
+		row.m_id     = static_cast< std::int32_t >( setting );
+		row.m_index  = static_cast< std::int32_t >( m_count++ );
+		row.m_anchor = -1;
 		row.m_kind  = static_cast< std::int32_t >( row_kind_t::setting );
 		row.m_type  = static_cast< std::int32_t >( info.m_type );
 		copy_text( row.m_label, info.m_label );
@@ -323,7 +308,7 @@ namespace p2sr::settings {
 	}
 
 	std::vector< std::string > SettingsModel::sections_of( const std::string& owner ) const {
-		// in the order their first setting was added, then by section_order.
+		// in the order their first setting was added.
 		std::vector< std::string > sections;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
@@ -331,57 +316,121 @@ namespace p2sr::settings {
 			    std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
 				sections.emplace_back( section_of( *info ) );
 		}
-		std::stable_sort( sections.begin( ), sections.end( ), []( const std::string& left, const std::string& right ) {
-			return section_rank( left ) < section_rank( right );
-		} );
 
 		return sections;
 	}
 
+	bool SettingsModel::in_section( const setting_info_t& info, const section_key_t& key ) const {
+		if( key.m_owner != info.m_owner || !listed( info ) )
+			return false;
+		if( key.m_owner == client_owner )
+			return key.m_section == shown_section( info );
+
+		return key.m_section.empty( ) || key.m_section == section_of( info );
+	}
+
 	void SettingsModel::add_settings( const std::string& owner, const std::string& section ) {
+		const section_key_t key{ owner, section };
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && owner == info->m_owner && section == section_of( *info ) && listed( *info ) )
+			if( info && in_section( *info, key ) )
 				add_setting( setting, *info );
 		}
 	}
 
-	void SettingsModel::build_sections( ) {
-		// the owners in order: the client first, then each mod by id.
-		std::vector< std::string > owners;
+	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
+		std::vector< section_key_t > keys;
+		// Mod settings: each mod with rows, by id.
+		if( layout == mods_page ) {
+			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+				const setting_info_t* info = m_config.info( setting );
+				if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) == 0 )
+					continue;
+				if( std::none_of( keys.begin( ), keys.end( ), [ info ]( const section_key_t& key ) { return key.m_owner == info->m_owner; } ) )
+					keys.push_back( { info->m_owner, { } } );
+			}
+			std::sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
+				return left.m_owner < right.m_owner;
+			} );
+			return keys;
+		}
+
+		// a client page: its sections in the layout's order, any the layout
+		// doesn't name after them in the order their first setting was added.
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && listed( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
-				owners.emplace_back( info->m_owner );
+			if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) != 0 )
+				continue;
+
+			const char* section = shown_section( *info );
+			if( section_page( section ) == layout &&
+			    std::none_of( keys.begin( ), keys.end( ), [ section ]( const section_key_t& key ) { return key.m_section == section; } ) )
+				keys.push_back( { client_owner, section } );
 		}
-		std::sort( owners.begin( ), owners.end( ), []( const std::string& left, const std::string& right ) {
-			if( ( left == client_owner ) != ( right == client_owner ) )
-				return left == client_owner;
-			return left < right;
+		std::stable_sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
+			return section_rank( left.m_section.c_str( ) ) < section_rank( right.m_section.c_str( ) );
 		} );
 
-		// each of the client's sections, then each mod as one entry.
-		m_section_count = 0;
-		const auto add  = [ this ]( const std::string& owner, const std::string& section, const std::string& label ) {
-            if( m_section_count >= max_sections )
-                return;
+		return keys;
+	}
 
-            section_t& entry = m_sections[ m_section_count ];
-            entry.m_index    = static_cast< std::int32_t >( m_section_count );
-            copy_text( entry.m_label, label.c_str( ) );
-            m_keys[ m_section_count++ ] = { owner, section };
-		};
-		for( const std::string& owner : owners ) {
-			if( owner != client_owner ) {
-				add( owner, { }, owner_label( owner ) );
+	void SettingsModel::build_pages( ) {
+		m_page_count = 0;
+		for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
+			if( sections_on( layout ).empty( ) )
 				continue;
-			}
 
-			for( const std::string& section : sections_of( owner ) )
-				add( owner, section, section_label( section ) );
+			list_page_t& page = m_pages[ m_page_count ];
+			page.m_index      = static_cast< std::int32_t >( m_page_count );
+			copy_text( page.m_id, layout_pages[ layout ].m_id );
+			copy_text( page.m_label, layout_pages[ layout ].m_label );
+			m_layouts[ m_page_count++ ] = layout;
 		}
 
-		// the selection by name; the first section when it's gone.
+		// the page by id; the first when it's gone.
+		m_page = 0;
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			if( m_page_id == m_pages[ index ].m_id )
+				m_page = static_cast< std::int32_t >( index );
+		}
+		if( m_page_count > 0 )
+			m_page_id = m_pages[ static_cast< std::size_t >( m_page ) ].m_id;
+	}
+
+	void SettingsModel::rebuild( ) {
+		build_pages( );
+		m_count         = 0;
+		m_section_count = 0;
+		if( m_page_count == 0 )
+			return;
+
+		// every section of the page under its heading; on Mod settings each
+		// mod under its name, with its sections under theirs.
+		for( const section_key_t& key : sections_on( m_layouts[ static_cast< std::size_t >( m_page ) ] ) ) {
+			if( m_section_count >= max_sections )
+				break;
+
+			const bool   client  = key.m_owner == client_owner;
+			const auto   section = static_cast< std::int32_t >( m_section_count );
+			const char*  label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+			section_t&   entry   = m_sections[ m_section_count ];
+			entry.m_index        = section;
+			entry.m_row          = static_cast< std::int32_t >( m_count );
+			copy_text( entry.m_label, label );
+			m_keys[ m_section_count++ ] = key;
+
+			add_heading( row_kind_t::owner, label, client ? label : "", section );
+			if( client ) {
+				add_settings( key.m_owner, key.m_section );
+				continue;
+			}
+			for( const std::string& name : sections_of( key.m_owner ) ) {
+				add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
+				add_settings( key.m_owner, name );
+			}
+		}
+
+		// the highlighted section by name; the first when it's gone.
 		m_selected = 0;
 		for( std::size_t index = 0; index < m_section_count; ++index ) {
 			if( m_keys[ index ].m_owner == m_selection.m_owner && m_keys[ index ].m_section == m_selection.m_section )
@@ -389,40 +438,46 @@ namespace p2sr::settings {
 		}
 		if( m_section_count > 0 )
 			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
-	}
-
-	void SettingsModel::rebuild( ) {
-		build_sections( );
-		m_count = 0;
-
-		// the selected section under its name; a mod under its name, with its
-		// sections as headings.
-		if( m_section_count == 0 )
-			return;
-
-		const section_key_t& key = m_keys[ static_cast< std::size_t >( m_selected ) ];
-		if( !key.m_section.empty( ) ) {
-			add_heading( row_kind_t::owner, section_label( key.m_section ) );
-			add_settings( key.m_owner, key.m_section );
-			mark_focus( );
-			return;
-		}
-
-		add_heading( row_kind_t::owner, owner_label( key.m_owner ) );
-		for( const std::string& section : sections_of( key.m_owner ) ) {
-			add_heading( row_kind_t::section, section.c_str( ) );
-			add_settings( key.m_owner, section );
-		}
 		mark_focus( );
 	}
 
-	bool SettingsModel::select( std::size_t section ) {
+	void SettingsModel::jump( std::int32_t section, std::int32_t row, bool instant ) {
+		m_jump_section = section;
+		m_jump_row     = row;
+		m_jump_instant = instant;
+		++m_jump_serial;
+	}
+
+	bool SettingsModel::select_page( std::size_t page ) {
+		if( page >= m_page_count )
+			return false;
+
+		m_page_id   = m_pages[ page ].m_id;
+		m_selection = { };
+		set_focus( invalid_setting, false );
+		rebuild( );
+		jump( 0, -1, true );
+
+		return true;
+	}
+
+	bool SettingsModel::select( std::size_t section, bool instant ) {
 		if( section >= m_section_count )
 			return false;
 
+		m_selected  = static_cast< std::int32_t >( section );
 		m_selection = m_keys[ section ];
-		rebuild( );
+		jump( m_selected, -1, instant );
 
+		return true;
+	}
+
+	bool SettingsModel::spied( std::size_t section ) {
+		if( section >= m_section_count || static_cast< std::int32_t >( section ) == m_selected )
+			return false;
+
+		m_selected  = static_cast< std::int32_t >( section );
+		m_selection = m_keys[ section ];
 		return true;
 	}
 
@@ -431,26 +486,45 @@ namespace p2sr::settings {
 		if( !info || !listed( *info ) )
 			return false;
 
+		const std::size_t layout = std::strcmp( info->m_owner, client_owner ) == 0 ? section_page( shown_section( *info ) ) : mods_page;
+		std::size_t       page   = 0;
+		while( page < m_page_count && m_layouts[ page ] != layout )
+			++page;
+		if( page >= m_page_count )
+			return false;
+
+		// another page starts there at once; on this one the list scrolls.
+		const bool turn = static_cast< std::int32_t >( page ) != m_page;
+		m_page_id       = m_pages[ page ].m_id;
+		rebuild( );
 		for( std::size_t index = 0; index < m_section_count; ++index ) {
-			const section_key_t& key = m_keys[ index ];
-			if( key.m_owner == info->m_owner && ( key.m_section.empty( ) || key.m_section == section_of( *info ) ) )
-				return select( index );
+			if( in_section( *info, m_keys[ index ] ) ) {
+				m_selected  = static_cast< std::int32_t >( index );
+				m_selection = m_keys[ index ];
+				jump( m_selected, row_of_setting( setting ), turn );
+				return true;
+			}
 		}
 
 		return false;
 	}
 
-	void SettingsModel::search_entries( search_add_fn_t add, void* sink ) const {
-		for( std::size_t index = 0; index < m_section_count; ++index ) {
-			const section_key_t&             key      = m_keys[ index ];
-			const std::vector< std::string > sections = key.m_section.empty( ) ? sections_of( key.m_owner ) : std::vector< std::string >{ key.m_section };
+	void SettingsModel::search_entries( std::size_t page, search_add_fn_t add, void* sink ) const {
+		if( page >= m_page_count )
+			return;
+
+		const std::vector< section_key_t > keys = sections_on( m_layouts[ page ] );
+		for( std::size_t index = 0; index < keys.size( ); ++index ) {
+			const section_key_t&             key      = keys[ index ];
+			const bool                       client   = key.m_owner == client_owner;
+			const char*                      label    = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
+			const std::vector< std::string > sections = client ? std::vector< std::string >{ key.m_section } : sections_of( key.m_owner );
 			for( const std::string& section : sections ) {
+				const section_key_t part{ key.m_owner, section };
 				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 					const setting_info_t* info = m_config.info( setting );
-					if( !info || key.m_owner != info->m_owner || section != section_of( *info ) || !listed( *info ) )
-						continue;
-
-					add( sink, { info->m_label, info->m_description, m_sections[ index ].m_label, info->m_name, static_cast< std::int32_t >( index ), static_cast< std::int32_t >( setting ) } );
+					if( info && in_section( *info, part ) )
+						add( sink, { info->m_label, info->m_description, label, info->m_name, static_cast< std::int32_t >( index ), static_cast< std::int32_t >( setting ) } );
 				}
 			}
 		}
@@ -606,6 +680,20 @@ namespace p2sr::settings {
 			const row_t& row = m_rows[ direction < 0 ? step : m_count - 1 - step ];
 			if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
 				set_focus( static_cast< setting_id_t >( row.m_id ), true );
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool SettingsModel::focus_section( std::size_t section ) {
+		if( section >= m_section_count )
+			return false;
+
+		for( auto index = static_cast< std::size_t >( m_sections[ section ].m_row ) + 1; index < m_count && m_rows[ index ].m_anchor < 0; ++index ) {
+			if( m_rows[ index ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
+				set_focus( static_cast< setting_id_t >( m_rows[ index ].m_id ), true );
 				return true;
 			}
 		}

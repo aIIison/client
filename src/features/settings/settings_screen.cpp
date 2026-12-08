@@ -21,6 +21,7 @@ namespace p2sr::settings {
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
 		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
+	    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
 		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
 		    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
@@ -97,13 +98,23 @@ namespace p2sr::settings {
 	void SettingsScreen::publish( ) {
 		m_searching = m_search.searching( );
 		m_truncated = m_search.truncated( );
-		m_section   = m_searching ? -1 : m_model.selected( );
-		m_capturing = m_model.capturing( );
+		m_section      = m_searching ? -1 : m_model.selected( );
+		m_list_page    = m_model.page( );
+		m_jump_section = m_model.jump_section( );
+		m_jump_row     = m_model.jump_row( );
+		m_jump_serial  = m_model.jump_serial( );
+		m_jump_instant = m_model.jump_instant( );
+		m_capturing    = m_model.capturing( );
 		copy_text( m_query, m_search.query( ) );
 
 		m_ui.dirty( m_handle, "rows" );
 		m_ui.dirty( m_handle, "sections" );
 		m_ui.dirty( m_handle, "section" );
+		m_ui.dirty( m_handle, "list_page" );
+		m_ui.dirty( m_handle, "jump_section" );
+		m_ui.dirty( m_handle, "jump_row" );
+		m_ui.dirty( m_handle, "jump_instant" );
+		m_ui.dirty( m_handle, "jump_serial" );
 		m_ui.dirty( m_handle, "capturing" );
 		m_ui.dirty( m_handle, "highlight" );
 		publish_search( );
@@ -135,19 +146,24 @@ namespace p2sr::settings {
 
 	void SettingsScreen::set_query( const char* query ) {
 		refresh( );
-		// the list's own rows first, then every page in the navigation's order.
-		search_source_t client{ };
-		client.m_entries = []( void* context, search_add_fn_t add, void* sink ) {
-			static_cast< SettingsScreen* >( context )->m_model.search_entries( add, sink );
-		};
-		client.m_context = this;
-
-		std::array< search_page_t, max_pages + 1 > pages{ };
-		pages[ 0 ] = { "Client", -1, client };
+		// the list's pages first, then every other page in the navigation's
+		// order. a list page's results carry -1 - its index as their page.
+		std::array< search_page_t, layout_page_count + max_pages > pages{ };
+		const std::size_t                                          lists = m_model.page_count( );
+		for( std::size_t index = 0; index < lists; ++index ) {
+			search_source_t source{ };
+			source.m_entries = []( void* context, search_add_fn_t add, void* sink ) {
+				const list_source_t& list = *static_cast< const list_source_t* >( context );
+				list.m_screen->m_model.search_entries( list.m_page, add, sink );
+			};
+			m_list_sources[ index ] = { this, index };
+			source.m_context        = &m_list_sources[ index ];
+			pages[ index ]          = { m_model.pages( )[ index ].m_label, -1 - static_cast< std::int32_t >( index ), source };
+		}
 		for( std::size_t index = 0; index < m_page_count; ++index )
-			pages[ index + 1 ] = { m_pages[ index ].m_label, static_cast< std::int32_t >( index ), m_search_sources[ index ] };
+			pages[ lists + index ] = { m_pages[ index ].m_label, static_cast< std::int32_t >( index ), m_search_sources[ index ] };
 
-		m_search.run( query, pages.data( ), m_page_count + 1 );
+		m_search.run( query, pages.data( ), lists + m_page_count );
 		if( m_search.searching( ) )
 			m_highlight = -1;
 		if( m_handle != invalid_model )
@@ -241,21 +257,36 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::turn_section( std::int32_t direction ) {
+		// the next section on the page scrolls into view; past the page's
+		// ends the next list page from its first, or the previous from its
+		// last; past the last list page, the pages after the list.
 		const std::int32_t next = m_model.selected( ) + direction;
-		if( next >= static_cast< std::int32_t >( *m_model.section_count( ) ) ) {
-			// past the last section, the pages after the list.
-			if( m_page_count > 0 )
+		const std::int32_t page = m_model.page( ) + direction;
+		const std::int32_t sections{ static_cast< std::int32_t >( *m_model.section_count( ) ) };
+		if( next >= 0 && next < sections ) {
+			m_model.select( static_cast< std::size_t >( next ) );
+		} else if( page >= 0 && page < static_cast< std::int32_t >( m_model.page_count( ) ) ) {
+			turn_list_page( static_cast< std::size_t >( page ) );
+			if( direction < 0 )
+				m_model.select( *m_model.section_count( ) - 1, true );
+		} else {
+			if( direction > 0 && m_page_count > 0 )
 				show( 0 );
 			return;
 		}
-		if( next < 0 || !m_model.select( static_cast< std::size_t >( next ) ) )
-			return;
 
 		m_search.clear( );
 		m_highlight = -1;
-		m_model.focus_edge( -1 );
-		turn_page( m_handle );
+		m_model.focus_section( static_cast< std::size_t >( m_model.selected( ) ) );
 		publish( );
+	}
+
+	bool SettingsScreen::turn_list_page( std::size_t page ) {
+		if( !m_model.select_page( page ) )
+			return false;
+
+		turn_page( m_handle );
+		return true;
 	}
 
 	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button ) {
@@ -280,13 +311,15 @@ namespace p2sr::settings {
 		m_search.clear( );
 		m_highlight = -1;
 
-		// a row of the list: its section, highlighted.
+		// a row of the list: its page, scrolled to its row, highlighted.
 		if( result.m_page < 0 ) {
 			if( !m_ui.showing( screen_id ) && !show( -1 ) )
 				return false;
-			const auto setting = static_cast< setting_id_t >( result.m_item );
-			if( !m_model.reveal( setting ) && !( result.m_section_index >= 0 && m_model.select( static_cast< std::size_t >( result.m_section_index ) ) ) )
+			const std::int32_t page = m_model.page( );
+			if( !m_model.reveal( static_cast< setting_id_t >( result.m_item ) ) )
 				return false;
+			if( m_model.page( ) != page )
+				turn_page( m_handle );
 
 			m_highlight = result.m_item;
 			publish( );
@@ -299,6 +332,22 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish_navigation( ) {
+		// the list's pages, then the added ones.
+		m_nav_count = 0;
+		for( std::size_t index = 0; index < m_model.page_count( ); ++index ) {
+			page_t& page = m_nav[ m_nav_count ];
+			page         = { };
+			page.m_index = static_cast< std::int32_t >( m_nav_count++ );
+			copy_text( page.m_id, m_model.pages( )[ index ].m_id );
+			copy_text( page.m_label, m_model.pages( )[ index ].m_label );
+			copy_text( page.m_screen, screen_id );
+		}
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			m_nav[ m_nav_count ]         = m_pages[ index ];
+			m_nav[ m_nav_count ].m_index = static_cast< std::int32_t >( m_nav_count );
+			++m_nav_count;
+		}
+
 		for( const navigation_t& slot : m_navigation ) {
 			if( slot.m_model != invalid_model )
 				m_ui.dirty( slot.m_model, "pages" );
@@ -345,10 +394,17 @@ namespace p2sr::settings {
 		const auto open_list = []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->show( -1 );
 		};
+		// the navigation's index: a list page, or an added one after them.
 		const auto open_page = []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t page{ };
-			if( argument_number( arguments, count, page ) )
-				static_cast< SettingsScreen* >( context )->show( page );
+			if( !argument_number( arguments, count, page ) || page < 0 )
+				return;
+			const auto lists = static_cast< std::int32_t >( screen->m_model.page_count( ) );
+			if( page < lists )
+				screen->show_list_page( static_cast< std::size_t >( page ) );
+			else
+				screen->show( page - lists );
 		};
 		// the event names no model, so its context is the slot.
 		const auto open_subsection = []( void* context, const char* const* arguments, std::size_t count ) {
@@ -358,7 +414,7 @@ namespace p2sr::settings {
 				slot.m_screen->set_subsection( slot.m_model, subsection );
 		};
 		*slot            = { this, invalid_model, 0, false, false };
-		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
+		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_nav.data( ), sizeof( page_t ), &m_nav_count ) &&
 		                   m_ui.bind_integer( model, "subsection", &slot->m_subsection ) && m_ui.bind_toggle( model, "turned", &slot->m_turned ) && m_ui.bind_event( model, "settings", open_list, this ) &&
 		                   m_ui.bind_event( model, "page", open_page, this ) && m_ui.bind_event( model, "subsection", open_subsection, slot );
 		if( bound )
@@ -429,17 +485,45 @@ namespace p2sr::settings {
 
 	bool SettingsScreen::select_section( const char* label ) {
 		refresh( );
-		for( std::size_t index = 0; label && index < *m_model.section_count( ); ++index ) {
-			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
-				m_search.clear( );
-				m_highlight = -1;
-				turn_page( m_handle );
-				publish( );
-				return true;
+		const std::int32_t shown = m_model.page( );
+		for( std::size_t page = 0; label && page < m_model.page_count( ); ++page ) {
+			const bool turn = static_cast< std::int32_t >( page ) != m_model.page( );
+			if( turn && !m_model.select_page( page ) )
+				continue;
+			for( std::size_t index = 0; index < *m_model.section_count( ); ++index ) {
+				if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index, turn ) ) {
+					m_search.clear( );
+					m_highlight = -1;
+					if( static_cast< std::int32_t >( page ) != shown )
+						turn_page( m_handle );
+					publish( );
+					return true;
+				}
 			}
 		}
+		if( shown >= 0 && m_model.page( ) != shown )
+			m_model.select_page( static_cast< std::size_t >( shown ) );
 
 		return false;
+	}
+
+	bool SettingsScreen::show_list_page( std::size_t page ) {
+		refresh( );
+		if( page >= m_model.page_count( ) )
+			return false;
+		if( m_ui.showing( screen_id ) ) {
+			end_search( );
+			m_highlight = -1;
+			if( static_cast< std::int32_t >( page ) != m_model.page( ) )
+				turn_list_page( page );
+			else
+				m_model.select( 0 );
+			publish( );
+			return true;
+		}
+
+		m_model.select_page( page );
+		return show( -1 );
 	}
 
 	bool SettingsScreen::show( std::int32_t page, std::int32_t subsection ) {
@@ -499,7 +583,10 @@ namespace p2sr::settings {
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
 		                             m_model.section_count( ) ) &&
-		             m_ui.bind_integer( m_handle, "section", &m_section ) &&
+		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_integer( m_handle, "list_page", &m_list_page ) &&
+		             m_ui.bind_integer( m_handle, "jump_section", &m_jump_section ) && m_ui.bind_integer( m_handle, "jump_row", &m_jump_row ) &&
+		             m_ui.bind_integer( m_handle, "jump_serial", &m_jump_serial ) && m_ui.bind_toggle( m_handle, "jump_instant", &m_jump_instant ) &&
+
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle );
 
@@ -507,7 +594,7 @@ namespace p2sr::settings {
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && m_ui.bind_event( m_handle, name, callback, this );
 		};
-		// picking a section ends a search and the highlight.
+		// picking a section ends a search and the highlight, and scrolls to it.
 		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t section{ };
@@ -519,9 +606,17 @@ namespace p2sr::settings {
 			if( screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
 				screen->m_search.clear( );
 				screen->m_highlight = -1;
-				screen->turn_page( screen->m_handle );
 				screen->publish( );
 			}
+		} );
+		// the section the list's scroll shows: only the navigation changes.
+		event( "spied", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
+			std::int32_t section{ };
+			if( screen->m_search.searching( ) || !argument_number( arguments, count, section ) || section < 0 || !screen->m_model.spied( static_cast< std::size_t >( section ) ) )
+				return;
+			screen->m_section = screen->m_model.selected( );
+			screen->m_ui.dirty( screen->m_handle, "section" );
 		} );
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );

@@ -29,6 +29,8 @@
 #include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
+#include "scroll_spy.h"
+
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -1504,6 +1506,15 @@ namespace p2sr::tests {
 			return outline;
 		}
 
+		// the list's pages as "id:label".
+		std::string pages_outline( const settings::SettingsModel& model ) {
+			std::string outline;
+			for( std::size_t index = 0; index < model.page_count( ); ++index )
+				outline += std::string( model.pages( )[ index ].m_id ) + ":" + model.pages( )[ index ].m_label + "|";
+
+			return outline;
+		}
+
 		// the navigation's sections as "index:label".
 		std::string sections_outline( const settings::SettingsModel& model ) {
 			std::string outline;
@@ -1525,10 +1536,13 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		// the navigation: the client's sections in section order, unknown
-		// ones (an empty section is "General") after them as added, then
-		// each mod as one entry. one section shows at a time, the first at
-		// the start; a mod shows all its sections under headings.
+		// the list's pages (#898): the client's sections on the layout's
+		// pages in its order, an unknown one (an empty section is "General")
+		// on General, the mods on Mod settings. a page shows all its
+		// sections under their headings, each a section of the navigation;
+		// a mod shows its sections under its own heading. picking a section
+		// asks the list to scroll there; the scroll spy only moves the
+		// highlight.
 		bool test_settings_sections( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -1540,20 +1554,95 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool listed = sections_outline( model ) == "0:Timer|1:Fullgame|2:HUD|3:General|4:alpha|5:zeta|";
-			const bool first  = model.selected( ) == 0 && settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|";
-			const bool hud    = model.select( 2 ) && model.selected( ) == 2 && settings_outline( model ) == "0:HUD|2:HUD scale|";
-			const bool mod    = model.select( 4 ) && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|";
-			const bool out    = !model.select( 6 ) && model.selected( ) == 4;
+			const bool pages  = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|mod_settings:Mod settings|";
+			const bool first  = model.page( ) == 0 && model.selected( ) == 0 && sections_outline( model ) == "0:Timer|1:Fullgame|" &&
+			                   settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|0:Fullgame|2:Split per chapter|";
+			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 && model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
 
-			// a new section keeps the selection on its section, by name.
+			// a section: highlighted, and the list asked to scroll there smoothly.
+			const std::int32_t serial = model.jump_serial( );
+			const bool         picked = model.select( 1 ) && model.selected( ) == 1 && model.jump_section( ) == 1 && model.jump_row( ) == -1 && !model.jump_instant( ) &&
+			                    model.jump_serial( ) == serial + 1 && !model.select( 2 ) && model.selected( ) == 1;
+			// the scroll shows another: only the highlight follows.
+			const bool spied = model.spied( 0 ) && model.selected( ) == 0 && model.jump_serial( ) == serial + 1 && !model.spied( 0 ) && !model.spied( 2 ) && model.selected( ) == 0;
+
+			// another page starts at its top at once.
+			const bool hud = model.select_page( 1 ) && model.page( ) == 1 && model.selected( ) == 0 && settings_outline( model ) == "0:HUD|2:HUD scale|" && model.jump_instant( ) &&
+			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
+			const bool mod = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:zeta|" &&
+			                 settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" && model.rows( )[ 3 ].m_anchor == 1 &&
+			                 model.rows( )[ 4 ].m_anchor == -1;
+			const bool out = !model.select_page( 4 ) && model.page( ) == 3;
+
+			// a new section keeps the page by id and the highlight by name.
+			model.select( 1 );
 			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
-			const bool kept = model.selected( ) == 5 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
-			model.select( 1 );
-			const bool no_key = settings_outline( model ) == "0:Challenge mode|2:Margin|" && !settings_row( model, "Restart" );
+			const bool kept = model.page( ) == 3 && model.selected( ) == 1 && model.select_page( 0 ) && sections_outline( model ) == "0:Timer|1:Challenge mode|2:Fullgame|" &&
+			                  settings_row( model, "Margin" ) && !settings_row( model, "Restart" );
 
-			return listed && first && hud && mod && out && kept && no_key;
+			// a setting found elsewhere: its page at once, its section, its row kept in view.
+			const setting_id_t scale    = config.find( "hud_scale" );
+			const bool         revealed = model.reveal( scale ) && model.page( ) == 1 && model.selected( ) == 0 && model.jump_instant( ) && settings_row( model, "HUD scale" ) &&
+			                      model.jump_row( ) == settings_row( model, "HUD scale" )->m_index && model.reveal( config.find( "fullgame_splits" ) ) && model.page( ) == 0 &&
+			                      model.selected( ) == 2 && model.reveal( config.find( "timer_digits" ) ) && model.selected( ) == 0 && !model.jump_instant( ) &&
+			                      !model.reveal( config.find( "restart_key" ) );
+
+			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
+		}
+
+		// the layout (#898): a feature's section moved whole, single rows
+		// moved out of a long one, and the page of each, with an unknown
+		// section on General.
+		bool test_settings_layout( ) {
+			const auto shown = []( const char* name, const char* section ) {
+				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
+				return std::string( settings::shown_section( info ) );
+			};
+			const bool moved = shown( "feature_noclip", "Practice" ) == "Practice tools" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
+			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
+			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "Crosshair" ) == 2 &&
+			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
+			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
+			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
+			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mod_settings";
+			return moved && paged && order;
+		}
+
+		// the scroll spy (#898): which section a scroll position shows, where
+		// a jump scrolls to, and reports held while a jump runs.
+		bool test_scroll_spy( ) {
+			// three sections at 0, 400 and 900 in 1200 of content, 500 in view.
+			const float tops[]{ 0.0f, 400.0f, 900.0f };
+			const bool  spied = spied_section( tops, 3, 0.0f, 500.0f, 1200.0f ) == 0 && spied_section( tops, 3, 200.0f, 500.0f, 1200.0f ) == 0 &&
+			                   spied_section( tops, 3, 240.0f, 500.0f, 1200.0f ) == 1 && spied_section( tops, 3, 600.0f, 500.0f, 1200.0f ) == 1 &&
+			                   spied_section( tops, 3, 700.0f, 500.0f, 1200.0f ) == 2 && spied_section( tops, 3, 0.0f, 500.0f, 400.0f ) == -1 &&
+			                   spied_section( nullptr, 0, 0.0f, 500.0f, 1200.0f ) == -1;
+			// short sections at the end: the end of the list reaches the last.
+			const float short_tops[]{ 0.0f, 800.0f, 1000.0f };
+			const bool  end = spied_section( short_tops, 3, 400.0f, 500.0f, 1200.0f ) == 0 && spied_section( short_tops, 3, 700.0f, 500.0f, 1200.0f ) == 2;
+
+			// a heading to the top, a row under it kept in view, both kept in range.
+			const bool jumps = jump_top( 400.0f, false, 0.0f, 0.0f, 500.0f, 1200.0f ) == 400.0f && jump_top( 1000.0f, false, 0.0f, 0.0f, 500.0f, 1200.0f ) == 700.0f &&
+			                   jump_top( 100.0f, true, 300.0f, 380.0f, 500.0f, 1200.0f ) == 100.0f && jump_top( 100.0f, true, 700.0f, 780.0f, 500.0f, 1200.0f ) == 280.0f &&
+			                   jump_top( 100.0f, true, 700.0f, 1300.0f, 500.0f, 2000.0f ) == 700.0f && jump_top( 0.0f, false, 0.0f, 0.0f, 500.0f, 300.0f ) == 0.0f;
+
+			// scrolling reports each change once.
+			ScrollSpy  spy;
+			const bool follows = spy.update( 10.0f, 0 ) == 0 && spy.update( 20.0f, 0 ) == -1 && spy.update( 300.0f, 1 ) == 1 && spy.update( 310.0f, -1 ) == -1;
+			// a jump: nothing while it moves, nor when it lands; then the scroll is followed again.
+			spy.jump( 900.0f );
+			const bool held = spy.jumping( ) && spy.update( 400.0f, 1 ) == -1 && spy.update( 700.0f, 2 ) == -1 && spy.update( 900.0f, 2 ) == -1 && !spy.jumping( ) &&
+			                  spy.update( 880.0f, 2 ) == -1 && spy.update( 500.0f, 1 ) == 1;
+			// a jump the player stops short of its target settles once the list keeps still.
+			spy.jump( 0.0f );
+			bool stopped = spy.update( 450.0f, 1 ) == -1;
+			for( int update = 0; update < ScrollSpy::settle_updates; ++update )
+				stopped = stopped && spy.jumping( ) && spy.update( 450.0f, 1 ) == -1;
+			stopped = stopped && !spy.jumping( ) && spy.update( 100.0f, 0 ) == 0;
+
+			return spied && end && jumps && follows && held && stopped;
 		}
 
 		// values as text, ranges and a key conflict.
@@ -1567,16 +1656,15 @@ namespace p2sr::tests {
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
 			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
 			                   std::strcmp( digits->m_range, "0 to 3" ) == 0;
-			model.select( 1 );
+			model.select_page( 1 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
 			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_range, "0.5 to 2" ) == 0;
-			model.select( 2 );
+			model.select_page( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
-			model.select( 4 );
+			model.select_page( 3 );
 			const settings::row_t* restart = settings_row( model, "Restart" );
 			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
-			model.select( 3 );
 			const settings::row_t* reset = settings_row( model, "Reset alpha" );
 
 			return timer && hud && general && binds && reset && reset->m_conflict;
@@ -1747,11 +1835,13 @@ namespace p2sr::tests {
 				add( sink, { "Same row", nullptr, "Rows", nullptr, 0, index } );
 		}
 
-		// the list's own rows as a search source.
+		// the list's own rows as a search source: every page's, in order.
 		settings::search_source_t list_source( const settings::SettingsModel& model ) {
 			settings::search_source_t source{ };
 			source.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				static_cast< const settings::SettingsModel* >( context )->search_entries( add, sink );
+				const auto& list = *static_cast< const settings::SettingsModel* >( context );
+				for( std::size_t page = 0; page < list.page_count( ); ++page )
+					list.search_entries( page, add, sink );
 			};
 			source.m_context = const_cast< settings::SettingsModel* >( &model );
 			return source;
@@ -1875,9 +1965,9 @@ namespace p2sr::tests {
 
 			const std::int32_t scale = static_cast< std::int32_t >( config.find( "hud_scale" ) );
 			screen.set_query( "hud scale" );
-			const bool searching = screen.search( ).searching( ) && search_outline( screen.search( ) ) == "0:Client|1:HUD|2:HUD scale|";
+			const bool searching = screen.search( ).searching( ) && search_outline( screen.search( ) ) == "0:HUD & crosshair|1:HUD|2:HUD scale|";
 			const bool opened    = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) && screen.highlight( ) == scale &&
-			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|";
+			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|" && screen.model( ).page( ) == 1 && screen.model( ).jump_row( ) == 1;
 
 			// a page's match: its source shows it.
 			screen.set_query( "brightness" );
@@ -2136,7 +2226,7 @@ namespace p2sr::tests {
 			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f && model.set_value( tiny, "-0.5" ) && !std::signbit( config.decimal( tiny ) ) && model.set_value( tiny, "-0" ) && !std::signbit( config.decimal( tiny ) ) && config.decimal( tiny ) == 0.0f;
 			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 && model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
 
-			model.select( 1 );
+			model.select_page( 1 );
 			const settings::row_t* row = settings_row( model, "HUD scale" );
 
 			return typing && enter && left && partial && decimal && whole && row && std::strcmp( row->m_value, "2" ) == 0;
@@ -2183,8 +2273,8 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool                    listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
-			const bool                    heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
+			const bool                    listed  = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:Zeta Tools|";
+			const bool                    heading = settings_outline( model ).find( "0:Zeta Tools|1:Display|2:Show zeta|" ) != std::string::npos;
 			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
 			settings::SettingsSearch      search;
 			search.run( "zeta", pages, 1 );
@@ -2391,7 +2481,8 @@ namespace p2sr::tests {
 			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
 
 			// 0.5 to 2 crosses in 30 presses of 0.05.
-			model.select( 1 );
+			model.select_page( 1 );
+
 			const bool decimal = model.rows( )[ 1 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
 			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
 			for( int press = 0; press < 40; ++press )
@@ -2967,6 +3058,8 @@ namespace p2sr::tests {
 		    { "settings capture keys", test_capture_keys },
 		    { "parked pointer", test_parked_pointer },
 		    { "settings sections", test_settings_sections },
+		    { "settings layout", test_settings_layout },
+		    { "scroll spy", test_scroll_spy },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
 		    { "settings closed changes", test_settings_closed_changes },

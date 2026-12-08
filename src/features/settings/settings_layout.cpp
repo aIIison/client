@@ -1,0 +1,99 @@
+#include "settings_layout.h"
+
+#include <cstring>
+#include <iterator>
+
+namespace p2sr::settings {
+	namespace {
+		// each shown section's page, in the order the pages list them.
+		struct layout_section_t {
+			const char* m_section;
+			std::size_t m_page;
+		};
+
+		constexpr layout_section_t layout_sections[]{
+		    { "Timer", 0 },
+		    { "Custom splits", 0 },
+		    { "Challenge mode", 0 },
+		    { "Fullgame", 0 },
+		    { "Practice tools", 1 },
+		    { "Segment loops", 1 },
+		    { "EHM", 1 },
+		    { "Trigger tools", 1 },
+		    { "Recorded partner", 1 },
+		    { "HUD", 2 },
+		    { "Crosshair", 2 },
+		    { "Portal gun", 2 },
+		    { "Demos", 3 },
+		    { "Leaderboards", 3 },
+		    { "Performance fixes", 4 },
+		    { "Fixes", 4 },
+		    { "Menu", general_page },
+		    { "Console", general_page },
+		    { "Updates", general_page },
+		};
+
+		// a feature's section, or one setting, shown under another name.
+		struct moved_t {
+			const char* m_from;
+			const char* m_to;
+		};
+
+		// the Triggers page has the trigger sets, so the section of switches
+		// for them isn't a second "Triggers" (#872); nor is the Performance
+		// page's first section a second "Performance".
+		constexpr moved_t moved_sections[]{
+		    { "Practice", "Practice tools" },
+		    { "Triggers", "Trigger tools" },
+		    { "Performance", "Performance fixes" },
+		};
+
+		// rows that split a feature's long section into ones a player scans:
+		// the splits with the timer, and the practice tools by what they do.
+		constexpr moved_t moved_settings[]{
+		    { "feature_triggers", "Custom splits" },
+		    { "triggers_base_updates", "Custom splits" },
+		    { "feature_segment_loops", "Segment loops" },
+		    { "split_loop_start", "Segment loops" },
+		    { "split_loop_end", "Segment loops" },
+		    { "feature_custom_ehm", "EHM" },
+		    { "ehm_slot", "EHM" },
+		    { "ehm_serial", "EHM" },
+		    { "feature_recorded_partner", "Recorded partner" },
+		    { "recorded_partner_robot", "Recorded partner" },
+		    { "recorded_partner_reach", "Recorded partner" },
+		    { "recorded_partner_cue", "Recorded partner" },
+		    { "recorded_partner_pings", "Recorded partner" },
+		};
+
+		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {
+			for( std::size_t index = 0; from && index < count; ++index ) {
+				if( std::strcmp( table[ index ].m_from, from ) == 0 )
+					return table[ index ].m_to;
+			}
+
+			return nullptr;
+		}
+	}
+
+	const char* shown_section( const setting_info_t& info ) noexcept {
+		if( const char* to = moved( moved_settings, std::size( moved_settings ), info.m_name ) )
+			return to;
+
+		const char* section = info.m_section && info.m_section[ 0 ] ? info.m_section : "General";
+		const char* to      = moved( moved_sections, std::size( moved_sections ), section );
+		return to ? to : section;
+	}
+
+	std::size_t section_rank( const char* section ) noexcept {
+		std::size_t rank = 0;
+		while( rank < std::size( layout_sections ) && ( !section || std::strcmp( section, layout_sections[ rank ].m_section ) != 0 ) )
+			++rank;
+		return rank;
+	}
+
+	std::size_t section_page( const char* section ) noexcept {
+		const std::size_t rank = section_rank( section );
+		return rank < std::size( layout_sections ) ? layout_sections[ rank ].m_page : general_page;
+	}
+}

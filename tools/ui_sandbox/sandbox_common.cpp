@@ -391,8 +391,20 @@ namespace p2sr::sandbox {
 
 	bool Sandbox::show_settings( const std::string& name, std::int32_t subsection ) {
 		// a page by its id or label, at its sub-section (counted from 1), as
-		// clicking them in the navigation shows them.
+		// clicking them in the navigation shows them: the list's pages first.
+		const settings::SettingsModel& model = m_settings.model( );
+		for( std::size_t page = 0; page < model.page_count( ); ++page ) {
+			if( !equal_without_case( name, model.pages( )[ page ].m_id ) && !equal_without_case( name, model.pages( )[ page ].m_label ) )
+				continue;
+			if( !m_settings.show_list_page( page ) || subsection <= 1 || *model.section_count( ) == 0 )
+				return model.page( ) == static_cast< std::int32_t >( page );
+
+			const std::string section = model.sections( )[ std::min< std::size_t >( static_cast< std::size_t >( subsection - 1 ), *model.section_count( ) - 1 ) ].m_label;
+			return m_settings.select_section( section.c_str( ) );
+
+		}
 		for( std::size_t page = 0; page < m_settings.page_count( ); ++page ) {
+
 			if( equal_without_case( name, m_settings.pages( )[ page ].m_id ) || equal_without_case( name, m_settings.pages( )[ page ].m_label ) )
 				return m_settings.show( static_cast< std::int32_t >( page ), subsection - 1 );
 		}

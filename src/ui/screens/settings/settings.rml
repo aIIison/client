@@ -27,11 +27,18 @@
 		sub-section's, 2 a match, which opens its page with its row
 		highlighted (highlight, a setting id on this page). Enter in the field
 		opens the first match, Up and Down move between matches, Esc clears.
-		The navigation lists this page ("Client") with its sections under it,
-		section being the one shown (-1 while searching) and kept in view, then the other pages
-		(SettingsScreen::add_page), each of which lists its own sub-sections
-		under itself while it shows. Those pages share this screen-group, so
-		moving between them switches in place, without a fade.
+		The navigation lists the list's pages (Timer & splits, Practice, ...,
+		features/settings/settings_layout.h) and then the other pages
+		(SettingsScreen::add_page), in one "pages" list. The list page shown
+		(list_page) has its sections under it, section being the highlighted
+		one (-1 while searching), kept in view. The list shows all of the
+		page's sections one under the other (#898): each section's heading
+		row carries spy-section (row.anchor), and the scroll-spy element
+		scrolls to the section picked in the navigation (jump_*) and reports
+		the section the scroll shows (spied), which the highlight follows.
+		The other pages list their own sub-sections under themselves while
+		they show. Those pages share this screen-group, so moving between
+		them switches in place, without a fade.
 	-->
 	<style>
 		.row-tag {
@@ -84,11 +91,12 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div class="nav-page selected">Client</div>
-				<div class="nav-sections">
-					<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div>
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.index == list_page" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections appear" data-if="page.index == list_page">
+						<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div>
+					</div>
 				</div>
-				<div class="nav-page" data-for="page : pages" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
 		</div>
 
@@ -104,8 +112,9 @@
 			</div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows">
+				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor">
 					<div class="row spread owner-heading" data-if="row.kind == 0">
 						<span>{{ row.label }}</span>
 						<div class="heading-buttons">
@@ -138,7 +147,7 @@
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="row-menu" data-class-none="!row.menu">
-								<div class="button small row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)">Key &amp; conditions…</div>
+								<div class="button small icon-button row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip">Key &amp; conditions…</span></div>
 								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
 									<div class="row-menu-about">Where this setting acts, and keys that change it.</div>
 									<div data-for="item : menu_items">
@@ -147,7 +156,8 @@
 									</div>
 								</div>
 							</div>
-							<div class="button small reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)">Reset</div>
+							<div class="button small icon-button reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip">Reset</span></div>
+
 						</div>
 					</div>
 				</div>

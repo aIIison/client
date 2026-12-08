@@ -97,7 +97,6 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div class="nav-page" data-event-click="settings()">Client</div>
 				<div data-for="page : pages">
 					<div class="nav-page" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
 					<div class="nav-sections" data-if="page.id == 'mods'">

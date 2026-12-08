@@ -21,7 +21,8 @@ Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` full
 practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
 host swap, `warning` something that keeps an attempt from counting, `info` something that only
-keeps it from showing as verified. A new meaning gets a new icon.
+keeps it from showing as verified, `key` a settings row's keys and conditions (its "Key &
+conditions…" menu), `reset` a setting back to its default. A new meaning gets a new icon.
 
 ## Using it
 
