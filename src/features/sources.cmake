@@ -7,7 +7,10 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/crosshair/crosshair_shapes.cpp
   src/features/crosshair/crosshair_pictures.cpp
   src/features/demos/demo_commands.cpp
+  src/features/demos/demo_entities.cpp
+  src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp
+  src/features/demos/demo_signals.cpp
   src/features/demos/demo_stamps.cpp
   src/features/demos/demo_start.cpp
   src/features/demos/demo_timing.cpp

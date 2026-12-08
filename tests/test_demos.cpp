@@ -2,6 +2,7 @@
 #include "demos/demo_commands.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
+#include "demos/demo_signals.h"
 #include "demos/demo_timing.h"
 #include "demos/demo_usercmds.h"
 #include "demos/demo_values.h"
@@ -267,6 +268,70 @@ namespace p2sr::tests {
 			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
 
 			return kept && whole && late && robots;
+		}
+
+		// #856: the recording player's pings, countdowns and taunts from a
+		// coop demo's messages and its player entity: a countdown everyone was
+		// sent (its pointing is that ping), a ping only the other player was
+		// sent (its pointing alone), a taunt with its name, and the other
+		// player's ping left out; a packet that can't be read refuses the demo.
+		bool test_partner_signals( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 400 );
+			add_coop_start( demo, 1 );
+			const auto packet = [ & ]( std::int32_t tick, std::int32_t conditions, const char* taunt ) {
+				coop_packet_t made{ };
+				made.m_tick        = tick;
+				made.m_server_tick = static_cast< std::uint32_t >( 1000 + tick );
+				made.m_conditions  = conditions;
+				made.m_taunt       = taunt;
+				return made;
+			};
+			coop_packet_t start = packet( 100, 0, "" );
+			start.m_enters      = true;
+			add_coop_packet( demo, start );
+			coop_packet_t countdown = packet( 110, 2, nullptr );
+			countdown.m_ping        = "countdown";
+			countdown.m_pinger      = 2;
+			countdown.m_delay       = 3.0f;
+			countdown.m_ping_at     = { -300.0f, 400.0f, 20.0f };
+			add_coop_packet( demo, countdown );
+			add_coop_packet( demo, packet( 150, 0, nullptr ) );
+			add_coop_packet( demo, packet( 200, 2, nullptr ) );
+			add_coop_packet( demo, packet( 260, 1, "laugh" ) );
+			coop_packet_t other = packet( 300, -1, nullptr );
+			other.m_ping        = "look";
+			other.m_pinger      = 1;
+			add_coop_packet( demo, other );
+			add_frame( demo, 7, 400 );
+
+			std::vector< demos::demo_signal_t > signals;
+			const bool                          read = demos::read_signals( demo.data( ), demo.size( ), signals ) && signals.size( ) == 3;
+			const bool                          ping = read && signals[ 0 ].m_kind == demos::signal_kind_t::ping && signals[ 0 ].m_tick == 1110 && std::strcmp( signals[ 0 ].m_name, "countdown" ) == 0 &&
+			                  std::fabs( signals[ 0 ].m_delay - 3.0f ) < 0.01f && signals[ 0 ].m_position.m_x == -300.0f && signals[ 0 ].m_position.m_y == 400.0f &&
+			                  signals[ 0 ].m_position.m_z == 20.0f && signals[ 0 ].m_normal.m_z == 1.0f;
+			const bool point = read && signals[ 1 ].m_kind == demos::signal_kind_t::point && signals[ 1 ].m_tick == 1200 && std::strcmp( signals[ 1 ].m_name, "look" ) == 0;
+			const bool taunt = read && signals[ 2 ].m_kind == demos::signal_kind_t::taunt && signals[ 2 ].m_tick == 1260 && std::strcmp( signals[ 2 ].m_name, "laugh" ) == 0;
+
+			// a message the reader doesn't know, and a single player demo.
+			std::vector< std::uint8_t > broken = demo;
+			broken.pop_back( );
+			broken.resize( broken.size( ) - 5 );
+			bit_writer_t unknown;
+			unknown.put( 60, 6 );
+			unknown.put( 0, 26 );
+			add_message_frame( broken, 2, 350, { }, unknown );
+			add_frame( broken, 7, 400 );
+			const bool                  refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
+			std::vector< std::uint8_t > single  = demo_bytes( "sp_a1_intro1", 10 );
+			add_frame( single, 7, 10 );
+			const bool alone = !demos::read_signals( single.data( ), single.size( ), signals ) && signals.empty( );
+
+			const bool names = demos::signal_name( "robotDance" ) && demos::signal_name( "box_pickup" ) && !demos::signal_name( "" ) && !demos::signal_name( "a b" ) &&
+			                   !demos::signal_name( "a;quit" ) && !demos::signal_name( std::string( 64, 'a' ).c_str( ) ) && demos::signal_name( std::string( 63, 'a' ).c_str( ) );
+			if( !( ping && point && taunt && refused && alone && names ) )
+				std::printf( "    partner signals: read %d (%zu) ping %d point %d taunt %d refused %d alone %d names %d\n", read, signals.size( ), ping, point, taunt, refused,
+				             alone, names );
+			return ping && point && taunt && refused && alone && names;
 		}
 
 		bool test_names( ) {
@@ -1635,6 +1700,7 @@ namespace p2sr::tests {
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },
 		    { "coop demo", test_coop_demo },
+		    { "demos partner signals", test_partner_signals },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
 		    { "demos finished demo", test_finished_demo },

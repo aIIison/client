@@ -1494,12 +1494,124 @@ offset or slot the client uses yet; the build-out steps add their own notes.
   `+mouse_menu_taunt` (the menu keys, as `dem_consolecmd`), and none holds a `signify` or `taunt`
   command. A command sent to the server isn't recorded. 32 hold `mp_earn_taunt`, a command the
   server runs on the client.
-- **Not traced:** how the event and the taunt's animation look in a demo's packets (the game
-  event list in the signon, the events and entity updates in the packets), and whether a
-  second split-screen player's client command reaches the server as that player (`cmd2`).
-  Both are for the pings step.
+- **Traced since (#856):** what a ping and a taunt leave in a demo's packets, and how the second
+  split-screen player sends one: the next section.
 - **Confidence:** static for the commands, observed (files) for the demos. **Status:** Windows;
   Linux not read (the command strings are the game's own, the same on both).
+
+### A partner's pings, countdowns and taunts in its demo, and sending them as player 2 (#856)
+
+Windows, Portal 2 build of December 2026; nothing here is a signature, offset or slot the
+client uses: it reads demo files and runs console commands.
+
+| File | SHA-256 |
+|---|---|
+| `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` |
+| `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` |
+| `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` |
+
+Copies were opened in REA (Ghidra); the bundle is `research/rea/pings856.evidence.json`
+(gitignored). Checked on four demos: one recorded on this machine with pings and a taunt, and
+three coop board demos, every packet read to its last bit.
+
+**The packets' net messages (demo protocol 4, network protocol 2001).** A 6-bit type, then the
+message. The client reads every type to skip the ones it doesn't use
+(`src/features/demos/demo_messages.cpp`); the layouts are the engine's `ReadFromBuffer`s:
+
+| Type | Message | Layout (bits) |
+|---|---|---|
+| 0, 1, 2 | NOP, Disconnect, File | -, string, 32 + string + 1 |
+| 3 | SplitScreenUser | 1 |
+| 4 | Tick | 32 server tick, 16, 16 |
+| 5, 16 | StringCmd, Print | string |
+| 6 | SetConVar | 8 count, then name and value strings |
+| 7 | SignonState | 8, 32, 32, a 32-bit byte count and bytes, again |
+| 8 | ServerInfo | 162, player slot 8, max players 8, tick interval float, os 8, 4 strings |
+| 9 | SendTable | 1, 16 length, data |
+| 10 | ClassInfo | 16 count, 1 create; without create, per class log2(count)+1 id and 2 strings |
+| 11 | SetPause | 1 |
+| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 (then 12 + 4), 1, 1, data (`0x101cf6b0`) |
+| 13 | UpdateStringTable | 5 id, 1 (then 16 changed), 20 length, data (`0x101cf160`) |
+| 14, 15 | VoiceInit, VoiceData | string + 8; 8, 8, 16 length, 2, data |
+| 17 | Sounds | 1 reliable: then 8 length; else 8 count and 16 length; data |
+| 18, 19, 20 | SetView, FixAngle, CrosshairAngle | 11; 1 + 48; 48 |
+| 21 | BSPDecal | coord vector, 9, 1 (then 11 + 13), 1 |
+| 22 | SplitScreen | 1, 1, 11 length, data |
+| 23 | UserMessage | 8 type, 12 length, data |
+| 24, 25 | EntityMessage, GameEvent | 11, 9, 11 length, data; 11 length, data |
+| 26 | PacketEntities | 11 max, 1 delta (then 32), 1 baseline, 11 updated, 20 length, 1, data |
+| 27, 28 | TempEntities, Prefetch | 8, 17 length, data; 13 |
+| 29, 30 | Menu, GameEventList | 16, 16 byte length; 9, 20 length |
+| 31, 32, 33 | GetCvarValue, CmdKeyValues, PaintmapData | 32 + string; 32 byte length; 32 bit length |
+
+**The data tables frame** (`dem_datatables`, read at `0x1017fd70`, one table at `0x1017f4b0`):
+while a bit is set, a table: a needs-decoder bit, its name, a 10-bit prop count; each prop a
+5-bit type, its name, 19 bits of flags and an 8-bit priority, then a table name (a data table,
+or the exclude flag `1 << 6`), 10 bits of elements (an array) or a low and a high float and 7
+bits. Then a 16-bit class count and per class a 16-bit id, its name and its table's name.
+A class's props are flattened as the engine does: excludes gathered first, a data table that
+isn't collapsible built before its parent's other props, props inside an array skipped (the
+array's element is the prop before it), then a stable sort by priority, each value of the set
+{64 and every priority} in turn, a `CHANGES_OFTEN` (`1 << 18`) prop counting as 64.
+`PacketEntities` then reads each entity: a variable index step, a leave bit (then a delete bit),
+an enter bit (then log2(classes)+1 class bits and a 10-bit serial), and its changed props by
+field index (a bit for the next one, else 3 bits, else 7 bits and more with the `0x60` mask; 4095
+ends). `src/features/demos/demo_entities.cpp`; on the four demos every packet ends exactly.
+
+**What the server does (`server.dll`).** `signify` sends the user message `AddLocator` and the
+`portal_player_ping` game event, which isn't networked to clients, so it isn't in a demo. With
+a delay of 0 or less the pinging player is left out of the message's recipients, and the player
+gets the pointing condition for one second (`AddCond`, `0x103725b0`). `taunt` sets
+`m_szTauntForce` and the taunting condition. Both conditions are bits of `m_nPlayerCond` in
+`DT_Portal_Player`: 1 taunting, 2 pointing.
+
+**`AddLocator` is user message 40**, by the order `server.dll` registers user messages
+(Geiger 0 ... HudPingIndicator 38, OpenRadialMenu 39, AddLocator 40, MPMapCompleted 41). Its data:
+the player (16 bits), the target's EHANDLE (32 bits, `0x1FFFFF` for none), the time it starts
+(float: curtime + delay), a coord vector and a normal vector (the hit's position and normal),
+the ping's name (string).
+
+**What the recording player's demo holds, then:**
+- a **countdown** or another ping with a delay: its `AddLocator`, with the player, the
+  position, the normal and the delay (the time less the packet's `NET_Tick` × the tick interval);
+- a **plain ping** (no delay): not its `AddLocator` (the pinger isn't a recipient), only the
+  pointing bit rising on its player for a second. The client replays it as a `look` ping where
+  the run's view at that tick points (below);
+- a **taunt**: the taunting bit rising, with `m_szTauntForce`.
+
+The recording player is the entity after `ServerInfo`'s player slot. `src/features/demos/
+demo_signals.cpp` reads them. On the recorded demo it found the recording player's plain ping
+at server tick 228 and its `laugh` taunt at 415, as played; the two `AddLocator`s in it (a ping
+at 290 and a 3-second countdown at 352, their layout checked to the last bit) were player 2's
+and are left out. The three board demos read clean with none.
+
+**Console commands aren't in a demo.** `dem_consolecmd` frames hold only commands the client
+knows (`cmd2` yes, `signify` and `taunt` no); the radial menu's custom data frame holds only the
+cursor.
+
+**Sending one as the second split-screen player.** `cmd<N> <command>` runs the command as
+split-screen player N; `cmd2 signify ...` and `cmd2 taunt ...` from the client's console come
+to the server as player 2 (seen in game: the client's own demo of the run holds the
+`AddLocator`s of player 2 and the taunt on entity 2).
+
+**A plain ping's point, by VScript.** The client can't trace a ray, so the server's `script`
+(a server command, no flags, callback `0x1029a120`; a leading `"` is cut up to the next one)
+traces three rays from the partner's eye (`TraceLine` gives the fraction) along the run's view
+and a little beside and above it, takes the point and the normal (the cross product, turned to
+face the eye) and sends `signify look -1 0 <point> <normal>`. Statements are split by `{}`
+blocks, as `;` ends a console command. The way back: a server-sent `cmd2` is refused by the
+client (`FCVAR_SERVER_CAN_EXECUTE prevented server running command: cmd2`, even from its own
+listen server), and `SendToConsole` runs as player 1. A `point_clientcommand` fired with player
+2 as activator sends `signify ...` to player 2's half of the client; the client doesn't know
+`signify`, so it passes it on to the server as player 2's command. Seen in game: the run's own
+demo held `AddLocator`s of player 2, player 1, player 2, player 1 for `cmd2 signify`,
+`signify`, the `point_clientcommand` and `SendToConsole`, in that order.
+
+- **Evidence:** `ev_564298ca0cc0` (`0x1017fd70`), `ev_f4dcc7b8111c` (`0x101cf6b0`),
+  `ev_38f2c24376d9` (`0x101cf160`), `ev_2b9bf1a6e43d` and `ev_e6f5892dbbb3` (the messages'
+  readers), `ev_8b9d03140e90` (`script`), `ev_1561d920bfc1` (user message names).
+- **Confidence:** observed (files and in game). **Status:** Windows. On Linux the demo format and
+  the commands are the same game code; not run there.
 
 ### The second player's name (#855)
 

@@ -5,6 +5,9 @@
 #include "game_state.h"
 #include "triggers/triggers.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -15,7 +18,8 @@
 
 // Portal 2 demo files built byte by byte, for the areas whose tests read
 // demos: the demos' header and positions and a watched demo's run
-// (test_demos), and board runs replayed from a downloaded demo (test_boards).
+// (test_demos), board runs replayed from a downloaded demo (test_boards) and
+// a recorded partner's pings and taunts (test_demos, test_practice).
 namespace p2sr::tests {
 	// a demo file's first bytes, as the game writes them.
 	inline std::vector< std::uint8_t > demo_bytes( const char* map, std::int32_t ticks ) {
@@ -66,6 +70,192 @@ namespace p2sr::tests {
 		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
 		for( std::size_t index = 0; index < 8; ++index )
 			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
+	}
+
+	// a message's bits, lowest first, as the game packs them.
+	struct bit_writer_t {
+		std::vector< std::uint8_t > m_bytes;
+		std::size_t                 m_bits{ };
+
+		void put( std::uint32_t value, std::size_t count ) {
+			for( std::size_t bit = 0; bit < count; ++bit, ++m_bits ) {
+				if( m_bits / 8 >= m_bytes.size( ) )
+					m_bytes.push_back( 0 );
+				m_bytes[ m_bits / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_bits / 8 ] | ( ( value >> bit ) & 1u ) << ( m_bits % 8 ) );
+			}
+		}
+
+		void put_float( float value ) {
+			std::uint32_t bits{ };
+			std::memcpy( &bits, &value, sizeof( bits ) );
+			put( bits, 32 );
+		}
+
+		void put_string( const char* text ) {
+			for( ; *text; ++text )
+				put( static_cast< std::uint8_t >( *text ), 8 );
+			put( 0, 8 );
+		}
+
+		// a whole-number world coordinate.
+		void put_coord( float value ) {
+			const auto whole = static_cast< std::uint32_t >( std::fabs( value ) );
+			put( whole != 0 ? 1u : 0u, 1 );
+			put( 0, 1 );
+			if( whole != 0 ) {
+				put( value < 0.0f ? 1u : 0u, 1 );
+				put( whole - 1, 14 );
+			}
+		}
+
+		void append( const bit_writer_t& other ) {
+			for( std::size_t bit = 0; bit < other.m_bits; ++bit )
+				put( other.m_bytes[ bit / 8 ] >> ( bit % 8 ) & 1u, 1 );
+		}
+	};
+
+	// a packet or sign-on frame holding a message body.
+	inline void add_message_frame( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& origin, const bit_writer_t& body ) {
+		add_packet( bytes, command, tick, origin, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
+		std::copy( body.m_bytes.begin( ), body.m_bytes.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( body.m_bytes.size( ) ) );
+	}
+
+	// a coop demo's start (docs/re/coop.md): the server's info for two
+	// players, the recording player in slot, then the send tables of a world
+	// and a player whose taunt and conditions the server sends.
+	inline void add_coop_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+		bit_writer_t info;
+		info.put( 8, 6 );
+		info.put( 0, 162 );
+		info.put( slot, 8 );
+		info.put( 2, 8 );
+		info.put_float( 1.0f / 60.0f );
+		info.put( 'w', 8 );
+		for( int text = 0; text < 4; ++text )
+			info.put_string( "" );
+		add_message_frame( bytes, 1, -1, { }, info );
+
+		bit_writer_t tables;
+		const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
+            tables.put( type, 5 );
+            tables.put_string( name );
+            tables.put( flags, 19 );
+            tables.put( 128, 8 );
+            tables.put_float( 0.0f );
+            tables.put_float( 1.0f );
+            tables.put( bits, 7 );
+		};
+		tables.put( 1, 1 );
+		tables.put( 0, 1 );
+		tables.put_string( "DT_World" );
+		tables.put( 1, 10 );
+		prop( 0, "m_nWorld", 1, 4 );
+		tables.put( 1, 1 );
+		tables.put( 0, 1 );
+		tables.put_string( "DT_Portal_Player" );
+		tables.put( 3, 10 );
+		prop( 1, "m_flOther", 0, 8 );
+		prop( 0, "m_nPlayerCond", 1, 4 );
+		prop( 4, "m_szTauntForce", 0, 0 );
+		tables.put( 0, 1 );
+		tables.put( 2, 16 );
+		tables.put( 0, 16 );
+		tables.put_string( "CWorld" );
+		tables.put_string( "DT_World" );
+		tables.put( 1, 16 );
+		tables.put_string( "CPortal_Player" );
+		tables.put_string( "DT_Portal_Player" );
+		add_frame( bytes, 6, 0 );
+		add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
+		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+	}
+
+	// a coop packet on a server tick: maybe a ping everyone was sent (from
+	// player, delay seconds before it shows), then maybe the player's entity
+	// (2) entering or changing its conditions and taunt.
+	struct coop_packet_t {
+		std::int32_t  m_tick;
+		std::uint32_t m_server_tick;
+		vector_t      m_origin;
+		const char*   m_ping;  // its name; null for none
+		std::uint32_t m_pinger;
+		float         m_delay;
+		vector_t      m_ping_at;
+		bool          m_enters;
+		std::int32_t  m_conditions;  // -1 unchanged
+		const char*   m_taunt;       // null unchanged
+	};
+
+	inline void add_coop_packet( std::vector< std::uint8_t >& bytes, const coop_packet_t& packet ) {
+		bit_writer_t body;
+		body.put( 4, 6 );
+		body.put( packet.m_server_tick, 32 );
+		body.put( 0, 32 );
+		if( packet.m_ping ) {
+			bit_writer_t locator;
+			locator.put( packet.m_pinger, 16 );
+			locator.put( 0x1FFFFF, 32 );
+			locator.put_float( static_cast< float >( packet.m_server_tick ) / 60.0f + packet.m_delay );
+			locator.put( 1, 1 );
+			locator.put( 1, 1 );
+			locator.put( 1, 1 );
+			locator.put_coord( packet.m_ping_at.m_x );
+			locator.put_coord( packet.m_ping_at.m_y );
+			locator.put_coord( packet.m_ping_at.m_z );
+			locator.put( 0, 3 );  // the normal: straight up
+			locator.put_string( packet.m_ping );
+			body.put( 23, 6 );
+			body.put( 40, 8 );
+			body.put( static_cast< std::uint32_t >( locator.m_bits ), 12 );
+			body.append( locator );
+		}
+		if( packet.m_enters || packet.m_conditions >= 0 || packet.m_taunt ) {
+			bit_writer_t entity;
+			entity.put( 2, 6 );  // entity 2
+			entity.put( 0, 1 );
+			entity.put( packet.m_enters ? 1u : 0u, 1 );
+			if( packet.m_enters ) {
+				entity.put( 1, 2 );
+				entity.put( 0, 10 );
+			}
+			entity.put( 1, 1 );  // the new way of numbering fields
+			std::int32_t last{ -1 };
+			const auto   field = [ & ]( std::int32_t index ) {
+                if( index == last + 1 )
+                    entity.put( 1, 1 );
+                else {
+                    entity.put( 0, 1 );
+                    entity.put( 1, 1 );
+                    entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
+                }
+                last = index;
+			};
+			if( packet.m_enters ) {
+				field( 0 );
+				entity.put( 200, 8 );
+			}
+			if( packet.m_conditions >= 0 ) {
+				field( 1 );
+				entity.put( static_cast< std::uint32_t >( packet.m_conditions ), 4 );
+			}
+			if( packet.m_taunt ) {
+				field( 2 );
+				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), 9 );
+				for( const char* letter = packet.m_taunt; *letter; ++letter )
+					entity.put( static_cast< std::uint8_t >( *letter ), 8 );
+			}
+			entity.put( 0, 2 );
+			entity.put( 127, 7 );
+			entity.put( 127, 7 );
+			body.put( 26, 6 );
+			body.put( 0, 11 );
+			body.put( 0, 2 );
+			body.put( 1, 11 );
+			body.put( static_cast< std::uint32_t >( entity.m_bits ), 20 );
+			body.put( 0, 1 );
+			body.append( entity );
+		}
+		add_message_frame( bytes, 2, packet.m_tick, packet.m_origin, body );
 	}
 
 	// a demo whose player walks 10 units along x per tick from the

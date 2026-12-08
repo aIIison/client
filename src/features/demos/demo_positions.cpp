@@ -1,5 +1,6 @@
 #include "demo_positions.h"
 
+#include "demo_bits.h"
 #include "demo_reader.h"
 #include "demos.h"
 #include "files.h"
@@ -18,23 +19,6 @@ namespace p2sr::demos {
 			demo_header_t header{ };
 			return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, visit );
 		}
-
-		// a packet's messages, read bit by bit, lowest first. past the end
-		// everything reads as zero.
-		struct message_bits_t {
-			const std::uint8_t* m_bytes;
-			std::size_t         m_bits;
-			std::size_t         m_at;
-
-			std::uint32_t read( std::size_t count ) noexcept {
-				std::uint32_t value{ };
-				for( std::size_t bit = 0; bit < count; ++bit, ++m_at ) {
-					if( m_at < m_bits && ( m_bytes[ m_at / 8 ] >> ( m_at % 8 ) & 1 ) != 0 )
-						value |= 1u << bit;
-				}
-				return value;
-			}
-		};
 
 		// the sign-on starts with the server's text, then its info
 		// (docs/re/ghost.md): how many bits lead up to the player's slot.

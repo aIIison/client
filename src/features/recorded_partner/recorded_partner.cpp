@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace p2sr::recorded_partner {
 	namespace {
@@ -26,6 +27,28 @@ namespace p2sr::recorded_partner {
 		// faster than the game lets a player move (sv_maxvelocity on each
 		// axis): a portal, not a speed.
 		constexpr float fastest{ 6100.0f };
+
+		// the demo's pings, countdowns and taunts as the partner's console
+		// lines, on the run's clock (a signal's tick is the server's, as the
+		// commands'). a ping without a place looks along the run's view at its
+		// tick.
+		void load_signals( const std::uint8_t* data, std::size_t size, std::int32_t slot, const std::vector< demos::demo_usercmd_t >& commands,
+		                   std::vector< partner_signal_t >& signals ) {
+			std::vector< demos::demo_signal_t > read;
+			demos::read_signals( data, size, read );
+			for( const demos::demo_signal_t& one : read ) {
+				vector_t angles{ };
+				if( one.m_kind == demos::signal_kind_t::point ) {
+					const demos::demo_usercmd_t* command = demos::usercmd_at( commands, one.m_tick );
+					if( !command )
+						continue;
+					angles = command->m_command.m_angles;
+				}
+				partner_signal_t signal{ one.m_tick, {} };
+				if( signal_command( one, slot, angles, signal.m_command ) )
+					signals.push_back( std::move( signal ) );
+			}
+		}
 
 		// a map the partner can play: coop, and its name fits.
 		bool partner_map( const char* map ) noexcept {
@@ -134,6 +157,68 @@ namespace p2sr::recorded_partner {
 		command.m_mouse_y = recorded.m_mouse_y;
 	}
 
+	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles, std::string& command ) {
+		command.clear( );
+		if( ( slot != 0 && slot != 1 ) || !demos::signal_name( signal.m_name ) )
+			return false;
+
+		const int player = slot + 1;
+		char      line[ 512 ];
+		switch( signal.m_kind ) {
+		case demos::signal_kind_t::taunt:
+			std::snprintf( line, sizeof( line ), "cmd%d taunt %s", player, signal.m_name );
+			command = line;
+			return true;
+		case demos::signal_kind_t::ping:
+			std::snprintf( line, sizeof( line ), "cmd%d signify %s -1 %.2f %.2f %.2f %.2f %.3f %.3f %.3f", player, signal.m_name, static_cast< double >( signal.m_delay ),
+			               static_cast< double >( signal.m_position.m_x ), static_cast< double >( signal.m_position.m_y ), static_cast< double >( signal.m_position.m_z ),
+			               static_cast< double >( signal.m_normal.m_x ), static_cast< double >( signal.m_normal.m_y ), static_cast< double >( signal.m_normal.m_z ) );
+			command = line;
+			return true;
+		case demos::signal_kind_t::point:
+			break;
+		}
+
+		// three rays from the eye: along the view, and a little to its side
+		// and above, for the surface's normal (facing the eye). a script
+		// statement ends at '}', not ';', which the console takes for its own.
+		constexpr double degrees = 3.14159265358979323846 / 180.0;
+		constexpr double side    = 16.0;
+		const double     pitch = static_cast< double >( angles.m_x ) * degrees, yaw = static_cast< double >( angles.m_y ) * degrees;
+		const double     reach = static_cast< double >( point_reach );
+		const double     ahead[ 3 ]{ std::cos( pitch ) * std::cos( yaw ) * reach, std::cos( pitch ) * std::sin( yaw ) * reach, -std::sin( pitch ) * reach };
+		const double     right[ 3 ]{ -std::sin( yaw ) * side, std::cos( yaw ) * side, 0.0 };
+		const double     up[ 3 ]{ std::sin( pitch ) * std::cos( yaw ) * side, std::sin( pitch ) * std::sin( yaw ) * side, std::cos( pitch ) * side };
+		const char*      partner = slot == 0 ? R"(Entities.FindByClassname(null,"player"))" : R"(Entities.FindByClassname(Entities.FindByClassname(null,"player"),"player"))";
+		std::snprintf( line, sizeof( line ),
+		               "script {::p2sr_e<-%s} {::p2sr_s<-p2sr_e.EyePosition()} {::p2sr_a<-Vector(%.2f,%.2f,%.2f)} {::p2sr_b<-Vector(%.2f,%.2f,%.2f)} "
+		               "{::p2sr_c<-Vector(%.2f,%.2f,%.2f)}\n",
+		               partner, ahead[ 0 ], ahead[ 1 ], ahead[ 2 ], ahead[ 0 ] + right[ 0 ], ahead[ 1 ] + right[ 1 ], ahead[ 2 ] + right[ 2 ], ahead[ 0 ] + up[ 0 ],
+		               ahead[ 1 ] + up[ 1 ], ahead[ 2 ] + up[ 2 ] );
+		command = line;
+		command += "script {::p2sr_p<-p2sr_s+p2sr_a*TraceLine(p2sr_s,p2sr_s+p2sr_a,p2sr_e)} "
+		           "{::p2sr_n<-(p2sr_s+p2sr_b*TraceLine(p2sr_s,p2sr_s+p2sr_b,p2sr_e)-p2sr_p).Cross(p2sr_s+p2sr_c*TraceLine(p2sr_s,p2sr_s+p2sr_c,p2sr_e)-p2sr_p)}\n";
+		// the ping goes back through a point_clientcommand aimed at the
+		// partner: the client doesn't know signify, so it passes the line on
+		// to the server as that splitscreen player's (a cmd2 the server sends
+		// is refused, docs/re/coop.md).
+		std::snprintf( line, sizeof( line ),
+		               "script {if(p2sr_n.Norm()<0.001)::p2sr_n=Vector(0,0,1)} {if(p2sr_n.Dot(p2sr_a)>0)::p2sr_n=p2sr_n*-1} "
+		               R"({::p2sr_q<-Entities.CreateByClassname("point_clientcommand")} )"
+		               R"({EntFireByHandle(p2sr_q,"Command","signify %s -1 0 "+p2sr_p.x+" "+p2sr_p.y+" "+p2sr_p.z+" "+p2sr_n.x+" "+p2sr_n.y+" "+p2sr_n.z,0,p2sr_e,p2sr_e)} )"
+		               R"({EntFireByHandle(p2sr_q,"Kill","",0.1,null,null)})",
+		               signal.m_name );
+		command += line;
+		return true;
+	}
+
+	std::size_t first_signal( const std::vector< partner_signal_t >& signals, std::int32_t tick ) noexcept {
+		const auto found = std::lower_bound( signals.begin( ), signals.end( ), tick, []( const partner_signal_t& signal, std::int32_t wanted ) {
+			return signal.m_tick < wanted;
+		} );
+		return static_cast< std::size_t >( found - signals.begin( ) );
+	}
+
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
@@ -161,9 +246,11 @@ namespace p2sr::recorded_partner {
 		                                      setting_type_t::integer, static_cast< double >( default_reach ), 0.0, 256.0, nullptr } );
 		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.",
 		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
+		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 
 		Events&    events = *m_sources.m_events;
-		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting &&
+		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this );
@@ -224,6 +311,9 @@ namespace p2sr::recorded_partner {
 		m_fetching   = false;
 		m_commands.clear( );
 		m_moments.clear( );
+		m_signals.clear( );
+		m_next_signal = 0;
+		m_signal_tick = -1;
 		m_level_start = m_run_start = m_last_tick = -1;
 		m_final_ticks = m_last_command = m_last_cue = 0;
 		m_last_sync                                 = -1;
@@ -238,6 +328,7 @@ namespace p2sr::recorded_partner {
 		m_loaded.store( false, std::memory_order_relaxed );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
+		m_load_signals.clear( );
 		m_load_run_start   = -1;
 		m_load_runner[ 0 ] = '\0';
 	}
@@ -295,7 +386,7 @@ namespace p2sr::recorded_partner {
 		m_fetching    = false;
 		m_final_ticks = ticks;
 		m_load_path   = path;
-		m_loader      = std::thread( [ this ] {
+		m_loader      = std::thread( [ this, slot = robot_slot( m_robot ) ] {
             std::string bytes;
             m_load_ok = read_file( m_load_path, bytes, max_demo_bytes );
             if( m_load_ok ) {
@@ -310,6 +401,7 @@ namespace p2sr::recorded_partner {
                 to_run_clock( m_load_commands, m_load_moments );
                 m_load_run_start = run_start_tick( ticks, m_final_ticks );
                 m_load_ok        = !m_load_commands.empty( ) && !m_load_moments.empty( ) && m_load_run_start >= 0;
+                load_signals( data, bytes.size( ), slot, m_load_commands, m_load_signals );
             }
             m_loaded.store( true, std::memory_order_release );
         } );
@@ -327,14 +419,16 @@ namespace p2sr::recorded_partner {
 
 		m_commands.swap( m_load_commands );
 		m_moments.swap( m_load_moments );
+		m_signals.swap( m_load_signals );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
+		m_load_signals.clear( );
 		m_run_start    = m_load_run_start;
 		m_last_command = m_commands.back( ).m_tick;
 		copy_text( m_runner, sizeof( m_runner ), m_load_runner );
-		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d\n", m_map,
-		               m_robot == robot_t::blue ? "blue" : "orange", m_runner[ 0 ] ? m_runner : "a runner", m_commands.size( ), m_run_start, m_last_command,
-		               m_commands.front( ).m_tick );
+		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d, %zu pings and taunts\n",
+		               m_map, m_robot == robot_t::blue ? "blue" : "orange", m_runner[ 0 ] ? m_runner : "a runner", m_commands.size( ), m_run_start, m_last_command,
+		               m_commands.front( ).m_tick, m_signals.size( ) );
 		name_partner( );
 	}
 
@@ -367,6 +461,8 @@ namespace p2sr::recorded_partner {
 		partner.m_level_start     = event.m_tick;
 		partner.m_last_tick       = -1;
 		partner.m_last_sync       = -1;
+		partner.m_signal_tick     = -1;
+		partner.m_next_signal     = 0;
 		partner.m_ended           = false;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
@@ -436,6 +532,7 @@ namespace p2sr::recorded_partner {
 			say( "The recorded partner's run has ended" );
 			return;
 		}
+		signal( tick );
 
 		path_t path{ };
 		if( !path_at( m_moments, tick, path ) )
@@ -457,6 +554,24 @@ namespace p2sr::recorded_partner {
 		if( m_sources.m_toast && m_sources.m_config->toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
+		}
+	}
+
+	// the run's pings, countdowns and taunts up to its tick, each once; back
+	// in time (a savestate, a restart) they come again, and after a jump
+	// ahead the skipped ones don't.
+	void RecordedPartner::signal( std::int32_t tick ) {
+		if( tick < m_signal_tick )
+			m_next_signal = first_signal( m_signals, tick );
+		m_signal_tick = tick;
+
+		const bool on = m_sources.m_config->toggle( m_pings_setting );
+		while( m_next_signal < m_signals.size( ) && m_signals[ m_next_signal ].m_tick <= tick ) {
+			const partner_signal_t& played = m_signals[ m_next_signal++ ];
+			if( !on || tick - played.m_tick > signal_late_ticks )
+				continue;
+			m_sources.m_run( m_sources.m_context, played.m_command.c_str( ) );
+			console_print( "[p2sr] recorded_partner: signal at run tick %d: %.40s\n", played.m_tick, played.m_command.c_str( ) );
 		}
 	}
 
