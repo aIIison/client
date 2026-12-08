@@ -37,7 +37,8 @@
 	Accent       #5B9DFF   the one accent; also "ahead"
 	Accent soft  #5B9DFF1F   selected backgrounds
 	Accent line  #5B9DFF59   selected borders
-	Behind       #FF9A4D   behind pace, gaps
+	Behind       #FF9A4D   behind pace, gaps; the run badge when not legal
+	Warning      #F2C14E   the run badge when unverified
 	Recording    #FF5C5C   the recording dot and errors
 	Success      #7FD1B9   success toasts
 

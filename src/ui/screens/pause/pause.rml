@@ -2,6 +2,7 @@
 <head>
 	<title>Pause menu</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../challenge_mode/chamber_panel.rml"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
@@ -94,7 +95,7 @@
 			<span class="body-s text-4">{{ map }} · {{ detail }}</span>
 		</div>
 		<div class="row" style="gap: 16dp;">
-			<div class="tag action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
