@@ -204,12 +204,12 @@ namespace p2sr::tests {
 
 				// slower and reset attempts race the ghost but don't replace it.
 				// the ghost draws into its own layer (its trail's ribbons, a body,
-				// a head and a view beam) while racing, beside a trigger box that
-				// stays, and is gone between attempts.
+				// a head, a view beam and its "PB" label, #875) while racing,
+				// beside a trigger box that stays, and is gone between attempts.
 				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
 				rig.attempt( 3000, 700, true, 200.0f );
 				rig.attempt( 5000, 100, false, 200.0f );
-				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 || rig.m_racing_shapes != 1 + trail_points + 3 || rig.m_draw->count( ) != 1 )
+				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 || rig.m_racing_shapes != 1 + trail_points + 3 + 1 || rig.m_draw->count( ) != 1 )
 					return false;
 				rig.m_draw->clear( draw_layer_t::triggers );
 
@@ -411,9 +411,40 @@ namespace p2sr::tests {
 			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) && near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) &&
-			       stands.m_colour == 0x802E4E80u && runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) &&
+			       stands.m_colour == 0x802E4F80u && runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) && near( runs.m_move_y, 0 ) &&
 			       ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 && near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) && jumps.m_animation == player_animation_t::air &&
 			       ducks.m_animation == player_animation_t::crouch && sneaks.m_animation == player_animation_t::crouch_walk;
+		}
+
+		// each race its own tint and label (#875): the accent and "PB" for a
+		// PB, gold and "WR" for the WR, mint and "Board run" for a board
+		// run; the model's tint the colour at half its brightness, the
+		// label a pill over the head with a dot of the colour, shown once
+		// the ghost is solid enough and hidden only when it fades well out.
+		bool test_ghost_race_look( ) {
+			const bool tags = std::strcmp( race_tag( race_t::local_pb ), "PB" ) == 0 && std::strcmp( race_tag( race_t::board_pb ), "PB" ) == 0 &&
+			                  std::strcmp( race_tag( race_t::world_record ), "WR" ) == 0 && std::strcmp( race_tag( race_t::board_run ), "Board run" ) == 0;
+			const bool tints = race_colour( race_t::local_pb ) == 0xFF5B9DFFu && race_colour( race_t::world_record ) == 0xFFF2C14Eu &&
+			                   race_colour( race_t::board_run ) == 0xFF7FD1B9u;
+			const sample_t sample{ 0, { 0, 0, 0 }, { 0, 0, 0 } };
+			const bool     models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
+			                    ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour == 0x8040695Du;
+
+			// the WR's label, 200 units in front.
+			auto                draw = std::make_unique< WorldDraw >( );
+			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };
+			auto                frame = std::make_unique< screen_frame_t >( );
+			draw_label( *draw, { 0, 0, 0 }, false, race_t::world_record );
+			draw->frame( *frame, view, 1280, 720, 0.0 );
+			draw->frame( *frame, view, 1280, 720, 0.2 );
+			const bool labelled = frame->m_label_count == 1 && std::strcmp( frame->m_labels[ 0 ].m_text, "WR" ) == 0 && frame->m_labels[ 0 ].m_colour == 0xFFF2C14Eu &&
+			                      frame->m_labels[ 0 ].m_y < 360.0f;
+
+			const bool shown = !label_shown( false, 0.6f ) && label_shown( false, 0.8f ) && label_shown( true, 0.6f ) && !label_shown( true, 0.4f );
+			if( !( tags && tints && models && labelled && shown ) )
+				std::printf( "  tags=%d tints=%d models=%d (%08X %08X) labelled=%d shown=%d\n", tags, tints, models, static_cast< unsigned >( ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour ),
+				             static_cast< unsigned >( ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour ), labelled, shown );
+			return tags && tints && models && labelled && shown;
 		}
 
 		// the drawn tick moves on by the frame's time between the game's
@@ -594,6 +625,7 @@ namespace p2sr::tests {
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
 		    { "ghost model", test_ghost_model },
+		    { "ghost race look", test_ghost_race_look },
 		    { "ghost clock", test_ghost_clock },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },

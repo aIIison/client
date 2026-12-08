@@ -18,6 +18,12 @@
 		rows that scrolls with the wheel, grouped under headings. Share on the
 		bar opens the shared Share panel (share_panel.rml, #616) over the
 		middle, exporting or importing the layout edited.
+		The bar's contents never change with the selection (#875): what is
+		about the selected element (its place, Reset, Copy to all, Remove) is
+		in the options panel. On a screen narrower than 3:2 the bar's two
+		halves go on two rows, so it fits at 1024x768 (editor_bar_strip). The
+		tip under the bar lists the keys. The selected frame has a resize
+		handle at its bottom-right corner (#875).
 	-->
 	<style>
 		body {
@@ -88,6 +94,26 @@
 			font-weight: 600;
 		}
 
+		/* the resize handle (#875): on the selected frame's bottom-right
+		   corner, which a drag moves (HudEditor::press). */
+		.handle {
+			position: absolute;
+			right: -7dp;
+			bottom: -7dp;
+			width: 12dp;
+			height: 12dp;
+			box-sizing: border-box;
+			border-radius: 3dp;
+			border: 1dp #ECEDEF;
+			background-color: #5B9DFF;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.item.selected .handle {
+			opacity: 1;
+		}
+
 		.guide {
 			position: absolute;
 			background-color: #FF5BD1;
@@ -148,8 +174,8 @@
 			flex-direction: row;
 			align-items: center;
 			gap: 8dp;
-			height: 46dp;
-			padding: 0dp 8dp 0dp 16dp;
+			min-height: 46dp;
+			padding: 4dp 8dp 4dp 8dp;
 			box-sizing: border-box;
 			border-radius: 12dp;
 			border: 1dp #FFFFFF1F;
@@ -157,9 +183,73 @@
 			white-space: nowrap;
 		}
 
+		.bar-part {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+		}
+
+		/* narrower than 3:2 (4:3, 5:4): the halves on two rows (#875). */
+		@media (max-aspect-ratio: 3/2) {
+			.bar {
+				flex-direction: column;
+				gap: 6dp;
+				padding: 6dp 8dp;
+			}
+
+			.bar-join {
+				display: none;
+			}
+		}
+
+		/* the keys, under the bar (over it at the bottom edge). it never
+		   changes with the selection, and goes with the bar. */
+		.bar-tip-row {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			top: 100%;
+			margin-top: 6dp;
+			display: flex;
+			flex-direction: row;
+			justify-content: center;
+			pointer-events: none;
+		}
+
+		.bar-row.bottom .bar-tip-row {
+			top: auto;
+			bottom: 100%;
+			margin-top: 0dp;
+			margin-bottom: 6dp;
+		}
+
+		.bar-tip {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 14dp;
+			padding: 4dp 10dp;
+			border-radius: 8dp;
+			background-color: #0E0F11B8;
+		}
+
 		.bar.passive {
 			opacity: 0;
 			pointer-events: none;
+		}
+
+		/* a disabled button's own opacity stands in for the bar's or the
+		   panel's (RmlUi hands opacity down instead of multiplying it), so
+		   it fades out with them by itself. */
+		.bar .button.disabled,
+		.options .button.disabled {
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.bar.passive .button.disabled,
+		.options.hidden .button.disabled {
+			opacity: 0;
 		}
 
 		.bar-gap {
@@ -301,6 +391,20 @@
 			color: #ECEDEF;
 		}
 
+		.options-detail {
+			display: block;
+			margin-top: 2dp;
+		}
+
+		/* the selected element's own actions (#875), under its name. */
+		.options-actions {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 6dp;
+			margin-top: 10dp;
+		}
+
 		.options-heading {
 			display: block;
 			margin-top: 14dp;
@@ -430,11 +534,12 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
+<body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
 	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
 		<div class="slot" data-for="item : items">
 			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
 				<span class="item-label">{{ item.label }}</span>
+				<div class="handle"/>
 			</div>
 		</div>
 		<div class="slot fill" data-for="guide : guides">
@@ -445,31 +550,33 @@
 
 	<div class="bar-track">
 		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar" data-class-passive="bar_passive">
-			<div class="segmented compact">
-				<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
-				<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
-				<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
+			<div class="bar-part">
+				<div class="segmented compact">
+					<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
+					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
+					<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
+				</div>
+				<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>
+				<div class="button small compact" data-event-click="reset_all()"><span class="swap" data-class-hidden="all_layouts">Reset layout</span><span class="swap" data-class-hidden="!all_layouts">Reset all layouts</span></div>
+				<div class="button small compact" data-event-click="copy_to_all()">Copy to all layouts</div>
 			</div>
-			<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>
-			<span class="hint" data-if="!has_selection"><span class="in-use on"/>In use now</span>
-			<div class="bar-gap"/>
-			<span class="hint" data-if="!has_selection"><span class="kbd">Alt</span>No snapping</span>
-			<span class="hint" data-if="!has_selection"><span class="kbd">Tab</span>Next</span>
-			<span class="strong" data-if="has_selection">{{ selected_label }}</span>
-			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
-			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
-			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
-			<div class="button small compact" data-if="has_selection &amp;&amp; !all_layouts" data-event-click="apply_all()">Copy to all</div>
-			<div class="button small compact swap" data-class-hidden="!has_selection" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
-			<div class="bar-gap"/>
-			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
-			<div class="button small compact" data-event-click="reset_all()"><span data-if="!all_layouts">Reset layout</span><span data-if="all_layouts">Reset all layouts</span></div>
-			<div class="button small compact" data-if="!has_selection" data-event-click="copy_to_all()">Copy to all layouts</div>
-			<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
-			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
-			<div class="button small compact" data-event-click="cancel()">Cancel</div>
-			<div class="button small compact primary" data-event-click="done()">Done</div>
-		</div></div>
+			<div class="bar-gap bar-join"/>
+			<div class="bar-part">
+				<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
+				<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
+				<div class="bar-gap"/>
+				<div class="button small compact" data-class-disabled="!can_undo" data-event-click="undo()">Undo</div>
+				<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
+				<div class="button small compact" data-event-click="cancel()">Cancel</div>
+				<div class="button small compact primary" data-event-click="done()">Done</div>
+			</div>
+		</div><div class="bar-tip-row reveal" data-class-hidden="bar_passive"><div class="bar-tip">
+			<span class="hint"><span class="kbd">Tab</span>Next</span>
+			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
+			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
+			<span class="hint"><span class="kbd">Ctrl Z</span>Undo</span>
+			<span class="hint"><span class="in-use on"/>In use now</span>
+		</div></div></div>
 	</div>
 	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
 
@@ -478,7 +585,7 @@
 			<div class="picker-head">
 				<span class="options-title">Add element</span>
 				<span class="mono caption text-4">{{ picker_total }} on</span>
-				<span class="mono caption text-4" data-if="all_layouts">in all layouts</span>
+				<span class="mono caption text-4 swap" data-class-hidden="!all_layouts">in all layouts</span>
 			</div>
 			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
 			<div class="picker-list">
@@ -495,6 +602,12 @@
 	<div class="options-track">
 		<div class="options-row" data-class-left="options_left"><div class="options reveal" data-class-hidden="!options_shown">
 			<span class="options-title">{{ selected_label }}</span>
+			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
+			<div class="options-actions">
+				<div class="button small compact" data-event-click="reset()">Reset</div>
+				<div class="button small compact swap" data-class-hidden="all_layouts" data-event-click="apply_all()">Copy to all</div>
+				<div class="button small compact" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
+			</div>
 			<div data-for="option : options">
 				<span class="eyebrow options-heading" data-if="option.heading != ''">{{ option.heading }}</span>
 				<div class="option" number-row="">

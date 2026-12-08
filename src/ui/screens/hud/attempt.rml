@@ -35,8 +35,8 @@
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.number"><span class="text-3">Attempt</span><span class="mono strong">{{ attempt }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.session_best"><span class="text-3">Session best</span><span class="mono strong">{{ session_best }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.finished"><span class="text-3">Finished</span><span class="mono strong">{{ finished }}</span></div>
-		<div class="row spread swap" style="gap: 24dp;" data-if="resets &gt; 0" data-class-hidden="!view.resets"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
-		<div class="reset-list swap" data-if="reset_rows.size &gt; 0" data-class-hidden="!view.segments">
+		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.resets || resets == 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
+		<div class="reset-list swap" data-class-hidden="!view.segments || reset_rows.size == 0">
 			<span data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono reset-count">{{ row.count }}</span></span>
 		</div>
 	</div>

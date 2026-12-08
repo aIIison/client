@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -294,6 +295,44 @@ namespace p2sr::hud {
 		snap.m_box = clamp_box( snap.m_box, screen_width, screen_height );
 
 		// the guides show what the final box lines up with, clamping included.
+		if( distance > 0.0f ) {
+			add_guides( { snap.m_box.m_x, snap.m_box.m_width, screen_width, true }, others, other_count, margin, snap );
+			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin, snap );
+		}
+
+		return snap;
+	}
+
+	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin,
+	                    float distance ) noexcept {
+		snap_t snap{ box };
+		if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
+			return snap;
+
+		float scale = std::max( ( x - box.m_x ) / box.m_width, ( y - box.m_y ) / box.m_height );
+		if( distance > 0.0f ) {
+			// the nearest target to either moving edge, on its own side of the corner kept.
+			float best    = distance;
+			float snapped = scale;
+			for( const bool vertical : { true, false } ) {
+				const float start  = vertical ? box.m_x : box.m_y;
+				const float length = vertical ? box.m_width : box.m_height;
+				const float edge   = start + length * scale;
+				for_each_target( { start, length * scale, vertical ? screen_width : screen_height, vertical }, others, other_count, margin, [ & ]( float target, guide_source_t ) {
+					const float gap = std::fabs( target - edge );
+					if( gap <= best && target > start ) {
+						best    = gap;
+						snapped = ( target - start ) / length;
+					}
+				} );
+			}
+			scale = snapped;
+		}
+
+		// within its range, and never past the screen's right or bottom edge.
+		const float room = std::min( ( screen_width - box.m_x ) / box.m_width, ( screen_height - box.m_y ) / box.m_height );
+		scale            = std::max( least, std::min( { scale, most, room } ) );
+		snap.m_box       = { box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 		if( distance > 0.0f ) {
 			add_guides( { snap.m_box.m_x, snap.m_box.m_width, screen_width, true }, others, other_count, margin, snap );
 			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin, snap );
