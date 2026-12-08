@@ -2,10 +2,10 @@
 
 The plan for practising a coop map with a partner played back from a board run's demo
 (#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
-other robot runs the demo's recorded inputs through the engine's command source (#796). When it
-strays more than the pull-back distance from the demo's position, it is moved back. It doesn't
-follow a chamber change, the player's side is a setting, and it drifts, misses buttons and
-fires portals that land elsewhere. This document covers what each build-out step changes and
+other robot runs the demo's recorded inputs through the engine's command source (#796). Near the
+demo's position it is steered back to it, beyond the pull-back distance moved back, and each
+recorded shot or use starts from the recorded position (#853). It doesn't follow a chamber change,
+and the player's side is a setting. This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
 [docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
 [docs/re/demo_playback.md](re/demo_playback.md).
@@ -59,20 +59,28 @@ Most pull-backs come from the world not being the run's, which steering (#853) i
 | What it does today | Why | Fix |
 |---|---|---|
 | Starts off its run by a few ticks | the demo-tick timeline (above) | the server's clock (#852) |
-| Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (below) |
-| Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` |
-| Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot |
+| Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (#853, below) |
+| Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` (#853) |
+| Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot (#853) |
 | Holds a cube in the wrong place | cubes aren't followed | out of reach (Limits) |
 
-**Steering:** within the pull-back distance, each tick nudges the partner's velocity toward the
-recorded path, by the distance left over a few ticks. It gets there without a visible jump.
-Beyond the pull-back distance, and across a portal (a recorded step too large to be movement),
-it still moves back at once, as today.
+**Steering (since #853):** within the pull-back distance, each tick sets the partner's velocity
+to the recorded one plus the distance left over 4 ticks (`steer_velocity`), through the engine's
+teleport with only a velocity. It gets there without a visible jump. Beyond the pull-back distance
+it still moves back at once, as before, and only that counts as a pull-back. Where the recorded
+path crosses a portal (a step faster than a player can move) it isn't steered: the portal moves
+it, and a portal it missed leaves it beyond the distance. The recorded path between a guest's
+packets (every 3 or 4 ticks) is filled in along a straight line (`path_at`), for both the steering
+and the pull-backs.
 
-**Hard syncs:** on a tick whose recorded command presses `+attack`, `+attack2` or `+use`, the
-partner is first put exactly on the recorded position and view angles, then its command runs. The
-shot or use then starts from the recorded eye, so the same portal lands on the same surface
-whenever the world is the same.
+**Hard syncs (since #853):** when the engine asks for a recorded command that presses `+attack`,
+`+attack2` or `+use` (held in it, not in the command before), the partner is first put on the
+recorded path where the command before left it, with the command's own view angles, and its
+velocity. Its command then runs, so the shot or use starts from the recorded eye. Each command
+syncs once, though a batch's older commands come again. A batch of several new commands is synced
+for its pressing command before any of them runs; in Solo Co-op a batch holds one.
+
+PLACEHOLDER_RESULTS
 
 **What to send instead of inputs:** if a shot still lands elsewhere (the player's portals or a
 moving surface changed the world), placing the recorded portal outright needs the run's portal
@@ -163,7 +171,7 @@ Settings > Client > Practice, as now, with:
 | Row | Kind | Default | Notes |
 |---|---|---|---|
 | You play | Blue / Orange | Blue | today's "Recorded partner's robot", read from the player's side |
-| Recorded partner pull-back | units, 0 to 256 | 16 | now the distance beyond which it moves back at once; within it, it steers |
+| Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
 | Show partner pull-backs | toggle | on | unchanged |
 | Partner pings and taunts | toggle | on | new, with the pings step |
 

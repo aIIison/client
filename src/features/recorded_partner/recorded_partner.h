@@ -21,10 +21,13 @@
 // the map, where the other robot replays a board run's partner from its
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
 // demo's recorded inputs (demos/demo_usercmds.h) through the engine's
-// command source (#796), and when it drifts further than the pull-back
-// distance from where the demo had it, it is moved back there with the
-// recorded angles and velocity; a short notice says so unless that is
-// turned off. Both run on the server's clock (#852): each recorded command
+// command source (#796). Within the pull-back distance of where the demo had
+// it, its velocity is steered back to the recorded path each tick; further,
+// it is moved back there at once with the recorded angles and velocity, and
+// a short notice says so unless that is turned off (#853). Before a recorded
+// press of attack, attack2 or use, it is put exactly where the run had it,
+// so the shot or use starts from the recorded eye. All of it runs on the
+// server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it, and the server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
@@ -41,6 +44,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t default_reach{ 16 };
 	// the fewest ticks between two notices of a pull-back.
 	inline constexpr std::int32_t cue_ticks{ 120 };
+	// the ticks a steered partner takes to close the distance left.
+	inline constexpr std::int32_t steer_ticks{ 4 };
+	// the buttons whose press puts the partner on its run first.
+	inline constexpr std::uint32_t sync_buttons{ button_attack | button_attack2 | button_use };
 
 	// ---- the timeline: the run's server clock ---------------------------------
 
@@ -60,13 +67,31 @@ namespace p2sr::recorded_partner {
 	// before any command, are left out.
 	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments );
 
-	// the last moment at or before tick; the first before it, null without
-	// any.
-	const demos::demo_moment_t* moment_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick ) noexcept;
+	// where the run had the partner at a tick: between two moments, the
+	// position in between and the velocity of that step (a guest's demo has a
+	// moment every 3 or 4 ticks); the angles of the moment before. across a
+	// portal (a step faster than a player can move) the moment before it,
+	// with m_portal. the first moment before the first, the last after the
+	// last; false without any.
+	struct path_t {
+		vector_t m_position;
+		vector_t m_velocity;
+		vector_t m_angles;
+		bool     m_portal;
+	};
+	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
 	// the partner is further than reach from where the demo had it; with
 	// reach 0 always, so it follows the recorded positions.
 	bool drifted( const vector_t& position, const vector_t& recorded, std::int32_t reach ) noexcept;
+
+	// the velocity that steers the partner back to its run: the recorded one,
+	// plus the distance left spread over steer_ticks.
+	vector_t steer_velocity( const vector_t& position, const path_t& path ) noexcept;
+
+	// a recorded command presses attack, attack2 or use, which the one before
+	// it (null for none) didn't hold: the partner is put on its run first.
+	bool syncs( const demos::usercmd_t& command, const demos::usercmd_t* before ) noexcept;
 
 	// a recorded command's inputs for the engine (the weapon stays the
 	// player's own: it names an entity of the recording's game).
@@ -141,17 +166,24 @@ namespace p2sr::recorded_partner {
 			return m_pull_backs;
 		}
 
+		// hard syncs (shots and uses) since the partner started.
+		std::uint32_t hard_syncs( ) const noexcept {
+			return m_syncs;
+		}
+
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_portal( void* context, const portal_placed_event_t& event );
 		static bool command_for( void* context, std::int32_t tick, player_command_t& command );
 
 		void         frame( const game_state_t& state );
 		void         fetch( );
 		void         take_loaded( );
 		void         follow( const game_state_t& state );
+		void         sync( const demos::demo_usercmd_t& recorded );
 		void         join_loader( );
 		void         say( const char* text );
 		setting_id_t find_or_add( const setting_info_t& info );
@@ -174,8 +206,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_last_command{ };    // the run's server tick of its last command
 		std::int32_t  m_last_tick{ -1 };    // the server tick last followed
 		std::int32_t  m_last_cue{ };
+		std::int32_t  m_last_sync{ -1 };  // the run's tick of the last command synced for
 		bool          m_ended{ };
 		std::uint32_t m_pull_backs{ };
+		std::uint32_t m_syncs{ };
 
 		std::vector< demos::demo_usercmd_t > m_commands;
 		std::vector< demos::demo_moment_t >  m_moments;
