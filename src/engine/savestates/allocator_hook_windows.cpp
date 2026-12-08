@@ -60,7 +60,8 @@ namespace p2sr::savestates::allocator_hook {
 		// snapshot. in the arena a restore would revert or free it, and the
 		// CRT read garbage when the thread exited or the module unloaded at
 		// quit. VS2010's CRT allocates it with `push 214h; push 1; call
-		// _calloc_crt`: one return address on the stack follows such a call.
+		// _calloc_crt`: one return address on the stack follows such a call,
+		// right below the two arguments.
 		constexpr std::size_t   thread_data_size{ 0x214 };
 		constexpr std::uint32_t thread_data_push{ 0x214 };
 
@@ -77,7 +78,13 @@ namespace p2sr::savestates::allocator_hook {
 			const auto*    stack = &marker;
 			for( int index = 0; index < 64; ++index ) {
 				const std::uintptr_t value = stack[ index ];
-				if( value < 0x10000 || !readable_code( value - 12 ) || !readable_code( value - 1 ) )
+				// the arguments first: the OS is asked about a return address
+				// only there. the game's own 0x214-byte blocks (15 for each
+				// portal placed on a moving panel) then cost nothing, where
+				// asking about every value cost up to 45 ms: the OS measures
+				// the whole run of pages around an address, the arena's or a
+				// module's code (#845).
+				if( value < 0x10000 || stack[ index + 1 ] != 1 || stack[ index + 2 ] != thread_data_size || !readable_code( value - 12 ) || !readable_code( value - 1 ) )
 					continue;
 
 				const auto*   code = reinterpret_cast< const std::uint8_t* >( value );

@@ -69,6 +69,22 @@ which lives outside the copied memory (a load crashed on it in `materialsystem.d
 **At exit** every savestate is dropped at client shutdown: the Direct3D objects they hold kept
 DXVK's threads running after its module was gone.
 
+**The CRTs' per-thread data (Windows, #845).** Each game module's static CRT allocates a thread's
+`_tiddata` (0x214 bytes) through tier0 with `push 214h; push 1; call _calloc_crt`. That block must
+stay on tier0's heap, so `allocator_hook_windows.cpp` looks for the call's return address on the
+stack of every 0x214-byte allocation. It used to ask the OS (`VirtualQuery`) about each of 64 stack
+values until one was module code. `VirtualQuery` measures the whole run of pages around an address,
+and the stack holds arena pointers (a run of hundreds of MB) and return addresses into modules'
+code (4 to 5 MB runs). The game's own 0x214-byte blocks were scanned to the end each time:
+placing a portal on sp_a1_intro6's moving wall panel (`panel_top_tiles`, a `func_brush` parented
+to the robot arms) makes 15 of them, and their scans made that frame take 30 to 55 ms instead of 16.7. Now a value is
+checked only when the two stack slots above it hold the call's arguments, 1 and 0x214
+(`_calloc_crt` is `__cdecl` and doesn't overwrite them), so the OS is asked only about the real
+call site. **Evidence:** a hidden run that computed both checks for every 0x214-byte allocation from
+start-up to the map: 1498 CRT blocks, each found by both, every one with 1 and 0x214 above the
+return address; the panel's 15 blocks found by neither. Linux has no such scan (one shared C
+library). `tests/game/portal_panel.ps1` checks the panel's frames.
+
 ## Numbers
 
 Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in challenge mode:

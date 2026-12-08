@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The portal hitch on Future Starter's panel gets fixed, whoever causes it
+**Decision:** the one-frame hitch for each portal placed on the moving wall panel in sp_a1_intro6
+(#845) is to be fixed even if the stock game turns out to cause it. Before calling something stock,
+it has to be timed in the game with no client loaded at all, not only with the client's features
+off.
+**Means:** #845 was reopened and timed in the stock game (D3D9 and `-vulkan`): the stock game has
+no hitch there. It came from the in-memory savestates' allocator hook, which is always installed;
+`docs/re/savestates.md` ("The CRTs' per-thread data") has the cause and the fix, and
+`tests/game/portal_panel.ps1` checks it.
+
 ### 2026-12-08 · maintainer · A recorded partner should play like a real player
 **Decision:** practising with a recorded partner should feel like playing with a real player: it
 follows chamber changes, the player can be either robot, and ping is taken into account. The
