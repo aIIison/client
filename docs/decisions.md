@@ -25,8 +25,23 @@ Timer & splits, Practice, HUD & crosshair, Demos & boards, Performance, General,
 settings. The list's scroll spy is `ui/scroll_spy.h`. The icons are `key` and `reset` in
 `ui/theme/icons` (`restart` keeps meaning restart). Shift+Enter and Delete still open the menu
 and reset, and the hints under the list still name them. "Reset section" in headings stays a
-text button. The labelled button of the entry below becomes the key icon, its label the tip. The
-wiki's Settings paths were updated to the new pages.
+text button. The labelled button of the keyboard entry (#872) becomes the key icon, its label
+the tip. The wiki's Settings paths were updated to the new pages.
+
+### 2026-12-08 · maintainer · The console: developer always on, no penetration error boxes, its display settings in Settings
+**Decision:** the game's developer output stays on without being a player setting; the console's
+display settings players use belong in Settings; the game's physics penetration error boxes are
+off by default. All of it stays changeable from the console for the session.
+**Means:** #897: the **Developer messages** row is gone; the client runs `developer 1` and
+`phys_penetration_error_time 0` once at the start (the game's help: it only sets how long the
+vphysics penetration error boxes show; no cheat flag, no gameplay change). *Settings > Client >
+Console* keeps **Lines at the top left** (`contimes`) and gets **Seconds at the top left**
+(`con_notifytime`, 8 by default, 1 to 60). These are display settings: the feature table and Run
+mode treat them like the console itself (allowed). The game's own console filter
+(`con_filter_enable`, `con_filter_text`, `con_filter_text_out`) got no rows: in the game it passes
+on only the matched pieces of a line, not whole lines, so the client's console showed fragments;
+the console's own filter field stays the console filter (#847) until the maintainer decides
+otherwise on #897.
 
 ### 2026-12-08 · maintainer · Settings works by keyboard; one label for a row's menu
 **Decision:** following the entry below, the Settings screen gets full keyboard use with no
