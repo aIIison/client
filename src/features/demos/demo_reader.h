@@ -60,14 +60,16 @@ namespace p2sr::demos {
 	// one frame after the header (docs/re/engine_events.md has the layout):
 	// a command byte, the tick, the split-screen slot, then per command.
 	// packets and sign-on data carry two command infos (76 bytes each, the
-	// view origin at +4), two sequence numbers and a length-prefixed body;
-	// custom data and user commands an int (the callback, the sequence) and
-	// a body.
+	// view origin at +4), two sequence numbers (the last the server's
+	// acknowledgement of the newest command it has had) and a length-prefixed
+	// body; custom data and user commands an int (the callback, the command's
+	// number) and a body.
 	struct frame_t {
 		std::uint8_t        m_command;
 		std::int32_t        m_tick;
 		std::uint8_t        m_slot;
-		const std::uint8_t* m_info;  // a packet's or sign-on's first command info, else null
+		const std::uint8_t* m_info;          // a packet's or sign-on's first command info, else null
+		std::int32_t        m_acknowledged;  // a packet's or sign-on's: the newest command number the server had
 		std::int32_t        m_number;
 		const std::uint8_t* m_body;
 		std::size_t         m_body_size;
@@ -95,7 +97,8 @@ namespace p2sr::demos {
 			case command_signon:
 			case command_packet:
 				frame.m_info = bytes + reader.m_offset;
-				if( !reader.skip( command_info_bytes * command_infos ) || !reader.skip( 8 ) || !reader.read_body( frame.m_body, frame.m_body_size ) )
+				if( !reader.skip( command_info_bytes * command_infos ) || !reader.skip( 4 ) || !reader.read( frame.m_acknowledged ) ||
+				    !reader.read_body( frame.m_body, frame.m_body_size ) )
 					return false;
 				break;
 			case command_sync_tick:

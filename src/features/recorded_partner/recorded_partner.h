@@ -35,8 +35,8 @@
 // server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it. A guest's commands ran on the run's
-// server a round trip after that tick, which its demo's standing jumps
-// tell (#912, demos/demo_lag.h), so they run that much later here. The
+// server a round trip after that tick, which its demo's packets tell (#912,
+// demos/demo_lag.h), so they run that much later here. The
 // server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
 // or the player's death needs nothing of its own. The partner belongs to

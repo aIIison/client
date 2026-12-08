@@ -109,7 +109,7 @@ namespace p2sr::demos {
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
 			std::int32_t server{ };
 			if( frame.m_tick >= 0 && packet_server_tick( frame, server ) )
-				ticks.push_back( { frame.m_tick, server } );
+				ticks.push_back( { frame.m_tick, server, frame.m_acknowledged } );
 			return true;
 		} );
 	}

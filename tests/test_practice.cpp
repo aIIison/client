@@ -754,8 +754,16 @@ namespace p2sr::tests {
 			guest.push_back( { 4, { 4.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			guest.push_back( { 7, { 7.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 302 } );
 			guest.push_back( { 8, { 8.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 301 } );
+			// #912: a guest's commands ran 4 ticks late on the run's server;
+			// its moments stay on their ticks.
+			auto late_commands = commands;
+			auto late_moments  = guest;
+			to_run_clock( late_commands, late_moments, 4 );
+			const bool late = late_commands.size( ) == 4 && late_commands[ 0 ].m_tick == 304 && late_commands[ 0 ].m_command.m_tick == 300 &&
+			                  demos::usercmd_at( late_commands, 306 )->m_command.m_angles.m_y == 6.0f && !demos::usercmd_at( late_commands, 303 ) &&
+			                  late_moments.size( ) == 2 && late_moments[ 0 ].m_tick == 301;
 			to_run_clock( commands, guest );
-			const bool clock = commands.size( ) == 4 && commands[ 0 ].m_tick == 300 && commands[ 1 ].m_tick == 301 && commands[ 1 ].m_command.m_angles.m_y == 4.0f &&
+			const bool clock = late && commands.size( ) == 4 && commands[ 0 ].m_tick == 300 && commands[ 1 ].m_tick == 301 && commands[ 1 ].m_command.m_angles.m_y == 4.0f &&
 			                   commands[ 2 ].m_command.m_angles.m_y == 2.0f && demos::usercmd_at( commands, 302 )->m_command.m_angles.m_y == 6.0f &&
 			                   !demos::usercmd_at( commands, 299 ) && guest.size( ) == 2 && guest[ 0 ].m_tick == 301 && guest[ 0 ].m_position.m_x == 8.0f &&
 			                   guest[ 1 ].m_tick == 302;

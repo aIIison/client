@@ -44,12 +44,10 @@ namespace p2sr::demos {
 	};
 
 	// a changed value of a followed entity: whole numbers in m_integer,
-	// strings in m_text, a float or a vector's parts in m_float; other kinds
-	// read as zero.
+	// strings in m_text; other kinds read as zero.
 	struct prop_value_t {
 		std::int64_t m_integer;
 		char         m_text[ 512 ];
-		float        m_float[ 3 ];
 	};
 
 	using prop_visit_fn_t = void ( * )( void* context, const send_prop_t& prop, const prop_value_t& value );
