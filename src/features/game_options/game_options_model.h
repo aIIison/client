@@ -97,23 +97,25 @@ namespace p2sr::game_options {
 		std::int32_t m_section;  // its sub-section's index on the page (option_section_t::m_index)
 		std::int32_t m_kind;     // option_kind_t
 		bool         m_heading;
-		bool         m_on;         // a toggle's value
-		bool         m_capturing;  // a key row waiting for a key
-		bool         m_conflict;   // a note that needs reading
-		bool         m_disabled;   // can't change right now (m_note says why)
-		float        m_number;     // a number's value, as the game holds it
+		bool         m_on;          // a toggle's value
+		bool         m_capturing;   // a key row waiting for a key
+		bool         m_conflict;    // a note that needs reading
+		bool         m_disabled;    // can't change right now (m_note says why)
+		bool         m_resettable;  // has a default: Reset, and Restore defaults, set it
+		bool         m_at_default;  // holds its default (Reset has nothing to do)
+		float        m_number;      // a number's value, as the game holds it
 		float        m_minimum;
 		float        m_maximum;
 		char         m_label[ 48 ];
 		char         m_description[ 160 ];
-		char         m_value[ 48 ];  // what the control shows
-		char         m_note[ 96 ];
+		char         m_value[ 48 ];                  // what the control shows
+		char         m_range[ 32 ];                  // a number's range, as on Settings' rows: "0% to 100%"
+		char         m_note[ 96 ];                   // why the row can't change, or a key it couldn't add
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
 		std::int32_t m_other_count;                  // what else those keys do (#710), all of it
-		char         m_others[ row_others ][ 64 ];   // the first ones: "Space: Use"
-		char         m_shared_key[ 24 ];             // the first one's key, for clear_shared_key
+		char         m_others[ row_others ][ 80 ];   // the first ones: "Space also does Use"
 	};
 
 	// one sub-section of a page, as the navigation lists it under the page.
@@ -134,6 +136,14 @@ namespace p2sr::game_options {
 	// the usual name of a size's aspect ratio ("16:9"; "21:9" for the
 	// ultrawides around it); null for any other.
 	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept;
+
+	// keyboard navigation (#873): the row after (move 1) or before (-1) the
+	// focused one among a page's sub-section's rows, focus_first or
+	// focus_last for its ends; the first or last row when focus isn't one
+	// of them. -1 when it has none.
+	inline constexpr std::int32_t focus_first{ -2 };
+	inline constexpr std::int32_t focus_last{ 2 };
+	std::int32_t                  next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept;
 
 	// a resolution as the list shows it: "1920 × 1080 (16:9)"; an unusual
 	// ratio shows reduced when its terms are small ("1280 × 768 (5:3)").
@@ -230,10 +240,53 @@ namespace p2sr::game_options {
 		bool clear_key( std::size_t option );
 
 		// the other commands on a key row's keys (#710), in the row's order:
-		// takes one of them off its key, or unbinds the first one's key
-		// altogether. false when there is none.
+		// takes one of them off its key. false when there is none.
 		bool remove_other( std::size_t option, std::size_t index );
-		bool clear_shared_key( std::size_t option );
+
+		// a row back to its default (option_row_t::m_resettable): a value to
+		// the game's, a key row to the game's keys for it, added to what
+		// those keys do. restore_defaults does it for every such row of a
+		// page; Resolution, Display mode and the detail levels the game
+		// picks for the hardware have none, nor have the client's actions.
+		// false when nothing could be set.
+		bool reset( std::size_t option );
+		bool restore_defaults( page_t page );
+
+		// the last Clear, key row Reset or Restore defaults can be taken back
+		// (#873): undo sets every value and key it changed back, unless
+		// something else changed that one since. undo_text says what it was
+		// ("Jump's keys cleared"); forget_undo drops it.
+		bool undo( );
+		void forget_undo( ) noexcept;
+
+		bool can_undo( ) const noexcept {
+			return m_undo_text[ 0 ] != '\0';
+		}
+
+		const char* undo_text( ) const noexcept {
+			return m_undo_text.data( );
+		}
+
+		// counts the undoable edits made, so a page sees a new one.
+		std::uint32_t undo_serial( ) const noexcept {
+			return m_undo_serial;
+		}
+
+		// a new resolution or display mode is on trial (#873) until keep_video
+		// makes it stay or revert_video goes back to the mode before the
+		// first change of the trial. false when there is no trial (or the
+		// mode couldn't be set).
+		bool video_trial( ) const noexcept {
+			return m_trial;
+		}
+
+		// counts the modes put on trial, so a page sees a new one.
+		std::uint32_t trial_serial( ) const noexcept {
+			return m_trial_serial;
+		}
+
+		bool keep_video( ) noexcept;
+		bool revert_video( );
 
 		// takes command off every key it is bound to; false when no key had
 		// it. The Settings row menu's Remove uses this (#655).
@@ -292,6 +345,19 @@ namespace p2sr::game_options {
 		};
 
 		// one row of Setting binds.
+		// what an undoable edit changed, before and after.
+		struct value_change_t {
+			std::size_t m_option;
+			float       m_before;
+			float       m_after;
+		};
+
+		struct bind_change_t {
+			std::int32_t m_code;
+			std::string  m_before;
+			std::string  m_after;
+		};
+
 		struct setting_bind_row_t {
 			char m_command[ 96 ];
 			char m_label[ 48 ];  // "Ghost: on while held"
@@ -323,10 +389,20 @@ namespace p2sr::game_options {
 		// the last, no_option.
 		std::size_t option_at( std::size_t position ) const noexcept;
 		bool        apply( std::size_t option, float value );
-		bool        run( const char* command );
-		bool        set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
-		bool        bind( std::int32_t code, const char* command );
-		bool        add_key( std::int32_t code );
+		// the option's default value; false for none.
+		bool default_value( std::size_t option, float& value ) const noexcept;
+		bool at_default( std::size_t option ) const noexcept;
+		bool reset_value( std::size_t option );
+		bool reset_keys( std::size_t option );
+		// an undoable edit: what it changed is kept, with its text.
+		template < typename edit_t >
+		bool undoable( const char* text, edit_t edit );
+		bool run( const char* command );
+		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
+		bool bind( std::int32_t code, const char* command );
+		bool add_key( std::int32_t code );
+		// binds command to code too, after what the key does already.
+		bool also_bind( std::int32_t code, const char* command );
 
 		sources_t                                                   m_sources{ };
 		std::array< value_t, max_options >                          m_values{ };
@@ -347,5 +423,12 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_count{ };
 		std::array< option_section_t, max_sections >                m_sections{ };
 		std::size_t                                                 m_section_count{ };
+		std::vector< value_change_t >                               m_undo_values;
+		std::vector< bind_change_t >                                m_undo_binds;
+		std::array< char, 96 >                                      m_undo_text{ };
+		std::uint32_t                                               m_undo_serial{ };
+		bool                                                        m_trial{ };
+		std::uint32_t                                               m_trial_serial{ };
+		video_mode_t                                                m_trial_from{ };  // the mode before the trial
 	};
 }

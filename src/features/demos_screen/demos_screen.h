@@ -117,7 +117,7 @@ namespace p2sr::demos {
 			return m_watch.waiting( );
 		}
 
-		void set_badge( const char* text, bool legal );
+		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down the demo, Left/Right the map filter, P PBs only,
 		// Enter plays, Delete deletes (again to confirm), O opens the folder,

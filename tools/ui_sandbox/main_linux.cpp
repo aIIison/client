@@ -4,14 +4,15 @@
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
 //   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | clean] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
-//              [--hidden] [--screenshot out.bmp] [--wait seconds]
+//              [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
 // the game, through ~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh,
 // which supplies 32-bit SDL2 and the Vulkan loader.
-// --hidden never maps the window; --screenshot saves the back buffer after
-// half a second, or --wait seconds, and exits. --record and --timeline make
-// a recording as on Windows (main_windows.cpp).
+// --hidden never maps the window; --screenshot saves the back buffer (PNG or
+// BMP by the name, as on Windows) after half a second, or --wait seconds,
+// and exits. --record and --timeline make a recording as on Windows
+// (main_windows.cpp).
 
 #include "os.h"
 #include "sandbox_common.h"

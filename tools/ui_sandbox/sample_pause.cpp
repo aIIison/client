@@ -109,7 +109,7 @@ namespace p2sr::sandbox {
 
 	void SamplePause::show_badge( ) {
 		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_render_scale, m_cheats, m_plugins );
-		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_screen.set_badge( shown );
 		m_preflight.refresh( );
 	}
 

@@ -3,20 +3,24 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | clean] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | clean] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
-// --hidden never shows the window; --screenshot saves the back buffer as a
-// BMP after half a second, or --wait seconds, and exits. Without a document
+// --hidden never shows the window; --screenshot saves the back buffer, as a
+// PNG for a name ending in .png and a BMP otherwise, after half a second, or
+// --wait seconds, and exits. Without a document
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
 // settings screen over a fake config (sample_settings.cpp) instead; --menu
 // the main menu over a sample store (sample_menu.cpp). With --settings,
 // --switch <page> opens a Settings page (-1 the list) two frames before
 // --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
 // e.g. --probe settings "type 1 -0.5" types into the first number field (0 is
-// the search). --mid dropdown|toast|hover X Y|close|section NAME opens
+// the search). --mid dropdown|toast|hover X Y|close|section NAME|keys LIST opens
 // --settings' or --options' first dropdown, adds a toast, moves the mouse to
-// X Y, closes Settings or opens one of its sections about 0.05 s before --screenshot, so the picture shows the transition on its
-// way (#331).
+// X Y, closes Settings, opens one of its sections or presses keys (LIST:
+// up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space) about
+// 0.05 s before --screenshot, so the picture shows the transition on its way
+// (#331). --toasts shows a stack of three toasts from the start, over any
+// screen or HUD, which --mid toast pushes a fourth onto.
 //
 // --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]
 // renders N frames (600) in one run, each 1/F s (1/60) on from the last for

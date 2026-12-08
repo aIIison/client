@@ -1,4 +1,5 @@
 #include "ui_image.h"
+#include "toast_stack.h"
 #include "ui_fonts.h"
 #include "ui_images.h"
 #include "config.h"
@@ -127,6 +128,65 @@ namespace p2sr::tests {
 
 			return !decode_tga( truncated.data( ), truncated.size( ), image ) && image.m_pixels.empty( ) && !decode_tga( mapped.data( ), mapped.size( ), image ) &&
 			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) && !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
+		}
+
+		// a back buffer's BGRX rows, with a pitch wider than the row, come
+		// back from encode_png and stb_image as the same RGB: flat runs, a
+		// gradient and noise, so every filter and the matches are used.
+		bool test_png_encode( ) {
+			constexpr std::int32_t      width  = 67;
+			constexpr std::int32_t      height = 41;
+			constexpr std::size_t       pitch  = width * 4 + 12;
+			std::vector< std::uint8_t > bgrx( pitch * height, 0xEE );
+			std::uint32_t               noise = 12345;
+			for( std::int32_t y = 0; y < height; ++y ) {
+				for( std::int32_t x = 0; x < width; ++x ) {
+					std::uint8_t* pixel = &bgrx[ y * pitch + x * 4 ];
+					noise               = noise * 1103515245u + 12345u;
+					const bool flat     = x < 20;
+					const bool ramp     = x >= 20 && x < 45;
+					pixel[ 0 ]          = flat ? 0x1B : ramp ? static_cast< std::uint8_t >( x * 5 + y )
+					                                         : static_cast< std::uint8_t >( noise >> 16 );
+					pixel[ 1 ]          = flat ? 0x17 : ramp ? static_cast< std::uint8_t >( y * 6 )
+					                                         : static_cast< std::uint8_t >( noise >> 8 );
+					pixel[ 2 ]          = flat ? 0x15 : ramp ? 200
+					                                         : static_cast< std::uint8_t >( noise >> 24 );
+				}
+			}
+
+			const std::string png = encode_png( bgrx.data( ), width, height, pitch );
+			image_t           image;
+			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image ) || image.m_width != width || image.m_height != height )
+				return false;
+
+			for( std::int32_t y = 0; y < height; ++y ) {
+				for( std::int32_t x = 0; x < width; ++x ) {
+					const std::uint8_t* in  = &bgrx[ y * pitch + x * 4 ];
+					const std::uint8_t* out = &image.m_pixels[ ( y * width + x ) * 4 ];
+					if( out[ 0 ] != in[ 2 ] || out[ 1 ] != in[ 1 ] || out[ 2 ] != in[ 0 ] || out[ 3 ] != 255 )
+						return false;
+				}
+			}
+
+			// the flat columns deflate: the file is well under the raw size.
+			return png.size( ) < static_cast< std::size_t >( width * height * 3 ) && encode_png( nullptr, width, height, pitch ).empty( ) && encode_png( bgrx.data( ), 0, height, pitch ).empty( );
+		}
+
+		// toasts: errors stay longest, and the stack rises above what reaches
+		// into its column at the bottom of the screen, and nothing else.
+		bool test_toast_stack( ) {
+			const bool times = toast_stack::seconds( toast_t::error ) == 8.0 && toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
+			                   toast_stack::seconds( toast_t::success ) == toast_stack::seconds( toast_t::info );
+			const float dp     = 0.8f;  // 720 pixels high
+			const float start  = toast_stack::margin_dp * dp;
+			const float corner = toast_stack::clear( start, { 1050.0f, 560.0f, 200.0f, 128.0f }, 1280.0f, 720.0f, dp );
+			const float bar    = toast_stack::clear( start, { 38.0f, 570.0f, 1204.0f, 124.0f }, 1280.0f, 720.0f, dp );
+			const float left   = toast_stack::clear( start, { 20.0f, 560.0f, 200.0f, 128.0f }, 1280.0f, 720.0f, dp );
+			const float middle = toast_stack::clear( start, { 1100.0f, 300.0f, 160.0f, 120.0f }, 1280.0f, 720.0f, dp );
+			const float hidden = toast_stack::clear( start, { 1050.0f, 560.0f, 0.0f, 0.0f }, 1280.0f, 720.0f, dp );
+			const float low    = toast_stack::clear( 300.0f, { 1050.0f, 660.0f, 200.0f, 30.0f }, 1280.0f, 720.0f, dp );
+			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp && bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
+			       hidden == start && low == 300.0f;
 		}
 
 		// a checked-in JPEG under tests/fixtures/ui. They were made with
@@ -1506,10 +1566,10 @@ namespace p2sr::tests {
 			const settings::row_t* shown  = settings_row( model, "Show the timer" );
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
 			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
-			                   std::strcmp( digits->m_note, "0 to 3" ) == 0;
+			                   std::strcmp( digits->m_range, "0 to 3" ) == 0;
 			model.select( 1 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
-			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_note, "0.5 to 2" ) == 0;
+			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_range, "0.5 to 2" ) == 0;
 			model.select( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
@@ -2846,6 +2906,8 @@ namespace p2sr::tests {
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
 		    { "ui tga rejects", test_tga_rejects },
+		    { "ui png encode", test_png_encode },
+		    { "ui toast stack", test_toast_stack },
 		    { "ui jpeg quadrants", test_jpeg_quadrants },
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },

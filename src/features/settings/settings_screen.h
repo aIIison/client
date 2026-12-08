@@ -115,11 +115,26 @@ namespace p2sr::settings {
 
 		// a key on the screen (ui_key): Escape cancels a key capture, else
 		// clears a search, else leaves. a capture or an open list takes
-		// their keys before they get here.
-		void key( std::int32_t key );
+		// their keys before they get here. The rows work by keyboard as the
+		// main menu does (#872): Up and Down (Home, End) move between rows,
+		// Left and Right change a value (shift: ten steps), Enter or Space
+		// switches a toggle, opens a choice or binds a key, Delete resets,
+		// Shift+Enter opens the row's menu (its "Key & conditions…"
+		// button), and Page Up
+		// and Page Down go through the sections, then the pages.
+		void key( std::int32_t key, bool shift = false );
 
-		// a key in the search field: Enter opens the first match.
+		// a key in a text field (the search, a text row): the screen's key( )
+		// gets it next, and leaves it to the field. Enter in the search
+		// opens the first match.
 		void search_key( std::int32_t key );
+		void field_key( std::int32_t key ) noexcept {
+			m_field_key = key;
+		}
+
+		// the mouse pressed a row (button as ui_capture's): the keyboard goes
+		// on from there, and the right button opens its menu.
+		void press_row( setting_id_t setting, std::int32_t button );
 
 		const SettingsSearch& search( ) const noexcept {
 			return m_search;
@@ -215,6 +230,12 @@ namespace p2sr::settings {
 		bool         m_searching{ };
 		bool         m_truncated{ };
 		std::int32_t m_highlight{ -1 };
+		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
+
+		// the keyboard's section or page change (Page Up, Page Down).
+		void turn_section( std::int32_t direction );
+		// a key on the focused row.
+		void row_key( std::int32_t key, bool shift );
 
 		// the search, and each page's source by its place in m_pages.
 		SettingsSearch                           m_search;

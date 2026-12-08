@@ -572,6 +572,145 @@ namespace p2sr::tests {
 			return ok && taken.empty( );
 		}
 
+		// the row a setting shows in, in the list as it is now.
+		const row_t* row_for( const SettingsModel& model, setting_id_t setting ) {
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const row_t& row = model.rows( )[ index ];
+				if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) && static_cast< setting_id_t >( row.m_id ) == setting )
+					return &row;
+			}
+
+			return nullptr;
+		}
+
+		// the one row with the focus ring; invalid_setting for none.
+		setting_id_t ringed( const SettingsModel& model ) {
+			setting_id_t found = invalid_setting;
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( model.rows( )[ index ].m_focused )
+					found = found == invalid_setting ? static_cast< setting_id_t >( model.rows( )[ index ].m_id ) : invalid_setting - 1;
+			}
+
+			return found;
+		}
+
+		// the keyboard (#872): Up and Down between rows, kept across
+		// rebuilds; the mouse hides the ring, the next key shows it first.
+		bool test_keyboard_rows( ) {
+			Config             config;
+			const setting_id_t first  = config.add( { "kb_first", "client", "Timer", "First", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t second = config.add( { "kb_second", "client", "Timer", "Second", "A number.", setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
+			const setting_id_t third  = config.add( { "kb_third", "client", "Timer", "Third", "Another toggle.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "kb_other", "client", "HUD", "Other", "Elsewhere.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			SettingsModel model( config );
+			model.rebuild( );
+
+			// nothing focused, then the first row; the ends hold.
+			const bool start = model.focused( ) == invalid_setting && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == first &&
+			                   model.showing_focus( ) && !model.move_focus( -1 ) && model.focused( ) == first;
+			const bool down = model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) && ringed( model ) == third && !model.move_focus( 1 ) &&
+			                  model.focus_edge( -1 ) && ringed( model ) == first && model.focus_edge( 1 ) && ringed( model ) == third;
+
+			// an edit rebuilds the rows: the ring stays on its setting.
+			const bool kept = model.toggle( third ) && ringed( model ) == third;
+
+			// the mouse takes the row without the ring; a key shows it before it moves.
+			model.set_focus( second, false );
+			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second && model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
+			                   ringed( model ) == third;
+
+			// another section: the focused row isn't there, so a key starts at its first.
+			const bool other = model.select( 1 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == config.find( "kb_other" );
+			return start && down && kept && mouse && other;
+		}
+
+		// Reset shows only on a changed row, Reset section on a heading over
+		// one, and resets every unlocked row under it.
+		bool test_reset_when_changed( ) {
+			Config              config;
+			const setting_id_t  on     = config.add( { "rc_on", "client", "Timer", "On", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t  number = config.add( { "rc_number", "client", "Timer", "Number", "A number.", setting_type_t::decimal, 0.5, 0.0, 2.0, nullptr } );
+			const setting_id_t  locked = config.add( { "rc_locked", "client", "Timer", "Locked", "Locked.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const setting_id_t  text   = config.add( { "rc_text", "client", "Timer", "Text", "Text.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
+			SettingsModel       model( config );
+			static setting_id_t locked_id;
+			locked_id = locked;
+			model.set_row_state(
+			    []( void*, setting_id_t setting, char*, std::size_t ) {
+				    return setting == locked_id;
+			    },
+			    nullptr );
+			model.rebuild( );
+
+			const auto heading = [ & ] {
+				return model.rows( )[ 0 ];
+			};
+			const bool clean = !heading( ).m_changed && !row_for( model, on )->m_changed && !row_for( model, number )->m_changed && !row_for( model, text )->m_changed &&
+			                   !model.reset_section( 0 ) && !model.reset_section( 1 );
+
+			// an edit shows both; a locked row never does.
+			const bool edited = model.toggle( on ) && model.set_value( number, "1.25" ) && model.set_value( text, "mine" ) && config.set_toggle( locked, true );
+			model.rebuild( );
+			const bool shown = edited && heading( ).m_changed && row_for( model, on )->m_changed && row_for( model, number )->m_changed && row_for( model, text )->m_changed &&
+			                   !row_for( model, locked )->m_changed && model.changed_from_default( locked );
+
+			// the section goes back to its defaults, the locked row stays.
+			const bool reset = model.reset_section( 0 ) && config.toggle( on ) && config.decimal( number ) == 0.5f && std::strcmp( config.text( text ), "run" ) == 0 &&
+			                   config.toggle( locked ) && !heading( ).m_changed && !model.reset_section( 0 );
+			return clean && shown && reset;
+		}
+
+		// the Triggers page has the trigger sets: the client's section of
+		// trigger switches isn't a second "Triggers" (#872).
+		bool test_trigger_section_label( ) {
+			Config config;
+			config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			SettingsModel model( config );
+			model.rebuild( );
+			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) && text_is( model.rows( )[ 0 ].m_label, "Trigger tools" );
+		}
+
+		// the Performance and Fixes rows read for players (#872): no engine
+		// names, whole in the row, and Unavailable said once.
+		bool test_player_descriptions( ) {
+			fake_client_t              client;
+			FeatureSettings::sources_t sources = client.sources( );
+			sources.m_available                = []( void*, feature_t which ) {
+                return which != feature_t::shadow_depth_reuse;
+			};
+			sources.m_reason = []( void*, feature_t ) {
+				return "optional shadow-depth reuse unavailable";
+			};
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = rows.install( config, sources );
+
+			const char* const internal[]{ "fps_max", "O(", "+remote_view", "mat_queue", "VGUI", "re-probe", "occluder", "projected-light", "buckets" };
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				const feature_group_t group = feature_table[ index ].m_group;
+				const setting_id_t    id    = config.find( ( std::string( "feature_" ) + feature_table[ index ].m_name ).c_str( ) );
+				const setting_info_t* info  = config.info( id );
+				if( !info || ( group != feature_group_t::performance && std::strcmp( info->m_section, "Fixes" ) != 0 ) )
+					continue;
+
+				ok = ok && std::strlen( info->m_description ) < sizeof( row_t::m_description );
+				for( const char* word : internal ) {
+					if( std::strstr( info->m_description, word ) ) {
+						std::printf( "\n  %s says %s\n", feature_table[ index ].m_name, word );
+						ok = false;
+					}
+				}
+			}
+
+			SettingsModel model( config );
+			model.set_row_state( &FeatureSettings::row_state, &rows );
+			const setting_id_t reuse = config.find( "feature_shadow_depth_reuse" );
+			model.rebuild( );
+			model.reveal( reuse );
+			const row_t* row = row_for( model, reuse );
+			return ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+		}
+
 		constexpr test_t tests[]{
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
@@ -586,6 +725,10 @@ namespace p2sr::tests {
 		    { "settings row menu", test_row_menu },
 		    { "settings row bind commands", test_bind_commands },
 		    { "settings row value binds", test_value_binds },
+		    { "settings keyboard rows", test_keyboard_rows },
+		    { "settings reset only when changed", test_reset_when_changed },
+		    { "settings trigger section label", test_trigger_section_label },
+		    { "settings player descriptions", test_player_descriptions },
 		};
 	}
 
