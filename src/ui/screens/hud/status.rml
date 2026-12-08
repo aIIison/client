@@ -5,14 +5,15 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- Run/Practice with the legal status ("Demo" while one plays, #875),
-	     and the demo recording chip;
+	     and the demo recording chip, whose slot opens and closes so the
+	     run chip slides aside instead of jumping (#875);
 	     the chips are their own panels. its options (#500) show or hide
 	     each chip. -->
 </head>
 <body data-model="hud">
-	<div class="row" style="gap: 8dp;" data-for="view : status_view">
+	<div class="row" data-for="view : status_view">
 		<div class="tag hud swap" data-class-hidden="!view.badge" data-class-accent="status_ok"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!status_ok"/>{{ status }}</div>
-		<div class="tag hud swap" data-class-hidden="!view.recording || !recording"><span class="dot recording"/>Recording demo</div>
+		<div class="chip-slot" data-class-open="view.recording &amp;&amp; recording"><div class="tag hud swap" data-class-hidden="!view.recording || !recording"><span class="dot recording"/>Recording demo</div></div>
 	</div>
 </body>
 </rml>

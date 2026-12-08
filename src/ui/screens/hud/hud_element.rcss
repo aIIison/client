@@ -43,3 +43,20 @@ body {
 .sample .connection-state .dot {
 	background-color: #868C96;
 }
+
+/* the recording chip's slot (#875): it grows to the chip's width as the
+   chip fades in and shrinks as it goes, so the run chip beside it slides
+   instead of jumping. a width can only tween between lengths, so the slot
+   opens to the chip's own width: "Recording demo" in the tag's font. */
+.chip-slot {
+	width: 0dp;
+	margin-left: 0dp;
+	overflow: hidden;
+	white-space: nowrap;
+	transition: width margin-left 0.12s quadratic-out;
+}
+
+.chip-slot.open {
+	width: 144dp;
+	margin-left: 8dp;
+}
