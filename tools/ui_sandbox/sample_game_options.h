@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "game_options/game_options_screen.h"
 #include "settings/menu_sounds.h"
 #include "settings/settings_screen.h"
@@ -12,11 +13,12 @@
 // ui_sandbox --options [video|audio|controls]: the game options pages in
 // Settings over a made-up game, its cvars and a config.cfg's worth of binds
 // (two actions sharing W, so a conflict shows). Edits change the fake cvars;
+// a Settings row's bind is named after its row in the sandbox's config;
 // the menu sounds' rows change the sandbox's own settings, which it plays by.
 namespace p2sr::sandbox {
 	class SampleGameOptions {
 	public:
-		SampleGameOptions( Ui& ui, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds );
+		SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds );
 		SampleGameOptions( const SampleGameOptions& )            = delete;
 		SampleGameOptions& operator=( const SampleGameOptions& ) = delete;
 
@@ -38,8 +40,10 @@ namespace p2sr::sandbox {
 		static bool        command( void* context, const char* command );
 		static bool        video_mode( void* context, game_options::video_mode_t& mode );
 		static const char* binding( void* context, std::int32_t code );
+		static bool        setting_text( void* context, const char* setting, const char*& label, const char*& description );
 
 		Ui&                                   m_ui;
+		Config&                               m_config;
 		settings::SettingsScreen&             m_settings;
 		settings::MenuSounds&                 m_menu_sounds;
 		std::map< std::string, float >        m_variables;

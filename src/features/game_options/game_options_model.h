@@ -161,7 +161,7 @@ namespace p2sr::game_options {
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
 		static constexpr const char* setting_binds_section{ "Setting binds" };
-		static constexpr const char* no_setting_binds{ "None yet. A Settings row's menu binds a key to it." };
+		static constexpr const char* no_setting_binds{ "None yet. Pick a bind in a setting's key menu to add one." };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 

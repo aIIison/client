@@ -14,6 +14,23 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Binds is part of the Controls page
+**Decision:** Settings has one Controls page instead of Controls and Binds. It is one scrolling
+list: the mouse first, then every key bind section in the order Binds had, then Setting binds.
+Setting binds (the binds that set a client or game setting, such as a number's toggle or hold
+modes) is its own section in the navigation and is listed even while it has no row. Making a
+setting bind, from a Settings row's key menu or from a number's Key & conditions on Controls
+itself, scrolls Controls smoothly to the new row, with the same glide the section navigation
+uses, and keeps the row in view while it waits for a key.
+**Means:** `page_t::binds` and the Binds page's id, screen and title are gone (`page_count` is 3);
+every key row is on `page_t::controls`. Controls' Restore defaults resets the mouse and the keys
+together, with one Undo, and the "Restore default binds" wording is gone. An empty Setting binds
+shows a short note on how to add one. A page that opens at a sub-section now waits for its list's
+layout before it scrolls (`ScrollSpy`), so a jump into a page no longer stays at the top. Config
+storage is unchanged: settings are saved by name, and the "Binds" section text of the old key
+settings never named a page. Help text, comments, test scripts and the wiki now say Controls.
+The 2026-12-01 entry's one Binds page is now the Controls page.
+
 ### 2026-12-08 · maintainer · Render scale and Intensity count as verified
 **Decision:** Render scale below 100% (`mat_viewportscale`) and Intensity other than 1.0
 (`r_intensity`) are now treated as verified. Changing either no longer marks a run as not
