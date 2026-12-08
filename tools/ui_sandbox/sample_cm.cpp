@@ -164,7 +164,12 @@ namespace p2sr::sandbox {
 	}
 
 	cm::cm_actions_t SampleChambers::actions( ) {
-		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
+		cm::cm_actions_t actions{ nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
+		actions.m_practice_partner = &practice_partner;
+		actions.m_partner_offered  = []( void* ) {
+            return true;
+		};
+		return actions;
 	}
 
 	SampleCm::SampleCm( Ui& ui )
@@ -369,6 +374,19 @@ namespace p2sr::sandbox {
 			return false;
 
 		sample->m_timer.set_comparison( timer::comparison_t::board_run );
+		return true;
+	}
+
+	// as in the client: the run becomes the chosen one, then the chamber
+	// would start with its partner (#857).
+	bool SampleChambers::practice_partner( void* context, const char* map, std::int32_t row ) {
+		auto* sample = static_cast< SampleChambers* >( context );
+		if( !compare_run( context, map, row ) )
+			return false;
+
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "The game would start %s with this run's recorded partner now", map );
+		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}
 

@@ -219,6 +219,28 @@
 	gap: 4dp;
 }
 
+/* with Practice with this partner (#857): the buttons go on a line of their
+   own under the players, so the names keep their width. */
+.board-row.coop.practice {
+	flex-wrap: wrap;
+	align-content: center;
+	height: 104dp;
+	gap: 6dp 10dp;
+}
+
+.board-row.coop.practice .board-players {
+	flex: 1 1 0dp;
+}
+
+.board-row.coop.practice .board-buttons {
+	width: 100%;
+	flex-direction: row;
+	align-items: center;
+	padding-left: 34dp;
+	box-sizing: border-box;
+	gap: 8dp;
+}
+
 .board-row.coop .board-rank {
 	width: 24dp;
 }

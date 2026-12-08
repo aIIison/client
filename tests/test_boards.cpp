@@ -1461,7 +1461,8 @@ namespace p2sr::tests {
 		}
 
 		// the browser's Board tab: the boards' panel for the selected chamber,
-		// rebuilt when their answers change; Watch and Video go to the boards.
+		// rebuilt when their answers change; Watch, Video, Compare and Practice
+		// with this partner go to the client.
 		bool test_cm_board_tab( ) {
 			Ui             ui;
 			Events         events;
@@ -1480,7 +1481,8 @@ namespace p2sr::tests {
 			struct log_t {
 				boards::Boards* m_boards;
 				std::string     m_log;
-			} log{ &boards, {} };
+				bool            m_offered;
+			} log{ &boards, { }, true };
 
 			cm::cm_actions_t actions{ };
 			actions.m_context = &log;
@@ -1505,6 +1507,14 @@ namespace p2sr::tests {
 			actions.m_board_revision = []( void* context ) {
 				return static_cast< log_t* >( context )->m_boards->revision( );
 			};
+			// #857: Practice with this partner, while a recorded partner is offered.
+			actions.m_practice_partner = []( void* context, const char* map, std::int32_t row ) {
+				static_cast< log_t* >( context )->m_log += std::string( "partner:" ) + map + ":" + std::to_string( row ) + ";";
+				return true;
+			};
+			actions.m_partner_offered = []( void* context ) {
+				return static_cast< log_t* >( context )->m_offered;
+			};
 
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
@@ -1523,7 +1533,16 @@ namespace p2sr::tests {
 			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
 
 			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
-			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
+			                         screen.panel( ).practice_partner( 4 ) &&
+			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;partner:sp_a1_intro1:4;";
+
+			// the partner turned off: the board built again has no practice button.
+			log.m_offered = false;
+			log.m_log.clear( );
+			screen.key( ui_key::b );
+			screen.key( ui_key::b );
+			const bool not_offered = !screen.panel( ).practice_partner( 4 ) && log.m_log.empty( );
+			log.m_offered          = true;
 
 			// a newer answer is picked up at the next frame.
 			auto quicker         = long_board( 300 );
@@ -1549,7 +1568,7 @@ namespace p2sr::tests {
 			screen.remove( );
 			boards.remove( );
 			store.close( );
-			return table && shown && actions_ran && rebuilt && back && history && swapped && runs;
+			return table && shown && actions_ran && not_offered && rebuilt && back && history && swapped && runs;
 		}
 
 		// --- the first start's import (#523) ---

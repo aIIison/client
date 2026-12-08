@@ -92,6 +92,24 @@ namespace p2sr {
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
+		// a coop map with a recorded partner (#797): Solo Co-op even beside
+		// a partner, always in challenge mode (#833).
+		static constexpr auto start_partner = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			client.set_mode( run_mode_t::practice );
+			if( !client.m_recorded_partner.arm( map ) )
+				return false;
+			if( client.start_solo_coop( map, true ) )
+				return true;
+			client.m_recorded_partner.stop( );
+			return false;
+		};
+		// offered in run mode too: starting it switches to practice.
+		static constexpr auto partner_offered = []( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) && client.feature( feature_t::recorded_partner ) != 0;
+		};
+
 		cm::cm_actions_t cm_actions{ };
 		cm_actions.m_context  = this;
 		cm_actions.m_play     = member_callback< &Client::play_chamber >;
@@ -158,10 +176,24 @@ namespace p2sr {
 		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
 		cm_actions.m_board_pending   = member_callback< &Client::m_boards, &boards::Boards::pending >;
 		cm_actions.m_board_hold      = member_callback< &Client::m_boards, &boards::Boards::hold >;
+		// Practice with this partner on the Board tab (#857): the row's run
+		// becomes the chosen one, which the partner plays and the timer
+		// compares against, as Compare makes it.
+		cm_actions.m_practice_partner = []( void* context, const char* map, std::int32_t row ) {
+			Client& client = *static_cast< Client* >( context );
+			if( !client.m_boards.compare( map, row ) )
+				return false;
+
+			client.m_timer.set_comparison( timer::comparison_t::board_run );
+			console_print( "[p2sr] board: practice with the partner of row %d on %s\n", static_cast< int >( row ), map );
+			return start_partner( context, map );
+		};
+		cm_actions.m_partner_offered = partner_offered;
 		// without the boards the browser keeps its own panel only.
 		if( !feature_available( feature_t::leaderboards ) ) {
-			cm_actions.m_board_panel = nullptr;
-			cm_actions.m_compare_run = nullptr;
+			cm_actions.m_board_panel      = nullptr;
+			cm_actions.m_compare_run      = nullptr;
+			cm_actions.m_practice_partner = nullptr;
 		}
 
 		cm::CmScreen::sources_t cm_sources{ };
@@ -176,18 +208,6 @@ namespace p2sr {
 		// the run-finished panel (#326) replaces the stock scoreboard,
 		// which hide_cm_popup keeps closed: it opens at each challenge
 		// mode finish while that row is active (finish_opened).
-		// a coop map with a recorded partner (#797): Solo Co-op even beside
-		// a partner, always in challenge mode (#833).
-		static constexpr auto start_partner = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.set_mode( run_mode_t::practice );
-			if( !client.m_recorded_partner.arm( map ) )
-				return false;
-			if( client.start_solo_coop( map, true ) )
-				return true;
-			client.m_recorded_partner.stop( );
-			return false;
-		};
 
 		cm::finish_actions_t finish_actions{ };
 		finish_actions.m_context = this;
@@ -320,10 +340,23 @@ namespace p2sr {
 		                               this };
 		// with a recorded partner, a session that follows its chamber changes (#854).
 		practice_sources.m_actions.m_start_partner   = start_partner;
-		practice_sources.m_actions.m_partner_offered = []( void* context ) {
-			// offered in run mode too: starting it switches to practice.
+		practice_sources.m_actions.m_partner_offered = partner_offered;
+		// the card shows the run the partner would play (#857): the Board
+		// tab's chosen run, else the WR, and its partner's demo.
+		practice_sources.m_actions.m_partner_run = []( void* context, const char* map, practice::partner_run_t& run ) {
+			auto&              client = *static_cast< Client* >( context );
+			timer::board_run_t board{ };
+			run.m_player = client.m_recorded_partner.player_robot( );
+			run.m_demo   = client.m_recorded_partner.demo( map );
+			if( client.m_boards.board_run( map, timer::comparison_t::board_run, board ) ) {
+				run.m_ticks = board.m_ticks;
+				copy_text( run.m_runners, board.m_label );
+			}
+		};
+		practice_sources.m_actions.m_set_player_robot = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
+		practice_sources.m_actions.m_partner_revision = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
-			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) && client.feature( feature_t::recorded_partner ) != 0;
+			return client.m_boards.revision( ) + client.m_boards.runs_revision( );
 		};
 		require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
 

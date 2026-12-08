@@ -18,7 +18,9 @@
 	against setting, with the theme's dropdown (#250). On the board,
 	compare_run(row) makes a run what the splits compare against (#304);
 	compare_line and compare_note say which run and how far its splits got,
-	and entry.compared marks its row. The stats are the chamber's attempt
+	and entry.compared marks its row. While a recorded partner is offered
+	(can_practice), a coop row with a demo has practice_partner(row), which
+	starts the chamber with that run's partner (#857). The stats are the chamber's attempt
 	stats (#614), the p2sr-attempt-stats template; this template's head
 	links it and its style sheet, so the documents need nothing more. Keep
 	markup out of this comment: RmlUi finds the template's head and body by
@@ -73,7 +75,7 @@
 			</div>
 			<div data-for="entry : board_rows">
 				<div class="board-gap" data-if="entry.gap_before">···</div>
-				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared">
+				<div class="board-row" data-class-coop="entry.coop" data-class-practice="entry.coop &amp;&amp; can_practice" data-class-you="entry.you" data-class-compared="entry.compared">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<span class="board-name" data-if="!entry.coop">{{ entry.name }}</span>
 					<div class="board-players" data-if="entry.coop">
@@ -93,6 +95,7 @@
 						<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
 						<div class="board-link" data-if="!entry.coop"><div class="button small" data-if="entry.has_demo" data-event-click="watch_run(entry.row, 0)">Watch</div></div>
 						<div class="board-link" data-if="!entry.coop || entry.has_video"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
+						<div class="board-practice" data-if="entry.coop &amp;&amp; can_practice"><div class="button small" data-if="entry.has_demo || entry.partner_has_demo" data-event-click="practice_partner(entry.row)">Practice with this partner</div></div>
 					</div>
 				</div>
 			</div>

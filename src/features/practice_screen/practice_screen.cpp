@@ -57,6 +57,21 @@ namespace p2sr::practice {
 		return false;
 	}
 
+	const char* demo_text( recorded_partner::demo_state_t state, robot_t partner ) noexcept {
+		switch( state ) {
+		case recorded_partner::demo_state_t::downloading:
+			return "Downloading";
+		case recorded_partner::demo_state_t::ready:
+			return "Ready";
+		case recorded_partner::demo_state_t::no_demo:
+			return partner == robot_t::blue ? "No demo of the blue robot" : "No demo of the orange robot";
+		case recorded_partner::demo_state_t::failed:
+			return "Couldn't be downloaded";
+		default:
+			return "Waiting for the board";
+		}
+	}
+
 	PracticeScreen::~PracticeScreen( ) {
 		remove( );
 	}
@@ -98,6 +113,11 @@ namespace p2sr::practice {
 		             text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_integer( m_model, "partner", &m_partner ) && ui.bind_toggle( m_model, "challenge", &m_challenge ) &&
+		             text( "partner_runners", m_partner_run.m_runners, sizeof( m_partner_run.m_runners ) ) &&
+		             text( "partner_time", m_partner_time, sizeof( m_partner_time ) ) && text( "partner_demo", m_partner_demo, sizeof( m_partner_demo ) ) &&
+		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) && ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
+		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
+		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -120,6 +140,11 @@ namespace p2sr::practice {
 		} );
 		event( "start_partner", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PracticeScreen* >( context )->start_partner( );
+		} );
+		event( "robot", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t orange{ };
+			if( argument_number( arguments, count, orange ) )
+				static_cast< PracticeScreen* >( context )->set_player_robot( orange != 0 ? robot_t::orange : robot_t::blue );
 		} );
 		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< PracticeScreen* >( context );
@@ -213,7 +238,28 @@ namespace p2sr::practice {
                             actions.m_partner_offered( actions.m_context )
 		                                        ? 1
 		                                        : 0;
+		build_partner( );
 		publish( );
+	}
+
+	// the partner's run on the selected map: who, how fast, and its demo.
+	// kept while no partner is offered, so the card fades out unchanged.
+	void PracticeScreen::build_partner( ) {
+		const practice_actions_t& actions = m_sources.m_actions;
+		if( m_partner == 0 || !actions.m_partner_run )
+			return;
+
+		m_partner_revision = actions.m_partner_revision ? actions.m_partner_revision( actions.m_context ) : 0;
+		m_partner_run      = { robot_t::blue, recorded_partner::demo_state_t::unknown, no_time, {} };
+		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_partner_run );
+		m_partner_known = m_partner_run.m_runners[ 0 ] != 0;
+		if( !m_partner_known )
+			copy_text( m_partner_run.m_runners, display::missing_text );
+		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
+		copy_text( m_partner_demo, demo_text( m_partner_run.m_demo, m_partner_run.m_player == robot_t::orange ? robot_t::blue : robot_t::orange ) );
+		m_player_orange = m_partner_run.m_player == robot_t::orange;
+		m_partner_timed = m_partner_run.m_ticks != no_time;
+		m_partner_state = static_cast< std::int32_t >( m_partner_run.m_demo );
 	}
 
 	void PracticeScreen::publish( ) {
@@ -265,6 +311,16 @@ namespace p2sr::practice {
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
 			m_sources.m_config->save( );
 		}
+		publish( );
+	}
+
+	void PracticeScreen::set_player_robot( robot_t robot ) {
+		const practice_actions_t& actions = m_sources.m_actions;
+		if( !actions.m_set_player_robot || robot == robot_t::none )
+			return;
+
+		actions.m_set_player_robot( actions.m_context, robot );
+		build_partner( );
 		publish( );
 	}
 
@@ -331,13 +387,23 @@ namespace p2sr::practice {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it, and
-	// a quick run of selections shows its last map's picture once it settles.
+	// only while open: a map that runs or the switch going off closes it, a
+	// quick run of selections shows its last map's picture once it settles,
+	// and the partner's demo is shown as its download goes.
 	void PracticeScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< PracticeScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
-		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			return;
+		}
+
+		const practice_actions_t& actions = screen->m_sources.m_actions;
+		bool                      changed = screen->m_backdrop.tick( event.m_frame_time );
+		if( screen->m_partner != 0 && actions.m_partner_revision && actions.m_partner_revision( actions.m_context ) != screen->m_partner_revision ) {
+			screen->build_partner( );
+			changed = true;
+		}
+		if( changed )
 			screen->publish( );
 	}
 }

@@ -83,9 +83,21 @@ namespace p2sr::sandbox {
 					++index;
 					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many" ? arguments[ ++index ] : "stats";
 				}
-			} else if( argument == "--practice" )
+			} else if( argument == "--practice" ) {
 				options.m_practice = true;
-			else if( argument == "--demos" )
+				// --practice partner [unknown | downloading | ready | no_demo | failed] [orange]
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "partner" ) {
+					++index;
+					options.m_practice_partner = "downloading";
+					const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
+					if( state == "unknown" || state == "downloading" || state == "ready" || state == "no_demo" || state == "failed" )
+						options.m_practice_partner = arguments[ ++index ];
+					if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "orange" ) {
+						options.m_practice_partner += " orange";
+						++index;
+					}
+				}
+			} else if( argument == "--demos" )
 				options.m_demos = true;
 			else if( argument == "--loading" )
 				options.m_loading = true;
@@ -281,7 +293,7 @@ namespace p2sr::sandbox {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Fullgame screen couldn't start\n" );
 		} else if( m_options.m_practice ) {
-			if( !m_practice.start( m_options.m_badge ) )
+			if( !m_practice.start( m_options.m_badge, m_options.m_practice_partner ) )
 				std::printf( "the Practice screen couldn't start\n" );
 		} else if( m_options.m_demos ) {
 			if( !m_demos.start( m_options.m_badge ) )

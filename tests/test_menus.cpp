@@ -623,6 +623,85 @@ namespace p2sr::tests {
 			return opened && closed && next && started && coop && escaped && console && cm && kept && off;
 		}
 
+		// what the partner card asked: the maps, the robot set, a revision.
+		struct partner_card_t {
+			std::string                    m_log;
+			robot_t                        m_player{ robot_t::blue };
+			recorded_partner::demo_state_t m_demo{ recorded_partner::demo_state_t::downloading };
+			std::uint32_t                  m_revision{ };
+		};
+
+		// #857: on a coop map with a recorded partner offered, the card shows
+		// the partner's run, its time and its demo, You play sets the robot,
+		// and the demo is shown again as its download goes.
+		bool test_practice_partner_card( ) {
+			Ui             ui;
+			Config         config;
+			Events         events;
+			partner_card_t card;
+
+			practice::PracticeScreen            screen;
+			practice::PracticeScreen::sources_t sources{ };
+			sources.m_ui                      = &ui;
+			sources.m_config                  = &config;
+			sources.m_events                  = &events;
+			sources.m_actions                 = { []( void*, const char*, bool ) { return true; }, &card };
+			sources.m_actions.m_start_partner = []( void*, const char* ) {
+				return true;
+			};
+			sources.m_actions.m_partner_offered = []( void* ) {
+				return true;
+			};
+			sources.m_actions.m_partner_run = []( void* context, const char* map, practice::partner_run_t& run ) {
+				auto& card = *static_cast< partner_card_t* >( context );
+				card.m_log += std::string( map ) + ";";
+				run.m_player = card.m_player;
+				run.m_demo   = card.m_demo;
+				run.m_ticks  = 1054;
+				copy_text( run.m_runners, "a & b (WR)" );
+			};
+			sources.m_actions.m_set_player_robot = []( void* context, robot_t robot ) {
+				static_cast< partner_card_t* >( context )->m_player = robot;
+			};
+			sources.m_actions.m_partner_revision = []( void* context ) {
+				return static_cast< partner_card_t* >( context )->m_revision;
+			};
+			if( !screen.install( sources ) )
+				return false;
+
+			// a single-player map asks nothing.
+			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
+			const bool single = screen.open( ) && card.m_log.empty( );
+
+			// Doors: the WR's partner, downloading.
+			const bool doors = screen.start_map( "mp_coop_doors", true ) && card.m_log == "mp_coop_doors;" && text_is( screen.partner_run( ).m_runners, "a & b (WR)" ) &&
+			                   screen.partner_run( ).m_ticks == 1054 && screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading;
+
+			// You play Orange: asked again, for the other robot.
+			screen.set_player_robot( robot_t::orange );
+			const bool orange = card.m_player == robot_t::orange && screen.partner_run( ).m_player == robot_t::orange && card.m_log == "mp_coop_doors;mp_coop_doors;";
+
+			// frames ask again only once the revision moves.
+			game_state_t state{ };
+			screen.open( );
+			card.m_log.clear( );
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool idle = card.m_log.empty( );
+			card.m_demo     = recorded_partner::demo_state_t::ready;
+			++card.m_revision;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool ready = card.m_log == "mp_coop_doors;" && screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
+
+			// the demo's states as the card words them.
+			using recorded_partner::demo_state_t;
+			const bool words = text_is( practice::demo_text( demo_state_t::no_demo, robot_t::blue ), "No demo of the blue robot" ) &&
+			                   text_is( practice::demo_text( demo_state_t::failed, robot_t::orange ), "Couldn't be downloaded" ) &&
+			                   text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
+			screen.remove( );
+			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d words %d\n", single, doors, orange, idle, ready, words );
+			return single && doors && orange && idle && ready && words;
+		}
+
 		constexpr test_t tests[]{
 		    { "game maps", test_game_maps },
 		    { "practice rows", test_practice_rows },
@@ -637,6 +716,7 @@ namespace p2sr::tests {
 		    { "fullgame screen play resets the run", test_fullgame_play_resets },
 		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },
 		    { "practice screen", test_practice_screen },
+		    { "practice screen partner card", test_practice_partner_card },
 		};
 	}
 
