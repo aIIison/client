@@ -47,7 +47,8 @@
 		}
 
 		/* a row's menu (#609): the theme's dropdown list under its
-		   "Key & conditions…" button, right-aligned with it. */
+		   "Key & conditions…" button, right-aligned with it; above it
+		   when there is no room below (keep-on-screen, #903). */
 		.row-menu {
 			position: relative;
 		}
@@ -107,7 +108,7 @@
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
-					<div class="button small" data-event-click="cancel()">Cancel</div>
+					<div class="button compact" data-event-click="cancel()">Cancel</div>
 				</div>
 			</div>
 
@@ -149,6 +150,7 @@
 							<div class="row-menu" data-class-none="!row.menu">
 								<div class="button small icon-button row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip"><span>Key &amp; conditions…</span></span></div>
 								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+									<keep-on-screen data-attrif-on="menu_owner == row.id"/>
 									<div class="row-menu-about">Where this setting acts, and keys that change it.</div>
 									<div data-for="item : menu_items">
 										<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>

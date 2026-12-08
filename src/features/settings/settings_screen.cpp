@@ -764,16 +764,21 @@ namespace p2sr::settings {
 		m_ui.close( screen_id );
 	}
 
-	void SettingsScreen::edit_values( setting_id_t setting ) {
+	void SettingsScreen::edit_values( setting_id_t setting, bind_kind_t kind ) {
 		const setting_info_t* info = m_config.info( setting );
 		if( info && ( m_model.offers( setting ) & row_offer::value_bind ) )
-			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, m_config.saved( setting ), info->m_type == setting_type_t::integer } );
+			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, m_config.saved( setting ), info->m_type == setting_type_t::integer }, kind );
 	}
 
-	bool SettingsScreen::switch_value( const value_pair_t& pair ) {
-		const setting_id_t id   = m_config.find( pair.m_name.c_str( ) );
-		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::value_bind ) &&
-		                  m_model.set_value( id, value_text( other_value( pair, m_config.saved( id ) ) ).c_str( ) );
+	bool SettingsScreen::press_value( bind_kind_t kind, const value_pair_t& pair, bool pressed ) {
+		const setting_id_t id = m_config.find( pair.m_name.c_str( ) );
+		double             value{ };
+		if( id == invalid_setting || !( m_model.offers( id ) & row_offer::value_bind ) )
+			return false;
+		if( !settings::press_value( kind, pair, m_config.saved( id ), pressed, value ) )
+			return true;
+
+		const bool done = m_model.set_value( id, value_text( value ).c_str( ) );
 		if( done && m_handle != invalid_model && m_ui.showing( screen_id ) )
 			publish( );
 		return done;

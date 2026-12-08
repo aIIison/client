@@ -356,7 +356,9 @@ namespace p2sr::sandbox {
 			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
 				auto&                 sandbox = *static_cast< Sandbox* >( context );
 				const setting_info_t* info    = sandbox.m_config.info( setting );
-				if( info )
+				if( settings::number_bind( kind ) )
+					sandbox.m_settings.edit_values( setting, kind );
+				else if( info )
 					sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 			};
 			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );

@@ -29,6 +29,7 @@
 #include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
+#include "keep_in_view.h"
 #include "scroll_spy.h"
 
 #include "store.h"
@@ -1610,6 +1611,15 @@ namespace p2sr::tests {
 			return moved && paged && order;
 		}
 
+		// a popup kept on screen (#903): under its button while it fits, else
+		// above it, else as low as fits, never past the top margin.
+		bool test_popup_top( ) {
+			// a 36-high button with its 200-high popup 4 under it, 720 high, 12 margins.
+			return popup_top( 100.0f, 140.0f, 4.0f, 200.0f, 720.0f, 12.0f ) == 140.0f && popup_top( 600.0f, 640.0f, 4.0f, 200.0f, 720.0f, 12.0f ) == 396.0f &&
+			       popup_top( 300.0f, 340.0f, 4.0f, 500.0f, 720.0f, 12.0f ) == 208.0f && popup_top( 300.0f, 340.0f, 4.0f, 800.0f, 720.0f, 12.0f ) == 12.0f &&
+			       popup_top( 500.0f, 504.0f, 4.0f, 204.0f, 720.0f, 12.0f ) == 504.0f;
+		}
+
 		// the scroll spy (#898): which section a scroll position shows, where
 		// a jump scrolls to, and reports held while a jump runs.
 		bool test_scroll_spy( ) {
@@ -3060,6 +3070,7 @@ namespace p2sr::tests {
 		    { "settings sections", test_settings_sections },
 		    { "settings layout", test_settings_layout },
 		    { "scroll spy", test_scroll_spy },
+		    { "popup kept on screen", test_popup_top },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
 		    { "settings closed changes", test_settings_closed_changes },

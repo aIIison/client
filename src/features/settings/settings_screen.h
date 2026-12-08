@@ -193,15 +193,17 @@ namespace p2sr::settings {
 		}
 
 		// a number row's two values for a key (#662): the bar that asks for
-		// them, and what hands the bind on to the page that takes the key.
-		void edit_values( setting_id_t setting );
+		// them, starting at the bind kind picked in the row's menu (#903),
+		// and what hands the bind on to the page that takes the key.
+		void edit_values( setting_id_t setting, bind_kind_t kind = bind_kind_t::values );
 		void set_value_capture( ValueBind::capture_fn_t capture, void* context ) noexcept {
 			m_values.set_capture( capture, context );
 		}
 
-		// that bind's press: the row's other value, as typing it does. false
-		// for a setting that is no number, or is locked.
-		bool switch_value( const value_pair_t& pair );
+		// that bind's key going down or up: the value press_value gives,
+		// as typing it does. false for a setting that is no number, or is
+		// locked.
+		bool press_value( bind_kind_t kind, const value_pair_t& pair, bool pressed );
 
 		// the rows' menu; its owner is the setting.
 		RowMenu& menu( ) noexcept {

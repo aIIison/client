@@ -564,8 +564,8 @@ namespace p2sr::game_options {
 		return done;
 	}
 
-	bool GameOptionsScreen::switch_value( const settings::value_pair_t& pair ) {
-		const bool done = m_model.switch_value( pair );
+	bool GameOptionsScreen::press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed ) {
+		const bool done = m_model.press_value( kind, pair, pressed );
 		if( done )
 			publish( );
 		return done;
