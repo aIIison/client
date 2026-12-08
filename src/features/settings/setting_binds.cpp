@@ -20,7 +20,9 @@ namespace p2sr::settings {
 		    { bind_kind_t::toggle, toggle_command, "Toggle" },
 		    { bind_kind_t::hold_on, hold_on_command, "On while held" },
 		    { bind_kind_t::hold_off, hold_off_command, "Off while held" },
-		    { bind_kind_t::values, switch_command, "Switch between two values" },
+		    { bind_kind_t::values, switch_command, "Toggle" },
+		    { bind_kind_t::hold_second, hold_second_command, "Second value while held" },
+		    { bind_kind_t::hold_first, hold_first_command, "First value while held" },
 		};
 
 		bool setting_character( char character ) noexcept {
@@ -63,6 +65,22 @@ namespace p2sr::settings {
 		return std::fabs( value - pair.m_first ) <= std::fabs( value - pair.m_second ) ? pair.m_second : pair.m_first;
 	}
 
+	bool press_value( bind_kind_t kind, const value_pair_t& pair, double value, bool pressed, double& result ) noexcept {
+		switch( kind ) {
+		case bind_kind_t::values:
+			result = other_value( pair, value );
+			return pressed;
+		case bind_kind_t::hold_second:
+			result = pressed ? pair.m_second : pair.m_first;
+			return true;
+		case bind_kind_t::hold_first:
+			result = pressed ? pair.m_first : pair.m_second;
+			return true;
+		default:
+			return false;
+		}
+	}
+
 	std::string setting_bind( bind_kind_t kind, const char* setting ) {
 		for( const bind_name_t& name : bind_names ) {
 			if( name.m_kind == kind )
@@ -81,11 +99,11 @@ namespace p2sr::settings {
 
 			std::string  word = trim( text.substr( length + 1 ) );
 			value_pair_t pair;
-			if( name.m_kind == bind_kind_t::values ? !parse_value_pair( word, pair ) : !setting_word( word ) )
+			if( number_bind( name.m_kind ) ? !parse_value_pair( word, pair ) : !setting_word( word ) )
 				return false;
 
 			kind    = name.m_kind;
-			setting = name.m_kind == bind_kind_t::values ? value_pair( pair ) : word;
+			setting = number_bind( name.m_kind ) ? value_pair( pair ) : word;
 			return true;
 		}
 
@@ -99,5 +117,18 @@ namespace p2sr::settings {
 		}
 
 		return "";
+	}
+
+	std::string values_label( bind_kind_t kind, const value_pair_t& pair ) {
+		const std::string first  = value_text( pair.m_first );
+		const std::string second = value_text( pair.m_second );
+		switch( kind ) {
+		case bind_kind_t::hold_second:
+			return second + " while held, else " + first;
+		case bind_kind_t::hold_first:
+			return first + " while held, else " + second;
+		default:
+			return first + " / " + second;
+		}
 	}
 }

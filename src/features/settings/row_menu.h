@@ -11,7 +11,8 @@
 
 // a Settings row's menu (#609): right-click a row, or its More button, for
 // "Only in" (where the row acts) and "Bind" (a key that toggles the row or
-// holds it on or off). It looks like the theme's dropdown list: the open
+// holds it on or off; for a number, toggles between two values or holds one
+// of them, #903). It looks like the theme's dropdown list: the open
 // menu is a key capture (screen_input.h) where Up, Down, Home and End move,
 // Enter or Space picks, Escape or Tab closes and a press outside closes. A
 // condition picked keeps the menu open, ticked or not; Anywhere clears them.

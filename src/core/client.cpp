@@ -38,7 +38,7 @@ namespace p2sr {
 		}
 
 		// the commands of one kind a setting has on keys now: one at most,
-		// or for two values (#662) one a pair. names gets their keys.
+		// or for a number's binds (#662, #903) one a pair. names gets their keys.
 		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting, std::string* names = nullptr ) {
 			std::vector< std::string > commands;
 			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
@@ -48,7 +48,7 @@ namespace p2sr {
 					std::string            name;
 					if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
 						continue;
-					if( kind == settings::bind_kind_t::values ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting : name != setting )
+					if( settings::number_bind( kind ) ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting : name != setting )
 						continue;
 
 					const std::string command = settings::setting_bind( kind, name.c_str( ) );
@@ -162,8 +162,8 @@ namespace p2sr {
 		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
             auto&                 client = *static_cast< Client* >( context );
             const setting_info_t* info   = client.m_config.info( setting );
-            if( kind == settings::bind_kind_t::values )
-                client.m_settings.edit_values( setting );
+            if( settings::number_bind( kind ) )
+                client.m_settings.edit_values( setting, kind );
             else if( info )
                 client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};

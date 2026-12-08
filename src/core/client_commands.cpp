@@ -278,11 +278,24 @@ namespace p2sr {
 				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
 		} );
 		// a number's two values (#662): a Settings row, or a game option.
-		client.m_engine.add_command( settings::switch_command, "Switch a number between two values: p2sr_setting_switch <setting> <a> <b>.", []( const sdk::CCommand& command ) {
+		// the key toggles between them, or holds one while it is down (#903);
+		// the engine runs the '-' command with the same words, and the key's
+		// code after them, when the key goes up.
+		constexpr auto press_value = []( const sdk::CCommand& command ) {
+			const char* const name    = command.Arg( 0 );
+			const bool        pressed = name[ 0 ] != '-';
+			const bool        second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
+			const auto        kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second : settings::bind_kind_t::hold_first;
 			settings::value_pair_t pair;
-			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) || ( !g_client.m_settings.switch_value( pair ) && !g_client.m_game_options.switch_value( pair ) ) )
-				console_print( "[p2sr] %s: %s isn't a number that can change now\n", settings::switch_command, command.Arg( 1 ) );
-		} );
+			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) ||
+			    ( !g_client.m_settings.press_value( kind, pair, pressed ) && !g_client.m_game_options.press_value( kind, pair, pressed ) ) )
+				console_print( "[p2sr] %s: %s isn't a number that can change now\n", name, command.Arg( 1 ) );
+		};
+		client.m_engine.add_command( settings::switch_command, "Switch a number between two values: p2sr_setting_switch <setting> <a> <b>.", press_value );
+		client.m_engine.add_command( settings::hold_second_command, "Hold a number at its second value while the key is down: +p2sr_setting_second <setting> <a> <b>.", press_value );
+		client.m_engine.add_command( settings::hold_second_release, "Let go of +p2sr_setting_second: the number goes back to its first value.", press_value );
+		client.m_engine.add_command( settings::hold_first_command, "Hold a number at its first value while the key is down: +p2sr_setting_first <setting> <a> <b>.", press_value );
+		client.m_engine.add_command( settings::hold_first_release, "Let go of +p2sr_setting_first: the number goes back to its second value.", press_value );
 		// +p2sr_setting_on/off holds a row while its key is down; the engine
 		// runs the '-' command with the same setting when the key goes up. a
 		// release that names no row lets go of every hold, so a release typed
