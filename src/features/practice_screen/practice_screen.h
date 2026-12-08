@@ -205,9 +205,9 @@ namespace p2sr::practice {
 		std::uint32_t                                      m_partner_revision{ };
 		bool                                               m_player_orange{ };  // You play
 		bool                                               m_partner_timed{ };
-		bool                                               m_partner_known{ };  // the run's runners are known
-		std::int32_t                                       m_partner_state{ };  // m_partner_run.m_demo, bound
-		std::int32_t                                       m_with_partner{ };   // the start choice: 1 with a recorded partner
+		bool                                               m_partner_known{ };   // the run's runners are known
+		std::int32_t                                       m_partner_state{ };   // m_partner_run.m_demo, bound
+		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
 		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
 		char                                               m_partner_time[ 16 ]{ };
 		char                                               m_partner_demo[ 64 ]{ };

@@ -376,10 +376,9 @@ namespace p2sr::practice {
 
 	bool PracticeScreen::set_start_partner( bool partner ) {
 		if( partner && !m_partner_usable ) {
+			const bool failed = m_partner_state == static_cast< std::int32_t >( recorded_partner::demo_state_t::failed );
 			if( m_sources.m_ui )
-				m_sources.m_ui->toast( m_partner_state == static_cast< std::int32_t >( recorded_partner::demo_state_t::failed ) ? "The partner's demo couldn't be downloaded: Retry download tries again"
-				                                                                                                                   : "This run has no demo of the partner's robot",
-				                       toast_t::info );
+				m_sources.m_ui->toast( failed ? "The partner's demo couldn't be downloaded: Retry download tries again" : "This run has no demo of the partner's robot", toast_t::info );
 			return false;
 		}
 
