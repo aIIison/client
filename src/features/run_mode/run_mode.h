@@ -16,7 +16,7 @@
 // native mods and the game's own settings: sv_cheats, host_timescale and
 // server plugins such as SAR (the default chosen on #96). sv_cheats and
 // host_timescale are remembered for the attempt or run going on: one that
-// had them stays not legal after they are set back. Everything on the game
+// had them stays not legal after they are set back (#911). Everything on the game
 // thread; the frame path reads two cvars every frame and pushes nothing
 // unless the badge changed.
 namespace p2sr {
