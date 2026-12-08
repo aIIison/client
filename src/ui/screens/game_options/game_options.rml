@@ -21,43 +21,27 @@
 		every sub-section under their headings, matches of them in all.
 		highlight is the row Settings' search opened (#610), until the page
 		shows something else.
+		The keyboard (#873, GameOptionsScreen::key, the hints under the
+		list) moves focus, a row's option id, with its ring while
+		focus_shown (a click on a row moves it there without the ring). A row with a default (row.resettable)
+		has Reset, which fades in while it differs (row.at_default), and the
+		bar has the page's Restore defaults. Clear, a key row's Reset and
+		Restore defaults offer Undo in a bar over the top bar (undo_shown,
+		undo_text) until its line runs out; a new resolution or display mode
+		asks to be kept (trial_shown) and goes back when its line runs out.
+		Each line's animation ends in an event; a flip restarts it.
 	-->
 	<style>
-		.option {
-			height: auto;
-			min-height: 56dp;
-			padding: 6dp 4dp;
+		/* the rows, their focus ring, range, steppers, Reset's fade and the
+		   keys under the list are Settings' own (settings.rcss); a choice's
+		   button takes no focus either, so Enter never acts twice. */
+		.option .dropdown-button {
+			tab-index: none;
 		}
 
-		.option-text {
-			flex: 1 1 auto;
-		}
-
-		.option-note {
-			font-size: 12dp;
-			color: #868C96;
-		}
-
-		.option-note.conflict {
-			color: #FF8A5B;
-		}
-
-		.option-controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 12dp;
-			flex-shrink: 0;
-		}
-
-		.option-controls .text-field.number {
-			width: 72dp;
-		}
-
-		.unit {
-			width: 16dp;
-			font-size: 13dp;
-			color: #868C96;
+		/* a row without a default keeps the place, so the controls line up. */
+		.option .reset.none {
+			visibility: hidden;
 		}
 
 		/* a key row: each key with its own remove, then add and clear. */
@@ -67,7 +51,7 @@
 			line-height: 30dp;
 			box-sizing: border-box;
 			white-space: nowrap;
-			padding: 0dp 4dp 0dp 10dp;
+			padding: 0dp 0dp 0dp 10dp;
 			border-radius: 8dp;
 			border: 1dp #FFFFFF1F;
 			background-color: #15171B;
@@ -75,24 +59,15 @@
 			color: #ECEDEF;
 		}
 
-		/* what else the row's keys do. */
-		.key-others {
-			display: flex;
-			flex-direction: row;
-			flex-wrap: wrap;
-			align-items: center;
-			gap: 8dp;
-			margin-top: 8dp;
-		}
-
+		/* the remove is the chip's whole right end, top to bottom. */
 		.key-remove {
 			display: inline-block;
-			vertical-align: middle;
+			vertical-align: top;
 			margin-left: 6dp;
-			width: 22dp;
-			height: 22dp;
-			line-height: 22dp;
-			border-radius: 6dp;
+			width: 26dp;
+			height: 30dp;
+			line-height: 30dp;
+			border-radius: 0dp 7dp 7dp 0dp;
 			text-align: center;
 			color: #868C96;
 			transition: background-color color 0.12s quadratic-out;
@@ -103,14 +78,85 @@
 			color: #ECEDEF;
 		}
 
+		/* what else the row's keys do, a line each with its Unbind there. */
+		.key-others {
+			margin-top: 6dp;
+		}
+
+		.key-other {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 10dp;
+			margin-top: 4dp;
+			font-size: 13dp;
+			color: #FF8A5B;
+		}
+
 		.key-more,
 		.key-none {
 			font-size: 13dp;
 			color: #868C96;
 		}
+
+		/* the undo and keep bars: the key capture's place over the top bar,
+		   with a line along the bottom that runs out. */
+		.timed-bar {
+			overflow: hidden;
+		}
+
+		.countdown {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			bottom: 0dp;
+			height: 2dp;
+			background-color: #5B9DFF;
+			transform-origin: left;
+			transform: scaleX(0);
+		}
+
+		.undo-bar .countdown {
+			animation: 6s linear countdown;
+		}
+
+		.undo-bar.flip .countdown {
+			animation: 6s linear countdown-again;
+		}
+
+		.trial-bar .countdown {
+			animation: 10s linear countdown;
+		}
+
+		.trial-bar.flip .countdown {
+			animation: 10s linear countdown-again;
+		}
+
+		.timed-bar.hidden .countdown {
+			animation: none;
+		}
+
+		/* twice, since only another name starts an animation again. */
+		@keyframes countdown {
+			from {
+				transform: scaleX(1);
+			}
+			to {
+				transform: scaleX(0);
+			}
+		}
+
+		@keyframes countdown-again {
+			from {
+				transform: scaleX(1);
+			}
+			to {
+				transform: scaleX(0);
+			}
+		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -125,17 +171,28 @@
 					</div>
 				</div>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
-				<div class="button small" data-event-click="close()">Close</div>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
+				<div class="button small" data-event-click="restore()">{{ page == 3 ? 'Restore default binds' : 'Restore defaults' }}</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
 					<div class="button small" data-event-click="cancel()">Cancel</div>
+				</div>
+				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
+					<span class="key-capture-text">{{ undo_text }}</span>
+					<div class="button compact" data-event-click="undo()">Undo</div>
+					<div class="countdown" data-event-animationend="undo_over()"/>
+				</div>
+				<div class="key-capture timed-bar trial-bar reveal" data-class-hidden="!trial_shown" data-class-flip="trial_flip">
+					<span class="key-capture-text">Keep this display mode? It goes back in 10 s.</span>
+					<div class="button compact primary" data-event-click="keep()">Keep</div>
+					<div class="button compact" data-event-click="revert()">Revert</div>
+					<div class="countdown" data-event-animationend="revert()"/>
 				</div>
 			</div>
 
@@ -143,26 +200,25 @@
 				<template src="p2sr-settings-search"/>
 				<div class="swap" data-class-hidden="searching" data-for="row : rows">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; row.section == subsection">{{ row.label }}</div>
-					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; row.section == subsection" data-class-highlighted="row.id == highlight">
-						<div class="option-text">
-							<div class="setting-label">{{ row.label }}</div>
+					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; row.section == subsection" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="point(row.id)">
+						<div class="setting-text">
+							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
-							<div class="option-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
+							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
+							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
 							<div class="key-others" data-if="row.kind == 3 &amp;&amp; row.other_count &gt; 0">
-								<span class="key-none">Also</span>
-								<div class="key-chip"><span>{{ row.other0 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 0)">&#215;</div></div>
-								<div class="key-chip" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 1)">&#215;</div></div>
-								<div class="key-chip" data-if="row.other_count &gt; 2"><span>{{ row.other2 }}</span><div class="key-remove" data-event-click="remove_other(row.id, 2)">&#215;</div></div>
-								<span class="key-more" data-if="row.other_count &gt; 3">+{{ row.other_count - 3 }}</span>
-								<div class="button small" data-event-click="clear_shared(row.id)">Clear {{ row.shared_key }}</div>
+								<div class="key-other"><span>{{ row.other0 }}</span><div class="button compact" data-event-click="remove_other(row.id, 0)">Unbind there</div></div>
+								<div class="key-other" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="button compact" data-event-click="remove_other(row.id, 1)">Unbind there</div></div>
+								<div class="key-other" data-if="row.other_count &gt; 2"><span>{{ row.other2 }}</span><div class="button compact" data-event-click="remove_other(row.id, 2)">Unbind there</div></div>
+								<div class="key-more" data-if="row.other_count &gt; 3">and {{ row.other_count - 3 }} more</div>
 							</div>
 						</div>
-						<div class="option-controls">
+						<div class="setting-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">-</div>
-							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
-							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-							<div class="button small" data-if="row.kind == 1" data-event-click="bind_values(row.id)">Bind</div>
+							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
+							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
+							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
+							<div class="button small" data-if="row.kind == 1" data-event-click="bind_values(row.id)">Key &amp; conditions&#8230;</div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
@@ -171,10 +227,20 @@
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 3"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
 							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
 							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
-							<div class="button small" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0" data-event-click="clear(row.id)">Clear</div>
+							<div class="button small" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)">Clear</div>
+							<div class="button small reset" data-class-none="!row.resettable" data-class-unchanged="row.at_default" data-event-click="reset(row.id)">Reset</div>
 						</div>
 					</div>
 				</div>
+			</div>
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
+				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
+				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">Del</span>Reset</span>
+				<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 			</div>
 		</div>
 	</div>
