@@ -40,6 +40,14 @@ namespace p2sr {
 	}
 
 	void Client::install_run( ) {
+		// what keeps an attempt or a run from counting: run mode's badge,
+		// which remembers the game's settings for the run going on. without
+		// run mode nothing vouches for it.
+		constexpr auto not_legal = []( void* context ) {
+			const run_mode::RunMode& run_mode = static_cast< const Client* >( context )->m_run_mode;
+			return run_mode.installed( ) ? run_mode::counting_reasons( run_mode.badge( ).m_reasons ) : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+		};
+
 		// a demo the client plays counts as started once its start is
 		// aligned (#545). its frame listener goes before the timer's, so the
 		// watched run's timer bases on the frame the alignment ends.
@@ -62,13 +70,9 @@ namespace p2sr {
 		timer_sources.m_triggers       = &m_triggers;
 		timer_sources.m_board_run      = member_callback< &Client::m_boards, &boards::Boards::board_run >;
 		timer_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
-		// an attempt counts only while run mode's badge is legal (#326);
-		// without run mode nothing vouches for it.
-		timer_sources.m_not_legal = []( void* context ) {
-			const run_mode::RunMode& run_mode = static_cast< const Client* >( context )->m_run_mode;
-			return run_mode.installed( ) ? run_mode::counting_reasons( run_mode.badge( ).m_reasons ) : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
-		};
-		timer_sources.m_context = this;
+		// an attempt counts only while run mode's badge is legal (#326).
+		timer_sources.m_not_legal = not_legal;
+		timer_sources.m_context   = this;
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// a challenge mode demo the client plays shows its run on the timer
 		// (#530): read from the file, never stored.
@@ -354,6 +358,9 @@ namespace p2sr {
 			return static_cast< Client* >( context )->m_engine.give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
 		};
 		fullgame_sources.m_give_context = this;
+		// a fullgame run counts the same way as a cm attempt.
+		fullgame_sources.m_not_legal         = not_legal;
+		fullgame_sources.m_not_legal_context = this;
 		require( feature_t::autosplitter, m_fullgame.install( fullgame_sources ), "autosplitter couldn't start: no room for its event listeners" );
 		require( feature_t::load_removal, feature_available( feature_t::autosplitter ), "load_removal unavailable: the fullgame timer couldn't start" );
 	}

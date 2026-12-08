@@ -591,6 +591,12 @@ namespace p2sr::fullgame {
 		if( m_state != timer::timer_state_t::running )
 			return;
 
+		// the badge while a map is played; loads are left out, as run mode
+		// leaves them out of what a run had (Solo Co-op's sv_cheats can't
+		// be told apart between maps).
+		if( m_sources.m_not_legal && state.m_map[ 0 ] && !state.m_loading )
+			m_not_legal |= m_sources.m_not_legal( m_sources.m_not_legal_context );
+
 		// a followed run is the host's time: only in-level ticks from its
 		// count, whatever the guest's own loads and settings.
 		if( m_following ) {
@@ -670,6 +676,7 @@ namespace p2sr::fullgame {
 		m_ends_fired          = 0;
 		m_started_at          = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice            = m_practice_mode;
+		m_not_legal           = 0;
 		m_run_coop            = m_coop;
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
@@ -838,7 +845,7 @@ namespace p2sr::fullgame {
 
 	std::int32_t Timer::sum_of_best( ) const noexcept {
 		// the PB's splits are the route; a first run's own once it finished.
-		const std::size_t counted = m_practice ? 0 : m_split_count;
+		const std::size_t counted = counts( ) ? m_split_count : 0;
 		if( m_pb_split_count > 0 )
 			return timer::sum_of_best( m_pb_splits.data( ), m_pb_split_count, m_golds.data( ), m_gold_count, m_splits.data( ), counted );
 
@@ -849,7 +856,9 @@ namespace p2sr::fullgame {
 		m_ticks = ticks;
 		m_state = result == attempt_result_t::finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;
 
-		if( Store* store = m_sources.m_store ) {
+		// a run the setup kept from counting is never stored: not as a PB,
+		// a gold or an attempt, the same as a cm attempt (#326).
+		if( Store* store = m_sources.m_store; store && m_not_legal == 0 ) {
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, m_category->m_first_map );
 			store_category( *m_category, attempt.m_category, sizeof( attempt.m_category ), m_run_setup );

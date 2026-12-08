@@ -41,7 +41,8 @@ namespace p2sr::preflight {
 			std::size_t m_count{ };
 		};
 
-		constexpr const char* next_start = "Next start";
+		constexpr const char* next_start   = "Next start";
+		constexpr const char* next_attempt = "Next attempt";
 
 		// a line without a button: what clears it, and when.
 		void wait( line_t* line, const char* note, const char* when ) noexcept {
@@ -82,6 +83,11 @@ namespace p2sr::preflight {
 			writer.add( fix_t::cheats, true, "Cheats are on", "The game's sv_cheats is on, so no attempt counts.", "Turn cheats off" );
 		if( badge.has( reason_t::timescale ) )
 			writer.add( fix_t::timescale, true, "Game speed changed", "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
+		// settings already set back still mark the attempt or run they were on in.
+		if( badge.has( reason_t::cheats_earlier ) )
+			wait( writer.add( fix_t::none, true, "Cheats were on", "", "" ), "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a new attempt.", next_attempt );
+		if( badge.has( reason_t::timescale_earlier ) )
+			wait( writer.add( fix_t::none, true, "Game speed was changed", "", "" ), "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.", next_attempt );
 		if( badge.has( reason_t::game_unknown ) )
 			wait( writer.add( fix_t::none, true, "Game settings can't be read", "", "" ), "The client can't read sv_cheats or the timescale, so it can't vouch for a run. Restart the game to read them again.", next_start );
 		if( badge.has( reason_t::plugins ) )

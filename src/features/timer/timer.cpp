@@ -890,7 +890,6 @@ namespace p2sr::timer {
 		m_saved       = false;
 		m_following   = false;
 		m_held_finish = no_time;
-		check_legal( );
 
 		// the pace starts again from the run's first point.
 		m_path_match = 0;
@@ -904,6 +903,9 @@ namespace p2sr::timer {
 
 		if( m_sources.m_events )
 			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
+		// after the start went out: run mode forgets the last attempt's
+		// settings there, so they don't mark this one.
+		check_legal( );
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {

@@ -14,9 +14,11 @@
 // how legal the setup is and why, the p2sr_mode command, and the check every
 // practice tool makes before it acts. The badge reads the feature table, the
 // native mods and the game's own settings: sv_cheats, host_timescale and
-// server plugins such as SAR (the default chosen on #96). Everything on the
-// game thread; the frame path reads two cvars every frame and pushes
-// nothing unless the badge changed.
+// server plugins such as SAR (the default chosen on #96). sv_cheats and
+// host_timescale are remembered for the attempt or run going on: one that
+// had them stays not legal after they are set back. Everything on the game
+// thread; the frame path reads two cvars every frame and pushes nothing
+// unless the badge changed.
 namespace p2sr {
 	class EngineBridge;
 }
@@ -35,6 +37,8 @@ namespace p2sr::run_mode {
 		practice,
 		cheats,
 		timescale,
+		cheats_earlier,     // sv_cheats was on earlier in the attempt or run going on
+		timescale_earlier,  // host_timescale wasn't 1 earlier in it
 		game_unknown,
 		plugins,
 		mods,
@@ -49,6 +53,11 @@ namespace p2sr::run_mode {
 		bool m_timescale;  // host_timescale isn't 1
 		bool m_plugins;    // a server plugin (SAR, say) is loaded
 		bool m_unknown;    // sv_cheats or host_timescale couldn't be found, so legality can't be vouched for
+
+		// what the attempt or run going on (or the one just finished) had at
+		// any point while a map was played.
+		bool m_cheats_seen{ };
+		bool m_timescale_seen{ };
 	};
 
 	// the badge: a level, the short text the HUD chip and the menu tag show,
@@ -112,6 +121,8 @@ namespace p2sr::run_mode {
 		// sv_cheats and host_timescale are read this often: every frame, so
 		// a setting changed for a moment still marks the running attempt as
 		// not counting (#326). each check is two reads of a cvar's value.
+		// what an attempt or run had stays on the badge until it resets or
+		// starts again, a map loads outside a run, or the mode switches.
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
@@ -128,8 +139,9 @@ namespace p2sr::run_mode {
 		RunMode& operator=( const RunMode& ) = delete;
 
 		// listens for the first frame, where it registers p2sr_mode with
-		// the engine bridge and starts reading the game's settings, and for
-		// map loads, where it asks the bridge about server plugins.
+		// the engine bridge and starts reading the game's settings, for map
+		// loads, where it asks the bridge about server plugins, and for the
+		// timers' starts and ends, which bound what the badge remembers.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -180,10 +192,14 @@ namespace p2sr::run_mode {
 		static void P2SR_CDECL ModeCommand( const sdk::CCommand& command );
 		static void            on_frame( void* context, const frame_event_t& event );
 		static void            on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void            on_timer_start( void* context, const timer_start_event_t& event );
+		static void            on_timer_reset( void* context, const timer_reset_event_t& event );
+		static void            on_timer_finish( void* context, const timer_finish_event_t& event );
 
 		// run_mode.cpp
 		void connect( );
 		void check_variables( );
+		void forget( );
 		void refresh( );
 
 		sources_t        m_sources{ };
@@ -197,7 +213,9 @@ namespace p2sr::run_mode {
 		void*        m_cheats_context{ };
 		bool         m_modpacks{ };
 		game_setup_t m_game{ };
-		badge_t      m_badge{ };  // no text yet: the first update always hands one out
+		badge_t      m_badge{ };    // no text yet: the first update always hands one out
+		std::uint8_t m_running{ };  // one bit per timer_kind_t with an attempt or run going
+		bool         m_playing{ };  // a map is in play, not loading: only then is a setting remembered
 
 		// the console: p2sr_mode and the two settings, found on the first frame.
 		bool             m_connected{ };

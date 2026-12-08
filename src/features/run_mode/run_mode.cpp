@@ -12,6 +12,8 @@ namespace p2sr::run_mode {
 		    "Practice mode: practice tools work and no attempt counts as a PB",
 		    "sv_cheats is on",
 		    "host_timescale isn't 1",
+		    "sv_cheats was on in this run",
+		    "host_timescale wasn't 1 in this run",
 		    "sv_cheats or host_timescale can't be read",
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
@@ -23,6 +25,9 @@ namespace p2sr::run_mode {
 		constexpr std::uint32_t bit( reason_t reason ) noexcept {
 			return 1u << static_cast< std::uint32_t >( reason );
 		}
+
+		// the game's settings that change gameplay: on now, or earlier in the run.
+		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier );
 
 		// the feature values with the modpacks row left out: whether modpacks
 		// count depends on what is mounted, not on the row (#464).
@@ -63,7 +68,8 @@ namespace p2sr::run_mode {
 		// strictest status is at most pending_approval.
 		const bool    pending = strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
 		std::uint32_t reasons = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
-		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
+		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_cheats_seen && !game.m_cheats ? bit( reason_t::cheats_earlier ) : 0u ) |
+		                        ( game.m_timescale_seen && !game.m_timescale ? bit( reason_t::timescale_earlier ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
 		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
 		                        ( modpacks_mounted ? bit( reason_t::modpacks ) : 0u );
 
@@ -71,7 +77,7 @@ namespace p2sr::run_mode {
 		if( mode == run_mode_t::practice ) {
 			badge.m_level = badge_level_t::practice;
 			badge.m_text  = "Practice";
-		} else if( reasons & ( bit( reason_t::cheats ) | bit( reason_t::timescale ) ) ) {
+		} else if( reasons & not_legal_reasons ) {
 			badge.m_level = badge_level_t::not_legal;
 			badge.m_text  = "Run \xC2\xB7 not legal";
 		} else if( reasons ) {
@@ -131,7 +137,9 @@ namespace p2sr::run_mode {
 		remove( );
 		m_sources = sources;
 		if( Events* events = sources.m_events ) {
-			if( !events->add_listener< frame_event_t >( &on_frame, this ) || !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) ) {
+			if( !events->add_listener< frame_event_t >( &on_frame, this ) || !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) ||
+			    !events->add_listener< timer_start_event_t >( &on_timer_start, this ) || !events->add_listener< timer_reset_event_t >( &on_timer_reset, this ) ||
+			    !events->add_listener< timer_finish_event_t >( &on_timer_finish, this ) ) {
 				events->remove_listeners( this );
 				m_sources = { };
 				return false;
@@ -159,9 +167,16 @@ namespace p2sr::run_mode {
 		m_modpacks  = false;
 		m_game      = { };
 		m_badge     = { };
+		m_running   = 0;
+		m_playing   = false;
 	}
 
 	void RunMode::update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) {
+		// another mode starts afresh: what the run had belongs to the old one.
+		if( mode != m_mode ) {
+			m_game.m_cheats_seen    = false;
+			m_game.m_timescale_seen = false;
+		}
 		m_mode      = mode;
 		m_values    = values;
 		m_available = available;
@@ -223,11 +238,29 @@ namespace p2sr::run_mode {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow (#401).
 		const bool cheats    = m_cheats && m_cheats->value_integer( ) != 0 && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f;
-		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale )
+		// the attempt or run going on remembers what it had while a map was
+		// played: between maps Solo Co-op's allowance can't be told, so a
+		// load never marks its run.
+		const bool remember       = m_running != 0 && m_playing;
+		const bool cheats_seen    = m_game.m_cheats_seen || ( remember && cheats );
+		const bool timescale_seen = m_game.m_timescale_seen || ( remember && timescale );
+		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale && cheats_seen == m_game.m_cheats_seen && timescale_seen == m_game.m_timescale_seen )
 			return;
 
-		m_game.m_cheats    = cheats;
-		m_game.m_timescale = timescale;
+		m_game.m_cheats         = cheats;
+		m_game.m_timescale      = timescale;
+		m_game.m_cheats_seen    = cheats_seen;
+		m_game.m_timescale_seen = timescale_seen;
+		refresh( );
+	}
+
+	// a new attempt or run, or none going: nothing is remembered.
+	void RunMode::forget( ) {
+		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen )
+			return;
+
+		m_game.m_cheats_seen    = false;
+		m_game.m_timescale_seen = false;
 		refresh( );
 	}
 
@@ -291,8 +324,9 @@ namespace p2sr::run_mode {
 			run_mode->mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
 	}
 
-	void RunMode::on_frame( void* context, const frame_event_t& ) {
-		auto* run_mode = static_cast< RunMode* >( context );
+	void RunMode::on_frame( void* context, const frame_event_t& event ) {
+		auto* run_mode      = static_cast< RunMode* >( context );
+		run_mode->m_playing = event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
 		if( !run_mode->m_connected ) {
 			if( run_mode->m_sources.m_engine )
 				run_mode->connect( );
@@ -306,10 +340,39 @@ namespace p2sr::run_mode {
 		run_mode->check_variables( );
 	}
 
-	// a plugin loaded at the console shows at the next map load at the latest.
+	// a plugin loaded at the console shows at the next map load at the
+	// latest. a map loaded outside a run forgets the last one's settings; a
+	// fullgame run goes on across loads.
 	void RunMode::on_map_loaded( void* context, const map_loaded_event_t& ) {
 		auto* run_mode = static_cast< RunMode* >( context );
 		if( run_mode->m_connected && run_mode->m_sources.m_engine )
 			run_mode->set_plugins( run_mode->m_sources.m_engine->server_plugins_loaded( ) );
+		if( run_mode->m_running == 0 )
+			run_mode->forget( );
+	}
+
+	// a start begins afresh with what the game has right now.
+	void RunMode::on_timer_start( void* context, const timer_start_event_t& event ) {
+		auto* run_mode = static_cast< RunMode* >( context );
+		run_mode->m_running |= static_cast< std::uint8_t >( 1u << static_cast< std::uint32_t >( event.m_timer ) );
+		run_mode->forget( );
+		if( run_mode->m_connected )
+			run_mode->check_variables( );
+	}
+
+	// a reset ends the attempt and what it had, unless the other timer's
+	// run still goes on.
+	void RunMode::on_timer_reset( void* context, const timer_reset_event_t& event ) {
+		auto* run_mode = static_cast< RunMode* >( context );
+		run_mode->m_running &= static_cast< std::uint8_t >( ~( 1u << static_cast< std::uint32_t >( event.m_timer ) ) );
+		if( run_mode->m_running == 0 )
+			run_mode->forget( );
+	}
+
+	// a finish keeps it, so the badge agrees with the finish panel until the
+	// next start, a map load or a mode switch.
+	void RunMode::on_timer_finish( void* context, const timer_finish_event_t& event ) {
+		auto* run_mode = static_cast< RunMode* >( context );
+		run_mode->m_running &= static_cast< std::uint8_t >( ~( 1u << static_cast< std::uint32_t >( event.m_timer ) ) );
 	}
 }
