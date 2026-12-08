@@ -325,7 +325,9 @@ Features never draw their own lines or text.
 - Labels are pills in the UI's font (Inter SemiBold, 13 dp) like the HUD's `.tag.hud` chip: a dot
   of the thing's colour, the text in `text`. They never overlap: nearer ones and the focused one
   are placed first, the rest move up with a thin leader back to their point, and one that would
-  go too far isn't shown. They fade out between 2500 and 5000 units.
+  go too far isn't shown. They fade out between 2500 and 5000 units. Labels under an open
+  panel (the trigger editor's) dim to 30% and those just past its edge partly, so none reads
+  as cut off (`WorldDraw::set_label_shade`, #874).
 - Nothing pops: a layer fades in and out in 0.12 s, `quadratic-out`. Give shapes that are drawn
   again after an edit a key (`text_key` of the thing's name) so they keep their fade and tween to
   a new colour instead of flashing.

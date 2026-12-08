@@ -7,6 +7,7 @@
 #include "ui_backend.h"
 
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -88,7 +89,8 @@ namespace p2sr::sandbox {
 		write_file( triggers::user_path( m_folder.c_str( ), "sp_a1_intro4" ), triggers::write_set( sample_set( "sp_a1_intro4", "Intro 4 (mine)" ) ) );
 		write_file( triggers::user_path( m_folder.c_str( ), "sp_my_workshop_map" ), triggers::write_set( sample_set( "sp_my_workshop_map", "Workshop" ) ) );
 
-		copy_text( m_state.m_map, "sp_a1_intro3" );
+		// make: a chamber without a set is loaded, so the page offers one.
+		copy_text( m_state.m_map, screen == "make" ? "sp_a2_bridge_intro" : "sp_a1_intro3" );
 		m_state.m_player.m_position = { 380.0f, -40.0f, 0.0f };
 		m_state.m_player.m_known    = true;
 
@@ -100,7 +102,17 @@ namespace p2sr::sandbox {
 		page.m_state     = &m_state;
 		if( !m_page.install( page ) )
 			return false;
-		if( screen == "page" || screen.empty( ) )
+		// revert: the player's own set for Smooth Jazz asking before it goes.
+		if( screen == "revert" ) {
+			if( !m_page.open( ) )
+				return false;
+			for( std::size_t index = 0; index < m_page.row_count( ); ++index ) {
+				if( std::strcmp( m_page.rows( )[ index ].m_map, "sp_a1_intro4" ) == 0 )
+					return m_page.ask_revert( index );
+			}
+			return false;
+		}
+		if( screen == "page" || screen == "make" || screen.empty( ) )
 			return m_page.open( );
 
 		// the editor: practice mode, the chamber loaded, the overlay drawn
@@ -168,6 +180,20 @@ namespace p2sr::sandbox {
 
 		// share or import (#616): the Share panel exporting, or previewing
 		// someone's set for this map with a third zone.
+		// removed: a rule taken out, with Undo to put it back; stop: Stop
+		// editing asking about the unsaved zone; left and collapsed: the
+		// panel on the left, or folded to its bar; inputs: the inputs' panel.
+		if( screen == "removed" )
+			m_tools.remove_selected( );
+		else if( screen == "stop" )
+			m_tools.request_stop( );
+		else if( screen == "left" )
+			m_tools.set_panel_left( true );
+		else if( screen == "collapsed" )
+			m_tools.set_collapsed( true );
+		else if( screen == "inputs" )
+			m_tools.show_inputs( true );
+
 		share::SharePanel& panel = m_tools.share_panel( );
 		if( screen == "share" )
 			panel.open( share::panel_mode_t::exporting );

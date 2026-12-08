@@ -29,6 +29,8 @@ namespace p2sr::triggers {
 		    { "title", ui_value_t::text, offsetof( page_row_t, m_title ), sizeof( page_row_t::m_title ) },
 		    { "state", ui_value_t::text, offsetof( page_row_t, m_state ), sizeof( page_row_t::m_state ) },
 		    { "detail", ui_value_t::text, offsetof( page_row_t, m_detail ), sizeof( page_row_t::m_detail ) },
+		    { "revert", ui_value_t::text, offsetof( page_row_t, m_revert ), sizeof( page_row_t::m_revert ) },
+		    { "confirm", ui_value_t::text, offsetof( page_row_t, m_confirm ), sizeof( page_row_t::m_confirm ) },
 		};
 
 		// the maps with a set file in one folder.
@@ -134,6 +136,8 @@ namespace p2sr::triggers {
 		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name
 		                                                               : row.m_map );
 		copy_text( row.m_state, entry.m_user ? "Your set" : "Base set" );
+		copy_text( row.m_revert, entry.m_base ? "Revert to base" : "Delete" );
+		copy_text( row.m_confirm, entry.m_base ? "Go back to the base set? Your file for this map is deleted." : "Delete your set? This map has no base set to go back to." );
 
 		const bool has_commit = commit && commit[ 0 ];
 		if( entry.m_user && entry.m_base )
@@ -174,15 +178,34 @@ namespace p2sr::triggers {
 
 		bool bound = ui.bind_list( m_model, "sets", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) );
+		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
+		             ui.bind_toggle( m_model, "can_make", &m_can_make );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
+		// the first press asks, the confirm's button reverts.
 		event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto&       page = *static_cast< TriggersPage* >( context );
+			std::size_t index{ };
+			if( !argument_index( arguments, count, index ) )
+				return;
+
+			if( page.m_confirm == static_cast< std::int32_t >( index ) )
+				page.revert( index );
+			else
+				page.ask_revert( index );
+		} );
+		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggersPage* >( context )->cancel_revert( );
+		} );
+		event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( argument_index( arguments, count, index ) )
-				static_cast< TriggersPage* >( context )->revert( index );
+				static_cast< TriggersPage* >( context )->edit( index );
+		} );
+		event( "make", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggersPage* >( context )->edit_loaded( );
 		} );
 		event( "export", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
@@ -191,8 +214,15 @@ namespace p2sr::triggers {
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) && key == ui_key::escape )
-				static_cast< TriggersPage* >( context )->close( );
+			if( !argument_number( arguments, count, key ) || key != ui_key::escape )
+				return;
+
+			// Escape takes back a confirm first.
+			auto& page = *static_cast< TriggersPage* >( context );
+			if( page.m_confirm >= 0 )
+				page.cancel_revert( );
+			else
+				page.close( );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggersPage* >( context )->close( );
@@ -236,7 +266,10 @@ namespace p2sr::triggers {
 		read_upstream( m_user_data + "/triggers/base", commit );
 		const std::vector< set_entry_t > entries = list_sets( m_user_data.c_str( ) );
 		std::size_t                      yours{ };
-		m_count = 0;
+		const char*                      loaded = current_map( );
+		m_count                                 = 0;
+		m_confirm                               = -1;
+		m_can_make                              = loaded && loaded[ 0 ];
 		for( const set_entry_t& entry : entries ) {
 			if( m_count >= max_rows )
 				break;
@@ -244,6 +277,7 @@ namespace p2sr::triggers {
 			page_row( entry, commit.m_commit.c_str( ), current_map( ), m_rows[ m_count ] );
 			m_rows[ m_count ].m_index = static_cast< std::int32_t >( m_count );
 			yours += entry.m_user ? 1 : 0;
+			m_can_make = m_can_make && !m_rows[ m_count ].m_current;
 			++m_count;
 		}
 
@@ -253,6 +287,38 @@ namespace p2sr::triggers {
 			std::snprintf( m_status, sizeof( m_status ), "%zu maps, %zu of yours", entries.size( ), yours );
 
 		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	bool TriggersPage::ask_revert( std::size_t index ) {
+		if( index >= m_count || !m_rows[ index ].m_user )
+			return false;
+
+		m_confirm = static_cast< std::int32_t >( index );
+		m_sources.m_ui->dirty( m_model, "confirm" );
+		return true;
+	}
+
+	void TriggersPage::cancel_revert( ) {
+		m_confirm = -1;
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty( m_model, "confirm" );
+	}
+
+	bool TriggersPage::edit( std::size_t index ) {
+		if( index >= m_count )
+			return false;
+
+		if( !m_rows[ index ].m_current ) {
+			std::snprintf( m_notice, sizeof( m_notice ), "The trigger editor works in the map you are playing: load %s, then press Edit.", m_rows[ index ].m_title );
+			m_sources.m_ui->dirty( m_model, "notice" );
+			return false;
+		}
+
+		return edit_loaded( );
+	}
+
+	bool TriggersPage::edit_loaded( ) {
+		return m_sources.m_edit && m_sources.m_edit( m_sources.m_context );
 	}
 
 	bool TriggersPage::revert( std::size_t index ) {

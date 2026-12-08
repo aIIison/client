@@ -1172,6 +1172,59 @@ namespace p2sr::tests {
 			return ok && recorder.m_log == "start@1 Split 1@2 ";
 		}
 
+		// undo (#874): each change is a step, a drag or a typed name one
+		// step, and a save makes every step back unsaved.
+		bool test_editor_undo( ) {
+			TempFolder        root{ "triggers_undo" };
+			const std::string folder = root.path( );
+			std::string       error;
+			Editor            editor;
+			editor.begin( "sp_test", nullptr, set_origin_t::none );
+			bool ok = !editor.can_undo( ) && !editor.undo( ) && editor.undo_label( ).empty( );
+
+			// add, rename (two edits, one step), turn, remove.
+			ok = ok && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.add_zone( { 100.0f, 0.0f, 0.0f } ) && editor.rename( 1, "Ledg" ) && editor.rename( 1, "Ledge" ) &&
+			     editor.rotate_zone( 1, rotate_step ) && editor.remove( 0 ) && editor.set( ).m_rules.size( ) == 1 && editor.undo_label( ) == "Removed Split 1";
+			ok = ok && editor.undo( ) && editor.set( ).m_rules.size( ) == 2 && editor.set( ).m_rules[ 0 ].m_name == "Split 1" && editor.selected( ) == 1 &&
+			     editor.undo_label( ) == "Turned Ledge" && editor.undo( ) && near( editor.set( ).m_rules[ 1 ].m_zone.m_angle, 0.0f ) && editor.undo_label( ) == "Renamed Split 2" &&
+			     editor.undo( ) && editor.set( ).m_rules[ 1 ].m_name == "Split 2" && editor.undo_label( ) == "Added Split 2";
+
+			// one drag is one step until sealed; the next drag is its own.
+			zone_t zone = editor.set( ).m_rules[ 1 ].m_zone;
+			for( int move = 1; move <= 3; ++move ) {
+				zone.m_center.m_x += 10.0f;
+				ok = ok && editor.set_zone( 1, zone );
+			}
+			editor.seal( );
+			zone.m_center.m_x += 10.0f;
+			ok = ok && editor.set_zone( 1, zone ) && editor.undo( ) && near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 130.0f ) && editor.undo( ) &&
+			     near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f );
+
+			// reorder and action are steps; an action already set isn't.
+			ok = ok && editor.reorder( 1, -1 ) && editor.undo_label( ) == "Moved Split 2 up" && editor.set_action( 0, action_t::stop ) &&
+			     editor.undo_label( ) == "Changed Split 2's action" && editor.set_action( 0, action_t::stop ) && editor.undo( ) &&
+			     editor.set( ).m_rules[ 0 ].m_action != action_t::stop && editor.undo( ) && editor.set( ).m_rules[ 0 ].m_name == "Split 1";
+
+			// after a save, undo goes back to something the file doesn't hold.
+			ok = ok && editor.save( folder.c_str( ), error ) && !editor.dirty( ) && editor.can_undo( ) && editor.undo( ) && editor.dirty( ) &&
+			     editor.set( ).m_rules.size( ) == 1;
+
+			// undo keeps undo_depth steps; begin and end forget them.
+			for( std::size_t step = 0; step < Editor::undo_depth + 5; ++step ) {
+				ok = ok && editor.rotate_zone( 0, rotate_step );
+				editor.seal( );
+			}
+			std::size_t steps = 0;
+			while( editor.undo( ) )
+				++steps;
+			ok = ok && steps == Editor::undo_depth;
+			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
+			editor.begin( "sp_test", nullptr, set_origin_t::none );
+			ok = ok && !editor.can_undo( );
+
+			return ok;
+		}
+
 		// the Triggers page's work: listing, revert and export.
 		bool test_triggers_page( ) {
 			TempFolder        root{ "triggers_page" };
@@ -1199,6 +1252,10 @@ namespace p2sr::tests {
 			     std::strstr( row.m_detail, "a3c5992" ) && !std::strstr( row.m_detail, "a3c5992a" );
 			page_row( sets[ 1 ], "a3c5992aaaa", "mp_coop_doors", row );
 			ok = ok && !row.m_user && !row.m_current && std::strcmp( row.m_state, "Base set" ) == 0;
+			// revert reads Delete where there is no base set to go back to.
+			ok = ok && std::strcmp( row.m_revert, "Revert to base" ) == 0;
+			page_row( sets[ 2 ], "a3c5992aaaa", "mp_coop_doors", row );
+			ok = ok && std::strcmp( row.m_revert, "Delete" ) == 0 && std::strstr( row.m_confirm, "no base set" );
 
 			// export writes SAR's syntax; it imports back to the same rules.
 			std::string path;
@@ -1222,12 +1279,28 @@ namespace p2sr::tests {
 			game_state_t   state{ };
 			TriggersPage   page;
 			page_sources_t sources{ };
+			int            edits{ };
 			copy_text( state.m_map, "sp_mine" );
 			sources.m_ui        = &ui;
 			sources.m_user_data = folder.c_str( );
 			sources.m_state     = &state;
-			ok                  = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 ) &&
-			     page.revert( 2 ) && page.row_count( ) == 2;
+			sources.m_edit      = []( void* context ) {
+                ++*static_cast< int* >( context );
+                return true;
+			};
+			sources.m_context = &edits;
+			ok                = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 );
+
+			// revert asks first; cancel takes the question back, a base set's row never asks.
+			ok = ok && page.confirming( ) == -1 && !page.ask_revert( 1 ) && page.ask_revert( 2 ) && page.confirming( ) == 2 &&
+			     fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_mine" ) ), error_code );
+			page.cancel_revert( );
+			ok = ok && page.confirming( ) == -1 && page.ask_revert( 2 ) && page.revert( 2 ) && page.row_count( ) == 2 && page.confirming( ) == -1;
+
+			// Edit works on the loaded map's row only; another row says to load it.
+			copy_text( state.m_map, "mp_coop_doors" );
+			page.refresh( );
+			ok = ok && page.edit( 0 ) && edits == 1 && !page.edit( 1 ) && edits == 1 && std::strstr( page.notice( ), "load" ) && page.edit_loaded( ) && edits == 2;
 			page.remove( );
 
 			return ok;
@@ -1864,6 +1937,53 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the tools' undo, Stop editing's prompt and the panel's place
+		// (#874), and the world labels it dims.
+		bool test_trigger_tools_stop( ) {
+			TempFolder        root{ "trigger_tools_stop" };
+			const std::string folder  = root.path( );
+			auto              fixture = std::make_unique< tools_fixture_t >( );
+			fixture->m_mode           = run_mode_t::practice;
+			TriggerTools tools;
+			bool         ok = tools.install( fixture->sources( folder.c_str( ) ) );
+			tools.set_editor_enabled( true );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+
+			// nothing unsaved: Stop editing stops at once. (edit( ) starts the
+			// edit; with no UI there is no panel to open.)
+			tools.edit( );
+			ok = ok && tools.editor( ).editing( ) && tools.request_stop( ) && !tools.editor( ).editing( ) && !tools.stop_prompt( );
+
+			// a removed zone comes back with undo.
+			ok = ok && tools.drop_zone( ) && tools.drop_zone( ) && tools.remove_selected( ) && std::strstr( tools.message( ), "Removed Split 2" ) && tools.undo( ) &&
+			     tools.editor( ).set( ).m_rules.size( ) == 2 && std::strstr( tools.message( ), "Undone: removed Split 2" );
+			ok = ok && tools.undo( ) && tools.undo( ) && !tools.undo( ) && tools.editor( ).set( ).m_rules.empty( ) && tools.drop_zone( );
+
+			// unsaved: it asks; Cancel keeps editing, Discard stops, dropping the zone.
+			ok = ok && !tools.request_stop( ) && tools.stop_prompt( ) && tools.editor( ).editing( );
+			tools.answer_stop( stop_answer_t::cancel );
+			ok = ok && !tools.stop_prompt( ) && tools.editor( ).editing( ) && tools.editor( ).dirty( ) && !tools.request_stop( );
+			tools.answer_stop( stop_answer_t::discard );
+			std::error_code error_code;
+			ok = ok && !tools.editor( ).editing( ) && !fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ), error_code );
+
+			// Save stops after writing the user's file.
+			ok = ok && tools.drop_zone( ) && !tools.request_stop( );
+			tools.answer_stop( stop_answer_t::save );
+			ok = ok && !tools.editor( ).editing( ) && fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ), error_code ) && fixture->m_reloads == 1;
+
+			// the panel's place and fold are kept for the session.
+			tools.set_panel_left( true );
+			tools.set_collapsed( true );
+			ok = ok && tools.panel_left( ) && tools.collapsed( );
+			tools.set_panel_left( false );
+			tools.set_collapsed( false );
+			ok = ok && !tools.panel_left( ) && !tools.collapsed( );
+			tools.remove( );
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "triggers names and numbers", test_names_and_numbers },
 		    { "triggers zones and names", test_zones_and_names },
@@ -1887,6 +2007,8 @@ namespace p2sr::tests {
 		    { "triggers editor zones", test_editor_zones },
 		    { "triggers editor rules", test_editor_rules },
 		    { "triggers editor save", test_editor_save },
+		    { "triggers editor undo", test_editor_undo },
+		    { "triggers tools stop", test_trigger_tools_stop },
 		    { "triggers page", test_triggers_page },
 		    { "triggers tools", test_trigger_tools },
 		    { "triggers map triggers", test_map_triggers },

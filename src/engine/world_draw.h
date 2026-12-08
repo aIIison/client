@@ -43,6 +43,13 @@ namespace p2sr {
 		inline constexpr std::uint32_t text{ 0xFFECEDEF };
 	}
 
+	// a side of the screen a panel lies over (set_label_shade).
+	enum class shade_side_t : std::uint8_t {
+		none,
+		left,
+		right,
+	};
+
 	// key: the same shape from one draw to the next. A layer that is
 	// cleared and drawn again (a trigger set after an edit) keeps the fade of
 	// a shape drawn with the same key, kind and place among that key's
@@ -93,6 +100,16 @@ namespace p2sr {
 		// the shapes drawn and not cleared.
 		std::size_t count( ) const noexcept;
 
+		// labels within width dp of one side of the screen show at
+		// label_shade_alpha of their strength, and those a little nearer the
+		// middle partly so: an open panel lies over that side (the trigger
+		// editor's, #874), and a pill half under its edge shouldn't read as
+		// cut. the dimming and its width tween in 0.12 s; none ends it.
+		void set_label_shade( shade_side_t side, float width ) noexcept;
+
+		// the strength a shaded label keeps.
+		static constexpr float label_shade_alpha{ 0.3f };
+
 		// once a frame, while busy( ): the shapes as screen triangles and
 		// labels into out, each corner with its depth in the scene. now is a
 		// clock in seconds (the tests set it).
@@ -142,12 +159,18 @@ namespace p2sr {
 		// moves the fades on by step (a fraction of the fade time) and
 		// drops the shapes that are gone.
 		void advance( float step ) noexcept;
+		// how much a label at x pixels is dimmed: 1 for not at all.
+		float label_shade( float x, float width, float dp ) const noexcept;
 
 		std::array< shape_t, max_shapes >                                      m_shapes{ };
 		std::size_t                                                            m_count{ };
 		std::array< float, static_cast< std::size_t >( draw_layer_t::count ) > m_layer_shown{ };
 		double                                                                 m_last_frame{ -1.0 };
-		bool                                                                   m_showing{ };  // the last published frame had triangles or labels
+		shade_side_t                                                           m_shade_side{ shade_side_t::none };
+		float                                                                  m_shade_target{ };  // the width set, in dp
+		std::array< float, 2 >                                                 m_shade_amount{ };  // left, right: 0 to 1, how far dimmed
+		std::array< float, 2 >                                                 m_shade_width{ };   // left, right: the width now, in dp
+		bool                                                                   m_showing{ };       // the last published frame had triangles or labels
 	};
 
 	// a box's twelve edges as world points (corner pairs), rotated by yaw

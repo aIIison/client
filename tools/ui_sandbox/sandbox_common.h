@@ -93,7 +93,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]
 		bool                                                 m_triggers{ };
-		std::string                                          m_triggers_screen;  // --triggers [page|editor|share|import]
+		std::string                                          m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
 		bool                                                 m_pause{ };
 		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_hud_editor{ };
