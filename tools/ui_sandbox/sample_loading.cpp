@@ -18,7 +18,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );
-		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_screen.set_badge( shown );
 		m_stage = 9;
 		if( !m_screen.begin( "sp_a2_laser_over_goo", true ) )
 			return false;

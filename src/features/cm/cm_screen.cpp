@@ -173,8 +173,8 @@ namespace p2sr::cm {
 		m_searching = false;
 	}
 
-	void CmScreen::set_badge( const char* text, bool legal ) {
-		if( m_badge.set( text, legal ) )
+	void CmScreen::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) )
 			publish( );
 	}
 

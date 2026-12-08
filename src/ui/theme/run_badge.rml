@@ -1,0 +1,19 @@
+<!--
+	Template for the run badge (p2sr-run-badge): Run · legal, unverified, not
+	legal or Practice, as every screen shows it. Inject it with an inline
+	template element whose src is p2sr-run-badge, inside an element with the
+	run-badge-at class (add large for the 44dp size, static where a click
+	shouldn't open the pre-run check), in a document that links this file
+	with a template link and binds a screen_badge_t (features/screen_shared.h)
+	into its model: badge is the text, badge_level the level's class. The
+	colours and the check mark fade between levels. Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
+-->
+<template name="p2sr-run-badge">
+<head>
+</head>
+<body>
+	<div class="tag run-badge" data-class-unverified="badge_level == 'unverified'" data-class-not-legal="badge_level == 'not-legal'" data-class-practice="badge_level == 'practice'" data-event-click="check()"><img class="run-badge-check" src="/p2sr/theme/icons/check.tga"/>{{ badge }}<img class="tag-chevron" src="/p2sr/theme/icons/chevron-right.tga"/></div>
+</body>
+</template>

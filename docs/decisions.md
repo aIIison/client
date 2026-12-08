@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Keyboard and mouse only, no controller support
+**Decision:** the client doesn't need controller or gamepad input anywhere; nobody plays it with
+one. Every screen is driven by keyboard and mouse.
+**Means:** no task adds gamepad navigation, gamepad binds or controller prompts, and a review
+finding that asks for them is closed as not needed.
+
+### 2026-12-08 · maintainer · Every finding of the UX review gets fixed
+**Decision:** the maintainer had three reviewers go over the client's screens with ui_sandbox
+captures and wants all of their findings fixed, not only the serious ones.
+**Means:** the findings became issues #871 to #874. #871: the run badge has one shared template
+(`theme/run_badge.rml`) with a colour per level on an opaque base, toasts clear the HUD's
+bottom-right elements and the demo playback bar, slide when the stack changes, keep errors up
+longer and show at most three, and `ui_sandbox --screenshot name.png` writes a real PNG.
+
 ### 2026-12-08 · maintainer · The portal hitch on Future Starter's panel gets fixed, whoever causes it
 **Decision:** the one-frame hitch for each portal placed on the moving wall panel in sp_a1_intro6
 (#845) is to be fixed even if the stock game turns out to cause it. Before calling something stock,

@@ -197,7 +197,7 @@ namespace p2sr::preflight {
 				m_unverified[ m_unverified_count++ ] = m_lines[ index ];
 		}
 		m_clear = m_count == 0;
-		m_badge.set( setup.m_badge.m_text ? setup.m_badge.m_text : "", setup.m_badge.m_level == run_mode::badge_level_t::legal );
+		m_badge.set( setup.m_badge );
 	}
 
 	void PreflightScreen::publish( ) {

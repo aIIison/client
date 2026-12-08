@@ -184,7 +184,7 @@ namespace p2sr::loading {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
-		              text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
+		              m_badge.bind( ui, m_model ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
 
 		return m_installed;
@@ -290,15 +290,10 @@ namespace p2sr::loading {
 		}
 	}
 
-	void LoadingScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		if( m_installed ) {
+	void LoadingScreen::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) && m_installed ) {
 			m_sources.m_ui->dirty( m_model, "badge" );
-			m_sources.m_ui->dirty( m_model, "legal" );
+			m_sources.m_ui->dirty( m_model, "badge_level" );
 		}
 	}
 

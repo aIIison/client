@@ -122,7 +122,7 @@ namespace p2sr::sandbox {
 		sample->m_events.dispatch( mode_changed_event_t{ mode, before } );
 
 		const run_mode::badge_t badge = sample_badge( sample->m_badge, mode );
-		sample->m_menu.set_badge( badge.m_text, badge.m_level == run_mode::badge_level_t::legal );
+		sample->m_menu.set_badge( badge );
 	}
 
 	void SampleMenu::quit( void* context ) {
