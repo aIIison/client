@@ -404,11 +404,11 @@ namespace p2sr::tests {
 
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.show_stats( true );
-			char average[ 16 ]{ };
-			display::format_time( 10300, average, sizeof( average ) );
+			char median[ 16 ]{ };
+			display::format_time( 10300, median, sizeof( median ) );
 			const attempts::stats_view_t& stats  = screen.stats( );
 			const bool                    single = screen.stats_shown( ) && text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
-			                    text_is( stats.m_average, average ) && stats.m_has_best;
+			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
 			// a chapter's runs are kept under its setups (#402), as the card says.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );

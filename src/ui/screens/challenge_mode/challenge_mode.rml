@@ -14,7 +14,10 @@
 		chamber's index in the map list, which rows and the panel share.
 		The panel is the shared chamber panel (chamber_panel.rml, #491),
 		with Play, Practice and Watch PB demo under it. The selected
-		chamber's picture sits behind it all (backdrop, #228).
+		chamber's picture sits behind it all (backdrop, #228). Every action
+		has a key (#876): the hints under it all name the list's keys, or
+		the panel's while it has the focus (panel_focus). While the boards
+		haven't answered (waiting), a muted dash holds each time's place.
 	-->
 	<style>
 		body {
@@ -65,7 +68,9 @@
 			color: #9BA1AB;
 		}
 
+		/* inline-block: the dash in place of the sum is placed in it. */
 		.summary-value {
+			display: inline-block;
 			margin-left: 8dp;
 			font-size: 16dp;
 			color: #ECEDEF;
@@ -97,9 +102,19 @@
 			flex-shrink: 0;
 			border-top: 1dp #FFFFFF0F;
 		}
+
+		/* the screen's keys act on the list and the panel's focus (#876):
+		   nothing here takes RmlUi's focus, its Tab or its Enter. Ctrl+F
+		   still gives the search the focus; the search sets its own
+		   tab-index inline, as a form control sets its own. */
+		.button,
+		.chapter,
+		.table-row {
+			tab-index: none;
+		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
@@ -115,7 +130,7 @@
 		</div>
 		<div class="row" style="gap: 14dp;">
 			<div class="search-box">
-				<input type="text" find-field="" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<input type="text" find-field="" class="text-field search-field" style="tab-index: none;" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
 			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
@@ -130,7 +145,7 @@
 			<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter &amp;&amp; search == ''" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 		</div>
 		<div class="row summary" style="gap: 28dp;">
-			<span data-class-waiting="waiting">Sum of PBs<span class="mono strong summary-value late">{{ sum }}</span></span>
+			<span data-class-waiting="waiting">Sum of PBs<span class="mono strong summary-value pending"><span class="late">{{ sum }}</span><span class="pending-text">—</span></span></span>
 			<span>Completed<span class="mono strong summary-value">{{ completed }}</span></span>
 		</div>
 	</div>
@@ -144,9 +159,9 @@
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
-					<span class="col-time lead late" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-					<span class="col-time late">{{ row.world_record }}</span>
-					<span class="col-count late" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
+					<span class="col-time lead pending" data-class-empty="!row.has_pb"><span class="late">{{ row.pb }}</span><span class="pending-text">—</span></span>
+					<span class="col-time pending"><span class="late">{{ row.world_record }}</span><span class="pending-text">—</span></span>
+					<span class="col-count pending" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap"><span class="late">{{ row.gap }}</span><span class="pending-text">—</span></span>
 					<span class="col-count">{{ row.attempts }}</span>
 				</div>
 				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>
@@ -155,23 +170,33 @@
 
 		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<template src="p2sr-chamber-panel"/>
-			<span class="session-line partner-line" data-if="needs_partner">A partner is needed: Play opens the coop lobby to invite one</span>
+			<span class="session-line partner-line swap" data-class-hidden="!needs_partner">A partner is needed: Play opens the coop lobby to invite one.</span>
 			<div class="row actions">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-				<div class="button" data-event-click="practice()">Practice</div>
-				<div class="button" data-if="can_watch" data-event-click="watch()">Watch PB demo</div>
+				<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
+				<div class="button swap" data-class-hidden="!can_watch" data-event-click="watch()">Watch PB demo<span class="kbd">W</span></div>
 			</div>
 		</div>
 	</div>
 
 	<div class="row footer">
-		<div class="hints" style="gap: 22dp;">
-			<span class="hint"><span class="kbd">↑↓</span>Select chamber</span>
+		<div class="hints swap" data-class-hidden="panel_focus &gt;= 0" style="gap: 20dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint"><span class="kbd">Enter</span>Play</span>
-			<span class="hint"><span class="kbd">G</span>Toggle ghost</span>
-			<span class="hint" data-if="has_board"><span class="kbd">B</span>Board</span>
+			<span class="hint"><span class="kbd">1–4</span>Panel tabs</span>
+			<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
+			<span class="hint"><span class="kbd">Tab</span>Run settings and board</span>
+			<span class="hint"><span class="kbd">G</span>Ghost</span>
+			<span class="hint"><span class="kbd">C</span>vs PB or WR</span>
+			<span class="hint"><span class="kbd">Ctrl F</span>Search</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+		<div class="hints swap" data-class-hidden="panel_focus &lt; 0" style="gap: 20dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Move</span>
+			<span class="hint"><span class="kbd">←→</span>Change</span>
+			<span class="hint"><span class="kbd">Enter</span>Select</span>
+			<span class="hint"><span class="kbd">Tab</span>Next</span>
+			<span class="hint"><span class="kbd">Esc</span>Back to the list</span>
 		</div>
 	</div>
 </body>

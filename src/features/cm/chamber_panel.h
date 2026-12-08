@@ -19,8 +19,11 @@
 // chamber a screen highlights it shows its PB and where it comes from, the
 // boards' numbers, four tabs (the last finished attempts, the PB history,
 // the attempt stats (#614) and the chamber's board with Watch, Video and
-// Compare on its rows, and Practice with this partner on a coop run's), three
-// feature toggles and the Compare against dropdown. Its markup is the
+// Compare on its rows, and Practice with this partner on a coop run's), and
+// under them the run settings, always in view (#876): Compare against (one
+// click for vs PB or vs WR, the dropdown for the rest) and three feature
+// toggles. The keyboard reaches all of it (key): Tab walks a focus through
+// the board's rows and the run settings. Its markup is the
 // p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
 // bound into the screen's own data model next to the screen's values. The
 // screen keeps its list and its buttons; the panel is built only when the
@@ -88,6 +91,7 @@ namespace p2sr::cm {
 	struct choice_row_t {
 		std::int32_t m_id;           // the setting
 		char         m_value[ 64 ];  // its current entry's label
+		std::int32_t m_entry;        // its current entry (a timer::comparison_t); -1 for none
 	};
 
 	// the panel's toggles, in the order the template shows them.
@@ -104,6 +108,29 @@ namespace p2sr::cm {
 		history,
 		stats,
 		board,
+	};
+
+	// where the panel's keyboard focus is (#876), bound as panel_focus: none
+	// (the screen's list has the keys), the run settings, or a board row,
+	// board_row and up (board_row + the row's place in the panel).
+	enum class panel_focus_t : std::int32_t {
+		none = -1,
+		compare,
+		ghost,
+		auto_restart,
+		record_demo,
+		board_row,
+	};
+
+	// the buttons of a board row the focus moves between, bound as
+	// board_button; a row has those its run allows.
+	enum class board_button_t : std::int32_t {
+		compare,
+		watch,          // the first runner's demo
+		watch_partner,  // a coop run's second runner's demo
+		video,
+		practice,  // Practice with this partner (#857)
+		count
 	};
 
 	class ChamberPanel {
@@ -140,9 +167,15 @@ namespace p2sr::cm {
 		bool          update( );
 		std::uint32_t board_revision( ) const;
 
-		// G toggles the ghost, B switches between the runs and the board,
-		// Escape stops a download; true when the key was the panel's.
-		bool key( std::int32_t key );
+		// the panel's keys (#876); true when the key was the panel's. 1 to 4
+		// open the tabs, B switches between the runs and the board, G
+		// toggles the ghost, C switches between vs PB and vs WR, and Tab
+		// (Shift for back) walks the focus through the board's rows and the
+		// run settings and back out to the screen's list. While the panel
+		// has the focus, Up and Down move it too, Left and Right change a
+		// setting or pick a row's button, Enter and Space act and Escape
+		// gives the focus back. Otherwise Escape stops a download.
+		bool key( std::int32_t key, bool shift = false );
 		// closes the dropdown, as the screen closes.
 		void close( );
 
@@ -161,6 +194,20 @@ namespace p2sr::cm {
 		// picks the comparison's entry (in the setting's order), as the
 		// dropdown does; false without the setting or for a bad index.
 		bool choose_comparison( std::size_t index );
+		// C: vs WR from vs PB, else vs PB.
+		bool flip_comparison( );
+
+		// the keyboard focus; none gives the keys back to the screen.
+		panel_focus_t focus( ) const noexcept {
+			return static_cast< panel_focus_t >( m_focus );
+		}
+
+		// the focused board row's button.
+		board_button_t board_button( ) const noexcept {
+			return static_cast< board_button_t >( m_board_button );
+		}
+
+		void set_focus( std::int32_t focus );
 
 		std::int32_t selected( ) const noexcept {
 			return m_index;
@@ -208,12 +255,26 @@ namespace p2sr::cm {
 	private:
 		void build( );
 		void build_board( );
-		void build_stats( );
-		void show_tab( panel_tab_t tab );
-		void read_toggles( );
-		void read_comparison( );
-		void publish( );
-		void notice( const char* text );
+		// the focus's stops in order: the board's rows, then the run settings
+		// that can change. returns how many.
+		std::size_t focus_stops( std::array< std::int32_t, boards::max_panel_rows + 4 >& stops ) const;
+		// steps the focus along its stops; past either end it leaves the
+		// panel when leave, else stays.
+		void move_focus( std::int32_t step, bool leave );
+		// Left and Right on the focus; Enter and Space on it.
+		void change_focus( std::int32_t direction );
+		void act_on_focus( );
+		// whether a board row has a button, and its next one in the row's
+		// order from button (-1 before the first) by step; -1 when none.
+		bool         has_button( const boards::board_row_t& row, board_button_t button ) const noexcept;
+		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button, std::int32_t step ) const noexcept;
+		void         press( const boards::board_row_t& row, board_button_t button );
+		void         build_stats( );
+		void         show_tab( panel_tab_t tab );
+		void         read_toggles( );
+		void         read_comparison( );
+		void         publish( );
+		void         notice( const char* text );
 
 		// the comparison setting's info and id; null without it.
 		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
@@ -236,6 +297,9 @@ namespace p2sr::cm {
 		bool                                                              m_can_compare{ };   // its rows have Compare
 		bool                                                              m_can_practice{ };  // its coop rows have Practice with this partner
 		std::int32_t                                                      m_tab{ };           // a panel_tab_t
+		std::int32_t                                                      m_focus{ -1 };      // a panel_focus_t
+		std::int32_t                                                      m_board_button{ };  // a board_button_t, on a focused row
+		bool                                                              m_board_coop{ };    // the board's runs are coop: its robots' key shows
 		std::int32_t                                                      m_waiting{ };       // for the boards: 1 the PB history, 2 the numbers too
 		attempts::StatsView                                               m_stats;            // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };

@@ -530,7 +530,7 @@ namespace p2sr::boards {
 		m_watched_side   = side;
 		m_watched_source = board.m_source;
 		m_watched_ticks  = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + ( own ? "your PB on the boards" : picked.m_name ) + " \xC2\xB7 " + picked.m_time + " (#" + picked.m_rank + ")";
+		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + ( own ? "your PB on the boards" : picked.m_name ) + " \xC2\xB7 " + picked.m_time + " (" + picked.m_rank + ")";
 		for( std::size_t player = 0; player < m_watched.size( ); ++player ) {
 			m_watched[ player ]         = { };
 			m_watched[ player ].m_demo  = entry.m_runners[ player ].m_demo_id;
