@@ -122,7 +122,7 @@ namespace p2sr::settings {
 		// a reason's length without a closing "unavailable" ("optional
 		// shadow-depth reuse unavailable"): the note says it once, in front.
 		std::size_t without_unavailable( const char* reason ) noexcept {
-			constexpr const char word[]{ " unavailable" };
+			constexpr const char  word[]{ " unavailable" };
 			constexpr std::size_t length = sizeof( word ) - 1;
 			const std::size_t     size   = std::strlen( reason );
 			return size > length && std::strcmp( reason + size - length, word ) == 0 ? size - length : size;

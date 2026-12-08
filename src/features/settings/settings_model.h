@@ -225,7 +225,7 @@ namespace p2sr::settings {
 		std::vector< std::string > sections_of( const std::string& owner ) const;
 		const char*                owner_label( const std::string& owner ) const;
 		bool                       changed( bool result );
-		void                       mark_focus( );                                     // each row's m_focused
+		void                       mark_focus( );                                          // each row's m_focused
 		std::int32_t               row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
 		Config&                                   m_config;

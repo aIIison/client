@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Settings by keyboard, not by controller
+**Decision:** the Settings screen gets full keyboard use, but no controller or gamepad input:
+nobody plays the client's menus with one.
+**Means:** #872 adds the keyboard model only (rows, values, sections and pages, the row's menu,
+Reset); no gamepad code. The row action that opens a row's menu is labelled "Key & conditions…",
+and the game options' rows (#873) use the same label.
+
 ### 2026-12-08 · maintainer · The portal hitch on Future Starter's panel gets fixed, whoever causes it
 **Decision:** the one-frame hitch for each portal placed on the moving wall panel in sp_a1_intro6
 (#845) is to be fixed even if the stock game turns out to cause it. Before calling something stock,

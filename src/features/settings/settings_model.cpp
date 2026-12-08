@@ -569,7 +569,7 @@ namespace p2sr::settings {
 			return false;
 
 		// its rows run to the next heading of its level or above.
-		const std::int32_t           level = m_rows[ heading ].m_kind;
+		const std::int32_t          level = m_rows[ heading ].m_kind;
 		std::vector< setting_id_t > settings;
 		for( std::size_t index = heading + 1; index < m_count && m_rows[ index ].m_kind > level; ++index ) {
 			const row_t& row = m_rows[ index ];

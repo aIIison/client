@@ -20,9 +20,9 @@ namespace p2sr::settings {
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
-	    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
-	    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
-	    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
+		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
+		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
+		    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
@@ -31,7 +31,7 @@ namespace p2sr::settings {
 		    { "description", ui_value_t::text, offsetof( row_t, m_description ), sizeof( row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
 		    { "range", ui_value_t::text, offsetof( row_t, m_range ), sizeof( row_t::m_range ) },
-	    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
+		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
 		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
@@ -511,8 +511,12 @@ namespace p2sr::settings {
 		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t section{ };
-			if( argument_number( arguments, count, section ) && section >= 0 && screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
+			if( !argument_number( arguments, count, section ) || section < 0 )
+				return;
+			// another section by the mouse: the keyboard starts at its top again.
+			if( section != screen->m_model.selected( ) )
 				screen->m_model.set_focus( invalid_setting, false );
+			if( screen->m_model.select( static_cast< std::size_t >( section ) ) ) {
 				screen->m_search.clear( );
 				screen->m_highlight = -1;
 				screen->turn_page( screen->m_handle );
