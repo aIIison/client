@@ -343,11 +343,13 @@ body {
 	pointer-events: none;
 }
 
+/* in line with the rows' controls, inside their padding and border. */
 .heading-buttons {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
+	margin-right: 11dp;
 }
 
 /* a stepper's - and +: square, the sign centred. */
