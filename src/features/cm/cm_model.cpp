@@ -42,21 +42,20 @@ namespace p2sr::cm {
 			return record.m_board ? "Board" : "Client";
 		}
 
-		// the chamber's place in its chapter, from 1.
-		std::uint32_t chamber_number( std::size_t index ) noexcept {
-			std::uint32_t number{ };
-			for( std::size_t other = 0; other <= index; ++other ) {
-				if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode && cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
-					++number;
-			}
-
-			return number;
-		}
-
 		const char* chapter_kind( cm_mode_t mode ) noexcept {
 			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
 		}
 
+	}
+
+	std::uint32_t chamber_number( std::size_t index ) noexcept {
+		std::uint32_t number{ };
+		for( std::size_t other = 0; other <= index && index < cm_map_count; ++other ) {
+			if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode && cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
+				++number;
+		}
+
+		return number;
 	}
 
 	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept {

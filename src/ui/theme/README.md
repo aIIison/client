@@ -17,6 +17,12 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
+Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
+practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
+choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
+host swap, `warning` something that keeps an attempt from counting, `info` something that only
+keeps it from showing as verified. A new meaning gets a new icon.
+
 ## Using it
 
 A screen links the template and fills the body:

@@ -522,13 +522,14 @@ namespace p2sr::tests {
 			record( ticks_from_centiseconds( 1550, default_interval_per_tick ), 1100 );
 
 			// before the answer (nothing polls the boards yet): the local PB,
-			// once the store's worker has it, and Recent PBs lists both.
+			// once the store's worker has it, and Recent PBs lists its newest
+			// (one row per chamber, #877).
 			menu::menu_view_t view{ };
-			for( int attempt = 0; attempt < 500 && view.m_recent_count < 2; ++attempt ) {
+			for( int attempt = 0; attempt < 500 && std::strcmp( view.m_pb, "15.50" ) != 0; ++attempt ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 				menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
 			}
-			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 2;
+			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 1 && std::strcmp( view.m_recent[ 0 ].m_time, "15.50" ) == 0;
 
 			// the answer arrives with no lookup, history or peek: the board PB
 			// takes over the card, and the local PBs it beat leave Recent PBs.

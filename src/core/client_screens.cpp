@@ -227,6 +227,14 @@ namespace p2sr {
 			// run the client and everything it needs is there.
 			actions.m_swap_view = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
 			actions.m_swap      = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
+			// leaving a run whose timer goes asks first (#877): in Run mode,
+			// a challenge mode attempt or a fullgame run.
+			actions.m_run_going = []( void* context ) {
+				const auto& client = *static_cast< const Client* >( context );
+				return client.m_mode == run_mode_t::run &&
+				       ( client.m_timer.state( ) == timer::timer_state_t::running || client.m_fullgame.state( ) == timer::timer_state_t::running );
+			};
+			actions.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;

@@ -20,6 +20,10 @@ namespace p2sr::cm {
 	// single player chapters first, then the coop courses (cm_chapters).
 	inline constexpr std::size_t chapter_count{ sizeof( cm_chapters ) / sizeof( cm_chapters[ 0 ] ) };
 
+	// a chamber's place in its chapter or course (into cm_maps), from 1; 0
+	// for an index out of range.
+	std::uint32_t chamber_number( std::size_t index ) noexcept;
+
 	// a chamber's place (into cm_maps): "Chamber 02 · Chapter 1"; empty for
 	// an index out of range.
 	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept;

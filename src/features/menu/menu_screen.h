@@ -47,6 +47,10 @@ namespace p2sr::menu {
 		// once it is in (#643); null never waits.
 		bool ( *m_board_pending )( void* context, const char* map );
 		void* m_context;
+		// a Recent PBs row: the challenge mode browser at that chamber (#877).
+		bool ( *m_open_chamber )( void* context, const char* map ){ };
+		// a status bar item: Settings at the row with that label (#877).
+		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
 
 	class MenuScreen {
@@ -96,17 +100,28 @@ namespace p2sr::menu {
 		// rebuilds the view from the store and config.
 		void refresh( );
 
-		// the status bar: a few short items with a dot each (on or off).
+		// the status bar: a few short items with a dot each (on or off). each
+		// text is a Settings row's label, which a click opens.
 		void set_status( const char* const* texts, const bool* on, std::size_t count );
 
 		// the run badge in the corner (run_mode.h): its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down move through the entries, Left/Right between them
-		// and the Continue card, Enter activates, Tab switches the mode, F1
-		// opens the settings. key is RmlUi's key identifier.
+		// and the Continue card, Enter activates, Tab switches the mode, C
+		// opens the pre-run check, F1 opens the settings, Escape drops Quit's
+		// question. key is RmlUi's key identifier.
 		void key( std::int32_t key );
+		// Quit asks first: its second press quits (#877).
 		void activate( entry_t entry );
+
+		bool confirming_quit( ) const noexcept {
+			return m_confirm_quit;
+		}
+
+		// a Recent PBs row's chamber, and a status item's setting.
+		bool open_recent( std::int32_t index );
+		bool open_status( std::int32_t index );
 
 		entry_t focus( ) const noexcept {
 			return static_cast< entry_t >( m_focus );
@@ -127,8 +142,9 @@ namespace p2sr::menu {
 
 	private:
 		struct status_row_t {
-			char m_text[ 48 ];
-			bool m_on;
+			std::int32_t m_index;
+			char         m_text[ 48 ];
+			bool         m_on;
 		};
 
 		void publish( );
@@ -158,7 +174,8 @@ namespace p2sr::menu {
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };
 		std::uint32_t                          m_board_revision{ };
-		bool                                   m_waiting{ };  // bound: Continue's times are on their way
+		bool                                   m_waiting{ };       // bound: Continue's times are on their way
+		bool                                   m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
 		ChamberBackdrop                        m_backdrop;
 	};
 }
