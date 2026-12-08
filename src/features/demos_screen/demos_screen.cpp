@@ -194,8 +194,8 @@ namespace p2sr::demos {
 			length -= 4;
 		while( length > 0 && start[ length - 1 ] == ' ' )
 			--length;
-		// Windows drops a dot or a space at a name's end.
-		if( length == 0 || length > max_demo_name || start[ 0 ] == '.' || start[ length - 1 ] == '.' || start[ length - 1 ] == ' ' )
+		// Windows drops a dot at a name's end.
+		if( length == 0 || length > max_demo_name || start[ 0 ] == '.' || start[ length - 1 ] == '.' )
 			return false;
 		for( std::size_t at = 0; at < length; ++at ) {
 			const auto character = static_cast< unsigned char >( start[ at ] );
