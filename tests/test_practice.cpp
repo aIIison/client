@@ -824,13 +824,18 @@ namespace p2sr::tests {
 			std::vector< vector_t >        m_steers;     // velocities set alone
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
+			std::vector< std::string >     m_maps;     // the maps a demo was asked for
+			std::string                    m_no_demo;  // a map whose run has no demo of the partner
 
 			recorded_partner::sources_t sources( Events& events, Config& config ) {
 				recorded_partner::sources_t sources{ };
 				sources.m_events = &events;
 				sources.m_config = &config;
-				sources.m_demo   = []( void* context, const char*, robot_t, char* path, std::size_t size, std::int32_t* ticks ) {
+				sources.m_demo   = []( void* context, const char* map, robot_t, char* path, std::size_t size, std::int32_t* ticks ) {
                     auto& rig = *static_cast< partner_rig_t* >( context );
+                    rig.m_maps.emplace_back( map );
+                    if( rig.m_no_demo == map )
+                        return recorded_partner::demo_state_t::no_demo;
                     copy_text( path, size, rig.m_path.c_str( ) );
                     *ticks = 60;
                     return rig.m_state;
@@ -885,6 +890,7 @@ namespace p2sr::tests {
 
 			// the demo is read on its own thread; frames take it.
 			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			state.m_tick = 990;
 			const frame_event_t frame{ 1, 0.016f, &state };
 			for( int wait = 0; wait < 200 && rig.m_player < 0; ++wait ) {
@@ -954,18 +960,104 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
 			const bool blue = rig.m_player == 0 && rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "p2sr_switch_robot";
 
-			// another map: it stops.
-			events.dispatch( map_loaded_event_t{ "mp_coop_paint_come_along" } );
-			const bool other_map = !partner.armed( ) && rig.m_source == nullptr;
+			// a single-player map: the session ends.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			const bool other_map = !partner.armed( ) && !partner.session( ) && rig.m_source == nullptr;
 			partner.remove( );
 			std::printf( "    recorded partner: off %d refused %d orange %d driven %d stayed %d pulled %d synced %d ended %d stopped %d blue %d other %d\n", off, refused,
 			             orange, driven, stayed, pulled, synced, ended, stopped, blue, other_map );
 			return off && refused && orange && driven && stayed && pulled && synced && ended && stopped && blue && other_map;
 		}
 
+		// takes the partner's demo for a map: frames until the source drives
+		// the partner at the level's tick 5.
+		bool partner_drives( Events& events, partner_rig_t& rig, const char* map, std::int32_t start ) {
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), map );
+			state.m_tick = start;
+			const frame_event_t frame{ 1, 0.016f, &state };
+			events.dispatch( level_start_event_t{ map, start } );
+			for( int wait = 0; wait < 200; ++wait ) {
+				events.dispatch( frame );
+				player_command_t probe{ };
+				if( rig.m_source && rig.m_source( rig.m_source_context, start + 5, probe ) )
+					return true;
+				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+			}
+			return false;
+		}
+
+		// #854: the partner belongs to the session: a second coop map arms
+		// it for that map (a restart keeps it), a map without a demo plays
+		// without one and the next has one again; a single-player map, the
+		// menu, run mode or the feature off ends the session, and only the
+		// menu leaves it for the end screen's Next chamber.
+		bool test_recorded_partner_session( ) {
+			TempFolder    folder{ "recorded_partner_session" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+
+			// Doors, then Buttons: each map's demo, and the partner plays it.
+			const bool doors = partner.arm( "mp_coop_doors" ) && partner.session( ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			const bool restart = partner.armed( ) && rig.m_maps.back( ) == "mp_coop_doors" && rig.m_source != nullptr;
+			events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			const bool buttons = partner.armed( ) && partner.session( ) && rig.m_maps.back( ) == "mp_coop_race_2" && rig.m_source == nullptr &&
+			                     partner_drives( events, rig, "mp_coop_race_2", 3000 );
+
+			// a map without a demo of the partner: none, and it says so; the
+			// session goes on, and the next map has one again.
+			rig.m_no_demo = "mp_coop_laser_2";
+			events.dispatch( map_loaded_event_t{ "mp_coop_laser_2" } );
+			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 4000 } );
+			player_command_t probe{ };
+			const bool       no_demo = partner.session( ) && !rig.m_toasts.empty( ) && rig.m_toasts.back( ).find( "no demo" ) != std::string::npos &&
+			                     !( rig.m_source && rig.m_source( rig.m_source_context, 4005, probe ) );
+			events.dispatch( map_loaded_event_t{ "mp_coop_rat_maze" } );
+			const bool next = partner_drives( events, rig, "mp_coop_rat_maze", 5000 );
+
+			// the menu: the session ends, and Next chamber may carry it on
+			// until a map loads.
+			game_state_t menu{ };
+			events.dispatch( frame_event_t{ 1, 0.016f, &menu } );
+			const bool at_menu = !partner.session( ) && !partner.armed( ) && rig.m_source == nullptr && partner.left_to_menu( );
+			events.dispatch( map_loaded_event_t{ "mp_coop_rat_maze" } );
+			const bool menu_gone = !partner.left_to_menu( ) && !partner.armed( );
+
+			// started from a map, the menu before its load doesn't end it.
+			const bool rearmed = partner.arm( "mp_coop_doors" );
+			events.dispatch( frame_event_t{ 1, 0.016f, &menu } );
+			const bool before_load = rearmed && partner.session( ) && partner.armed( ) && !partner.left_to_menu( );
+
+			// a single-player map, run mode and the feature off end it too,
+			// without carrying it on.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			const bool single = !partner.session( ) && !partner.armed( ) && !partner.left_to_menu( );
+			partner.arm( "mp_coop_doors" );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool run_mode = !partner.session( ) && !partner.left_to_menu( );
+			partner.arm( "mp_coop_doors" );
+			partner.set_enabled( false );
+			const bool feature_off = !partner.session( ) && !partner.armed( );
+			events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			const bool stays_off = !partner.armed( );
+			partner.remove( );
+			std::printf( "    recorded partner session: doors %d restart %d buttons %d no demo %d next %d menu %d gone %d before load %d single %d run %d off %d %d\n", doors,
+			             restart, buttons, no_demo, next, at_menu, menu_gone, before_load, single, run_mode, feature_off, stays_off );
+			return doors && restart && buttons && no_demo && next && at_menu && menu_gone && before_load && single && run_mode && feature_off && stays_off;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner", test_recorded_partner },
+		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },

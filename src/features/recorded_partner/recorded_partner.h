@@ -31,9 +31,12 @@
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it, and the server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
-// or the player's death needs nothing of its own. It drives a
-// player and teleports it: practice only. Nothing allocates per frame; the
-// demo is read once, on a thread of its own.
+// or the player's death needs nothing of its own. The partner belongs to
+// the session, not to one map (#854): while it is on, every coop map that
+// loads arms it for that map; a single-player map, the menu, run mode or
+// the feature off ends it. It drives a player and teleports it: practice
+// only. Nothing allocates per frame; each map's demo is read once, on a
+// thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
 	inline constexpr const char* reach_setting{ "recorded_partner_reach" };
@@ -149,12 +152,25 @@ namespace p2sr::recorded_partner {
 		}
 
 		// a coop map is about to start in Solo Co-op with a partner from
-		// the boards; false when off or the map isn't coop. the caller starts
-		// the map and has switched to practice mode.
+		// the boards, and a session with it begins: each coop map that loads
+		// next arms it for that map. false when off or the map isn't coop.
+		// the caller starts the map and has switched to practice mode.
 		bool arm( const char* map );
 
-		// the partner stops and the player's own robot keeps its controls.
+		// the session ends: the partner stops and the player's own robot
+		// keeps its controls.
 		void stop( );
+
+		// a recorded-partner session is on.
+		bool session( ) const noexcept {
+			return m_session;
+		}
+
+		// the menu just ended a session and no map loaded since: the end
+		// screen's Next chamber carries it on.
+		bool left_to_menu( ) const noexcept {
+			return m_left_to_menu;
+		}
 
 		// a partner is set up for the map (its demo may still be on its way).
 		bool armed( ) const noexcept {
@@ -179,6 +195,8 @@ namespace p2sr::recorded_partner {
 		static void on_portal( void* context, const portal_placed_event_t& event );
 		static bool command_for( void* context, std::int32_t tick, player_command_t& command );
 
+		bool         arm_map( const char* map );
+		void         drop( );
 		void         frame( const game_state_t& state );
 		void         fetch( );
 		void         take_loaded( );
@@ -195,8 +213,14 @@ namespace p2sr::recorded_partner {
 		setting_id_t m_reach_setting{ invalid_setting };
 		setting_id_t m_cue_setting{ invalid_setting };
 
+		// the session: on from arm, a level of it started (the menu ends
+		// it only then), ended by the menu.
+		bool m_session{ };
+		bool m_session_started{ };
+		bool m_left_to_menu{ };
+
 		// the partner in play: its map, robot and demo, and where it stands.
-		char          m_map[ 64 ]{ };
+		char          m_map[ max_map_name ]{ };
 		robot_t       m_robot{ robot_t::orange };
 		bool          m_fetching{ };
 		bool          m_source_set{ };
