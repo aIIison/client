@@ -74,6 +74,9 @@ namespace p2sr {
 		m_engine.set_screen_lines( m_screen_lines.get( ) );
 		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );
 		m_engine.set_scene_draw( &UiBackend::DrawScene, &UiBackend::instance( ) );
+		// a test run never writes the player's own config (#866).
+		if( m_test_mode )
+			m_engine.keep_config_out_of_cloud( );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.

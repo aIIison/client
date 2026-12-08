@@ -10,6 +10,8 @@
 // - a second copy is allowed by VPROJECT (set for the child only) plus -allowmultiple;
 // - the profile lives in %TEMP%\p2sr-test with its own cfg, so the player's
 //   autoexec, saves and plugins are untouched and nothing is written to the install;
+//   its config.cfg is read-only, so the player's Steam Cloud config.cfg is never
+//   loaded into it nor written from it (docs/testing.md);
 // - the game is muted in the Windows mixer as soon as its audio session exists;
 // - its window is never shown or activated: SetForegroundWindow,
 //   BringWindowToTop, ShowWindow and the display-mode calls do nothing in the
@@ -62,7 +64,11 @@ public static class GameLauncher {
 		// no file transfers with a server: the game runs config.cfg, then
 		// autoexec.cfg, then config.cfg again, so these archived cvars hold
 		// only from here (the sv_ pair is on the command line, game_process.ps1).
-		File.WriteAllText(Path.Combine(profile, "cfg", "config.cfg"), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
+		// read-only, so the game's Steam Cloud copy (the player's own config)
+		// can't replace it at startup and the config writer refuses it before
+		// it would copy it into the cloud (docs/testing.md, #866).
+		File.WriteAllText(ConfigPath(profile), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
+		File.SetAttributes(ConfigPath(profile), FileAttributes.ReadOnly);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
 
@@ -157,10 +163,16 @@ public static class GameLauncher {
 		File.Copy(from, dst, true);
 	}
 
-	// the game's files stay locked for a moment after it exits
+	static string ConfigPath(string profile) { return Path.Combine(profile, "cfg", "config.cfg"); }
+
+	// a job's folder; the game's files stay locked for a moment after it exits
 	static bool Delete(string dir) {
 		for (int attempt = 0; attempt < 40; attempt++) {
 			try {
+				// the profile's read-only config.cfg (Launch); only that file, as the
+				// workshop maps are hard links to the install's own files
+				string config = ConfigPath(Path.Combine(dir, "portal2"));
+				if (File.Exists(config)) File.SetAttributes(config, FileAttributes.Normal);
 				if (Directory.Exists(dir)) Directory.Delete(dir, true);
 				return true;
 			} catch (IOException) {

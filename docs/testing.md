@@ -72,6 +72,36 @@ package the way a tester would.
 
 Nothing is written to the game folder.
 
+### The player's own config (#866)
+
+Portal 2 keeps `cfg/config.cfg` in Steam Cloud: `<Steam>/userdata/<account>/620/remote/cfg/`,
+per Steam account, whatever folder the game runs from. Until #866 a test copy loaded the
+player's cloud `config.cfg` over its profile's own at startup, and every config it wrote (at
+quit, or a script's `host_writeconfig <name>`) went back into the player's cloud folder: a test's
+`name2` and the launch's `cl_allowdownload 0` / `cl_allowupload 0` ended up in the player's
+config (docs/re/cloud_config.md). Now:
+- **Windows:** the test profile's `cfg/config.cfg` is read-only (`game_launcher.cs`). The game
+  can't copy the cloud's over it, and its config writer refuses it (`Config file
+  cfg/config.cfg is read-only!!`) before it would copy it into the cloud. This holds for the
+  stock game too (`bench.ps1`).
+- **Both:** the client's test mode (`-p2sr_test`) keeps `cl_cloud_settings` at 0 from the first
+  frame, so a config of any other name (`host_writeconfig p2sr_load_uncap.cfg`) is written into
+  the test profile only. The value is set without the ConVar's change callback, which would
+  write it into the player's registry.
+- **Linux:** the run still uses the install's own profile, so the game writes its config into
+  the game folder at quit and loads the player's cloud config; #868 gives it a profile of its
+  own.
+
+`tests/game/cloud_config.ps1` checks it: every file in the player's Portal 2 cloud folders, and
+Steam's cloud setting for the game, the same before and after a run that writes `config.cfg`
+and another config. It waits until no other Portal 2 is open, so the player's own game can't
+change the files during the run, and names files without the account folder.
+
+Each Windows test profile also leaves a `HKCU\Software\Valve\Source\<profile path>\Settings`
+registry key, named after its `%TEMP%\p2sr-test\<job>\portal2` folder: the engine's settings key
+for that game folder, apart from the player's own `portal2` key. Nothing of the player's is in
+it.
+
 ## Writing a test script
 
 A script is a text file in `tests/game/`, one step per line. `//` starts a comment. The steps
