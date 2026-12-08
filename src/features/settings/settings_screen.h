@@ -79,7 +79,7 @@ namespace p2sr::settings {
 		bool bind_navigation( ui_model_t model );
 
 		// the search's field and matches on that page too (#721): binds "query",
-		// "searching", "results" and "truncated" and the events
+		// "searching", "results", "found" and "truncated" and the events
 		// "search( text )", "search_key( key )" and "result( index )", which the
 		// document shows as the list does. after bind_navigation.
 		bool bind_search( ui_model_t model );
@@ -252,7 +252,9 @@ namespace p2sr::settings {
 		// pushes everything the document shows after the model changed.
 		void publish( );
 
-		// every model showing the search needs it again.
+		// the search changed: only the model whose field was typed in
+		// shows it (#910). Every other page's document stays as it is, so a
+		// key lays out one list, not one per document.
 		void publish_search( );
 
 		// every model the navigation is bound into needs these again.
@@ -282,8 +284,8 @@ namespace p2sr::settings {
 		bool         m_jump_instant{ };
 		bool         m_capturing{ };
 		char         m_query[ SettingsSearch::max_query ]{ };
-		bool         m_searching{ };
 		bool         m_truncated{ };
+		bool         m_found{ };  // the search has results (its list keeps rows when it hasn't)
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 
@@ -327,6 +329,9 @@ namespace p2sr::settings {
 			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 			bool            m_search;  // it shows the search too
 			page_jump_t     m_jump;    // where its list scrolls
+			// its search: the rows its list keeps, and whether it shows them.
+			std::size_t m_results;
+			bool        m_searching;
 		};
 
 		// a page's list scrolls to its sub-section (and row).
@@ -342,5 +347,8 @@ namespace p2sr::settings {
 		std::array< page_t, layout_page_count + max_pages > m_nav{ };
 		std::size_t                                         m_nav_count{ };
 		std::array< navigation_t, max_pages + 1 >           m_navigation{ };
+		// the model whose search field was typed in last; the list's own
+		// when none was.
+		ui_model_t m_searcher{ invalid_model };
 	};
 }

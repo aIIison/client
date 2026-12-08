@@ -208,6 +208,11 @@ bool Context::Update()
 	{
 		if (auto doc = root->GetChild(i)->GetOwnerDocument())
 		{
+			// p2sr patch (#910, third_party/rmlui/P2SR_PATCHES.md): a hidden
+			// document isn't laid out. Its layout stays dirty, and the frame it
+			// shows lays it out before it is drawn, as it updates it (#758).
+			if (!doc->IsVisible())
+				continue;
 			doc->UpdateLayout();
 			doc->UpdatePosition();
 		}
