@@ -54,7 +54,7 @@ namespace p2sr::preflight {
 		}
 
 		// "Unverified fixes on" is any active pending row but the modpacks
-		// row (the modpacks have their own reason), or a display adjustment.
+		// row (the modpacks have their own reason).
 		void add_fixes( const setup_t& setup, writer_t& writer ) {
 			const std::size_t before = writer.count( );
 			for( std::size_t index = 0; index < feature_count; ++index ) {
@@ -67,10 +67,6 @@ namespace p2sr::preflight {
 				if( line )
 					line->m_feature = static_cast< std::int32_t >( index );
 			}
-			if( setup.m_render_scale < 1.0f )
-				writer.add( fix_t::render_scale, false, "Render scale below 100%", "Verifiers haven't approved rendering at a lower scale yet. Times still count.", "Set to 100%" );
-			if( setup.m_intensity != 1.0f )
-				writer.add( fix_t::intensity, false, "Intensity isn't 1.0", "Verifiers haven't approved changing the picture's intensity yet. Times still count.", "Set to 1.0" );
 			// the badge saw something this can't name: say so rather than nothing.
 			if( writer.count( ) == before )
 				writer.add( fix_t::none, false, "Unverified fixes on", "Something verifiers haven't approved yet is on. Times still count.", "" );

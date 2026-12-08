@@ -34,13 +34,6 @@ namespace p2sr {
 	// (borderless included); in exclusive fullscreen only r_intensity is left.
 	bool final_pass( bool windowed, float monitor_gamma, float intensity, final_pass_t& pass ) noexcept;
 
-	// Render scale below 100% or an intensity other than 1 is not yet
-	// approved by verifiers: the run badge counts either like an unverified
-	// fix. Brightness (mat_monitorgamma) is the game's own and never counts.
-	constexpr bool display_unverified( float viewport_scale, float intensity ) noexcept {
-		return viewport_scale < 1.0f || intensity != 1.0f;
-	}
-
 	// describe one low-resolution view and the slot it must fill. Portal 2
 	// preserves split-screen origins while scaling only each slot's dimensions.
 	struct viewport_scale_t {
@@ -131,13 +124,6 @@ namespace p2sr {
 		// frame before the monitor-gamma curve. 1.0 is neutral.
 		float intensity( ) const noexcept {
 			return m_intensity.load( std::memory_order_relaxed );
-		}
-
-		// display_unverified( ) for the current values; false until install( ).
-		// game thread, read by the run badge every frame: one cvar read and
-		// one load.
-		bool unverified( ) const noexcept {
-			return m_viewport_scale && display_unverified( m_viewport_scale->value_float( ), intensity( ) );
 		}
 
 		void set_intensity( float intensity ) noexcept {

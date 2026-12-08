@@ -21,17 +21,15 @@ namespace p2sr::tests {
 			return 1u << static_cast< std::uint32_t >( reason );
 		}
 
-		// a run mode setup with every row installed, at its default; for the
-		// fixes reason the render scale is below 100%. no row is pending
-		// approval since #769 but the modpacks, which have their own reason.
+		// a run mode setup with every row installed, at its default. no row is
+		// pending approval since #769 but the modpacks, which have their own
+		// reason, so the fixes reason gives the line for what it can't name.
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons };
 			setup.m_mode   = run_mode_t::run;
 			setup.m_values = default_features( );
 			setup.m_available.fill( true );
-			if( reasons & bit( reason_t::fixes ) )
-				setup.m_render_scale = 0.75f;
 			return setup;
 		}
 
@@ -40,7 +38,8 @@ namespace p2sr::tests {
 		}
 
 		// every reason the badge can give is a line with a fix or a note on
-		// when it clears; the ones that stop an attempt counting say so.
+		// when it clears, but the fixes' line for what it can't name; the ones
+		// that stop an attempt counting say so.
 		bool test_every_reason( ) {
 			bool ok = true;
 			for( std::size_t index = 0; index < static_cast< std::size_t >( reason_t::count ); ++index ) {
@@ -49,7 +48,7 @@ namespace p2sr::tests {
 				std::size_t count  = lines_for( stock_setup( bit( reason ) ), lines );
 				bool        usable = count > 0;
 				for( std::size_t at = 0; at < count; ++at ) {
-					usable = usable && ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] ) && lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
+					usable = usable && ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) && lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
 					usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) && lines[ at ].m_index == static_cast< std::int32_t >( at );
 				}
 				if( !usable )
@@ -64,7 +63,7 @@ namespace p2sr::tests {
 			};
 			return ok && fix_of( reason_t::practice ) == fix_t::run_mode && fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none && fix_of( reason_t::mods ) == fix_t::mods_off &&
-			       fix_of( reason_t::fixes ) == fix_t::render_scale && fix_of( reason_t::modpacks ) == fix_t::modpacks_off;
+			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off;
 		}
 
 		// a legal setup has no lines; the counting reasons come first, in the
@@ -75,27 +74,19 @@ namespace p2sr::tests {
 
 			const std::size_t count = lines_for( stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) ), lines );
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
-			       text_is( lines[ 2 ].m_title, "Render scale below 100%" ) && !lines[ 2 ].m_counts && text_is( lines[ 3 ].m_title, "Modpacks loaded" ) && !lines[ 3 ].m_counts;
+			       text_is( lines[ 2 ].m_title, "Unverified fixes on" ) && !lines[ 2 ].m_counts && text_is( lines[ 3 ].m_title, "Modpacks loaded" ) && !lines[ 3 ].m_counts;
 		}
 
-		// "Unverified fixes on" splits into what is behind it: Render scale,
-		// Intensity and each pending row with its own switch (none since
-		// #769, even with every row on), and a line for something it can't name.
+		// "Unverified fixes on" splits into each pending row with its own
+		// switch (none since #769, even with every row on: the modpacks row
+		// has its own reason), and a line for something it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
-			setup.m_intensity = 1.2f;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 2 && static_cast< fix_t >( lines[ 0 ].m_fix ) == fix_t::render_scale && text_is( lines[ 0 ].m_button, "Set to 100%" ) &&
-			          static_cast< fix_t >( lines[ 1 ].m_fix ) == fix_t::intensity && lines[ 1 ].m_feature == -1;
-
-			// the modpacks row has its own reason.
-			setup.m_render_scale = 1.0f;
-			setup.m_intensity    = 1.0f;
-			count                = lines_for( setup, lines );
-			ok                   = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix;
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
 
 			// in practice mode practice_only rows don't count as pending.
 			setup = stock_setup( bit( reason_t::practice ) );
@@ -105,16 +96,16 @@ namespace p2sr::tests {
 
 		// a fix that holds a while says until when, in place of its button.
 		bool test_waiting( ) {
-			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) | bit( reason_t::mods ) | bit( reason_t::modpacks ) );
+			preflight::setup_t setup = stock_setup( bit( reason_t::mods ) | bit( reason_t::modpacks ) );
 			line_t             lines[ preflight::max_lines ]{ };
 			std::size_t        count = lines_for( setup, lines );
-			bool               ok    = count == 3 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && lines[ 2 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
+			bool               ok    = count == 2 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
 
 			setup.m_mods_next_off    = true;
 			setup.m_modpacks_leaving = true;
 			count                    = lines_for( setup, lines );
-			ok                       = ok && count == 3 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) && lines[ 1 ].m_can_fix &&
-			     text_is( lines[ 1 ].m_title, "Render scale below 100%" ) && !lines[ 2 ].m_can_fix && text_is( lines[ 2 ].m_when, "Leaving the map" );
+			ok                       = ok && count == 2 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) && !lines[ 1 ].m_can_fix &&
+			     text_is( lines[ 1 ].m_when, "Leaving the map" );
 
 			// too little room drops the rest, never writes past it.
 			line_t one[ 1 ]{ };
@@ -136,14 +127,14 @@ namespace p2sr::tests {
 			preflight::PreflightScreen m_screen;
 
 			bool start( ) {
-				m_log.m_setup = stock_setup( bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::plugins ) );
+				m_log.m_setup = stock_setup( bit( reason_t::practice ) | bit( reason_t::plugins ) | bit( reason_t::modpacks ) );
 				preflight::preflight_actions_t actions{ };
 				actions.m_context = &m_log;
 				actions.m_read    = []( void* context, preflight::setup_t& setup ) {
                     setup = static_cast< const log_t* >( context )->m_setup;
 				};
-				// Switch to Run clears the practice line, Set to 100% the
-				// render scale's.
+				// Switch to Run clears the practice line, Turn them off the
+				// modpacks'.
 				actions.m_fix = []( void* context, fix_t fix, feature_t ) {
 					auto& log = *static_cast< log_t* >( context );
 					if( fix == fix_t::run_mode ) {
@@ -151,10 +142,9 @@ namespace p2sr::tests {
 						log.m_log += "run;";
 						return true;
 					}
-					if( fix == fix_t::render_scale ) {
-						log.m_setup.m_render_scale = 1.0f;
-						log.m_setup.m_badge.m_reasons &= ~bit( reason_t::fixes );
-						log.m_log += "scale;";
+					if( fix == fix_t::modpacks_off ) {
+						log.m_setup.m_badge.m_reasons &= ~bit( reason_t::modpacks );
+						log.m_log += "packs;";
 						return true;
 					}
 					log.m_log += "other;";
@@ -185,7 +175,7 @@ namespace p2sr::tests {
 
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.showing( ) && rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
-			// practice (fix), plugins (next start), render scale (fix).
+			// practice (fix), plugins (next start), modpacks (fix).
 			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) && !screen.line( 1 ).m_can_fix;
 
 			screen.key( ui_key::enter );
@@ -195,8 +185,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			screen.key( ui_key::up );
 			const bool stays = screen.focus( ) == 1;
-			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;scale;" && screen.line_count( ) == 1 && screen.focus( ) == -1;
-			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;scale;";
+			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;packs;" && screen.line_count( ) == 1 && screen.focus( ) == -1;
+			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;packs;";
 
 			// nothing left: Run · legal.
 			rig.m_log.m_setup = stock_setup( 0 );
