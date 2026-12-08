@@ -76,6 +76,37 @@ namespace p2sr::console {
 				height.m_maximum     = max_height;
 				m_height_setting     = config.add( height );
 			}
+
+			// developer 1 by default, as the client's console shows the
+			// game's developer lines dimmed; contimes stays the game's 8.
+			m_developer_setting = config.find( developer_setting );
+			if( m_developer_setting == invalid_setting ) {
+				setting_info_t developer{ };
+				developer.m_name        = developer_setting;
+				developer.m_owner       = "client";
+				developer.m_section     = "Console";
+				developer.m_label       = "Developer messages";
+				developer.m_description = "Show the game's developer messages in the console and, for a few seconds, at the top left of the screen.";
+				developer.m_type        = setting_type_t::toggle;
+				developer.m_default     = 1;
+				m_developer_setting     = config.add( developer );
+			}
+			m_notify_setting = config.find( notify_lines_setting );
+			if( m_notify_setting == invalid_setting ) {
+				setting_info_t notify{ };
+				notify.m_name        = notify_lines_setting;
+				notify.m_owner       = "client";
+				notify.m_section     = "Console";
+				notify.m_label       = "Lines at the top left";
+				notify.m_description = "How many recent console lines show at the top left of the screen while developer messages are on; 0 shows none.";
+				notify.m_type        = setting_type_t::integer;
+				notify.m_default     = default_notify_lines;
+				notify.m_minimum     = 0;
+				notify.m_maximum     = max_notify_lines;
+				m_notify_setting     = config.add( notify );
+			}
+			m_listening_config      = config.add_listener( &on_setting, this );
+			m_apply_engine_settings = true;
 		}
 
 		Ui& ui  = *m_sources.m_ui;
@@ -258,6 +289,9 @@ namespace p2sr::console {
 	void Console::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		if( m_sources.m_config && m_listening_config )
+			m_sources.m_config->remove_listener( &on_setting, this );
+		m_listening_config = false;
 		if( m_installed )
 			save_history( );
 		if( m_sources.m_ui && m_model != invalid_model ) {
@@ -597,25 +631,45 @@ namespace p2sr::console {
 
 	// Tab: the next suggestion (Shift+Tab the one before) goes into the line;
 	// the list stays the one for what was typed until something else is.
+	// every match, not only the ones the list shows (#847): the list scrolls
+	// with the choice. after a command's name and a space, Tab goes through
+	// the lines the game's own completion offers (map names for map, say)
+	// once the frame has them; until then it does nothing, so a value typed
+	// after a name is never replaced by the bare name.
 	void Console::cycle( bool back ) {
 		if( !m_cycling ) {
 			m_cycle_prefix = m_input.text( );
 			m_cycling      = true;
 			m_selected     = -1;
+			m_first_shown  = 0;
 		}
 
-		const command_entry_t* matches[ suggestion_capacity ]{ };
-		const std::size_t      count = m_completions.match( m_cycle_prefix.c_str( ), matches, suggestion_capacity );
-		if( count == 0 ) {
+		const char*       prefix    = m_cycle_prefix.c_str( );
+		const bool        arguments = typing_arguments( prefix );
+		const std::size_t total     = arguments ? ( argument_list( prefix ) ? m_arguments.size( ) : 0 ) : m_completions.total( prefix );
+		if( total == 0 ) {
 			m_cycling = false;
 			return;
 		}
 
-		const auto total = static_cast< std::int32_t >( count );
-		m_selected       = m_selected < 0 ? ( back ? total - 1 : 0 ) : ( m_selected + ( back ? total - 1 : 1 ) ) % total;
-		m_input.set( ( matches[ m_selected ]->m_name + ' ' ).c_str( ) );
+		m_selected    = cycle_index( m_selected, total, back );
+		m_first_shown = shown_first( m_first_shown, m_selected, suggestion_capacity );
+		if( arguments ) {
+			m_input.set( m_arguments[ static_cast< std::size_t >( m_selected ) ].m_name.c_str( ) );
+		} else {
+			const command_entry_t* match[ 1 ]{ };
+			if( m_completions.match( prefix, match, 1, static_cast< std::size_t >( m_selected ) ) == 0 ) {
+				m_cycling = false;
+				return;
+			}
+			m_input.set( ( match[ 0 ]->m_name + ' ' ).c_str( ) );
+		}
 		m_history.reset( );
 		++m_state_revision;
+	}
+
+	bool Console::argument_list( const char* typed ) const {
+		return m_arguments_known && !m_arguments.empty( ) && m_arguments_for == typed;
 	}
 
 	// whether the suggestion list is up: something typed matches a command,
@@ -624,8 +678,12 @@ namespace p2sr::console {
 		if( m_history.browsing( ) )
 			return false;
 
+		const char* typed = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+		if( argument_list( typed ) )
+			return true;
+
 		const command_entry_t* match[ 1 ]{ };
-		return m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), match, 1 ) > 0;
+		return m_completions.match( typed, match, 1 ) > 0;
 	}
 
 	// Up and Down: the history, the line typed so far kept as a draft.
@@ -663,6 +721,8 @@ namespace p2sr::console {
 			refresh_keys( );
 
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
+		if( m_apply_engine_settings && enabled )
+			apply_engine_settings( );
 		if( m_toggle.exchange( false, std::memory_order_acquire ) ) {
 			if( m_open )
 				close( );
@@ -712,6 +772,7 @@ namespace p2sr::console {
 			os::copy_text( clipboard.c_str( ) );
 		if( paste_now )
 			paste( );
+		refresh_arguments( );
 
 		// the height setting, read live: the settings screen may change it while the console is open.
 		if( m_sources.m_config && m_height_setting != invalid_setting ) {
@@ -770,21 +831,91 @@ namespace p2sr::console {
 		m_completions.finish( );
 	}
 
+	// the game's completion of what's typed after a command's name, asked
+	// only when that text changes: the game's function may look through its
+	// files. what Tab cycles from is what's asked while it cycles.
+	void Console::refresh_arguments( ) {
+		std::string wanted;
+		{
+			const std::lock_guard lock{ m_mutex };
+			const char*           typed = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+			if( !typing_arguments( typed ) ) {
+				if( m_arguments_known ) {
+					m_arguments.clear( );
+					m_arguments_for.clear( );
+					m_arguments_known = false;
+					++m_state_revision;
+				}
+				return;
+			}
+			if( m_arguments_known && m_arguments_for == typed )
+				return;
+			wanted = typed;
+		}
+
+		std::vector< command_entry_t > found;
+		if( m_sources.m_arguments ) {
+			m_sources.m_arguments(
+			    m_sources.m_context, wanted.c_str( ),
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< command_entry_t >* >( context )->push_back( { line, std::string{} } );
+			    },
+			    &found );
+		}
+
+		const std::lock_guard lock{ m_mutex };
+		m_arguments.swap( found );
+		m_arguments_for   = wanted;
+		m_arguments_known = true;
+		++m_state_revision;
+	}
+
+	// developer and contimes as the settings say; at the first frame and
+	// whenever one of them changes.
+	void Console::apply_engine_settings( ) {
+		m_apply_engine_settings = false;
+		if( !m_sources.m_config || m_developer_setting == invalid_setting || m_notify_setting == invalid_setting )
+			return;
+
+		const auto run = m_sources.m_apply ? m_sources.m_apply : m_sources.m_run;
+		char       line[ 32 ];
+		std::snprintf( line, sizeof( line ), "developer %d", m_sources.m_config->toggle( m_developer_setting ) ? 1 : 0 );
+		run( m_sources.m_context, line );
+		std::snprintf( line, sizeof( line ), "contimes %d", static_cast< int >( m_sources.m_config->integer( m_notify_setting ) ) );
+		run( m_sources.m_context, line );
+	}
+
+	void Console::on_setting( void* context, setting_id_t setting ) {
+		auto& console = *static_cast< Console* >( context );
+		if( setting == console.m_developer_setting || setting == console.m_notify_setting )
+			console.m_apply_engine_settings = true;
+	}
+
 	// what the screen shows besides the output: the suggestions, the fields
 	// and the menu.
 	void Console::build_fields( ) {
 		const std::lock_guard  lock{ m_mutex };
+		const char*            typed = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+		const std::size_t      first = m_cycling ? m_first_shown : 0;
 		const command_entry_t* matches[ suggestion_capacity ]{ };
-		const std::size_t      count = m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), matches, suggestion_capacity );
+		std::size_t            count{ };
+		const bool             arguments = argument_list( typed );
+		if( arguments ) {
+			// the game's lines for the command's arguments: whole lines, no value or help.
+			for( std::size_t index = first; index < m_arguments.size( ) && count < suggestion_capacity; ++index )
+				matches[ count++ ] = &m_arguments[ index ];
+		} else {
+			count = m_completions.match( typed, matches, suggestion_capacity, first );
+		}
 		for( std::size_t index = 0; index < count; ++index ) {
 			suggestion_t&          suggestion = m_suggestions[ index ];
 			const command_entry_t& entry      = *matches[ index ];
-			const char*            value      = m_sources.m_value ? m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) ) : nullptr;
+			const char*            value      = !arguments && m_sources.m_value ? m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) ) : nullptr;
 			copy_text( suggestion.m_name, entry.m_name );
 			copy_text( suggestion.m_value, value ? value : "" );
 			first_line( suggestion.m_help, sizeof( suggestion.m_help ), entry.m_help );
 			suggestion.m_variable = value != nullptr;
-			suggestion.m_selected = static_cast< std::int32_t >( index ) == m_selected;
+			suggestion.m_selected = static_cast< std::int32_t >( first + index ) == m_selected;
 		}
 		m_suggestion_count = count;
 

@@ -87,4 +87,38 @@ namespace p2sr {
 		return true;
 	}
 
+	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit, void* context ) {
+		if( !cvar || !cvar->valid( ) || !line || !visit )
+			return false;
+
+		while( *line == ' ' || *line == '\t' )
+			++line;
+		char        name[ 64 ];
+		std::size_t length{ };
+		while( line[ length ] && line[ length ] != ' ' && line[ length ] != '\t' && length + 1 < sizeof( name ) ) {
+			name[ length ] = line[ length ];
+			++length;
+		}
+		name[ length ] = '\0';
+		if( length == 0 || ( line[ length ] != ' ' && line[ length ] != '\t' ) )
+			return false;
+
+		// a variable has no completion; what's left is a ConCommand.
+		if( cvar->FindVar( name ) )
+			return false;
+		const auto* command = static_cast< const con_command_t* >( cvar->FindCommand( name ) );
+		if( !command || ( command->m_callback_flags & con_command_t::has_completion ) == 0 || ( command->m_callback_flags & con_command_t::callback_interface ) != 0 ||
+		    !command->m_completion_callback )
+			return false;
+
+		char      lines[ con_command_t::completion_max_items ][ con_command_t::completion_item_length ]{ };
+		const int count = command->m_completion_callback( line, lines );
+		for( int index = 0; index < count && index < con_command_t::completion_max_items; ++index ) {
+			lines[ index ][ con_command_t::completion_item_length - 1 ] = '\0';
+			if( lines[ index ][ 0 ] )
+				visit( context, lines[ index ] );
+		}
+		return true;
+	}
+
 }

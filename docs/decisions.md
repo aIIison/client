@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The console: developer on, its settings, the game's completion
+**Decision:** the client's console starts with the game's developer messages on, with settings
+for them and the on-screen line count. It offers the game's own argument completion (map names
+for `map`, say), and Tab goes through every match, not only the ones shown.
+**Means:** #847: *Settings > Client > Console* gets **Developer messages** (on by default:
+`developer 1`) and **Lines at the top left** (`contimes`, 8 by default, 0 to 32). The
+console's own filter field is the console filter. The game's completion function runs on the
+game thread when the typed line changes (docs/re/console.md). The suggestion list shows 8 at a
+time and scrolls with Tab. Tab after a value typed without a completion no longer replaces it
+with the bare command name.
+
 ### 2026-12-07 · maintainer · In coop the host's Run / Practice mode is both players'
 **Decision:** in coop, the host's Run or Practice mode applies to the guest too: the guest
 follows each switch, can't switch on its own, and gets the practice tools the game allows a

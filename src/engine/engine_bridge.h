@@ -210,6 +210,12 @@ namespace p2sr {
 			return p2sr::visit_console_commands( m_interfaces.cvar( ), visit, context );
 		}
 
+		// the game's own completion of a command's arguments (#847); game
+		// thread only, when the typed line changes.
+		bool visit_command_arguments( const char* line, console_argument_visit_fn_t visit, void* context ) const {
+			return !m_hooks_removed && p2sr::visit_command_arguments( m_interfaces.cvar( ), line, visit, context );
+		}
+
 		// a console variable's value as text; null for a command, an unknown
 		// name, or before the console is reached. game thread only.
 		const char* console_variable( const char* name ) const;

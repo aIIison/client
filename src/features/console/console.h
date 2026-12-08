@@ -24,7 +24,9 @@
 // lines, Ctrl+A all of it; Ctrl+C, the Copy button or a right click's Copy
 // copies the selection (everything shown when nothing is selected). The
 // input line keeps a history (saved in the user data folder), completes
-// command and variable names with each variable's value and help, and
+// command and variable names with each variable's value and help, and a
+// command's arguments through the game's own completion (map names for map;
+// #847), Tab going through every match while the list of 8 scrolls, and
 // selects with Shift and the arrows, a drag or Ctrl+A for Ctrl+C and Ctrl+X;
 // Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is bound to, ` by
@@ -47,12 +49,18 @@ namespace p2sr::console {
 		ConsoleLog* ( *m_log )( void* context );
 		// every command and variable, for completion.
 		bool ( *m_commands )( void* context, console_command_visit_fn_t visit, void* visit_context );
+		// the game's own completion of a command's arguments (#847): each
+		// whole line it offers for what's typed. null: names only.
+		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit, void* visit_context );
 		// a variable's value; null for a command.
 		const char* ( *m_value )( void* context, const char* name );
 		// what an engine key code is bound to; null for nothing.
 		const char* ( *m_binding )( void* context, std::int32_t code );
 		// runs one line, as typed into the console.
 		void ( *m_run )( void* context, const char* line );
+		// runs one of the console's own settings (developer, contimes)
+		// without echoing it. null: m_run.
+		void ( *m_apply )( void* context, const char* line );
 		void* m_context;
 
 		std::string m_history_path;  // empty: the history isn't kept
@@ -75,6 +83,12 @@ namespace p2sr::console {
 		// how far down the screen the bar reaches, in percent of its height.
 		static constexpr const char*  height_setting = "console_height";
 		static constexpr std::int32_t default_height{ 40 };
+		// the game's developer messages and how many lines its notify area
+		// at the top left keeps (developer, contimes; #847).
+		static constexpr const char*  developer_setting    = "console_developer";
+		static constexpr const char*  notify_lines_setting = "console_notify_lines";
+		static constexpr std::int32_t default_notify_lines{ 8 };
+		static constexpr std::int32_t max_notify_lines{ 32 };
 
 		// rows bound: more than the screen shows at once, so it is always full.
 		static constexpr std::size_t row_capacity{ 64 };
@@ -183,19 +197,25 @@ namespace p2sr::console {
 		void copy_field( bool cut );
 		bool suggesting( ) const;
 		void cycle( bool back );
+		// typed's arguments as the game completes them are known and some
+		// are offered; under the lock.
+		bool argument_list( const char* typed ) const;
 		void browse( bool older );
 		void scroll_by( std::ptrdiff_t lines );
 
 		// the frame's parts, game thread.
-		void refresh_keys( );
-		void refresh_commands( );
-		void build_fields( );
-		void build_rows( ConsoleLog& log );
-		void copy_output( ConsoleLog& log );
-		void paste( );
-		void load_history( );
-		void save_history( );
-		void publish( );
+		void        refresh_keys( );
+		void        refresh_commands( );
+		void        refresh_arguments( );
+		void        apply_engine_settings( );
+		static void on_setting( void* context, setting_id_t setting );
+		void        build_fields( );
+		void        build_rows( ConsoleLog& log );
+		void        copy_output( ConsoleLog& log );
+		void        paste( );
+		void        load_history( );
+		void        save_history( );
+		void        publish( );
 
 		bool console_key( std::int32_t code ) const noexcept;
 
@@ -215,38 +235,48 @@ namespace p2sr::console {
 		std::atomic< std::uint64_t > m_keys[ 2 ]{ };
 
 		// the console's own state, changed by the UI's events.
-		mutable std::mutex         m_mutex;
-		LineEditor                 m_input;
-		LineEditor                 m_filter;
-		std::string                m_draft;  // the line before history browsing
-		History                    m_history;
-		bool                       m_history_dirty{ };
-		field_t                    m_field{ field_t::input };
-		std::size_t                m_scroll{ };
-		std::uint64_t              m_anchor{ };
-		bool                       m_anchored{ };
-		OutputSelection            m_selection;
-		bool                       m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
-		drag_t                     m_drag{ drag_t::none };
-		bool                       m_menu{ };  // the right click's menu shows
-		std::int32_t               m_menu_x{ };
-		std::int32_t               m_menu_y{ };
-		std::uint64_t              m_row_lines[ row_capacity ]{ };  // the shown rows' lines, for the UI's events
-		std::size_t                m_row_line_count{ };
-		std::string                m_clipboard;  // goes on the clipboard at the next frame
-		bool                       m_put_clipboard{ };
-		std::int32_t               m_selected{ -1 };  // the suggestion Tab chose
-		std::string                m_cycle_prefix;    // what was typed before Tab
-		bool                       m_cycling{ };
-		std::vector< std::string > m_pending;  // lines to run at the next frame
-		bool                       m_close{ };
-		bool                       m_copy{ };
-		bool                       m_paste{ };  // the clipboard goes into the field at the next frame
-		bool                       m_clear{ };
-		std::uint32_t              m_state_revision{ 1 };
+		mutable std::mutex m_mutex;
+		LineEditor         m_input;
+		LineEditor         m_filter;
+		std::string        m_draft;  // the line before history browsing
+		History            m_history;
+		bool               m_history_dirty{ };
+		field_t            m_field{ field_t::input };
+		std::size_t        m_scroll{ };
+		std::uint64_t      m_anchor{ };
+		bool               m_anchored{ };
+		OutputSelection    m_selection;
+		bool               m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
+		drag_t             m_drag{ drag_t::none };
+		bool               m_menu{ };  // the right click's menu shows
+		std::int32_t       m_menu_x{ };
+		std::int32_t       m_menu_y{ };
+		std::uint64_t      m_row_lines[ row_capacity ]{ };  // the shown rows' lines, for the UI's events
+		std::size_t        m_row_line_count{ };
+		std::string        m_clipboard;  // goes on the clipboard at the next frame
+		bool               m_put_clipboard{ };
+		std::int32_t       m_selected{ -1 };  // the suggestion Tab chose, among all of them
+		std::size_t        m_first_shown{ };  // the first suggestion the list shows while Tab cycles
+		std::string        m_cycle_prefix;    // what was typed before Tab
+		bool               m_cycling{ };
+		// the game's completion of a command's arguments, for m_arguments_for
+		// (the frame fills it, #847).
+		std::vector< command_entry_t > m_arguments;
+		std::string                    m_arguments_for;
+		bool                           m_arguments_known{ };
+		std::vector< std::string >     m_pending;  // lines to run at the next frame
+		bool                           m_close{ };
+		bool                           m_copy{ };
+		bool                           m_paste{ };  // the clipboard goes into the field at the next frame
+		bool                           m_clear{ };
+		std::uint32_t                  m_state_revision{ 1 };
 
 		// the frame's own.
 		Completions   m_completions;
+		setting_id_t  m_developer_setting{ invalid_setting };
+		setting_id_t  m_notify_setting{ invalid_setting };
+		bool          m_listening_config{ };
+		bool          m_apply_engine_settings{ true };  // developer and contimes go to the game at the next frame
 		std::uint32_t m_built_revision{ };
 		std::uint64_t m_built_log{ ~0ull };
 		bool          m_rows_stale{ true };

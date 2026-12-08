@@ -38,6 +38,9 @@ namespace p2sr {
 		// the CCommand.
 		static constexpr std::uint8_t has_completion{ 0x01 };
 		static constexpr std::uint8_t new_callback{ 0x02 };
+		// the callbacks are interfaces, not functions; ConCommand's function
+		// constructor clears it (docs/re/console.md, #847).
+		static constexpr std::uint8_t callback_interface{ 0x04 };
 
 		con_command_t( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
 

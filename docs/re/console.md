@@ -100,6 +100,38 @@ and it hooks two VMT slots.
 - **Risks:** a different `CCvar` layout would make the walk read the wrong field; the walk stops
   at a null `m_pNext` or the entry cap, and only names with text are listed.
 
+### ConCommand's completion function (#847)
+
+- **Module:** `engine.dll` (installed build); the same `ConCommand` code is linked into every
+  module that registers commands.
+- **Function:** the `ConCommand` constructor `0x10278690` (a `thiscall`: name, command
+  function, help, flags, completion function). It stores the completion function at `+0x1c`
+  (`m_completion_callback`) and sets the flags byte at `+0x20` (`m_callback_flags`) to
+  `old & 0xFA | 2 | (completion != 0)`: bit `0x01` is "has a completion function", bit `0x02`
+  "the command function takes a `CCommand`", and this constructor clears bit `0x04`, which
+  marks the callbacks as interfaces instead of functions.
+- **Seen:** `changelevel` (`0x103370f0`, completion `0x1019e4b0`) and `playdemo`
+  (`0x1032e930`, completion `0x1007cf00`) register through it. `playdemo`'s completion is
+  `int __cdecl( const char* partial, char ( * )[ 64 ] )`, as `con_command_t` declares it: it
+  gets the whole typed line and writes whole suggested lines.
+- **Used by:** `src/engine/console_capture.cpp: visit_command_arguments`, for the console's
+  argument completion. It finds the first word with `FindVar` (null: not a variable) and
+  `FindCommand` (slot 13), and calls the completion function only when bit `0x01` is set,
+  bit `0x04` is clear and the pointer isn't null. At most `completion_max_items` (64) lines of
+  64 bytes; each is cut at its last byte.
+- **Signature (Windows):** the `con_command_t` layout (`static_assert` size 36) and
+  `callback_interface` (`0x04`); no new address.
+- **Signature (Linux):** the same `con_command_t` layout, which the client already uses to
+  register its own commands on Linux. No Linux-only value is added.
+- **How found:** IDA on a copy of the installed `engine.dll`: xrefs to the `changelevel` and
+  `playdemo` strings lead to their registrations, which call the constructor.
+- **Seen in game:** `tests/game/console_completion.cfg` (Windows): `map sp_a1_intro` listed 7
+  lines starting at `map sp_a1_intro1`, and Tab put `map sp_a1_intro1`, then
+  `map sp_a1_intro2`, in the line.
+- **Confidence:** observed. **Status:** verified (Windows, static and in game). Linux: unit
+  tests only.
+- **Risks:** a command whose completion is an interface is skipped (no list, as before).
+
 ### IEngineVGui::ShowConsole and the console commands
 
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux).

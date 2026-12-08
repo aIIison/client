@@ -487,8 +487,13 @@ namespace p2sr {
 			sources.m_context  = &client;
 			sources.m_log      = member_callback< &Client::m_engine, &EngineBridge::console_log >;
 			sources.m_commands = member_callback< &Client::m_engine, &EngineBridge::visit_console_commands >;
-			sources.m_value    = member_callback< &Client::m_engine, &EngineBridge::console_variable >;
-			sources.m_binding  = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+			// the game's own argument completion, map names for map say (#847).
+			sources.m_arguments = member_callback< &Client::m_engine, &EngineBridge::visit_command_arguments >;
+			sources.m_apply     = []( void* context, const char* line ) {
+                static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_value   = member_callback< &Client::m_engine, &EngineBridge::console_variable >;
+			sources.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 			// echoed the way the game's console echoes what is typed.
 			sources.m_run = []( void* context, const char* line ) {
 				console_print( "] %s\n", line );
