@@ -1,8 +1,9 @@
 <!--
 	Template for the attempt stats view (p2sr-attempt-stats, #614): one
 	chamber's or fullgame category's attempts, finishes and finish rate, the
-	average and best of its finished times, and the reset map, where its
-	reset attempts ended by split. Inject it with an inline template element
+	median and best of its finished times, and the reset map, where its
+	reset attempts ended by split (only on a route of more than one
+	segment). Inject it with an inline template element
 	whose src is p2sr-attempt-stats; the CM chamber panel's Stats tab and the
 	Fullgame screen's stats card do. The document (or a template it uses,
 	as the chamber panel does) links this file as a template and
@@ -25,13 +26,15 @@
 				<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.attempts }}</div></div>
 				<div class="stat small"><div class="stat-label">Finished</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.finished }}</div></div>
 				<div class="stat small"><div class="stat-label">Finish rate</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.rate }}</div></div>
-				<div class="stat small"><div class="stat-label">Average</div><div class="stat-value" data-class-empty="!stats.has_average">{{ stats.average }}</div></div>
+				<div class="stat small"><div class="stat-label">Median</div><div class="stat-value" data-class-empty="!stats.has_median">{{ stats.median }}</div></div>
 				<div class="stat small"><div class="stat-label">Best time</div><div class="stat-value" data-class-empty="!stats.has_best">{{ stats.best }}</div></div>
 			</div>
-			<span class="caption text-5">{{ stats.average_note }}</span>
+			<span class="caption text-5">{{ stats.median_note }}</span>
 		</div>
 
-		<div class="reset-map swap" data-class-hidden="!stats.has_reset_map">
+		<div class="empty-state swap" data-class-hidden="stats.has_attempts">No attempts yet. They show here once you play.</div>
+
+		<div class="reset-map swap" data-class-hidden="!stats.has_reset_map || !stats.has_attempts">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="caption text-3">Where attempts end</span>
 				<span class="caption text-5">{{ stats.reset_note }}</span>
@@ -42,8 +45,7 @@
 				<span class="mono reset-map-count">{{ row.count }}</span>
 				<span class="mono reset-map-share">{{ row.share }}</span>
 			</div>
-			<div class="empty-state swap" data-class-hidden="stats.has_attempts">No attempts yet. They show here once you play.</div>
-			<div class="empty-state swap" data-class-hidden="!stats.has_attempts || stats.resets != 0">No resets yet. Every attempt so far was finished.</div>
+			<div class="empty-state swap" data-class-hidden="stats.resets != 0">No resets yet. Every attempt so far was finished.</div>
 		</div>
 	</div>
 </body>

@@ -21,9 +21,9 @@ namespace p2sr::boards {
 
 	// one place on the panel, as RML binds it.
 	struct board_row_t {
-		std::int32_t m_row;    // its place in the panel, which watch takes
-		std::int32_t m_entry;  // into the board's entries
-		char         m_rank[ 8 ];
+		std::int32_t m_row;                                    // its place in the panel, which watch takes
+		std::int32_t m_entry;                                  // into the board's entries
+		char         m_rank[ 8 ];                              // "#12"
 		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
 		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
 		char         m_time[ 16 ];
@@ -40,7 +40,7 @@ namespace p2sr::boards {
 	struct board_panel_t {
 		std::array< board_row_t, max_panel_rows > m_rows;
 		std::size_t                               m_count;
-		char                                      m_rank[ 32 ];  // "#142 of 2311", "No time on the board"
+		char                                      m_rank[ 48 ];  // "2311 runs on the board", "2311 runs, none of them yours"
 		char                                      m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
 		bool                                      m_loading;     // nothing to show yet
 		bool                                      m_downloading;
@@ -51,8 +51,8 @@ namespace p2sr::boards {
 		// against the WR or a chosen run: who it is, and how far its splits
 		// got (format_run_status).
 		bool m_comparing;
-		char m_compare[ 192 ];      // "Your splits compare against i spider · 22.43 (#1)"
-		char m_compare_note[ 96 ];  // "3 splits from the run's demo", "Final time only: ..."
+		char m_compare[ 192 ];      // "Your splits compare against i spider · 22.43 (#1)"; "Pick a run to race its splits."
+		char m_compare_note[ 96 ];  // "3 splits from the run's demo", "Final time only: ..."; empty when not comparing
 	};
 
 	// the entry holding profile (a SteamID64 as text) as a runner; -1 for
@@ -80,8 +80,10 @@ namespace p2sr::boards {
 	// there is none or an id holds anything but an id's characters.
 	bool video_url( const leaderboard::board_entry_t& entry, char* buffer, std::size_t size ) noexcept;
 
-	// the panel's rank line: "#142 of 2311", "No time on the board", or
-	// "Load a map once to show your rank" without a profile.
+	// the board tab's line about the board (#876): "2311 runs on the
+	// board", "2311 runs, none of them yours", or "Load a map once to show
+	// your place" without a profile. the player's rank itself is the
+	// panel's Board rank, shown once.
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer, std::size_t size ) noexcept;
 
 	// the quiet note under the board; empty when it is fresh from the new

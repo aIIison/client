@@ -784,7 +784,7 @@ namespace p2sr::boards {
 		if( world_record )
 			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (WR)", row.m_name );
 		else
-			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (#%s)", row.m_name, row.m_rank );
+			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (%s)", row.m_name, row.m_rank );
 
 		const cached_run_t* cached = known_run( key, fetch );
 		if( !cached )
@@ -817,7 +817,7 @@ namespace p2sr::boards {
 		const cached_run_t* run = known_run( key, m_compare_fetch );
 		char                note[ 96 ];
 		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, note, sizeof( note ) );
-		std::snprintf( line, size, "%s %s (#%s): %s", row.m_name, row.m_time, row.m_rank, note );
+		std::snprintf( line, size, "%s %s (%s): %s", row.m_name, row.m_time, row.m_rank, note );
 		for( std::size_t split = 0; run && run->m_status == run_status_t::ready && split < run->m_count; ++split ) {
 			char       time[ 16 ];
 			const auto used = std::strlen( line );
@@ -840,14 +840,14 @@ namespace p2sr::boards {
 		std::int32_t ticks{ };
 		bool         world_record{ };
 		if( !compared_run( index, comparison, key, row, ticks, world_record ) ) {
-			copy_text( panel.m_compare, "Compare against this run: your splits measure against it" );
-			copy_text( panel.m_compare_note, "Its splits come from the board, else from its demo" );
+			copy_text( panel.m_compare, "Pick a run to race its splits." );
+			copy_text( panel.m_compare_note, "" );
 			return;
 		}
 
 		const cached_run_t* run = known_run( key, m_compare_fetch );
 		panel.m_comparing       = true;
-		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (#%s)", row.m_name, row.m_time, row.m_rank );
+		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (%s)", row.m_name, row.m_time, row.m_rank );
 		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		const map_board_t& board = m_boards[ index ];

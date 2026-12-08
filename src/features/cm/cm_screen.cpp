@@ -115,8 +115,10 @@ namespace p2sr::cm {
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
-				static_cast< CmScreen* >( context )->key( key );
+				static_cast< CmScreen* >( context )->key( key, shift != 0 );
 		} );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -335,7 +337,33 @@ namespace p2sr::cm {
 			select_chamber( m_rows[ static_cast< std::size_t >( next ) ].m_index );
 	}
 
-	void CmScreen::key( std::int32_t key ) {
+	void CmScreen::key( std::int32_t key, bool shift ) {
+		// typing in the search: only the list's keys and Escape.
+		if( m_searching ) {
+			switch( key ) {
+			case ui_key::up:
+				move_selection( -1 );
+				break;
+			case ui_key::down:
+				move_selection( 1 );
+				break;
+			case ui_key::enter:
+			case ui_key::numpad_enter:
+				play( );
+				break;
+			case ui_key::escape:
+				if( !m_panel.key( key ) )
+					close( );
+				break;
+			default:
+				break;
+			}
+			return;
+		}
+
+		if( m_panel.key( key, shift ) )
+			return;
+
 		switch( key ) {
 		case ui_key::up:
 			move_selection( -1 );
@@ -344,24 +372,24 @@ namespace p2sr::cm {
 			move_selection( 1 );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			play( );
 			break;
-		case ui_key::escape:
-			if( !m_panel.key( key ) )
-				close( );
+		case ui_key::p:
+			practice( );
 			break;
-		case ui_key::b:
-		case ui_key::g:
-			if( !m_searching )
-				m_panel.key( key );
+		case ui_key::w:
+			watch( );
+			break;
+		case ui_key::escape:
+			close( );
 			break;
 		case ui_key::left:
-			if( !m_searching && m_chapter > 0 )
+			if( m_chapter > 0 )
 				select_chapter( m_chapter - 1 );
 			break;
 		case ui_key::right:
-			if( !m_searching )
-				select_chapter( m_chapter + 1 );
+			select_chapter( m_chapter + 1 );
 			break;
 		default:
 			break;

@@ -43,6 +43,20 @@ namespace p2sr::display {
 			std::snprintf( buffer, size, "%u / %u", static_cast< unsigned >( part ), static_cast< unsigned >( whole ) );
 	}
 
+	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		// a share that rounds to nothing, or to everything, still shows it isn't.
+		const std::uint64_t percent = whole ? ( part * 100 + whole / 2 ) / whole : 0;
+		if( percent == 0 && part > 0 )
+			copy_text( buffer, size, "<1%" );
+		else if( percent >= 100 && part < whole )
+			copy_text( buffer, size, ">99%" );
+		else
+			std::snprintf( buffer, size, "%u%%", static_cast< unsigned >( percent ) );
+	}
+
 	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
