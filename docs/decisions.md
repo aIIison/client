@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The console's filter text is a setting kept between sessions
+**Decision:** for the console filter asked for in #897, the maintainer chose the client console's
+own filter, not the game's `con_filter_*` variables: its text is remembered from one session to
+the next and can be edited both in the console and in Settings.
+**Means:** #897: *Settings > Client > Console* gets **Filter** (text, empty by default: no filter).
+The console's Filter box starts with the saved text; what is typed into the box is stored in the
+setting and saved when the console closes; changing the row changes the box at once. The game's
+`con_filter_enable`, `con_filter_text` and `con_filter_text_out` stay untouched.
+
 ### 2026-12-08 · maintainer · The console: developer always on, no penetration error boxes, its display settings in Settings
 **Decision:** the game's developer output stays on without being a player setting; the console's
 display settings players use belong in Settings; the game's physics penetration error boxes are

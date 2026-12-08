@@ -538,6 +538,45 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #897: the filter box's text is the Console > Filter setting. the box
+		// starts with the saved text; what is typed into it is stored and
+		// saved as the console goes away; the Settings row changes the box.
+		bool test_filter_setting( ) {
+			TempFolder  folder{ "console_filter" };
+			Ui          ui;
+			Events      events;
+			fake_game_t game;
+			{
+				Config                config;
+				console::Console      console;
+				bool                  ok     = config.load( folder.path( ) ) && console.install( fake_sources( ui, events, config, game, "" ) );
+				const setting_id_t    filter = config.find( console::Console::filter_setting );
+				const setting_info_t* info   = config.info( filter );
+				ok                           = ok && info && std::string{ info->m_section } == "Console" && info->m_type == setting_type_t::text && console.filter( ).empty( );
+
+				// the Settings row: the box follows at once.
+				ok = ok && config.set_text( filter, "portal" ) && console.filter( ) == "portal";
+
+				// typed into the box (Ctrl+F, then text): stored as the console goes away.
+				console.key( ui_key::f, true, false );
+				console.text( " gun" );
+				ok = ok && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
+				console.remove( );
+				ok = ok && std::string{ config.text( filter ) } == "portal gun";
+				if( !ok )
+					return false;
+			}
+
+			// the next session: the saved text is in the box; empty is no filter.
+			Config           config;
+			console::Console console;
+			bool             ok = config.load( folder.path( ) ) && console.install( fake_sources( ui, events, config, game, "" ) ) && console.filter( ) == "portal gun";
+			console.set_filter( "" );
+			console.remove( );
+			ok = ok && config.text( config.find( console::Console::filter_setting ) )[ 0 ] == 0;
+			return ok;
+		}
+
 		// the input line's keys: Shift+arrows and Ctrl+A select, Ctrl+X cuts,
 		// typing replaces; a press in the output sends Ctrl+A there instead.
 		bool test_selection_keys( ) {
@@ -615,6 +654,7 @@ namespace p2sr::tests {
 		    { "console completions", &test_completions },
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
+		    { "console filter setting", &test_filter_setting },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
 		    { "console history file", &test_history_file },
