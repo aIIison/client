@@ -58,8 +58,8 @@ namespace p2sr::console {
 		const char* ( *m_binding )( void* context, std::int32_t code );
 		// runs one line, as typed into the console.
 		void ( *m_run )( void* context, const char* line );
-		// runs one of the console's own settings (developer, contimes)
-		// without echoing it. null: m_run.
+		// runs one of the console's own settings or start lines without
+		// echoing it. null: m_run.
 		void ( *m_apply )( void* context, const char* line );
 		void* m_context;
 
@@ -83,12 +83,19 @@ namespace p2sr::console {
 		// how far down the screen the bar reaches, in percent of its height.
 		static constexpr const char*  height_setting = "console_height";
 		static constexpr std::int32_t default_height{ 40 };
-		// the game's developer messages and how many lines its notify area
-		// at the top left keeps (developer, contimes; #847).
-		static constexpr const char*  developer_setting    = "console_developer";
+		// the game's console settings the Settings screen sets (#847, #897):
+		// how many lines its notify area at the top left keeps and for how
+		// long (contimes, con_notifytime).
 		static constexpr const char*  notify_lines_setting = "console_notify_lines";
+		static constexpr const char*  notify_time_setting  = "console_notify_time";
 		static constexpr std::int32_t default_notify_lines{ 8 };
 		static constexpr std::int32_t max_notify_lines{ 32 };
+		static constexpr std::int32_t default_notify_time{ 8 };
+		static constexpr std::int32_t max_notify_time{ 60 };
+		// run once at the start, with no Settings row (#897): the game's
+		// developer messages on, and no physics penetration error boxes.
+		// the console still changes either for the session.
+		static constexpr const char* start_lines[]{ "developer 1", "phys_penetration_error_time 0" };
 
 		// rows bound: more than the screen shows at once, so it is always full.
 		static constexpr std::size_t row_capacity{ 64 };
@@ -273,13 +280,16 @@ namespace p2sr::console {
 
 		// the frame's own.
 		Completions   m_completions;
-		setting_id_t  m_developer_setting{ invalid_setting };
-		setting_id_t  m_notify_setting{ invalid_setting };
 		bool          m_listening_config{ };
-		bool          m_apply_engine_settings{ true };  // developer and contimes go to the game at the next frame
 		std::uint32_t m_built_revision{ };
 		std::uint64_t m_built_log{ ~0ull };
 		bool          m_rows_stale{ true };
+
+		// the settings that set a game variable, in engine_settings' order.
+		static constexpr std::size_t engine_setting_count{ 2 };
+		setting_id_t                 m_engine_settings[ engine_setting_count ]{ invalid_setting, invalid_setting };
+		std::uint32_t                m_engine_pending{ };  // bits of m_engine_settings to send at the next frame
+		bool                         m_start_pending{ };   // start_lines go to the game at the next frame
 
 		// bound values. each field shows as the text before its selection (or
 		// its caret), the selection and the rest; the caret sits at the
