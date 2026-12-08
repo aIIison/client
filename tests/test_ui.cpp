@@ -2438,8 +2438,8 @@ namespace p2sr::tests {
 			Config                   config;
 			settings::SettingsScreen screen( config, ui );
 			add_settings_fixture( config );
-			const ui_model_t         video = ui.create_model( "sample_video" );
-			const ui_model_t         mods  = ui.create_model( "sample_mods" );
+			const ui_model_t video = ui.create_model( "sample_video" );
+			const ui_model_t mods  = ui.create_model( "sample_mods" );
 			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) || !screen.add_page( "video", "Video", "sample_video" ) ||
 			    !screen.add_page( "mods", "Mods", "sample_mods" ) )
 				return false;
@@ -2456,8 +2456,8 @@ namespace p2sr::tests {
 			// opens scrolls there at once.
 			const settings::page_jump_t start = screen.page_jump( video );
 			screen.set_subsection( video, 1, 7 );
-			const settings::page_jump_t to = screen.page_jump( video );
-			const bool jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 && to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
+			const settings::page_jump_t to    = screen.page_jump( video );
+			const bool                  jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 && to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
 			screen.spy_subsection( video, 2 );
 			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
 

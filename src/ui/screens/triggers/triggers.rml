@@ -104,7 +104,6 @@
 					</div>
 				</div>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
@@ -123,7 +122,7 @@
 				<div spy-section="0">
 					<div class="owner-heading">Your sets</div>
 					<div class="setting-description">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
-					<div class="empty-state" data-if="yours == 0">None yet. Load a map, then press Make a set for this map, or Edit on its base set.</div>
+					<div class="empty-state swap" data-class-hidden="yours != 0">None yet. Load a map, then press Make a set for this map, or Edit on its base set.</div>
 				</div>
 				<div data-for="set : sets" data-attr-spy-section="set.first_base ? 1 : -1">
 					<div data-if="set.first_base">
@@ -151,11 +150,16 @@
 						</div>
 					</div>
 				</div>
-				<div data-attr-spy-section="sets.size == yours ? 1 : -1" data-if="sets.size == yours">
+				<div class="swap" data-class-hidden="sets.size != yours" data-attr-spy-section="sets.size == yours ? 1 : -1">
 					<div class="owner-heading">Base sets</div>
 					<div class="setting-description">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
 					<div class="empty-state">No base sets yet. They live in {{ folder }}.</div>
 				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
 			</div>
 		</div>
 	</div>

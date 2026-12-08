@@ -45,9 +45,9 @@ namespace p2sr::triggers {
 
 	// one map as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
-		std::int32_t m_index;    // for revert( index ) and export( index )
-		bool         m_user;     // the user's set is active: it can be reverted and exported
-		bool         m_base;     // a base set is there
+		std::int32_t m_index;       // for revert( index ) and export( index )
+		bool         m_user;        // the user's set is active: it can be reverted and exported
+		bool         m_base;        // a base set is there
 		bool         m_current;     // the map loaded now
 		bool         m_first_base;  // the first base set, under the base sets' heading (the player's own come first)
 		char         m_map[ 64 ];
@@ -157,7 +157,7 @@ namespace p2sr::triggers {
 		char                      m_notice[ 320 ]{ };
 		char                      m_folder[ 260 ]{ };
 		std::int32_t              m_confirm{ -1 };
-		std::int32_t              m_yours{ };  // rows that are the player's own sets
+		std::int32_t              m_yours{ };     // rows that are the player's own sets
 		bool                      m_can_make{ };  // a map is loaded and it has no set: Make a set shows
 		bool                      m_listening{ };
 	};

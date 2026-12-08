@@ -360,11 +360,14 @@ namespace p2sr::game_options {
 		}
 
 		// the page is one list: the focus goes on through its sub-sections.
+		// Up or Down first shows where it is after a click or a picked
+		// sub-section, as on Settings' list.
 		const auto move = [ this ]( std::int32_t direction ) {
-            m_focus       = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, -1, m_focus, direction );
-            m_focus_shown = true;
-            m_highlight   = -1;
-            publish( );
+			if( m_focus < 0 || m_focus_shown || ( direction != 1 && direction != -1 ) )
+				m_focus = next_focus( m_model.rows( ), *m_model.row_count( ), m_page, -1, m_focus, direction );
+			m_focus_shown = true;
+			m_highlight   = -1;
+			publish( );
 		};
 		switch( key ) {
 		case ui_key::up:
