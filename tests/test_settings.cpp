@@ -8,6 +8,7 @@
 #include "settings/setting_binds.h"
 #include "settings/value_bind.h"
 #include "settings/settings_model.h"
+#include "settings/settings_screen.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -531,6 +532,65 @@ namespace p2sr::tests {
 			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
 		}
 
+		// a number's binds (#903): worded as a toggle row's, each kind's
+		// command and back, and what a press and a release give the row.
+		bool test_number_bind_kinds( ) {
+			const value_pair_t pair{ "console_height", 40.0, 60.0 };
+			bind_kind_t        kind{ };
+			std::string        setting;
+			bool               ok = std::strcmp( bind_kind_label( bind_kind_t::values ), "Toggle" ) == 0 &&
+			          std::strcmp( bind_kind_label( bind_kind_t::hold_second ), "Second value while held" ) == 0 &&
+			          std::strcmp( bind_kind_label( bind_kind_t::hold_first ), "First value while held" ) == 0 && number_bind( bind_kind_t::hold_first ) &&
+			          !number_bind( bind_kind_t::hold_on );
+			ok = ok && setting_bind( bind_kind_t::hold_second, value_pair( pair ).c_str( ) ) == "+p2sr_setting_second console_height 40 60" &&
+			     setting_bind( bind_kind_t::hold_first, value_pair( pair ).c_str( ) ) == "+p2sr_setting_first console_height 40 60" &&
+			     parse_setting_bind( "+p2sr_setting_second console_height 40 60", kind, setting ) && kind == bind_kind_t::hold_second && setting == "console_height 40 60" &&
+			     parse_setting_bind( "+p2sr_setting_first console_height 40 60", kind, setting ) && kind == bind_kind_t::hold_first &&
+			     !parse_setting_bind( "+p2sr_setting_first console_height", kind, setting ) && !parse_setting_bind( "-p2sr_setting_second console_height 40 60", kind, setting );
+
+			// a bind saved before there were holds loads as the toggle.
+			ok = ok && parse_setting_bind( "p2sr_setting_switch console_height 40 60", kind, setting ) && kind == bind_kind_t::values && setting == "console_height 40 60";
+
+			// toggle: each press goes to the other value, a release does nothing.
+			double value{ };
+			ok = ok && press_value( bind_kind_t::values, pair, 40.0, true, value ) && value == 60.0 && press_value( bind_kind_t::values, pair, 60.0, true, value ) && value == 40.0 &&
+			     !press_value( bind_kind_t::values, pair, 40.0, false, value );
+			// second while held: 60 down, 40 up, wherever the row was.
+			ok = ok && press_value( bind_kind_t::hold_second, pair, 40.0, true, value ) && value == 60.0 && press_value( bind_kind_t::hold_second, pair, 60.0, false, value ) &&
+			     value == 40.0 && press_value( bind_kind_t::hold_second, pair, 50.0, true, value ) && value == 60.0;
+			// first while held: 40 down, 60 up.
+			ok = ok && press_value( bind_kind_t::hold_first, pair, 60.0, true, value ) && value == 40.0 && press_value( bind_kind_t::hold_first, pair, 40.0, false, value ) &&
+			     value == 60.0;
+			ok = ok && !press_value( bind_kind_t::hold_on, pair, 40.0, true, value );
+
+			// as the Binds page names them.
+			return ok && values_label( bind_kind_t::values, pair ) == "40 / 60" && values_label( bind_kind_t::hold_second, pair ) == "60 while held, else 40" &&
+			       values_label( bind_kind_t::hold_first, pair ) == "40 while held, else 60";
+		}
+
+		// a Settings number row's keys (#903): a toggle and both holds, down
+		// and up, change the row as typing it does; a switch row takes none.
+		bool test_number_row_keys( ) {
+			fake_client_t   client;
+			Config          config;
+			Ui              ui;
+			FeatureSettings rows;
+			bool            ok = rows.install( config, client.sources( ) );
+			SettingsScreen  screen( config, ui );
+			screen.set_row_menu( &FeatureSettings::row_menu, &rows, { } );
+			const auto height = config.add( { "console_height", "client", "Console", "Console height", "", setting_type_t::integer, 45.0, 20.0, 90.0, nullptr } );
+			const auto press  = [ & ]( bind_kind_t kind, bool pressed, double expected ) {
+                return screen.press_value( kind, { "console_height", 40.0, 60.0 }, pressed ) && config.saved( height ) == expected;
+			};
+
+			ok = ok && press( bind_kind_t::values, true, 60.0 ) && press( bind_kind_t::values, false, 60.0 ) && press( bind_kind_t::values, true, 40.0 );
+			ok = ok && press( bind_kind_t::hold_second, true, 60.0 ) && press( bind_kind_t::hold_second, false, 40.0 );
+			ok = ok && press( bind_kind_t::hold_first, true, 40.0 ) && press( bind_kind_t::hold_first, false, 60.0 );
+			ok = ok && !screen.press_value( bind_kind_t::hold_second, { "feature_pb_ghost", 0.0, 1.0 }, true ) && !screen.press_value( bind_kind_t::values, { "no_such_row", 0.0, 1.0 }, true );
+			rows.remove( );
+			return ok;
+		}
+
 		// a key's two values (#662): the command and back, the switch between
 		// them, and the bar that takes them.
 		bool test_value_binds( ) {
@@ -564,6 +624,22 @@ namespace p2sr::tests {
 			bar.set( 1, "110" );
 			bar.choose_key( );
 			ok = ok && !bar.showing( ) && taken == "p2sr_setting_switch cl_fov 90 110";
+
+			// what the key does: picked in the bar, or where the row's menu
+			// opened it; a kind that isn't a number's is the toggle.
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
+			bar.pick( 1 );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			ok = ok && taken == "+p2sr_setting_second cl_fov 90 110";
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true }, bind_kind_t::hold_first );
+			bar.pick( 7 );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			ok = ok && taken == "+p2sr_setting_first cl_fov 90 110";
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true }, bind_kind_t::hold_on );
+			ok = ok && bar.kind( ) == bind_kind_t::values;
+			bar.close( );
 
 			// closed, it takes nothing.
 			taken.clear( );
@@ -838,6 +914,8 @@ namespace p2sr::tests {
 		    { "settings row menu", test_row_menu },
 		    { "settings row bind commands", test_bind_commands },
 		    { "settings row value binds", test_value_binds },
+		    { "settings number bind kinds", test_number_bind_kinds },
+		    { "settings number row keys", test_number_row_keys },
 		    { "settings keyboard rows", test_keyboard_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },

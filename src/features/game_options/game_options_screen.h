@@ -49,9 +49,9 @@ namespace p2sr::game_options {
 		// menu's Remove (#655); false when no key had it.
 		bool clear_setting_bind( const char* command );
 
-		// a press of a key that switches a game option between two values
-		// (#662); false for a name that is none of these pages' numbers.
-		bool switch_value( const settings::value_pair_t& pair );
+		// a number bind's key going down or up, for a game option (#662,
+		// #903); false for a name that is none of these pages' numbers.
+		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
 		// scrolls the page's list to one sub-section (its index on the
 		// page, as the navigation's section( index ) does), where the

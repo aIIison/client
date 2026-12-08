@@ -1,6 +1,7 @@
 <!--
 	Template for the bar that binds a number to two values (p2sr-value-bind,
-	settings/value_bind.h). Inject it into a Settings page's top bar with an
+	settings/value_bind.h): what the key does with them, worded as a toggle
+	row's binds, and the two values. Inject it into a Settings page's top bar with an
 	inline template element whose src is p2sr-value-bind. Keep markup out of
 	this comment: RmlUi finds the template's head and body by searching for
 	their tags.
@@ -10,13 +11,23 @@
 </head>
 <body>
 	<div class="key-capture value-bind reveal" data-class-hidden="!value_shown">
-		<span class="key-capture-text">Switch {{ value_label }} between</span>
-		<input type="text" class="text-field number" data-attr-value="value_first" data-event-commit="value_set(0, ev.value)"/>
-		<span>and</span>
-		<input type="text" class="text-field number" data-attr-value="value_second" data-event-commit="value_set(1, ev.value)"/>
-		<span class="value-bind-note">{{ value_note }}</span>
-		<div class="button small primary" data-event-click="value_key()">Choose a key</div>
-		<div class="button small" data-event-click="value_close()">Cancel</div>
+		<div class="value-bind-line">
+			<span class="key-capture-text">A key for {{ value_label }}</span>
+			<div class="button compact primary" data-event-click="value_key()">Choose a key</div>
+			<div class="button compact" data-event-click="value_close()">Cancel</div>
+		</div>
+		<div class="segmented value-bind-kinds">
+			<div class="segment" data-class-selected="value_kind == 0" data-event-click="value_pick(0)">Toggle</div>
+			<div class="segment" data-class-selected="value_kind == 1" data-event-click="value_pick(1)">Second value while held</div>
+			<div class="segment" data-class-selected="value_kind == 2" data-event-click="value_pick(2)">First value while held</div>
+		</div>
+		<div class="value-bind-line">
+			<span>First value</span>
+			<input type="text" class="text-field number" data-attr-value="value_first" data-event-commit="value_set(0, ev.value)"/>
+			<span>Second value</span>
+			<input type="text" class="text-field number" data-attr-value="value_second" data-event-commit="value_set(1, ev.value)"/>
+			<span class="value-bind-note">{{ value_note }}</span>
+		</div>
 	</div>
 </body>
 </template>

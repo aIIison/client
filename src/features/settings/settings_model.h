@@ -22,8 +22,8 @@ namespace p2sr::settings {
 	};
 
 	// what a row's menu offers (#609), as bits: its "only in…" conditions,
-	// a toggle bind, binds that hold it on or off, and one that switches a
-	// number between two values.
+	// a toggle bind, binds that hold it on or off, and a number's binds,
+	// which toggle between two values or hold one of them (#903).
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };

@@ -16,13 +16,13 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( row_menu_item_t, m_label ), sizeof( row_menu_item_t::m_label ) },
 		};
 
-		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off, bind_kind_t::values };
+		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off, bind_kind_t::values, bind_kind_t::hold_second, bind_kind_t::hold_first };
 		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == bind_kind_count );
 
 		// the offer a row needs for a bind of kind.
 		std::uint32_t offer_of( bind_kind_t kind ) noexcept {
-			return kind == bind_kind_t::toggle ? row_offer::toggle_bind : kind == bind_kind_t::values ? row_offer::value_bind
-			                                                                                          : row_offer::hold_binds;
+			return kind == bind_kind_t::toggle ? row_offer::toggle_bind : number_bind( kind ) ? row_offer::value_bind
+			                                                                                  : row_offer::hold_binds;
 		}
 
 		RowMenu& menu_of( void* context ) {

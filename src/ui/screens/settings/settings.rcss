@@ -200,7 +200,7 @@ body {
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	padding: 0dp 4dp 0dp 16dp;
+	padding: 0dp 6dp 0dp 16dp;
 	box-sizing: border-box;
 	border-radius: 12dp;
 	border: 1dp #5B9DFF59;
@@ -213,15 +213,44 @@ body {
 	flex: 1 1 auto;
 }
 
-/* two values for a key (#662): the same bar, with its fields. */
+/* two values for a key (#662): the same prompt, grown down over the top of
+   the list for what the key does (#903) and its fields, its buttons inside
+   its padding. */
+.value-bind {
+	bottom: auto;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 12dp;
+	padding: 12dp 16dp;
+}
+
+.value-bind-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.value-bind-kinds {
+	align-self: flex-start;
+}
+
+.value-bind .segment {
+	height: 30dp;
+	line-height: 30dp;
+	padding: 0dp 14dp;
+	font-size: 13dp;
+}
+
 .value-bind .text-field {
 	width: 72dp;
-	height: 28dp;
+	height: 30dp;
 	padding: 4dp 6dp;
 }
 
 .value-bind-note {
-	width: 176dp;
+	flex: 1 1 auto;
+	text-align: right;
 	font-size: 13dp;
 	color: #868C96;
 }

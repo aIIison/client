@@ -184,7 +184,7 @@
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
-					<div class="button small" data-event-click="cancel()">Cancel</div>
+					<div class="button compact" data-event-click="cancel()">Cancel</div>
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>

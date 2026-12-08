@@ -431,12 +431,16 @@ namespace p2sr::game_options {
 		return true;
 	}
 
-	bool GameOptionsModel::switch_value( const settings::value_pair_t& pair ) {
+	bool GameOptionsModel::press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed ) {
 		// the value now: the page may never have been open.
 		read( );
 		settings::value_row_t row{ };
+		double                value{ };
 		const std::size_t     index = find( pair.m_name.c_str( ) );
-		return value_row( index, row ) && set_value( index, settings::value_text( settings::other_value( pair, row.m_value ) ).c_str( ) );
+		if( !value_row( index, row ) )
+			return false;
+
+		return !settings::press_value( kind, pair, row.m_value, pressed, value ) || set_value( index, settings::value_text( value ).c_str( ) );
 	}
 
 	void GameOptionsModel::relist( ) {
@@ -500,7 +504,7 @@ namespace p2sr::game_options {
 			std::string           setting;
 			settings::parse_setting_bind( row.m_command, kind, setting );
 			settings::value_pair_t pair;
-			const bool             values = kind == settings::bind_kind_t::values && settings::parse_value_pair( setting, pair );
+			const bool             values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
 			if( values )
 				setting = pair.m_name;
 			const std::size_t option      = find( setting.c_str( ) );
@@ -513,7 +517,7 @@ namespace p2sr::game_options {
 				label       = setting.c_str( );
 				description = "";
 			}
-			std::string kind_label = values ? settings::value_text( pair.m_first ) + " / " + settings::value_text( pair.m_second ) : settings::bind_kind_label( kind );
+			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
 			copy_text( row.m_description, description ? description : "" );

@@ -307,8 +307,9 @@ namespace p2sr::game_options {
 		// (#662); false for any other.
 		bool value_row( std::size_t option, settings::value_row_t& row ) const;
 
-		// that bind's press, for a game option: its other value, as typing it.
-		bool switch_value( const settings::value_pair_t& pair );
+		// a number bind's key going down or up, for a game option: the value
+		// settings::press_value gives, as typing it.
+		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
 		std::size_t setting_bind_count( ) const noexcept {
 			return m_setting_bind_count;
