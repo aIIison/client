@@ -169,20 +169,41 @@ namespace p2sr::console {
 		// sorts by name and drops repeated names, ignoring case; after the last add.
 		void finish( );
 
-		// what matches typed's first word, at most max, into out: names that
-		// start with it first, then names that contain it, each by name.
-		// once a space follows the word only the entry that is exactly it
-		// matches, so its help stays up while the arguments are typed.
-		// nothing for blank input.
-		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max ) const;
+		// what matches typed's first word, at most max from the first-th on,
+		// into out: names that start with it first, then names that contain
+		// it, each by name. once a space follows the word only the entry
+		// that is exactly it matches, so its help stays up while the
+		// arguments are typed. nothing for blank input.
+		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max, std::size_t first = 0 ) const;
+
+		// how many entries match typed, as match lists them.
+		std::size_t total( const char* typed ) const;
 
 		std::size_t size( ) const noexcept {
 			return m_entries.size( );
 		}
 
 	private:
+		// calls visit with each match of typed in match's order until it
+		// returns false.
+		template < typename visit_t >
+		void each_match( const char* typed, visit_t&& visit ) const;
+
 		std::vector< command_entry_t > m_entries;
 	};
+
+	// whether typed is a command's arguments: a word, then a space (#847).
+	// those complete through the command's own completion, not by name.
+	bool typing_arguments( const char* typed ) noexcept;
+
+	// Tab through every completion, not only the ones shown (#847): the
+	// index after selected (before it with back) among total, wrapping;
+	// -1 (none yet) starts at the first, or the last going back.
+	std::int32_t cycle_index( std::int32_t selected, std::size_t total, bool back ) noexcept;
+
+	// the first completion the list shows so that selected is among the
+	// shown ones: the list scrolls only as far as it must.
+	std::size_t shown_first( std::size_t first, std::int32_t selected, std::size_t shown ) noexcept;
 
 	// a slot's text with each tab as up to four spaces.
 	inline constexpr std::size_t shown_capacity{ console_line_t::text_capacity * 2 };

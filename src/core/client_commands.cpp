@@ -544,7 +544,7 @@ namespace p2sr {
 		// (tests/game/console.cfg). type and submit go through the screen's
 		// own input, as typing and Enter do; showconsole opens it the way the
 		// console key's bind does.
-		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|tab|shift_tab|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
 			console::Console& console = g_client.m_console;
 			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			std::string       text;
@@ -562,6 +562,9 @@ namespace p2sr {
 			// up, down: the arrow keys in the input line.
 			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
 				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
+			// tab, shift_tab: Tab and Shift+Tab, the completions in turn (#847).
+			else if( std::strcmp( action, "tab" ) == 0 || std::strcmp( action, "shift_tab" ) == 0 )
+				console.key( ui_key::tab, false, action[ 0 ] == 's' );
 			else if( std::strcmp( action, "filter" ) == 0 )
 				console.set_filter( text.c_str( ) );
 			// select <row> <offset> <row> <offset>: output, as a drag selects it.

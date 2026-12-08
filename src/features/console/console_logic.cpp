@@ -302,36 +302,93 @@ namespace p2sr::console {
 		                 m_entries.end( ) );
 	}
 
-	std::size_t Completions::match( const char* typed, const command_entry_t** out, std::size_t max ) const {
-		if( !typed || !out || max == 0 )
-			return 0;
+	template < typename visit_t >
+	void Completions::each_match( const char* typed, visit_t&& visit ) const {
+		if( !typed )
+			return;
 
 		while( *typed == ' ' || *typed == '\t' )
 			++typed;
 		const std::size_t length = word_length( typed );
 		if( length == 0 )
-			return 0;
+			return;
 
-		std::size_t count{ };
 		if( typed[ length ] ) {
 			for( const command_entry_t& entry : m_entries ) {
 				if( entry.m_name.size( ) == length && starts_without_case( entry.m_name.c_str( ), typed, length ) ) {
-					out[ count++ ] = &entry;
-					break;
+					visit( entry );
+					return;
 				}
 			}
-			return count;
+			return;
 		}
 
 		for( const command_entry_t& entry : m_entries ) {
-			if( count < max && starts_without_case( entry.m_name.c_str( ), typed, length ) )
-				out[ count++ ] = &entry;
+			if( starts_without_case( entry.m_name.c_str( ), typed, length ) && !visit( entry ) )
+				return;
 		}
 		for( const command_entry_t& entry : m_entries ) {
-			if( count < max && !starts_without_case( entry.m_name.c_str( ), typed, length ) && contains_without_case( entry.m_name.c_str( ), typed ) )
-				out[ count++ ] = &entry;
+			if( !starts_without_case( entry.m_name.c_str( ), typed, length ) && contains_without_case( entry.m_name.c_str( ), typed ) && !visit( entry ) )
+				return;
 		}
+	}
+
+	std::size_t Completions::match( const char* typed, const command_entry_t** out, std::size_t max, std::size_t first ) const {
+		if( !out || max == 0 )
+			return 0;
+
+		std::size_t count{ };
+		std::size_t skipped{ };
+		each_match( typed, [ & ]( const command_entry_t& entry ) {
+			if( skipped < first ) {
+				++skipped;
+				return true;
+			}
+			out[ count++ ] = &entry;
+			return count < max;
+		} );
 		return count;
+	}
+
+	std::size_t Completions::total( const char* typed ) const {
+		std::size_t count{ };
+		each_match( typed, [ & ]( const command_entry_t& ) {
+			++count;
+			return true;
+		} );
+		return count;
+	}
+
+	bool typing_arguments( const char* typed ) noexcept {
+		if( !typed )
+			return false;
+
+		while( *typed == ' ' || *typed == '\t' )
+			++typed;
+		const std::size_t length = word_length( typed );
+		return length > 0 && typed[ length ] != '\0';
+	}
+
+	std::int32_t cycle_index( std::int32_t selected, std::size_t total, bool back ) noexcept {
+		if( total == 0 )
+			return -1;
+
+		const auto count = static_cast< std::int32_t >( total );
+		if( selected < 0 || selected >= count )
+			return back ? count - 1 : 0;
+		return ( selected + ( back ? count - 1 : 1 ) ) % count;
+	}
+
+	std::size_t shown_first( std::size_t first, std::int32_t selected, std::size_t shown ) noexcept {
+		if( selected < 0 || shown == 0 )
+			return first;
+
+		const auto index = static_cast< std::size_t >( selected );
+		if( index < first )
+			return index;
+		if( index >= first + shown )
+			return index - shown + 1;
+		return first;
 	}
 
 	// ---- the log view ---------------------------------------------------------------

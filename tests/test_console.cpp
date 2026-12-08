@@ -339,6 +339,34 @@ namespace p2sr::tests {
 			return ok && completions.match( "nocli 1", out, 8 ) == 0 && completions.size( ) == 6;
 		}
 
+		// #847: Tab goes through every match, not only the ones shown; the
+		// list shows a window that follows the choice.
+		bool test_completion_cycling( ) {
+			const console::Completions      completions = sample_completions( );
+			const console::command_entry_t* out[ 8 ]{ };
+
+			// the matches from the first-th on, and how many there are.
+			bool ok = completions.total( "O" ) == 3 && completions.match( "O", out, 8, 1 ) == 2 && out[ 0 ]->m_name == "developer" &&
+			          completions.match( "O", out, 1, 2 ) == 1 && out[ 0 ]->m_name == "noclip" && completions.match( "O", out, 8, 3 ) == 0 &&
+			          completions.total( "noclip 1" ) == 1 && completions.total( "" ) == 0;
+
+			// arguments: a word, then a space.
+			ok = ok && console::typing_arguments( "map " ) && console::typing_arguments( " map sp_a1" ) && !console::typing_arguments( "map" ) &&
+			     !console::typing_arguments( "   " ) && !console::typing_arguments( nullptr );
+
+			// twenty matches: Tab walks all of them and wraps; Shift+Tab goes back.
+			std::int32_t selected = -1;
+			for( int press = 0; press < 12; ++press )
+				selected = console::cycle_index( selected, 20, false );
+			ok = ok && selected == 11 && console::cycle_index( 19, 20, false ) == 0 && console::cycle_index( -1, 20, true ) == 19 &&
+			     console::cycle_index( 0, 20, true ) == 19 && console::cycle_index( 3, 0, false ) == -1;
+
+			// eight shown: the window moves only as far as the choice needs.
+			ok = ok && console::shown_first( 0, 7, 8 ) == 0 && console::shown_first( 0, 8, 8 ) == 1 && console::shown_first( 1, 11, 8 ) == 4 &&
+			     console::shown_first( 4, 2, 8 ) == 2 && console::shown_first( 4, 6, 8 ) == 4 && console::shown_first( 5, -1, 8 ) == 5;
+			return ok;
+		}
+
 		bool test_view( ) {
 			ConsoleLog log;
 			for( int line = 0; line < 50; ++line ) {
@@ -377,6 +405,7 @@ namespace p2sr::tests {
 			ConsoleLog                    m_log;
 			bool                          m_have_log{ true };
 			std::string                   m_ran;
+			std::string                   m_applied;          // the console's own settings
 			std::int32_t                  m_also_console{ };  // a second key bound to toggleconsole
 			static constexpr std::int32_t grave_code{ 57 };   // the engine's KEY_BACKQUOTE
 		};
@@ -401,6 +430,35 @@ namespace p2sr::tests {
 			};
 			sources.m_history_path = history;
 			return sources;
+		}
+
+		// #847: developer and contimes follow their settings, at the first
+		// frame and on a change, without echoing.
+		bool test_engine_settings( ) {
+			Ui                         ui;
+			Events                     events;
+			Config                     config;
+			fake_game_t                game;
+			console::Console           console;
+			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
+			sources.m_apply                    = []( void* context, const char* line ) {
+                static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
+			};
+			game_state_t state{ };
+			bool         ok = console.install( sources );
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			ok = ok && game.m_applied == "developer 1;contimes 8;" && game.m_ran.empty( );
+
+			// nothing again until a setting changes.
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			ok = ok && game.m_applied == "developer 1;contimes 8;";
+			ok = ok && config.set_toggle( config.find( console::Console::developer_setting ), false ) &&
+			     config.set_integer( config.find( console::Console::notify_lines_setting ), 0 );
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			ok = ok && game.m_applied == "developer 1;contimes 8;developer 0;contimes 0;";
+
+			console.remove( );
+			return ok;
 		}
 
 		// the console key (its toggleconsole bind) and the console's own key
@@ -548,6 +606,8 @@ namespace p2sr::tests {
 		    { "console paste line", &test_paste_line },
 		    { "console history", &test_history },
 		    { "console completions", &test_completions },
+		    { "console completion cycling", &test_completion_cycling },
+		    { "console engine settings", &test_engine_settings },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
 		    { "console history file", &test_history_file },

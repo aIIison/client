@@ -69,4 +69,13 @@ namespace p2sr {
 	using console_command_visit_fn_t = void ( * )( void* context, const char* name, const char* help, int flags );
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context );
 
+	// the lines the game's own completion offers for a command's arguments
+	// (#847, docs/re/console.md): line is what's typed, "map sp_a1" say, and
+	// each whole line it suggests ("map sp_a1_intro1") goes to visit, in
+	// the game's order. false when the first word isn't a command with a
+	// completion function. game thread only: the function may look through
+	// the game's files, so only when the typed line changes.
+	using console_argument_visit_fn_t = void ( * )( void* context, const char* line );
+	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit, void* context );
+
 }
