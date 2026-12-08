@@ -1172,15 +1172,159 @@ namespace p2sr::tests {
 		}
 
 		// the info bar moves to the bottom when the element reaches into its
-		// strip at the top (64 px of 900, scaling with the screen); no element,
-		// or one below the strip, leaves it at the top.
+		// strip at the top (64 px of 900, scaling with the screen; 104 on a
+		// screen narrower than 3:2, where it takes two rows); no element, or
+		// one below the strip, leaves it at the top. With nothing selected it
+		// starts on the edge the elements cover less (#875).
 		bool test_editor_bar_rule( ) {
-			const bool top    = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 900.0f );
-			const bool below  = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 900.0f );
-			const bool none   = !hud::editor_bar_bottom( { }, 900.0f );
-			const bool scaled = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 900.0f );
+			const bool top     = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
+			const bool below   = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1600.0f, 900.0f );
+			const bool none    = !hud::editor_bar_bottom( { }, 1600.0f, 900.0f );
+			const bool scaled  = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 3200.0f, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
+			const bool wrapped = near( hud::editor_bar_strip( 1600.0f, 900.0f ), 64.0f ) && near( hud::editor_bar_strip( 1200.0f, 900.0f ), 104.0f ) &&
+			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1200.0f, 900.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
 
-			return top && below && none && scaled;
+			// nothing selected: a timer and chips at the top send it to the
+			// bottom; an element at the bottom covering more keeps it at the top.
+			const hud::box_t defaults[]{ { 40.0f, 40.0f, 320.0f, 260.0f }, { 1300.0f, 40.0f, 260.0f, 36.0f }, { 600.0f, 800.0f, 200.0f, 60.0f } };
+			const hud::box_t bottom_heavy[]{ { 40.0f, 40.0f, 100.0f, 30.0f }, { 400.0f, 820.0f, 800.0f, 80.0f } };
+			const bool       start = hud::editor_bar_bottom( defaults, 3, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( bottom_heavy, 2, 1600.0f, 900.0f ) &&
+			                   !hud::editor_bar_bottom( nullptr, 0, 1600.0f, 900.0f );
+
+			return top && below && none && scaled && wrapped && start;
+		}
+
+		// the resize handle's hit and snap_resize (#875): the corner kept, the
+		// shape kept, the farther edge following the pointer, an edge near a
+		// target moving onto it with its guide, the scale within its range and
+		// the box on the screen; Alt (distance 0) snaps nothing.
+		bool test_editor_resize_rule( ) {
+			const hud::box_t box{ 100.0f, 100.0f, 200.0f, 100.0f };
+			const bool       hit = hud::editor_handle_hit( box, 300.0f, 200.0f, 18.0f ) && hud::editor_handle_hit( box, 306.0f, 194.0f, 18.0f ) &&
+			                 !hud::editor_handle_hit( box, 280.0f, 200.0f, 18.0f ) && !hud::editor_handle_hit( { }, 0.0f, 0.0f, 18.0f );
+
+			// free: the farther edge follows, the shape stays.
+			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f );
+			const bool        followed = near( free.m_box.m_x, 100.0f ) && near( free.m_box.m_y, 100.0f ) && near( free.m_box.m_width, 300.0f ) && near( free.m_box.m_height, 150.0f ) &&
+			                      free.m_guide_count == 0;
+
+			// the right edge 4 px short of another box's left edge: onto it, with a guide.
+			const hud::box_t  other{ 500.0f, 600.0f, 100.0f, 100.0f };
+			const hud::snap_t snapped = hud::snap_resize( box, 496.0f, 150.0f, 0.5f, 2.0f, &other, 1, 1600.0f, 900.0f, 40.0f, 8.0f );
+			bool              guide   = false;
+			for( std::size_t index = 0; index < snapped.m_guide_count; ++index )
+				guide = guide || ( snapped.m_guides[ index ].m_vertical && near( snapped.m_guides[ index ].m_position, 500.0f ) );
+			const bool onto = near( snapped.m_box.m_width, 400.0f ) && near( snapped.m_box.m_height, 200.0f ) && guide;
+
+			// within the range and the screen.
+			const bool least  = near( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 100.0f );
+			const bool most   = near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 400.0f );
+			const bool inside = near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 900.0f );
+
+			return hit && followed && onto && least && most && inside;
+		}
+
+		// Undo (#875): Remove, Reset, Reset layout and Copy to all layouts
+		// each come undone in turn, by the button or Ctrl+Z, the element that
+		// was selected selected again; nothing to undo does nothing.
+		bool test_editor_undo( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry&      registry = rig.m_hud.registry( );
+			hud::HudEditor&        editor   = rig.m_editor;
+			const std::size_t      chip     = rig.find( "hud_value_chip" );
+			const auto             selected = static_cast< std::int32_t >( chip );
+			const hud::placement_t practice{ { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false };
+			registry.set_placement( chip, layout_id_t::practice, practice );
+			if( !rig.open( ) )
+				return false;
+
+			const bool empty = !editor.can_undo( ) && !editor.undo( );
+
+			// Remove, undone: shown and selected again.
+			editor.select( selected );
+			rig.frame( );
+			editor.remove_selected( );
+			const bool removed = !registry.visible( chip ) && editor.can_undo( );
+			const bool back    = editor.undo( ) && registry.visible( chip ) && editor.selected( ) == selected && !editor.can_undo( );
+
+			// Reset after a nudge, undone with Ctrl+Z.
+			rig.frame( );
+			editor.key( ui_key::right, true );
+			const hud::layout_t moved = registry.layout( chip );
+			editor.reset_selected( );
+			const bool reset = !near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+			editor.key( ui_key::z, false, true );
+			const bool unreset = near( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) && editor.selected( ) == selected;
+
+			// Reset layout, then Copy to all layouts: undone in turn.
+			editor.reset_all( );
+			editor.copy_to_all( );
+			const bool copied   = registry.placement( chip, layout_id_t::practice ).m_visible;
+			const bool uncopied = editor.undo( ) && hud::same_placement( registry.placement( chip, layout_id_t::practice ), practice ) &&
+			                      !near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+			const bool unreset_all = editor.undo( ) && near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+
+			// opening again starts with nothing to undo.
+			editor.cancel( );
+			const bool fresh = rig.open( ) && !editor.can_undo( );
+			editor.cancel( );
+			if( !( empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh ) )
+				std::printf( "  empty=%d removed=%d back=%d reset=%d unreset=%d copied=%d uncopied=%d unreset_all=%d fresh=%d\n", empty, removed, back, reset, unreset, copied, uncopied,
+				             unreset_all, fresh );
+			return empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh;
+		}
+
+		// the resize handle (#875): a press on the selected frame's corner
+		// resizes it, its top-left corner kept; free (Alt) it follows the
+		// pointer, else its edge snaps to the screen's centre line with a
+		// guide; the size is saved on release, in whole percents, and - and +
+		// still go to the next ten.
+		bool test_editor_resize( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			rig.frame( );
+			const hud::box_t box = rig.box( chip );
+
+			// free: half as big again.
+			editor.press( box.m_x + box.m_width, box.m_y + box.m_height );
+			const bool resizing = editor.resizing( ) && editor.dragging( );
+			editor.move( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
+			const hud::box_t held  = rig.box( chip );
+			const bool       grown = near( held.m_x, box.m_x ) && near( held.m_y, box.m_y ) && near( held.m_width, box.m_width * 1.5f ) && near( held.m_height, box.m_height * 1.5f ) &&
+			                   registry.values( chip )[ hud::option_size ] == 100;
+			editor.release( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
+			rig.settle( );
+			const hud::box_t drawn = rig.measured( chip );
+			const bool       saved = !editor.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 && near( drawn.m_x, box.m_x, 1.0f ) && near( drawn.m_y, box.m_y, 1.0f );
+
+			// snapped: the right edge 4 px past the screen's centre line goes onto it.
+			const hud::box_t now = rig.box( chip );
+			editor.press( now.m_x + now.m_width, now.m_y + now.m_height );
+			editor.move( 804.0f, now.m_y + 10.0f, false );
+			bool guide = false;
+			for( std::size_t index = 0; index < editor.guide_count( ); ++index )
+				guide = guide || ( editor.guides( )[ index ].m_vertical && near( editor.guides( )[ index ].m_position, 800.0f ) );
+			editor.release( 804.0f, now.m_y + 10.0f, false );
+			const std::int32_t size    = registry.values( chip )[ hud::option_size ];
+			const bool         snapped = guide && size == static_cast< std::int32_t >( std::lround( 100.0f * ( 800.0f - box.m_x ) / box.m_width ) );
+
+			// - and + go by tens from there.
+			editor.step_option( hud::option_size, 1 );
+			const bool tens = registry.values( chip )[ hud::option_size ] == ( size / 10 + 1 ) * 10;
+			editor.cancel( );
+			if( !( resizing && grown && saved && snapped && tens ) )
+				std::printf( "  resizing=%d grown=%d saved=%d snapped=%d (size %d) tens=%d\n", resizing, grown, saved, snapped, static_cast< int >( size ), tens );
+			return resizing && grown && saved && snapped && tens;
 		}
 
 		// the info bar is passive (faded out by the document, letting clicks
@@ -1191,8 +1335,9 @@ namespace p2sr::tests {
 			if( !rig.start( ) || !rig.open( ) )
 				return false;
 
+			// it starts at the bottom: the timer covers the top strip (#875).
 			hud::HudEditor& editor = rig.m_editor;
-			const bool      opened = !editor.bar_hidden( ) && !editor.bar_bottom( ) && !editor.bar_passive( );
+			const bool      opened = !editor.bar_hidden( ) && editor.bar_bottom( ) && !editor.bar_passive( );
 
 			// dragging the chip mid-screen: out of the way, still at the top.
 			const std::size_t chip  = rig.find( "hud_value_chip" );
@@ -1202,13 +1347,14 @@ namespace p2sr::tests {
 			const bool dragged = editor.bar_passive( ) && !editor.bar_bottom( );
 
 			// up to the top edge: the bar goes to the bottom, and stays there
-			// after the drop while the chip is selected; back once it isn't.
+			// after the drop while the chip is selected, and after it, since
+			// the elements cover more of the top.
 			editor.move( 800.0f, 50.0f, true );
 			const bool moved = editor.bar_bottom( );
 			editor.release( 800.0f, 50.0f, true );
 			const bool dropped = near( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
 			editor.press( 800.0f, 450.0f );
-			const bool top = !editor.bar_bottom( ) && !editor.bar_passive( );
+			const bool top = editor.bar_bottom( ) && !editor.bar_passive( ) && editor.selected( ) == -1;
 
 			// H hides it and lets clicks through; H again brings it back.
 			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
@@ -1729,7 +1875,7 @@ namespace p2sr::tests {
 			const bool           four = hud::parse_setting( "0 center 0.1 -0.2", table, read_place, old ) && old == hud::default_values( table ) && !read_place.m_visible;
 
 			hud::option_values_t skipped = hud::default_values( table );
-			const bool           loose   = hud::parse_setting( "1 top_left 0 0 size=125 count=3 nothing=1 style=wide opacity=50 rows=x speed=900", table, read_place, skipped ) &&
+			const bool           loose   = hud::parse_setting( "1 top_left 0 0 size=250 count=3 nothing=1 style=wide opacity=50 rows=x speed=900", table, read_place, skipped ) &&
 			                   skipped[ hud::option_size ] == 100 && skipped[ table.find( "count" ) ] == 4 && skipped[ table.find( "style" ) ] == 0 &&
 			                   skipped[ hud::option_opacity ] == 50 && skipped[ table.find( "rows" ) ] == 1 && skipped[ table.find( "speed" ) ] == 900;
 
@@ -2764,17 +2910,22 @@ namespace p2sr::tests {
 			frames( 100 );
 			const bool off = hidden && rig.m_connection_reads == 3;
 
-			// the editor's preview: a good sample where nothing is read.
+			// the editor's preview: a good sample where nothing is read; out
+			// of coop it shows too, saying it is for coop only (#875), and is
+			// held hidden again once the editor closes.
 			rig.m_state.m_coop_role = coop_role_t::none;
+			registry.set_visible( index, true );
 			rig.frame( );
 			const bool opened = rig.open( );
-			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Good" ) == 0 && std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0;
+			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Coop only" ) == 0 && std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0 &&
+			                    registry.drawn( index ) && rig.m_connection_reads == 3;
 			rig.m_editor.done( );
+			const bool held = registry.visible( index ) && !registry.drawn( index );
 
-			if( !( single && read && waits && again && warns && left && off && sample ) )
-				std::printf( "single=%d read=%d waits=%d again=%d warns=%d left=%d off=%d sample=%d (%u reads, %s)\n", single, read, waits, again, warns, left, off, sample,
-				             static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
-			return single && read && waits && again && warns && left && off && sample;
+			if( !( single && read && waits && again && warns && left && off && sample && held ) )
+				std::printf( "single=%d read=%d waits=%d again=%d warns=%d left=%d off=%d sample=%d held=%d (%u reads, %s)\n", single, read, waits, again, warns, left, off, sample,
+				             held, static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
+			return single && read && waits && again && warns && left && off && sample && held;
 		}
 
 		// ---- sharing (#616) ------------------------------------------------------------
@@ -3115,6 +3266,9 @@ namespace p2sr::tests {
 		    { "picker_list", test_picker_list },
 		    { "editor_picker", test_editor_picker },
 		    { "editor_bar_rule", test_editor_bar_rule },
+		    { "editor_resize_rule", test_editor_resize_rule },
+		    { "editor_undo", test_editor_undo },
+		    { "editor_resize", test_editor_resize },
 		    { "editor_bar", test_editor_bar },
 		    { "partner_delta", test_partner_delta },
 		    { "partner_delta_hidden", test_partner_delta_hidden },

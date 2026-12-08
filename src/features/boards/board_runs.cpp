@@ -624,6 +624,14 @@ namespace p2sr::boards {
 		return slot_demo( m_partner_demo, map, comparison, robot, path, size, ticks );
 	}
 
+	void Boards::retry_partner_demo( ) {
+		if( m_partner_demo.m_failure == run_status_t::ready )
+			return;
+
+		m_partner_demo.m_failure = run_status_t::ready;
+		++m_runs_revision;
+	}
+
 	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
 		if( !board || !path || size == 0 )

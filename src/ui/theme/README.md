@@ -57,7 +57,7 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 | Raised | `#1A1D22` | `.bg-raised` | Icon tiles |
 | Control | `#1D2026` | `.bg-control` | Secondary buttons |
 | Track | `#2C3038` | `.bg-track` | Toggle off, chart bars |
-| HUD | `#0C0D0FA8` | `.bg-hud` | Panels over gameplay |
+| HUD | `#0C0D0FCC` | `.bg-hud` | Panels over gameplay |
 | Text strong | `#FFFFFF` | `.text-strong` | The selected menu item |
 | Text | `#ECEDEF` | `.text` | Primary text and values |
 | Text 2 | `#C9CDD3` | `.text-2` | Keys, icons, badges |

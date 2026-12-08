@@ -22,25 +22,50 @@ namespace p2sr::cm {
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
 
-		constexpr const char* test_phrase     = "test runs never go to the boards";
-		constexpr const char* untimed_phrase  = "the client didn't time this run";
-		constexpr const char* unblocked_text  = "The game's own upload couldn't be blocked, so it may still submit this run";
-		constexpr const char* submitted_text  = "The game submits it to the boards";
-		constexpr const char* kept_back_text  = "Not submitted to the boards";
-		constexpr const char* test_kept_text  = "A test run: not submitted to the boards";
-		constexpr const char* guest_text      = "Your host's time; the game submits it to the boards";
-		constexpr const char* guest_kept_text = "Your host's time; not submitted to the boards";
+		// what clears each reason, in the same order: the pre-run check
+		// (the run badge) has a button for most of them.
+		constexpr const char* fix_phrases[]{
+		    "Switch to Run mode",
+		    "Turn off sv_cheats",
+		    "Set the timescale back to 1",
+		    "Restart the game",
+		    "Start the game without server plugins",
+		    "Turn off unverified mods",
+		    "Turn off unverified fixes",
+		    "Turn off modpacks",
+		};
+		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a fix" );
+
+		constexpr std::size_t no_reason = static_cast< std::size_t >( run_mode::reason_t::count );
+
+		// the first reason in run mode's order; no_reason when it counts.
+		std::size_t first_reason( bool practice, std::uint32_t not_legal ) noexcept {
+			if( practice )
+				return static_cast< std::size_t >( run_mode::reason_t::practice );
+			for( std::size_t reason = 0; reason < no_reason; ++reason ) {
+				if( not_legal >> reason & 1u )
+					return reason;
+			}
+
+			return no_reason;
+		}
+
+		constexpr const char* test_phrase    = "test runs never go to the boards";
+		constexpr const char* untimed_phrase = "the client didn't time this run";
+		constexpr const char* unblocked_text = "The game's own upload couldn't be blocked, so it may still submit this run";
+		constexpr const char* submitted_text = "The game submits it to the boards";
+		constexpr const char* kept_back_text = "Not submitted to the boards";
+		constexpr const char* test_kept_text = "A test run: not submitted to the boards";
 	}
 
 	const char* not_counted_reason( bool practice, std::uint32_t not_legal ) noexcept {
-		if( practice )
-			return reason_phrases[ static_cast< std::size_t >( run_mode::reason_t::practice ) ];
-		for( std::size_t reason = 0; reason < static_cast< std::size_t >( run_mode::reason_t::count ); ++reason ) {
-			if( not_legal >> reason & 1u )
-				return reason_phrases[ reason ];
-		}
+		const std::size_t reason = first_reason( practice, not_legal );
+		return reason == no_reason ? nullptr : reason_phrases[ reason ];
+	}
 
-		return nullptr;
+	const char* not_counted_fix( bool practice, std::uint32_t not_legal ) noexcept {
+		const std::size_t reason = first_reason( practice, not_legal );
+		return reason == no_reason ? nullptr : fix_phrases[ reason ];
 	}
 
 	bool may_upload( const upload_check_t& check, const char*& why ) noexcept {
@@ -82,8 +107,12 @@ namespace p2sr::cm {
 		} else {
 			copy_text( view.m_name, input.m_map ? input.m_map : "" );
 		}
-		if( view.m_next >= 0 )
+		if( view.m_next >= 0 ) {
 			copy_text( view.m_next_name, cm_maps[ view.m_next ].m_name );
+			std::snprintf( view.m_next_label, sizeof( view.m_next_label ), "Next: %s", view.m_next_name );
+		} else {
+			copy_text( view.m_next_label, "Next chamber" );
+		}
 
 		// the time against the PB from before it. only an attempt that
 		// counts can be a new PB; one that doesn't still shows its delta.
@@ -93,8 +122,10 @@ namespace p2sr::cm {
 		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
 		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );
 		view.m_new_pb    = counts && input.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
+		// the PB that still stands is just "PB"; a new one makes it the previous.
+		copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
 
-		// golds: set only by an attempt that counts.
+		// golds: set only by an attempt that counts. always the golds, then the splits.
 		std::size_t golds{ };
 		for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
 			golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
@@ -102,7 +133,7 @@ namespace p2sr::cm {
 		if( input.m_split_count == 0 )
 			copy_text( view.m_golds, "No splits" );
 		else if( !counts || !input.m_saved )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s \xC2\xB7 no golds saved", input.m_split_count, plural );
+			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s", input.m_split_count, plural );
 		else if( golds == 0 )
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s", input.m_split_count, plural );
 		else
@@ -123,27 +154,31 @@ namespace p2sr::cm {
 
 		// what the boards know: their WR and the player's place before this run.
 		const board_entry_t board = input.m_board_known ? input.m_board : board_entry_t{ no_time, 0 };
+		view.m_board_known        = input.m_board_known;
 		display::format_time( board.m_world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
 		display::format_rank( board.m_rank, view.m_rank, sizeof( view.m_rank ) );
+		view.m_has_wr_gap = display::format_gap( input.m_ticks, board.m_world_record_ticks, view.m_wr_gap, sizeof( view.m_wr_gap ), view.m_wr_behind );
 
 		// saved, and what happens with the boards.
 		view.m_saved = counts && input.m_saved;
 		if( view.m_saved )
 			copy_text( view.m_status, "Saved" );
-		else if( reason )
+		else if( reason ) {
 			std::snprintf( view.m_status, sizeof( view.m_status ), "Not saved \xC2\xB7 %s", reason );
-		else
+			copy_text( view.m_fix, not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal ) );
+		} else {
 			copy_text( view.m_status, "Not saved" );
+		}
 
 		const char* why{ };
 		if( may_upload( input.m_check, why ) )
-			copy_text( view.m_boards, input.m_coop_guest ? guest_text : submitted_text );
+			copy_text( view.m_boards, submitted_text );
 		else if( !input.m_guarded ) {
 			copy_text( view.m_boards, unblocked_text );
 			view.m_boards_problem = true;
 		} else if( input.m_check.m_test_mode )
 			copy_text( view.m_boards, test_kept_text );
 		else
-			copy_text( view.m_boards, input.m_coop_guest ? guest_kept_text : kept_back_text );
+			copy_text( view.m_boards, kept_back_text );
 	}
 }

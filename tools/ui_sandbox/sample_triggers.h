@@ -22,7 +22,9 @@
 // Undo; stop: Stop editing's prompt; left, collapsed: the panel moved or
 // folded; inputs: the inputs' panel). The editor draws its zones through the
 // world overlay with a fixed camera, so dragging a handle with the mouse
-// works here as in game. The folder is a temporary one, removed at the end.
+// works here as in game. ghosts draws a PB, a WR and a board run's ghost
+// instead, each in its tint with its label (#875). The folder is a temporary
+// one, removed at the end.
 namespace p2sr::sandbox {
 	class SampleTriggers {
 	public:

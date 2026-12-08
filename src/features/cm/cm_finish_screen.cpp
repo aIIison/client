@@ -29,7 +29,7 @@ namespace p2sr::cm {
 		finish_view_t& view  = m_view;
 		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_restart", &m_can_restart ) &&
 		             ui.bind_toggle( m_model, "can_next", &m_can_next ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
-		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow );
+		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			bound = bound && ui.bind_text( m_model, name, buffer, size );
 		};
@@ -40,16 +40,22 @@ namespace p2sr::cm {
 		text( "name", view.m_name, sizeof( view.m_name ) );
 		text( "time", view.m_time, sizeof( view.m_time ) );
 		text( "delta", view.m_delta, sizeof( view.m_delta ) );
+		text( "pb_label", view.m_pb_label, sizeof( view.m_pb_label ) );
 		text( "pb", view.m_pb, sizeof( view.m_pb ) );
 		text( "golds", view.m_golds, sizeof( view.m_golds ) );
 		text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		text( "rank", view.m_rank, sizeof( view.m_rank ) );
 		text( "world_record", view.m_world_record, sizeof( view.m_world_record ) );
+		text( "wr_gap", view.m_wr_gap, sizeof( view.m_wr_gap ) );
 		text( "status", view.m_status, sizeof( view.m_status ) );
+		text( "fix", view.m_fix, sizeof( view.m_fix ) );
 		text( "boards", view.m_boards, sizeof( view.m_boards ) );
-		text( "next_name", view.m_next_name, sizeof( view.m_next_name ) );
+		text( "next_label", view.m_next_label, sizeof( view.m_next_label ) );
 		toggle( "has_delta", &view.m_has_delta );
 		toggle( "behind", &view.m_behind );
+		toggle( "board_known", &view.m_board_known );
+		toggle( "has_wr_gap", &view.m_has_wr_gap );
+		toggle( "wr_behind", &view.m_wr_behind );
 		toggle( "new_pb", &view.m_new_pb );
 		toggle( "saved", &view.m_saved );
 		toggle( "boards_problem", &view.m_boards_problem );
@@ -123,6 +129,7 @@ namespace p2sr::cm {
 		// a coop guest's host restarts and picks the next chamber.
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
+		m_has_fix     = view.m_fix[ 0 ] != '\0';
 		m_can_restart = !view.m_coop_guest;
 		m_can_next    = view.m_next >= 0 && !view.m_coop_guest;
 		m_can_watch   = can_watch;

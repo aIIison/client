@@ -18,10 +18,12 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t g{ 18 };
 	inline constexpr std::int32_t h{ 19 };
 	inline constexpr std::int32_t i{ 20 };
+	inline constexpr std::int32_t m{ 24 };
 	inline constexpr std::int32_t n{ 25 };
 	inline constexpr std::int32_t o{ 26 };
 	inline constexpr std::int32_t p{ 27 };
 	inline constexpr std::int32_t r{ 29 };
+	inline constexpr std::int32_t s{ 30 };
 	inline constexpr std::int32_t v{ 33 };
 	inline constexpr std::int32_t w{ 34 };
 	inline constexpr std::int32_t x{ 35 };
@@ -42,6 +44,7 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t down{ 93 };
 	inline constexpr std::int32_t del{ 99 };
 	inline constexpr std::int32_t f1{ 107 };
+	inline constexpr std::int32_t f2{ 108 };
 
 	// the letter or digit a key types, lowercase ('a', '7'); 0 for any other
 	// key. for type-to-jump in lists.

@@ -113,7 +113,7 @@ namespace p2sr::sandbox {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" || screen == "revert" || screen == "make" || screen == "removed" || screen == "stop" ||
-				    screen == "left" || screen == "collapsed" || screen == "inputs" )
+				    screen == "left" || screen == "collapsed" || screen == "inputs" || screen == "ghosts" )
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
@@ -130,7 +130,7 @@ namespace p2sr::sandbox {
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" || state == "share" ||
-				    state == "import" )
+				    state == "import" || state == "resize" )
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
@@ -457,6 +457,9 @@ namespace p2sr::sandbox {
 			    { "enter", os::key_t::enter },
 			    { "escape", os::key_t::escape },
 			    { "space", os::key_t::space },
+			    { "f2", os::key_t::f2 },
+			    { "s", os::key_t::s },
+			    { "m", os::key_t::m },
 			};
 			std::size_t start = 0;
 			while( start <= m_options.m_mid_keys.size( ) ) {
@@ -545,6 +548,8 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_cm )
 			m_cm.frame( );
+		if( m_options.m_demos )
+			m_demos.frame( );
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
 		if( m_options.m_coop_lobby )

@@ -2,6 +2,7 @@
 
 #include "demos_screen/demos_screen.h"
 #include "events.h"
+#include "game_state.h"
 #include "store.h"
 #include "ui.h"
 
@@ -22,6 +23,10 @@ namespace p2sr::sandbox {
 		// badge: the --badge state the tag shows.
 		bool start( const std::string& badge );
 
+		// the screen's frame, as the game sends it at the menu: the backdrop
+		// fades and the card's verification lines are read (#878).
+		void frame( );
+
 	private:
 		static bool play( void* context, const char* path, const char* title );
 		static bool erase( void* context, const char* file );
@@ -30,6 +35,7 @@ namespace p2sr::sandbox {
 		Ui&                m_ui;
 		Store              m_store;
 		Events             m_events;
+		game_state_t       m_state{ };
 		demos::DemosScreen m_screen;
 		std::string        m_folder;
 		std::string        m_demos_folder;

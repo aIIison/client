@@ -34,6 +34,10 @@ namespace p2sr::hud {
 		*this = ConnectionMonitor{ };
 	}
 
+	void ConnectionMonitor::set_status( const char* text ) noexcept {
+		copy_text( m_view.m_status, text );
+	}
+
 	bool ConnectionMonitor::show( const coop_connection_t& connection, double now, bool force ) noexcept {
 		m_next = now + connection_sample_seconds;
 
