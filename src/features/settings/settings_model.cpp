@@ -58,6 +58,13 @@ namespace p2sr::settings {
 			return 0;
 		}
 
+		// a client section shown under another name: the Triggers page has
+		// the trigger sets, so the section of switches for them isn't a
+		// second "Triggers" in the navigation (#872).
+		const char* section_label( const std::string& section ) noexcept {
+			return section == "Triggers" ? "Trigger tools" : section.c_str( );
+		}
+
 		const char* section_of( const setting_info_t& info ) noexcept {
 			return info.m_section && info.m_section[ 0 ] ? info.m_section : default_section;
 		}
@@ -126,10 +133,11 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
-		row_t& row = m_rows[ m_count++ ];
-		row        = { };
-		row.m_id   = -1;
-		row.m_kind = static_cast< std::int32_t >( kind );
+		row_t& row  = m_rows[ m_count ];
+		row         = { };
+		row.m_id    = -1;
+		row.m_index = static_cast< std::int32_t >( m_count++ );
+		row.m_kind  = static_cast< std::int32_t >( kind );
 		copy_text( row.m_label, label );
 		for( const heading_button_t& button : m_buttons ) {
 			if( button.m_label[ 0 ] && std::strcmp( button.m_section, label ) == 0 )
@@ -195,11 +203,12 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
-		row_t& row = m_rows[ m_count++ ];
-		row        = { };
-		row.m_id   = static_cast< std::int32_t >( setting );
-		row.m_kind = static_cast< std::int32_t >( row_kind_t::setting );
-		row.m_type = static_cast< std::int32_t >( info.m_type );
+		row_t& row  = m_rows[ m_count ];
+		row         = { };
+		row.m_id    = static_cast< std::int32_t >( setting );
+		row.m_index = static_cast< std::int32_t >( m_count++ );
+		row.m_kind  = static_cast< std::int32_t >( row_kind_t::setting );
+		row.m_type  = static_cast< std::int32_t >( info.m_type );
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
@@ -221,7 +230,7 @@ namespace p2sr::settings {
 			char minimum[ 24 ]{ }, maximum[ 24 ]{ };
 			format_number( minimum, info.m_minimum, whole );
 			format_number( maximum, info.m_maximum, whole );
-			std::snprintf( row.m_note, sizeof( row.m_note ), "%s to %s", minimum, maximum );
+			std::snprintf( row.m_range, sizeof( row.m_range ), "%s to %s", minimum, maximum );
 			break;
 		}
 
@@ -267,6 +276,40 @@ namespace p2sr::settings {
 		}
 		if( m_row_menu )
 			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
+
+		// Reset shows only where it does something; a heading's Reset section
+		// does when a row under it would.
+		row.m_changed = !row.m_locked && changed_from_default( setting );
+		bool section  = false;
+		for( std::size_t index = m_count - 1; row.m_changed && index-- > 0; ) {
+			row_t& above = m_rows[ index ];
+			if( above.m_kind == static_cast< std::int32_t >( row_kind_t::section ) && !section ) {
+				above.m_changed = true;
+				section         = true;
+			}
+			if( above.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) ) {
+				above.m_changed = true;
+				break;
+			}
+		}
+	}
+
+	bool SettingsModel::changed_from_default( setting_id_t setting ) const {
+		const setting_info_t* info = m_config.info( setting );
+		if( !info )
+			return false;
+
+		switch( info->m_type ) {
+		case setting_type_t::text:
+		case setting_type_t::choice:
+			return std::strcmp( m_config.text( setting ), info->m_default_text ? info->m_default_text : "" ) != 0;
+		case setting_type_t::key:
+			return m_config.key( setting ) != static_cast< std::int32_t >( info->m_default );
+		case setting_type_t::decimal:
+			return static_cast< float >( m_config.saved( setting ) ) != static_cast< float >( info->m_default );
+		default:
+			return m_config.saved( setting ) != info->m_default;
+		}
 	}
 
 	bool SettingsModel::locked( setting_id_t setting ) const {
@@ -335,7 +378,7 @@ namespace p2sr::settings {
 			}
 
 			for( const std::string& section : sections_of( owner ) )
-				add( owner, section, section );
+				add( owner, section, section_label( section ) );
 		}
 
 		// the selection by name; the first section when it's gone.
@@ -359,8 +402,9 @@ namespace p2sr::settings {
 
 		const section_key_t& key = m_keys[ static_cast< std::size_t >( m_selected ) ];
 		if( !key.m_section.empty( ) ) {
-			add_heading( row_kind_t::owner, key.m_section.c_str( ) );
+			add_heading( row_kind_t::owner, section_label( key.m_section ) );
 			add_settings( key.m_owner, key.m_section );
+			mark_focus( );
 			return;
 		}
 
@@ -369,6 +413,7 @@ namespace p2sr::settings {
 			add_heading( row_kind_t::section, section.c_str( ) );
 			add_settings( key.m_owner, section );
 		}
+		mark_focus( );
 	}
 
 	bool SettingsModel::select( std::size_t section ) {
@@ -517,6 +562,83 @@ namespace p2sr::settings {
 			m_capturing = invalid_setting;
 
 		return changed( m_config.reset( setting ) );
+	}
+
+	bool SettingsModel::reset_section( std::size_t heading ) {
+		if( heading >= m_count || m_rows[ heading ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
+			return false;
+
+		// its rows run to the next heading of its level or above.
+		const std::int32_t          level = m_rows[ heading ].m_kind;
+		std::vector< setting_id_t > settings;
+		for( std::size_t index = heading + 1; index < m_count && m_rows[ index ].m_kind > level; ++index ) {
+			const row_t& row = m_rows[ index ];
+			if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) && row.m_changed )
+				settings.push_back( static_cast< setting_id_t >( row.m_id ) );
+		}
+		if( settings.empty( ) )
+			return false;
+
+		m_capturing = invalid_setting;
+		bool reset  = false;
+		for( const setting_id_t setting : settings )
+			reset = m_config.reset( setting ) || reset;
+		return changed( reset );
+	}
+
+	std::int32_t SettingsModel::row_of_setting( setting_id_t setting ) const noexcept {
+		for( std::size_t index = 0; setting != invalid_setting && index < m_count; ++index ) {
+			if( m_rows[ index ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) && static_cast< setting_id_t >( m_rows[ index ].m_id ) == setting )
+				return static_cast< std::int32_t >( index );
+		}
+
+		return -1;
+	}
+
+	void SettingsModel::mark_focus( ) {
+		const std::int32_t focused = m_focus_shown ? row_of_setting( m_focus ) : -1;
+		for( std::size_t index = 0; index < m_count; ++index )
+			m_rows[ index ].m_focused = static_cast< std::int32_t >( index ) == focused;
+	}
+
+	bool SettingsModel::focus_edge( std::int32_t direction ) {
+		for( std::size_t step = 0; step < m_count; ++step ) {
+			const row_t& row = m_rows[ direction < 0 ? step : m_count - 1 - step ];
+			if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
+				set_focus( static_cast< setting_id_t >( row.m_id ), true );
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool SettingsModel::move_focus( std::int32_t direction ) {
+		const std::int32_t at = row_of_setting( m_focus );
+		if( at < 0 )
+			return focus_edge( -1 );
+
+		// the keyboard's first press shows where it is before it moves.
+		if( !m_focus_shown ) {
+			set_focus( m_focus, true );
+			return true;
+		}
+
+		for( std::int32_t index = at + ( direction < 0 ? -1 : 1 ); index >= 0 && index < static_cast< std::int32_t >( m_count ); index += direction < 0 ? -1 : 1 ) {
+			const row_t& row = m_rows[ static_cast< std::size_t >( index ) ];
+			if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
+				set_focus( static_cast< setting_id_t >( row.m_id ), true );
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	void SettingsModel::set_focus( setting_id_t setting, bool shown ) {
+		m_focus       = setting;
+		m_focus_shown = shown && setting != invalid_setting;
+		mark_focus( );
 	}
 
 	bool SettingsModel::begin_capture( setting_id_t setting ) {

@@ -53,13 +53,12 @@
 				<div class="nav-page" data-event-click="settings()">Client</div>
 				<div class="nav-page" data-for="page : pages" data-class-selected="page.id == 'about'" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
 			<div class="settings-bar">
 				<span class="title-s text-strong about-title">About</span>
-				<div class="button small" data-event-click="close()">Close</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
 
 			<div class="settings-list">

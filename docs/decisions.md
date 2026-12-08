@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · Settings works by keyboard; one label for a row's menu
+**Decision:** following the entry below, the Settings screen gets full keyboard use with no
+gamepad code, and a row's menu is opened by one labelled button everywhere.
+**Means:** #872 adds the keyboard model only (rows, values, sections and pages, the row's menu,
+Reset). The button that opens a row's menu is labelled "Key & conditions…", and the game
+options' rows (#873) use the same label.
+
 ### 2026-12-08 · maintainer · Keyboard and mouse only, no controller support
 **Decision:** the client doesn't need controller or gamepad input anywhere; nobody plays it with
 one. Every screen is driven by keyboard and mouse.

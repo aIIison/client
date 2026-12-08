@@ -33,13 +33,16 @@ namespace p2sr::settings {
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct row_t {
 		std::int32_t m_id;         // the setting id; -1 for headings
+		std::int32_t m_index;      // its place in the list, for reset_section( index )
 		std::int32_t m_kind;       // row_kind_t
 		std::int32_t m_type;       // setting_type_t, settings only
 		bool         m_on;         // a toggle's value
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
-		bool         m_menu;       // it has a menu (set_row_menu): right-click or its More button
+		bool         m_menu;       // it has a menu (set_row_menu): right-click or its row action button
+		bool         m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't (and can be reset)
+		bool         m_focused;    // the keyboard's row (focus), while the keyboard is in use
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
 		float        m_maximum;
@@ -47,7 +50,8 @@ namespace p2sr::settings {
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
 		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
-		char         m_note[ 160 ];   // conflict, range or row state note
+		char         m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
+		char         m_note[ 160 ];   // conflict or row state note
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
 		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
@@ -132,6 +136,30 @@ namespace p2sr::settings {
 		// unbind a key setting.
 		bool clear_key( setting_id_t setting );
 
+		// whether a setting's value differs from its default.
+		bool changed_from_default( setting_id_t setting ) const;
+
+		// every setting under the heading at this row (a section's, or a
+		// mod's with all its sections) back to its default; locked rows stay.
+		// false for a row that is no heading, or when nothing changed.
+		bool reset_section( std::size_t heading );
+
+		// the keyboard (#872): one setting row has the focus, kept by its
+		// setting across rebuilds. move_focus goes to the previous (< 0) or
+		// next setting row, staying at the ends; with none focused (or the
+		// focused one gone) it takes the first. focus_edge takes the first
+		// (< 0) or last. showing_focus is whether the keyboard is in use, so
+		// the row shows its ring; the mouse ends it (set_focus with false).
+		bool         move_focus( std::int32_t direction );
+		bool         focus_edge( std::int32_t direction );
+		void         set_focus( setting_id_t setting, bool shown );
+		setting_id_t focused( ) const noexcept {
+			return m_focus;
+		}
+		bool showing_focus( ) const noexcept {
+			return m_focus_shown;
+		}
+
 		const row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
@@ -197,6 +225,8 @@ namespace p2sr::settings {
 		std::vector< std::string > sections_of( const std::string& owner ) const;
 		const char*                owner_label( const std::string& owner ) const;
 		bool                       changed( bool result );
+		void                       mark_focus( );                                          // each row's m_focused
+		std::int32_t               row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
 		Config&                                   m_config;
 		std::array< row_t, max_rows >             m_rows{ };
@@ -207,6 +237,8 @@ namespace p2sr::settings {
 		std::int32_t                              m_selected{ };
 		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
 		setting_id_t                              m_capturing{ invalid_setting };
+		setting_id_t                              m_focus{ invalid_setting };
+		bool                                      m_focus_shown{ };
 		row_state_fn_t                            m_row_state{ };
 		void*                                     m_row_state_context{ };
 		row_menu_fn_t                             m_row_menu{ };
