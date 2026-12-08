@@ -52,6 +52,8 @@ namespace p2sr::sandbox {
 				options.m_invite = true;
 			else if( argument == "--mods" )
 				options.m_mods = true;
+			else if( argument == "--modpacks" )
+				options.m_modpacks = true;
 			else if( argument == "--fullgame" )
 				options.m_fullgame = true;
 			else if( argument == "--cm" ) {
@@ -218,7 +220,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings, m_menu_sounds ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings, m_menu_sounds ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -292,6 +294,10 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
+		} else if( m_options.m_modpacks ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_mods.start( ) || !m_modpacks.start( ) )
+				std::printf( "the Modpacks page couldn't start\n" );
 		} else if( m_options.m_cm ) {
 			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
@@ -545,6 +551,8 @@ namespace p2sr::sandbox {
 			m_coop_lobby.frame( );
 		if( m_options.m_console )
 			m_console.frame( );
+		if( m_options.m_modpacks )
+			m_modpacks.frame( );
 		if( m_options.m_menu )
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;

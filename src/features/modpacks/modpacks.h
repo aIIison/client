@@ -46,7 +46,9 @@ namespace p2sr {
 //
 // a change applied in a map, by any of these, loads the level again once,
 // so what the game reads only at a map's load shows too (#503,
-// level_reload.h); nothing reloads in the menu. a change of a model's
+// level_reload.h); nothing reloads in the menu, and a change the watch
+// finds while a run's timer goes never restarts it (#880): it waits for the
+// next load and applies then. a change of a model's
 // files in a map asks for that reload first and applies as the level shuts
 // down (#606, docs/re/modpacks.md "Models change as the level shuts down"):
 // an entity drawn with a model reloaded under it kept the old model's
@@ -69,6 +71,10 @@ namespace p2sr::modpacks {
 		// (m_run). both take m_context; null reloads nothing.
 		bool ( *m_restart )( void* context );
 		run_command_fn_t m_run;
+		// a run's timer goes: a change "Apply changes on their own" finds
+		// then never restarts the level, and applies at the next load. takes
+		// m_context; null for never.
+		bool ( *m_run_going )( void* context );
 	};
 
 	class Modpacks {
@@ -120,6 +126,11 @@ namespace p2sr::modpacks {
 		bool watch_enabled( ) const noexcept;
 		void set_watch_enabled( bool on );
 
+		// what the watch runs once its folders were quiet: a reload that
+		// says nothing when nothing changed, and that, while a run's timer
+		// goes, waits for the next load instead of restarting the level.
+		void reload_changed( );
+
 		// the folders are watched right now.
 		bool watching( ) const noexcept {
 			return m_watch.watching( );
@@ -161,8 +172,9 @@ namespace p2sr::modpacks {
 		// asks the game to load the level again; true when it was asked.
 		bool restart_level( level_reload_t reload );
 		// a change of a model's files waits for the level to shut down
-		// (wait_t::level_end): the level is asked to load again, once.
-		void        wait_for_level_end( const game_state_t& state );
+		// (wait_t::level_end): the level is asked to load again, once,
+		// unless restart is false (a run's timer goes).
+		void        wait_for_level_end( const game_state_t& state, bool restart );
 		static void on_level_end( void* context, const level_end_event_t& event );
 		void        stop_level_end( );
 		// drops the pending changed sounds once no map has been loaded for
@@ -213,6 +225,11 @@ namespace p2sr::modpacks {
 		// changed (Windows reports a write again once the file's metadata
 		// is flushed, which reloads once more with nothing new).
 		bool m_quiet_reload{ };
+		// that reload found a change while a run's timer went: it waits
+		// for the next load (m_load_seen once a load or the menu came),
+		// then applies without restarting the level.
+		bool m_held{ };
+		bool m_load_seen{ };
 		bool m_config_listening{ };
 
 		// the worker: one scan at a time, its result taken on the game thread.

@@ -61,6 +61,12 @@ namespace p2sr::sandbox {
 		sources.m_folder   = "<user data>/mods";
 		sources.m_status   = &status;
 		sources.m_context  = this;
+		// "Quit to apply" only says what the game would do.
+		sources.m_quit = []( void* context ) {
+			static_cast< SampleMods* >( context )->m_ui.toast( "The game would quit now", toast_t::info );
+			return true;
+		};
+		sources.m_quit_context = this;
 
 		return m_screen.install( sources ) && m_screen.open( );
 	}

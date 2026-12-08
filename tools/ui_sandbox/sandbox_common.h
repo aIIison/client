@@ -9,6 +9,7 @@
 #include "sample_fullgame_menu.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
+#include "sample_modpacks.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
 #include "sample_game_options.h"
@@ -79,6 +80,7 @@ namespace p2sr::sandbox {
 		std::vector< std::pair< std::string, std::string > > m_probes;
 		bool                                                 m_menu{ };
 		bool                                                 m_mods{ };
+		bool                                                 m_modpacks{ };
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
@@ -229,6 +231,8 @@ namespace p2sr::sandbox {
 
 		// --mods: the Mods page in Settings over made-up mods.
 		SampleMods m_mods;
+		// --modpacks: the Modpacks page in Settings over made-up modpacks.
+		SampleModpacks m_modpacks;
 		// --fullgame: the fullgame HUD element over a sample run instead of a document.
 		Config         m_fullgame_config;
 		SampleFullgame m_fullgame;

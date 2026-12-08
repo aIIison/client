@@ -362,6 +362,10 @@ namespace p2sr {
 		bool leave_map( );
 		bool quit_game( );
 
+		// a run's timer goes: a challenge mode attempt or a fullgame run, in
+		// either mode.
+		bool timer_running( ) const noexcept;
+
 		// client_screens.cpp: the HUD layout editor, from Settings, the pause
 		// menu or p2sr_hud_edit. the screens that would cover the HUD close
 		// while it is open and come back when it closes.

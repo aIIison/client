@@ -103,6 +103,8 @@ namespace p2sr {
 		// restart command.
 		modpacks.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
 		modpacks.m_run     = member_callback< &Client::run_command >;
+		// never while a run's timer goes, for a change found on its own (#880).
+		modpacks.m_run_going = member_callback< &Client::timer_running >;
 		require( feature_t::modpacks, m_modpacks.install( modpacks ), "modpacks unavailable: the config refused their setting or no events" );
 
 		// the performance fixes install on the game thread at the first frame
