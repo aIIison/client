@@ -4,6 +4,7 @@
 #include "callback.h"
 #include "config.h"
 #include "demos/demo_positions.h"
+#include "demos/demo_signals.h"
 #include "demos/demo_usercmds.h"
 #include "demos/demo_values.h"
 #include "events.h"
@@ -24,7 +25,10 @@
 // command source (#796). Within the pull-back distance of where the demo had
 // it, its velocity is steered back to the recorded path each tick; further,
 // it is moved back there at once with the recorded angles and velocity, and
-// a short notice says so unless that is turned off (#853). Before a recorded
+// a short notice says so unless that is turned off (#853). It pings, counts
+// down and taunts where its runner did (#856), unless that is turned off:
+// the demo's signals (demos/demo_signals.h) become the partner's own
+// commands as the second split-screen player. Before a recorded
 // press of attack, attack2 or use, it is put exactly where the run had it,
 // so the shot or use starts from the recorded eye. All of it runs on the
 // server's clock (#852): each recorded command
@@ -44,6 +48,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
 	inline constexpr const char* reach_setting{ "recorded_partner_reach" };
 	inline constexpr const char* cue_setting{ "recorded_partner_cue" };
+	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 
 	// the pull-back distance's default, in units: about half a player's width
 	// past where inputs alone keep it.
@@ -107,6 +112,30 @@ namespace p2sr::recorded_partner {
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
 		return robot == robot_t::blue ? 0 : 1;
 	}
+
+	// ---- pings, countdowns and taunts (#856) -----------------------------------
+
+	// a signal of the run as the console line the partner plays it with.
+	struct partner_signal_t {
+		std::int32_t m_tick;  // the run's server tick
+		std::string  m_command;
+	};
+
+	// how far behind its tick a signal still plays (after a jump it doesn't).
+	inline constexpr std::int32_t signal_late_ticks{ 3 };
+	// how far a ping without a place looks for one, in units.
+	inline constexpr float point_reach{ 8192.0f };
+
+	// the console line for one of the demo's signals, sent as the
+	// split-screen player slot (0, 1): a ping or a taunt as cmd<n> signify or
+	// taunt, as the game's own menus send them (docs/re/coop.md). a ping
+	// whose place the demo doesn't have looks along angles (the run's view
+	// at its tick) from the partner's eye with a VScript trace, which then
+	// sends the ping. false for a signal the game wouldn't take.
+	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles, std::string& command );
+
+	// the first signal at or after a tick; signals in tick order.
+	std::size_t first_signal( const std::vector< partner_signal_t >& signals, std::int32_t tick ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -220,6 +249,7 @@ namespace p2sr::recorded_partner {
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );
+		void         signal( std::int32_t tick );
 		setting_id_t find_or_add( const setting_info_t& info );
 
 		sources_t    m_sources{ };
@@ -228,6 +258,7 @@ namespace p2sr::recorded_partner {
 		setting_id_t m_robot_setting{ invalid_setting };
 		setting_id_t m_reach_setting{ invalid_setting };
 		setting_id_t m_cue_setting{ invalid_setting };
+		setting_id_t m_pings_setting{ invalid_setting };
 
 		// the session: on from arm, a level of it started (the menu ends
 		// it only then), ended by the menu.
@@ -255,6 +286,9 @@ namespace p2sr::recorded_partner {
 
 		std::vector< demos::demo_usercmd_t > m_commands;
 		std::vector< demos::demo_moment_t >  m_moments;
+		std::vector< partner_signal_t >      m_signals;
+		std::size_t                          m_next_signal{ };
+		std::int32_t                         m_signal_tick{ -1 };  // the run's tick signals were played to
 
 		// the demo is read here, then taken on the game thread.
 		std::thread                          m_loader;
@@ -265,5 +299,6 @@ namespace p2sr::recorded_partner {
 		char                                 m_load_runner[ 64 ]{ };
 		std::vector< demos::demo_usercmd_t > m_load_commands;
 		std::vector< demos::demo_moment_t >  m_load_moments;
+		std::vector< partner_signal_t >      m_load_signals;
 	};
 }

@@ -8,6 +8,7 @@
 #include "tests.h"
 #include "text.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -779,12 +780,35 @@ namespace p2sr::tests {
 		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
 		// at x = tick, on server tick 500 + tick, and a command every tick made
 		// for the server's 501 + tick, whose yaw is that tick. the one made
-		// for 561 presses attack, the next holds it.
-		std::string partner_demo( ) {
+		// for 561 presses attack, the next holds it. with signals (#856), the
+		// guest taunts on the server's 560, points on 570 and counts down on
+		// 580.
+		std::string partner_demo( bool signals = false ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
+			if( signals )
+				add_coop_start( demo, 1 );
 			for( std::int32_t tick = 10; tick <= 100; ++tick ) {
 				const std::int32_t made = 501 + tick;
-				if( tick % 2 == 0 )
+				if( signals && tick % 2 == 0 ) {
+					coop_packet_t packet{ };
+					packet.m_tick        = tick;
+					packet.m_server_tick = static_cast< std::uint32_t >( 500 + tick );
+					packet.m_origin      = { static_cast< float >( tick ), 0.0f, 0.0f };
+					packet.m_enters      = tick == 10;
+					packet.m_conditions  = tick == 10 ? 0 : tick == 60             ? 1
+					                                    : tick == 70               ? 2
+					                                    : tick == 80               ? 2
+					                                    : tick == 64 || tick == 76 ? 0
+					                                                               : -1;
+					packet.m_taunt       = tick == 60 ? "laugh" : nullptr;
+					if( tick == 80 ) {
+						packet.m_ping    = "countdown";
+						packet.m_pinger  = 2;
+						packet.m_delay   = 3.0f;
+						packet.m_ping_at = { -300.0f, 400.0f, 20.0f };
+					}
+					add_coop_packet( demo, packet );
+				} else if( tick % 2 == 0 )
 					add_server_packet( demo, tick, static_cast< std::uint32_t >( 500 + tick ), { static_cast< float >( tick ), 0.0f, 0.0f } );
 				// number, tick, pitch absent, yaw, roll absent, forward,
 				// side and up absent, buttons, then nothing (10 more absent
@@ -992,6 +1016,112 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// #856: the guest's taunt, its ping without a place and its countdown
+		// play as the second player's commands at the run's ticks, each once;
+		// a restart plays them again, unless the setting is off; after a jump
+		// ahead the skipped ones don't.
+		bool test_recorded_partner_signals( ) {
+			TempFolder    folder{ "recorded_partner_signals" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( true ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+			partner.arm( "mp_coop_doors" );
+			if( !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
+				return false;
+
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_partner.m_known = true;
+			const frame_event_t frame{ 1, 0.016f, &state };
+			const auto          play = [ & ]( std::int32_t from, std::int32_t to ) {
+                for( std::int32_t tick = from; tick <= to; ++tick ) {
+                    state.m_tick = tick;
+                    events.dispatch( frame );
+                }
+			};
+
+			// the run starts at the server's 540: its 560 is our 1020.
+			play( 1001, 1019 );
+			const bool early = rig.m_commands.empty( );
+			play( 1020, 1045 );
+			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "script ", 0 ) == 0 &&
+			                    rig.m_commands[ 1 ].find( R"(SendToConsole("cmd2 signify look -1 0 ")" ) != std::string::npos &&
+			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
+
+			// a restart: again; with the setting off, none.
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
+			play( 2001, 2045 );
+			const bool again = rig.m_commands.size( ) == 6 && rig.m_commands[ 3 ] == rig.m_commands[ 0 ];
+			config.set_toggle( config.find( recorded_partner::pings_setting ), false );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
+			play( 3001, 3045 );
+			const bool off = rig.m_commands.size( ) == 6;
+
+			// on again, a jump past the taunt and the point skips them.
+			config.set_toggle( config.find( recorded_partner::pings_setting ), true );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 4000 } );
+			play( 4001, 4001 );
+			play( 4035, 4045 );
+			const bool jumped = rig.m_commands.size( ) == 7 && rig.m_commands[ 6 ] == rig.m_commands[ 2 ];
+			partner.remove( );
+			if( !( early && played && again && off && jumped ) )
+				std::printf( "    partner signals: early %d played %d again %d off %d jumped %d (%zu commands)\n", early, played, again, off, jumped, rig.m_commands.size( ) );
+			return early && played && again && off && jumped;
+		}
+
+		// #856: the console lines: a taunt and a whole ping as cmd<n>; a ping
+		// without a place as three script lines that trace from the partner's
+		// eye along the view; names the game wouldn't take and other slots are
+		// refused.
+		bool test_partner_signal_commands( ) {
+			using recorded_partner::signal_command;
+			demos::demo_signal_t signal{ };
+			signal.m_kind = demos::signal_kind_t::taunt;
+			copy_text( signal.m_name, sizeof( signal.m_name ), "robotDance" );
+			std::string command;
+			const bool  taunt = signal_command( signal, 0, { }, command ) && command == "cmd1 taunt robotDance";
+
+			signal.m_kind     = demos::signal_kind_t::ping;
+			signal.m_delay    = 0.5f;
+			signal.m_position = { 1.0f, -2.5f, 64.0f };
+			signal.m_normal   = { 1.0f, 0.0f, 0.0f };
+			copy_text( signal.m_name, sizeof( signal.m_name ), "box_pickup" );
+			const bool ping = signal_command( signal, 1, { }, command ) && command == "cmd2 signify box_pickup -1 0.50 1.00 -2.50 64.00 1.000 0.000 0.000";
+
+			signal.m_kind = demos::signal_kind_t::point;
+			copy_text( signal.m_name, sizeof( signal.m_name ), "look" );
+			const bool  looked = signal_command( signal, 0, { 90.0f, 0.0f, 0.0f }, command );
+			std::size_t lines{ }, longest{ }, start{ };
+			while( start <= command.size( ) ) {
+				const std::size_t end = std::min( command.find( '\n', start ), command.size( ) );
+				longest               = std::max( longest, end - start );
+				++lines;
+				start = end + 1;
+			}
+			// straight down: the view ray reaches 8192 below the eye.
+			const bool point = looked && lines == 3 && longest < 512 && command.find( R"({::p2sr_e<-Entities.FindByClassname(null,"player")})" ) != std::string::npos &&
+			                   command.find( "{::p2sr_a<-Vector(0.00,0.00,-8192.00)}" ) != std::string::npos &&
+			                   command.find( R"(SendToConsole("cmd1 signify look -1 0 ")" ) != std::string::npos && command.find( ';' ) == std::string::npos;
+
+			copy_text( signal.m_name, sizeof( signal.m_name ), "look;quit" );
+			const bool refused = !signal_command( signal, 0, { }, command ) && command.empty( ) && ( copy_text( signal.m_name, sizeof( signal.m_name ), "look" ), true ) &&
+			                     !signal_command( signal, 2, { }, command );
+
+			const std::vector< recorded_partner::partner_signal_t > signals{ { 10, "a" }, { 20, "b" }, { 20, "c" }, { 30, "d" } };
+			const bool                                              found = recorded_partner::first_signal( signals, 5 ) == 0 && recorded_partner::first_signal( signals, 20 ) == 1 &&
+			                   recorded_partner::first_signal( signals, 21 ) == 3 && recorded_partner::first_signal( signals, 31 ) == 4;
+			if( !( taunt && ping && point && refused && found ) )
+				std::printf( "    signal commands: taunt %d ping %d point %d (%zu lines, longest %zu) refused %d found %d\n%s\n", taunt, ping, point, lines, longest, refused, found,
+				             command.c_str( ) );
+			return taunt && ping && point && refused && found;
+		}
+
 		// #854: the partner belongs to the session: a second coop map arms
 		// it for that map (a restart keeps it), a map without a demo plays
 		// without one and the next has one again; a single-player map, the
@@ -1138,6 +1268,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner", test_recorded_partner },
+		    { "practice recorded partner signals", test_recorded_partner_signals },
+		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },
 		    { "practice recorded partner practice view", test_recorded_partner_practice_view },

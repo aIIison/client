@@ -1,0 +1,349 @@
+#include "demo_entities.h"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <utility>
+
+namespace p2sr::demos {
+	namespace {
+		// a send prop's flags (19 bits in network protocol 2001).
+		constexpr std::uint32_t flag_unsigned      = 1u << 0;
+		constexpr std::uint32_t flag_coord         = 1u << 1;
+		constexpr std::uint32_t flag_no_scale      = 1u << 2;
+		constexpr std::uint32_t flag_normal        = 1u << 5;
+		constexpr std::uint32_t flag_exclude       = 1u << 6;
+		constexpr std::uint32_t flag_inside_array  = 1u << 8;
+		constexpr std::uint32_t flag_collapsible   = 1u << 11;
+		constexpr std::uint32_t flag_coord_mp      = 1u << 12;
+		constexpr std::uint32_t flag_coord_mp_low  = 1u << 13;
+		constexpr std::uint32_t flag_coord_mp_int  = 1u << 14;
+		constexpr std::uint32_t flag_cell          = 1u << 15;
+		constexpr std::uint32_t flag_cell_low      = 1u << 16;
+		constexpr std::uint32_t flag_cell_int      = 1u << 17;
+		constexpr std::uint32_t flag_changes_often = 1u << 18;
+		constexpr std::size_t   flag_bits{ 19 };
+		// a prop that changes often goes with the props of this priority.
+		constexpr std::uint32_t often_priority{ 64 };
+		constexpr std::size_t   max_entities{ 2048 };
+		constexpr std::int32_t  last_field{ 0xFFF };
+
+		float read_float_prop( message_bits_t& bits, const send_prop_t& prop ) noexcept {
+			const std::uint32_t flags = prop.m_flags;
+			if( flags & flag_coord )
+				return bits.read_coord( );
+			if( flags & ( flag_coord_mp | flag_coord_mp_low | flag_coord_mp_int ) )
+				return bits.read_coord_mp( ( flags & flag_coord_mp_int ) != 0, ( flags & flag_coord_mp_low ) != 0 );
+			if( flags & flag_no_scale )
+				return bits.read_float( );
+			if( flags & flag_normal )
+				return bits.read_normal( );
+			if( flags & ( flag_cell | flag_cell_low | flag_cell_int ) )
+				return bits.read_cell( prop.m_bits, ( flags & flag_cell_int ) != 0, ( flags & flag_cell_low ) != 0 );
+
+			const std::uint32_t value = bits.read( prop.m_bits );
+			const double        steps = std::ldexp( 1.0, static_cast< int >( prop.m_bits ) ) - 1.0;
+			return prop.m_low + static_cast< float >( ( prop.m_high - prop.m_low ) * ( steps > 0.0 ? value / steps : 0.0 ) );
+		}
+
+		// reads one prop's value; value gets whole numbers and strings.
+		bool read_prop( message_bits_t& bits, const send_prop_t& prop, prop_value_t& value ) noexcept {
+			switch( prop.m_type ) {
+			case prop_int:
+				value.m_integer = ( prop.m_flags & flag_unsigned ) ? static_cast< std::int64_t >( bits.read( prop.m_bits ) ) : bits.read_signed( prop.m_bits );
+				return true;
+			case prop_float:
+				read_float_prop( bits, prop );
+				return true;
+			case prop_vector:
+				read_float_prop( bits, prop );
+				read_float_prop( bits, prop );
+				if( prop.m_flags & flag_normal )
+					bits.skip( 1 );
+				else
+					read_float_prop( bits, prop );
+				return true;
+			case prop_vector_xy:
+				read_float_prop( bits, prop );
+				read_float_prop( bits, prop );
+				return true;
+			case prop_string: {
+				const std::uint32_t length = bits.read( 9 );
+				std::uint32_t       kept{ };
+				for( std::uint32_t letter = 0; letter < length; ++letter ) {
+					const auto read = static_cast< char >( bits.read( 8 ) );
+					if( kept + 1 < sizeof( value.m_text ) )
+						value.m_text[ kept++ ] = read;
+				}
+				value.m_text[ kept ] = '\0';
+				return true;
+			}
+			case prop_array: {
+				if( !prop.m_element )
+					return false;
+				const std::uint32_t count = bits.read( floor_log2( prop.m_elements ) + 1 );
+				prop_value_t        element{ };
+				for( std::uint32_t index = 0; index < count && !bits.over( ); ++index ) {
+					if( !read_prop( bits, *prop.m_element, element ) )
+						return false;
+				}
+				return true;
+			}
+			case prop_int64: {
+				const std::uint32_t low  = bits.read( prop.m_bits < 32 ? prop.m_bits : 32 );
+				const std::uint32_t high = prop.m_bits > 32 ? bits.read( prop.m_bits - 32 ) : 0u;
+				value.m_integer          = static_cast< std::int64_t >( static_cast< std::uint64_t >( high ) << 32 | low );
+				return true;
+			}
+			default:
+				return false;
+			}
+		}
+
+		// which prop follows the last: the next, or a step of 3, 7, 9, 11 or 14 bits.
+		std::int32_t read_field( message_bits_t& bits, std::int32_t last, bool new_way ) noexcept {
+			if( new_way && bits.bit( ) )
+				return last + 1;
+
+			std::uint32_t step{ };
+			if( new_way && bits.bit( ) )
+				step = bits.read( 3 );
+			else {
+				step = bits.read( 7 );
+				switch( step & 96u ) {
+				case 32:
+					step = ( step & ~96u ) | bits.read( 2 ) << 5;
+					break;
+				case 64:
+					step = ( step & ~96u ) | bits.read( 4 ) << 5;
+					break;
+				case 96:
+					step = ( step & ~96u ) | bits.read( 7 ) << 5;
+					break;
+				default:
+					break;
+				}
+			}
+			if( step == static_cast< std::uint32_t >( last_field ) )
+				return -1;
+			return last + 1 + static_cast< std::int32_t >( step );
+		}
+
+		using exclude_t = std::pair< std::string, std::string >;
+
+		// how the server orders a class's props (docs/re/coop.md): a table's
+		// props after those of the tables it holds that aren't collapsible.
+		struct flattener_t {
+			const std::vector< send_table_t >&                    m_tables;
+			const std::unordered_map< std::string, std::size_t >& m_index;
+			std::set< exclude_t >                                 m_excluded;
+			std::vector< const send_prop_t* >&                    m_flat;
+			int                                                   m_depth{ };
+
+			const send_table_t* find( const std::string& name ) const {
+				const auto found = m_index.find( name );
+				return found == m_index.end( ) ? nullptr : &m_tables[ found->second ];
+			}
+
+			bool gather( const send_table_t& table ) {
+				if( ++m_depth > 64 )
+					return false;
+				for( const send_prop_t& prop : table.m_props ) {
+					if( prop.m_flags & flag_exclude )
+						m_excluded.insert( { prop.m_table, prop.m_name } );
+					else if( prop.m_type == prop_data_table ) {
+						const send_table_t* held = find( prop.m_table );
+						if( !held || !gather( *held ) )
+							return false;
+					}
+				}
+				--m_depth;
+				return true;
+			}
+
+			bool iterate( const send_table_t& table, std::vector< const send_prop_t* >& props ) {
+				if( ++m_depth > 64 )
+					return false;
+				for( const send_prop_t& prop : table.m_props ) {
+					if( ( prop.m_flags & flag_exclude ) || m_excluded.count( { table.m_name, prop.m_name } ) != 0 )
+						continue;
+					if( prop.m_type == prop_data_table ) {
+						const send_table_t* held = find( prop.m_table );
+						if( !held )
+							return false;
+						if( !( ( prop.m_flags & flag_collapsible ) ? iterate( *held, props ) : build( *held ) ) )
+							return false;
+					} else if( !( prop.m_flags & flag_inside_array ) )
+						props.push_back( &prop );
+				}
+				--m_depth;
+				return true;
+			}
+
+			bool build( const send_table_t& table ) {
+				std::vector< const send_prop_t* > props;
+				if( !iterate( table, props ) )
+					return false;
+				m_flat.insert( m_flat.end( ), props.begin( ), props.end( ) );
+				return true;
+			}
+		};
+
+		// then by priority, lowest first, a prop that changes often among the
+		// often priority's, each group in the order it was in.
+		void sort_by_priority( std::vector< const send_prop_t* >& flat ) {
+			std::set< std::uint32_t > priorities{ often_priority };
+			for( const send_prop_t* prop : flat )
+				priorities.insert( prop->m_priority );
+
+			std::size_t start{ };
+			for( const std::uint32_t priority : priorities ) {
+				for( std::size_t current = start; current < flat.size( ); ++current ) {
+					const send_prop_t& prop = *flat[ current ];
+					if( prop.m_priority == priority || ( priority == often_priority && ( prop.m_flags & flag_changes_often ) ) ) {
+						std::swap( flat[ start ], flat[ current ] );
+						++start;
+					}
+				}
+			}
+		}
+	}
+
+	bool DemoEntities::read_tables( const std::uint8_t* body, std::size_t size ) {
+		m_tables.clear( );
+		m_table_index.clear( );
+		m_class_tables.clear( );
+		m_flat.clear( );
+		m_flat_built.clear( );
+		m_entity_classes.assign( max_entities, -1 );
+
+		message_bits_t bits{ body, size * 8, 0 };
+		while( bits.bit( ) && !bits.over( ) ) {
+			send_table_t table{ };
+			bits.skip( 1 );  // needs a decoder
+			char text[ 256 ];
+			bits.read_string( text, sizeof( text ) );
+			table.m_name              = text;
+			const std::uint32_t count = bits.read( 10 );
+			for( std::uint32_t index = 0; index < count && !bits.over( ); ++index ) {
+				send_prop_t prop{ };
+				prop.m_type = bits.read( 5 );
+				bits.read_string( text, sizeof( text ) );
+				prop.m_name     = text;
+				prop.m_flags    = bits.read( flag_bits );
+				prop.m_priority = bits.read( 8 );
+				if( prop.m_type == prop_data_table || ( prop.m_flags & flag_exclude ) ) {
+					bits.read_string( text, sizeof( text ) );
+					prop.m_table = text;
+				} else if( prop.m_type == prop_array )
+					prop.m_elements = bits.read( 10 );
+				else {
+					prop.m_low  = bits.read_float( );
+					prop.m_high = bits.read_float( );
+					prop.m_bits = bits.read( 7 );
+				}
+				table.m_props.push_back( std::move( prop ) );
+			}
+			m_table_index[ table.m_name ] = m_tables.size( );
+			m_tables.push_back( std::move( table ) );
+		}
+
+		const std::uint32_t classes = bits.read( 16 );
+		m_class_tables.assign( classes, m_tables.size( ) );
+		for( std::uint32_t index = 0; index < classes && !bits.over( ); ++index ) {
+			char                name[ 256 ], table[ 256 ];
+			const std::uint32_t id = bits.read( 16 );
+			bits.read_string( name, sizeof( name ) );
+			bits.read_string( table, sizeof( table ) );
+			const auto found = m_table_index.find( table );
+			if( id < classes && found != m_table_index.end( ) )
+				m_class_tables[ id ] = found->second;
+		}
+		if( bits.over( ) || classes == 0 ) {
+			m_tables.clear( );
+			return false;
+		}
+
+		// an array's values are read as the prop before it in its table.
+		for( send_table_t& table : m_tables ) {
+			for( std::size_t index = 1; index < table.m_props.size( ); ++index ) {
+				if( table.m_props[ index ].m_type == prop_array )
+					table.m_props[ index ].m_element = &table.m_props[ index - 1 ];
+			}
+		}
+		m_class_bits = floor_log2( classes ) + 1;
+		m_flat.resize( classes );
+		m_flat_built.assign( classes, false );
+		return true;
+	}
+
+	const std::vector< const send_prop_t* >* DemoEntities::flat_props( std::uint32_t server_class ) {
+		if( server_class >= m_class_tables.size( ) || m_class_tables[ server_class ] >= m_tables.size( ) )
+			return nullptr;
+		if( !m_flat_built[ server_class ] ) {
+			m_flat_built[ server_class ]            = true;
+			std::vector< const send_prop_t* >& flat = m_flat[ server_class ];
+			flattener_t                        flattener{ m_tables, m_table_index, { }, flat };
+			const send_table_t&                root = m_tables[ m_class_tables[ server_class ] ];
+			if( !flattener.gather( root ) || !flattener.build( root ) )
+				flat.clear( );
+			sort_by_priority( flat );
+		}
+
+		const std::vector< const send_prop_t* >& flat = m_flat[ server_class ];
+		return flat.empty( ) ? nullptr : &flat;
+	}
+
+	bool DemoEntities::read_props( message_bits_t& bits, std::uint32_t server_class, bool followed ) {
+		const std::vector< const send_prop_t* >* flat = flat_props( server_class );
+		if( !flat )
+			return false;
+
+		const bool   new_way = bits.bit( );
+		std::int32_t field{ -1 };
+		prop_value_t value{ };
+		for( ;; ) {
+			field = read_field( bits, field, new_way );
+			if( field < 0 )
+				return true;
+			if( static_cast< std::size_t >( field ) >= flat->size( ) || bits.over( ) )
+				return false;
+
+			const send_prop_t& prop = *( *flat )[ static_cast< std::size_t >( field ) ];
+			value.m_integer         = 0;
+			value.m_text[ 0 ]       = '\0';
+			if( !read_prop( bits, prop, value ) )
+				return false;
+			if( followed && m_visit )
+				m_visit( m_context, prop, value );
+		}
+	}
+
+	bool DemoEntities::read_entities( const net_message_t& message ) {
+		if( m_tables.empty( ) )
+			return false;
+
+		message_bits_t bits = message.m_data;
+		std::int32_t   entity{ -1 };
+		for( std::uint32_t update = 0; update < message.m_updated; ++update ) {
+			entity += 1 + static_cast< std::int32_t >( bits.read_index_step( ) );
+			if( entity < 0 || static_cast< std::size_t >( entity ) >= max_entities || bits.over( ) )
+				return false;
+
+			if( bits.bit( ) ) {  // leaves the view, maybe for good
+				if( bits.bit( ) )
+					m_entity_classes[ static_cast< std::size_t >( entity ) ] = -1;
+				continue;
+			}
+			if( bits.bit( ) ) {  // enters: its class and serial
+				m_entity_classes[ static_cast< std::size_t >( entity ) ] = static_cast< std::int32_t >( bits.read( m_class_bits ) );
+				bits.skip( 10 );
+			}
+			const std::int32_t server_class = m_entity_classes[ static_cast< std::size_t >( entity ) ];
+			if( server_class < 0 || !read_props( bits, static_cast< std::uint32_t >( server_class ), entity == m_followed ) )
+				return false;
+		}
+
+		return !bits.over( );
+	}
+}
