@@ -28,7 +28,7 @@ namespace p2sr::hud {
 
 	// what the element shows: one row, which the HUD's model binds as a list.
 	struct connection_view_t {
-		char           m_status[ 24 ]{ };  // "Good", "Lagging", "Split screen" or "No partner"
+		char           m_status[ 24 ]{ };  // "Good", "Lagging", "Split screen", "No partner" or the editor's "Coop only"
 		readout_axis_t m_ping{ };          // whole milliseconds; the em dash without a channel
 		readout_axis_t m_loss{ };          // whole percent
 		readout_axis_t m_choke{ };         // whole percent
@@ -62,6 +62,10 @@ namespace p2sr::hud {
 
 		// forgets the readings and the warning: the element starts afresh.
 		void clear( ) noexcept;
+
+		// the status shown in place of the reading's: the layout editor's
+		// "Coop only" over its sample outside coop (#875).
+		void set_status( const char* text ) noexcept;
 
 		const connection_view_t& view( ) const noexcept {
 			return m_view;

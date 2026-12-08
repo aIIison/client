@@ -124,6 +124,14 @@ namespace p2sr::ghost {
 	// what it is called in p2sr_status: "PB", "WR", "board run".
 	const char* race_label( race_t race ) noexcept;
 
+	// what its world label says (#875): "PB", "WR" or "Board run".
+	const char* race_tag( race_t race ) noexcept;
+
+	// its colour, 0xAARRGGBB, opaque (#875): the accent for a PB, gold for
+	// the WR, mint for a run picked on the board. the figure, the trail, the
+	// model's tint and the label's dot are drawn in it.
+	std::uint32_t race_colour( race_t race ) noexcept;
+
 	// how far a board run's demo got, as the boards answer.
 	enum class demo_state_t : std::uint8_t {
 		unknown,      // the boards don't know the run yet (or there is none)
@@ -148,7 +156,7 @@ namespace p2sr::ghost {
 	// and stands, runs, crouches or floats as the sample and its velocity
 	// (units a second) say. seconds drives the animation. its colour is the
 	// figure's fill: the model is drawn untextured in it (#806).
-	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity ) noexcept;
+	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity, race_t race = race_t::local_pb ) noexcept;
 
 	// where between ticks the ghost is drawn (#806): clock moves on by the
 	// frame's time and stays within the tick before the attempt's tick, so
@@ -156,15 +164,25 @@ namespace p2sr::ghost {
 	// tick out (the first frame, a savestate, a seek) starts again at tick.
 	double ghost_clock( double clock, std::int32_t tick, float frame_time, float interval ) noexcept;
 
-	// into the ghost layer only, scaled by opacity: a trail from a position
-	// (the player's origin, at the feet) fading out through the points it
-	// passed (feet, newest first),
-	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept;
-	// and the ghost where the player model can't be drawn (#806): a flat,
+	// into the ghost layer only, scaled by opacity, in the race's colour: a
+	// trail from a position (the player's origin, at the feet) fading out
+	// through the points it passed (feet, newest first),
+	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity, race_t race = race_t::local_pb ) noexcept;
+	// the ghost where the player model can't be drawn (#806): a flat,
 	// half-opaque figure with an outline,
-	// the size of the player standing or ducked, in the theme's accent: a body
-	// and a head, with a short beam along its view.
-	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity ) noexcept;
+	// the size of the player standing or ducked: a body and a head, with a
+	// short beam along its view,
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity, race_t race = race_t::local_pb ) noexcept;
+	// and its label over the head (#875): the race's tag in a pill with a dot
+	// of its colour. keyed, so it fades out when it is no longer drawn (the
+	// ghost came too close) and in again.
+	void draw_label( WorldDraw& draw, const vector_t& position, bool ducked, race_t race ) noexcept;
+
+	// whether the label shows at the ghost's opacity: on from label_on, off
+	// below label_off again, so a ghost at the edge doesn't flicker.
+	inline constexpr float label_on{ 0.7f };
+	inline constexpr float label_off{ 0.5f };
+	bool                   label_shown( bool shown, float opacity ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -301,6 +319,7 @@ namespace p2sr::ghost {
 		sample_t                m_at{ };              // the ghost as last shown
 		double                  m_clock{ -1.0e9 };    // the tick drawn, between ticks (ghost_clock)
 		bool                    m_modelled{ };        // as the player model, not the figure
+		bool                    m_labelled{ };        // its label shows (label_shown)
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 
 		// which run the ghost races, the board demo's path while it races

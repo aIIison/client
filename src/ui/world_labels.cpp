@@ -32,7 +32,7 @@ namespace p2sr {
 		constexpr float anchor_size{ 2.5f };  // the point's dot under a pushed-up pill
 
 		// the theme's colours (src/ui/theme/README.md), 0xAARRGGBB.
-		constexpr std::uint32_t hud_ground{ 0xA80C0D0Fu };     // .bg-hud
+		constexpr std::uint32_t hud_ground{ 0xCC0C0D0Fu };     // .bg-hud
 		constexpr std::uint32_t hairline{ 0x14FFFFFFu };       // a control's border
 		constexpr std::uint32_t text_colour{ 0xFFECEDEFu };    // .text
 		constexpr std::uint32_t strong_colour{ 0xFFFFFFFFu };  // .text-strong

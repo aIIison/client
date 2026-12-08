@@ -115,6 +115,7 @@ namespace p2sr::hud {
 		readout_axis_t                                 m_sync{ };
 		bool                                           m_gain_up{ };    // the gain shown is a gain
 		bool                                           m_gain_down{ };  // or a loss
+		bool                                           m_jumped{ };     // a jump is shown: the values have their units (#875)
 	};
 
 	// the view of a jump (null before the first) and a sync percentage (-1
