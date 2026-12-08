@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// restart (task 3.3): p2sr_restart, which the Restart bind on the Binds
+// restart (task 3.3): p2sr_restart, which the Restart bind on the Controls
 // page runs (#424), restarts the challenge mode chamber the way the game's
 // own Restart does (restart_level, or mp_restart_level for a coop host;
 // docs/re/restart.md), so the attempt ends as a normal reset. In practice

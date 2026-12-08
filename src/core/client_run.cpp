@@ -664,7 +664,7 @@ namespace p2sr {
 		clear_session_cheats( map );
 		remember_options( );
 		restore_options( true );
-		// the client's keys from before the Binds page become game binds
+		// the client's old key settings become game binds
 		// once (#424). not on the first frame: the game runs its config,
 		// which starts with unbindall, a little later (a game run saw a
 		// bind made then wiped), and by a level start it surely has.
@@ -677,7 +677,7 @@ namespace p2sr {
 			game_options::move_old_commands( binds );
 			const std::size_t moved = game_options::move_old_keys( m_config, binds );
 			if( moved > 0 )
-				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Binds page lists them)\n", static_cast< unsigned >( moved ) );
+				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
 		}
 		// Practice's Edit triggers started this map: its editor opens now (#877).
 		if( m_edit_triggers_map[ 0 ] ) {

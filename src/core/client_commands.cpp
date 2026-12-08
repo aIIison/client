@@ -396,7 +396,7 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
 		} );
-		// p2sr_practice: the practice actions the Binds page binds to keys
+		// p2sr_practice: the practice actions the Controls page binds to keys
 		// (#424), each with its slot from Settings and a toast.
 		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial.",
 		                             []( const sdk::CCommand& command ) {

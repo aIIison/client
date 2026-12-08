@@ -7,7 +7,7 @@
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Video, Audio and Controls pages in Settings (task 3.17). One
+		The Video, Audio and Controls pages in Settings (task 3.17, #424). One
 		document, added once per page (game_options/game_options_screen);
 		page says which one shows, and every row carries its page. kind is
 		0 a switch, 1 a number, 2 a choice (a dropdown, ui/dropdown.h), 3 a key binding: its keys one by one
@@ -29,7 +29,8 @@
 		list) moves focus, a row's option id, with its ring while
 		focus_shown (a click on a row moves it there without the ring). A row with a default (row.resettable)
 		has Reset, which fades in while it differs (row.at_default), and the
-		bar has the page's Restore defaults. Clear, a key row's Reset and
+		bar has the page's Restore defaults. A heading with a note (Setting
+		binds while there are none) shows it as the sub-section's empty state. Clear, a key row's Reset and
 		Restore defaults offer Undo in a bar over the top bar (undo_shown,
 		undo_text) until its line runs out; a new resolution or display mode
 		asks to be kept (trial_shown) and goes back when its line runs out.
@@ -179,7 +180,7 @@
 		<div class="settings-main">
 			<div class="settings-bar">
 				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
-				<div class="button small" data-event-click="restore()">{{ page == 3 ? 'Restore default binds' : 'Restore defaults' }}</div>
+				<div class="button small" data-event-click="restore()">Restore defaults</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<template src="p2sr-value-bind"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
@@ -204,9 +205,10 @@
 				<template src="p2sr-settings-search"/>
 				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; row.page == page ? row.section : -1">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading">{{ row.label }}</div>
+					<div class="empty-state swap" data-if="row.page == page &amp;&amp; row.heading" data-class-hidden="row.note == ''">{{ row.note }}</div>
 					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="point(row.id)">
 						<div class="setting-text">
-							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown"/>{{ row.label }}</div>
+							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
 							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>

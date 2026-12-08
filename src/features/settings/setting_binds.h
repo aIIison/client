@@ -6,7 +6,7 @@
 // a Settings row's binds (#609): a key that toggles an on/off row, holds it on
 // or off while it is down, or gives a number two values (#662) that it
 // toggles between or holds one of while it is down (#903). Like every
-// gameplay key (#424) each is a game bind of a console command, so the Binds
+// gameplay key (#424) each is a game bind of a console command, so the Controls
 // page lists, sets and clears them:
 //   p2sr_setting_toggle <setting>     the row's switch, as a click on it
 //   +p2sr_setting_on <setting>        on while the key is held
@@ -79,12 +79,12 @@ namespace p2sr::settings {
 	// is the number's toggle.
 	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting );
 
-	// what a kind does, for the menu and the Binds page, worded alike for
+	// what a kind does, for the menu and the Controls page, worded alike for
 	// both kinds of row: "Toggle", "On while held", "Off while held";
 	// "Toggle", "Second value while held", "First value while held".
 	const char* bind_kind_label( bind_kind_t kind ) noexcept;
 
-	// a number bind as the Binds page names it: "90 / 110" for a toggle,
+	// a number bind as the Controls page names it: "90 / 110" for a toggle,
 	// "110 while held, else 90" for a hold.
 	std::string values_label( bind_kind_t kind, const value_pair_t& pair );
 }

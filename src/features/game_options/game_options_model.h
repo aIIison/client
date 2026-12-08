@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// the game's own options as Settings pages (Video, Audio, Controls, Binds):
+// the game's own options as Settings pages (Video, Audio, Controls):
 // every value is one of the game's cvars or binds, read when a page opens and
 // applied with the console commands the stock menu runs, so the game's own
 // config stays the source of truth. Portable and UI-free, so the tests drive
@@ -20,13 +20,13 @@ namespace p2sr::game_options {
 	enum class page_t : std::int32_t {
 		video,
 		audio,
+		// the mouse, then every key a player binds (#424): the game's
+		// actions and the client's, whose console commands the game's own
+		// binds run, and the Settings rows' binds (#609).
 		controls,
-		// every key a player binds (#424): the game's actions and the
-		// client's, whose console commands the game's own binds run.
-		binds,
 	};
 
-	inline constexpr std::size_t page_count{ 4 };
+	inline constexpr std::size_t page_count{ 3 };
 
 	// what a row is; RML picks its controls by this.
 	enum class option_kind_t : std::int32_t {
@@ -76,7 +76,7 @@ namespace p2sr::game_options {
 		void ( *m_changed )( void* context, const char* variable, float value );
 
 		// a Settings row's label and description, by its setting's name, for
-		// its binds on the Binds page (#609); false for an unknown setting
+		// its binds on the Controls page (#609); false for an unknown setting
 		// (the row shows the name). null for none.
 		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
 
@@ -110,7 +110,7 @@ namespace p2sr::game_options {
 		char         m_description[ 160 ];
 		char         m_value[ 48 ];                  // what the control shows
 		char         m_range[ 32 ];                  // a number's range, as on Settings' rows: "0% to 100%"
-		char         m_note[ 96 ];                   // why the row can't change, or a key it couldn't add
+		char         m_note[ 96 ];                   // why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
@@ -153,12 +153,15 @@ namespace p2sr::game_options {
 	public:
 		static constexpr std::size_t max_options{ 64 };
 		static constexpr std::size_t max_rows{ 128 };
-		static constexpr std::size_t max_sections{ 16 };
-		// the Binds page's Setting binds (#609): Settings rows' binds, each
-		// a key row whose option id is setting_bind_base and up.
+		static constexpr std::size_t max_sections{ 24 };
+		// the Controls page's Setting binds (#609): Settings rows' binds, each
+		// a key row whose option id is setting_bind_base and up. The
+		// sub-section is listed while there are none too, its heading's note
+		// saying how to add one.
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
 		static constexpr const char* setting_binds_section{ "Setting binds" };
+		static constexpr const char* no_setting_binds{ "None yet. Pick a bind in a setting's key menu to add one." };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 

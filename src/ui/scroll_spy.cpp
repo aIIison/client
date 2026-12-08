@@ -63,6 +63,8 @@ namespace p2sr {
 		// a row made in this update has its place only in the next one, and
 		// a row's <keep-in-view> (2 updates) goes first, so a jump wins.
 		constexpr int updates_to_layout{ 3 };
+		// updates a jump waits for its list to show and hold its heading.
+		constexpr int max_tries{ 120 };
 		// more sections than a page has.
 		constexpr std::size_t max_sections{ 64 };
 
@@ -78,8 +80,10 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
-				if( changed.count( "serial" ) != 0 )
-					m_wait = updates_to_layout;
+				if( changed.count( "serial" ) != 0 ) {
+					m_wait  = updates_to_layout;
+					m_tries = 0;
+				}
 			}
 
 			void OnUpdate( ) override {
@@ -142,8 +146,13 @@ namespace p2sr {
 					if( wanted >= 0 && child->GetAttribute< int >( row_attribute, -1 ) == wanted )
 						row = child;
 				}
-				if( !heading )
+				// a page that is still opening has no layout yet (#909): the
+				// jump waits for it, a little while at most.
+				if( !heading || !list.IsVisible( true ) || heading->GetOffsetHeight( ) <= 0.0f ) {
+					if( ++m_tries < max_tries )
+						m_wait = 1;
 					return;
+				}
 
 				const float row_top = row ? content_top( list, *row ) : 0.0f;
 				const float target  = jump_top( content_top( list, *heading ), row != nullptr, row_top, row ? row_top + row->GetOffsetHeight( ) : 0.0f, list.GetClientHeight( ),
@@ -155,6 +164,7 @@ namespace p2sr {
 			ScrollSpy m_spy;
 			float     m_top{ };
 			int       m_wait{ };
+			int       m_tries{ };
 		};
 	}
 

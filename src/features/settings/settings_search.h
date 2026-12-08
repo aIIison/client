@@ -5,7 +5,7 @@
 #include <cstdint>
 
 // the search at the top of Settings (#610): one query over the rows of every
-// page (the client's list, Video, Audio, Controls, Binds and the rest), with
+// page (the client's list, Video, Audio, Controls and the rest), with
 // the matches grouped by page, then by the sub-section they sit in. Pages
 // hand their rows over through a search_source_t when a search runs, so
 // nothing is kept or run while nobody types. Portable and UI-free:

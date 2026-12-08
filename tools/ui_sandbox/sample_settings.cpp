@@ -44,7 +44,7 @@ namespace p2sr::sandbox {
 		// the client's own settings besides the feature rows, as its features
 		// add them (labels, sections, types), so Settings' pages look as in
 		// the game. key codes are the engine's: 29 is S. the client's own
-		// keys are game binds on the Binds page, so only a mod's key is here.
+		// keys are game binds on the Controls page, so only a mod's key is here.
 		const setting_info_t samples[]{
 		    choice( "timer_compare", "Timer", "Compare against", "What the timer's splits and final time are measured against: your PB, your best segments added up, the world record, or a run you chose on a chamber's board.", "pb", comparisons, std::size( comparisons ) ),
 		    number( "auto_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),

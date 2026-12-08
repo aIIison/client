@@ -6,8 +6,19 @@
 #include <cstring>
 
 namespace p2sr::sandbox {
-	SampleGameOptions::SampleGameOptions( Ui& ui, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds )
-	    : m_ui( ui ), m_settings( settings ), m_menu_sounds( menu_sounds ) {
+	SampleGameOptions::SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_menu_sounds( menu_sounds ) {
+	}
+
+	bool SampleGameOptions::setting_text( void* context, const char* setting, const char*& label, const char*& description ) {
+		const Config&         config = static_cast< SampleGameOptions* >( context )->m_config;
+		const setting_info_t* info   = config.info( config.find( setting ) );
+		if( !info )
+			return false;
+
+		label       = info->m_label;
+		description = info->m_description;
+		return true;
 	}
 
 	bool SampleGameOptions::variable( void* context, const char* name, float& value ) {
@@ -119,11 +130,12 @@ namespace p2sr::sandbox {
 			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
 
 		game_options::sources_t sources{ };
-		sources.m_variable   = &variable;
-		sources.m_command    = &command;
-		sources.m_video_mode = &video_mode;
-		sources.m_binding    = &binding;
-		sources.m_context    = this;
+		sources.m_variable     = &variable;
+		sources.m_command      = &command;
+		sources.m_video_mode   = &video_mode;
+		sources.m_binding      = &binding;
+		sources.m_setting_text = &setting_text;
+		sources.m_context      = this;
 		if( !m_screen.install( sources, m_ui, m_settings ) )
 			return false;
 
@@ -132,8 +144,6 @@ namespace p2sr::sandbox {
 			m_page = game_options::page_t::audio;
 		else if( page == "controls" )
 			m_page = game_options::page_t::controls;
-		else if( page == "binds" )
-			m_page = game_options::page_t::binds;
 		return m_screen.open( m_page );
 	}
 }
