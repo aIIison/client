@@ -2,6 +2,7 @@
 <head>
 	<title>Loading</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The client's loading screen (#172), bound to the 'loading' data model
@@ -68,7 +69,7 @@
 	</div>
 	<div class="row spread header">
 		<span class="eyebrow">Loading</span>
-		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+		<div class="run-badge-at large static"><template src="p2sr-run-badge"/></div>
 	</div>
 
 	<div class="column grow main">

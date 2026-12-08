@@ -58,8 +58,8 @@ namespace p2sr::cm {
 			return m_open;
 		}
 
-		// the tag in the corner: the run badge's text and whether it says legal.
-		void set_badge( const char* text, bool legal );
+		// the run badge in the corner: its text and level.
+		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
 		// G toggles the ghost, B switches between the chamber's runs and

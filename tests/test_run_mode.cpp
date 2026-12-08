@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "hud/hud.h"
 #include "run_mode/run_mode.h"
+#include "screen_shared.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -390,6 +391,23 @@ namespace p2sr::tests {
 			return once && changed;
 		}
 
+		// a screen's run badge carries its level's class for the template
+		// (theme/run_badge.rml), and says it changed only when the text or
+		// the level did.
+		bool test_screen_badge( ) {
+			const bool classes = std::strcmp( level_class( badge_level_t::legal ), "legal" ) == 0 && std::strcmp( level_class( badge_level_t::unverified ), "unverified" ) == 0 &&
+			                     std::strcmp( level_class( badge_level_t::not_legal ), "not-legal" ) == 0 && std::strcmp( level_class( badge_level_t::practice ), "practice" ) == 0;
+
+			screen_badge_t badge;
+			const bool     first   = badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0 } ) && std::strcmp( badge.m_level, "legal" ) == 0;
+			const bool     same    = !badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0 } );
+			const bool     level   = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 legal", 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
+			const bool     text    = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 unverified", 0 } ) && std::strcmp( badge.m_text, "Run \xC2\xB7 unverified" ) == 0;
+			const bool     no_text = !badge.set( { badge_level_t::not_legal, nullptr, 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
+
+			return classes && first && same && level && text && no_text;
+		}
+
 		// before the engine is up the bridge has no console to give, and this
 		// process loads no server plugin.
 		bool test_bridge_offline( ) {
@@ -493,6 +511,7 @@ namespace p2sr::tests {
 		    { "run_mode_cheats_allowed", &test_cheats_allowed },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
+		    { "run_mode_screen_badge", &test_screen_badge },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
 		    { "run_mode_client_mods", &test_client_mods },

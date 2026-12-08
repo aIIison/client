@@ -46,7 +46,7 @@ namespace p2sr::sandbox {
 
 		const run_mode_t        mode  = sample_mode( badge );
 		const run_mode::badge_t shown = sample_badge( badge, mode );
-		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_screen.set_badge( shown );
 
 		return m_screen.open( );
 	}

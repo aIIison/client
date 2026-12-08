@@ -2,6 +2,7 @@
 <head>
 	<title>Practice</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The Practice screen (task 3.2), bound to the 'practice' data model from
@@ -147,7 +148,7 @@
 				<span class="body-s text-4">{{ subtitle }}</span>
 			</div>
 		</div>
-		<div class="tag large action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
+		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
 	<div class="row chapter-bar">

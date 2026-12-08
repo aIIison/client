@@ -367,6 +367,13 @@ namespace p2sr {
 		// while it is open and come back when it closes.
 		bool open_hud_editor( );
 
+		// client_run.cpp: the trigger editor on the map loaded now, from the
+		// Triggers page's Edit and the pause and Practice screens' buttons
+		// (#874, #877): the menus close and the game resumes, so the player
+		// can walk to where a zone goes. false when the editor refused (Run
+		// mode, no map, switched off; a toast says why), and the menus stay.
+		bool open_trigger_editor( );
+
 		std::string m_user_data;
 		bool        m_safe_mode{ };
 		bool        m_test_mode{ };

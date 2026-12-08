@@ -2,6 +2,7 @@
 
 #include "chamber_backdrop.h"
 #include "events.h"
+#include "screen_shared.h"
 #include "ui.h"
 
 #include <atomic>
@@ -117,7 +118,7 @@ namespace p2sr::loading {
 		// frame that isn't loading.
 		void finish( );
 
-		void set_badge( const char* text, bool legal );
+		void set_badge( const run_mode::badge_t& badge );
 
 		bool showing( ) const noexcept {
 			return m_open;
@@ -182,8 +183,7 @@ namespace p2sr::loading {
 		std::int32_t    m_progress{ };  // the engine's percentage
 		float           m_bar{ };       // eased towards it
 		std::int32_t    m_shown{ };     // the bar, rounded, for the label
-		bool            m_legal{ true };
-		char            m_badge[ 40 ]{ };
+		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // the loading map's picture
 	};
 }

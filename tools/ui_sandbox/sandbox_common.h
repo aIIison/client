@@ -93,7 +93,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]
 		bool                                                 m_triggers{ };
-		std::string                                          m_triggers_screen;  // --triggers [page|editor|share|import]
+		std::string                                          m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
 		bool                                                 m_pause{ };
 		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_hud_editor{ };
@@ -107,6 +107,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
+		bool                                                 m_toasts{ };        // --toasts: three toasts at the start; --mid toast then adds a fourth
 
 		// --record <folder>: --frames pictures at --fps in one run, each
 		// frame a fixed step on from the last (the UI's clock too), saved as

@@ -1002,21 +1002,77 @@
 	line-height: 44dp;
 }
 
-/* a tag that opens something: the run badge opens the pre-run check
-   (#611). a chevron after the text says so, and it lights up under the
-   pointer. */
-.tag.action {
-	transition: background-color 0.12s quadratic-out;
+/* the run badge (template p2sr-run-badge in run_badge.rml): a dark chip,
+   opaque enough to read over any backdrop, in its level's colour: accent
+   for legal, warning for unverified, behind for not legal, text for
+   practice. Only legal shows the check mark, which fades and folds away
+   for the others. It opens the pre-run check (#611): a chevron after the
+   text says so, and it lights up under the pointer. In a .run-badge-at
+   element, .large is the 44dp size and .static neither clicks nor shows
+   the chevron. */
+.tag.run-badge {
+	line-height: 38dp;
+	border: 1dp #5B9DFF59;
+	background-color: #15171BEB;
+	transition: color border-color background-color 0.12s quadratic-out;
 }
 
-.tag.action:hover,
-.tag.action.is-hover {
-	background-color: #5B9DFF33;
+.run-badge-at.large .tag.run-badge {
+	height: 44dp;
+	line-height: 42dp;
 }
 
-.tag.action:active,
-.tag.action.is-active {
-	background-color: #5B9DFF47;
+.tag.run-badge:hover,
+.tag.run-badge.is-hover {
+	background-color: #1D2026F2;
+}
+
+.tag.run-badge:active,
+.tag.run-badge.is-active {
+	background-color: #2C3038F2;
+}
+
+.tag.run-badge img {
+	transition: image-color 0.12s quadratic-out;
+}
+
+.tag.run-badge .run-badge-check {
+	transition: width margin-right opacity image-color 0.12s quadratic-out;
+}
+
+.tag.run-badge.unverified {
+	border-color: #F2C14E59;
+	color: #F2C14E;
+}
+
+.tag.run-badge.unverified img {
+	image-color: #F2C14E;
+}
+
+.tag.run-badge.not-legal {
+	border-color: #FF9A4D59;
+	color: #FF9A4D;
+}
+
+.tag.run-badge.not-legal img {
+	image-color: #FF9A4D;
+}
+
+.tag.run-badge.practice {
+	border-color: #FFFFFF24;
+	color: #C9CDD3;
+}
+
+.tag.run-badge.practice img {
+	image-color: #C9CDD3;
+}
+
+.tag.run-badge.unverified .run-badge-check,
+.tag.run-badge.not-legal .run-badge-check,
+.tag.run-badge.practice .run-badge-check {
+	width: 0dp;
+	margin-right: 0dp;
+	opacity: 0;
 }
 
 .tag .tag-chevron {
@@ -1024,6 +1080,14 @@
 	height: 14dp;
 	margin-right: 0dp;
 	margin-left: 6dp;
+}
+
+.run-badge-at.static .tag.run-badge {
+	pointer-events: none;
+}
+
+.run-badge-at.static .tag-chevron {
+	display: none;
 }
 
 /* the HUD's version: a dark chip with a hairline. */
@@ -1304,17 +1368,18 @@
 
 /* ---------------------------------------------------------------------
    Toast: a short message in the corner. The dot says the kind: .info,
-   .success, .warning or .error. .toasts stacks them bottom right. A toast
-   rises and fades in, and fades out (.leaving) before the UI removes it.
+   .success, .warning or .error. .toasts stacks them bottom right, each in
+   a .toast-slot whose height the UI tweens: it grows as a toast fades in
+   and folds away as it fades out (.leaving), so the others slide. The UI
+   raises the stack above the HUD's corner elements and an element with
+   the id toast-clear (a screen's bottom bar).
    --------------------------------------------------------------------- */
 @keyframes toast-in {
 	from {
 		opacity: 0;
-		transform: translateY(12dp);
 	}
 	to {
 		opacity: 1;
-		transform: translateY(0dp);
 	}
 }
 
@@ -1325,11 +1390,28 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	gap: 8dp;
 	transition: opacity 0.12s quadratic-out;
 }
 
+/* the toast keeps to the slot's bottom, so a growing slot shows it rising
+   and a folding one lowers it out of sight. RmlUi counts no absolute
+   child as overflow, hence clip: always. */
+.toast-slot {
+	position: relative;
+	flex-shrink: 0;
+	width: 100%;
+	overflow: hidden;
+	clip: always;
+}
+
+.toast-slot .toast {
+	position: absolute;
+	right: 0dp;
+	bottom: 0dp;
+}
+
 .toast {
+	margin-top: 8dp;
 	display: flex;
 	flex-direction: row;
 	align-items: center;

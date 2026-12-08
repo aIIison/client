@@ -111,7 +111,7 @@ namespace p2sr::practice {
 			return m_open;
 		}
 
-		void set_badge( const char* text, bool legal );
+		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down the map, Left/Right the chapter, Enter starts it,
 		// Escape goes back to the menu.

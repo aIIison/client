@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace p2sr {
@@ -35,6 +36,12 @@ namespace p2sr {
 	// straight alpha, for add_ui_image (ui_images.h). false for a broken or
 	// truncated file or one over max_image_side; out is then empty.
 	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied = true );
+
+	// encode 32-bit rows in blue, green, red, unused order (a D3D9 X8R8G8B8
+	// surface), top row first and pitch bytes apart, as an opaque RGB PNG
+	// file (ui_png.cpp): each row filtered and the whole deflated with fixed
+	// Huffman codes. empty for no pixels.
+	std::string encode_png( const std::uint8_t* bgrx, std::int32_t width, std::int32_t height, std::size_t pitch );
 
 	// a PNG, JPEG or TGA file, told apart by its first bytes.
 	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out );

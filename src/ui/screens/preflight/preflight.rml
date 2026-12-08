@@ -2,6 +2,7 @@
 <head>
 	<title>Pre-run check</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<!--
 		The pre-run check (#611), over the menus or the pause menu, bound to
 		the 'preflight' data model from features/preflight. counting holds
@@ -9,8 +10,8 @@
 		not verified; each line has its title and note, a button that fixes
 		it (fix(index)) while can_fix, or when it clears in a badge ("Next
 		start"). focus is the line Enter fixes. clear is true when there is
-		nothing left: the setup is Run · legal. badge and legal are the run
-		badge, as every screen shows it.
+		nothing left: the setup is Run · legal. badge and badge_level are the
+		run badge (theme/run_badge.rml), as every screen shows it.
 	-->
 	<style>
 		/* the screen it opens over stays in view behind it, darkened. */
@@ -59,7 +60,7 @@
 				<span class="card-title">Pre-run check</span>
 				<span class="card-subtitle">What keeps an attempt from counting or from showing as verified</span>
 			</div>
-			<div class="tag"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+			<div class="run-badge-at static"><template src="p2sr-run-badge"/></div>
 		</div>
 
 		<div class="column clear-state swap" data-class-hidden="!clear">
