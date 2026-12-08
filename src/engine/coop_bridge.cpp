@@ -285,6 +285,51 @@ namespace p2sr {
 		return m_force_user && m_force_user->value_integer( ) == 1 ? 1 : 0;
 	}
 
+	// the game takes the second player's name from name2 only when name2
+	// changes, never when the player joins (it joins as "split"), and the
+	// setting is archived: while renamed it leaves the game's config, so a
+	// runner's name is never saved there (docs/re/coop.md).
+	bool EngineBridge::name_second_player( const char* name ) {
+		constexpr int archive{ 1 << 7 };
+		if( m_hooks_removed || !m_second_name ) {
+			m_second_named = false;
+			return false;
+		}
+
+		char command[ 64 ];
+		if( !name ) {
+			if( !m_second_named )
+				return true;
+			m_second_named          = false;
+			m_second_name->m_flags  = m_second_name_flags;
+			return second_player_name_command( m_second_name_saved.c_str( ), command, sizeof( command ) ) && run_command( command );
+		}
+		if( !second_player_name_command( name, command, sizeof( command ) ) )
+			return false;
+
+		if( !m_second_named ) {
+			m_second_named      = true;
+			m_second_name_saved = m_second_name->value_text( );
+			m_second_name_flags = m_second_name->m_flags;
+			m_second_name->m_flags &= ~archive;
+		}
+		// already its name; or name2 already holds it (a player that joined
+		// since), which only a change makes the game send.
+		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
+		const char*               wanted = command + 7;  // name2 "<name>"
+		const std::size_t         length = std::strlen( wanted ) - 1;
+		const auto*               known  = reinterpret_cast< const char* >( info + player_info_name );
+		if( m_engine_client && m_engine_client->GetPlayerInfo( 2, info ) && std::strlen( known ) == length && std::strncmp( known, wanted, length ) == 0 )
+			return true;
+		const char* value = m_second_name->value_text( );
+		if( std::strlen( value ) == length && std::strncmp( value, wanted, length ) == 0 ) {
+			char saved[ 64 ];
+			if( second_player_name_command( m_second_name_saved.c_str( ), saved, sizeof( saved ) ) )
+				run_command( saved );
+		}
+		return run_command( command );
+	}
+
 	robot_t EngineBridge::robot( ) const noexcept {
 		if( m_role == coop_role_t::none || m_game_state->m_demo_playback )
 			return robot_t::none;

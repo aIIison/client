@@ -926,7 +926,25 @@ namespace p2sr::tests {
 				if( play_demo_command( bad, command, sizeof( command ) ) )
 					return false;
 			}
-			return !play_demo_command( nullptr, command, sizeof( command ) ) && !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
+			if( play_demo_command( nullptr, command, sizeof( command ) ) || play_demo_command( "long_name.dem", tiny, sizeof( tiny ) ) )
+				return false;
+
+			// the second splitscreen player's name (#855): quotes, semicolons
+			// and control characters go; 31 bytes at most, never half a UTF-8
+			// character.
+			if( !second_player_name_command( "Runner \"X\"; quit\n", command, sizeof( command ) ) || std::strcmp( command, "name2 \"Runner X quit\"" ) != 0 )
+				return false;
+			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz01234567", command, sizeof( command ) ) ||
+			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz01234\"" ) != 0 )
+				return false;
+			// 29 bytes, then a 3-byte character that doesn't fit.
+			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz012\xE2\x9C\x93", command, sizeof( command ) ) ||
+			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz012\"" ) != 0 )
+				return false;
+			if( !second_player_name_command( "J\xC3\xA9r\xC3\xB4me", command, sizeof( command ) ) || std::strcmp( command, "name2 \"J\xC3\xA9r\xC3\xB4me\"" ) != 0 )
+				return false;
+			return !second_player_name_command( "\"\";", command, sizeof( command ) ) && !second_player_name_command( nullptr, command, sizeof( command ) ) &&
+			       !second_player_name_command( "Runner", tiny, sizeof( tiny ) );
 		}
 
 		void set_config_word( std::uint8_t* config, std::size_t offset, std::uint32_t value ) {

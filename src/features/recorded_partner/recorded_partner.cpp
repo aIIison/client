@@ -1,6 +1,7 @@
 #include "recorded_partner.h"
 
 #include "console.h"
+#include "demos/demos.h"
 #include "files.h"
 #include "text.h"
 
@@ -11,9 +12,12 @@
 
 namespace p2sr::recorded_partner {
 	namespace {
+		// the setting stores the partner's robot (its key's meaning since
+		// #797); its row reads from the player's side (#855): You play Blue
+		// is a partner playing orange.
 		constexpr setting_choice_t robots[]{
-		    { "orange", "Orange (P-body)" },
-		    { "blue", "Blue (Atlas)" },
+		    { "orange", "Blue (Atlas)" },
+		    { "blue", "Orange (P-body)" },
 		};
 
 		// the largest demo read: hours of coop.
@@ -146,8 +150,9 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
-		setting_info_t robot{ robot_setting, "client", "Practice", "Recorded partner's robot",
-		                      "Which robot the recorded partner plays when practising a coop map with one; you play the other.", setting_type_t::choice, 0.0, 0.0, 0.0, "orange" };
+		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
+		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
+		                      "orange" };
 		robot.m_choices      = robots;
 		robot.m_choice_count = std::size( robots );
 		m_robot_setting      = find_or_add( robot );
@@ -205,6 +210,7 @@ namespace p2sr::recorded_partner {
 
 	void RecordedPartner::stop( ) {
 		drop( );
+		unname( );
 		m_session = m_session_started = m_left_to_menu = false;
 	}
 
@@ -222,6 +228,7 @@ namespace p2sr::recorded_partner {
 		m_final_ticks = m_last_command = m_last_cue = 0;
 		m_last_sync                                 = -1;
 		m_ended                                     = false;
+		m_runner[ 0 ]                               = '\0';
 		m_pull_backs = m_syncs = 0;
 	}
 
@@ -231,7 +238,28 @@ namespace p2sr::recorded_partner {
 		m_loaded.store( false, std::memory_order_relaxed );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
-		m_load_run_start = -1;
+		m_load_run_start   = -1;
+		m_load_runner[ 0 ] = '\0';
+	}
+
+	// an orange partner is the second splitscreen player: the coop
+	// scoreboard shows its runner's name once the level has that player. a
+	// blue one is the first, whose name is the player's own Steam name
+	// (docs/re/coop.md, "The second player's name").
+	void RecordedPartner::name_partner( ) {
+		if( !m_sources.m_name || m_level_start < 0 || m_commands.empty( ) )
+			return;
+		if( m_robot != robot_t::orange || !m_runner[ 0 ] ) {
+			unname( );
+			return;
+		}
+		m_named = m_sources.m_name( m_sources.m_context, m_runner ) || m_named;
+	}
+
+	void RecordedPartner::unname( ) {
+		if( m_named && m_sources.m_name )
+			m_sources.m_name( m_sources.m_context, nullptr );
+		m_named = false;
 	}
 
 	void RecordedPartner::say( const char* text ) {
@@ -253,10 +281,12 @@ namespace p2sr::recorded_partner {
 		case demo_state_t::no_demo:
 			say( "The board run has no demo of the partner's robot, so there is no recorded partner" );
 			m_fetching = false;
+			unname( );
 			return;
 		case demo_state_t::failed:
 			say( "The partner's demo couldn't be downloaded, so there is no recorded partner" );
 			m_fetching = false;
+			unname( );
 			return;
 		case demo_state_t::ready:
 			break;
@@ -271,6 +301,9 @@ namespace p2sr::recorded_partner {
             if( m_load_ok ) {
                 const auto*                         data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
                 std::vector< demos::server_tick_t > ticks;
+                demos::demo_header_t                header{ };
+                if( demos::parse_header( data, bytes.size( ), header ) )
+                    copy_text( m_load_runner, sizeof( m_load_runner ), header.m_client );
                 demos::read_usercmds( data, bytes.size( ), m_load_commands );
                 demos::read_moments( data, bytes.size( ), m_load_moments );
                 demos::read_server_ticks( data, bytes.size( ), ticks );
@@ -288,6 +321,7 @@ namespace p2sr::recorded_partner {
 		if( !m_load_ok ) {
 			say( "The partner's demo couldn't be read, so there is no recorded partner" );
 			drop( );
+			unname( );
 			return;
 		}
 
@@ -297,8 +331,11 @@ namespace p2sr::recorded_partner {
 		m_load_moments.clear( );
 		m_run_start    = m_load_run_start;
 		m_last_command = m_commands.back( ).m_tick;
-		console_print( "[p2sr] recorded_partner: %s plays %s from a demo of %zu commands, its run from server tick %d to %d, its first command at %d\n", m_map,
-		               m_robot == robot_t::blue ? "blue" : "orange", m_commands.size( ), m_run_start, m_last_command, m_commands.front( ).m_tick );
+		copy_text( m_runner, sizeof( m_runner ), m_load_runner );
+		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d\n", m_map,
+		               m_robot == robot_t::blue ? "blue" : "orange", m_runner[ 0 ] ? m_runner : "a runner", m_commands.size( ), m_run_start, m_last_command,
+		               m_commands.front( ).m_tick );
+		name_partner( );
 	}
 
 	// in a session every coop map arms the partner for it (the same map, a
@@ -338,8 +375,10 @@ namespace p2sr::recorded_partner {
 			if( !partner.m_source_set ) {
 				partner.say( "The partner's controls can't be taken over in this game, so there is no recorded partner" );
 				partner.stop( );
+				return;
 			}
 		}
+		partner.name_partner( );
 	}
 
 	void RecordedPartner::on_mode( void* context, const mode_changed_event_t& event ) {

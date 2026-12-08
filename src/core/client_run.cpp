@@ -179,6 +179,10 @@ namespace p2sr {
 		partner_sources.m_toast = []( void* context, const char* text ) {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
+		// an orange partner's runner on the coop scoreboard (#855).
+		partner_sources.m_name = []( void* context, const char* name ) {
+			return static_cast< Client* >( context )->m_engine.name_second_player( name );
+		};
 		partner_sources.m_context = this;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 

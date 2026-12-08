@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <thread>
 
 namespace p2sr {
@@ -390,6 +391,13 @@ namespace p2sr {
 		robot_t robot( ) const noexcept;
 		// the splitscreen player the keyboard and mouse play: 0 or 1.
 		std::int32_t controlled_slot( ) const noexcept;
+		// Solo Co-op's second splitscreen player (orange) on the coop
+		// scoreboard (#855, docs/re/coop.md, "The second player's name"):
+		// the game names it from the name2 setting once it is in the game.
+		// name renames it; null gives name2 back the value it had. while it is
+		// renamed, name2 isn't saved to the game's config. false when name2
+		// isn't there or the name has nothing printable. game thread only.
+		bool name_second_player( const char* name );
 
 		coop_partner_t coop_partner( ) const noexcept {
 			return m_coop.partner( );
@@ -823,6 +831,12 @@ namespace p2sr {
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		const con_var_t* m_primary_fullscreen{ };
 		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
+		// name2, the second splitscreen player's name, and what it had
+		// before name_second_player renamed it.
+		con_var_t*  m_second_name{ };
+		std::string m_second_name_saved;
+		int         m_second_name_flags{ };
+		bool        m_second_named{ };
 		bool             m_change_callback{ };  // ConVarChanged is installed
 
 		// a guest's own players (coop_bridge.cpp, #428): its buttons from
