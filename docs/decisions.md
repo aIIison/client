@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The notify area at the top left is off by default
+**Decision:** **Lines at the top left** (`contimes`) starts at 0, so no console lines show at
+the top left of the screen unless the player turns it up in Settings.
+**Means:** the client's default for the row is 0 (it was 8). Configs that saved another value
+keep it. The Settings wiki page says so.
+
 ### 2026-12-08 · maintainer · Row popups stay on screen; number keys get the toggle rows' hold modes
 **Decision:** a row's menu (and any other popup opened from a row) must never run off the
 bottom of the screen; the bar that binds a number keeps its buttons inside its outline; and a

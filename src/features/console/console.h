@@ -88,7 +88,7 @@ namespace p2sr::console {
 		// long (contimes, con_notifytime).
 		static constexpr const char*  notify_lines_setting = "console_notify_lines";
 		static constexpr const char*  notify_time_setting  = "console_notify_time";
-		static constexpr std::int32_t default_notify_lines{ 8 };
+		static constexpr std::int32_t default_notify_lines{ 0 };
 		static constexpr std::int32_t max_notify_lines{ 32 };
 		static constexpr std::int32_t default_notify_time{ 8 };
 		static constexpr std::int32_t max_notify_time{ 60 };
