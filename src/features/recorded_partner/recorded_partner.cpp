@@ -70,11 +70,11 @@ namespace p2sr::recorded_partner {
 		return run_start + ( server_tick - level_start );
 	}
 
-	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments ) {
+	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments, std::int32_t lag ) {
 		std::size_t kept{ };
 		for( const demos::demo_usercmd_t& command : commands ) {
 			if( command.m_slot == 0 && command.m_command.m_tick > 0 )
-				commands[ kept++ ] = { command.m_command.m_tick, command.m_slot, command.m_command };
+				commands[ kept++ ] = { command.m_command.m_tick + lag, command.m_slot, command.m_command };
 		}
 		commands.resize( kept );
 		std::stable_sort( commands.begin( ), commands.end( ), []( const demos::demo_usercmd_t& left, const demos::demo_usercmd_t& right ) {
@@ -330,6 +330,7 @@ namespace p2sr::recorded_partner {
 		m_load_moments.clear( );
 		m_load_signals.clear( );
 		m_load_run_start   = -1;
+		m_load_lag         = -1;
 		m_load_runner[ 0 ] = '\0';
 	}
 
@@ -398,7 +399,8 @@ namespace p2sr::recorded_partner {
                 demos::read_usercmds( data, bytes.size( ), m_load_commands );
                 demos::read_moments( data, bytes.size( ), m_load_moments );
                 demos::read_server_ticks( data, bytes.size( ), ticks );
-                to_run_clock( m_load_commands, m_load_moments );
+                m_load_lag = demos::command_lag( data, bytes.size( ) );
+                to_run_clock( m_load_commands, m_load_moments, std::max( m_load_lag, 0 ) );
                 m_load_run_start = run_start_tick( ticks, m_final_ticks );
                 m_load_ok        = !m_load_commands.empty( ) && !m_load_moments.empty( ) && m_load_run_start >= 0;
                 load_signals( data, bytes.size( ), slot, m_load_commands, m_load_signals );
@@ -426,9 +428,10 @@ namespace p2sr::recorded_partner {
 		m_run_start    = m_load_run_start;
 		m_last_command = m_commands.back( ).m_tick;
 		copy_text( m_runner, sizeof( m_runner ), m_load_runner );
-		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d, %zu pings and taunts\n",
+		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d, "
+		               "its commands %d ticks late%s, %zu pings and taunts\n",
 		               m_map, m_robot == robot_t::blue ? "blue" : "orange", m_runner[ 0 ] ? m_runner : "a runner", m_commands.size( ), m_run_start, m_last_command,
-		               m_commands.front( ).m_tick, m_signals.size( ) );
+		               m_commands.front( ).m_tick, std::max( m_load_lag, 0 ), m_load_lag < 0 ? " (no standing jump tells)" : "", m_signals.size( ) );
 		name_partner( );
 	}
 

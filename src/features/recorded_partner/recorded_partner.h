@@ -3,6 +3,7 @@
 #include "bridge_logic.h"
 #include "callback.h"
 #include "config.h"
+#include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_signals.h"
 #include "demos/demo_usercmds.h"
@@ -33,7 +34,10 @@
 // so the shot or use starts from the recorded eye. All of it runs on the
 // server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
-// tick of the command before it, and the server's tick since the level
+// tick of the command before it. A guest's commands ran on the run's
+// server a round trip after that tick, which its demo's standing jumps
+// tell (#912, demos/demo_lag.h), so they run that much later here. The
+// server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
 // or the player's death needs nothing of its own. The partner belongs to
 // the session, not to one map (#854): while it is on, every coop map that
@@ -72,11 +76,12 @@ namespace p2sr::recorded_partner {
 	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept;
 
 	// puts a demo's commands and moments on the run's server clock: a
-	// command's tick becomes its tick_count, a moment's the tick of the
-	// command before it, each sorted by it (the file's order among equal
-	// ones). commands of another slot or without a tick_count, and moments
-	// before any command, are left out.
-	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments );
+	// command's tick becomes the tick the run's server ran it on, its
+	// tick_count plus lag (demos::command_lag: a guest's ran a round trip
+	// late, #912), a moment's the tick of the command before it, each sorted
+	// by it (the file's order among equal ones). commands of another slot or
+	// without a tick_count, and moments before any command, are left out.
+	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments, std::int32_t lag = 0 );
 
 	// where the run had the partner at a tick: between two moments, the
 	// position in between and the velocity of that step (a guest's demo has a
@@ -296,6 +301,7 @@ namespace p2sr::recorded_partner {
 		bool                                 m_load_ok{ };
 		std::string                          m_load_path;
 		std::int32_t                         m_load_run_start{ -1 };
+		std::int32_t                         m_load_lag{ -1 };
 		char                                 m_load_runner[ 64 ]{ };
 		std::vector< demos::demo_usercmd_t > m_load_commands;
 		std::vector< demos::demo_moment_t >  m_load_moments;

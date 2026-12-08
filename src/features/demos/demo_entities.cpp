@@ -46,26 +46,26 @@ namespace p2sr::demos {
 			return prop.m_low + static_cast< float >( ( prop.m_high - prop.m_low ) * ( steps > 0.0 ? value / steps : 0.0 ) );
 		}
 
-		// reads one prop's value; value gets whole numbers and strings.
+		// reads one prop's value; value gets whole numbers, strings and floats.
 		bool read_prop( message_bits_t& bits, const send_prop_t& prop, prop_value_t& value ) noexcept {
 			switch( prop.m_type ) {
 			case prop_int:
 				value.m_integer = ( prop.m_flags & flag_unsigned ) ? static_cast< std::int64_t >( bits.read( prop.m_bits ) ) : bits.read_signed( prop.m_bits );
 				return true;
 			case prop_float:
-				read_float_prop( bits, prop );
+				value.m_float[ 0 ] = read_float_prop( bits, prop );
 				return true;
 			case prop_vector:
-				read_float_prop( bits, prop );
-				read_float_prop( bits, prop );
+				value.m_float[ 0 ] = read_float_prop( bits, prop );
+				value.m_float[ 1 ] = read_float_prop( bits, prop );
 				if( prop.m_flags & flag_normal )
 					bits.skip( 1 );
 				else
-					read_float_prop( bits, prop );
+					value.m_float[ 2 ] = read_float_prop( bits, prop );
 				return true;
 			case prop_vector_xy:
-				read_float_prop( bits, prop );
-				read_float_prop( bits, prop );
+				value.m_float[ 0 ] = read_float_prop( bits, prop );
+				value.m_float[ 1 ] = read_float_prop( bits, prop );
 				return true;
 			case prop_string: {
 				const std::uint32_t length = bits.read( 9 );
@@ -312,6 +312,7 @@ namespace p2sr::demos {
 			const send_prop_t& prop = *( *flat )[ static_cast< std::size_t >( field ) ];
 			value.m_integer         = 0;
 			value.m_text[ 0 ]       = '\0';
+			value.m_float[ 0 ] = value.m_float[ 1 ] = value.m_float[ 2 ] = 0.0f;
 			if( !read_prop( bits, prop, value ) )
 				return false;
 			if( followed && m_visit )
