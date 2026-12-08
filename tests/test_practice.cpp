@@ -685,17 +685,50 @@ namespace p2sr::tests {
 			return run && listed && defaults && stopped && picked && same;
 		}
 
-		// #797: the recorded partner's timeline, lookups and drift.
+		// #797, #852: the recorded partner's timeline on the run's server
+		// clock, lookups and drift.
 		bool test_partner_logic( ) {
 			using namespace recorded_partner;
 			std::vector< demos::demo_moment_t > moments;
-			for( std::int32_t tick = 10; tick <= 100; tick += 2 )
-				moments.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f }, { }, { }, 0, 0 } );
+			std::vector< demos::server_tick_t > server_ticks;
+			for( std::int32_t tick = 10; tick <= 100; tick += 2 ) {
+				moments.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
+				server_ticks.push_back( { tick, 100 + tick } );
+			}
 
-			const bool start = run_start_tick( moments, 60 ) == 40 && run_start_tick( moments, 0 ) == 10 && run_start_tick( moments, 500 ) == 10 && run_start_tick( { }, 60 ) == -1;
-			const bool ticks = demo_tick_for( 1005, 1000, 40 ) == 45 && demo_tick_for( 990, 1000, 40 ) == 30;
+			// the run's start from its last packet's server tick.
+			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
+			                   run_start_tick( { }, 60 ) == -1;
+			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
 			const bool found = moment_at( moments, 51 )->m_tick == 50 && moment_at( moments, 50 )->m_tick == 50 && moment_at( moments, 3 )->m_tick == 10 &&
 			                   moment_at( moments, 900 )->m_tick == 100 && !moment_at( { }, 5 );
+
+			// a guest's demo: tick_counts out of the demo's order, another
+			// slot's command, one without a tick; a moment before any command.
+			const auto made_command = []( std::int32_t demo_tick, std::uint8_t slot, std::int32_t tick_count, float yaw ) {
+				demos::demo_usercmd_t made{ };
+				made.m_tick                 = demo_tick;
+				made.m_slot                 = slot;
+				made.m_command.m_tick       = tick_count;
+				made.m_command.m_angles.m_y = yaw;
+				return made;
+			};
+			std::vector< demos::demo_usercmd_t > commands;
+			commands.push_back( made_command( 5, 0, 300, 1.0f ) );
+			commands.push_back( made_command( 6, 0, 302, 2.0f ) );
+			commands.push_back( made_command( 6, 1, 301, 3.0f ) );
+			commands.push_back( made_command( 7, 0, 301, 4.0f ) );
+			commands.push_back( made_command( 8, 0, 0, 5.0f ) );
+			commands.push_back( made_command( 9, 0, 302, 6.0f ) );
+			std::vector< demos::demo_moment_t > guest;
+			guest.push_back( { 4, { 4.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
+			guest.push_back( { 7, { 7.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 302 } );
+			guest.push_back( { 8, { 8.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 301 } );
+			to_run_clock( commands, guest );
+			const bool clock = commands.size( ) == 4 && commands[ 0 ].m_tick == 300 && commands[ 1 ].m_tick == 301 && commands[ 1 ].m_command.m_angles.m_y == 4.0f &&
+			                   commands[ 2 ].m_command.m_angles.m_y == 2.0f && demos::usercmd_at( commands, 302 )->m_command.m_angles.m_y == 6.0f &&
+			                   !demos::usercmd_at( commands, 299 ) && guest.size( ) == 2 && guest[ 0 ].m_tick == 301 && guest[ 0 ].m_position.m_x == 8.0f &&
+			                   guest[ 1 ].m_tick == 302;
 			const vector_t at{ 0.0f, 0.0f, 0.0f };
 			const bool     drift = !drifted( at, { 10.0f, 0.0f, 0.0f }, 16 ) && drifted( at, { 10.0f, 13.0f, 0.0f }, 16 ) && drifted( at, at, 0 );
 
@@ -708,16 +741,20 @@ namespace p2sr::tests {
 			command_from( recorded, command );
 			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
 			                    robot_slot( robot_t::orange ) == 1;
-			return start && ticks && found && drift && copied;
+			if( !( start && ticks && found && drift && copied && clock ) )
+				std::printf( "    partner logic: start %d ticks %d found %d drift %d copied %d clock %d\n", start, ticks, found, drift, copied, clock );
+			return start && ticks && found && drift && copied && clock;
 		}
 
-		// a demo of the partner: packets every 2 ticks from 10 to 100 at
-		// x = tick, and a command every tick whose yaw is its tick.
+		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
+		// at x = tick, on server tick 500 + tick, and a command every tick made
+		// for the server's 501 + tick, whose yaw is that tick.
 		std::string partner_demo( ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
 			for( std::int32_t tick = 10; tick <= 100; ++tick ) {
+				const std::int32_t made = 501 + tick;
 				if( tick % 2 == 0 )
-					add_packet( demo, 2, tick, { static_cast< float >( tick ), 0.0f, 0.0f }, 0 );
+					add_server_packet( demo, tick, static_cast< std::uint32_t >( 500 + tick ), { static_cast< float >( tick ), 0.0f, 0.0f } );
 				// number, tick, pitch absent, yaw, roll absent, forward,
 				// then nothing (13 more absent fields).
 				std::vector< std::uint8_t > body( 32, 0 );
@@ -726,12 +763,12 @@ namespace p2sr::tests {
                     for( std::size_t bit = 0; bit < count; ++bit, ++at )
                         body[ at / 8 ] = static_cast< std::uint8_t >( body[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
 				};
-				const float   yaw = static_cast< float >( tick ), forward = 175.0f;
+				const float   yaw = static_cast< float >( made ), forward = 175.0f;
 				std::uint32_t yaw_bits{ }, forward_bits{ };
 				std::memcpy( &yaw_bits, &yaw, 4 );
 				std::memcpy( &forward_bits, &forward, 4 );
 				put( 1, 1 ), put( static_cast< std::uint32_t >( tick ), 32 );
-				put( 1, 1 ), put( static_cast< std::uint32_t >( tick ), 32 );
+				put( 1, 1 ), put( static_cast< std::uint32_t >( made ), 32 );
 				put( 0, 1 ), put( 1, 1 ), put( yaw_bits, 32 ), put( 0, 1 );
 				put( 1, 1 ), put( forward_bits, 32 );
 				add_frame( demo, 5, tick );
@@ -822,14 +859,15 @@ namespace p2sr::tests {
 			}
 			const bool orange = rig.m_player == 1 && rig.m_commands.empty( );
 
-			// the run starts at demo tick 40 (100 less its 60 ticks): the
-			// server's tick 1005 is the demo's 45.
+			// the run starts at the server's 540 (the last packet's 600 less
+			// its 60 ticks): our 1005 is the run's 545, the command made for it.
 			player_command_t command{ };
-			const bool       driven = rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 45.0f && command.m_forward == 175.0f &&
-			                    !rig.m_source( rig.m_source_context, 999, command ) && !rig.m_source( rig.m_source_context, 1061, command );
+			const bool       driven = rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 545.0f && command.m_forward == 175.0f &&
+			                    !rig.m_source( rig.m_source_context, 999, command ) && rig.m_source( rig.m_source_context, 1061, command ) &&
+			                    !rig.m_source( rig.m_source_context, 1062, command );
 
-			// on its run: nothing; strayed: back to the demo's 50 (its
-			// moment at 51), once per tick, with one notice.
+			// on its run: nothing; strayed: back to x 50, the packet after the
+			// command made for the run's 550, once per tick, with one notice.
 			state.m_partner.m_known    = true;
 			state.m_partner.m_position = { 50.0f, 0.0f, 0.0f };
 			state.m_tick               = 1010;
@@ -843,10 +881,10 @@ namespace p2sr::tests {
 			events.dispatch( frame );
 			const bool pulled = rig.m_teleports.size( ) == 2 && rig.m_teleports[ 0 ].m_x == 50.0f && partner.pull_backs( ) == 2 && rig.m_toasts.size( ) == 1;
 
-			// past its last command, the run's end is said once.
-			state.m_tick = 1061;
-			events.dispatch( frame );
+			// past its last command (made for 601), the run's end is said once.
 			state.m_tick = 1062;
+			events.dispatch( frame );
+			state.m_tick = 1063;
 			events.dispatch( frame );
 			const bool ended = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 2;
 
