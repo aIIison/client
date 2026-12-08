@@ -21,7 +21,12 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $onWindows) { Write-Host 'skipped: Linux test runs have no profile of their own yet (#868)'; exit 2 }
 
 $steam = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue).SteamPath
-$remotes = @(if ($steam) { Get-ChildItem -Path (Join-Path $steam 'userdata/*/620/remote') -Directory -ErrorAction SilentlyContinue })
+$remotes = @(if ($steam -and (Test-Path -LiteralPath (Join-Path $steam 'userdata'))) {
+        Get-ChildItem -LiteralPath (Join-Path $steam 'userdata') -Directory |
+            ForEach-Object { Join-Path $_.FullName '620/remote' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+            ForEach-Object { Get-Item -LiteralPath $_ }
+    })
 if (-not $remotes) { Write-Host "skipped: no Portal 2 Steam Cloud folder under Steam's userdata"; exit 2 }
 
 # every file in the cloud folders: its path (never printed with the account
