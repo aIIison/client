@@ -49,7 +49,7 @@ namespace p2sr::boards {
 		void fill_row( const leaderboard::board_entry_t& entry, std::int32_t index, bool you, bool gap_before, board_row_t& row ) noexcept {
 			row         = { };
 			row.m_entry = index;
-			std::snprintf( row.m_rank, sizeof( row.m_rank ), "%d", static_cast< int >( entry.m_rank ) );
+			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
 			row.m_coop  = entry.m_runner_count > 1;
 			row.m_roles = entry.m_roles;
 			if( row.m_coop )
@@ -171,11 +171,11 @@ namespace p2sr::boards {
 
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer, std::size_t size ) noexcept {
 		if( !known_profile )
-			copy_text( buffer, size, "Load a map once to show your rank" );
+			copy_text( buffer, size, "Load a map once to show your place" );
 		else if( rank <= 0 )
-			copy_text( buffer, size, "No time on the board" );
+			std::snprintf( buffer, size, "%u %s, none of them yours", static_cast< unsigned >( count ), count == 1 ? "run" : "runs" );
 		else
-			std::snprintf( buffer, size, "#%d of %u", static_cast< int >( rank ), static_cast< unsigned >( count ) );
+			std::snprintf( buffer, size, "%u %s on the board", static_cast< unsigned >( count ), count == 1 ? "run" : "runs" );
 	}
 
 	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age, char* buffer, std::size_t size ) noexcept {

@@ -444,6 +444,8 @@ namespace p2sr {
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool                      m_start_challenge{ };             // and whether it is in challenge mode
+		// Practice's Edit triggers: the trigger editor opens once this map starts (#877).
+		char m_edit_triggers_map[ max_store_map ]{ };
 
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;

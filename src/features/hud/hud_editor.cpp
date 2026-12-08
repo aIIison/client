@@ -49,6 +49,9 @@ namespace p2sr::hud {
 			return text ? text : "";
 		}
 
+		// what the size option's - and + move it by, in percent (#875).
+		constexpr double size_step{ 10.0 };
+
 		// a modifier flag from the event's arguments ("1" or "0").
 		bool flag( const char* const* arguments, std::size_t count, std::size_t index ) noexcept {
 			std::int32_t value{ };
@@ -67,8 +70,33 @@ namespace p2sr::hud {
 		}
 	}
 
-	bool editor_bar_bottom( const box_t& element, float screen_height ) noexcept {
-		return element.m_height > 0.0f && element.m_y < editor_bar_share * screen_height;
+	float editor_bar_strip( float screen_width, float screen_height ) noexcept {
+		const bool wrapped = screen_height > 0.0f && screen_width < editor_bar_wrap_aspect * screen_height;
+		return ( wrapped ? editor_bar_wrapped_share : editor_bar_share ) * screen_height;
+	}
+
+	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept {
+		return element.m_height > 0.0f && element.m_y < editor_bar_strip( screen_width, screen_height );
+	}
+
+	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept {
+		// how much of each strip the boxes cover, in square pixels.
+		const float strip = editor_bar_strip( screen_width, screen_height );
+		float       top{ }, bottom{ };
+		for( std::size_t index = 0; boxes && index < count; ++index ) {
+			const box_t& box = boxes[ index ];
+			if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
+				continue;
+			const float width = std::max( 0.0f, std::min( box.m_x + box.m_width, screen_width ) - std::max( box.m_x, 0.0f ) );
+			top += width * std::max( 0.0f, std::min( box.m_y + box.m_height, strip ) - std::max( box.m_y, 0.0f ) );
+			bottom += width * std::max( 0.0f, std::min( box.m_y + box.m_height, screen_height ) - std::max( box.m_y, screen_height - strip ) );
+		}
+		return top > bottom;
+	}
+
+	bool editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept {
+		const float right = box.m_x + box.m_width, bottom = box.m_y + box.m_height, half = size * 0.5f;
+		return box.m_width > 0.0f && box.m_height > 0.0f && std::fabs( x - right ) <= half && std::fabs( y - bottom ) <= half;
 	}
 
 	bool editor_options_left( const box_t& element, float screen_width ) noexcept {
@@ -141,6 +169,7 @@ namespace p2sr::hud {
 		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) ) &&
 		             ui.bind_list( m_model, "picker_rows", picker_fields, sizeof( picker_fields ) / sizeof( picker_fields[ 0 ] ), m_picker.rows( ), sizeof( picker_row_t ), m_picker.row_count( ) ) &&
 		             ui.bind_toggle( m_model, "picker_shown", &m_picker_shown ) && ui.bind_toggle( m_model, "all_layouts", &m_all_layouts ) &&
+		             ui.bind_toggle( m_model, "can_undo", &m_can_undo ) &&
 		             ui.bind_toggle( m_model, "picker_scrolls", &m_picker_scrolls ) &&
 		             ui.bind_toggle( m_model, "picker_empty", &m_picker_empty ) && ui.bind_decimal( m_model, "picker_thumb_top", &m_picker_thumb_top ) &&
 		             ui.bind_decimal( m_model, "picker_thumb_size", &m_picker_thumb_size ) && ui.bind_text( m_model, "picker_query", m_picker_query, sizeof( m_picker_query ) ) &&
@@ -167,7 +196,10 @@ namespace p2sr::hud {
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			if( argument_number( arguments, count, key ) )
-				static_cast< HudEditor* >( context )->key( key, flag( arguments, count, 1 ) );
+				static_cast< HudEditor* >( context )->key( key, flag( arguments, count, 1 ), flag( arguments, count, 2 ) );
+		} );
+		event( "undo", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->undo( );
 		} );
 		event( "remove", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->remove_selected( );
@@ -285,6 +317,7 @@ namespace p2sr::hud {
 		m_installed = false;
 		m_sources   = { };
 		m_saved.clear( );
+		m_undo.clear( );
 		m_slot_of.clear( );
 		m_picker.set_entries( { } );
 	}
@@ -295,17 +328,11 @@ namespace p2sr::hud {
 		if( m_open )
 			return true;
 
-		// what Cancel goes back to: every layout.
+		// what Cancel goes back to: every layout. nothing to undo yet.
 		HudRegistry& elements = registry( );
-		m_saved.clear( );
-		for( std::size_t index = 0; index < elements.count( ); ++index ) {
-			saved_t saved{ elements.element( index )->m_id, { }, {} };
-			for( std::size_t layout = 0; layout < layout_count; ++layout ) {
-				saved.m_places[ layout ] = elements.placement( index, static_cast< layout_id_t >( layout ) );
-				saved.m_values[ layout ] = elements.values( index, static_cast< layout_id_t >( layout ) );
-			}
-			m_saved.push_back( saved );
-		}
+		capture( m_saved );
+		m_undo.clear( );
+		m_can_undo = false;
 		for( std::size_t layout = 0; layout < layout_count; ++layout )
 			m_saved_names[ layout ] = name_text( m_sources.m_config, m_name_settings[ layout ] );
 
@@ -313,6 +340,7 @@ namespace p2sr::hud {
 		m_closed_context = context;
 		m_selected       = -1;
 		m_dragging       = false;
+		m_resizing       = false;
 		m_guide_count    = 0;
 		m_item_count     = 0;
 		m_bar_hidden     = false;
@@ -363,22 +391,59 @@ namespace p2sr::hud {
 			if( m_name_settings[ layout ] != invalid_setting )
 				m_sources.m_config->set_text( m_name_settings[ layout ], m_saved_names[ layout ].c_str( ) );
 		}
-		// by id: a mod may have come or gone since.
-		HudRegistry& elements = registry( );
-		for( const saved_t& saved : m_saved ) {
-			for( std::size_t index = 0; index < elements.count( ); ++index ) {
-				if( elements.element( index )->m_id != saved.m_id )
-					continue;
-
-				for( std::size_t layout = 0; layout < layout_count; ++layout ) {
-					elements.set_placement( index, static_cast< layout_id_t >( layout ), saved.m_places[ layout ] );
-					elements.set_values( index, static_cast< layout_id_t >( layout ), saved.m_values[ layout ] );
-				}
-			}
-		}
+		restore( m_saved );
 		if( m_sources.m_config )
 			m_sources.m_config->save( );
 		close( false );
+	}
+
+	void HudEditor::capture( std::vector< saved_t >& saved ) const {
+		const HudRegistry& elements = registry( );
+		saved.clear( );
+		for( std::size_t index = 0; index < elements.count( ); ++index ) {
+			saved_t element{ elements.element( index )->m_id, { }, {} };
+			for( std::size_t layout = 0; layout < layout_count; ++layout ) {
+				element.m_places[ layout ] = elements.placement( index, static_cast< layout_id_t >( layout ) );
+				element.m_values[ layout ] = elements.values( index, static_cast< layout_id_t >( layout ) );
+			}
+			saved.push_back( element );
+		}
+	}
+
+	void HudEditor::restore( const std::vector< saved_t >& saved ) {
+		HudRegistry& elements = registry( );
+		for( const saved_t& element : saved ) {
+			for( std::size_t index = 0; index < elements.count( ); ++index ) {
+				if( elements.element( index )->m_id != element.m_id )
+					continue;
+
+				for( std::size_t layout = 0; layout < layout_count; ++layout ) {
+					elements.set_placement( index, static_cast< layout_id_t >( layout ), element.m_places[ layout ] );
+					elements.set_values( index, static_cast< layout_id_t >( layout ), element.m_values[ layout ] );
+				}
+			}
+		}
+	}
+
+	void HudEditor::keep_undo( ) {
+		if( m_undo.size( ) == max_undo )
+			m_undo.erase( m_undo.begin( ) );
+		m_undo.push_back( { { }, m_selected } );
+		capture( m_undo.back( ).m_layouts );
+		m_can_undo = true;
+	}
+
+	bool HudEditor::undo( ) {
+		if( !m_open || m_dragging || m_undo.empty( ) )
+			return false;
+
+		const undo_t step = std::move( m_undo.back( ) );
+		m_undo.pop_back( );
+		m_can_undo = !m_undo.empty( );
+		restore( step.m_layouts );
+		show_all( );
+		select( step.m_selected );
+		return true;
 	}
 
 	void HudEditor::close( bool saved ) {
@@ -388,6 +453,7 @@ namespace p2sr::hud {
 			m_sources.m_ui->close( screen_id );
 		m_open        = false;
 		m_dragging    = false;
+		m_resizing    = false;
 		m_picker_open = false;
 		// back to the layout in use.
 		m_sources.m_hud->set_preview( false );
@@ -505,8 +571,17 @@ namespace p2sr::hud {
 				// so a size between two is the drawn box while the scale
 				// tweens. the dragged element and one measured for the
 				// first time, or since it came back, take their size at once.
-				m_screen_width       = screen_width;
-				m_screen_height      = screen_height;
+				m_screen_width  = screen_width;
+				m_screen_height = screen_height;
+				// the resize handle sets the resized frame's box itself.
+				if( m_resizing && item.m_selected ) {
+					item.m_measured = true;
+					if( !same( item, m_items[ at ] ) ) {
+						m_items[ at ] = item;
+						changed       = true;
+					}
+					continue;
+				}
 				const bool     live  = m_dragging && item.m_selected;
 				const layout_t place = live ? m_live : elements.layout( index );
 				frame_size_t&  size  = m_sizes[ at ];
@@ -550,9 +625,13 @@ namespace p2sr::hud {
 		m_has_selection        = any;
 		m_picker_shown         = m_picker_open && !m_dragging && !m_bar_hidden;
 		if( !any ) {
+			// the bar starts on the edge the elements cover less (#875).
+			std::array< box_t, max_items > boxes{ };
+			for( std::size_t frame = 0; frame < m_item_count; ++frame )
+				boxes[ frame ] = item_box( frame );
 			m_selected_label[ 0 ]  = '\0';
 			m_selected_detail[ 0 ] = '\0';
-			m_bar_bottom           = false;
+			m_bar_bottom           = editor_bar_bottom( boxes.data( ), m_item_count, m_screen_width, m_screen_height );
 			m_bar_passive          = m_bar_hidden;
 			describe_options( );
 			return;
@@ -567,7 +646,7 @@ namespace p2sr::hud {
 		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s \xC2\xB7 %+.0f, %+.0f px%s", anchor_label( place.m_anchor ), place.m_x * m_screen_width,
 		               place.m_y * m_screen_height, m_all_layouts ? " \xC2\xB7 all layouts" : "" );
 
-		m_bar_bottom   = editor_bar_bottom( item_box( frame ), m_screen_height );
+		m_bar_bottom   = editor_bar_bottom( item_box( frame ), m_screen_width, m_screen_height );
 		m_bar_passive  = m_dragging || m_bar_hidden;
 		m_options_left = editor_options_left( item_box( frame ), m_screen_width );
 		describe_options( );
@@ -667,8 +746,14 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::remove_selected( ) {
-		if( m_selected >= 0 )
-			set_shown( static_cast< std::size_t >( m_selected ), false );
+		if( m_selected < 0 || m_dragging )
+			return;
+
+		keep_undo( );
+		if( !set_shown( static_cast< std::size_t >( m_selected ), false ) ) {
+			m_undo.pop_back( );
+			m_can_undo = !m_undo.empty( );
+		}
 	}
 
 	bool HudEditor::apply_all( ) {
@@ -676,6 +761,7 @@ namespace p2sr::hud {
 			return false;
 
 		const auto index = static_cast< std::size_t >( m_selected );
+		keep_undo( );
 		copy_element( index );
 		show_element( index );
 		sync_picker( );
@@ -709,6 +795,7 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging )
 			return false;
 
+		keep_undo( );
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			copy_element( index );
 		show_all( );
@@ -843,8 +930,16 @@ namespace p2sr::hud {
 	void HudEditor::step_option( std::size_t option, double steps ) {
 		const auto      index = static_cast< std::size_t >( m_selected );
 		const option_t* info  = m_selected >= 0 ? registry( ).options( index ).at( option ) : nullptr;
-		if( info )
-			set_option( option, step_value( *info, registry( ).values( index )[ option ], steps ) );
+		if( !info )
+			return;
+
+		// the size takes any whole percent (for the resize handle), but its
+		// - and + go to the next ten, Alt to the next whole percent.
+		const std::int32_t value = registry( ).values( index )[ option ];
+		if( option == option_size )
+			set_option( option, nearest_value( *info, stepped( value, steps, 0.0, size_step, info->m_step ) ) );
+		else
+			set_option( option, step_value( *info, value, steps ) );
 	}
 
 	void HudEditor::type_option( std::size_t option, const char* text ) {
@@ -900,6 +995,7 @@ namespace p2sr::hud {
 			index = -1;
 		m_selected = index;
 		m_dragging = false;
+		m_resizing = false;
 		for( std::size_t item = 0; item < m_item_count; ++item )
 			m_items[ item ].m_selected = index >= 0 && m_items[ item ].m_index == index;
 		describe( );
@@ -914,6 +1010,23 @@ namespace p2sr::hud {
 		std::array< box_t, max_items > boxes{ };
 		for( std::size_t at = 0; at < m_item_count; ++at )
 			boxes[ at ] = item_box( at );
+
+		// the selected element's resize handle, over everything.
+		const std::int32_t selected = m_selected >= 0 ? slot( static_cast< std::size_t >( m_selected ) ) : -1;
+		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_share * m_screen_height ) ) {
+			const box_t& box = boxes[ static_cast< std::size_t >( selected ) ];
+			m_dragging       = true;
+			m_resizing       = true;
+			m_resize_from    = box;
+			m_resize_size    = registry( ).values( static_cast< std::size_t >( m_selected ) )[ option_size ];
+			m_grab_x         = x - ( box.m_x + box.m_width );
+			m_grab_y         = y - ( box.m_y + box.m_height );
+			m_live           = registry( ).layout( static_cast< std::size_t >( m_selected ) );
+			describe( );
+			publish( );
+			return;
+		}
+
 		const std::int32_t hit = hit_box( boxes.data( ), m_item_count, x, y );
 		select( hit >= 0 ? m_items[ static_cast< std::size_t >( hit ) ].m_index : -1 );
 		if( hit < 0 )
@@ -931,6 +1044,10 @@ namespace p2sr::hud {
 	void HudEditor::move( float x, float y, bool free ) {
 		if( !m_dragging || m_selected < 0 )
 			return;
+		if( m_resizing ) {
+			resize_move( x, y, free );
+			return;
+		}
 
 		const auto  index = static_cast< std::size_t >( m_selected );
 		const auto  frame = static_cast< std::size_t >( slot( index ) );
@@ -965,10 +1082,64 @@ namespace p2sr::hud {
 			return;
 
 		move( x, y, free );
-		m_dragging       = false;
-		m_guide_count    = 0;
+		const auto  index = static_cast< std::size_t >( m_selected );
+		const box_t box   = item_box( static_cast< std::size_t >( slot( index ) ) );
+		if( m_resizing ) {
+			// the size the handle left, saved with the place that keeps its corner.
+			const std::int32_t size = nearest_value( *common_options( ), m_resize_size * box.m_width / m_resize_from.m_width );
+			if( registry( ).set_value( index, option_size, size ) )
+				spread_option( index, option_size );
+		}
+		m_dragging    = false;
+		m_resizing    = false;
+		m_guide_count = 0;
+		commit( index, box );
+	}
+
+	// the resize handle held at x, y: the frame and the element take the
+	// size at once, its top-left corner kept; the size option is set on
+	// release, so a drag saves once.
+	void HudEditor::resize_move( float x, float y, bool free ) {
 		const auto index = static_cast< std::size_t >( m_selected );
-		commit( index, item_box( static_cast< std::size_t >( slot( index ) ) ) );
+		const auto frame = static_cast< std::size_t >( slot( index ) );
+
+		std::array< box_t, max_items > others{ };
+		std::size_t                    other_count{ };
+		for( std::size_t other = 0; other < m_item_count; ++other ) {
+			const box_t box = item_box( other );
+			if( other != frame && box.m_width > 0.0f )
+				others[ other_count++ ] = box;
+		}
+
+		// the scale within the size option's range, on its whole percents.
+		const option_t&    size_option = *common_options( );
+		const float        least       = static_cast< float >( size_option.m_minimum ) / static_cast< float >( m_resize_size );
+		const float        most        = static_cast< float >( size_option.m_maximum ) / static_cast< float >( m_resize_size );
+		const float        margin      = free ? 0.0f : safe_margin_share * m_screen_height;
+		const float        distance    = free ? 0.0f : snap_distance_share * m_screen_height;
+		const snap_t       snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
+		const std::int32_t size        = nearest_value( size_option, m_resize_size * snap.m_box.m_width / m_resize_from.m_width );
+		const float        scale       = static_cast< float >( size ) / static_cast< float >( m_resize_size );
+		const box_t        box{ m_resize_from.m_x, m_resize_from.m_y, m_resize_from.m_width * scale, m_resize_from.m_height * scale };
+
+		// shown at once: the place that keeps the corner, and the scale.
+		const option_values_t values = registry( ).values( index );
+		m_live                       = box_layout( box, nearest_anchor( box, m_screen_width, m_screen_height ), m_screen_width, m_screen_height );
+		registry( ).show( index, m_live, true );
+		m_sources.m_ui->set_hud_element_style( registry( ).element( index )->m_id.c_str( ), static_cast< float >( size ) / 100.0f, opacity_of( values ), panel_of( values ) );
+
+		const double now = m_sources.m_hud->clock( );
+		m_sizes[ frame ].m_width.settle( box.m_width, now );
+		m_sizes[ frame ].m_height.settle( box.m_height, now );
+		m_items[ frame ].m_left   = box.m_x;
+		m_items[ frame ].m_top    = box.m_y;
+		m_items[ frame ].m_width  = box.m_width;
+		m_items[ frame ].m_height = box.m_height;
+		m_guide_count             = snap.m_guide_count;
+		for( std::size_t guide = 0; guide < snap.m_guide_count; ++guide )
+			m_guides[ guide ] = { snap.m_guides[ guide ].m_vertical, snap.m_guides[ guide ].m_position };
+		describe( );
+		publish( );
 	}
 
 	void HudEditor::commit( std::size_t index, const box_t& box ) {
@@ -1009,7 +1180,7 @@ namespace p2sr::hud {
 		show_element( index );
 	}
 
-	void HudEditor::key( std::int32_t key, bool shift ) {
+	void HudEditor::key( std::int32_t key, bool shift, bool control ) {
 		// the Share panel's name field takes the keys; Escape closes it.
 		if( m_share.key( key ) )
 			return;
@@ -1017,6 +1188,11 @@ namespace p2sr::hud {
 		if( m_picker_open ) {
 			if( key == ui_key::escape )
 				close_picker( );
+			return;
+		}
+		if( control ) {
+			if( key == ui_key::z )
+				undo( );
 			return;
 		}
 		if( ui_key::character( key ) == 'h' ) {
@@ -1095,6 +1271,7 @@ namespace p2sr::hud {
 			return;
 
 		const auto index = static_cast< std::size_t >( m_selected );
+		keep_undo( );
 		reset_element( index );
 		show_element( index );
 		sync_picker( );
@@ -1104,7 +1281,10 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::reset_all( ) {
+		if( m_open )
+			keep_undo( );
 		m_dragging = false;
+		m_resizing = false;
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			reset_element( index );
 		show_all( );

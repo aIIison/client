@@ -5,8 +5,10 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 namespace p2sr::cm {
 	namespace {
@@ -59,7 +61,17 @@ namespace p2sr::cm {
 		const ui_field_t choice_fields[]{
 		    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
 		    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
+		    { "entry", ui_value_t::integer, offsetof( choice_row_t, m_entry ), 0 },
 		};
+
+		// the focus on the board's first row; the others follow it.
+		constexpr auto first_row = static_cast< std::int32_t >( panel_focus_t::board_row );
+
+		// a board row's buttons left to right: a single runner's Compare,
+		// Watch and Video; a coop run's players' Watch, then Compare, Video
+		// and Practice with this partner.
+		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch, board_button_t::video };
+		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::watch_partner, board_button_t::compare, board_button_t::video, board_button_t::practice };
 
 		// the entries a choice setting offers now: its list ends early at a null id.
 		std::size_t offered( const setting_info_t& info ) noexcept {
@@ -128,11 +140,14 @@ namespace p2sr::cm {
 		boards::board_panel_t& panel = m_panel;
 		bound                        = bound && toggle( "has_board", &m_has_board ) && ui.bind_integer( model, "panel_tab", &m_tab ) && ui.bind_integer( model, "panel_waiting", &m_waiting ) &&
 		        ui.bind_list( model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
-		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
+		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_coop", &m_board_coop ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( model, "download_percent", &panel.m_download_percent ) &&
 		        text( "download", panel.m_download, sizeof( panel.m_download ) ) && toggle( "can_compare", &m_can_compare ) && toggle( "can_practice", &m_can_practice ) &&
 		        toggle( "comparing", &panel.m_comparing ) &&
 		        text( "compare_line", panel.m_compare, sizeof( panel.m_compare ) ) && text( "compare_note", panel.m_compare_note, sizeof( panel.m_compare_note ) );
+
+		// the keyboard's focus (#876).
+		bound = bound && ui.bind_integer( model, "panel_focus", &m_focus ) && ui.bind_integer( model, "board_button", &m_board_button );
 
 		// Compare against: the timer's setting, picked from a dropdown as in Settings.
 		Dropdown::source_t dropdown{ };
@@ -172,6 +187,11 @@ namespace p2sr::cm {
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
 		};
+		event( "compare_with", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t entry{ };
+			if( argument_number( arguments, count, entry ) && entry >= 0 )
+				static_cast< ChamberPanel* >( context )->choose_comparison( static_cast< std::size_t >( entry ) );
+		} );
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t which{ };
 			if( argument_number( arguments, count, which ) && which >= 0 && which < static_cast< std::int32_t >( toggle_t::count ) )
@@ -228,13 +248,18 @@ namespace p2sr::cm {
 		m_model   = invalid_model;
 		m_index   = -1;
 		m_tab     = static_cast< std::int32_t >( panel_tab_t::runs );
+		m_focus   = static_cast< std::int32_t >( panel_focus_t::none );
 		m_detail  = { };
 		m_panel   = { };
 		m_stats.unbind( );
 	}
 
 	void ChamberPanel::select( std::int32_t index ) {
-		m_index = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? index : -1;
+		const std::int32_t chamber = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? index : -1;
+		// another chamber's board has other rows: a row's focus goes back to the list.
+		if( chamber != m_index && m_focus >= first_row )
+			m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+		m_index = chamber;
 		build( );
 	}
 
@@ -257,12 +282,29 @@ namespace p2sr::cm {
 	void ChamberPanel::build_board( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		if( !board_shown( ) || !actions.m_board_panel || m_index < 0 ) {
-			m_panel = { };
+			m_panel      = { };
+			m_board_coop = false;
+			if( m_focus >= first_row )
+				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 			return;
 		}
 
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
 		m_can_practice = actions.m_practice_partner && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
+		m_board_coop   = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
+
+		// a focused row the board no longer has goes to its last, and its
+		// button to one the row has.
+		if( m_focus >= first_row ) {
+			if( m_panel.m_count == 0 ) {
+				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+				return;
+			}
+			m_focus                        = std::min( m_focus, first_row + static_cast< std::int32_t >( m_panel.m_count ) - 1 );
+			const boards::board_row_t& row = m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ];
+			if( !has_button( row, static_cast< board_button_t >( m_board_button ) ) )
+				m_board_button = std::max( 0, next_button( row, -1, 1 ) );
+		}
 	}
 
 	// the stats are read only while their tab shows.
@@ -315,6 +357,7 @@ namespace p2sr::cm {
 
 		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
 		m_compare.m_id            = static_cast< std::int32_t >( setting );
+		m_compare.m_entry         = current < offered( *info ) ? static_cast< std::int32_t >( current ) : -1;
 		copy_text( m_compare.m_value, current < offered( *info ) ? info->m_choices[ current ].m_label : m_sources.m_config->text( setting ) );
 	}
 
@@ -341,13 +384,53 @@ namespace p2sr::cm {
 			m_sources.m_ui->toast( text, toast_t::info );
 	}
 
-	bool ChamberPanel::key( std::int32_t key ) {
+	bool ChamberPanel::flip_comparison( ) {
+		const auto personal_best = static_cast< std::int32_t >( timer::comparison_t::personal_best );
+		const auto world_record  = static_cast< std::int32_t >( timer::comparison_t::world_record );
+		return m_compare_count > 0 && choose_comparison( static_cast< std::size_t >( m_compare.m_entry == personal_best ? world_record : personal_best ) );
+	}
+
+	bool ChamberPanel::key( std::int32_t key, bool shift ) {
+		// the focused control's keys first.
+		if( m_focus != static_cast< std::int32_t >( panel_focus_t::none ) ) {
+			switch( key ) {
+			case ui_key::up:
+				move_focus( -1, false );
+				return true;
+			case ui_key::down:
+				move_focus( 1, false );
+				return true;
+			case ui_key::left:
+				change_focus( -1 );
+				return true;
+			case ui_key::right:
+				change_focus( 1 );
+				return true;
+			case ui_key::enter:
+			case ui_key::numpad_enter:
+			case ui_key::space:
+				act_on_focus( );
+				return true;
+			case ui_key::escape:
+				set_focus( static_cast< std::int32_t >( panel_focus_t::none ) );
+				return true;
+			default:
+				break;
+			}
+		}
+
 		switch( key ) {
+		case ui_key::tab:
+			move_focus( shift ? -1 : 1, true );
+			return true;
 		case ui_key::b:
 			show_board( !board_shown( ) );
 			return true;
 		case ui_key::g:
 			toggle( toggle_t::pb_ghost );
+			return true;
+		case ui_key::c:
+			flip_comparison( );
 			return true;
 		case ui_key::escape:
 			if( !m_panel.m_downloading || !m_sources.m_actions.m_cancel_download )
@@ -356,7 +439,174 @@ namespace p2sr::cm {
 			m_sources.m_actions.m_cancel_download( m_sources.m_actions.m_context );
 			return true;
 		default:
+			break;
+		}
+
+		// 1 to 4: the tabs, in their order.
+		const char digit = ui_key::character( key );
+		if( digit >= '1' && digit <= '4' ) {
+			show_tab( static_cast< panel_tab_t >( digit - '1' ) );
+			return true;
+		}
+
+		return false;
+	}
+
+	void ChamberPanel::set_focus( std::int32_t focus ) {
+		if( focus == m_focus )
+			return;
+
+		m_focus = focus;
+		publish( );
+	}
+
+	std::size_t ChamberPanel::focus_stops( std::array< std::int32_t, boards::max_panel_rows + 4 >& stops ) const {
+		std::size_t count{ };
+		for( std::size_t row = 0; board_shown( ) && row < m_panel.m_count; ++row )
+			stops[ count++ ] = first_row + static_cast< std::int32_t >( row );
+		if( m_compare_count > 0 )
+			stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::compare );
+		for( std::size_t which = 0; which < m_toggles_available.size( ); ++which ) {
+			if( m_toggles_available[ which ] )
+				stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::ghost ) + static_cast< std::int32_t >( which );
+		}
+
+		return count;
+	}
+
+	void ChamberPanel::move_focus( std::int32_t step, bool leave ) {
+		std::array< std::int32_t, boards::max_panel_rows + 4 > stops{ };
+		const std::size_t                                      count = focus_stops( stops );
+		if( count == 0 )
+			return;
+
+		// from the list, Tab enters at the first stop and Shift+Tab at the last.
+		std::int32_t at = -1;
+		for( std::size_t stop = 0; stop < count; ++stop ) {
+			if( stops[ stop ] == m_focus )
+				at = static_cast< std::int32_t >( stop );
+		}
+		std::int32_t next = at < 0 ? ( step > 0 ? 0 : static_cast< std::int32_t >( count ) - 1 ) : at + step;
+		if( next < 0 || next >= static_cast< std::int32_t >( count ) ) {
+			if( !leave )
+				return;
+			next = -1;
+		}
+
+		const std::int32_t focus = next < 0 ? static_cast< std::int32_t >( panel_focus_t::none ) : stops[ static_cast< std::size_t >( next ) ];
+		// on a row, the button in the same place if the row has it, else its first.
+		if( focus >= first_row ) {
+			const boards::board_row_t& row = m_panel.m_rows[ static_cast< std::size_t >( focus - first_row ) ];
+			if( m_focus < first_row || !has_button( row, static_cast< board_button_t >( m_board_button ) ) )
+				m_board_button = std::max( 0, next_button( row, -1, 1 ) );
+		}
+		set_focus( focus );
+	}
+
+	void ChamberPanel::change_focus( std::int32_t direction ) {
+		const auto focus = static_cast< panel_focus_t >( std::min( m_focus, first_row ) );
+		switch( focus ) {
+		case panel_focus_t::compare:
+			m_dropdown.key( m_compare.m_id, direction < 0 ? ui_key::left : ui_key::right );
+			break;
+		case panel_focus_t::ghost:
+		case panel_focus_t::auto_restart:
+		case panel_focus_t::record_demo: {
+			// Left switches off and Right on, as in Settings.
+			const auto which = static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) );
+			if( toggle_value( which ) != ( direction > 0 ) )
+				toggle( which );
+			break;
+		}
+		case panel_focus_t::board_row: {
+			const std::int32_t button = next_button( m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ], m_board_button, direction );
+			if( button >= 0 && button != m_board_button ) {
+				m_board_button = button;
+				publish( );
+			}
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	void ChamberPanel::act_on_focus( ) {
+		const auto focus = static_cast< panel_focus_t >( std::min( m_focus, first_row ) );
+		switch( focus ) {
+		case panel_focus_t::compare:
+			m_dropdown.open( m_compare.m_id );
+			break;
+		case panel_focus_t::ghost:
+		case panel_focus_t::auto_restart:
+		case panel_focus_t::record_demo:
+			toggle( static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) ) );
+			break;
+		case panel_focus_t::board_row: {
+			const boards::board_row_t row = m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ];
+			if( has_button( row, static_cast< board_button_t >( m_board_button ) ) )
+				press( row, static_cast< board_button_t >( m_board_button ) );
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	bool ChamberPanel::has_button( const boards::board_row_t& row, board_button_t button ) const noexcept {
+		switch( button ) {
+		case board_button_t::compare:
+			return m_can_compare;
+		case board_button_t::watch:
+			return row.m_has_demo[ 0 ];
+		case board_button_t::watch_partner:
+			return row.m_coop && row.m_has_demo[ 1 ];
+		case board_button_t::video:
+			return row.m_has_video;
+		case board_button_t::practice:
+			return row.m_coop && m_can_practice && ( row.m_has_demo[ 0 ] || row.m_has_demo[ 1 ] );
+		default:
 			return false;
+		}
+	}
+
+	std::int32_t ChamberPanel::next_button( const boards::board_row_t& row, std::int32_t button, std::int32_t step ) const noexcept {
+		const board_button_t* order = row.m_coop ? coop_order : single_order;
+		const auto            count = static_cast< std::int32_t >( row.m_coop ? std::size( coop_order ) : std::size( single_order ) );
+		std::int32_t          at    = -1;
+		for( std::int32_t place = 0; place < count; ++place ) {
+			if( static_cast< std::int32_t >( order[ place ] ) == button )
+				at = place;
+		}
+		// from before the first (-1), forward starts at the first.
+		for( std::int32_t place = at < 0 && step < 0 ? count - 1 : at + step; place >= 0 && place < count; place += step ) {
+			if( has_button( row, order[ place ] ) )
+				return static_cast< std::int32_t >( order[ place ] );
+		}
+
+		return -1;
+	}
+
+	// a row's copy, as the action rebuilds the board it came from.
+	void ChamberPanel::press( const boards::board_row_t& row, board_button_t button ) {
+		switch( button ) {
+		case board_button_t::compare:
+			compare_run( row.m_row );
+			break;
+		case board_button_t::watch:
+			watch_run( row.m_row, 0 );
+			break;
+		case board_button_t::watch_partner:
+			watch_run( row.m_row, 1 );
+			break;
+		case board_button_t::video:
+			watch_video( row.m_row );
+			break;
+		case board_button_t::practice:
+			practice_partner( row.m_row );
+			break;
+		default:
+			break;
 		}
 	}
 

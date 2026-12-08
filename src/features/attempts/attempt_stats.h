@@ -9,7 +9,7 @@
 #include <cstdint>
 
 // the attempt stats view (#614): for one chamber or fullgame category, its
-// attempts, finishes and finish rate, the average and best of its finished
+// attempts, finishes and finish rate, the median and best of its finished
 // times, and the reset map, where its reset attempts ended by split. All
 // from the store's history. Its markup is the p2sr-attempt-stats template
 // (ui/screens/attempt_stats/attempt_stats.rml); StatsView binds it into a
@@ -31,14 +31,14 @@ namespace p2sr::attempts {
 	struct stats_view_t {
 		char                                               m_attempts[ 16 ];  // "211"
 		char                                               m_finished[ 32 ];  // "16 / 211"; "—" without attempts
-		char                                               m_rate[ 8 ];       // "7%"; "—" without attempts
+		char                                               m_rate[ 8 ];       // "7%", "<1%"; "—" without attempts
 		bool                                               m_has_attempts;
-		char                                               m_average[ 16 ];  // "—" without a finished time
-		bool                                               m_has_average;
-		char                                               m_average_note[ 48 ];  // "Average of 16 finished runs"
-		char                                               m_best[ 16 ];          // "—" without a finished time
+		char                                               m_median[ 16 ];  // "—" without a finished time
+		bool                                               m_has_median;
+		char                                               m_median_note[ 48 ];  // "Median of 16 finished runs"; empty without attempts
+		char                                               m_best[ 16 ];         // "—" without a finished time
 		bool                                               m_has_best;
-		bool                                               m_has_reset_map;  // where resets ended is known
+		bool                                               m_has_reset_map;  // where resets ended is known, on a route of more than one segment
 		std::int32_t                                       m_resets;         // reset attempts, every one in the map
 		std::array< reset_map_row_t, reset_segment_count > m_reset_rows;
 		std::size_t                                        m_reset_row_count;
@@ -59,12 +59,10 @@ namespace p2sr::attempts {
 		std::size_t          m_split_count;
 	};
 
-	// the mean of times, rounded to the nearest tick; no_time without one.
-	std::int32_t mean_ticks( const std::int32_t* ticks, std::size_t count ) noexcept;
-
 	// the view of input; the reset map's segments with a reset, in route
 	// order, named as the HUD names them (hud::reset_rows), and the one with
-	// the most marked. a chamber without splits has one segment, "End".
+	// the most marked. a chamber without splits is one segment and has no
+	// reset map.
 	void build_stats( const stats_input_t& input, stats_view_t& view ) noexcept;
 
 	// the view of a chamber from the store (null: an empty view), map and

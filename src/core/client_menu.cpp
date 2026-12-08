@@ -56,6 +56,31 @@ namespace p2sr {
 			actions.m_board_pending  = []( void* context, const char* map ) {
                 return static_cast< Client* >( context )->m_boards.pending( map );
 			};
+			// a Recent PBs row opens the challenge mode browser at its chamber (#877).
+			actions.m_open_chamber = []( void* context, const char* map ) {
+				auto&              client = *static_cast< Client* >( context );
+				const std::int32_t index  = cm::map_index( map );
+				if( index < 0 || !client.m_cm.open( ) )
+					return false;
+
+				client.m_cm.select_chapter( cm::chapter_of( map ) );
+				client.m_cm.select_chamber( index );
+				return true;
+			};
+			// a status item opens Settings at its row, as the search finds it (#877).
+			actions.m_open_setting = []( void* context, const char* label ) {
+				auto& client = *static_cast< Client* >( context );
+				if( !client.feature_active( feature_t::settings_screen ) || !client.m_settings.open( ) )
+					return false;
+
+				client.m_settings.set_query( label );
+				const settings::search_result_t* first = client.m_settings.search( ).first_match( );
+				if( first && client.m_settings.open_result( static_cast< std::size_t >( first->m_index ) ) )
+					return true;
+
+				client.m_settings.end_search( );
+				return true;
+			};
 
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui      = &client.m_ui;
@@ -329,15 +354,25 @@ namespace p2sr {
 		practice_sources.m_events = &m_events;
 		// a coop map outside a coop session starts as Solo Co-op (#770), in
 		// challenge mode when the screen's switch is on (#833).
-		practice_sources.m_actions = { []( void* context, const char* map, bool challenge ) {
-			                              auto& client = *static_cast< Client* >( context );
-			                              client.set_mode( run_mode_t::practice );
-			                              client.m_recorded_partner.stop( );
-			                              if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
-				                              return client.start_solo_coop( map, challenge );
-			                              return client.start_map( map, challenge );
-		                              },
-		                               this };
+		static constexpr auto start_practice = []( void* context, const char* map, bool challenge ) {
+			auto& client = *static_cast< Client* >( context );
+			client.set_mode( run_mode_t::practice );
+			client.m_recorded_partner.stop( );
+			if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
+				return client.start_solo_coop( map, challenge );
+			return client.start_map( map, challenge );
+		};
+		practice_sources.m_actions = { start_practice, this };
+		// Edit triggers starts the map the same way, then opens its trigger editor (#877).
+		practice_sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool challenge ) {
+			auto& client = *static_cast< Client* >( context );
+			copy_text( client.m_edit_triggers_map, map );
+			if( start_practice( context, map, challenge ) )
+				return true;
+
+			client.m_edit_triggers_map[ 0 ] = '\0';
+			return false;
+		};
 		// with a recorded partner, a session that follows its chamber changes (#854).
 		practice_sources.m_actions.m_start_partner   = start_partner;
 		practice_sources.m_actions.m_partner_offered = partner_offered;
@@ -354,6 +389,7 @@ namespace p2sr {
 			}
 		};
 		practice_sources.m_actions.m_set_player_robot = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
+		practice_sources.m_actions.m_retry_partner    = member_callback< &Client::m_boards, &boards::Boards::retry_partner_demo >;
 		practice_sources.m_actions.m_partner_revision = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
 			return client.m_boards.revision( ) + client.m_boards.runs_revision( );

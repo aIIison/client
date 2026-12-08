@@ -70,6 +70,11 @@ namespace p2sr::practice {
 		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
 		// moves when the partner's run or demo may have changed; null never.
 		std::uint32_t ( *m_partner_revision )( void* context ){ };
+		// downloads the partner's demo again after a failed download (#881);
+		// null: no Retry download.
+		void ( *m_retry_partner )( void* context ){ };
+		// start the map as m_start does, then open its trigger editor (#877); null: no button.
+		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
 	};
 
 	class PracticeScreen {
@@ -113,15 +118,30 @@ namespace p2sr::practice {
 
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down the map, Left/Right the chapter, Enter starts it,
-		// Escape goes back to the menu.
+		// keyboard: Up/Down the chamber, Left/Right the chapter, Tab the
+		// start (alone or with a recorded partner) while both are offered,
+		// Enter starts it, Escape goes back to the menu.
 		void key( std::int32_t key );
 
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
+		// the selected map the way the start choice says: with a recorded
+		// partner when it is chosen and offered, else alone.
 		bool start( );
+		// the selected map alone, in practice.
+		bool start_alone( );
 		// the selected coop map with a recorded partner (#797).
 		bool start_partner( );
+
+		// the start choice (#881): with a recorded partner or alone. the
+		// partner can't be chosen while its demo is missing or failed;
+		// false then.
+		bool set_start_partner( bool partner );
+		bool start_with_partner( ) const noexcept {
+			return m_with_partner != 0;
+		}
+		// Retry download, after the partner's demo failed.
+		void retry_partner( );
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
@@ -187,15 +207,17 @@ namespace p2sr::practice {
 		std::uint32_t                                      m_partner_revision{ };
 		bool                                               m_player_orange{ };  // You play
 		bool                                               m_partner_timed{ };
-		bool                                               m_partner_known{ };  // the run's runners are known
-		std::int32_t                                       m_partner_state{ };  // m_partner_run.m_demo, bound
+		bool                                               m_partner_known{ };   // the run's runners are known
+		std::int32_t                                       m_partner_state{ };   // m_partner_run.m_demo, bound
+		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
+		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
 		char                                               m_partner_time[ 16 ]{ };
 		char                                               m_partner_demo[ 64 ]{ };
 		bool                                               m_challenge{ };  // the Challenge mode switch
 		char                                               m_subtitle[ 96 ]{ };
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };
-		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
+		char                                               m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
 		screen_badge_t                                     m_badge;
 		ChamberBackdrop                                    m_backdrop;  // the selected map's picture
 	};

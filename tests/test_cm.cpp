@@ -201,7 +201,8 @@ namespace p2sr::tests {
 
 			// a chamber never played, and no chamber.
 			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
-			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "Play the chamber to build history" ) && text_is( detail.m_pb, dash );
+			// a chamber never played: the empty graph says it once (#876).
+			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) && text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
 			timer.remove( );
@@ -569,6 +570,87 @@ namespace p2sr::tests {
 				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown, listed, picked, stepped, back, reopened );
 
 			return hidden && shown && listed && picked && stepped && back && reopened;
+		}
+
+		// every action has a key (#876): P practises, 1 to 4 open the tabs, C
+		// switches between vs PB and vs WR, and Tab walks the focus through
+		// the run settings that can change (auto_restart can't: skipped),
+		// where the arrows, Enter and Escape are the panel's.
+		bool test_cm_keys( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Config                  config;
+			Events                  events;
+			cm_actions_log_t        log;
+			timer::Timer            timer;
+			timer::timer_sources_t  timer_sources{ &events, &store.m_store, nullptr };
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			timer_sources.m_config = &config;
+			sources.m_ui           = &ui;
+			sources.m_store        = &store.m_store;
+			sources.m_config       = &config;
+			sources.m_events       = &events;
+			sources.m_actions      = log.actions( );
+			if( !timer.install( timer_sources ) || !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			cm::ChamberPanel& panel = screen.panel( );
+			screen.key( ui_key::p );
+			screen.key( ui_key::w );
+			const bool practised = log.m_log == "practice:sp_a1_intro1 ";
+			screen.key( ui_key::digit_0 + 3 );
+			const bool stats = panel.stats_shown( );
+			screen.key( ui_key::digit_0 + 2 );
+			const bool history = panel.history_shown( );
+			screen.key( ui_key::digit_0 + 1 );
+			const bool tabs = stats && history && !panel.history_shown( ) && !panel.stats_shown( );
+
+			screen.key( ui_key::c );
+			const bool versus_wr = timer.comparison( ) == timer::comparison_t::world_record;
+			screen.key( ui_key::c );
+			const bool versus = versus_wr && timer.comparison( ) == timer::comparison_t::personal_best;
+
+			// Tab: Compare against, the ghost, then Record demo; past the end
+			// back to the list. Shift+Tab from the list starts at the end.
+			log.m_log.clear( );
+			screen.key( ui_key::tab );
+			const bool compare = panel.focus( ) == cm::panel_focus_t::compare;
+			screen.key( ui_key::right );
+			const bool stepped = timer.comparison( ) == timer::comparison_t::best_segments;
+			screen.key( ui_key::tab );
+			const bool ghost = panel.focus( ) == cm::panel_focus_t::ghost;
+			screen.key( ui_key::left );
+			screen.key( ui_key::right );
+			screen.key( ui_key::right );
+			screen.key( ui_key::tab );
+			const bool record = panel.focus( ) == cm::panel_focus_t::record_demo;
+			screen.key( ui_key::enter );
+			screen.key( ui_key::tab );
+			const bool out = panel.focus( ) == cm::panel_focus_t::none;
+			screen.key( ui_key::tab, true );
+			const bool last = panel.focus( ) == cm::panel_focus_t::record_demo;
+			screen.key( ui_key::up );
+			screen.key( ui_key::up );
+			screen.key( ui_key::up );
+			const bool top = panel.focus( ) == cm::panel_focus_t::compare && screen.selected( ) == 0;
+			screen.key( ui_key::enter );
+			const bool opened = panel.dropdown( ).showing( ) && log.m_log == "set:pb_ghost=1 set:auto_demos=1 ";
+			panel.dropdown( ).close( );
+			screen.key( ui_key::escape );
+			const bool back = panel.focus( ) == cm::panel_focus_t::none && screen.showing( );
+			screen.key( ui_key::escape );
+			const bool closed = !screen.showing( );
+
+			timer.remove( );
+			if( !( practised && tabs && versus && compare && stepped && ghost && record && out && last && top && opened && back && closed ) )
+				std::printf( "  practised=%d tabs=%d versus=%d compare=%d stepped=%d ghost=%d record=%d out=%d last=%d top=%d opened=%d back=%d closed=%d log=%s\n", practised, tabs, versus,
+				             compare, stepped, ghost, record, out, last, top, opened, back, closed, log.m_log.c_str( ) );
+
+			return practised && tabs && versus && compare && stepped && ghost && record && out && last && top && opened && back && closed;
 		}
 
 		// the legality gate's words and the upload decision (#326): only a
@@ -990,12 +1072,13 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
+			// the chamber has no splits: one segment, so no reset map (#876).
 			screen.select_chamber( 1 );
 			cm::ChamberPanel& panel  = screen.panel( );
 			const bool        closed = !panel.stats_shown( ) && panel.stats( ).m_attempts[ 0 ] == '\0';
 			panel.show_stats( true );
 			const bool shown = panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
-			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && panel.stats( ).m_has_reset_map && panel.stats( ).m_resets == 1;
+			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
 			screen.select_chamber( 0 );
 			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
 			panel.show_history( true );
@@ -1022,6 +1105,7 @@ namespace p2sr::tests {
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		    { "cm compare", test_cm_compare },
+		    { "cm keys", test_cm_keys },
 		    { "cm stats tab", test_cm_stats_tab },
 		};
 	}

@@ -5,6 +5,7 @@
 #include "fullgame_screen/fullgame_screen.h"
 #include "game_maps.h"
 #include "practice_screen/practice_screen.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -406,11 +407,11 @@ namespace p2sr::tests {
 
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.show_stats( true );
-			char average[ 16 ]{ };
-			display::format_time( 10300, average, sizeof( average ) );
+			char median[ 16 ]{ };
+			display::format_time( 10300, median, sizeof( median ) );
 			const attempts::stats_view_t& stats  = screen.stats( );
 			const bool                    single = screen.stats_shown( ) && text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
-			                    text_is( stats.m_average, average ) && stats.m_has_best;
+			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
 			// a chapter's runs are kept under its setups (#402), as the card says.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
@@ -631,6 +632,8 @@ namespace p2sr::tests {
 			robot_t                        m_player{ robot_t::blue };
 			recorded_partner::demo_state_t m_demo{ recorded_partner::demo_state_t::downloading };
 			std::uint32_t                  m_revision{ };
+			int                            m_retries{ };
+			int                            m_partner_starts{ };
 		};
 
 		// #857: on a coop map with a recorded partner offered, the card shows
@@ -648,8 +651,14 @@ namespace p2sr::tests {
 			sources.m_config                  = &config;
 			sources.m_events                  = &events;
 			sources.m_actions                 = { []( void*, const char*, bool ) { return true; }, &card };
-			sources.m_actions.m_start_partner = []( void*, const char* ) {
+			sources.m_actions.m_start_partner = []( void* context, const char* ) {
+				++static_cast< partner_card_t* >( context )->m_partner_starts;
 				return true;
+			};
+			sources.m_actions.m_retry_partner = []( void* context ) {
+				auto& card = *static_cast< partner_card_t* >( context );
+				++card.m_retries;
+				card.m_demo = recorded_partner::demo_state_t::downloading;
 			};
 			sources.m_actions.m_partner_offered = []( void* ) {
 				return true;
@@ -694,14 +703,29 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool ready = card.m_log == "mp_coop_doors;" && screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
 
+			// #881: one start choice. Tab picks the partner, and Enter
+			// starts with it; a failed demo takes the choice back and
+			// refuses it until Retry download asks again.
+			const int starts = card.m_partner_starts;
+			screen.key( ui_key::tab );
+			screen.key( ui_key::enter );
+			const bool with_partner = screen.start_with_partner( ) && card.m_partner_starts == starts + 1;
+			card.m_demo             = recorded_partner::demo_state_t::failed;
+			++card.m_revision;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool failed = !screen.start_with_partner( ) && !screen.set_start_partner( true );
+			screen.retry_partner( );
+			const bool retried = card.m_retries == 1 && screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading && screen.set_start_partner( true );
+
 			// the demo's states as the card words them.
 			using recorded_partner::demo_state_t;
 			const bool words = text_is( practice::demo_text( demo_state_t::no_demo, robot_t::blue ), "No demo of the blue robot" ) &&
 			                   text_is( practice::demo_text( demo_state_t::failed, robot_t::orange ), "Couldn't be downloaded" ) &&
 			                   text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
 			screen.remove( );
-			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d words %d\n", single, doors, orange, idle, ready, words );
-			return single && doors && orange && idle && ready && words;
+			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d failed %d retried %d words %d\n", single, doors, orange, idle, ready,
+			             with_partner, failed, retried, words );
+			return single && doors && orange && idle && ready && with_partner && failed && retried && words;
 		}
 
 		constexpr test_t tests[]{

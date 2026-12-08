@@ -80,6 +80,14 @@ namespace p2sr::sandbox {
 			sample.m_events.dispatch( mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
 			sample.show_badge( );
 		};
+		// a chamber attempt runs in Run mode, so leaving it asks first.
+		actions.m_run_going = []( void* context ) {
+			return static_cast< const SamplePause* >( context )->m_mode == run_mode_t::run;
+		};
+		actions.m_edit_triggers = []( void* context ) {
+			say( context, "The trigger editor would open for this map" );
+			return true;
+		};
 		actions.m_load_chamber = []( void* context, const char* map ) {
 			char text[ 96 ];
 			std::snprintf( text, sizeof( text ), "The game would load %s in this session now", map );

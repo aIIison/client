@@ -497,6 +497,10 @@ namespace p2sr::hud {
 		return index < m_elements.size( ) && placement( index, m_layout ).m_visible;
 	}
 
+	bool HudRegistry::drawn( std::size_t index ) const noexcept {
+		return index < m_elements.size( ) && shown( m_elements[ index ], m_layout );
+	}
+
 	// into the layout's setting, which applies it through on_setting; without
 	// a config (or before the element is listed), kept here.
 	bool HudRegistry::save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values ) {
@@ -792,7 +796,9 @@ namespace p2sr::hud {
 		             ui.bind_integer( m_model, "resets", &m_resets ) &&
 		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording );
+		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
+		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
+		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
 			bound     = bound && ui.bind_toggle( m_model, key_names[ index ], key );
@@ -848,6 +854,7 @@ namespace p2sr::hud {
             text( "sync", offsetof( movement_view_t, m_sync ) ),
             { "gain_up", ui_value_t::toggle, offsetof( movement_view_t, m_gain_up ), 0 },
             { "gain_down", ui_value_t::toggle, offsetof( movement_view_t, m_gain_down ), 0 },
+            { "jumped", ui_value_t::toggle, offsetof( movement_view_t, m_jumped ), 0 },
         };
 		static_assert( jump_value_count == 4, "a field per jump value" );
 		bound = bound && ui.bind_list( m_model, "movement", movement_fields, sizeof( movement_fields ) / sizeof( movement_fields[ 0 ] ), &m_movement, sizeof( movement_view_t ), &m_movement_rows );
@@ -999,7 +1006,19 @@ namespace p2sr::hud {
 	}
 
 	void Hud::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_status_ok && std::strcmp( text, m_status ) == 0 ) )
+		if( !text )
+			return;
+
+		copy_text( m_badge, text );
+		m_badge_ok = legal;
+		show_status( );
+	}
+
+	// the chip as shown: the badge, or "Demo" while one plays.
+	void Hud::show_status( ) {
+		const char* text  = m_playback ? "Demo" : m_badge;
+		const bool  legal = !m_playback && m_badge_ok;
+		if( legal == m_status_ok && std::strcmp( text, m_status ) == 0 )
 			return;
 
 		copy_text( m_status, text );
@@ -1149,6 +1168,16 @@ namespace p2sr::hud {
 		}
 		m_split_count = shown;
 		push( "splits" );
+
+		// the partner's column shows while any split has their delta.
+		bool partner = false;
+		for( std::size_t index = 0; index < m_row_count; ++index )
+			partner = partner || m_rows[ index ].m_partner;
+		if( partner != m_partner_column ) {
+			m_partner_column = partner;
+			push( "partner_column" );
+			push( "partner_orange" );
+		}
 	}
 
 	void Hud::show_timer( ) {
@@ -1402,6 +1431,7 @@ namespace p2sr::hud {
 			if( m_partner || shown ) {
 				push( "partner_delta" );
 				push( "partner" );
+				push( "partner_orange" );
 				push( "partner_ahead" );
 				push( "partner_behind" );
 			}
@@ -1476,9 +1506,17 @@ namespace p2sr::hud {
 			push_performance( m_performance.refresh( performance_view( m_views[ performance_element ] ), true ) );
 			push_movement( true, true );
 			// the coop connection's sample where it shows none of its own.
+			// outside coop it shows too, dimmed and saying it is for coop
+			// only, so its frame in the editor isn't empty (#875).
 			if( !m_connection_live ) {
 				m_connection.show( sample_connection, m_clock, true );
+				m_connection_sample = m_connection_held;
+				if( m_connection_sample ) {
+					m_connection.set_status( "Coop only" );
+					m_registry.hold( connection_id, false );
+				}
 				push( "connection" );
+				push( "connection_sample" );
 			}
 			m_sources.m_ui->set_hud_visible( true );
 			m_sources.m_ui->dirty_all( m_model );
@@ -1500,8 +1538,14 @@ namespace p2sr::hud {
 		m_last_partner_pb  = no_time;
 		m_first            = true;
 		refresh_attempts( );
-		// the coop connection reads afresh at the next frame it shows.
+		// the coop connection reads afresh at the next frame it shows, and
+		// is held hidden again outside coop.
 		m_connection_live = false;
+		if( m_connection_sample ) {
+			m_connection_sample = false;
+			m_registry.hold( connection_id, m_connection_held );
+			push( "connection_sample" );
+		}
 		// the movement stats' own jumps again, or none: they start afresh when next shown.
 		if( m_movement_live )
 			push_movement( true, false );
@@ -1624,7 +1668,20 @@ namespace p2sr::hud {
 				push( key_names[ index ] );
 		}
 
-		// status chips: the badge comes through set_badge( ).
+		// the partner's robot: orange (P-body) while this player hosts as blue.
+		const bool orange = state.m_coop_role == coop_role_t::host;
+		if( orange != m_partner_orange ) {
+			m_partner_orange = orange;
+			if( m_partner || m_partner_column )
+				push( "partner_orange" );
+		}
+
+		// status chips: the badge comes through set_badge( ), and says
+		// "Demo" while one plays.
+		if( state.m_demo_playback != m_playback ) {
+			m_playback = state.m_demo_playback;
+			show_status( );
+		}
 		if( state.m_demo_recording != m_recording || m_first ) {
 			m_recording = state.m_demo_recording;
 			push( "recording" );

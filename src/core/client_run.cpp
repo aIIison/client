@@ -682,6 +682,13 @@ namespace p2sr {
 			if( moved > 0 )
 				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Binds page lists them)\n", static_cast< unsigned >( moved ) );
 		}
+		// Practice's Edit triggers started this map: its editor opens now (#877).
+		if( m_edit_triggers_map[ 0 ] ) {
+			const bool edit          = map && std::strcmp( map, m_edit_triggers_map ) == 0;
+			m_edit_triggers_map[ 0 ] = '\0';
+			if( edit )
+				open_trigger_editor( );
+		}
 		if( !m_start_map[ 0 ] )
 			return;
 

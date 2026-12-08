@@ -24,7 +24,7 @@
 	Raised       #1A1D22   icon tiles
 	Control      #1D2026   secondary buttons
 	Track        #2C3038   toggle track off, chart bars
-	HUD          #0C0D0FA8   panels drawn over gameplay
+	HUD          #0C0D0FCC   panels drawn over gameplay
 
 	Text strong  #FFFFFF   the selected menu item
 	Text         #ECEDEF   primary text and values
@@ -291,7 +291,7 @@ scrollbarcorner {
 }
 
 .bg-hud {
-	background-color: #0C0D0FA8;
+	background-color: #0C0D0FCC;
 }
 
 .bg-accent {

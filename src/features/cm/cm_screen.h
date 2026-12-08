@@ -62,11 +62,14 @@ namespace p2sr::cm {
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
-		// G toggles the ghost, B switches between the chamber's runs and
-		// its board, Escape stops a download or goes back to the menu. While
-		// the search has focus only Up/Down, Enter and Escape act. key is
-		// RmlUi's key identifier.
-		void key( std::int32_t key );
+		// P practises, W watches the PB demo, and the panel's keys
+		// (ChamberPanel::key: the tabs, Tab into its board and run
+		// settings, G, B and C) act on the panel; while the panel has the
+		// focus the arrows, Enter and Escape are its. Escape stops a
+		// download or goes back to the menu. While the search has focus
+		// only Up/Down, Enter and Escape act. key is RmlUi's key
+		// identifier; shift whether Shift is held.
+		void key( std::int32_t key, bool shift = false );
 
 		void select_chapter( std::size_t chapter );
 		void select_chamber( std::int32_t index );

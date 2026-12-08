@@ -1,6 +1,7 @@
 #include "sample_triggers.h"
 
 #include "files.h"
+#include "ghost/ghost.h"
 #include "share/share_code.h"
 #include "text.h"
 #include "triggers/triggers.h"
@@ -120,6 +121,24 @@ namespace p2sr::sandbox {
 		m_draw.reset( new WorldDraw{ } );
 		m_lines.reset( new ScreenLines{ } );
 		UiBackend::instance( ).set_screen_lines( m_lines.get( ) );
+
+		// ghosts (#875): a PB, a WR and a board run's ghost side by side, as
+		// the figure with its trail and its label, each in its race's tint.
+		if( screen == "ghosts" ) {
+			const ghost::race_t races[]{ ghost::race_t::local_pb, ghost::race_t::world_record, ghost::race_t::board_run };
+			for( std::size_t index = 0; index < 3; ++index ) {
+				const float    y = 180.0f - 180.0f * static_cast< float >( index );
+				const vector_t feet{ 380.0f, y, 0.0f };
+				vector_t       trail[ ghost::trail_points ];
+				for( std::size_t point = 0; point < ghost::trail_points; ++point )
+					trail[ point ] = { feet.m_x - 18.0f * static_cast< float >( point + 1 ), y + 6.0f * static_cast< float >( point + 1 ), 0.0f };
+				ghost::draw_trail( *m_draw, feet, trail, ghost::trail_points, 1.0f, races[ index ] );
+				ghost::draw_figure( *m_draw, feet, { 0.0f, 20.0f, 0.0f }, false, 1.0f, races[ index ] );
+				ghost::draw_label( *m_draw, feet, false, races[ index ] );
+			}
+			return true;
+		}
+
 		triggers::tools_sources_t tools{ };
 		tools.m_events    = &m_events;
 		tools.m_ui        = &m_ui;

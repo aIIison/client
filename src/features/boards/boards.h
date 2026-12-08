@@ -189,6 +189,10 @@ namespace p2sr::boards {
 		// was robot in a board run. ticks, when not null, gets the run's
 		// final time in ticks while it is ready.
 		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		// the partner demo's failed download is forgotten, so the next ask
+		// downloads it again (the Practice screen's Retry download, #881);
+		// runs_revision( ) moves. nothing while none failed.
+		void retry_partner_demo( );
 
 		// tests (-p2sr_test only): the runner of a panel row of a loaded
 		// board becomes "you", as if the game ran as them; not saved. false

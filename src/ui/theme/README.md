@@ -17,6 +17,12 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
+Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
+practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
+choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
+host swap, `warning` something that keeps an attempt from counting, `info` something that only
+keeps it from showing as verified. A new meaning gets a new icon.
+
 ## Using it
 
 A screen links the template and fills the body:
@@ -51,7 +57,7 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 | Raised | `#1A1D22` | `.bg-raised` | Icon tiles |
 | Control | `#1D2026` | `.bg-control` | Secondary buttons |
 | Track | `#2C3038` | `.bg-track` | Toggle off, chart bars |
-| HUD | `#0C0D0FA8` | `.bg-hud` | Panels over gameplay |
+| HUD | `#0C0D0FCC` | `.bg-hud` | Panels over gameplay |
 | Text strong | `#FFFFFF` | `.text-strong` | The selected menu item |
 | Text | `#ECEDEF` | `.text` | Primary text and values |
 | Text 2 | `#C9CDD3` | `.text-2` | Keys, icons, badges |

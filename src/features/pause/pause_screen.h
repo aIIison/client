@@ -23,16 +23,18 @@
 // (the chamber, or out of challenge mode the whole fullgame or chapter run,
 // as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
 // its list, #491), the Run/Practice switch with the run
-// badge, Swap host in coop (#431, coop/host_swap.h), Settings, Exit to menu
-// and Quit to desktop. The game pauses and unpauses the stock way: the
+// badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
+// Edit triggers (#877), Exit to menu and Quit to desktop. While a run's timer
+// goes, Restart, Exit, Quit and the switch to Practice ask for a second
+// press first (#877). The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
 // gameui_hide. What it does to the game goes through pause_actions_t, which
 // the client provides. While it is closed no frame reaches it. Everything on
 // the game thread.
 namespace p2sr::pause {
 	// the menu's entries. the menu shows Select chamber after Restart, the
-	// host swap after it and HUD layout after Settings, and the arrows
-	// follow that order.
+	// host swap after it, HUD layout and Edit triggers after Settings, and
+	// the arrows follow that order.
 	enum class entry_t : std::int32_t {
 		resume,
 		restart,
@@ -41,7 +43,8 @@ namespace p2sr::pause {
 		quit,
 		hud_layout,
 		select_chamber,
-		swap_host,  // press Swap host: ask, agree or withdraw (#783)
+		swap_host,      // press Swap host: ask, agree or withdraw (#783)
+		edit_triggers,  // the trigger editor for this map (#877)
 		count
 	};
 
@@ -82,6 +85,12 @@ namespace p2sr::pause {
 		// it (HostSwap::act). null: no entry.
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
+		// a run's timer is going in Run mode: leaving the run asks first
+		// (#877). null: never.
+		bool ( *m_run_going )( void* context ){ };
+		// open the trigger editor (Client::open_trigger_editor), which says
+		// itself why it can't; null: the entry says it isn't available.
+		bool ( *m_edit_triggers )( void* context ){ };
 	};
 
 	// the header: where the player is, and whether Restart and Select
@@ -150,7 +159,8 @@ namespace p2sr::pause {
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down move through the entries, Enter activates, Escape
-		// resumes, Tab switches the mode, F1 opens the settings. in the
+		// resumes (or drops a question), Tab switches the mode, C opens the
+		// pre-run check, F1 opens the settings. in the
 		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
 		// loads it, G and B act on the panel as in the CM browser, and Escape
 		// stops a download or goes back to the entries.
@@ -203,6 +213,22 @@ namespace p2sr::pause {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
+		// the entry that asks "Leave the run?" and acts on its next press;
+		// entry_t::count for none.
+		entry_t confirming( ) const noexcept {
+			return m_confirm < 0 ? entry_t::count : static_cast< entry_t >( m_confirm );
+		}
+
+		// the switch to Practice asks the same, and switches on the next Tab
+		// or click.
+		bool confirming_switch( ) const noexcept {
+			return m_confirm_switch;
+		}
+
+		// Run or Practice, from Tab or the switch; leaving a going run for
+		// Practice asks first.
+		void switch_mode( run_mode_t mode );
+
 	private:
 		void publish( );
 		void set_focus( std::int32_t focus );
@@ -214,6 +240,11 @@ namespace p2sr::pause {
 		void step_chapter( std::int32_t step );
 		// reads the swap's entry; true when it changed.
 		bool read_swap( );
+		// the entry leaves a going run: its first press asks; true when it
+		// asked now, so the entry waits.
+		bool ask_first( entry_t entry );
+		// drops a question; true when one was up.
+		bool drop_question( );
 
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
@@ -230,6 +261,8 @@ namespace p2sr::pause {
 		coop::swap_view_t m_swap{ };
 		std::int32_t      m_focus{ };
 		std::int32_t      m_mode{ };
+		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
+		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		screen_badge_t    m_badge;
 
 		// the chamber list's bound values.

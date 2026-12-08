@@ -91,6 +91,8 @@ namespace p2sr::tests {
 			int           m_ghost{ };
 			// the host swap's entry as the client would give it (#431).
 			coop::swap_view_t m_swap{ };
+			// a run's timer is going in Run mode (#877).
+			bool m_run{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -141,6 +143,12 @@ namespace p2sr::tests {
 				};
 				actions.m_swap = []( void* context ) {
 					return log_action( context, "swap" );
+				};
+				actions.m_run_going = []( void* context ) {
+					return static_cast< const log_t* >( context )->m_run;
+				};
+				actions.m_edit_triggers = []( void* context ) {
+					return log_action( context, "triggers" );
 				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -512,6 +520,58 @@ namespace p2sr::tests {
 			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
 		}
 
+		// while a run's timer goes, Restart, Exit to menu, Quit and the switch
+		// to Practice ask first (#877): the first press asks, the second acts;
+		// Escape or another entry drops the question. without a going run
+		// they act at once, and Edit triggers calls the editor.
+		bool test_screen_confirm( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			rig.m_log.m_run            = true;
+			screen.open( );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool asked = screen.showing( ) && screen.confirming( ) == pause::entry_t::restart && rig.m_log.m_log.empty( );
+			screen.key( ui_key::escape );
+			const bool dropped = screen.showing( ) && screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log.empty( );
+			screen.key( ui_key::enter );
+			screen.key( ui_key::enter );
+			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
+
+			// another entry drops it; Exit and Quit ask the same way.
+			screen.open( );
+			screen.activate( pause::entry_t::exit_to_menu );
+			const bool exit_asks = screen.confirming( ) == pause::entry_t::exit_to_menu && screen.focus( ) == pause::entry_t::exit_to_menu;
+			screen.key( ui_key::up );
+			const bool moved = screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log == "restart;";
+			screen.activate( pause::entry_t::quit );
+			const bool quit_asks = screen.confirming( ) == pause::entry_t::quit && rig.m_log.m_log == "restart;";
+			screen.activate( pause::entry_t::quit );
+			const bool quit = rig.m_log.m_log == "restart;quit;" && screen.confirming( ) == pause::entry_t::count;
+
+			// Tab to Practice asks, the next Tab switches; back to Run never asks.
+			screen.key( ui_key::tab );
+			const bool switch_asks = screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;";
+			screen.key( ui_key::tab );
+			const bool switched = !screen.confirming_switch( ) && rig.m_log.m_log == "restart;quit;practice;";
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			screen.key( ui_key::tab );
+			const bool back = rig.m_log.m_log == "restart;quit;practice;run;";
+
+			// without a going run nothing asks; Edit triggers calls the editor.
+			rig.m_log.m_run = false;
+			rig.m_log.m_log.clear( );
+			screen.activate( pause::entry_t::edit_triggers );
+			screen.activate( pause::entry_t::exit_to_menu );
+			const bool at_once = !screen.showing( ) && rig.m_log.m_log == "triggers;exit;";
+
+			screen.remove( );
+			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switch_asks && switched && back && at_once;
+		}
+
 		const test_t tests[]{
 		    { "pause view", &test_view },
 		    { "pause restart follows the restart key", &test_restart_plan },
@@ -523,6 +583,7 @@ namespace p2sr::tests {
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause host swap entries", &test_screen_swap },
+		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },
 		};
 	}

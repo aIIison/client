@@ -42,21 +42,20 @@ namespace p2sr::cm {
 			return record.m_board ? "Board" : "Client";
 		}
 
-		// the chamber's place in its chapter, from 1.
-		std::uint32_t chamber_number( std::size_t index ) noexcept {
-			std::uint32_t number{ };
-			for( std::size_t other = 0; other <= index; ++other ) {
-				if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode && cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
-					++number;
-			}
-
-			return number;
-		}
-
 		const char* chapter_kind( cm_mode_t mode ) noexcept {
 			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
 		}
 
+	}
+
+	std::uint32_t chamber_number( std::size_t index ) noexcept {
+		std::uint32_t number{ };
+		for( std::size_t other = 0; other <= index && index < cm_map_count; ++other ) {
+			if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode && cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
+				++number;
+		}
+
+		return number;
 	}
 
 	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept {
@@ -288,9 +287,11 @@ namespace p2sr::cm {
 			copy_text( out.m_source, source_text( merged[ row ] ) );
 		}
 
-		// the last finished attempts, scaled by the history graph.
+		// the last finished attempts, scaled by the history graph. without
+		// any, the empty graph says so on its own (#876).
 		attempts::history_graph_t graph;
-		if( attempts::chamber_graph( store, map.m_file, timer::cm_category, graph ) ) {
+		const bool                graphed = attempts::chamber_graph( store, map.m_file, timer::cm_category, graph );
+		if( graphed ) {
 			bool shows_pb{ };
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
 				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
@@ -303,14 +304,13 @@ namespace p2sr::cm {
 			char median[ 16 ]{ };
 			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
 			std::snprintf( detail.m_median, sizeof( detail.m_median ), shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
-		} else {
-			copy_text( detail.m_median, "Play the chamber to build history" );
 		}
 
 		// this session in the current mode, and where its resets happened.
+		// a chamber never finished has no session line either.
 		const attempts::chamber_session_t* chamber = session ? session->chamber( map.m_file, practice ) : nullptr;
 		if( !chamber || chamber->m_counts.m_attempts == 0 ) {
-			copy_text( detail.m_session, "No attempts this session" );
+			copy_text( detail.m_session, graphed ? "No attempts this session" : "" );
 			return;
 		}
 
