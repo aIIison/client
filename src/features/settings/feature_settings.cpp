@@ -19,11 +19,14 @@ namespace p2sr::settings {
 		// lists them (fix_viewmodel, #546, keep_steam_logon and
 		// send_heavy_entities, #547, among them). modpacks (#230) too:
 		// the Modpacks page switches each modpack, so the row has nothing to
-		// add.
+		// add. a row's description is the player's (#872); without one it is
+		// the feature table's help as a sentence, which reads well enough
+		// for the rows that don't name engine internals.
 		struct row_label_t {
 			feature_t   m_feature;
 			const char* m_section;
 			const char* m_label;
+			const char* m_description{ };
 		};
 
 		constexpr row_label_t row_labels[]{
@@ -41,7 +44,7 @@ namespace p2sr::settings {
 		    { feature_t::timescale, "Practice", "Timescale" },
 		    { feature_t::segment_loops, "Practice", "Segment loops" },
 		    { feature_t::custom_ehm, "Practice", "Custom EHM" },
-		    { feature_t::triggers, "Triggers", "Split triggers" },
+		    { feature_t::triggers, "Triggers", "Split triggers", "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
 		    { feature_t::trigger_view, "Triggers", "Show triggers" },
 		    { feature_t::trigger_editor, "Triggers", "Trigger editor" },
 		    { feature_t::hud, "HUD", "HUD" },
@@ -53,23 +56,23 @@ namespace p2sr::settings {
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM" },
-		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused" },
+		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
+		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused", "Keeps the game at full speed while another window has the focus, instead of slowing it down to save power." },
 
-		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
-		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache" },
-		    { feature_t::multicore, "Performance", "Keep multicore rendering" },
-		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush" },
-		    { feature_t::xinput_throttle, "Performance", "Fewer controller probes" },
-		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass" },
-		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens" },
-		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps" },
-		    { feature_t::partner_view_fps, "Performance", "Partner view rate" },
-		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate" },
-		    { feature_t::frame_queue_depth, "Performance", "Render queue depth" },
-		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays" },
-		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate" },
-		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads" },
+		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Holds your frame cap more steadily: a late frame is made up on the next ones instead of lost." },
+		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
+		    { feature_t::multicore, "Performance", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
+		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
+		    { feature_t::xinput_throttle, "Performance", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
+		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
+		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens", "Leaves in-world screens, such as the chamber signs, out of shadow drawing, where they change nothing." },
+		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
+		    { feature_t::partner_view_fps, "Performance", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame." },
+		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate", "How often per second shadows are redrawn when nothing forces it. Lower is faster; 0 redraws them every frame. Runs need 30 or more." },
+		    { feature_t::frame_queue_depth, "Performance", "Render queue depth", "How many frames the renderer may work behind the game. 2 is smoother; 1 is the game's own." },
+		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
+		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
+		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
 		    { feature_t::newer_dxvk, "Performance", "Newer DXVK" },
 		};
 
@@ -101,15 +104,28 @@ namespace p2sr::settings {
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
 		// what the config keeps a pointer to for as long as it lives: the
-		// setting names ("feature_<row>") and the descriptions (the row's
-		// help as a sentence). static, so they outlive any Config.
+		// setting names ("feature_<row>") and the descriptions (the row's own,
+		// or its help as a sentence). static, so they outlive any Config.
 		char setting_names[ feature_count ][ 48 ]{ };
 		char descriptions[ feature_count ][ 256 ]{ };
 
-		void fill_texts( std::size_t index ) noexcept {
+		void fill_texts( std::size_t index, const char* description ) noexcept {
 			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s", feature_table[ index ].m_name );
+			if( description ) {
+				copy_text( descriptions[ index ], description );
+				return;
+			}
 			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.", feature_table[ index ].m_help );
 			descriptions[ index ][ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( descriptions[ index ][ 0 ] ) ) );
+		}
+
+		// a reason's length without a closing "unavailable" ("optional
+		// shadow-depth reuse unavailable"): the note says it once, in front.
+		std::size_t without_unavailable( const char* reason ) noexcept {
+			constexpr const char word[]{ " unavailable" };
+			constexpr std::size_t length = sizeof( word ) - 1;
+			const std::size_t     size   = std::strlen( reason );
+			return size > length && std::strcmp( reason + size - length, word ) == 0 ? size - length : size;
 		}
 
 		// "name: text", "name unavailable: text" or "name text": the text
@@ -213,7 +229,7 @@ namespace p2sr::settings {
 				ok = ok && m_performance != invalid_setting;
 			}
 
-			fill_texts( index );
+			fill_texts( index, label.m_description );
 			const bool     toggle = row.m_maximum <= 1;
 			setting_info_t info{ setting_names[ index ],
 			                     "client",
@@ -506,7 +522,9 @@ namespace p2sr::settings {
 		const sources_t& sources     = self.m_sources;
 		const auto       unavailable = [ & ]( feature_t which ) {
             const char* reason = sources.m_reason ? sources.m_reason( sources.m_context, which ) : nullptr;
-            std::snprintf( note, size, "Unavailable: %s", reason && reason[ 0 ] ? reason : "it couldn't start in this game session" );
+            if( !reason || !reason[ 0 ] )
+                reason = "it couldn't start in this game session";
+            std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ), reason );
             return true;
 		};
 
