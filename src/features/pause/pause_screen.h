@@ -162,9 +162,10 @@ namespace p2sr::pause {
 		// resumes (or drops a question), Tab switches the mode, C opens the
 		// pre-run check, F1 opens the settings. in the
 		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
-		// loads it, G and B act on the panel as in the CM browser, and Escape
-		// stops a download or goes back to the entries.
-		void key( std::int32_t key );
+		// loads it, the panel takes its keys as in the CM browser (1 to 4, B,
+		// G, C, Tab and, with the focus in it, the arrows, Enter and Escape;
+		// #893), and Escape otherwise goes back to the entries.
+		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
 
 		// the chamber list (Select chamber): the session's chapters, their
