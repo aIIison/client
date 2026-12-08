@@ -109,8 +109,8 @@ namespace p2sr::game_options {
 		char         m_label[ 48 ];
 		char         m_description[ 160 ];
 		char         m_value[ 48 ];                  // what the control shows
-		char         m_range[ 32 ];  // a number's range, as on Settings' rows: "0% to 100%"
-		char         m_note[ 96 ];   // why the row can't change, or a key it couldn't add
+		char         m_range[ 32 ];                  // a number's range, as on Settings' rows: "0% to 100%"
+		char         m_note[ 96 ];                   // why the row can't change, or a key it couldn't add
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
