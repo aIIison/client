@@ -31,14 +31,10 @@ namespace p2sr::settings {
 				           bar_of( context ).set( which, arguments[ 1 ] );
 		           },
 		           this ) &&
-		       ui.bind_event(
-		           model, "value_pick", []( void* context, const char* const* arguments, std::size_t count ) {
+		       ui.bind_event( model, "value_pick", []( void* context, const char* const* arguments, std::size_t count ) {
 			           std::int32_t kind{ };
 			           if( argument_number( arguments, count, kind ) )
-				           bar_of( context ).pick( kind );
-		           },
-		           this ) &&
-		       ui.bind_event( model, "value_key", []( void* context, const char* const*, std::size_t ) { bar_of( context ).choose_key( ); }, this ) && ui.bind_event( model, "value_close", []( void* context, const char* const*, std::size_t ) { bar_of( context ).close( ); }, this );
+				           bar_of( context ).pick( kind ); }, this ) && ui.bind_event( model, "value_key", []( void* context, const char* const*, std::size_t ) { bar_of( context ).choose_key( ); }, this ) && ui.bind_event( model, "value_close", []( void* context, const char* const*, std::size_t ) { bar_of( context ).close( ); }, this );
 	}
 
 	void ValueBind::open( const value_row_t& row, bind_kind_t kind ) {

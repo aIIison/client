@@ -282,10 +282,11 @@ namespace p2sr {
 		// the engine runs the '-' command with the same words, and the key's
 		// code after them, when the key goes up.
 		constexpr auto press_value = []( const sdk::CCommand& command ) {
-			const char* const name    = command.Arg( 0 );
-			const bool        pressed = name[ 0 ] != '-';
-			const bool        second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
-			const auto        kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second : settings::bind_kind_t::hold_first;
+			const char* const      name    = command.Arg( 0 );
+			const bool             pressed = name[ 0 ] != '-';
+			const bool             second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
+			const auto             kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second
+			                                                                                                               : settings::bind_kind_t::hold_first;
 			settings::value_pair_t pair;
 			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) ||
 			    ( !g_client.m_settings.press_value( kind, pair, pressed ) && !g_client.m_game_options.press_value( kind, pair, pressed ) ) )
