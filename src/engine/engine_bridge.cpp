@@ -270,6 +270,10 @@ namespace p2sr {
 			                &ChallengeModeCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats          = m_commands.find_variable( "sv_cheats" );
+			// the match session's cheat mark follows it (#849, docs/re/coop.md);
+			// development-only and hidden, so the console couldn't set it back.
+			m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
+			m_cheats_flagged = m_commands.find_variable( "sv_cheats_flagged" );
 			// the game's own challenge mode menu sets it; development-only and
 			// hidden, so the console couldn't. visible, the client's menu and
 			// test scripts start challenge mode the same way. remove( )
@@ -695,6 +699,17 @@ namespace p2sr {
 
 	const con_var_t* EngineBridge::find_variable( const char* name ) const {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
+	}
+
+	bool EngineBridge::clear_cheats_flagged( ) {
+		if( !m_engine_client || m_hooks_removed || !m_cheats_flagged )
+			return false;
+
+		// at once, not queued: the match title's frame would mark the session
+		// again before a queued command ran.
+		if( m_cheats_flagged->value_integer( ) != 0 )
+			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
+		return m_cheats_flagged->value_integer( ) == 0;
 	}
 
 	const char* EngineBridge::console_variable( const char* name ) const {

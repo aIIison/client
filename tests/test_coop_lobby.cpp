@@ -215,6 +215,29 @@ namespace p2sr::tests {
 			return campaign && chamber && changed && back && refused;
 		}
 
+		// the session's cheat mark (#849): game/sv_cheats in the settings,
+		// whatever its value, is what the server's level end looks for; the
+		// update that clears it names that one value under delete, the
+		// branch of a settings update that removes what it names.
+		bool test_cheat_mark( ) {
+			symbol_table_t           table;
+			const sdk::key_symbols_t symbols = table.symbols( );
+			sdk::KeyValuesBuilder    settings_builder;
+			sdk::KeyValuesBuilder    update_builder;
+			const sdk::key_values_t* marked   = settings_builder.build( symbols, "settings", "system { network LIVE } game { mode coop_challenge map mp_coop_doors sv_cheats 1 }" );
+			const bool               found    = MatchLobby::cheat_marked( symbols, marked );
+			const sdk::key_values_t* zero     = settings_builder.build( symbols, "settings", "game { mode coop_challenge sv_cheats 0 }" );
+			const bool               found_0  = MatchLobby::cheat_marked( symbols, zero );
+			const sdk::key_values_t* clean    = settings_builder.build( symbols, "settings", "system { network LIVE } game { mode coop_challenge map mp_coop_doors }" );
+			const bool               unmarked = !MatchLobby::cheat_marked( symbols, clean ) && !MatchLobby::cheat_marked( symbols, nullptr );
+
+			const sdk::key_values_t* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
+			const sdk::key_values_t* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
+			const sdk::key_values_t* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
+			const bool               shape  = named && named->m_type == sdk::key_values_t::type_string && !named->m_peer && !game->m_peer && !sdk::find_key( symbols, update, "update" );
+			return found && found_0 && unmarked && shape;
+		}
+
 		// without the game's matchmaking module (never loaded in a test) the
 		// lobby waits, does nothing and leaves the game's auto start alone.
 		bool test_match_lobby_waits( ) {
@@ -241,6 +264,7 @@ namespace p2sr::tests {
 			lobby_invite_t invites[ 4 ]{ };
 			const bool     idle = !lobby.connected( ) && !lobby.steam( ) && !lobby.host( "mp_coop_doors", lobby_mode_t::challenge ) && !lobby.start( ) && !lobby.join( 1 ) && !lobby.leave( ) &&
 			                  !lobby.invite_overlay( ) && !lobby.invite( 1 ) && lobby.friends( friends, 4 ) == 0 && lobby.invites( invites, 4 ) == 0 &&
+			                  !lobby.cheat_marked( ) && !lobby.clear_cheat_mark( ) &&
 			                  lobby.state( ).m_role == lobby_role_t::none && commands.empty( );
 
 			lobby.remove( );
@@ -1072,6 +1096,7 @@ namespace p2sr::tests {
 		    { "key values read", &test_key_values_read },
 		    { "match lobby reads a session", &test_read_session },
 		    { "match lobby hosts a campaign or a chamber", &test_session_text },
+		    { "match lobby clears the cheat mark", &test_cheat_mark },
 		    { "match lobby waits for the game", &test_match_lobby_waits },
 		    { "match lobby calls the game's slots", &test_match_slots },
 		    { "coop lobby view", &test_view },

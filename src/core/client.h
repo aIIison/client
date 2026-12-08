@@ -286,6 +286,9 @@ namespace p2sr {
 		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
+		// client_run.cpp: a coop level this game hosts started in run mode
+		// with sv_cheats off: the match session's cheat mark goes (#849).
+		void clear_session_cheats( const char* map );
 		// client_run.cpp: keeps the live values of the options the game
 		// doesn't (game_options::kept_options) in the client's config, and
 		// sets them again once the fixes installed (#249, #424), and the ones

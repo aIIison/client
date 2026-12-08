@@ -125,6 +125,27 @@ namespace p2sr {
 		// data, settings its settings; either may be null.
 		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state );
 
+		// the session's cheat mark (#849, docs/re/coop.md): the game's match
+		// title puts game/sv_cheats in the session's settings once sv_cheats
+		// was on, and from then on the server's level end sends
+		// ChallengeModeCheatSession instead of the result.
+		bool cheat_marked( ) const;
+
+		// a level started with sv_cheats really off: the mark comes out of
+		// the session's settings through its own settings update, so that
+		// level's end sends the result again. only where this game runs the
+		// server (a guest's session has nothing the server reads), and only
+		// after the engine's sv_cheats_flagged is 0, or the title marks it
+		// again. true when the mark is gone afterwards.
+		bool clear_cheat_mark( );
+
+		// the update clear_cheat_mark( ) hands the session.
+		static constexpr const char* cheat_mark_delete{ "delete { game { sv_cheats delete } }" };
+
+		// whether a session's settings carry the cheat mark; tests call it
+		// with their own trees.
+		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings );
+
 		// the client's p2sr_status lines.
 		void print_status( print_fn_t print, void* context ) const;
 

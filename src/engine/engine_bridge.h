@@ -189,6 +189,13 @@ namespace p2sr {
 		// variable isn't there. game thread, from the first frame event on.
 		const con_var_t* find_variable( const char* name ) const;
 
+		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats
+		// going on sets (and connect and disconnect clear): while it is 1 the
+		// match session's cheat mark comes back every frame (#849,
+		// docs/re/coop.md). call it only where this game runs the server
+		// with sv_cheats off. true when it reads 0 afterwards.
+		bool clear_cheats_flagged( );
+
 		// the engine's console (VEngineCvar007), for wrapping one of the
 		// game's own commands (CommandWrap); null before the bridge reached it.
 		sdk::ICvar* cvar( ) const noexcept {
@@ -708,6 +715,7 @@ namespace p2sr {
 		sdk::client_globals_t**             m_client_globals{ };
 		con_var_t*                          m_bonus_challenge{ };
 		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it (#849)
 		ui_game_data_fn_t                   m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
 		find_sound_fn_t                     m_find_sound{ };           // the engine's find-or-precache of a sound: its CSfxTable (#600)
