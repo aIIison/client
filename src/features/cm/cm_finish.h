@@ -19,6 +19,10 @@ namespace p2sr::cm {
 	// in run mode's order is named. null when the attempt counts.
 	const char* not_counted_reason( bool practice, std::uint32_t not_legal ) noexcept;
 
+	// what the player does so the next attempt counts, for the same reason
+	// not_counted_reason names: "Turn off sv_cheats". null when it counts.
+	const char* not_counted_fix( bool practice, std::uint32_t not_legal ) noexcept;
+
 	// what the upload decision reads, from the timer and the launch.
 	struct upload_check_t {
 		bool          m_test_mode;  // -p2sr_test: a scripted check, never on the boards
@@ -71,23 +75,30 @@ namespace p2sr::cm {
 		char           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
 		char           m_name[ 48 ];
 		char           m_time[ 16 ];   // "9.42"
-		char           m_delta[ 16 ];  // to the PB before it: "-0.14", "—" without one
+		char           m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
 		bool           m_has_delta;
 		bool           m_behind;             // slower than the PB
 		bool           m_new_pb;             // counts and beat the PB, or the first finish
+		char           m_pb_label[ 16 ];     // "Previous PB" for a new PB, else "PB": the one that still stands
 		char           m_pb[ 16 ];           // the PB before it, "—" without one
-		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No splits"
+		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
 		char           m_sum_of_best[ 16 ];  // "—" when unknown
 		finish_split_t m_splits[ max_finish_splits ];
 		std::size_t    m_split_count;
 		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
 		char           m_world_record[ 16 ];  // "—" while the boards don't know it
+		bool           m_board_known;         // the WR and the rank are the boards' (else they're dashes)
+		char           m_wr_gap[ 16 ];        // Gap to WR: "+0.65", "—" while the boards don't know it
+		bool           m_has_wr_gap;
+		bool           m_wr_behind;  // slower than the WR
 		bool           m_saved;
 		char           m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
+		char           m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
 		char           m_boards[ 96 ];  // what happens with the boards
 		bool           m_boards_problem;
-		std::int32_t   m_next;             // the next chamber; -1 for none
-		char           m_next_name[ 48 ];  // its name; empty for none
+		std::int32_t   m_next;              // the next chamber; -1 for none
+		char           m_next_name[ 48 ];   // its name; empty for none
+		char           m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
 		bool           m_coop_guest;
 	};
 

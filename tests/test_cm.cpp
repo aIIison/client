@@ -665,6 +665,10 @@ namespace p2sr::tests {
 			                     text_is( cm::not_counted_reason( false, timescale ), "the timescale was changed" ) &&
 			                     text_is( cm::not_counted_reason( false, fixes ), "unverified fixes were on" ) &&
 			                     text_is( cm::not_counted_reason( true, cheats ), "practice mode was on" );
+			const bool fixes_named = !cm::not_counted_fix( false, 0 ) && text_is( cm::not_counted_fix( true, cheats ), "Switch to Run mode" ) &&
+			                         text_is( cm::not_counted_fix( false, cheats | fixes ), "Turn off sv_cheats" ) &&
+			                         text_is( cm::not_counted_fix( false, timescale ), "Set the timescale back to 1" ) &&
+			                         text_is( cm::not_counted_fix( false, unknown ), "Restart the game" );
 
 			const char* why      = nullptr;
 			const bool  legal    = cm::may_upload( { false, true, false, 0 }, why ) && why == nullptr;
@@ -673,7 +677,7 @@ namespace p2sr::tests {
 			const bool  cheated  = !cm::may_upload( { false, true, false, cheats }, why ) && text_is( why, "cheats were on" );
 			const bool  practice = !cm::may_upload( { false, true, true, 0 }, why ) && text_is( why, "practice mode was on" );
 			const bool  unread   = !cm::may_upload( { false, true, false, unknown }, why ) && text_is( why, "sv_cheats and host_timescale couldn't be read" );
-			return reasons && legal && test && untimed && cheated && practice && unread;
+			return reasons && fixes_named && legal && test && untimed && cheated && practice && unread;
 		}
 
 		// the panel's model: a new PB or not, golds, missing board data, an
@@ -700,10 +704,11 @@ namespace p2sr::tests {
 			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
 			const bool         pb     = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) && text_is( view.m_name, "Portal Gun" ) &&
 			                text_is( view.m_time, "9.41" ) && view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
-			                text_is( view.m_pb, "10.00" ) && text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) && text_is( view.m_sum_of_best, "8.83" ) &&
-			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_saved && text_is( view.m_status, "Saved" ) &&
+			                text_is( view.m_pb_label, "Previous PB" ) && text_is( view.m_pb, "10.00" ) && text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) && text_is( view.m_sum_of_best, "8.83" ) &&
+			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_board_known && view.m_has_wr_gap && view.m_wr_behind &&
+			                text_is( view.m_wr_gap, "+1.08" ) && view.m_saved && text_is( view.m_status, "Saved" ) && view.m_fix[ 0 ] == '\0' &&
 			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
-			                text_is( view.m_next_name, "Smooth Jazz" );
+			                text_is( view.m_next_name, "Smooth Jazz" ) && text_is( view.m_next_label, "Next: Smooth Jazz" );
 
 			// each split with its time and possible time save (#613); the golds lit.
 			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) && text_is( view.m_splits[ 0 ].m_time, "1.86" ) &&
@@ -715,8 +720,9 @@ namespace p2sr::tests {
 			input.m_ticks                                   = 660;
 			input.m_board_known                             = false;
 			cm::build_finish( input, view );
-			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) && !view.m_new_pb && text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) &&
-			                    text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) && view.m_saved;
+			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) && !view.m_new_pb && text_is( view.m_pb_label, "PB" ) &&
+			                    text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) && text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) &&
+			                    !view.m_board_known && !view.m_has_wr_gap && text_is( view.m_wr_gap, dash ) && view.m_saved;
 
 			// the first finish: no PB to compare with, and it is the PB.
 			input.m_previous_pb = no_time;
@@ -733,8 +739,9 @@ namespace p2sr::tests {
 			input.m_saved       = false;
 			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
 			cm::build_finish( input, view );
-			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind && text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) &&
-			                     text_is( view.m_golds, "1 split \xC2\xB7 no golds saved" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
+			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind && text_is( view.m_pb_label, "PB" ) &&
+			                     text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) && text_is( view.m_fix, "Turn off sv_cheats" ) &&
+			                     text_is( view.m_golds, "No golds saved \xC2\xB7 1 split" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
 			                     view.m_split_count == 1 && !view.m_splits[ 0 ].m_gold;
 
 			// the same without the guard: the panel says the game may still submit it.
@@ -747,20 +754,20 @@ namespace p2sr::tests {
 			input.m_saved   = true;
 			input.m_check   = { true, true, false, 0 };
 			cm::build_finish( input, view );
-			const bool test = view.m_saved && text_is( view.m_boards, "A test run: not submitted to the boards" );
+			const bool test = view.m_saved && view.m_fix[ 0 ] == '\0' && text_is( view.m_boards, "A test run: not submitted to the boards" );
 
 			// a coop guest: the host's time, the host picks the next chamber.
 			input.m_map        = "mp_coop_doors";
 			input.m_check      = { false, true, false, 0 };
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
-			const bool guest = view.m_coop_guest && text_is( view.m_name, "Doors" ) && text_is( view.m_boards, "Your host's time; the game submits it to the boards" ) &&
-			                   text_is( view.m_next_name, "Buttons" );
+			const bool guest = view.m_coop_guest && text_is( view.m_name, "Doors" ) && text_is( view.m_boards, "The game submits it to the boards" ) &&
+			                   text_is( view.m_next_label, "Next: Buttons" );
 
 			// the last chamber has no next one; a map the browser doesn't list keeps its file name.
 			input.m_map = "sp_a4_finale4";
 			cm::build_finish( input, view );
-			const bool last = view.m_next == -1 && view.m_next_name[ 0 ] == '\0' && cm::next_chamber( -1 ) == -1;
+			const bool last = view.m_next == -1 && view.m_next_name[ 0 ] == '\0' && text_is( view.m_next_label, "Next chamber" ) && cm::next_chamber( -1 ) == -1;
 			input.m_map     = "my_workshop_map";
 			cm::build_finish( input, view );
 			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
