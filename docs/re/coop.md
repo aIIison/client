@@ -342,8 +342,8 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   `game/sv_cheats` checks, `ChallengeModeCheatSession` string `0x106730b0`), `0x103d6bc0`
   (writer, `ScoreboardTempUpdate` string `0x106730cc`), `0x103d69d0` (`leaderboard_open %i`
   `0x1068bfc8`).
-- **Confidence:** observed. **Status:** no-session case verified in game (Windows). The cheat
-  session case is static only: a real coop lobby session wasn't run.
+- **Confidence:** observed. **Status:** no-session case verified in game (Windows); the cheat
+  session case too since #849 ([The session's cheat mark](#the-sessions-cheat-mark-849)).
 
 ### The session's cheat mark (#849)
 
@@ -433,7 +433,19 @@ yes|no` for the current session.
 
 - **Signature (Windows / Linux):** none. A ConVar by name, `IVEngineClient` slot 104 and
   `IMatchSession` slot 2, all already in `src/engine/interfaces/`.
-- **Seen in game:** see below.
+- **Seen in game** (Windows, 2026-12-08, `scripts/coop_test.ps1` with
+  `tests/game/coop_cheat_mark_host.cfg` and `_guest.cfg`, two copies over loopback). The host
+  makes the game's own session with `p2sr_coop_lobby open mp_coop_doors` and loads the map with
+  `map`, which keeps it (`session host, lobby, mode coop_challenge`); the guest connects as in
+  #782.
+  - Practice (`sv_cheats` on): `cheat mark yes`, and it stayed after Run and `sv_cheats 0`.
+  - Run, restart: the clear line, then `cheat mark no`. At the flags both games' leaderboard
+    guards kept a `write_leaderboard` from the boards (the result arrived; test mode never
+    submits), the guest's timer finished from `ScoreboardTempUpdate` (its own flag check didn't
+    fire in that run), and `p2sr_debug_coop` read `portals 0 centiseconds 103` on both. No
+    `ChallengeModeCheatSession`.
+  - `sv_cheats 1` in Run, restart: no clear line, `cheat mark yes`, and at the flags both games
+    got `ChallengeModeCheatSession` (`hide_cm_popup` kept the popup closed) and no new result.
 - **Linux:** not read; this host has no Linux binaries (`matchmaking.so`, `engine.so`,
   `server.so`). The client uses no Linux-only value, but that the Linux title marks and the Linux
   level end reads the session the same way is unverified (port issue linked in the PR).
