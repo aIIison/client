@@ -11,7 +11,12 @@
 
 // the Modpacks page in Settings (#230): every modpack folder in its order,
 // first wins, with its switch, Up and Down, and Reload, which reads the
-// folders again and reloads what changed in the running game. The
+// folders again and reloads what changed in the running game; Open folder
+// shows the modpacks folder. The bar has Settings' search, and the keyboard
+// works the page as on Settings' list (#880): Up and Down (Home, End) move
+// between "Apply changes on their own" and the modpacks, Left and Right or
+// Enter switch one, Shift with Up or Down moves a modpack in the order, Page
+// Up and Page Down go through the sub-sections, then the pages. The
 // "modpacks" data model and screen (screens/modpacks/modpacks.rml). All
 // calls on the game thread, when the page is used or a scan comes back;
 // never per frame.
@@ -67,6 +72,21 @@ namespace p2sr::modpacks {
 		// the "Apply changes on their own" switch (#417).
 		void toggle_watch( );
 
+		// shows the modpacks folder in the system's file manager.
+		bool open_folder( );
+
+		// a key on the page (ui_key), shift held or not; see above. Escape
+		// ends a search, else leaves.
+		void key( std::int32_t key, bool shift );
+
+		// the keyboard's row: 0 "Apply changes on their own", then each
+		// modpack (its index + 1). shown puts the ring on it.
+		void focus( std::int32_t row, bool shown );
+
+		std::int32_t focused( ) const noexcept {
+			return m_focus;
+		}
+
 		void close( );
 
 		const page_row_t* rows( ) const noexcept {
@@ -78,6 +98,11 @@ namespace p2sr::modpacks {
 		}
 
 	private:
+		// this page's place in Settings' navigation; -1 for none.
+		std::int32_t page_index( ) const noexcept;
+		// the next sub-section, past the ends the page before or after.
+		void turn( std::int32_t direction );
+
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
 		// max_rows of each, made once by install, on the heap: the Client
@@ -90,5 +115,8 @@ namespace p2sr::modpacks {
 		char                       m_folder[ 260 ]{ };
 		bool                       m_busy{ };
 		bool                       m_watch{ };  // "Apply changes on their own" (#417)
+		std::int32_t               m_focus{ };
+		bool                       m_focus_shown{ };
+		bool                       m_editing{ };  // a text field (the search) has the keys
 	};
 }

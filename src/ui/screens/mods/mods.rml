@@ -2,51 +2,56 @@
 <head>
 	<title>Mods</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The Mods page in Settings (task 3.10). Every row comes from the mod
-		loader through the 'mods' data model (mods/mods_screen): state is 0
-		loaded, 1 off in Run mode, 2 off, 3 error; a mod without a version never
-		got as far as its manifest, so its kind isn't known. A first-party mod
-		(the client's own mods/ folder, #174) is badged "Built in" and offers no
-		delete action. The navigation is Settings'
-		own (SettingsScreen::bind_navigation), bound into this model; under
-		this page it lists every mod by its manifest name as a sub-section,
-		and the one picked (subsection) shows.
+		The Mods page in Settings (task 3.10, #880). Every row comes from the
+		mod loader through the 'mods' data model (mods/mods_screen), all of
+		them in one list: state is 0 loaded, 1 off in Run mode, 2 off, 3 error,
+		and state_name says it in words; detail is why a mod failed or is
+		off, else what it does. A mod without a version never got as far as
+		its manifest, so its kind isn't known. A first-party mod (the client's
+		own mods/ folder, #174) is badged "Built in". The navigation is
+		Settings' own (SettingsScreen::bind_navigation), bound into this
+		model; under this page it lists every mod with a dot for its state,
+		and a click there moves the keyboard's row (mod.focused, with its
+		ring while focus_shown) to it and into view. The bar has Settings' search
+		(bind_search), Open mods folder and Close. pending is true when a
+		switch changed since this start: the notice offers Quit to apply
+		(can_quit), which asks first (confirm).
 	-->
 	<style>
-		.mods-heading {
+		.mods-notice {
 			display: flex;
 			flex-direction: row;
-			align-items: baseline;
-			flex: 1 1 auto;
+			align-items: center;
+			flex-shrink: 0;
 			gap: 16dp;
-		}
-
-		.mods-notice {
-			padding: 12dp 16dp;
+			min-height: 48dp;
+			padding: 0dp 8dp 0dp 16dp;
+			box-sizing: border-box;
 			border-radius: 12dp;
 			background-color: #15171B;
 			font-size: 14dp;
 			color: #B4B9C1;
 		}
 
-
-		.mod {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 24dp;
-			padding: 16dp 4dp;
-			border-bottom: 1dp #FFFFFF0F;
+		.mods-notice-text {
+			flex: 1 1 auto;
 		}
 
-		.mod-text {
+		.mods-notice .status {
+			margin-right: 12dp;
+			font-size: 14dp;
+			color: #ECEDEF;
+		}
+
+		/* the question and the answer share the notice's place. */
+		.mods-notice-actions {
 			display: flex;
-			flex-direction: column;
-			flex: 1 1 auto;
-			gap: 4dp;
-			min-width: 0dp;
+			flex-direction: row;
+			gap: 8dp;
+			flex-shrink: 0;
 		}
 
 		.mod-title .badge {
@@ -70,16 +75,8 @@
 		}
 
 		.mod-note {
-			font-size: 12dp;
+			font-size: 13dp;
 			color: #FF9A4D;
-		}
-
-		.mod-controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 20dp;
-			flex-shrink: 0;
 		}
 
 		.mod-state {
@@ -87,8 +84,39 @@
 			text-align: right;
 		}
 
+		.mod-state.error {
+			color: #FF5C5C;
+		}
+
+		/* a mod without a switch keeps the place, so the states line up. */
+		.toggle.none {
+			visibility: hidden;
+		}
+
 		.dot.waiting {
 			background-color: #FF9A4D;
+		}
+
+		/* each mod in the navigation with its state's dot. */
+		.nav-section .dot {
+			margin-right: 10dp;
+			vertical-align: middle;
+		}
+
+		/* small screens (#872): the small text stays readable. */
+		@media (max-height: 860px) {
+			.mods-notice,
+			.mods-notice .status,
+			.mod-state,
+			.mod-detail,
+			.mod-note,
+			.mod-version {
+				font-size: 16.5dp;
+			}
+
+			.mods-notice .button.compact {
+				font-size: 15dp;
+			}
 		}
 	</style>
 </head>
@@ -100,41 +128,63 @@
 				<div data-for="page : pages">
 					<div class="nav-page" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
 					<div class="nav-sections" data-if="page.id == 'mods'">
-						<div class="nav-section" data-for="mod : mods" data-class-selected="mod.index == subsection" data-event-click="subsection(mod.index)">{{ mod.name }}</div>
+						<div class="nav-section" data-for="mod : mods" data-class-selected="mod.focused" data-event-click="point(mod.index, 1)"><keep-in-view data-attrif-on="mod.focused"/><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.name }}</div>
 					</div>
 				</div>
 			</div>
-			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<div class="mods-heading"><span class="title-s text-strong">Mods</span><span class="status">{{ status }}</span></div>
-				<div class="button small" data-event-click="close()">Close</div>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
+				<div class="button small" data-event-click="open_folder()">Open mods folder</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
-			<div class="mods-notice">{{ notice }}</div>
+
+			<div class="mods-notice">
+				<span class="mods-notice-text swap" data-class-hidden="confirm"><span class="status">{{ status }}</span>{{ notice }}</span>
+				<span class="mods-notice-text swap" data-class-hidden="!confirm">Quit the game now? Your mods load as switched when you start it again.</span>
+				<div class="mods-notice-actions swap" data-class-hidden="!pending || !can_quit || confirm">
+					<div class="button compact primary" data-event-click="quit()">Quit to apply</div>
+				</div>
+				<div class="mods-notice-actions swap" data-class-hidden="!confirm">
+					<div class="button compact primary" data-event-click="quit()"><span class="kbd on-accent">Enter</span>Quit</div>
+					<div class="button compact" data-event-click="cancel_quit()"><span class="kbd">Esc</span>Cancel</div>
+				</div>
+			</div>
 
 			<div class="settings-list">
-				<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
-				<div data-for="mod : mods">
-					<div class="mod swap" data-class-hidden="mod.index != subsection">
-						<div class="mod-text">
-							<div class="mod-title">
-								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>
-								<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
-								<span class="badge behind" data-if="mod.practice_only">Practice only</span>
-								<span class="badge" data-if="mod.first_party">Built in</span>
+				<template src="p2sr-settings-search"/>
+				<div class="swap" data-class-hidden="searching">
+					<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
+					<div data-for="mod : mods">
+						<div class="setting" data-class-focused="mod.focused &amp;&amp; focus_shown" data-event-mousedown="point(mod.index, 0)">
+							<div class="setting-text">
+								<div class="mod-title">
+									<keep-in-view data-attrif-on="mod.focused &amp;&amp; focus_shown"/>
+									<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>
+									<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
+									<span class="badge behind" data-if="mod.practice_only">Practice only</span>
+									<span class="badge" data-if="mod.first_party">Built in</span>
+								</div>
+								<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
+								<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
+								<div class="mod-note reveal" data-class-hidden="!mod.pending">{{ mod.note }}</div>
 							</div>
-							<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
-							<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
-							<div class="mod-note" data-if="mod.pending">{{ mod.note }}</div>
-						</div>
-						<div class="mod-controls">
-							<span class="status mod-state"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
-							<div class="toggle" data-if="mod.switchable" data-class-on="mod.enabled" data-event-click="toggle(mod.index)"><div class="toggle-knob"/></div>
+							<div class="setting-controls">
+								<span class="status mod-state" data-class-error="mod.state == 3"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
+								<div class="toggle" data-class-none="!mod.switchable" data-class-on="mod.enabled" data-event-click="toggle(mod.index)"><div class="toggle-knob"/></div>
+							</div>
 						</div>
 					</div>
 				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
+				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
+				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Page</span>
 			</div>
 		</div>
 	</div>
