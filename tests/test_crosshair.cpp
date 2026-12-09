@@ -521,7 +521,7 @@ namespace p2sr::tests {
 			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && row_colour( 0 ) == "#00000080" && row_colour( 8 ) == "#00FF0080";
 			ok = ok && config.set_integer( config.find( outline_setting ), 0 );
 			rig->frame( );
-			ok = ok && rig->m_crosshair.picture_row_count( ) == 1 && row_colour( 0 ) == "#00FF0080";
+			ok = ok && rig->m_crosshair.picture_row_count( ) == 1 && row_colour( 0 ) == "#00FF0080" && config.set_integer( config.find( outline_setting ), 1 );
 			ok = ok && config.set_text( config.find( picture_setting ), "broken" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 8;

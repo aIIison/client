@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · The crosshair colour tints picture crosshairs
+**Decision:** A picture crosshair should take the crosshair colour, not only the drawn shapes: the
+picture is multiplied by the colour, so a white or grey picture comes out in it. The opacity and
+outline settings act on a picture the same way they act on the shapes.
+**Means:** #952: the picture document multiplies each picture by an `image-color` the feature
+sets (tweened), and an outline is eight black copies of the picture around it. There is no extra
+row to keep a picture's own colours: the colour's default, white, already does that, and the
+Colour row's help says so. The Settings preview tints the same way. The wiki's crosshair page
+says so.
+
 ### 2026-12-09 · maintainer · A hidden playback bar leaves nothing behind
 **Decision:** When the player hides the demo playback bar, nothing should stay in its place: no
 pill or hint saying how to bring it back. The key that shows it still works and stays listed

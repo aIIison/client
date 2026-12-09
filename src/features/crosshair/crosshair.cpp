@@ -480,7 +480,7 @@ namespace p2sr::crosshair {
             picture_row_view_t& row = m_rows[ pictures++ ];
             std::snprintf( row.m_source, sizeof( row.m_source ), "%s", picture.m_source );
             std::snprintf( row.m_colour, sizeof( row.m_colour ), "#%02X%02X%02X%02X", static_cast< unsigned >( ( tint >> 16 ) & 0xFF ), static_cast< unsigned >( ( tint >> 8 ) & 0xFF ),
-                           static_cast< unsigned >( tint & 0xFF ), static_cast< unsigned >( tint >> 24 ) );
+			                 static_cast< unsigned >( tint & 0xFF ), static_cast< unsigned >( tint >> 24 ) );
             row.m_left   = place.m_left;
             row.m_top    = place.m_top;
             row.m_width  = place.m_width;

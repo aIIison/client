@@ -148,6 +148,9 @@ namespace p2sr::crosshair {
 		}
 
 	private:
+		// the rows: the crosshair picture's layers and the quickhud's sides.
+		using picture_rows_t = std::array< picture_row_view_t, max_picture_layers + 2 >;
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
 
@@ -216,7 +219,7 @@ namespace p2sr::crosshair {
 		ui_model_t                                       m_model{ invalid_model };
 		bool                                             m_element{ };  // the HUD element is added
 		bool                                             m_element_shown{ };
-		std::array< picture_row_view_t, max_picture_layers + 2 > m_rows{ };  // the crosshair's layers and the quickhud's sides
+		picture_rows_t                                   m_rows{ };
 		std::size_t                                      m_row_count{ };
 		std::array< std::array< char, 32 >, 10 >         m_retired{ };  // pictures to remove once no row shows them
 		std::size_t                                      m_retired_count{ };
