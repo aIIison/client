@@ -63,6 +63,10 @@ public:
 	// Returns true if the element still exists.
 	bool IsValid() const;
 
+	// p2sr patch (#946, third_party/rmlui/P2SR_PATCHES.md): true when the last update left work for later frames (a
+	// 'data-for' in a hidden document makes its rows a few at a time). Such a view is updated again on the next update.
+	virtual bool IsPending() const { return false; }
+
 protected:
 	// @param[in] element The element this data view is attached to.
 	// @param[in] sort_offset A number [-1000, 999] specifying the update order of this
@@ -92,6 +96,9 @@ private:
 
 	DataViewList views_to_add;
 	DataViewList views_to_remove;
+
+	// p2sr patch (#946): the views to update again on the next update (DataView::IsPending).
+	Vector<DataView*> views_pending;
 
 	using NameViewMap = UnorderedMultimap<String, DataView*>;
 	NameViewMap name_view_map;

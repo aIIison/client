@@ -26,6 +26,12 @@ namespace p2sr::sandbox {
 		// opens the one named (video for anything else).
 		bool start( const std::string& page );
 
+		// the rows before a page opened, as the client makes them once the
+		// main menu shows (GameOptionsScreen::fill).
+		void fill( ) {
+			m_screen.fill( );
+		}
+
 		// opens the first choice row's dropdown on the page showing
 		// (Resolution on Video).
 		void open_dropdown( );

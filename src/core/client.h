@@ -359,10 +359,12 @@ namespace p2sr {
 
 		// a key that runs several commands lets go of all of them (#710).
 		static void held_keys_frame( void* client, const frame_event_t& event );
+		static void preload_frame( void* client, const frame_event_t& event );
 
 		// Settings > About, after every other page, and the update check that
 		// fills its line (#385).
 		void install_about_page( );
+		void install_preload( );
 
 		// client_screens.cpp: what the menus ask of the game: resume it with
 		// gameui_hide (the stock Resume), leave the map, quit.

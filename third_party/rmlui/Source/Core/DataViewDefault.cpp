@@ -2,6 +2,7 @@
 #include "../../Include/RmlUi/Core/Core.h"
 #include "../../Include/RmlUi/Core/DataVariable.h"
 #include "../../Include/RmlUi/Core/Element.h"
+#include "../../Include/RmlUi/Core/ElementDocument.h"
 #include "../../Include/RmlUi/Core/ElementText.h"
 #include "../../Include/RmlUi/Core/Factory.h"
 #include "../../Include/RmlUi/Core/SystemInterface.h"
@@ -9,6 +10,7 @@
 #include "DataExpression.h"
 #include "DataModel.h"
 #include "XMLParseTools.h"
+#include <chrono>
 
 namespace Rml {
 
@@ -504,8 +506,23 @@ bool DataViewFor::Update(DataModel& model)
 	const int num_elements = (int)elements.size();
 	Element* element = GetElement();
 
+	// p2sr patch (#946, third_party/rmlui/P2SR_PATCHES.md): in a document that isn't shown, rows are made only while
+	// this frame's time for them lasts (at least one row a frame), and the rest on the next updates. A shown document
+	// makes them all at once, so it never draws a list half made.
+	ElementDocument* document = element->GetOwnerDocument();
+	const bool sliced = document && !document->IsVisible();
+	pending = false;
+
 	for (int i = 0; i < Math::Max(size, num_elements); i++)
 	{
+		if (i >= num_elements && i < size && sliced)
+		{
+			if (!p2sr_take_row())
+			{
+				pending = true;
+				break;
+			}
+		}
 		if (i >= num_elements)
 		{
 			ElementPtr new_element_ptr = Factory::InstanceElement(nullptr, element->GetTagName(), element->GetTagName(), attributes);
@@ -540,6 +557,40 @@ bool DataViewFor::Update(DataModel& model)
 		elements.resize(size);
 
 	return result;
+}
+
+// p2sr patch (#946): the time the rows of hidden documents may take in a frame, which Context::Update starts, the rows
+// made in it and whether any were left for later.
+static double p2sr_row_deadline = 0.0;
+static int p2sr_rows_made = 0;
+static bool p2sr_rows_left = false;
+
+static double p2sr_row_clock()
+{
+	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void p2sr_start_row_time()
+{
+	p2sr_row_deadline = p2sr_row_clock() + 0.0015;
+	p2sr_rows_made = 0;
+	p2sr_rows_left = false;
+}
+
+bool p2sr_take_row()
+{
+	if (p2sr_rows_made > 0 && p2sr_row_clock() >= p2sr_row_deadline)
+	{
+		p2sr_rows_left = true;
+		return false;
+	}
+	++p2sr_rows_made;
+	return true;
+}
+
+bool HiddenRowsPending()
+{
+	return p2sr_rows_left;
 }
 
 StringList DataViewFor::GetVariableNameList() const

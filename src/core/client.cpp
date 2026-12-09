@@ -269,6 +269,7 @@ namespace p2sr {
 		install_trigger_tools( );
 		install_crosshair( );
 		install_about_page( );
+		install_preload( );
 		m_feature_settings.rows_added( );
 	}
 
@@ -420,6 +421,7 @@ namespace p2sr {
 		// stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
 		m_events.remove_listener< frame_event_t >( &held_keys_frame, this );
+		m_events.remove_listener< frame_event_t >( &preload_frame, this );
 		m_coop_link.set_swap_listener( nullptr, nullptr );
 		m_coop_link.set_spawn_listener( nullptr, nullptr );
 		m_coop_link.set_mode_listener( nullptr, nullptr );
