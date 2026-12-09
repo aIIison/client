@@ -151,11 +151,21 @@ namespace p2sr {
 		// starts from there, as a coop session (#143).
 		cm_actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
 			auto& client = *static_cast< Client* >( context );
-			if( !client.feature_active( feature_t::coop_lobby ) || !client.m_coop_lobby.open( map ) )
+			if( !client.feature_active( feature_t::coop_lobby ) )
 				return false;
-			if( practice )
+			if( practice ) {
+				if( !client.m_coop_lobby.open( map ) )
+					return false;
 				client.set_mode( run_mode_t::practice );
-			return true;
+				return true;
+			}
+			// the chamber hosted for a Run-mode attempt: the check may come first (#934).
+			return client.m_preflight.start( { []( void* context, const char* target, const char* ) {
+				                                  return static_cast< Client* >( context )->m_coop_lobby.open( target );
+			                                  },
+			                                   context,
+			                                   map,
+			                                   nullptr } );
 		};
 		cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 			const auto& client = *static_cast< const Client* >( context );
@@ -236,7 +246,9 @@ namespace p2sr {
 
 		cm::finish_actions_t finish_actions{ };
 		finish_actions.m_context = this;
-		finish_actions.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
+		finish_actions.m_restart = []( void* context ) {
+			return static_cast< Client* >( context )->request_restart( );
+		};
 		// Next chamber passes the menu, which ends a recorded-partner
 		// session; the next chamber carries it on (#854).
 		finish_actions.m_next = []( void* context, const char* map ) {
@@ -296,39 +308,54 @@ namespace p2sr {
 		// would load it in challenge mode); without a partner the coop
 		// lobby hosts the campaign on it.
 		fullgame::FullgameScreen::sources_t fullgame_sources{ };
-		fullgame_sources.m_ui      = &m_ui;
-		fullgame_sources.m_store   = &m_store;
-		fullgame_sources.m_config  = &m_config;
-		fullgame_sources.m_events  = &m_events;
-		m_saves_folder             = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
-		fullgame_sources.m_saves   = m_saves_folder.c_str( );
-		fullgame_sources.m_timer   = &m_fullgame;
+		fullgame_sources.m_ui     = &m_ui;
+		fullgame_sources.m_store  = &m_store;
+		fullgame_sources.m_config = &m_config;
+		fullgame_sources.m_events = &m_events;
+		m_saves_folder            = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
+		fullgame_sources.m_saves  = m_saves_folder.c_str( );
+		fullgame_sources.m_timer  = &m_fullgame;
+		// in Run mode each start goes through the pre-run check, which may
+		// hold it first (#934); Practice switches the mode before, so it
+		// never does.
+		static constexpr auto start_run = []( void* context, const char* map, const char* ) {
+			return static_cast< Client* >( context )->start_map( map, false );
+		};
+		static constexpr auto load_run = []( void* context, const char* save, const char* ) {
+			char command[ 96 ];
+			return fullgame::load_line( save, command, sizeof( command ) ) && static_cast< Client* >( context )->run_command( command );
+		};
+		static constexpr auto coop_run = []( void* context, const char* map, const char* category ) {
+			auto& client = *static_cast< Client* >( context );
+			if( cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) ) ) {
+				if( client.m_match_lobby.state( ).m_role == lobby_role_t::host )
+					client.m_match_lobby.host( map, lobby_mode_t::campaign );
+				return client.start_map( map, false );
+			}
+			return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( map, category );
+		};
+		static constexpr auto solo_coop_run = []( void* context, const char* map, const char* ) {
+			return static_cast< Client* >( context )->start_solo_coop( map );
+		};
 		fullgame_sources.m_actions = { []( void* context, const char* map, bool practice ) {
 			                              auto& client = *static_cast< Client* >( context );
 			                              if( practice )
 				                              client.set_mode( run_mode_t::practice );
-			                              return client.start_map( map, false );
+			                              return client.m_preflight.start( { start_run, context, map, nullptr } );
 		                              },
 		                               []( void* context, const char* save, bool practice ) {
 			                               auto& client = *static_cast< Client* >( context );
 			                               if( practice )
 				                               client.set_mode( run_mode_t::practice );
-			                               char command[ 96 ];
-			                               return fullgame::load_line( save, command, sizeof( command ) ) && client.run_command( command );
+			                               return client.m_preflight.start( { load_run, context, save, nullptr } );
 		                               },
 		                               []( void* context, const char* map, const char* category, bool practice ) {
 			                               auto& client = *static_cast< Client* >( context );
-			                               if( cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) ) ) {
-				                               if( client.m_match_lobby.state( ).m_role == lobby_role_t::host )
-					                               client.m_match_lobby.host( map, lobby_mode_t::campaign );
-				                               if( practice )
-					                               client.set_mode( run_mode_t::practice );
-				                               return client.start_map( map, false );
-			                               }
-			                               if( !client.feature_active( feature_t::coop_lobby ) || !client.m_coop_lobby.open( map, category ) )
+			                               if( !practice )
+				                               return client.m_preflight.start( { coop_run, context, map, category } );
+			                               if( !coop_run( context, map, category ) )
 				                               return false;
-			                               if( practice )
-				                               client.set_mode( run_mode_t::practice );
+			                               client.set_mode( run_mode_t::practice );
 			                               return true;
 		                               },
 		                               this };
@@ -340,7 +367,7 @@ namespace p2sr {
 				return false;
 			if( practice )
 				client.set_mode( run_mode_t::practice );
-			return client.start_solo_coop( map );
+			return client.m_preflight.start( { solo_coop_run, context, map, nullptr } );
 		};
 
 		// the bundled run saves (#398); the screen keeps its own copy.

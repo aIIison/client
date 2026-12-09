@@ -72,6 +72,11 @@ namespace p2sr::sandbox {
 					options.m_cm_long = true;
 					++index;
 				}
+				// --cm play: Play pressed with problems: the pre-run check holds the start (#934).
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "play" ) {
+					options.m_cm_play = true;
+					++index;
+				}
 				// --cm stats [map] or board [map]: that tab, on Portal Carousel or the map.
 				const std::string tab = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( tab == "stats" || tab == "board" ) {
@@ -301,7 +306,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) || !m_modpacks.start( ) )
 				std::printf( "the Modpacks page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board, m_options.m_cm_play ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )

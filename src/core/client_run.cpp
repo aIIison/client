@@ -657,7 +657,27 @@ namespace p2sr {
 	}
 
 	bool Client::play_chamber( const char* map ) {
-		return start_map( map, true );
+		return m_preflight.start( { []( void* context, const char* target, const char* ) {
+			                           return static_cast< Client* >( context )->start_map( target, true );
+		                           },
+		                            this,
+		                            map,
+		                            nullptr } );
+	}
+
+	bool Client::request_restart( bool resume ) {
+		static constexpr auto restart = []( void* context, const char*, const char* ) {
+			return static_cast< Client* >( context )->m_restart.request( );
+		};
+		static constexpr auto resume_restart = []( void* context, const char*, const char* ) {
+			auto& client = *static_cast< Client* >( context );
+			return client.resume_game( ) && client.m_restart.request( );
+		};
+		// nothing to restart: the restart says why, and nothing waits.
+		if( m_restart.plan( ).m_kind == restart::reset_kind_t::unavailable )
+			return m_restart.request( );
+
+		return m_preflight.start( { resume ? +resume_restart : +restart, this, nullptr, nullptr } );
 	}
 
 	bool Client::start_solo_coop( const char* map, bool challenge ) {
