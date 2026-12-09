@@ -71,6 +71,7 @@
 #include "match_lobby.h"
 #include "coop/coop_link.h"
 #include "coop/host_swap.h"
+#include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
@@ -534,6 +535,8 @@ namespace p2sr {
 		coop::HostSwap m_host_swap;
 		// Solo Co-op's Switch robot key (#401).
 		coop::RobotSwitch m_robot_switch;
+		// co-op's partner view kept open (#935).
+		coop::RemoteView m_remote_view;
 		// practising a coop map with a recorded partner (#797).
 		recorded_partner::RecordedPartner m_recorded_partner;
 		// a player driven from a demo's inputs, test mode only (#915).

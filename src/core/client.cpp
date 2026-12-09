@@ -463,6 +463,8 @@ namespace p2sr {
 		// they hand the players' controls back before the bridge goes.
 		m_test_drive.remove( );
 		m_recorded_partner.remove( );
+		// the partner view's setting listener goes before the config does.
+		m_remote_view.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
