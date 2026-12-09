@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="126" viewBox="0 0 800 126" role="img" aria-label="Overall progress: 99% (383 of 386 tasks done)">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="126" viewBox="0 0 800 126" role="img" aria-label="Overall progress: 98% (384 of 388 tasks done)">
 <rect x=".5" y=".5" width="799" height="125" rx="12" fill="#0d1117" stroke="#30363d"/>
 <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
-<text x="32" y="64" font-size="44" font-weight="700" fill="#f0f6fc">99%</text>
+<text x="32" y="64" font-size="44" font-weight="700" fill="#f0f6fc">98%</text>
 <text x="768" y="44" font-size="14" font-weight="600" text-anchor="end" fill="#f0f6fc">Overall progress</text>
-<text x="768" y="64" font-size="13" text-anchor="end" fill="#9198a1">383 of 386 tasks done</text>
+<text x="768" y="64" font-size="13" text-anchor="end" fill="#9198a1">384 of 388 tasks done</text>
 <rect x="32" y="84" width="736" height="14" rx="7.0" fill="#262c36"/>
-<rect x="32" y="84" width="730" height="14" rx="7.0" fill="#ff8a1f"/>
+<rect x="32" y="84" width="728" height="14" rx="7.0" fill="#ff8a1f"/>
 </g>
 </svg>
