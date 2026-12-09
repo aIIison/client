@@ -288,6 +288,8 @@ namespace p2sr {
 				owner.m_fixes.hold_render_threading( false );
 				if( loaded && result.m_ok )
 					owner.m_fixes.invalidate_render_caches( );
+				// the load let go of every held button, the partner view's too.
+				owner.m_remote_view.savestate_done( loaded, result.m_ok );
 				practice::Practice::instant_done( &owner.m_practice_tools, practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok, result.m_ms, result.m_bytes, result.m_error } );
 			};
 			if( slot < 1 || !self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, done, client ) )

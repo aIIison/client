@@ -54,6 +54,11 @@ namespace p2sr::coop {
 		update( false );
 	}
 
+	void RemoteView::savestate_done( bool load, bool ok ) {
+		if( load && ok )
+			reapply( );
+	}
+
 	void RemoteView::update( bool again ) {
 		if( !m_installed )
 			return;

@@ -1001,7 +1001,8 @@ namespace p2sr::tests {
 		// holds +remote_view with its own key place in a coop map, again at
 		// every load, spawn and restart, never in single player or during a
 		// demo, and lets go of only its own place when the row goes off or
-		// the level ends. a release of every button is followed by a hold.
+		// the level ends. a release of every button (the Switch robot key, a
+		// savestate load) is followed by a hold.
 		bool test_remote_view( ) {
 			struct view_rig_t {
 				Events                     m_events;
@@ -1046,6 +1047,15 @@ namespace p2sr::tests {
 			rig.m_view.reapply( );
 			const bool reheld = rig.m_view.held( ) && rig.m_log.back( ) == hold && rig.m_log.size( ) == 4;
 
+			// a savestate: a save or a failed load changes nothing; a load
+			// that worked let go of every button, so it is held again.
+			rig.m_log.clear( );
+			rig.m_view.savestate_done( false, true );
+			rig.m_view.savestate_done( true, false );
+			const bool kept = rig.m_log.empty( ) && rig.m_view.held( );
+			rig.m_view.savestate_done( true, true );
+			const bool loaded = rig.m_view.held( ) && rig.m_log == std::vector< std::string >{ hold };
+
 			// the level ends: let go; a single player map: nothing; a coop map: held.
 			rig.m_log.clear( );
 			rig.m_events.dispatch( level_end_event_t{ coop_map, 40 } );
@@ -1076,7 +1086,7 @@ namespace p2sr::tests {
 			rig.m_view.status( coop::button_remote_view, 0, line, sizeof( line ) );
 			const bool status = text_is( line, "off, not held; remote view in the players' commands: 1 0" );
 
-			return row && stock && on && again && reheld && single && level && demo && off && stays_off && status;
+			return row && stock && on && again && reheld && kept && loaded && single && level && demo && off && stays_off && status;
 		}
 
 		// ---- the host swap (#431) ---------------------------------------------------

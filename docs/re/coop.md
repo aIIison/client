@@ -646,7 +646,8 @@ in REA.
 - **What it means:** `+remote_view -1` holds the view in a place of its own. The player's key,
   whose bind sends its key number, takes and frees the other place, so the view stays open;
   `-remote_view -1` frees only the client's place and leaves the view open while the player's
-  key is still down. The held-button release (`-remote_view` without a number, #334, #401)
+  key is still down. The held-button release (`-remote_view` without a number: demo stop #334,
+  Switch robot #401, savestate load #801)
   clears the client's place too, so the client holds it again afterwards.
 - **In the user command:** `CInput::GetButtonBits` (`0x10155ac0`) sets `0x10000000` (bit 28)
   while the button is down (the read of `0x109e68f8` at `0x10156236`). The server's copy of the

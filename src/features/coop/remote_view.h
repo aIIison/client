@@ -16,7 +16,8 @@
 // view; "-remote_view -1" frees only the client's place, so turning the row
 // off leaves the view open while the player's key is still down
 // (docs/re/coop.md, "+remote_view"). Held again at every map load, respawn
-// and restart, and after anything that let go of every held button; let go
+// and restart, and after anything that let go of every held button (the
+// Switch robot key, a savestate load); let go
 // when the level ends and during demo playback. The stock view, changing
 // nothing in play, so Run mode allows it. Nothing runs per frame.
 namespace p2sr::coop {
@@ -52,6 +53,11 @@ namespace p2sr::coop {
 		// something let go of every held button ("-remote_view" without a
 		// key number): hold the view again if it should be.
 		void reapply( );
+
+		// an instant savestate finished: a load lets go of every held
+		// button (the game's memory holds them as at the save, #801), so a
+		// load that worked is followed by reapply( ).
+		void savestate_done( bool load, bool ok );
 
 		// the client holds +remote_view now.
 		bool held( ) const noexcept {
