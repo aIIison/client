@@ -25,9 +25,6 @@
 // place every check_ticks, and each frame its view and its crouch. It exists
 // only under -p2sr_test, never for players.
 namespace p2sr::recorded_partner {
-	// how far apart the last commands of two demos of one coop run are at
-	// most, in ticks: a second.
-	inline constexpr std::int32_t same_run_ticks{ 60 };
 	// how often a drive prints where its player is against the run, in ticks.
 	inline constexpr std::int32_t check_ticks{ 300 };
 	// a view further from the run's than this, in degrees, is counted.
@@ -98,9 +95,6 @@ namespace p2sr::recorded_partner {
 
 	// the run's player was crouched within crouch_ticks of a tick.
 	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept;
-
-	// two demos' last commands (on their server clocks) are of one run.
-	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept;
 
 	struct test_drive_sources_t {
 		Events*          m_events;

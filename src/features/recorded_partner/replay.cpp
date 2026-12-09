@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <utility>
@@ -363,11 +364,37 @@ namespace p2sr::recorded_partner {
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
+		demo.m_last_server = ticks.empty( ) ? -1 : ticks.back( ).m_server;
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried );
 		drops_from( carried, demo.m_drops );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
+	}
+
+	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
+		return std::abs( last_command - other_last_command ) <= same_run_ticks;
+	}
+
+	bool take_timer( std::int32_t other_start, std::int32_t other_last, replay_demo_t& demo ) noexcept {
+		if( demo.m_timer_start >= 0 || demo.m_last_server < 0 || other_start < 0 || !same_run( other_last, demo.m_last_server ) )
+			return false;
+
+		demo.m_timer_start  = other_start;
+		demo.m_run_start    = other_start;
+		demo.m_shared_timer = true;
+		return true;
+	}
+
+	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
+		if( demo.m_timer_start >= 0 )
+			return false;
+
+		std::vector< demos::server_tick_t >  ticks;
+		std::vector< demos::runner_state_t > states;
+		demos::read_server_ticks( other, size, ticks );
+		demos::read_runner( other, size, states );
+		return !ticks.empty( ) && take_timer( demos::timer_start_tick( states, 1.0f / ticks_per_second ), ticks.back( ).m_server, demo );
 	}
 
 	Replay::~Replay( ) {
@@ -387,14 +414,16 @@ namespace p2sr::recorded_partner {
 		m_slot = slot;
 	}
 
-	void Replay::load( const std::string& path, std::int32_t slot, std::int32_t final_ticks ) {
+	void Replay::load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other ) {
 		join_loader( );
 		set_slot( slot );
 		forget( );
-		m_loader = std::thread( [ this, path, slot, final_ticks ] {
+		m_loader = std::thread( [ this, path, slot, final_ticks, other ] {
 			std::string bytes;
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
+			if( m_load_ok && !other.empty( ) && m_load.m_timer_start < 0 && read_file( other, bytes, max_demo_bytes ) )
+				share_timer( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			m_loaded.store( true, std::memory_order_release );
 		} );
 	}
