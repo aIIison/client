@@ -1,5 +1,7 @@
 #include "ghost/ghost.h"
 
+#include "cm_maps.h"
+#include "demos/demo_runner.h"
 #include "files.h"
 #include "text.h"
 #include "timer/timer.h"
@@ -123,9 +125,12 @@ namespace p2sr::ghost {
 				if( !job.m_error.empty( ) )
 					copy_text( m_problem, job.m_error.c_str( ) );
 			} else if( job.m_demo ) {
+				// a single player run starts where its own timer did (#928, as the
+				// board run's splits: demo_runner.h); a coop run's demo is placed
+				// by the run's time.
+				const cm_map_t*                       chamber = find_cm_map( job.m_header.m_map );
 				std::vector< demos::demo_position_t > positions;
-				const bool                            read = demos::read_positions_file( job.m_path, positions );
-				demos::keep_run( positions, job.m_header.m_ticks );
+				const bool read = demos::read_run_positions_file( job.m_path, chamber && chamber->m_mode != cm_mode_t::coop, job.m_header.m_ticks, positions );
 				if( !read || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 				std::lock_guard lock{ m_mutex };
