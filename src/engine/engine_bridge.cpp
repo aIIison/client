@@ -620,6 +620,30 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::server_entity( std::int32_t index, server_entity_t& entity ) const noexcept {
+		const sdk::server_globals_t* globals = m_server_globals;
+		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest )
+			return false;
+		sdk::CBaseEntity* found = sdk::edict_entity( *globals, index );
+		if( !found )
+			return false;
+
+		entity = { found->m_iClassname( ), found->m_vecAbsOrigin( ), found->m_angAbsRotation( ), found->m_vecAbsVelocity( ) };
+		return entity.m_class != nullptr;
+	}
+
+	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		const sdk::server_globals_t* globals = m_server_globals;
+		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_teleport_slot )
+			return false;
+		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
+		if( !entity )
+			return false;
+
+		entity->Teleport( position, angles, velocity, true );
+		return true;
+	}
+
 	screen_frame_t* EngineBridge::SceneFrame( void* context ) {
 		// one projection a frame: a second view (split screen) adds none.
 		auto* bridge = static_cast< EngineBridge* >( context );

@@ -1,4 +1,5 @@
 #include "boards/board_runs.h"
+#include "demos/demo_carried.h"
 #include "demos/demo_commands.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
@@ -380,6 +381,227 @@ namespace p2sr::tests {
 				std::printf( "    partner signals: read %d (%zu) ping %d point %d taunt %d refused %d alone %d names %d\n", read, signals.size( ), ping, point, taunt, refused,
 				             alone, names );
 			return ping && point && taunt && refused && alone && names;
+		}
+
+		// #914: a coop demo whose recording player (entity 2) carries a cube
+		// (entity 5) and drops it: its server class's tables, the instance
+		// baseline that holds its cells, and packets of who holds what and
+		// where the cube is.
+		void add_carry_start( std::vector< std::uint8_t >& bytes ) {
+			bit_writer_t info;
+			info.put( 8, 6 );
+			info.put( 0, 162 );
+			info.put( 1, 8 );  // slot 1: entity 2
+			info.put( 2, 8 );
+			info.put_float( 1.0f / 60.0f );
+			info.put( 'w', 8 );
+			for( int text = 0; text < 4; ++text )
+				info.put_string( "" );
+			add_message_frame( bytes, 1, -1, { }, info );
+
+			bit_writer_t tables;
+			const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
+                tables.put( type, 5 );
+                tables.put_string( name );
+                tables.put( flags, 19 );
+                tables.put( 128, 8 );
+                tables.put_float( 0.0f );
+                tables.put_float( 1.0f );
+                tables.put( bits, 7 );
+			};
+			const auto table = [ & ]( const char* name, std::uint32_t props ) {
+				tables.put( 1, 1 );
+				tables.put( 0, 1 );
+				tables.put_string( name );
+				tables.put( props, 10 );
+			};
+			table( "DT_World", 1 );
+			prop( 0, "m_nWorld", 1, 4 );
+			table( "DT_Portal_Player", 1 );
+			prop( 0, "m_hAttachedObject", 1, 21 );
+			table( "DT_PropWeightedCube", 7 );
+			prop( 0, "m_cellbits", 1, 5 );
+			prop( 0, "m_cellX", 1, 10 );
+			prop( 0, "m_cellY", 1, 10 );
+			prop( 0, "m_cellZ", 1, 10 );
+			prop( 2, "m_vecOrigin", 1u << 15, 5 );   // the offset in its cell
+			prop( 2, "m_angRotation", 1u << 2, 0 );  // whole floats
+			prop( 0, "m_bAwake", 1, 1 );
+			tables.put( 0, 1 );
+			tables.put( 3, 16 );
+			const char* classes[][ 2 ]{ { "CWorld", "DT_World" }, { "CPortal_Player", "DT_Portal_Player" }, { "CPropWeightedCube", "DT_PropWeightedCube" } };
+			for( std::uint32_t index = 0; index < 3; ++index ) {
+				tables.put( index, 16 );
+				tables.put_string( classes[ index ][ 0 ] );
+				tables.put_string( classes[ index ][ 1 ] );
+			}
+			add_frame( bytes, 6, 0 );
+			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
+			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+
+			// the cube class's baseline: 5 cell bits, every cell 512 (the
+			// world's middle).
+			bit_writer_t baseline;
+			baseline.put( 1, 1 );
+			for( std::uint32_t field = 0; field < 4; ++field ) {
+				baseline.put( 1, 1 );
+				baseline.put( field == 0 ? 5u : 512u, field == 0 ? 5 : 10 );
+			}
+			baseline.put( 0, 2 );
+			baseline.put( 127, 7 );
+			baseline.put( 127, 7 );
+			bit_writer_t strings;
+			strings.put( 2, 8 );
+			strings.put_string( "downloadables" );
+			strings.put( 0, 16 );
+			strings.put( 0, 1 );
+			strings.put_string( "instancebaseline" );
+			strings.put( 1, 16 );
+			strings.put_string( "2" );
+			strings.put( 1, 1 );
+			strings.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 16 );
+			for( const std::uint8_t byte : baseline.m_bytes )
+				strings.put( byte, 8 );
+			strings.put( 0, 1 );
+			add_frame( bytes, 9, 0 );
+			add_int( bytes, static_cast< std::int32_t >( strings.m_bytes.size( ) ) );
+			bytes.insert( bytes.end( ), strings.m_bytes.begin( ), strings.m_bytes.end( ) );
+		}
+
+		struct carry_packet_t {
+			std::uint32_t m_server_tick;
+			std::int64_t  m_attached;  // the recording player's; -1 unchanged
+			bool          m_enters;    // the cube enters, with only its offset
+			std::int32_t  m_cell_x;    // -1 unchanged
+			vector_t      m_offset;    // in its cell; x below 0 unchanged
+			float         m_yaw;
+			std::int32_t  m_awake;  // -1 unchanged
+		};
+
+		void add_carry_packet( std::vector< std::uint8_t >& bytes, const carry_packet_t& packet ) {
+			bit_writer_t  entities;
+			std::uint32_t updated{ };
+			const auto    fields = [ & ]( bit_writer_t& out, std::int32_t& last, std::int32_t index ) {
+                if( index == last + 1 )
+                    out.put( 1, 1 );
+                else {
+                    out.put( 0, 1 );
+                    out.put( 1, 1 );
+                    out.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
+                }
+                last = index;
+			};
+			const auto end = [ & ]( bit_writer_t& out ) {
+				out.put( 0, 2 );
+				out.put( 127, 7 );
+				out.put( 127, 7 );
+			};
+			std::int32_t entity{ -1 };
+			// the player enters with the cube, holding nothing.
+			if( packet.m_attached >= 0 || packet.m_enters ) {
+				++updated;
+				entities.put( static_cast< std::uint32_t >( 2 - entity - 1 ), 6 );
+				entity = 2;
+				entities.put( 0, 1 );
+				entities.put( packet.m_enters ? 1u : 0u, 1 );
+				if( packet.m_enters ) {
+					entities.put( 1, 2 );
+					entities.put( 0, 10 );
+				}
+				entities.put( 1, 1 );
+				std::int32_t last{ -1 };
+				fields( entities, last, 0 );
+				entities.put( static_cast< std::uint32_t >( packet.m_attached >= 0 ? packet.m_attached : 0x1fffff ), 21 );
+				end( entities );
+			}
+			if( packet.m_enters || packet.m_cell_x >= 0 || packet.m_offset.m_x >= 0.0f || packet.m_awake >= 0 ) {
+				++updated;
+				entities.put( static_cast< std::uint32_t >( 5 - entity - 1 ), 6 );
+				entities.put( 0, 1 );
+				entities.put( packet.m_enters ? 1u : 0u, 1 );
+				if( packet.m_enters ) {
+					entities.put( 2, 2 );
+					entities.put( 0, 10 );
+				}
+				entities.put( 1, 1 );
+				std::int32_t last{ -1 };
+				if( packet.m_cell_x >= 0 ) {
+					fields( entities, last, 1 );
+					entities.put( static_cast< std::uint32_t >( packet.m_cell_x ), 10 );
+				}
+				if( packet.m_offset.m_x >= 0.0f ) {
+					fields( entities, last, 4 );
+					for( const float part : { packet.m_offset.m_x, packet.m_offset.m_y, packet.m_offset.m_z } ) {
+						entities.put( static_cast< std::uint32_t >( part ), 5 );
+						entities.put( static_cast< std::uint32_t >( ( part - std::floor( part ) ) * 32.0f ), 5 );
+					}
+					fields( entities, last, 5 );
+					entities.put_float( 0.0f );
+					entities.put_float( packet.m_yaw );
+					entities.put_float( 0.0f );
+				}
+				if( packet.m_awake >= 0 ) {
+					fields( entities, last, 6 );
+					entities.put( static_cast< std::uint32_t >( packet.m_awake ), 1 );
+				}
+				end( entities );
+			}
+
+			bit_writer_t body;
+			body.put( 4, 6 );
+			body.put( packet.m_server_tick, 32 );
+			body.put( 0, 32 );
+			body.put( 26, 6 );
+			body.put( 0, 11 );
+			body.put( 0, 2 );
+			body.put( updated, 11 );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
+			body.put( 0, 1 );
+			body.append( entities );
+			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
+		}
+
+		// the cube enters at (1, 2, 3), its cells only from the baseline; the
+		// player picks it up and carries it 39 units along x, a cell further,
+		// lets go, it falls 3 units and sleeps; then they pick it up again
+		// and hold it to the demo's end.
+		bool test_partner_carried( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( demo );
+			constexpr std::int64_t cube{ 7 << 11 | 5 };
+			constexpr std::int64_t none{ 0x1fffff };
+			add_carry_packet( demo, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( demo, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( demo, { 1113, -1, false, 513, { 4.5f, 2.0f, 3.0f }, 95.0f, -1 } );
+			add_carry_packet( demo, { 1116, -1, false, -1, { 8.0f, 2.0f, 3.0f }, 100.0f, -1 } );
+			add_carry_packet( demo, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
+			add_carry_packet( demo, { 1122, -1, false, -1, { 8.0f, 2.0f, 0.0f }, 100.0f, 0 } );
+			add_carry_packet( demo, { 1125, -1, false, -1, { 9.0f, 2.0f, 0.0f }, 100.0f, -1 } );
+			add_carry_packet( demo, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( demo, { 1140, -1, false, -1, { 12.0f, 2.0f, 9.0f }, 100.0f, -1 } );
+			add_frame( demo, 7, 200 );
+
+			std::vector< demos::carried_t > carried;
+			const bool                      read = demos::read_carried( demo.data( ), demo.size( ), carried ) && carried.size( ) == 2;
+			const auto                      at   = [ & ]( std::size_t index, std::int32_t tick, float x, float y, float z, float yaw ) {
+                const std::vector< demos::demo_moment_t >& path = carried[ index ].m_path;
+                return std::any_of( path.begin( ), path.end( ), [ & ]( const demos::demo_moment_t& point ) {
+                    return point.m_tick == tick && point.m_position.m_x == x && point.m_position.m_y == y && point.m_position.m_z == z && point.m_angles.m_y == yaw;
+                } );
+			};
+			const bool first = read && carried[ 0 ].m_entity == 5 && std::strcmp( carried[ 0 ].m_class, "CPropWeightedCube" ) == 0 && carried[ 0 ].m_picked == 1110 &&
+			                   carried[ 0 ].m_held == 1116 && carried[ 0 ].m_dropped == 1119 && carried[ 0 ].m_rest == 1122 && carried[ 0 ].m_path.size( ) == 5 &&
+			                   at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) && at( 0, 1113, 36.5f, 2.0f, 3.0f, 95.0f ) && at( 0, 1116, 40.0f, 2.0f, 3.0f, 100.0f ) &&
+			                   at( 0, 1122, 40.0f, 2.0f, 0.0f, 100.0f );
+			const bool second = read && carried[ 1 ].m_picked == 1130 && carried[ 1 ].m_dropped == -1 && carried[ 1 ].m_rest == 1140 && at( 1, 1140, 44.0f, 2.0f, 9.0f, 100.0f );
+			const bool cells  = demos::cell_coordinate( 455, 5, 31.8125f ) == -1792.1875f && demos::cell_coordinate( 512, 5, 0.0f ) == 0.0f;
+
+			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
+			add_frame( single, 7, 10 );
+			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
+			if( !( first && second && cells && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d alone %d\n", read, carried.size( ), first, second, cells, alone );
+			return first && second && cells && alone;
 		}
 
 		bool test_names( ) {
@@ -1750,6 +1972,7 @@ namespace p2sr::tests {
 		    { "coop demo", test_coop_demo },
 		    { "demos command lag", test_command_lag },
 		    { "demos partner signals", test_partner_signals },
+		    { "demos partner carried", test_partner_carried },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
 		    { "demos finished demo", test_finished_demo },

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <set>
 #include <utility>
 
@@ -53,19 +55,23 @@ namespace p2sr::demos {
 				value.m_integer = ( prop.m_flags & flag_unsigned ) ? static_cast< std::int64_t >( bits.read( prop.m_bits ) ) : bits.read_signed( prop.m_bits );
 				return true;
 			case prop_float:
-				read_float_prop( bits, prop );
+				value.m_float = read_float_prop( bits, prop );
 				return true;
 			case prop_vector:
-				read_float_prop( bits, prop );
-				read_float_prop( bits, prop );
-				if( prop.m_flags & flag_normal )
-					bits.skip( 1 );
-				else
-					read_float_prop( bits, prop );
+				value.m_vector.m_x = read_float_prop( bits, prop );
+				value.m_vector.m_y = read_float_prop( bits, prop );
+				if( prop.m_flags & flag_normal ) {
+					const bool  negative = bits.bit( );
+					const float square   = value.m_vector.m_x * value.m_vector.m_x + value.m_vector.m_y * value.m_vector.m_y;
+					value.m_vector.m_z   = square < 1.0f ? std::sqrt( 1.0f - square ) : 0.0f;
+					if( negative )
+						value.m_vector.m_z = -value.m_vector.m_z;
+				} else
+					value.m_vector.m_z = read_float_prop( bits, prop );
 				return true;
 			case prop_vector_xy:
-				read_float_prop( bits, prop );
-				read_float_prop( bits, prop );
+				value.m_vector.m_x = read_float_prop( bits, prop );
+				value.m_vector.m_y = read_float_prop( bits, prop );
 				return true;
 			case prop_string: {
 				const std::uint32_t length = bits.read( 9 );
@@ -209,10 +215,15 @@ namespace p2sr::demos {
 		}
 	}
 
+	bool cell_coded( const send_prop_t& prop ) noexcept {
+		return ( prop.m_flags & ( flag_cell | flag_cell_low | flag_cell_int ) ) != 0;
+	}
+
 	bool DemoEntities::read_tables( const std::uint8_t* body, std::size_t size ) {
 		m_tables.clear( );
 		m_table_index.clear( );
 		m_class_tables.clear( );
+		m_class_names.clear( );
 		m_flat.clear( );
 		m_flat_built.clear( );
 		m_entity_classes.assign( max_entities, -1 );
@@ -250,14 +261,17 @@ namespace p2sr::demos {
 
 		const std::uint32_t classes = bits.read( 16 );
 		m_class_tables.assign( classes, m_tables.size( ) );
+		m_class_names.assign( classes, { } );
 		for( std::uint32_t index = 0; index < classes && !bits.over( ); ++index ) {
 			char                name[ 256 ], table[ 256 ];
 			const std::uint32_t id = bits.read( 16 );
 			bits.read_string( name, sizeof( name ) );
 			bits.read_string( table, sizeof( table ) );
 			const auto found = m_table_index.find( table );
-			if( id < classes && found != m_table_index.end( ) )
+			if( id < classes && found != m_table_index.end( ) ) {
 				m_class_tables[ id ] = found->second;
+				m_class_names[ id ]  = name;
+			}
 		}
 		if( bits.over( ) || classes == 0 ) {
 			m_tables.clear( );
@@ -294,7 +308,16 @@ namespace p2sr::demos {
 		return flat.empty( ) ? nullptr : &flat;
 	}
 
-	bool DemoEntities::read_props( message_bits_t& bits, std::uint32_t server_class, bool followed ) {
+	const char* DemoEntities::entity_class( std::int32_t entity ) const noexcept {
+		if( entity < 0 || static_cast< std::size_t >( entity ) >= m_entity_classes.size( ) )
+			return nullptr;
+
+		const std::int32_t server_class = m_entity_classes[ static_cast< std::size_t >( entity ) ];
+		return server_class < 0 || static_cast< std::size_t >( server_class ) >= m_class_names.size( ) ? nullptr
+		                                                                                               : m_class_names[ static_cast< std::size_t >( server_class ) ].c_str( );
+	}
+
+	bool DemoEntities::read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class, bool followed ) {
 		const std::vector< const send_prop_t* >* flat = flat_props( server_class );
 		if( !flat )
 			return false;
@@ -311,12 +334,50 @@ namespace p2sr::demos {
 
 			const send_prop_t& prop = *( *flat )[ static_cast< std::size_t >( field ) ];
 			value.m_integer         = 0;
+			value.m_float           = 0.0f;
+			value.m_vector          = { };
 			value.m_text[ 0 ]       = '\0';
 			if( !read_prop( bits, prop, value ) )
 				return false;
 			if( followed && m_visit )
-				m_visit( m_context, prop, value );
+				m_visit( m_context, entity, prop, value );
 		}
+	}
+
+	bool DemoEntities::read_string_tables( const std::uint8_t* body, std::size_t size ) {
+		m_baselines.clear( );
+		message_bits_t      bits{ body, size * 8, 0 };
+		const std::uint32_t tables = bits.read( 8 );
+		for( std::uint32_t table = 0; table < tables && !bits.over( ); ++table ) {
+			char name[ 64 ];
+			bits.read_string( name, sizeof( name ) );
+			const bool baselines = std::strcmp( name, "instancebaseline" ) == 0;
+			// the server's strings, then the client's.
+			for( int side = 0; side < 2; ++side ) {
+				if( side == 1 && !bits.bit( ) )
+					break;
+				const std::uint32_t strings = bits.read( 16 );
+				for( std::uint32_t string = 0; string < strings && !bits.over( ); ++string ) {
+					char key[ 256 ];
+					bits.read_string( key, sizeof( key ) );
+					if( !bits.bit( ) )
+						continue;
+					const std::uint32_t length = bits.read( 16 );
+					if( baselines && side == 0 ) {
+						std::string data( length, '\0' );
+						for( char& byte : data )
+							byte = static_cast< char >( bits.read( 8 ) );
+						char*               end{ };
+						const unsigned long server_class = std::strtoul( key, &end, 10 );
+						if( end != key && *end == '\0' )
+							m_baselines[ static_cast< std::uint32_t >( server_class ) ] = std::move( data );
+					} else
+						bits.skip( static_cast< std::size_t >( length ) * 8 );
+				}
+			}
+		}
+
+		return !bits.over( );
 	}
 
 	bool DemoEntities::read_entities( const net_message_t& message ) {
@@ -335,12 +396,21 @@ namespace p2sr::demos {
 					m_entity_classes[ static_cast< std::size_t >( entity ) ] = -1;
 				continue;
 			}
-			if( bits.bit( ) ) {  // enters: its class and serial
+			const bool entering = bits.bit( );
+			if( entering ) {  // its class and serial
 				m_entity_classes[ static_cast< std::size_t >( entity ) ] = static_cast< std::int32_t >( bits.read( m_class_bits ) );
 				bits.skip( 10 );
 			}
 			const std::int32_t server_class = m_entity_classes[ static_cast< std::size_t >( entity ) ];
-			if( server_class < 0 || !read_props( bits, static_cast< std::uint32_t >( server_class ), entity == m_followed ) )
+			const bool         followed     = entity == m_followed || m_followed == every_entity;
+			if( entering && followed && server_class >= 0 ) {
+				const auto baseline = m_baselines.find( static_cast< std::uint32_t >( server_class ) );
+				if( baseline != m_baselines.end( ) ) {
+					message_bits_t from{ reinterpret_cast< const std::uint8_t* >( baseline->second.data( ) ), baseline->second.size( ) * 8, 0 };
+					read_props( from, entity, static_cast< std::uint32_t >( server_class ), true );
+				}
+			}
+			if( server_class < 0 || !read_props( bits, entity, static_cast< std::uint32_t >( server_class ), followed ) )
 				return false;
 		}
 

@@ -32,7 +32,7 @@ namespace p2sr::demos {
 			std::vector< std::int32_t >  m_pointing;
 		};
 
-		void on_prop( void* context, const send_prop_t& prop, const prop_value_t& value ) {
+		void on_prop( void* context, std::int32_t, const send_prop_t& prop, const prop_value_t& value ) {
 			auto& reading = *static_cast< reading_t* >( context );
 			if( prop.m_name == "m_nPlayerCond" ) {
 				reading.m_new_conditions     = value.m_integer;

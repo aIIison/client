@@ -50,6 +50,11 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+		// how far apart two places are, in units.
+		float apart( const vector_t& one, const vector_t& other ) noexcept {
+			return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
+		}
+
 		// a map the partner can play: coop, and its name fits.
 		bool partner_map( const char* map ) noexcept {
 			return map && std::strncmp( map, "mp_coop", 7 ) == 0 && std::strlen( map ) < max_map_name;
@@ -219,6 +224,70 @@ namespace p2sr::recorded_partner {
 		return static_cast< std::size_t >( found - signals.begin( ) );
 	}
 
+	bool carriable( const char* class_name ) noexcept {
+		constexpr const char* classes[]{ "prop_weighted_cube", "prop_monster_box", "npc_portal_turret_floor", "prop_glass_futbol", "prop_exploding_futbol" };
+		if( !class_name )
+			return false;
+		if( std::strncmp( class_name, "prop_physics", 12 ) == 0 )
+			return true;
+		for( const char* carried : classes ) {
+			if( std::strcmp( class_name, carried ) == 0 )
+				return true;
+		}
+		return false;
+	}
+
+	void drops_from( const std::vector< demos::carried_t >& carried, std::vector< partner_drop_t >& drops ) {
+		drops.clear( );
+		for( auto one = carried.begin( ); one != carried.end( ); ++one ) {
+			if( one->m_dropped < 0 || one->m_rest <= one->m_held )
+				continue;
+			// the path from the last packet in hand: the drop starts after it.
+			const auto from = std::lower_bound( one->m_path.begin( ), one->m_path.end( ), one->m_held, []( const demos::demo_moment_t& point, std::int32_t tick ) {
+				return point.m_tick < tick;
+			} );
+			if( from == one->m_path.end( ) || one->m_path.back( ).m_tick <= one->m_held )
+				continue;
+			// its rest is compared before the run's partner takes it again.
+			std::int32_t check  = one->m_rest + rest_check_ticks;
+			const auto   picked = std::find_if( one + 1, carried.end( ), [ one ]( const demos::carried_t& next ) {
+                return next.m_entity == one->m_entity;
+            } );
+			if( picked != carried.end( ) )
+				check = std::max( one->m_rest + 1, std::min( check, picked->m_picked - pickup_margin ) );
+			partner_drop_t drop{ one->m_entity, one->m_held + 1, one->m_rest, check, { from, one->m_path.end( ) } };
+			drops.push_back( std::move( drop ) );
+		}
+	}
+
+	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context ) {
+		server_entity_t found{ };
+		if( !entity )
+			return -1;
+		if( entity( context, recorded, found ) && carriable( found.m_class ) && apart( found.m_position, position ) <= match_reach )
+			return recorded;
+
+		std::int32_t nearest{ -1 };
+		float        nearest_distance{ match_reach };
+		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+			if( !entity( context, index, found ) || !carriable( found.m_class ) )
+				continue;
+			const float away = apart( found.m_position, position );
+			if( away <= nearest_distance ) {
+				nearest          = index;
+				nearest_distance = away;
+			}
+		}
+		return nearest;
+	}
+
+	std::size_t first_drop( const std::vector< partner_drop_t >& drops, std::int32_t tick ) noexcept {
+		std::size_t index{ };
+		while( index < drops.size( ) && drops[ index ].m_check < tick )
+			++index;
+		return index;
+	}
+
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
@@ -234,7 +303,8 @@ namespace p2sr::recorded_partner {
 		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run )
 			return false;
 
-		m_sources = sources;
+		m_sources     = sources;
+		m_move_failed = false;
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
 		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
 		                      "orange" };
@@ -314,12 +384,15 @@ namespace p2sr::recorded_partner {
 		m_signals.clear( );
 		m_next_signal = 0;
 		m_signal_tick = -1;
+		m_drops.clear( );
+		m_next_drop   = 0;
+		m_drop_tick   = -1;
 		m_level_start = m_run_start = m_last_tick = -1;
 		m_final_ticks = m_last_command = m_last_cue = 0;
 		m_last_sync                                 = -1;
 		m_ended                                     = false;
 		m_runner[ 0 ]                               = '\0';
-		m_pull_backs = m_syncs = 0;
+		m_pull_backs = m_syncs = m_placed = 0;
 	}
 
 	void RecordedPartner::join_loader( ) {
@@ -329,6 +402,7 @@ namespace p2sr::recorded_partner {
 		m_load_commands.clear( );
 		m_load_moments.clear( );
 		m_load_signals.clear( );
+		m_load_drops.clear( );
 		m_load_run_start   = -1;
 		m_load_lag         = -1;
 		m_load_runner[ 0 ] = '\0';
@@ -404,6 +478,9 @@ namespace p2sr::recorded_partner {
                 m_load_run_start = run_start_tick( ticks, m_final_ticks );
                 m_load_ok        = !m_load_commands.empty( ) && !m_load_moments.empty( ) && m_load_run_start >= 0;
                 load_signals( data, bytes.size( ), slot, m_load_commands, m_load_signals );
+                std::vector< demos::carried_t > carried;
+                demos::read_carried( data, bytes.size( ), carried );
+                drops_from( carried, m_load_drops );
             }
             m_loaded.store( true, std::memory_order_release );
         } );
@@ -422,16 +499,18 @@ namespace p2sr::recorded_partner {
 		m_commands.swap( m_load_commands );
 		m_moments.swap( m_load_moments );
 		m_signals.swap( m_load_signals );
+		m_drops.swap( m_load_drops );
 		m_load_commands.clear( );
 		m_load_moments.clear( );
 		m_load_signals.clear( );
+		m_load_drops.clear( );
 		m_run_start    = m_load_run_start;
 		m_last_command = m_commands.back( ).m_tick;
 		copy_text( m_runner, sizeof( m_runner ), m_load_runner );
 		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d, "
-		               "its commands %d ticks late%s, %zu pings and taunts\n",
+		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops\n",
 		               m_map, m_robot == robot_t::blue ? "blue" : "orange", m_runner[ 0 ] ? m_runner : "a runner", m_commands.size( ), m_run_start, m_last_command,
-		               m_commands.front( ).m_tick, std::max( m_load_lag, 0 ), m_load_lag < 0 ? " (no packet tells)" : "", m_signals.size( ) );
+		               m_commands.front( ).m_tick, std::max( m_load_lag, 0 ), m_load_lag < 0 ? " (no packet tells)" : "", m_signals.size( ), m_drops.size( ) );
 		name_partner( );
 	}
 
@@ -466,7 +545,13 @@ namespace p2sr::recorded_partner {
 		partner.m_last_sync       = -1;
 		partner.m_signal_tick     = -1;
 		partner.m_next_signal     = 0;
-		partner.m_ended           = false;
+		partner.m_drop_tick       = -1;
+		partner.m_next_drop       = 0;
+		for( partner_drop_t& drop : partner.m_drops ) {
+			drop.m_ours    = -2;
+			drop.m_checked = false;
+		}
+		partner.m_ended = false;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_source_set ) {
@@ -537,6 +622,7 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 		signal( tick );
+		place_drops( tick );
 
 		path_t path{ };
 		if( !path_at( m_moments, tick, path ) )
@@ -579,6 +665,73 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	// what the run's partner let go of goes where the run's went, each tick
+	// from its drop to its rest. back in time (a savestate, a restart) the
+	// drops from there come again, their objects looked for anew.
+	void RecordedPartner::place_drops( std::int32_t tick ) {
+		if( !m_sources.m_entity || !m_sources.m_move || m_drops.empty( ) )
+			return;
+		if( tick < m_drop_tick ) {
+			m_next_drop = first_drop( m_drops, tick );
+			for( std::size_t index = m_next_drop; index < m_drops.size( ); ++index ) {
+				m_drops[ index ].m_ours    = -2;
+				m_drops[ index ].m_checked = false;
+			}
+		}
+		m_drop_tick = tick;
+
+		while( m_next_drop < m_drops.size( ) && m_drops[ m_next_drop ].m_checked )
+			++m_next_drop;
+		for( std::size_t index = m_next_drop; index < m_drops.size( ) && m_drops[ index ].m_from <= tick; ++index )
+			place( m_drops[ index ], tick );
+	}
+
+	// one dropped object at one tick: found in our game at its first tick,
+	// then moved onto the run's path, with the run's angles and the path's
+	// velocity; still at its end. a while after that, where it rests is
+	// compared with the run's.
+	void RecordedPartner::place( partner_drop_t& drop, std::int32_t tick ) {
+		if( drop.m_checked )
+			return;
+		path_t path{ };
+		if( !path_at( drop.m_path, std::min( tick, drop.m_to ), path ) )
+			return;
+
+		if( drop.m_ours == -2 ) {
+			drop.m_ours = match_entity( drop.m_entity, path.m_position, m_sources.m_entity, m_sources.m_context );
+			server_entity_t ours{ };
+			if( drop.m_ours >= 0 && m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) ) {
+				++m_placed;
+				console_print( "[p2sr] recorded_partner: the dropped %s (the run's entity %d, ours %d, %.1f units off) goes on the run's path from run tick %d to %d\n",
+				               ours.m_class, drop.m_entity, drop.m_ours, static_cast< double >( apart( ours.m_position, path.m_position ) ), drop.m_from,
+				               drop.m_to );
+			} else
+				console_print( "[p2sr] recorded_partner: nothing of ours near what the run dropped at run tick %d (its entity %d), so it stays where it is\n", drop.m_from,
+				               drop.m_entity );
+		}
+
+		server_entity_t ours{ };
+		const bool      there = drop.m_ours >= 0 && m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) && carriable( ours.m_class );
+		if( tick >= drop.m_check ) {
+			drop.m_checked = true;
+			if( there )
+				console_print( "[p2sr] recorded_partner: at run tick %d the dropped %s rests at %.1f %.1f %.1f, %.1f units from the run's at %.1f %.1f %.1f\n", tick, ours.m_class,
+				               static_cast< double >( ours.m_position.m_x ), static_cast< double >( ours.m_position.m_y ), static_cast< double >( ours.m_position.m_z ),
+				               static_cast< double >( apart( ours.m_position, path.m_position ) ), static_cast< double >( path.m_position.m_x ),
+				               static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ) );
+			return;
+		}
+		if( !there || tick > drop.m_to )
+			return;
+		if( m_sources.m_move( m_sources.m_context, drop.m_ours, &path.m_position, &path.m_angles, &path.m_velocity ) )
+			return;
+
+		drop.m_ours = -1;
+		if( !m_move_failed && m_sources.m_problem )
+			m_sources.m_problem( m_sources.m_context, "recorded_partner: what the partner drops can't be moved in this game, so it lands where the inputs put it" );
+		m_move_failed = true;
+	}
+
 	// before a recorded shot or use: where the run had the partner after the
 	// command before it, with the command's own view.
 	void RecordedPartner::sync( const demos::demo_usercmd_t& recorded ) {
@@ -589,10 +742,9 @@ namespace p2sr::recorded_partner {
 			return;
 
 		++m_syncs;
-		const float off_x = m_partner_at.m_x - path.m_position.m_x, off_y = m_partner_at.m_y - path.m_position.m_y, off_z = m_partner_at.m_z - path.m_position.m_z;
 		console_print( "[p2sr] recorded_partner: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f, %.1f units from where it was), %u so far\n",
 		               recorded.m_tick, static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ),
-		               static_cast< double >( path.m_position.m_z ), static_cast< double >( std::sqrt( off_x * off_x + off_y * off_y + off_z * off_z ) ), m_syncs );
+		               static_cast< double >( path.m_position.m_z ), static_cast< double >( apart( m_partner_at, path.m_position ) ), m_syncs );
 	}
 
 	// the command the partner made for the run's tick the engine asks
