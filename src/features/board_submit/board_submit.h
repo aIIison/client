@@ -308,6 +308,17 @@ namespace p2sr::board_submit {
 		// runs waiting to be sent, as the game thread last heard.
 		std::size_t waiting( ) const noexcept;
 
+		// whether the finish line tells of a run that went wrong.
+		bool finish_problem( ) const noexcept {
+			return m_finish_problem;
+		}
+
+		// bumped whenever the account or a run's state changes, so a screen
+		// that shows them builds again only then.
+		std::uint32_t revision( ) const noexcept {
+			return m_revision;
+		}
+
 	private:
 		// a change the worker hands to the game thread.
 		struct message_t {
@@ -335,9 +346,9 @@ namespace p2sr::board_submit {
 		void        kick( );
 		void        listen( bool on );
 		void        set_state( link_state_t state );
-		void        set_finish_line( const char* text );
+		void        set_finish_line( const char* text, bool problem = false );
 		void        say( const char* toast, const char* line ) const;
-		void        changed( ) const;
+		void        changed( );
 		void        deliver( );
 		std::int64_t now( ) const;
 		static void on_frame( void* context, const frame_event_t& event );
@@ -361,6 +372,8 @@ namespace p2sr::board_submit {
 		std::vector< seen_t > m_seen;
 		std::uint64_t         m_finish_id{ };  // the run the finish line is about
 		char                  m_finish_line[ 96 ]{ };
+		bool                  m_finish_problem{ };
+		std::uint32_t         m_revision{ };
 		float                 m_since_check{ };  // seconds since the frame listener last looked at the clock
 		std::uint32_t         m_next_id{ };
 

@@ -54,6 +54,7 @@
 #include "timer/timer.h"
 #include "triggers/triggers.h"
 #include "update_check/update_check.h"
+#include "board_submit/board_submit.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
 #include "game_options/held_keys.h"
@@ -357,6 +358,13 @@ namespace p2sr {
 		// fills its line (#385).
 		void install_about_page( );
 
+		// client_run.cpp: submitting runs to the boards (#937): its setting,
+		// the account's button on its Settings section, and each finished
+		// challenge mode attempt offered to it.
+		void install_board_submit( );
+		void submit_finish( const timer_finish_event_t& event );
+		void board_submit_changed( );
+
 		// client_screens.cpp: what the menus ask of the game: resume it with
 		// gameui_hide (the stock Resume), leave the map, quit.
 		bool resume_game( );
@@ -474,6 +482,8 @@ namespace p2sr {
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.
 		update_check::UpdateCheck m_update_check;
+		// runs submitted to the boards (#937) go out on the same worker.
+		board_submit::BoardSubmit m_board_submit;
 
 		// the boards (the leaderboards row): the leaderboard client and its
 		// worker, what the CM browser and the menu show from it, the CM

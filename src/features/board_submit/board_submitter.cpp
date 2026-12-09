@@ -261,7 +261,7 @@ namespace p2sr::board_submit {
 				seen.m_state = entry_state_t::failed;
 		}
 		if( m_finish_id && !m_seen.empty( ) && m_seen.back( ).m_id == m_finish_id && m_seen.back( ).m_state == entry_state_t::failed )
-			set_finish_line( "Not submitted: the account was unlinked" );
+			set_finish_line( "Not submitted: the account was unlinked", true );
 		m_hint.clear( );
 		say( "Account unlinked. The key is gone from this computer; remove it on the boards to stop it working there.", "[p2sr] board submit: account unlinked" );
 		set_state( link_state_t::unlinked );
@@ -448,8 +448,9 @@ namespace p2sr::board_submit {
 		changed( );
 	}
 
-	void BoardSubmit::set_finish_line( const char* text ) {
+	void BoardSubmit::set_finish_line( const char* text, bool problem ) {
 		copy_text( m_finish_line, text ? text : "" );
+		m_finish_problem = problem;
 	}
 
 	void BoardSubmit::say( const char* toast, const char* line ) const {
@@ -459,7 +460,8 @@ namespace p2sr::board_submit {
 			m_sources.m_log( m_sources.m_context, line );
 	}
 
-	void BoardSubmit::changed( ) const {
+	void BoardSubmit::changed( ) {
+		++m_revision;
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context );
 	}
@@ -510,9 +512,11 @@ namespace p2sr::board_submit {
 			const std::string run = run_text( message.m_map, message.m_ticks );
 			std::string       toast;
 			const char*       finish{ };
+			bool              problem{ };
 			switch( message.m_entry_state ) {
 			case entry_state_t::queued:
-				finish = "Couldn't reach the boards yet; trying again";
+				finish  = "Couldn't reach the boards yet; trying again";
+				problem = true;
 				break;
 			case entry_state_t::submitted:
 				toast  = "Submitted to the boards: " + run;
@@ -523,15 +527,17 @@ namespace p2sr::board_submit {
 				break;
 			case entry_state_t::rejected:
 				toast  = "The boards refused " + run + ": " + message.m_note;
-				finish = "The boards refused it";
+				finish  = "The boards refused it";
+				problem = true;
 				break;
 			case entry_state_t::failed:
 				toast  = "Couldn't submit " + run + ": " + message.m_note;
-				finish = "Couldn't be submitted to the boards";
+				finish  = "Couldn't be submitted to the boards";
+				problem = true;
 				break;
 			}
 			if( message.m_id == m_finish_id && finish )
-				set_finish_line( finish );
+				set_finish_line( finish, problem );
 
 			const std::string line = "[p2sr] board submit: " + run + " " + state_name( message.m_entry_state ) + ( message.m_note.empty( ) ? "" : " (" + message.m_note + ")" ) +
 			                         ( message.m_entry_state == entry_state_t::queued ? ", try " + std::to_string( message.m_tries + 1 ) : "" );

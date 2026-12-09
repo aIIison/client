@@ -100,6 +100,8 @@ namespace p2sr::cm {
 		char           m_next_name[ 48 ];   // its name; empty for none
 		char           m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
 		bool           m_coop_guest;
+		char           m_submit[ 96 ];  // board submission's line (#937), set by CmFinishScreen::set_submit; empty when it is off
+		bool           m_submit_problem;
 	};
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );

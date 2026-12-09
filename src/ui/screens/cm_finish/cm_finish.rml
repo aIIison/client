@@ -11,8 +11,9 @@
 		Nothing in it shows or hides with data-if: the eyebrow, the New PB
 		badge, the fix line, the host lines and the check fade (.swap), so
 		a panel opened again over itself never jumps. The Saved tag, the
-		boards line and, for an attempt that isn't saved, what makes the
-		next one count sit together at the top right; the gaps and the rank
+		boards line, the line about submitting it to the boards (#937, faded
+		out when that is off) and, for an attempt that isn't saved, what
+		makes the next one count sit together at the top right; the gaps and the rank
 		grey out for an attempt that isn't saved. Each split shows its time
 		and possible time save (#613); one that set a gold lights up once
 		as the panel opens.
@@ -113,6 +114,7 @@
 				<div class="tag" data-class-not-saved="!saved"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!saved"/>{{ status }}</div>
 				<span class="fix-line swap" data-class-hidden="!has_fix">{{ fix }}</span>
 				<span class="boards-line" data-class-problem="boards_problem">{{ boards }}</span>
+				<span class="boards-line swap" data-class-hidden="!has_submit" data-class-problem="submit_problem">{{ submit }}</span>
 			</div>
 		</div>
 

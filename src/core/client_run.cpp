@@ -8,6 +8,7 @@
 #include "game_options/old_keys.h"
 #include "shell.h"
 #include "text.h"
+#include "ticks.h"
 #include "version.h"
 
 #include <cstdio>
@@ -615,6 +616,77 @@ namespace p2sr {
 		const bool can_watch = !m_demos.finished_demo( ).empty( );
 		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
 		m_cm_finish.open( view, can_watch );
+	}
+
+	// submitting runs to the boards (#937): off until the player turns it on
+	// and links an account, which the section's heading button does in one
+	// place: Link account, then Paste key, then Unlink. the network work runs
+	// on the leaderboard's worker.
+	void Client::install_board_submit( ) {
+		board_submit::BoardSubmit::sources_t sources{ };
+		sources.m_leaderboard = &m_leaderboard;
+		sources.m_events      = &m_events;
+		sources.m_config      = &m_config;
+		sources.m_user_data   = m_user_data.c_str( );
+		sources.m_test_mode   = m_test_mode;
+		sources.m_toast       = []( void* context, const char* text ) {
+            static_cast< Client* >( context )->m_ui.toast( text );
+		};
+		sources.m_log = []( void*, const char* line ) {
+            console_print_line( nullptr, line );
+		};
+		sources.m_changed = member_callback< &Client::board_submit_changed >;
+		sources.m_context = this;
+		const bool ready  = feature_available( feature_t::leaderboards ) && m_board_submit.install( sources ) &&
+		                   m_events.add_listener< timer_finish_event_t >(
+		                       []( void* context, const timer_finish_event_t& event ) {
+			                       static_cast< Client* >( context )->submit_finish( event );
+		                       },
+		                       this );
+		require( ready, "board submission couldn't start: the boards are unavailable or its setting couldn't be added" );
+		board_submit_changed( );
+	}
+
+	void Client::submit_finish( const timer_finish_event_t& event ) {
+		// a demo's finish isn't the player's, and only a challenge mode
+		// attempt goes to the boards.
+		if( event.m_timer != timer_kind_t::challenge_mode || m_game_state.m_demo_playback || m_timer.state( ) != timer::timer_state_t::finished )
+			return;
+
+		const char* map = m_timer.map( );
+		// the boards take a run faster than the player's time there; the
+		// boards' own PB is asked again just before the post.
+		chamber_stats_t stats{ };
+		const bool      known = m_store.opened( ) && m_store.chamber( map, timer::cm_category, stats ) && stats.m_board_pb_ticks != no_time;
+
+		board_submit::run_check_t check{ };
+		check.m_run_mode  = m_mode == run_mode_t::run;
+		check.m_allowed   = run_status( ) == run_status_t::allowed;
+		check.m_finished  = !m_timer.following( );  // a coop guest's time is the host's
+		check.m_practice  = m_timer.practice( );
+		check.m_not_legal = m_timer.not_legal( );
+		check.m_saved     = m_timer.saved( );
+		check.m_board_map = true;
+		check.m_coop      = cm::coop_map( map );
+		check.m_faster    = !known || ticks_to_centiseconds( event.m_ticks, event.m_interval_per_tick ) < ticks_to_centiseconds( stats.m_board_pb_ticks, event.m_interval_per_tick );
+		// the attempt's demo was filed at the game's finish, just before this (#350).
+		const std::string demo = m_demos.finished_demo( );
+		check.m_demo           = !demo.empty( );
+
+		const board_submit::run_t run{ map, event.m_ticks, event.m_interval_per_tick, demo.c_str( ) };
+		const char*               why{ };
+		if( !m_board_submit.submit( check, run, why ) && m_board_submit.enabled( ) )
+			console_print( "[p2sr] board submit: not submitted: %s\n", why ? why : "the submitter isn't running" );
+		board_submit_changed( );
+	}
+
+	// the account or a run changed: the section's button and the toggle's
+	// note, and the open run-finished panel's line.
+	void Client::board_submit_changed( ) {
+		if( m_board_submit.installed( ) )
+			m_settings.set_heading_button( board_submit::BoardSubmit::section, m_board_submit.button_label( ), member_callback< &Client::m_board_submit, &board_submit::BoardSubmit::press >, this );
+		if( m_cm_finish.showing( ) )
+			m_cm_finish.set_submit( m_board_submit.finish_line( ), m_board_submit.finish_problem( ) );
 	}
 
 	// challenge mode starts the way the game's challenge mode menu does.
