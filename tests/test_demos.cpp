@@ -1073,17 +1073,17 @@ namespace p2sr::tests {
 			const std::vector< demos::runner_state_t > timer{ { 100, 4.0f / 60.0f, false, true }, { 102, 6.0f / 60.0f, false, true }, { 129, 33.0f / 60.0f, false, true } };
 			std::vector< demos::server_tick_t >        ticks;
 			for( std::int32_t tick = 0; tick < 30; ++tick )
-				ticks.push_back( { tick, tick + 100 } );
+				ticks.push_back( { tick, tick + 100, 0 } );
 
 			// the server's ticks start after the timer's (a single player demo's
 			// first packets open with sounds), or before it; a restart counts
 			// from the last start; without a timer or ticks after it, none.
 			std::int32_t start{ };
 			const bool   before  = demos::run_start_tick( timer, ticks, interval, start ) && start == -4;
-			const bool   later   = demos::run_start_tick( timer, { { 40, 150 }, { 42, 152 } }, interval, start ) && start == -14;
-			const bool   inside  = demos::run_start_tick( timer, { { 0, 50 }, { 2, 52 }, { 46, 96 }, { 48, 98 } }, interval, start ) && start == 46;
+			const bool   later   = demos::run_start_tick( timer, { { 40, 150, 0 }, { 42, 152, 0 } }, interval, start ) && start == -14;
+			const bool   inside  = demos::run_start_tick( timer, { { 0, 50, 0 }, { 2, 52, 0 }, { 46, 96, 0 }, { 48, 98, 0 } }, interval, start ) && start == 46;
 			const bool   restart = demos::run_start_tick( { { 100, 4.0f / 60.0f, false, true }, { 120, 1.0f / 60.0f, false, true } }, ticks, interval, start ) && start == 19;
-			const bool   none    = !demos::run_start_tick( { { 100, -1.0f, false, true } }, ticks, interval, start ) && !demos::run_start_tick( timer, { { 0, 20 } }, interval, start );
+			const bool   none    = !demos::run_start_tick( { { 100, -1.0f, false, true } }, ticks, interval, start ) && !demos::run_start_tick( timer, { { 0, 20, 0 } }, interval, start );
 
 			// the player walks 10 units a tick from x 5: in the Door zone (x 90
 			// to 110) from the demo's tick 9, Exit (190 to 210) from 19.
