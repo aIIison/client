@@ -11,7 +11,10 @@
 		it (fix(index)) while can_fix, or when it clears in a badge ("Next
 		start"). focus is the line Enter fixes. clear is true when there is
 		nothing left: the setup is Run · legal. badge and badge_level are the
-		run badge (theme/run_badge.rml), as every screen shows it.
+		run badge (theme/run_badge.rml), as every screen shows it. gate is
+		true when it came up by itself before a start (#934): the start waits,
+		and Play anyway (play(); play_stop is its focus, play_focused whether it has it) and
+		Cancel (close()) take the place of Close.
 	-->
 	<style>
 		/* the screen it opens over stays in view behind it, darkened. */
@@ -58,7 +61,8 @@
 		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
 			<div class="card-head">
 				<span class="card-title">Pre-run check</span>
-				<span class="card-subtitle">What keeps an attempt from counting or from showing as verified</span>
+				<span class="card-subtitle swap" data-class-hidden="gate">What keeps an attempt from counting or from showing as verified</span>
+				<span class="card-subtitle swap" data-class-hidden="!gate">Before this run starts: fix what you can, or play anyway and the run shows its badge</span>
 			</div>
 			<div class="run-badge-at static"><template src="p2sr-run-badge"/></div>
 		</div>
@@ -101,7 +105,9 @@
 					<span class="hint"><span class="kbd">↑↓</span>Line</span>
 					<span class="hint"><span class="kbd">Enter</span>Fix</span>
 				</div>
-				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+				<div class="button small swap" data-class-hidden="gate" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+				<div class="button small swap" data-class-hidden="!gate" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button small primary swap" data-class-hidden="!gate" data-class-is-hover="play_focused" data-event-mouseover="focus(play_stop)" data-event-click="play()"><span class="swap" data-class-hidden="clear">Play anyway</span><span class="swap" data-class-hidden="!clear">Play</span></div>
 			</div>
 		</div>
 	</div>

@@ -2,6 +2,7 @@
 
 #include "boards/boards.h"
 #include "cm/cm_screen.h"
+#include "preflight/preflight_screen.h"
 #include "config.h"
 #include "events.h"
 #include "store.h"
@@ -94,14 +95,18 @@ namespace p2sr::sandbox {
 		// stats: a map whose Stats tab opens (--cm stats [map]), its Board tab
 		// with board (--cm board [map]), or empty;
 		// long_times: hour-long times (--cm long); loading: the boards answer
-		// half a second later (--cm loading).
-		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board );
+		// half a second later (--cm loading); press_play: Play is pressed at the
+		// start in Run mode, with cheats on and a modpack mounted, so the
+		// pre-run check comes up holding it (--cm play, #934).
+		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board, bool press_play = false );
 
 		// the browser's frame, as the game sends it.
 		void frame( );
 
 	private:
 		static bool play( void* context, const char* map );
+		static bool start_chamber( void* context, const char* map, const char* );
+		bool        start_preflight( );
 		static bool practice( void* context, const char* map );
 		static bool watch( void* context, const char* map );
 
@@ -110,5 +115,10 @@ namespace p2sr::sandbox {
 		SampleChambers m_chambers;
 		cm::CmScreen   m_screen;
 		game_state_t   m_state{ };
+
+		// the made-up setup the pre-run check reads and fixes (--cm play).
+		preflight::PreflightScreen m_preflight;
+		bool                       m_cheats{ };
+		bool                       m_modpacks{ };
 	};
 }
