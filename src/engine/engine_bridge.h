@@ -361,12 +361,18 @@ namespace p2sr {
 		bool set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept;
 
 		// a player's (0, 1) view angles on this client, as the client's next
-		// command takes them and its view shows them (#916): only for the
-		// splitscreen player the client is acting for now (the one player
-		// outside split screen). false otherwise, or without the engine's
-		// client. it changes what the player's client sends: only practice
-		// or test features may call it. game thread only.
+		// command takes them, its view shows them and, in split screen, the
+		// other player sees its model aim (#916, #931): either split-screen
+		// player, or the one player outside split screen. false otherwise,
+		// or without the engine's client. it changes what the player's
+		// client sends: only practice or test features may call it. game
+		// thread only.
 		bool set_view_angles( std::int32_t player, const vector_t& angles ) noexcept;
+		// what this client has for a player's (0, 1) view: its own view
+		// angles, the same players as set_view_angles; and the eye angles
+		// the server sent for its entity (#931). false when not known.
+		bool client_view( std::int32_t player, vector_t& angles ) noexcept;
+		bool sent_eye_angles( std::int32_t player, vector_t& angles ) noexcept;
 		// the eye and the view (pitch, yaw) this client last drew a player's
 		// (0, 1) view from, out of its world-to-screen matrix (#919): what the
 		// screen shows, the client's own smoothing included. the same players
@@ -686,6 +692,8 @@ namespace p2sr {
 			sdk::entity_field_t< vector_t >      m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
 			sdk::entity_field_t< vector_t >      m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
 			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
+			sdk::entity_field_t< float >         m_eye_pitch;         // CPortal_Player m_angEyeAngles[0] (#931)
+			sdk::entity_field_t< float >         m_eye_yaw;           // CPortal_Player m_angEyeAngles[1]
 			// the portal gun the player holds (#774, docs/re/crosshair.md)
 			const sdk::client_class_t*           m_portalgun{ };     // CWeaponPortalgun
 			sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
@@ -715,9 +723,12 @@ namespace p2sr {
 		void remove_client_buttons( );
 		// the players as the client sees them: the local one (slot's) with
 		// its own buttons, the other at its networked position (#428).
-		void         client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
-		void         on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
-		void*        client_entity( std::int32_t index ) const noexcept;
+		void  client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
+		void  on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
+		void* client_entity( std::int32_t index ) const noexcept;
+		// runs act with the engine acting for a split-screen player (0, 1),
+		// then for the one before again (engine_bridge.cpp).
+		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept;
 		std::int32_t end_node_model( ) const noexcept;
 		void         reset_guest( ) noexcept;
 		void         print_coop_status( print_fn_t print, void* context ) const;

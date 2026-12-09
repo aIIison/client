@@ -39,7 +39,7 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
-		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context, nullptr },
+		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context, sources.m_set_view },
 		                      "recorded_partner" );
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
 		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
@@ -104,6 +104,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void RecordedPartner::stop( ) {
+		report_view( );
 		drop( );
 		unname( );
 		m_session = m_session_started = m_left_to_menu = false;
@@ -250,7 +251,7 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::on_frame( void* context, const frame_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
 		if( partner.m_session && event.m_state )
-			partner.frame( *event.m_state );
+			partner.frame( *event.m_state, event.m_frame_time );
 	}
 
 	// where the partner's portals land, to compare with the run's.
@@ -262,7 +263,7 @@ namespace p2sr::recorded_partner {
 	// map passes the menu before its own load). once per server tick the
 	// partner follows its run: a pull-back is shown, at most every
 	// cue_ticks, and the run's end is said.
-	void RecordedPartner::frame( const game_state_t& state ) {
+	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
 			console_print( "[p2sr] recorded_partner: the session ended at the menu\n" );
 			stop( );
@@ -280,11 +281,45 @@ namespace p2sr::recorded_partner {
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
 		const Config&  config = *m_sources.m_config;
 		const follow_t did    = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
-		if( did == follow_t::ended )
+		check_view( state, m_replay.view( state.m_tick, frame_time ) );
+		if( did == follow_t::ended ) {
 			say( "The recorded partner's run has ended" );
-		else if( did == follow_t::pulled_back && m_sources.m_toast && config.toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
+			report_view( );
+		} else if( did == follow_t::pulled_back && m_sources.m_toast && config.toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}
+	}
+
+	// test mode (#931), once a server tick while the run plays: the
+	// partner's view on the server (its newest command's) and as the server
+	// sent it, against the run's at the partner's tick; the client's own
+	// view of it against the run's where the client draws it.
+	void RecordedPartner::check_view( const game_state_t& state, double drawn ) {
+		if( !m_sources.m_client_view || drawn < 0.0 || state.m_tick == m_view_checked )
+			return;
+		m_view_checked                 = state.m_tick;
+		const replay_demo_t& demo      = m_replay.demo( );
+		const std::int32_t   player    = slot( );
+		const double         player_at = static_cast< double >( m_replay.player_tick( state.m_tick ) );
+		vector_t             angles{ };
+		if( state.m_partner.m_known )
+			recorded_partner::check_view( m_views[ 0 ], demo, state.m_partner.m_angles, player_at );
+		if( m_sources.m_client_view( m_sources.m_context, player, angles ) )
+			recorded_partner::check_view( m_views[ 1 ], demo, angles, drawn );
+		if( m_sources.m_sent_eye_angles && m_sources.m_sent_eye_angles( m_sources.m_context, player, angles ) )
+			recorded_partner::check_view( m_views[ 2 ], demo, angles, player_at );
+	}
+
+	// the checks' lines, once.
+	void RecordedPartner::report_view( ) {
+		if( m_view_checked < 0 )
+			return;
+		print_view_check( "recorded_partner", "its view on the server", m_views[ 0 ] );
+		print_view_check( "recorded_partner", "the client's view of it", m_views[ 1 ] );
+		print_view_check( "recorded_partner", "the eye angles the server sent for it", m_views[ 2 ] );
+		m_view_checked = -1;
+		for( view_check_t& check : m_views )
+			check = view_check_t{ };
 	}
 }

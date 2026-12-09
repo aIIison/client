@@ -117,6 +117,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   | 79 | `IsRecordingDemo` (already in main) | `game_state_t::m_demo_recording` | verified (script) |
   | 86 | `IsPaused` | `game_state_t::m_paused` | verified (script) |
   | 127 | `GetActiveSplitScreenPlayerSlot` (already in main) | which player is local in splitscreen | verified (script) |
+  | 128 | `SetActiveSplitScreenPlayerSlot( int )` | the recorded partner's view on the client (#931) | verified (REA, see below) |
   | 132 | `IsSplitScreenActive` | `game_state_t::m_splitscreen` | inferred (see below) |
 
   The order follows the public Alien Swarm SDK `cdll_int.h` with two Portal 2 differences:
@@ -144,6 +145,17 @@ minute each. "Verified in game" below means the run printed the event or state d
     split-screen slot's state; `ret 4` (`ev_ddc0b3623924`). So it sets the view of the split-screen
     player the engine is acting for now. `EngineBridge::set_view_angles` calls it only when
     `GetActiveSplitScreenPlayerSlot` (127) is the driven player.
+  - Slots 127 and 128 (#931, same `engine.dll` `a9c3aa41…d713f`): vtable `0x10355474` entries
+    127 and 128 are `0x10158360` and `0x1007ab90`. Both load the split-screen object from
+    `[0x10433fc4]` (`0x10433fc8`, vtable `0x10362d6c`) and jump to its slot 5 (`+0x14`,
+    `0x1009ec00`) and slot 6 (`+0x18`, `0x1009ec50`). Slot 5 returns the short in a
+    thread-local block (`call [0x10344690]` on `0x1050f844`, made on first use): the active
+    slot. Slot 6 clamps its argument to 0 .. count - 1 (`[0x1043f038]` - 1), stores it in the
+    same thread-local short and returns the slot before; when it changed and a flag is set, it
+    tells the client (`call [edx + 0x11c]`). So 128 is `SetActiveSplitScreenPlayerSlot`, and it
+    acts for the calling thread only (`ev_5795872c0619`, `ev_fec57bfee5f9`, `ev_9f26d3c0c01c`,
+    `ev_871a614f7b1e`, `ev_0dfe86b3fb9e`, `ev_5d706430625e`). `EngineBridge::act_for` sets it,
+    calls 18 or 19 (or reads the player's entity through 12) and sets the slot before back.
   - 53 returns client state `+0xf0` (the short name); 52 returns `+0xe0` (the `maps/...bsp`
     path).
   - 86 reads the paused flag.

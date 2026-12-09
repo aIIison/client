@@ -112,6 +112,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t execute_client_cmd_slot{ 104 };
 		static constexpr std::size_t client_cmd_unrestricted_slot{ 108 };
 		static constexpr std::size_t active_split_screen_slot{ 127 };
+		static constexpr std::size_t set_active_split_screen_slot{ 128 };
 		static constexpr std::size_t is_split_screen_active_slot{ 132 };
 		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a
 		// code at or past it (docs/re/engine_events.md).
@@ -220,6 +221,13 @@ namespace p2sr::sdk {
 
 		int GetActiveSplitScreenPlayerSlot( ) {
 			return call_virtual< int >( this, active_split_screen_slot );
+		}
+
+		// the engine acts for another split-screen player on this thread
+		// (clamped to the players there are); returns the one before
+		// (docs/re/engine_events.md).
+		int SetActiveSplitScreenPlayerSlot( int slot ) {
+			return call_virtual< int, int >( this, set_active_split_screen_slot, slot );
 		}
 	};
 

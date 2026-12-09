@@ -5,6 +5,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "replay.h"
+#include "view_check.h"
 #include "robot.h"
 
 #include <cstddef>
@@ -98,6 +99,14 @@ namespace p2sr::recorded_partner {
 		// running (#916): the run plays where its timer had counted as
 		// many. optional.
 		std::int32_t ( *m_timer_ticks )( void* context );
+		// the client's view of a split-screen player (#931): the partner's
+		// is set to the run's each frame, so its model aims where the
+		// runner looked. optional.
+		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
+		// test mode only: what the client has for a player's view, and the
+		// eye angles the server sent for it, checked against the run.
+		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );
+		bool ( *m_sent_eye_angles )( void* context, std::int32_t player, vector_t& angles );
 	};
 
 	class RecordedPartner {
@@ -189,7 +198,9 @@ namespace p2sr::recorded_partner {
 
 		bool         arm_map( const char* map );
 		void         drop( );
-		void         frame( const game_state_t& state );
+		void         frame( const game_state_t& state, float frame_time );
+		void         check_view( const game_state_t& state, double drawn );
+		void         report_view( );
 		void         fetch( );
 		void         take_loaded( );
 		void         name_partner( );
@@ -218,5 +229,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_last_cue{ };
 		bool         m_named{ };  // the scoreboard names the partner after its runner
 		Replay       m_replay;
+
+		// test mode (#931): the partner's view on the server, on the client
+		// and as the server sent it, against the run's, once a tick.
+		std::int32_t m_view_checked{ -1 };  // the server tick last checked
+		view_check_t m_views[ 3 ]{ };
 	};
 }

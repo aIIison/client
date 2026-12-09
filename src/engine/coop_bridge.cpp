@@ -77,6 +77,8 @@ namespace p2sr {
 			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
 			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
 			fields.m_active_weapon  = recv_prop_offset( player->m_pRecvTable, "m_hActiveWeapon" );
+			fields.m_eye_pitch      = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[0]" );
+			fields.m_eye_yaw        = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[1]" );
 		}
 		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
 		if( fields.m_portalgun ) {
