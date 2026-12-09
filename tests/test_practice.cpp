@@ -845,6 +845,67 @@ namespace p2sr::tests {
 			return std::string( demo.begin( ), demo.end( ) );
 		}
 
+		// #913: what the partner dropped, as drops on the run's clock, and
+		// the entity of ours that is the run's.
+		struct drop_world_t {
+			std::vector< server_entity_t > m_entities;  // by index; a null class is none
+		};
+
+		bool test_partner_drops( ) {
+			using namespace recorded_partner;
+			const auto point = []( std::int32_t tick, float x, float z ) {
+				return demos::demo_moment_t{ tick, { x, 0.0f, z }, { }, { 0.0f, 90.0f, 0.0f }, 0, 0, tick };
+			};
+			// held from 100 to 130, let go by 133, at rest at 145; picked up
+			// again at 200 and let go at 230, then taken by the other player
+			// at 240 (its rest); a third held to the demo's end.
+			std::vector< demos::carried_t > carried( 3 );
+			carried[ 0 ] = { 104, "CPropWeightedCube", 100, 130, 133, 145, { point( 100, 0.0f, 0.0f ), point( 127, 50.0f, 30.0f ), point( 130, 60.0f, 30.0f ), point( 133, 60.0f, 27.0f ), point( 136, 60.0f, 18.0f ), point( 145, 60.0f, 18.0f ) } };
+			carried[ 1 ] = { 104, "CPropWeightedCube", 200, 230, 233, 240, { point( 200, 60.0f, 18.0f ), point( 230, 90.0f, 30.0f ), point( 233, 90.0f, 28.0f ) } };
+			carried[ 2 ] = { 67, "CPropWeightedCube", 300, 400, -1, 400, { point( 300, 0.0f, 0.0f ), point( 400, 9.0f, 0.0f ) } };
+			std::vector< partner_drop_t > drops;
+			drops_from( carried, drops );
+			// the first is checked before its next pickup's packet, less the margin.
+			const bool timeline = drops.size( ) == 2 && drops[ 0 ].m_entity == 104 && drops[ 0 ].m_from == 131 && drops[ 0 ].m_to == 145 &&
+			                      drops[ 0 ].m_check == 200 - pickup_margin && drops[ 0 ].m_path.size( ) == 4 && drops[ 0 ].m_path.front( ).m_tick == 130 &&
+			                      drops[ 1 ].m_from == 231 && drops[ 1 ].m_to == 240 && drops[ 1 ].m_check == 240 + rest_check_ticks && drops[ 0 ].m_ours == -2 &&
+			                      !drops[ 0 ].m_checked;
+
+			// on the path from the drop: between packets, falling, and still at the end.
+			path_t     path{ };
+			const bool falling = path_at( drops[ 0 ].m_path, 134, path ) && path.m_position.m_x == 60.0f && std::fabs( path.m_position.m_z - 24.0f ) < 0.001f && path.m_velocity.m_z == -180.0f &&
+			                     path.m_velocity.m_x == 0.0f && path.m_angles.m_y == 90.0f;
+			const bool still = path_at( drops[ 0 ].m_path, 145, path ) && path.m_position.m_z == 18.0f && path.m_velocity.m_x == 0.0f && path.m_velocity.m_z == 0.0f;
+			const bool first = first_drop( drops, 100 ) == 0 && first_drop( drops, 192 ) == 0 && first_drop( drops, 193 ) == 1 && first_drop( drops, 300 ) == 1 &&
+			                   first_drop( drops, 301 ) == 2;
+
+			// our entities: the run's index holds a cube near its place; else
+			// the nearest cube within reach, never a button or one too far.
+			drop_world_t world;
+			world.m_entities.resize( 200 );
+			world.m_entities[ 104 ]  = { "prop_weighted_cube", { 70.0f, 0.0f, 30.0f }, { }, {} };
+			world.m_entities[ 50 ]   = { "prop_weighted_cube", { 400.0f, 0.0f, 0.0f }, { }, {} };
+			world.m_entities[ 51 ]   = { "prop_floor_button", { 0.0f, 0.0f, 0.0f }, { }, {} };
+			world.m_entities[ 52 ]   = { "prop_physics_override", { 10.0f, 0.0f, 0.0f }, { }, {} };
+			const entity_fn_t lookup = []( void* context, std::int32_t index, server_entity_t& entity ) {
+				const auto& found = *static_cast< drop_world_t* >( context );
+				if( index < 0 || static_cast< std::size_t >( index ) >= found.m_entities.size( ) || !found.m_entities[ static_cast< std::size_t >( index ) ].m_class )
+					return false;
+				entity = found.m_entities[ static_cast< std::size_t >( index ) ];
+				return true;
+			};
+			const bool own     = match_entity( 104, { 60.0f, 0.0f, 30.0f }, lookup, &world ) == 104;
+			const bool nearest = match_entity( 7, { 0.0f, 0.0f, 0.0f }, lookup, &world ) == 52 && match_entity( 7, { 390.0f, 0.0f, 0.0f }, lookup, &world ) == 50;
+			const bool far     = match_entity( 104, { 0.0f, 0.0f, 500.0f }, lookup, &world ) == -1 && match_entity( 104, { }, nullptr, nullptr ) == -1;
+			const bool carries = carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) && carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
+			                     !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr );
+			const bool matching = own && nearest && far && carries;
+			if( !( timeline && falling && still && first && matching ) )
+				std::printf( "    partner drops: timeline %d (%zu) falling %d still %d first %d own %d nearest %d far %d carries %d\n", timeline, drops.size( ), falling, still,
+				             first, own, nearest, far, carries );
+			return timeline && falling && still && first && matching;
+		}
+
 		struct partner_rig_t {
 			std::string                    m_path;
 			recorded_partner::demo_state_t m_state{ recorded_partner::demo_state_t::ready };
@@ -1275,6 +1336,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "practice recorded partner logic", test_partner_logic },
+		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },

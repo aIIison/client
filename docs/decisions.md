@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · The recorded partner puts what it drops where the run did
+**Decision:** When the recorded partner lets go of an object, the object should end up where the
+run's did, not where our physics carries it. To get there the partner may move objects in the
+world, but only the ones the run's partner carried or dropped, and only in practice. The engine
+side stays in `engine/`, and the feature turns itself off cleanly when the game can't do it. The
+same contributor's practice tool, which places carried objects from recorded state, is credited
+for the idea; its code isn't used.
+**Means:** #913: the partner reads what its runner carried from the demo's entities
+(`demos::read_carried`) and, from each drop to the object's rest, moves our matching entity onto
+the recorded path (`EngineBridge::move_entity`). `docs/recorded_partner.md`, `docs/re/coop.md`
+and `docs/re/engine_events.md` are updated to match.
+
 ### 2026-12-08 · maintainer · The recorded partner replays board runs as well as local ones
 **Decision:** A partner replayed from a board run has to be as accurate as one replayed from a
 run recorded on this computer: its portal shots land where the run's did and the cubes it drops

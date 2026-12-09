@@ -187,6 +187,16 @@ namespace p2sr {
 		partner_sources.m_name = []( void* context, const char* name ) {
 			return static_cast< Client* >( context )->m_engine.name_second_player( name );
 		};
+		// what the partner drops goes where the run's went (#913).
+		partner_sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+			return static_cast< Client* >( context )->m_engine.server_entity( index, entity );
+		};
+		partner_sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+			return static_cast< Client* >( context )->m_engine.move_entity( index, position, angles, velocity );
+		};
+		partner_sources.m_problem = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( why );
+		};
 		partner_sources.m_context = this;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 

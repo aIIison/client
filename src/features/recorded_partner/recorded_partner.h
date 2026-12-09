@@ -3,6 +3,7 @@
 #include "bridge_logic.h"
 #include "callback.h"
 #include "config.h"
+#include "demos/demo_carried.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_signals.h"
@@ -31,7 +32,10 @@
 // the demo's signals (demos/demo_signals.h) become the partner's own
 // commands as the second split-screen player. Before a recorded
 // press of attack, attack2 or use, it is put exactly where the run had it,
-// so the shot or use starts from the recorded eye. All of it runs on the
+// so the shot or use starts from the recorded eye. What it lets go of is put
+// on the run's recorded path until it comes to rest where the run's did
+// (#913): the demo's entities say what the run's partner carried
+// (demos/demo_carried.h). All of it runs on the
 // server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it. A guest's commands ran on the run's
@@ -142,6 +146,52 @@ namespace p2sr::recorded_partner {
 	// the first signal at or after a tick; signals in tick order.
 	std::size_t first_signal( const std::vector< partner_signal_t >& signals, std::int32_t tick ) noexcept;
 
+	// ---- what the partner carried (#913) -------------------------------------------
+
+	// an object the run's partner let go of: the run's ticks it is put on
+	// its recorded path, from the first tick after the last packet that had
+	// it in hand to where it came to rest, and the path from that last
+	// packet on. the entity in our game is found at its first tick. where it
+	// rests is compared with the run's at m_check.
+	struct partner_drop_t {
+		std::int32_t                        m_entity;  // the run's index
+		std::int32_t                        m_from;
+		std::int32_t                        m_to;
+		std::int32_t                        m_check;
+		std::vector< demos::demo_moment_t > m_path;
+		std::int32_t                        m_ours{ -2 };  // our index; -1 none, -2 not looked for yet
+		bool                                m_checked{ };  // its rest compared with the run's
+	};
+
+	// how far our object may be from the run's to be taken for it, in units:
+	// a hold in our game ends some way from the run's.
+	inline constexpr float match_reach{ 96.0f };
+	// the edicts looked through for it.
+	inline constexpr std::int32_t max_entity_index{ 2048 };
+	// how long after its rest a dropped object's place is compared with the
+	// run's, and how long at least before the run's partner picks it up
+	// again (ours may press a few ticks sooner).
+	inline constexpr std::int32_t rest_check_ticks{ 60 };
+	inline constexpr std::int32_t pickup_margin{ 8 };
+
+	// a class a player can pick up: cubes, physics props, turrets and balls.
+	bool carriable( const char* class_name ) noexcept;
+
+	// the drops of what the demo's player carried, in drop order: one held to
+	// the end, or without a place after its last packet in hand, has none.
+	void drops_from( const std::vector< demos::carried_t >& carried, std::vector< partner_drop_t >& drops );
+
+	// one of our server's entities by index; false for none.
+	using entity_fn_t = bool ( * )( void* context, std::int32_t index, server_entity_t& entity );
+
+	// our entity for the run's object at a tick where the run had it at
+	// position: the one in the run's own index when it can be carried and is
+	// within match_reach, else the nearest such within it; -1 for none.
+	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context );
+
+	// the first drop whose rest isn't checked by a tick; drops in order.
+	std::size_t first_drop( const std::vector< partner_drop_t >& drops, std::int32_t tick ) noexcept;
+
 	// ---- the feature --------------------------------------------------------------
 
 	// how far the partner's demo got, as the boards answer.
@@ -168,6 +218,12 @@ namespace p2sr::recorded_partner {
 		// the second splitscreen player's name on the coop scoreboard; null
 		// gives it back. optional.
 		bool ( *m_name )( void* context, const char* name );
+		// one of the server's entities, and a teleport of it, for what the
+		// partner drops (#913): optional; without them a dropped object goes
+		// where the inputs put it. problem says once why it can't be moved.
+		entity_fn_t m_entity;
+		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		void ( *m_problem )( void* context, const char* why );
 		void* m_context;
 	};
 
@@ -227,6 +283,11 @@ namespace p2sr::recorded_partner {
 			return m_syncs;
 		}
 
+		// dropped objects put on the run's path since the partner started.
+		std::uint32_t placed_drops( ) const noexcept {
+			return m_placed;
+		}
+
 		// for the Practice screen (#857), in partner_run.cpp: the robot the
 		// player plays (You play; the partner plays the other), and how far
 		// the demo the partner would play on a map got. asking starts its
@@ -255,6 +316,8 @@ namespace p2sr::recorded_partner {
 		void         unname( );
 		void         say( const char* text );
 		void         signal( std::int32_t tick );
+		void         place_drops( std::int32_t tick );
+		void         place( partner_drop_t& drop, std::int32_t tick );
 		setting_id_t find_or_add( const setting_info_t& info );
 
 		sources_t    m_sources{ };
@@ -289,12 +352,17 @@ namespace p2sr::recorded_partner {
 		bool          m_named{ };         // the scoreboard names the partner after them
 		std::uint32_t m_pull_backs{ };
 		std::uint32_t m_syncs{ };
+		std::uint32_t m_placed{ };
+		bool          m_move_failed{ };  // said once per install
 
 		std::vector< demos::demo_usercmd_t > m_commands;
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::size_t                          m_next_signal{ };
 		std::int32_t                         m_signal_tick{ -1 };  // the run's tick signals were played to
+		std::vector< partner_drop_t >        m_drops;
+		std::size_t                          m_next_drop{ };
+		std::int32_t                         m_drop_tick{ -1 };  // the run's tick drops were placed to
 
 		// the demo is read here, then taken on the game thread.
 		std::thread                          m_loader;
@@ -307,5 +375,6 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_usercmd_t > m_load_commands;
 		std::vector< demos::demo_moment_t >  m_load_moments;
 		std::vector< partner_signal_t >      m_load_signals;
+		std::vector< partner_drop_t >        m_load_drops;
 	};
 }

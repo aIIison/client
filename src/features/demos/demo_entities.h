@@ -10,7 +10,8 @@
 
 // the entities in a demo's packets (#856): the server's send tables, from the
 // demo's data tables frame, and each packet's changed entities read with
-// them, so one entity's networked values can be followed through the demo.
+// them, so one entity's networked values, or every entity's (#913), can be
+// followed through the demo.
 // docs/re/coop.md ("A coop demo's entities") has the layouts. for the files
 // in this folder only; never on the game thread's frame path.
 namespace p2sr::demos {
@@ -43,14 +44,24 @@ namespace p2sr::demos {
 		std::vector< send_prop_t > m_props;
 	};
 
-	// a changed value of a followed entity: whole numbers in m_integer,
-	// strings in m_text; other kinds read as zero.
+	// a changed value of a followed entity: whole numbers in m_integer, a
+	// float in m_float, a vector in m_vector (an xy one with z zero),
+	// strings in m_text; arrays read as zero.
 	struct prop_value_t {
 		std::int64_t m_integer;
+		float        m_float;
+		vector_t     m_vector;
 		char         m_text[ 512 ];
 	};
 
-	using prop_visit_fn_t = void ( * )( void* context, const send_prop_t& prop, const prop_value_t& value );
+	// a vector prop sent as the offset in a cell, whose cell is sent apart
+	// (an entity's m_vecOrigin with m_cellX, m_cellY and m_cellZ).
+	bool cell_coded( const send_prop_t& prop ) noexcept;
+
+	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+
+	// follows every entity instead of one.
+	inline constexpr std::int32_t every_entity{ -2 };
 
 	class DemoEntities {
 	public:
@@ -61,31 +72,45 @@ namespace p2sr::demos {
 			return !m_tables.empty( );
 		}
 
-		// each change of one entity's props is handed to visit.
+		// each change of one entity's props (every_entity: any entity's) is
+		// handed to visit.
 		void follow( std::int32_t entity, prop_visit_fn_t visit, void* context ) noexcept {
 			m_followed = entity;
 			m_visit    = visit;
 			m_context  = context;
 		}
 
+		// the instance baselines in a string tables frame's body (its
+		// instancebaseline table): what an entering entity of a class starts
+		// from, as the packets send only the props that differ from it.
+		// false when the frame can't be read.
+		bool read_string_tables( const std::uint8_t* body, std::size_t size );
+
 		// a packet entities message; false when it can't be read (the
-		// entities after it then can't be either).
+		// entities after it then can't be either). an entering entity of a
+		// class with a baseline is handed the baseline's props first.
 		bool read_entities( const net_message_t& message );
 
 		// a class's props in the order the server sends them; null for an
 		// unknown class or tables that don't fit together.
 		const std::vector< const send_prop_t* >* flat_props( std::uint32_t server_class );
 
+		// the server class's name (CPortal_Player) of the entity in an
+		// index, as the packets read so far left it; null for none.
+		const char* entity_class( std::int32_t entity ) const noexcept;
+
 	private:
-		bool read_props( message_bits_t& bits, std::uint32_t server_class, bool followed );
+		bool read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class, bool followed );
 
 		std::vector< send_table_t >                      m_tables;
 		std::unordered_map< std::string, std::size_t >   m_table_index;
 		std::vector< std::size_t >                       m_class_tables;  // each class's table
+		std::vector< std::string >                       m_class_names;
 		std::uint32_t                                    m_class_bits{ };
 		std::vector< std::vector< const send_prop_t* > > m_flat;
 		std::vector< bool >                              m_flat_built;
 		std::vector< std::int32_t >                      m_entity_classes;
+		std::unordered_map< std::uint32_t, std::string > m_baselines;  // each class's baseline props
 		std::int32_t                                     m_followed{ -1 };
 		prop_visit_fn_t                                  m_visit{ };
 		void*                                            m_context{ };

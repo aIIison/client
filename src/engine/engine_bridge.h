@@ -338,6 +338,17 @@ namespace p2sr {
 		// thread only.
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 
+		// one of the server's entities by its index (its edict), as a
+		// teleport of it needs to find it (#913): false for none, or when the
+		// server doesn't run in this process (a coop guest). game thread only.
+		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
+
+		// moves one of the server's entities as ent_teleport does
+		// (CBaseEntity::Teleport, which moves a physics object too): null
+		// arguments keep that part. false as teleport. it changes gameplay:
+		// only practice_only features may call it. game thread only.
+		bool move_entity( std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+
 		// a feature's inputs for one player (0 the local player, 1 the
 		// partner) in place of the ones its client sends (#796,
 		// docs/re/input_hud.md): every command the server receives for that

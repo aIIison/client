@@ -1718,6 +1718,51 @@ say "(script)".
 - **Confidence:** observed (static for the flags and the callback; in game for the rename and the
   Cloud save).
 
+### What a coop player carries, in its demo (#913)
+
+What `demos::read_carried` (`src/features/demos/demo_carried.cpp`) reads, so the recorded partner
+can put what it drops where the run's went. Nothing here is a signature or an offset in the game.
+
+- **Files:** the WR's orange board demo of Lasers (`mp_coop_laser_2`, a guest's demo), read with
+  a scratch dumper over `demos::DemoEntities` (every entity's changed props by name, each
+  packet's `NET_Tick`).
+- **What is held:** the player entity (`CPortal_Player`, entities 1 and 2) has `m_hAttachedObject`,
+  an entity handle of 21 bits: the index in the low 11, the serial above; `0x1FFFFF` is none.
+  It names the object in hand from the pickup's packet to the last one before the drop. Beside it
+  `m_hUseEntity` and `m_bIsHoldingSomething` change with it, and `m_bUseVMGrab` /
+  `m_bUsingVMGrabState` say which of the two carrying modes the server used. On Lasers the
+  guest's cube was carried in the view model mode (1) and switched to the physics one (0) 15 and
+  27 ticks before each drop; with it the cube's `m_CollisionGroup` went from 2 to 23, and to 24 at
+  the drop.
+- **Where it is:** a cube (`CPropWeightedCube`) sends its origin in cells: `m_cellbits` (5),
+  `m_cellX`, `m_cellY`, `m_cellZ` (10-bit unsigned) and `m_vecOrigin` with the cell flag
+  (`1 << 15` among the 19 prop flags): each part is 5 integer and 5 fraction bits, the offset in
+  its cell. The world coordinate is `cell * 2^cellbits - 16384 + offset`. `m_angRotation` holds
+  its angles, and `m_bAwake` goes to 0 when its physics object sleeps.
+- **Baselines:** an entering entity sends only the props that differ from its class's instance
+  baseline. On Lasers the cube entered with only `m_vecOrigin` (0, 0, 18.5); its cells (468, 512,
+  494) came from the baseline. The baselines are in the demo's string tables frame (command 9,
+  at tick 0): a byte of table count, then per table its name, a 16-bit string count, each string
+  with a bit for data and then a 16-bit length and the bytes, and a bit for the client's strings
+  (the same layout). `instancebaseline`'s strings are the server class indices in decimal; each
+  one's data is a prop list as an entity update writes it. `DemoEntities::read_string_tables`
+  keeps them and hands an entering entity its baseline's props first. A baseline added later in
+  the demo (an update string table message) isn't read; an object whose cells were never sent
+  then has no path, and the partner leaves its drop alone.
+- **The run's two drops on Lasers:** held to the packet at 638, the first one without it 641; the
+  cube fell 10 units straight down from where it was let go, no further along the carry, and
+  slept at 686 at (-1792.2, -190.3, -557.5). The second: held to 1121, dropped by 1124, asleep at
+  1208 at (213.9, -154.2, -557.5).
+- **The cells checked against the game:** ours in the same chamber, entity 104 is the same cube,
+  found 9.4 and 4.7 units from the run's at the two drops, and the first drop's cube in our game
+  first rests by the run's path once moved there (below).
+- **Used by:** `demos::read_carried`, `recorded_partner::drops_from` (the path from the last
+  packet in hand to the sleep, or 10 s at most, or the other player taking it), and
+  `RecordedPartner::place`, which moves our entity through `EngineBridge::move_entity`
+  (`CBaseEntity::Teleport`, [engine_events.md](engine_events.md#base_entity_teleport_slot-91)).
+- **Confidence:** observed (one guest demo, both drops). **Status:** Windows, in game on Lasers.
+  Linux: the demo format is the same file on both.
+
 ---
 
 ## Unverified, and how to check it

@@ -977,12 +977,21 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
 - **Used by:** `EngineBridge::teleport( player, position, angles, velocity )`. It runs only
   while the server is in this process and not on a coop guest, and passes `true` like
   `ent_teleport`. The debug command `p2sr_debug_teleport <x> <y> <z>` needs `sv_cheats 1`, as
-  `setpos` does.
+  `setpos` does. `EngineBridge::move_entity( index, ... )` (#913) calls the same slot on any
+  server entity, by its edict, with `server_entity( index, ... )` reading its class name, origin,
+  angles and velocity from the fields already noted (`entity_class_name`, `entity_abs_origin`,
+  `entity_abs_angles`, `entity_abs_velocity`): the recorded partner moves what it drops. The slot
+  is `CBaseEntity`'s, so a physics prop (`prop_weighted_cube`) answers through it too, as
+  `ent_teleport` on a cube does.
 - **Status:** verified in the game on Windows (`tests/game/teleport.cfg`):
   - without `sv_cheats` the command refused;
   - with it, the player moved, and `getpos` printed `setpos 100 200 ...` (z is the eye height
     after a few frames of falling).
-  - Linux: static only.
+  - on a physics prop (#913, `tests/game/recorded_partner_drops.cfg`): the partner's dropped
+    cube on Lasers followed the run's recorded path each tick and came to rest where the run's
+    did (docs/recorded_partner.md has the numbers).
+  - Linux: static only. Slot 114 and the fields are the ones the player's teleport already uses
+    there; nothing new to port.
 
 ### `world_to_screen_matrix_slot` (37) (#91)
 
