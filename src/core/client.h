@@ -307,8 +307,13 @@ namespace p2sr {
 		// and the Practice screen. false for a map that isn't official (or
 		// without challenge mode, for challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
-		// a chamber in challenge mode: the menu's Continue, the CM browser's Play.
+		// a chamber in challenge mode: the menu's Continue, the CM browser's
+		// Play. in Run mode the pre-run check may hold it first (#934).
 		bool play_chamber( const char* map );
+		// the Restart key, the pause menu's and the run-finished panel's: a
+		// new attempt or run, which the pre-run check may hold first (#934).
+		// resume: the pause menu's, which lets the game run first.
+		bool request_restart( bool resume = false );
 		// Solo Co-op: a coop map in a splitscreen game of its own (#401), out
 		// of any challenge mode session first. the Fullgame screen's Solo
 		// Co-op, and the Practice screen's coop maps without a partner (#770).

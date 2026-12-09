@@ -431,7 +431,7 @@ namespace p2sr {
 		} );
 		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
-			g_client.m_restart.request( );
+			g_client.request_restart( );
 		} );
 		// p2sr_practice: the practice actions the Controls page binds to keys
 		// (#424), each with its slot from Settings and a toast.

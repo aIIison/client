@@ -204,8 +204,7 @@ namespace p2sr {
 			actions.m_context = &client;
 			actions.m_resume  = member_callback< &Client::resume_game >;
 			actions.m_restart = []( void* context ) {
-				auto& client = *static_cast< Client* >( context );
-				return client.resume_game( ) && client.m_restart.request( );
+				return static_cast< Client* >( context )->request_restart( true );
 			};
 			actions.m_restart_plan = []( void* context ) {
 				return static_cast< Client* >( context )->m_restart.plan( );
@@ -222,9 +221,18 @@ namespace p2sr {
 			// Select chamber (#425) stays in the session and the mode: in
 			// coop start_map's changelevel takes the partner along, so no
 			// new session starts and no one is invited again.
+			// a chamber in challenge mode is a new attempt, which the pre-run
+			// check may hold over the menu first (#934).
 			actions.m_load_chamber = []( void* context, const char* map ) {
-				auto& client = *static_cast< Client* >( context );
-				return client.resume_game( ) && client.start_map( map, client.m_game_state.m_challenge_mode );
+				auto&                 client = *static_cast< Client* >( context );
+				static constexpr auto load   = []( void* context, const char* target, const char* ) {
+                    auto& client = *static_cast< Client* >( context );
+                    return client.resume_game( ) && client.start_map( target, client.m_game_state.m_challenge_mode );
+				};
+				if( !client.m_game_state.m_challenge_mode )
+					return load( context, map, nullptr );
+
+				return client.m_preflight.start( { load, context, map, nullptr } );
 			};
 			// the coop host swap's entry (#431): hidden unless both players
 			// run the client and everything it needs is there.
@@ -261,7 +269,11 @@ namespace p2sr {
 				return client.feature_active( feature_t::pause_menu ) && state.m_map[ 0 ] && !state.m_loading && client.m_pause.open( );
 			};
 			// the run-finished panel paused the game the stock way: it stays the only thing over it.
-			takeover.m_keep_closed = member_callback< &Client::m_cm_finish, &cm::CmFinishScreen::holding >;
+			// so does the pre-run check holding a restart (#934).
+			takeover.m_keep_closed = []( void* context ) {
+				const auto& client = *static_cast< const Client* >( context );
+				return client.m_cm_finish.holding( ) || client.m_preflight.holding_game( );
+			};
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			takeover.m_failed = &row_failed< feature_t::pause_menu >;
 			return client.m_pause_takeover.install( takeover );
@@ -269,7 +281,9 @@ namespace p2sr {
 	}
 
 	// the pre-run check (#611): any run badge opens it, over the menus or
-	// the pause menu. it reads what the badge reads, plus what waits for the
+	// the pause menu, and it comes up by itself before a Run-mode start
+	// with problems (#934, play_chamber, request_restart and the Fullgame
+	// screen's starts). it reads what the badge reads, plus what waits for the
 	// next start, and fixes through the client: the mode, the game's
 	// settings as the console sets them, the feature rows, the Video page's
 	// options, the mods' switches and the modpacks.
@@ -341,8 +355,19 @@ namespace p2sr {
 				return false;
 			}
 		};
-		// in a map it opens only over the pause menu, and goes with it.
-		actions.m_paused = member_callback< &Client::m_pause, &pause::PauseScreen::showing >;
+		// in a map it opens over the pause menu, and goes with it; a start it
+		// holds in a running map (a restart, #934) pauses the game the
+		// GameUI's way, as the run-finished panel does, with no menu over it.
+		actions.m_paused = []( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.m_pause.showing( ) || client.m_pause_takeover.game_ui_visible( );
+		};
+		actions.m_menu_up = member_callback< &Client::m_pause, &pause::PauseScreen::showing >;
+		actions.m_pause   = []( void* context ) {
+            auto& client = *static_cast< Client* >( context );
+            return client.m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
+		};
+		actions.m_resume = member_callback< &Client::resume_game >;
 		preflight::PreflightScreen::sources_t sources{ };
 		sources.m_ui      = &m_ui;
 		sources.m_events  = &m_events;
