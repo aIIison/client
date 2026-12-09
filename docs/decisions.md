@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · Laser Crusher's recorded partner runs ahead of its run
+**Decision:** On Laser Crusher, the recorded partner touched the ground at about 1.8 s and the run
+finished about half a second under the WR it came from. A partner replaying its own run can't beat
+it like that, so it's a bug. The partner should land when its demo did, and a driven run should
+time within a tick or two of the WR, with Lasers unchanged.
+**Means:** #954: when the partner's demo has no timer of its own (a guest's that began recording
+after the timer started), the run's start comes from the other robot's demo of the same run.
+`Boards::partner_demo` keeps one download per robot. There is a new game test,
+`tests/game/test_drive_laser_crusher.cfg`, and `docs/recorded_partner.md` has the numbers.
+
 ### 2026-12-09 · maintainer · A hidden playback bar leaves nothing behind
 **Decision:** When the player hides the demo playback bar, nothing should stay in its place: no
 pill or hint saying how to bring it back. The key that shows it still works and stays listed
