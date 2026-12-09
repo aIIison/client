@@ -27,6 +27,12 @@ the same set goes straight through, a different set asks again, and a start with
 forgets the set. A restart held in a running map pauses the game under the check. The wiki's
 pre-run check page says so.
 
+### 2026-12-09 · maintainer · No progress section in the README
+**Decision:** now that a beta is out, the README no longer carries the progress bars and the
+recently landed list.
+**Means:** the README's progress section, `scripts/progress.py`, its workflow and
+`docs/progress/` are removed; the README's note says the client is in beta.
+
 ### 2026-12-09 · maintainer · First public pre-release after #931
 **Decision:** The maintainer approved a first public pre-release, `v0.1.0-beta.1`. It is cut
 from `main` once #931 (the recorded partner's view) has merged.
