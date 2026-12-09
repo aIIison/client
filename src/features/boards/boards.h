@@ -187,9 +187,10 @@ namespace p2sr::boards {
 		// the same for the recorded partner (#797), with a download of its
 		// own so it never cancels the ghost's: the demo of the player who
 		// was robot in a board run. ticks, when not null, gets the run's
-		// final time in ticks while it is ready.
+		// final time in ticks while it is ready. each robot's has its own
+		// download, so the partner can have both halves of a run (#954).
 		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
-		// the partner demo's failed download is forgotten, so the next ask
+		// the partner demos' failed downloads are forgotten, so the next ask
 		// downloads it again (the Practice screen's Retry download, #881);
 		// runs_revision( ) moves. nothing while none failed.
 		void retry_partner_demo( );
@@ -418,7 +419,7 @@ namespace p2sr::boards {
 		void         finish_slot_demo( demo_slot_t& slot, const board_result_t& result );
 		void         cancel_slot( demo_slot_t& slot );
 
-		demo_slot_t m_ghost_demo;    // the raced run's, for the ghost (#360, #371)
-		demo_slot_t m_partner_demo;  // the recorded partner's (#797)
+		demo_slot_t m_ghost_demo;         // the raced run's, for the ghost (#360, #371)
+		demo_slot_t m_partner_demo[ 2 ];  // the recorded partner's (#797), blue's and orange's
 	};
 }

@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // practising a coop map with a recorded partner (#775, #797): Solo Co-op on
 // the map, where the other robot replays a board run's partner from its
@@ -202,6 +203,7 @@ namespace p2sr::recorded_partner {
 		void         check_view( const game_state_t& state, double drawn );
 		void         report_view( );
 		void         fetch( );
+		void         fetch_other( );
 		void         take_loaded( );
 		void         name_partner( );
 		void         unname( );
@@ -226,6 +228,8 @@ namespace p2sr::recorded_partner {
 		char         m_map[ max_map_name ]{ };
 		robot_t      m_robot{ robot_t::orange };
 		bool         m_fetching{ };
+		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
+		std::int32_t m_demo_ticks{ };  // the run's time
 		std::int32_t m_last_cue{ };
 		bool         m_named{ };  // the scoreboard names the partner after its runner
 		Replay       m_replay;

@@ -108,9 +108,10 @@ namespace p2sr::boards {
 		cancel_runs( );
 		m_reader.stop( );
 		m_runs.clear( );
-		m_chosen       = { };
-		m_ghost_demo   = { };
-		m_partner_demo = { };
+		m_chosen     = { };
+		m_ghost_demo = { };
+		for( demo_slot_t& slot : m_partner_demo )
+			slot = { };
 		for( map_board_t& board : m_boards )
 			board = { };
 		m_partner_download = invalid_board_request;
@@ -801,7 +802,7 @@ namespace p2sr::boards {
 	void Boards::poll( ) {
 		Leaderboard* source   = m_sources.m_leaderboard;
 		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
-		                      m_partner_demo.m_request != invalid_board_request;
+		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request;
 		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
@@ -835,8 +836,10 @@ namespace p2sr::boards {
 					finish_run_download( result, m_own_fetch );
 				else if( result.m_id == m_ghost_demo.m_request )
 					finish_slot_demo( m_ghost_demo, result );
-				else if( result.m_id == m_partner_demo.m_request )
-					finish_slot_demo( m_partner_demo, result );
+				else if( result.m_id == m_partner_demo[ 0 ].m_request )
+					finish_slot_demo( m_partner_demo[ 0 ], result );
+				else if( result.m_id == m_partner_demo[ 1 ].m_request )
+					finish_slot_demo( m_partner_demo[ 1 ], result );
 				continue;
 			}
 			if( result.m_request == board_request_t::segments ) {

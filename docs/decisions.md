@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The adaptive partner plan is approved
+**Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
+recorded partner that waits for the player at doors and the like, and asked for work to start
+with its first step: reading the run's gates from the demos.
+**Means:** the plan's steps become issues in the order the doc gives, each blocked until the one
+before it merges. Step 1 starts now.
+
 ### 2026-12-10 · maintainer · Plan first for a partner that adapts to the player
 **Decision:** The recorded partner should eventually play along with the live player: wait at a
 door, airlock or button it depends on until the player has opened it, then carry on from there,
@@ -22,6 +29,16 @@ before any of it is built.
 **Means:** #955: `docs/recorded_partner_adaptive.md` covers the gates found in the Lasers and
 Laser Crusher demos, how the partner waits (a time shift per segment), the faster player,
 timing, failure cases and the ordered steps. Nothing is implemented until it is approved.
+
+### 2026-12-10 · maintainer · Laser Crusher's recorded partner runs ahead of its run
+**Decision:** On Laser Crusher, the recorded partner touched the ground at about 1.8 s and the run
+finished about half a second under the WR it came from. A partner replaying its own run can't beat
+it like that, so it's a bug. The partner should land when its demo did, and a driven run should
+time within a tick or two of the WR, with Lasers unchanged.
+**Means:** #954: when the partner's demo has no timer of its own (a guest's that began recording
+after the timer started), the run's start comes from the other robot's demo of the same run.
+`Boards::partner_demo` keeps one download per robot. There is a new game test,
+`tests/game/test_drive_laser_crusher.cfg`, and `docs/recorded_partner.md` has the numbers.
 
 ### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
 **Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
@@ -1320,7 +1337,6 @@ the run again and invites the partner again. Alone it resets in a splitscreen ga
 stock partner is reset by the host's game too, but can't confirm it, and the lobby says so. The
 player's own progress isn't restored afterwards. In-game tests of it reset the coop progress of
 the account the game runs on, so they are run only on an account that may lose it.
-
 
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
