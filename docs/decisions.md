@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · Plan first for a partner that adapts to the player
+**Decision:** The recorded partner should eventually play along with the live player: wait at a
+door, airlock or button it depends on until the player has opened it, then carry on from there,
+instead of passing through on its run's clock. The maintainer wants a written plan to approve
+before any of it is built.
+**Means:** #955: `docs/recorded_partner_adaptive.md` covers the gates found in the Lasers and
+Laser Crusher demos, how the partner waits (a time shift per segment), the faster player,
+timing, failure cases and the ordered steps. Nothing is implemented until it is approved.
+
 ### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
 **Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
 hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is
