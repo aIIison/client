@@ -4,6 +4,8 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos.h"
+#include "files.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -124,6 +126,47 @@ namespace p2sr::demos {
 			last = state.m_seconds;
 		}
 		return start;
+	}
+
+	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks, float interval, std::int32_t& tick ) noexcept {
+		const std::int32_t start = timer_start_tick( states, interval );
+		if( start < 0 )
+			return false;
+
+		// a single player demo's early packets have no server tick (they
+		// open with sounds), so the timer often starts before the first.
+		const auto after = std::find_if( ticks.begin( ), ticks.end( ), [ start ]( const server_tick_t& packet ) {
+			return packet.m_server >= start;
+		} );
+		if( after == ticks.end( ) )
+			return false;
+
+		tick = after->m_tick - ( after->m_server - start );
+		return true;
+	}
+
+	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+		positions.clear( );
+		std::string bytes;
+		if( !read_file( path, bytes ) )
+			return false;
+
+		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+		if( !read_positions( data, bytes.size( ), positions ) )
+			return false;
+
+		std::vector< runner_state_t > states;
+		std::vector< server_tick_t >  ticks;
+		std::int32_t                  start{ };
+		if( by_timer ) {
+			read_runner( data, bytes.size( ), states );
+			read_server_ticks( data, bytes.size( ), ticks );
+		}
+		if( by_timer && run_start_tick( states, ticks, default_interval_per_tick, start ) )
+			keep_run_from( positions, start );
+		else
+			keep_run( positions, final_ticks );
+		return true;
 	}
 
 	const runner_state_t* runner_at( const std::vector< runner_state_t >& states, std::int32_t tick ) noexcept {

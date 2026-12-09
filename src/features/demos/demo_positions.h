@@ -45,6 +45,11 @@ namespace p2sr::demos {
 	// changes without a time.
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks );
 
+	// the same with the demo's tick the run started on known (a single
+	// player demo's own timer says it, demo_runner.h): the run's start is
+	// the first position.
+	void keep_run_from( std::vector< demo_position_t >& positions, std::int32_t start );
+
 	// the robot of the player who recorded a coop demo, from the player slot
 	// the server gave them (docs/re/ghost.md); none for a single player demo.
 	// the file version reads the file's start only.
