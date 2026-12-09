@@ -150,10 +150,30 @@ namespace p2sr::crosshair {
 		return { left, -( shown_height / 2 ), shown_width, shown_height };
 	}
 
-	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height, const picture_place_t& place, std::int32_t side, std::uint8_t* rgba ) noexcept {
+	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options, float scale, picture_layer_t* out ) noexcept {
+		const picture_place_t place   = centred_place( width, height, scale );
+		const std::int32_t    outline = scaled_pixels( options.m_outline, scale > 0.0f ? scale : 1.0f );
+		std::size_t           count   = 0;
+		if( outline > 0 && ( options.m_colour >> 24 ) != 0 ) {
+			for( std::int32_t y = -1; y <= 1; ++y ) {
+				for( std::int32_t x = -1; x <= 1; ++x ) {
+					if( x != 0 || y != 0 )
+						out[ count++ ] = { { place.m_left + x * outline, place.m_top + y * outline, place.m_width, place.m_height }, options.m_colour & 0xFF000000u };
+				}
+			}
+		}
+		out[ count++ ] = { place, options.m_colour };
+		return count;
+	}
+
+	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height, const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
+	                   std::uint32_t tint ) noexcept {
 		if( !picture || !rgba || width <= 0 || height <= 0 || side <= 0 || place.m_width <= 0 || place.m_height <= 0 )
 			return;
 
+		// the tint's channels, 0 to 1, in the picture's order: red, green, blue, alpha.
+		const float        times[ 4 ]{ static_cast< float >( ( tint >> 16 ) & 0xFF ) / 255.0f, static_cast< float >( ( tint >> 8 ) & 0xFF ) / 255.0f,
+		                               static_cast< float >( tint & 0xFF ) / 255.0f, static_cast< float >( tint >> 24 ) / 255.0f };
 		const std::int32_t centre = side / 2;
 		const std::int32_t left   = std::max( place.m_left + centre, 0 );
 		const std::int32_t top    = std::max( place.m_top + centre, 0 );
@@ -165,13 +185,13 @@ namespace p2sr::crosshair {
 				const std::int32_t  source_x = ( x - place.m_left - centre ) * width / place.m_width;
 				const std::uint8_t* from     = picture + ( static_cast< std::size_t >( source_y ) * static_cast< std::size_t >( width ) + static_cast< std::size_t >( source_x ) ) * 4;
 				std::uint8_t*       to       = rgba + ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( side ) + static_cast< std::size_t >( x ) ) * 4;
-				const float         alpha    = static_cast< float >( from[ 3 ] ) / 255.0f;
+				const float         alpha    = static_cast< float >( from[ 3 ] ) / 255.0f * times[ 3 ];
 				const float         below    = static_cast< float >( to[ 3 ] ) / 255.0f;
 				const float         shown    = alpha + below * ( 1.0f - alpha );
 				if( shown <= 0.0f )
 					continue;
 				for( int channel = 0; channel < 3; ++channel ) {
-					const float value = ( static_cast< float >( from[ channel ] ) * alpha + static_cast< float >( to[ channel ] ) * below * ( 1.0f - alpha ) ) / shown;
+					const float value = ( static_cast< float >( from[ channel ] ) * times[ channel ] * alpha + static_cast< float >( to[ channel ] ) * below * ( 1.0f - alpha ) ) / shown;
 					to[ channel ]     = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
 				}
 				to[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
