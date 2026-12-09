@@ -37,6 +37,10 @@ RMLUICORE_API void SetSystemInterface(SystemInterface* system_interface);
 /// Returns RmlUi's system interface.
 RMLUICORE_API SystemInterface* GetSystemInterface();
 
+/// p2sr patch (#946, third_party/rmlui/P2SR_PATCHES.md): true when the last update left rows of hidden documents for
+/// the next ones.
+RMLUICORE_API bool HiddenRowsPending();
+
 /// Sets the interface through which all rendering requests are made. This is not required to be called, but if it is,
 /// it must be called before Initialise(). If no render interface is specified, then all contexts must specify a render
 /// interface when created.

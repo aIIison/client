@@ -281,9 +281,22 @@ namespace p2sr::game_options {
 			search.m_context       = &m_search_pages[ page ];
 			bound                  = bound && settings.add_search_source( page_ids[ page ], search );
 		}
+
+		// the display's sizes, now at the game's start: listing them takes
+		// 15 to 35 ms on Windows (#946).
+		read_display_sizes( );
 		publish( );
 
 		return bound;
+	}
+
+	void GameOptionsScreen::fill( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		read_display_sizes( );
+		m_model.refresh( );
+		publish( );
 	}
 
 	void GameOptionsScreen::remove( ) {
@@ -580,9 +593,7 @@ namespace p2sr::game_options {
 
 	void GameOptionsScreen::opened( ) {
 		// every page is the same document: the one showing says which page
-		// this is. both share
-		// the model too, so the page left behind shows the new rows already:
-		// they fade in on their own.
+		// this is.
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
@@ -595,17 +606,22 @@ namespace p2sr::game_options {
 		m_values.close( );
 		m_editing = false;
 
-		// the display's sizes for Resolution, read once they are known:
-		// listing them takes about 15 ms on Windows, too long for a page
-		// switch (#941), and the game's own list doesn't change either.
-		if( !m_model.has_display_sizes( ) ) {
-			os::display_size_t sizes[ os::max_display_sizes ];
-			m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
-		}
+		read_display_sizes( );
 		m_model.refresh( );
 
 		take_pending_bind( );
 		publish_opened( );
+	}
+
+	// the display's sizes for Resolution, read once they are known: too slow
+	// for a page switch on Windows (#941), and the game's own list doesn't
+	// change either. On Linux they are known once the game's video started.
+	void GameOptionsScreen::read_display_sizes( ) {
+		if( m_model.has_display_sizes( ) )
+			return;
+
+		os::display_size_t sizes[ os::max_display_sizes ];
+		m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
 	}
 
 	void GameOptionsScreen::take_pending_bind( ) {

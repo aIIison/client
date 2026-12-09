@@ -168,6 +168,28 @@ namespace p2sr {
 		}
 	}
 
+	// Settings and its pages load ahead once the main menu shows (#946): the
+	// first visit to a page would otherwise wait for its document, up to
+	// 450 ms in the game. The UI loads them while the menu sits still.
+	void Client::install_preload( ) {
+		if( feature_available( feature_t::settings_screen ) )
+			require( m_events.add_listener< frame_event_t >( &preload_frame, this ), "Settings' pages load when first opened: no room for their frame listener" );
+	}
+
+	void Client::preload_frame( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		if( client.feature_available( feature_t::main_menu ) && !client.m_menu.showing( ) )
+			return;
+
+		client.m_events.remove_listener< frame_event_t >( &preload_frame, context );
+		// the game's values are there by now: the game options pages make
+		// their rows as they load, not when one first opens.
+		client.m_game_options.fill( );
+		UiBackend::instance( ).preload( settings::SettingsScreen::screen_id );
+		for( std::size_t index = 0; index < client.m_settings.page_count( ); ++index )
+			UiBackend::instance( ).preload( client.m_settings.pages( )[ index ].m_screen );
+	}
+
 	void Client::install_about_page( ) {
 		if( feature_available( feature_t::settings_screen ) )
 			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );

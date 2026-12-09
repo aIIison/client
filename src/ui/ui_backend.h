@@ -172,6 +172,7 @@ namespace p2sr {
 			probe,
 			release_image,  // the texture of a picture ui_images.h dropped (#314)
 			remove_screen,  // Ui::remove_screen (#762)
+			preload,        // UiBackend::preload (#946)
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -390,6 +391,14 @@ namespace p2sr {
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
 
+		// loads a screen's document ahead, hidden, so the first time it opens
+		// doesn't wait for it (#946). Queued screens load in the order given,
+		// one at a time while open screens sit still (preload_next); a
+		// document's lists make a few rows a frame while it stays hidden
+		// (third_party/rmlui/P2SR_PATCHES.md), and the next loads once
+		// they're all made. An unknown or loaded screen is passed over.
+		void preload( const char* screen );
+
 		// the centre, in back buffer pixels, of the open screen's nth (from
 		// 0) shown element whose click action (data-event-click) is action,
 		// or starts with it when action ends in '*' (spaces don't count;
@@ -534,6 +543,7 @@ namespace p2sr {
 		void        expire_toasts( );
 		void        place_toasts( bool jump );
 		void        load( screen_t& screen );
+		void        preload_next( bool busy, double now );
 		void        route_pointer( );
 		screen_t*   top_screen( );
 		style_t     adopt( Rml::ElementDocument* document ) const;
@@ -596,6 +606,8 @@ namespace p2sr {
 		std::size_t                            m_hud_fading{ };  // HUD elements fading in or out
 		double                                 m_fade_now{ };    // seconds, read by fade_opacity( )
 		double                                 m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
+		std::vector< std::string >             m_preload;        // screens to load ahead (preload), first first
+		double                                 m_busy_at{ };     // RmlUi seconds: the last frame with a command, input or fade
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		float                                  m_toast_bottom{ };  // the stack's bottom offset, in pixels

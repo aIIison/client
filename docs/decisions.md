@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
+**Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
+hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is
+fine, but it must not hitch the menu where it happens either.
+**Means:** #946 loads Settings and its pages ahead once the main menu shows, one document at a
+time while nothing on screen changes, and a hidden document makes its rows a few each frame
+(`third_party/rmlui/P2SR_PATCHES.md`).
+
 ### 2026-12-09 · maintainer · Switching Settings categories must feel instant
 **Decision:** picking another category in Settings visibly hitched. A switch should take about
 one frame, with the usual fade, and the worst one well under a 60 Hz frame.

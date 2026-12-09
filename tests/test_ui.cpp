@@ -674,6 +674,16 @@ namespace p2sr::tests {
 			return replaced && removed && opened && gone && sent;
 		}
 
+		// #946: a screen to load ahead is queued for the backend by its id.
+		bool test_ui_preload_queued( ) {
+			UiBackend& backend = UiBackend::instance( );
+			backend.preload( "settings" );
+			backend.preload( nullptr );
+			const auto queued = backend.queued_commands( );
+			return queued.size( ) >= 2 && queued[ queued.size( ) - 2 ].first == ui_command_t::kind_t::preload && queued[ queued.size( ) - 2 ].second == "settings" &&
+			       queued.back( ).first == ui_command_t::kind_t::preload && queued.back( ).second.empty( );
+		}
+
 		// #504: a screen's events are raised where RmlUi takes input (the
 		// thread that presents) and run on the thread that drains them (the
 		// game thread), oldest first, with their arguments copied.
@@ -3123,6 +3133,7 @@ namespace p2sr::tests {
 		    { "ui number steps", test_number_steps },
 		    { "ui without device", test_ui_without_device },
 		    { "ui screen entries", test_ui_screen_entries },
+		    { "ui preload queued", test_ui_preload_queued },
 		    { "ui events cross threads in order", test_ui_events_cross_thread },
 		    { "ui events of a destroyed model", test_ui_events_destroyed_model },
 		    { "ui events capacity", test_ui_events_capacity },

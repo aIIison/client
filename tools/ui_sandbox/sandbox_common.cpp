@@ -386,6 +386,10 @@ namespace p2sr::sandbox {
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
+			// the pages load ahead as in the client (Client::preload_frame, #946).
+			m_game_options.fill( );
+			for( std::size_t index = 0; index < m_settings.page_count( ); ++index )
+				UiBackend::instance( ).preload( m_settings.pages( )[ index ].m_screen );
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
