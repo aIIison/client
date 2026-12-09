@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -57,12 +58,11 @@ namespace p2sr::demos {
 		}
 
 		struct reading_t {
-			DemoEntities                  m_entities;
-			GateTracker                   m_tracker;
-			std::int32_t                  m_tick{ -1 };
-			std::uint8_t                  m_seen{ };
-			bool                          m_failed{ };
-			std::vector< gate_change_t >* m_changes{ };
+			DemoEntities m_entities;
+			GateTracker  m_tracker;
+			std::int32_t m_tick{ -1 };
+			std::uint8_t m_seen{ };
+			bool         m_failed{ };
 		};
 
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
@@ -162,7 +162,7 @@ namespace p2sr::demos {
 			return;
 		if( !entity.m_touched ) {
 			entity.m_touched = true;
-			m_touched.push_back( index );
+			m_in_packet.push_back( index );
 		}
 
 		const char* name = prop.m_name.c_str( );
@@ -183,7 +183,7 @@ namespace p2sr::demos {
 	}
 
 	void GateTracker::packet( std::int32_t tick, std::uint8_t seen, std::vector< gate_change_t >& changes ) {
-		for( const std::int32_t index : m_touched ) {
+		for( const std::int32_t index : m_in_packet ) {
 			entity_t&   entity = m_entities[ index ];
 			gate_kind_t kind{ };
 			const bool  gate = gate_kind( entity.m_class, entity.m_name, kind );
@@ -213,7 +213,7 @@ namespace p2sr::demos {
 			entity.m_touched  = false;
 			entity.m_seen     = true;
 		}
-		m_touched.clear( );
+		m_in_packet.clear( );
 	}
 
 	void GateTracker::add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
@@ -234,9 +234,8 @@ namespace p2sr::demos {
 
 	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen, std::vector< gate_change_t >& changes ) {
 		changes.clear( );
-		auto reading       = std::make_unique< reading_t >( );
-		reading->m_seen    = seen;
-		reading->m_changes = &changes;
+		auto reading    = std::make_unique< reading_t >( );
+		reading->m_seen = seen;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 
 		demo_header_t header{ };

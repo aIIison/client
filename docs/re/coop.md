@@ -1785,6 +1785,16 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   keeps them and hands an entering entity its baseline's props first. A baseline added later in
   the demo (an update string table message) isn't read; an object whose cells were never sent
   then has no path, and the partner leaves its drop alone.
+- **Coming back into view (#962):** an entity that left the recording player's view and comes
+  back is sent as entering again, but its props are the ones that differ from the last state the
+  client kept of it, not from the class baseline. Lasers' `@exit_door` (entity 258, blue's demo)
+  entered at 709 with its name and sequence 1. It came back at 805 with no props of its own, so
+  its class baseline's empty name and sequence 2 were stale. `DemoEntities::from_baseline()`
+  marks the baseline's props while they are handed over. `demos::read_gate_changes` passes them
+  over for an entity seen before, and then finds the door's opening at 1347. On a first entry the
+  baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
+  come with the class baseline's name `crusher_1_fizzler` and then an empty one.
+  **Confidence:** observed (both demos of both runs agree on every change once this is done).
 - **The run's two drops on Lasers:** held to the packet at 638, the first one without it 641; the
   cube fell 10 units straight down from where it was let go, no further along the carry, and
   slept at 686 at (-1792.2, -190.3, -557.5). The second: held to 1121, dropped by 1124, asleep at

@@ -92,7 +92,7 @@ namespace p2sr::demos {
 			bool            m_placed{ };    // and that was known
 		};
 		std::unordered_map< std::int32_t, entity_t > m_entities;
-		std::vector< std::int32_t >                  m_touched;  // this packet's
+		std::vector< std::int32_t >                  m_in_packet;  // the entities this packet touched
 	};
 
 	// a demo's gate changes in tick order, seen marked with seen (whose demo
