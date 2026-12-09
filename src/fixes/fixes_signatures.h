@@ -330,6 +330,15 @@ namespace p2sr::game {
 		// start, and the bytes the detour moves.
 		const char* crosshair_dots{ };
 		std::size_t crosshair_dots_prologue{ };
+
+		// the server plugin block (#933, docs/re/server_plugins.md): in the
+		// engine's CServerPlugin::LoadPlugins, the call that loads the
+		// plugin one addons/*.vdf names, xref_server_plugin_load_call into
+		// the match, and that callee, CServerPlugin::LoadPlugin, from its
+		// start.
+		const char*    server_plugin_load_call{ };
+		std::ptrdiff_t xref_server_plugin_load_call{ };
+		const char*    server_plugin_load{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.

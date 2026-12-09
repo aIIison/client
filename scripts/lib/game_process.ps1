@@ -166,7 +166,10 @@ function Start-BackgroundGame {
         # environment variables for the game alone (a test's own APPDATA): set
         # once Steam is up, so a Steam started here never gets them, and put
         # back as they were once the game has started.
-        [hashtable]$Environment = @{}
+        [hashtable]$Environment = @{},
+        # Windows: a folder of the test's own copied into the game's test
+        # profile, its first search path, before the game starts.
+        [string]$ProfileFiles = ''
     )
     Wait-NoOtherGame $WaitSeconds
     Wait-SteamReady
@@ -176,14 +179,14 @@ function Start-BackgroundGame {
         [Environment]::SetEnvironmentVariable($name, $Environment[$name])
     }
     try {
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -OwnDesktop:$OwnDesktop
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -OwnDesktop:$OwnDesktop -ProfileFiles $ProfileFiles
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$OwnDesktop) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$OwnDesktop, [string]$ProfileFiles = '') {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -213,10 +216,12 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         # for the stock game is portal2.exe with its own path as one extra,
         # ignored argument.
         $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
-        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop)
+        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop, $ProfileFiles)
         return [pscustomobject]@{ Id = $id; Root = $id }
     }
 
+    # a Linux run uses the install's own profile (#868): nothing may be copied into it.
+    if ($ProfileFiles) { throw 'Profile files need a test profile of its own, which Linux runs lack (#868).' }
     $runtime = Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh'
     $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', 'portal2', '-nosound', '-windowed',
         '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList

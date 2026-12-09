@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Other server plugins are kept out, not only detected
+**Decision:** The client should stop other server plugins, SourceAutoRecord among them, from
+loading at all, instead of only noticing them. Since Valve took out `plugin_load`, plugins load
+only from `addons/*.vdf` while the engine starts, so the block works there, at runtime and in
+memory: no vdf in the game folder is deleted or renamed.
+**Means:** #933: `fixes/plugin_block` rewrites the engine's call that loads a vdf's plugin
+when `engine.dll` is mapped, before it runs. What it kept out is listed in `p2sr_status`, printed
+to the console and shown in a toast. Without the hook (Linux until #942) the existing detection
+still marks such a run unverified. `docs/re/server_plugins.md` and the wiki's Legal runs page say
+so.
+
 ### 2026-12-09 · maintainer · The pre-run check comes up by itself before a run that could count
 **Decision:** The player shouldn't have to open the pre-run check. When it has any problem, it
 should come up on its own before a start whose result could be submitted: a challenge mode

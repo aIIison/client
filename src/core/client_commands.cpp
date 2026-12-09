@@ -9,6 +9,7 @@
 #include "ui_backend.h"
 
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +42,22 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		client.install_save_redirect( );
+		// the server plugins kept out while the engine started (#933): told
+		// once, now the console and the UI are there.
+		const blocked_plugins_t& blocked = client.m_plugin_block.blocked( );
+		const std::size_t        plugins = blocked.m_count.load( std::memory_order_acquire );
+		for( std::size_t index = 0; index < plugins; ++index )
+			console_print( "[p2sr] server plugin %s wasn't loaded: the client keeps server plugins out\n", blocked.m_files[ index ] );
+		if( plugins ) {
+			char name[ 64 ];
+			char toast[ 160 ];
+			plugin_name( blocked.m_files[ 0 ], name, sizeof( name ) );
+			if( plugins + blocked.m_dropped == 1 )
+				std::snprintf( toast, sizeof( toast ), "The server plugin %s wasn't loaded: P2SR Client keeps plugins out", name );
+			else
+				std::snprintf( toast, sizeof( toast ), "%u server plugins weren't loaded: P2SR Client keeps plugins out", static_cast< unsigned >( plugins + blocked.m_dropped ) );
+			client.m_ui.toast( toast, toast_t::warning );
+		}
 		// the modpacks' file system and material system slots (#230).
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
 			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );

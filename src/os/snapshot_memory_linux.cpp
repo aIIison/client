@@ -161,12 +161,20 @@ namespace p2sr::os {
 
 		// ---- module loads ----------------------------------------------------------
 
-		library_loaded_fn_t   g_library_loaded{ };
-		void*                 g_library_context{ };
-		const r_debug*        g_debug{ };
-		constexpr std::size_t max_objects{ 1024 };
-		const link_map*       g_seen[ max_objects ]{ };
-		std::size_t           g_seen_count{ };
+		// everyone watching, in the order they asked. they all ask before the
+		// engine loads, on the thread that starts the client.
+		struct library_watch_t {
+			library_loaded_fn_t m_loaded;
+			void*               m_context;
+		};
+
+		constexpr std::size_t      max_library_watches{ 4 };
+		library_watch_t            g_library_watches[ max_library_watches ]{ };
+		std::atomic< std::size_t > g_library_watch_count{ };
+		const r_debug*             g_debug{ };
+		constexpr std::size_t      max_objects{ 1024 };
+		const link_map*            g_seen[ max_objects ]{ };
+		std::size_t                g_seen_count{ };
 
 		bool seen( const link_map* object ) noexcept {
 			for( std::size_t index = 0; index < g_seen_count; ++index )
@@ -182,13 +190,15 @@ namespace p2sr::os {
 			const char* const slash = std::strrchr( path, '/' );
 			char              name[ 64 ]{ };
 			std::snprintf( name, sizeof( name ), "%s", slash ? slash + 1 : path );
-			g_library_loaded( name, object.l_addr, 0, g_library_context );
+			const std::size_t watches = g_library_watch_count.load( std::memory_order_acquire );
+			for( std::size_t index = 0; index < watches; ++index )
+				g_library_watches[ index ].m_loaded( name, object.l_addr, 0, g_library_watches[ index ].m_context );
 		}
 
 		// the dynamic loader calls its debugger hook whenever its list of
 		// modules changed, before a new one runs.
 		void on_modules_changed( ) {
-			if( !g_library_loaded || g_debug->r_state != r_debug::RT_CONSISTENT )
+			if( !g_library_watch_count.load( std::memory_order_acquire ) || g_debug->r_state != r_debug::RT_CONSISTENT )
 				return;
 
 			static const link_map* fresh[ max_objects ];
@@ -413,18 +423,28 @@ namespace p2sr::os {
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
-		g_debug = static_cast< const r_debug* >( dlsym( RTLD_DEFAULT, "_r_debug" ) );
-		if( !g_debug )
+		const std::size_t count = g_library_watch_count.load( std::memory_order_relaxed );
+		if( !loaded || count == max_library_watches )
 			return false;
 
-		for( const link_map* object = g_debug->r_map; object && g_seen_count < max_objects; object = object->l_next )
-			g_seen[ g_seen_count++ ] = object;
-		g_library_context = context;
-		g_library_loaded  = loaded;
-		if( take_debugger_hook( ) )
-			return true;
-		g_library_loaded = nullptr;
-		return false;
+		// the loader's debugger hook is taken once, by the first watch; the
+		// later ones join its list.
+		if( !count ) {
+			g_debug = static_cast< const r_debug* >( dlsym( RTLD_DEFAULT, "_r_debug" ) );
+			if( !g_debug )
+				return false;
+
+			for( const link_map* object = g_debug->r_map; object && g_seen_count < max_objects; object = object->l_next )
+				g_seen[ g_seen_count++ ] = object;
+			if( !take_debugger_hook( ) ) {
+				g_seen_count = 0;
+				return false;
+			}
+		}
+
+		g_library_watches[ count ] = { loaded, context };
+		g_library_watch_count.store( count + 1, std::memory_order_release );
+		return true;
 	}
 
 	std::size_t capture_stack( void** frames, std::size_t max ) noexcept {

@@ -246,6 +246,14 @@ namespace p2sr::game {
 			// through its screen centre.
 			signatures.crosshair_dots          = "55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C";
 			signatures.crosshair_dots_prologue = 6;
+
+			// the server plugin block (#933): the vdf's "file" read
+			// (KeyValues::GetString) and the call it feeds, in
+			// CServerPlugin::LoadPlugins; the callee is LoadPlugin( file ),
+			// thiscall, from its start through its CPlugin's construction.
+			signatures.server_plugin_load_call      = "6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8";
+			signatures.xref_server_plugin_load_call = 39;
+			signatures.server_plugin_load           = "55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00";
 			return signatures;
 		}
 

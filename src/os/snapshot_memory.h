@@ -80,6 +80,9 @@ namespace p2sr::os {
 	// loaded is called right after a module is mapped, before its own
 	// initialisation runs, with its lower-case file name. it runs under the
 	// loader lock: it must not load a module or wait for another thread.
+	// up to four watches (instant savestates, the server plugin block), each
+	// called in the order it was added; false when there's no room or the
+	// OS's notification can't be had. they are added before the engine loads.
 	using library_loaded_fn_t = void ( * )( const char* name, std::uintptr_t base, std::size_t size, void* context );
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept;
 

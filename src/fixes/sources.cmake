@@ -18,6 +18,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/load_uncap.cpp
   src/fixes/no_focus_sleep.cpp
   src/fixes/occlusion_skip.cpp
+  src/fixes/plugin_block.cpp
   src/fixes/partner_view.cpp
   src/fixes/splitscreen_fullscreen.cpp
   src/fixes/projected_frustum.cpp
