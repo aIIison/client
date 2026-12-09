@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // the Video, Audio and Controls pages in Settings (#142, #424): one document
 // (screens/game_options/game_options.rml) added as a screen per page, all
@@ -127,6 +128,10 @@ namespace p2sr::game_options {
 	private:
 		// the model changed: the document and the navigation show it.
 		void publish( );
+		// a page opened: only what that changes (publish_opened).
+		void publish_opened( );
+		// the scalars both work out from the model, and the navigation's.
+		void prepare( );
 
 		// the focused row: Left or Right (direction), and Enter.
 		void change( std::int32_t direction, bool shift );
@@ -157,12 +162,13 @@ namespace p2sr::game_options {
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };
 
-		// bound scalars: the page showing and its id, the search and
-		// how many of the page's options it lists. the sub-section
-		// highlighted, and where the list scrolls, are the navigation's
-		// ("subsection", SettingsScreen::bind_navigation).
+		// the page showing; each page's document shows its own (its body's
+		// p2sr-screen, #941), so it isn't bound.
 		std::int32_t m_page{ };
-		char         m_page_id[ 16 ]{ "video" };
+
+		// bound scalars. the sub-section highlighted, and where the list
+		// scrolls, are the navigation's ("subsection",
+		// SettingsScreen::bind_navigation).
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
 
@@ -192,5 +198,9 @@ namespace p2sr::game_options {
 
 		// capture_setting_bind's bind, until Controls shows.
 		char m_pending_bind[ 96 ]{ };
+
+		// the rows and sub-sections as the documents last read them.
+		std::vector< option_row_t >     m_shown_rows;
+		std::vector< option_section_t > m_shown_sections;
 	};
 }

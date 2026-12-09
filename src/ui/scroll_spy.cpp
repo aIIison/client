@@ -139,8 +139,12 @@ namespace p2sr {
 				const int     wanted  = GetAttribute< int >( "row", -1 );
 				Rml::Element* heading{ };
 				Rml::Element* row{ };
+				// rows that don't show (another page's, in a document that
+				// holds several, #941) are passed over.
 				for( int index = 0; index < list.GetNumChildren( ); ++index ) {
 					Rml::Element* child = list.GetChild( index );
+					if( !child->IsVisible( ) )
+						continue;
 					if( section >= 0 && child->GetAttribute< int >( section_attribute, -1 ) == section )
 						heading = child;
 					if( wanted >= 0 && child->GetAttribute< int >( row_attribute, -1 ) == wanted )

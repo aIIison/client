@@ -19,6 +19,7 @@ namespace p2sr::settings {
 		owner,    // a section of a client page, or a mod on Mod settings
 		section,  // a mod's section under its name
 		setting,
+		none,  // a blank row after the page's (listed_count)
 	};
 
 	// what a row's menu offers (#609), as bits: its "only in…" conditions,
@@ -216,9 +217,17 @@ namespace p2sr::settings {
 			return m_rows.data( );
 		}
 
-		// the live count RML reads; stable address.
+		// the page's rows.
 		const std::size_t* row_count( ) const noexcept {
 			return &m_count;
+		}
+
+		// the live count RML reads; stable address: the page's rows, then
+		// blank ones (row_kind_t::none) up to the most a page had, so a page
+		// turn changes the rows in place instead of making and removing
+		// them (#941).
+		const std::size_t* listed_count( ) const noexcept {
+			return &m_listed;
 		}
 
 		// a row's state the config doesn't hold (#263), e.g. a feature row
@@ -281,11 +290,13 @@ namespace p2sr::settings {
 		bool                         changed( bool result );
 		void                         jump( std::int32_t section, std::int32_t row, bool instant );
 		void                         mark_focus( );                                          // each row's m_focused
+		void                         blank_rows( );                                          // the listed rows after the page's
 		std::int32_t                 row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
 		Config&                                      m_config;
 		std::array< row_t, max_rows >                m_rows{ };
 		std::size_t                                  m_count{ };
+		std::size_t                                  m_listed{ };
 		std::array< list_page_t, layout_page_count > m_pages{ };
 		std::array< std::size_t, layout_page_count > m_layouts{ };  // each shown page's place in layout_pages
 		std::size_t                                  m_page_count{ };

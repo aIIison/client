@@ -802,12 +802,16 @@ namespace p2sr {
 	// drawn and taking the keys. a closing screen takes none either.
 	void UiBackend::route_pointer( ) {
 		const screen_t* top = top_screen( );
+		// pointer-events is inherited: setting it, even to the value it has,
+		// restyles every element of the document, and a hidden one updates
+		// in full on its next frame (#941). Only a change is made.
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_document )
 				continue;
-			if( &screen == top )
+			const bool blocked = screen.m_document->GetLocalProperty( Rml::PropertyId::PointerEvents ) != nullptr;
+			if( &screen == top && blocked )
 				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-			else
+			else if( &screen != top && !blocked )
 				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 		}
 	}
@@ -1902,7 +1906,11 @@ namespace p2sr {
 			return;
 
 		screen.m_document = m_context->LoadDocument( screen.m_path );
-		screen.m_style    = adopt( screen.m_document );
+		// its screen's id, so a document added as several screens (the game
+		// options pages) can style each one: body[p2sr-screen=...] (#941).
+		if( screen.m_document )
+			screen.m_document->SetAttribute( "p2sr-screen", screen.m_id );
+		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
 	}
 
