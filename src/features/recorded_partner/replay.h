@@ -123,6 +123,8 @@ namespace p2sr::recorded_partner {
 	// view_at and path_at between two ticks (#919): the run's view and place
 	// part of the way from one tick to the next, as the client draws them
 	// between its positions. across a portal, the place of the tick before.
+	// the view goes from one packet's to the next's when they are at most
+	// max_step apart (#922), across a portal the next's at once.
 	bool view_at( const std::vector< demos::demo_usercmd_t >& commands, const std::vector< demos::demo_moment_t >& moments, std::int32_t moments_lag, double tick,
 	              vector_t& angles ) noexcept;
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, double tick, path_t& path ) noexcept;
