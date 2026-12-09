@@ -3,6 +3,8 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/attempts/attempt_stats.cpp
   src/features/attempts/attempts.cpp
+  src/features/board_submit/board_submit.cpp
+  src/features/board_submit/board_submitter.cpp
   src/features/crosshair/crosshair.cpp
   src/features/crosshair/crosshair_shapes.cpp
   src/features/crosshair/crosshair_pictures.cpp

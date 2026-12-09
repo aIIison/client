@@ -132,8 +132,13 @@ namespace p2sr::os {
 			headers += L"If-None-Match: " + to_wide( request.m_if_none_match ) + L"\r\n";
 		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
 			headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
+		if( content_type && content_type[ 0 ] )
+			headers += L"Content-Type: " + to_wide( content_type ) + L"\r\n";
 
-		const BOOL sent = WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ), headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
+		// a POST's body goes with the request in one piece.
+		const LPVOID data = body_size ? const_cast< void* >( body ) : WINHTTP_NO_REQUEST_DATA;
+		const auto   length = static_cast< DWORD >( body_size );
+		const BOOL   sent = WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ), headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), data, length, length, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
 			return failure( response, "send" );
 

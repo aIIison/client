@@ -102,23 +102,10 @@ namespace p2sr::update_check {
 			cache.m_notified   = json::text( root, "notified" );
 		}
 
-		// a JSON string; the values are versions, URLs and short reasons.
-		std::string quoted( const std::string& text ) {
-			std::string out{ "\"" };
-			for( const char character : text ) {
-				if( character == '"' || character == '\\' )
-					out += '\\';
-				if( static_cast< unsigned char >( character ) >= ' ' )
-					out += character;
-			}
-
-			return out + "\"";
-		}
-
 		bool write_cache( const std::string& path, const cache_t& cache ) {
 			return write_file( path, "{\n  \"checked_at\": " + std::to_string( cache.m_checked_at ) + ",\n  \"reached\": " + ( cache.m_reached ? "true" : "false" ) +
-			                             ",\n  \"latest\": " + quoted( cache.m_latest ) + ",\n  \"page\": " + quoted( cache.m_page ) +
-			                             ",\n  \"problem\": " + quoted( cache.m_problem ) + ",\n  \"notified\": " + quoted( cache.m_notified ) + "\n}\n" );
+			                             ",\n  \"latest\": " + json::quoted( cache.m_latest ) + ",\n  \"page\": " + json::quoted( cache.m_page ) +
+			                             ",\n  \"problem\": " + json::quoted( cache.m_problem ) + ",\n  \"notified\": " + json::quoted( cache.m_notified ) + "\n}\n" );
 		}
 
 		// one GET into the cache; false with the reason when it didn't give a

@@ -445,4 +445,16 @@ namespace p2sr::json {
 
 		return { };
 	}
+
+	std::string quoted( const std::string& text ) {
+		std::string out{ "\"" };
+		for( const char character : text ) {
+			if( character == '"' || character == '\\' )
+				out += '\\';
+			if( static_cast< unsigned char >( character ) >= ' ' )
+				out += character;
+		}
+
+		return out + "\"";
+	}
 }
