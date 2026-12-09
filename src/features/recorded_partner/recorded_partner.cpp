@@ -115,6 +115,7 @@ namespace p2sr::recorded_partner {
 		m_replay.clear( );
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
+		m_demo_path.clear( );
 		m_last_cue = 0;
 	}
 
@@ -157,7 +158,11 @@ namespace p2sr::recorded_partner {
 	// asks the boards for the partner's demo until it is there; then reads
 	// it on a thread of its own.
 	void RecordedPartner::fetch( ) {
-		char               path[ 512 ];
+		char path[ 512 ];
+		if( !m_demo_path.empty( ) ) {
+			fetch_other( );
+			return;
+		}
 		std::int32_t       ticks{ };
 		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ), &ticks );
 		switch( state ) {
@@ -178,8 +183,26 @@ namespace p2sr::recorded_partner {
 			break;
 		}
 
-		m_fetching = false;
-		m_replay.load( path, robot_slot( m_robot ), ticks );
+		m_demo_path  = path;
+		m_demo_ticks = ticks;
+		fetch_other( );
+	}
+
+	// the other robot's demo of the run, for the run's timer when the
+	// partner's hasn't it (#954): a guest's demo can begin after the timer
+	// started. without it the partner plays all the same, placed by the
+	// run's time.
+	void RecordedPartner::fetch_other( ) {
+		char               path[ 512 ];
+		const robot_t      other = m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, other, path, sizeof( path ), nullptr );
+		if( state == demo_state_t::unknown || state == demo_state_t::downloading )
+			return;
+
+		const bool usable = state == demo_state_t::ready && m_demo_path != path;
+		m_fetching        = false;
+		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ } );
+		m_demo_path.clear( );
 	}
 
 	void RecordedPartner::take_loaded( ) {
@@ -191,9 +214,11 @@ namespace p2sr::recorded_partner {
 		}
 
 		const replay_demo_t& demo = m_replay.demo( );
-		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d to %d, its first command at %d, "
+		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
 		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops\n",
 		               m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
+		               demo.m_shared_timer ? "the timer's start in the other robot's demo" : demo.m_timer_start >= 0 ? "its timer's start"
+		                                                                                                             : "placed by the run's time",
 		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
 		               demo.m_drops.size( ) );
 		name_partner( );
