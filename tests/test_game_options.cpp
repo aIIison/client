@@ -1219,7 +1219,7 @@ namespace p2sr::tests {
 			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
 		}
 
-		// Key & conditions has no button (#914): a right press on a number
+		// Key & conditions has no button (#913): a right press on a number
 		// row opens its value-bind bar and moves the focus there; a left
 		// press, or a right one on a switch, doesn't.
 		bool test_row_right_click( ) {

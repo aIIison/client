@@ -19,8 +19,9 @@
 		section) fades in only when it would change something (row.changed).
 		A row with a menu (#609: where it acts and its binds,
 		features/settings/row_menu.h) opens it, "Key & conditions", on a
-		right-click or Shift+Enter, under the row's controls; there is no
-		button for it. row.tag is where it acts, when limited.
+		right-click or Shift+Enter, under the row's controls, and the row is
+		highlighted while it is open; there is no button for it. row.tag is
+		where it acts, when limited.
 		The keyboard's row (row.focused, #872) has the focus ring and scrolls
 		into view; the hints under the list name its keys.
 		The search (#610, features/settings/settings_search.h) lists results in
@@ -134,7 +135,7 @@
 						</div>
 					</div>
 					<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
-					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
+					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.focused"/>{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
 							<div class="setting-description">{{ row.description }}</div>

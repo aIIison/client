@@ -591,7 +591,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Key & conditions has no button (#914): a right press on a row opens
+		// Key & conditions has no button (#913): a right press on a row opens
 		// its menu, a left one doesn't, and a row without one gets none.
 		bool test_row_right_click( ) {
 			fake_client_t     client;
