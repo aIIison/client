@@ -1,4 +1,5 @@
 #include "ghost/ghost.h"
+#include "demos/demo_runner.h"
 #include "files.h"
 #include "test_demo_files.h"
 #include "test_support.h"
@@ -570,6 +571,37 @@ namespace p2sr::tests {
 			return waiting && wr && kept && restarted && back && held && pb && missing;
 		}
 
+		// a single player board run's ghost runs on the run's own clock (#928):
+		// its demo's first position is where the run's timer started, 4 ticks
+		// before the demo's first tick on Propulsion Intro's #1 run
+		// (demos::run_start_tick), so the ghost is at the demo's tick t at the
+		// timer's t + 4. a demo without the timer is placed by the run's time,
+		// as before: one ending at 29 that is a 40 tick run starts 11 before it.
+		bool test_ghost_run_clock( ) {
+			std::vector< demos::demo_position_t > positions;
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				positions.push_back( { tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f } } );
+			demos::keep_run_from( positions, -4 );
+			std::vector< sample_t > samples;
+			demo_samples( positions.data( ), positions.size( ), samples );
+			const auto at = [ & ]( double tick ) {
+				std::size_t cursor{ };
+				vector_t    position{ }, angles{ };
+				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x : -1.0f;
+			};
+			const bool timed = samples.size( ) == 31 && near( at( 0.0 ), 0.0f ) && near( at( 4.0 ), 0.0f ) && near( at( 14.0 ), 100.0f ) && near( at( 33.0 ), 290.0f );
+
+			const TempFolder                      folder{ "ghost_run_clock" };
+			const std::string                     file = std::string{ folder.path( ) } + "/run.dem";
+			std::vector< demos::demo_position_t > read;
+			const bool                            untimed = write_file( file, walking_demo( "sp_a3_speed_ramp" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 &&
+			                     read.front( ).m_tick == -11 && demo_samples( read.data( ), read.size( ), samples ) == 31 && samples[ 1 ].m_tick == 11;
+
+			if( !( timed && untimed ) )
+				std::printf( "  run clock: timed %d (%.1f %.1f) untimed %d\n", timed, static_cast< double >( at( 4.0 ) ), static_cast< double >( at( 14.0 ) ), untimed );
+			return timed && untimed;
+		}
+
 		// the ghost is where its runner was at the timer's time (#716): for a
 		// demo that started late, through a savestate that takes the timer
 		// back, and while a watched demo plays and seeks.
@@ -622,6 +654,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "ghost timeline", test_ghost_timeline },
+		    { "ghost run clock", test_ghost_run_clock },
 		    { "ghost race choice", test_race_choice },
 		    { "ghost look", test_ghost_look },
 		    { "ghost model", test_ghost_model },

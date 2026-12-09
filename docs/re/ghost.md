@@ -173,6 +173,14 @@ ticks in (Laser Catapult: 128 ticks late, height -186; other runs are at -185 an
 ghost waits there until the timer reaches it. Four more demos are over 1200 ticks short: not the
 whole run, so they play from their start.
 
+Those few ticks matter (#928): the run's own challenge mode timer, which a single player demo's
+packets carry, places the run to the tick (`demos::run_start_tick`, demo_playback.md "Where a
+single player run sits in its demo"). Propulsion Intro's #1 run started 4 ticks before its demo's
+first tick and finished 3 before its last, so placing it by the board's time put the ghost 3 ticks
+behind the run. A single player ghost now starts where the timer did
+(`demos::read_run_positions_file`, as the board run's splits); a demo without the timer is still
+placed by the run's time, and a late one still waits at its first position.
+
 A coop demo starts when its player has loaded in, and
 the timer starts later: the Doors WR (374 ticks) has a host demo of 626 ticks and a guest demo of 421.
 Both end with the run, within 3 ticks by the server tick in their packets. So the run is the last
