@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Toasts fit their text and keep clear of footers
+**Decision:** On the main menu, a toast whose text wraps to two lines (the blocked-plugin notice)
+had its top line cut off, and the toast stack covered the screen's key hints at the bottom and
+the backdrop's caption. Toasts should grow to fit one, two or three lines, the stack should stay
+clear of every screen's footer and the screen edges, the movement should stay tweened, and the
+plugin notice should be worded more tightly.
+**Means:** #945: each toast's slot follows the toast's laid-out height (and the UI reads the
+screen size before applying queued toasts), and the stack rises above any open screen's
+`.footer`, `.hints` and `.backdrop-caption` (the playback bar's `toast-clear` id became
+`.footer`). The notice now reads "Blocked the server plugin <name>: P2SR Client doesn't load
+other plugins". ui_sandbox has `--toasts one|long|stack`.
+
 ### 2026-12-09 · maintainer · A setting keeps co-op's partner view open
 **Decision:** Players keep co-op's remote view (the partner's picture) open with a bind that adds
 `+remote_view` after another command, which works only because the engine never sends that

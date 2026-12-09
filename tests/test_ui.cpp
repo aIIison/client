@@ -188,8 +188,17 @@ namespace p2sr::tests {
 			const float middle = toast_stack::clear( start, { 1100.0f, 300.0f, 160.0f, 120.0f }, 1280.0f, 720.0f, dp );
 			const float hidden = toast_stack::clear( start, { 1050.0f, 560.0f, 0.0f, 0.0f }, 1280.0f, 720.0f, dp );
 			const float low    = toast_stack::clear( 300.0f, { 1050.0f, 660.0f, 200.0f, 30.0f }, 1280.0f, 720.0f, dp );
+			// the main menu (#945): the stack keeps above both the full-width
+			// footer and the backdrop's caption over it.
+			const float footer  = toast_stack::clear( start, { 0.0f, 668.8f, 1280.0f, 51.2f }, 1280.0f, 720.0f, dp );
+			const float caption = toast_stack::clear( footer, { 1048.0f, 636.8f, 180.0f, 16.0f }, 1280.0f, 720.0f, dp );
+			const bool  menu    = footer == 720.0f - 668.8f + toast_stack::clearance_dp * dp && caption == 720.0f - 636.8f + toast_stack::clearance_dp * dp;
+			// a slot refits when its toast wrapped to another line or the dp
+			// changed, and not for less than half a pixel.
+			const bool refits = toast_stack::refit( 47.0f, 66.0f ) && toast_stack::refit( 66.0f, 47.0f ) && toast_stack::refit( 0.0f, 47.0f ) && !toast_stack::refit( 47.0f, 47.3f ) &&
+			                    !toast_stack::refit( 47.3f, 47.0f );
 			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp && bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
-			       hidden == start && low == 300.0f;
+			       hidden == start && low == 300.0f && menu && refits;
 		}
 
 		// a checked-in JPEG under tests/fixtures/ui. They were made with
