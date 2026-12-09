@@ -224,6 +224,7 @@ add_executable(p2sr_tests
   tests/test_console.cpp
   tests/test_modpacks.cpp
   tests/test_update_check.cpp
+  tests/test_board_submit.cpp
   tests/test_settings.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)

@@ -633,7 +633,7 @@ namespace p2sr {
             static_cast< Client* >( context )->m_ui.toast( text );
 		};
 		sources.m_log = []( void*, const char* line ) {
-            console_print_line( nullptr, line );
+			console_print_line( nullptr, line );
 		};
 		sources.m_changed = member_callback< &Client::board_submit_changed >;
 		sources.m_context = this;

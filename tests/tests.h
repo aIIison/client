@@ -57,5 +57,6 @@ namespace p2sr::tests {
 	test_table_t console_tests( ) noexcept;
 	test_table_t modpacks_tests( ) noexcept;
 	test_table_t update_check_tests( ) noexcept;
+	test_table_t board_submit_tests( ) noexcept;
 	test_table_t settings_tests( ) noexcept;
 }

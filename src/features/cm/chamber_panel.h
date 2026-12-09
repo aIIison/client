@@ -86,7 +86,7 @@ namespace p2sr::cm {
 		bool ( *m_partner_offered )( void* context ){ };
 		// what board submission did with a PB set with the client (#937),
 		// for the PB history; null leaves it out.
-		const char* ( *m_submit_label )( void* context, const char* map, std::int32_t ticks ){ };
+		const char* ( *m_submit_label )(void* context, const char* map, std::int32_t ticks){ };
 	};
 
 	// the panel's choice row (a dropdown): what the timer's splits compare

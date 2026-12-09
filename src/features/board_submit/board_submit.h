@@ -93,7 +93,7 @@ namespace p2sr::board_submit {
 		std::uint32_t m_tries{ };     // sends that failed and are tried again
 		std::int64_t  m_next_try{ };  // unix seconds; 0 at once
 		entry_state_t m_state{ entry_state_t::queued };
-		std::string   m_note;            // why it ended as it did, for the log
+		std::string   m_note;             // why it ended as it did, for the log
 		std::int64_t  m_changelog_id{ };  // the boards' row, when they said
 	};
 
@@ -308,6 +308,11 @@ namespace p2sr::board_submit {
 		// runs waiting to be sent, as the game thread last heard.
 		std::size_t waiting( ) const noexcept;
 
+		// nothing is being sent and every answer was taken (for tests).
+		bool idle( ) const noexcept {
+			return !m_busy.load( std::memory_order_relaxed ) && !m_has_messages.load( std::memory_order_acquire );
+		}
+
 		// whether the finish line tells of a run that went wrong.
 		bool finish_problem( ) const noexcept {
 			return m_finish_problem;
@@ -343,21 +348,21 @@ namespace p2sr::board_submit {
 		};
 
 		// board_submitter.cpp
-		void        kick( );
-		void        listen( bool on );
-		void        set_state( link_state_t state );
-		void        set_finish_line( const char* text, bool problem = false );
-		void        say( const char* toast, const char* line ) const;
-		void        changed( );
-		void        deliver( );
-		std::int64_t now( ) const;
-		static void on_frame( void* context, const frame_event_t& event );
-		static void work( void* context, const std::atomic_bool& cancel );
-		void        load( );
-		void        check_key( const std::atomic_bool& cancel );
-		bool        send_one( const std::atomic_bool& cancel );
+		void                kick( );
+		void                listen( bool on );
+		void                set_state( link_state_t state );
+		void                set_finish_line( const char* text, bool problem = false );
+		void                say( const char* toast, const char* line ) const;
+		void                changed( );
+		void                deliver( );
+		std::int64_t        now( ) const;
+		static void         on_frame( void* context, const frame_event_t& event );
+		static void         work( void* context, const std::atomic_bool& cancel );
+		void                load( );
+		void                check_key( const std::atomic_bool& cancel );
+		bool                send_one( const std::atomic_bool& cancel );
 		os::http_response_t post( const std::string& url, const std::string& key, const form_part_t* parts, std::size_t count, std::string& body, const std::atomic_bool& cancel ) const;
-		void        save( );
+		void                save( );
 
 		sources_t    m_sources{ };
 		bool         m_installed{ };

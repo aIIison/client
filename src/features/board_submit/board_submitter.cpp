@@ -435,7 +435,7 @@ namespace p2sr::board_submit {
 		if( self.m_since_check < 1.0f )
 			return;
 
-		self.m_since_check = 0.0f;
+		self.m_since_check     = 0.0f;
 		const std::int64_t due = self.m_next_due.load( std::memory_order_relaxed );
 		if( due && self.now( ) >= due && !self.m_busy.load( std::memory_order_relaxed ) )
 			self.kick( );
@@ -526,12 +526,12 @@ namespace p2sr::board_submit {
 				finish = "Not submitted: your time on the boards is as fast";
 				break;
 			case entry_state_t::rejected:
-				toast  = "The boards refused " + run + ": " + message.m_note;
+				toast   = "The boards refused " + run + ": " + message.m_note;
 				finish  = "The boards refused it";
 				problem = true;
 				break;
 			case entry_state_t::failed:
-				toast  = "Couldn't submit " + run + ": " + message.m_note;
+				toast   = "Couldn't submit " + run + ": " + message.m_note;
 				finish  = "Couldn't be submitted to the boards";
 				problem = true;
 				break;
@@ -764,10 +764,10 @@ namespace p2sr::board_submit {
 				entry.m_state = entry_state_t::not_pb;
 				entry.m_note  = "the boards have " + std::to_string( pb ) + " cs";
 			} else {
-				const std::string   score     = std::to_string( entry.m_score );
-				const std::string   file_name = base_name( entry.m_demo );
-				const form_part_t   parts[]{ map_part, { "score", nullptr, score.c_str( ), score.size( ) }, { "demoFile", file_name.c_str( ), demo.data( ), demo.size( ) } };
-				const outcome_t     sent = outcome( response = post( leaderboard::api_v2_url( base.c_str( ), "auto-submit" ), account.m_key, parts, 3, body, cancel ) );
+				const std::string score     = std::to_string( entry.m_score );
+				const std::string file_name = base_name( entry.m_demo );
+				const form_part_t parts[]{ map_part, { "score", nullptr, score.c_str( ), score.size( ) }, { "demoFile", file_name.c_str( ), demo.data( ), demo.size( ) } };
+				const outcome_t   sent = outcome( response = post( leaderboard::api_v2_url( base.c_str( ), "auto-submit" ), account.m_key, parts, 3, body, cancel ) );
 				if( response.m_status == os::http_status_t::cancelled )
 					stopped = true;
 				else if( sent == outcome_t::ok ) {

@@ -83,7 +83,7 @@ namespace p2sr::cm {
 		std::size_t ( *m_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
 		// what board submission (#937) did with a run set with the client:
 		// "submitted", "sending", "not sent"; null for nothing (or no source).
-		const char* ( *m_submit_label )( void* context, const char* map, std::int32_t ticks ){ };
+		const char* ( *m_submit_label )(void* context, const char* map, std::int32_t ticks){ };
 	};
 
 	// one chamber row, as RML binds it.
