@@ -147,8 +147,9 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? robot_slot( m_robot ) : -1;
 		}
 
-		// the partner on map, its demo taken: the run's server ticks its
-		// level start stands for and of its last command. false otherwise.
+		// the partner on map, its demo taken: the run's server ticks of its
+		// start (its timer's, when the demo has it) and of its last command.
+		// false otherwise.
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
 
 		// pull-backs since the partner started.
@@ -177,6 +178,7 @@ namespace p2sr::recorded_partner {
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
+		static void on_timer_start( void* context, const cm_timer_start_event_t& event );
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );

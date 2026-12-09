@@ -360,6 +360,15 @@ namespace p2sr {
 		// thread only; the source is cleared when the bridge is removed.
 		bool set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept;
 
+		// a player's (0, 1) view angles on this client, as the client's next
+		// command takes them and its view shows them (#916): only for the
+		// splitscreen player the client is acting for now (the one player
+		// outside split screen). false otherwise, or without the engine's
+		// client. it changes what the player's client sends: only practice
+		// or test features may call it. game thread only.
+		bool set_view_angles( std::int32_t player, const vector_t& angles ) noexcept;
+		bool view_angles( std::int32_t player, vector_t& angles ) noexcept;
+
 		// one player (0 blue, 1 orange) as the server had it at its last
 		// tick, whichever of them the keyboard plays (the game state names
 		// them from the controlled one's side): m_known is false when that

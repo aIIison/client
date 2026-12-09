@@ -59,7 +59,7 @@ namespace p2sr::recorded_partner {
 		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
-		                events.add_listener< portal_placed_event_t >( &on_portal, this );
+		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this );
 		m_installed = ok;
 		if( !ok )
 			remove( );
@@ -131,7 +131,7 @@ namespace p2sr::recorded_partner {
 	// blue one is the first, whose name is the player's own Steam name
 	// (docs/re/coop.md, "The second player's name").
 	void RecordedPartner::name_partner( ) {
-		if( !m_sources.m_name || m_replay.level_start( ) < 0 || !m_replay.ready( ) )
+		if( !m_sources.m_name || m_replay.start_tick( ) < 0 || !m_replay.ready( ) )
 			return;
 		const char* runner = m_replay.demo( ).m_runner;
 		if( m_robot != robot_t::orange || !runner[ 0 ] ) {
@@ -232,6 +232,13 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 		partner.name_partner( );
+	}
+
+	// the run's time is ours: it starts where our timer starts (#916).
+	void RecordedPartner::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
+		auto& partner = *static_cast< RecordedPartner* >( context );
+		if( partner.armed( ) )
+			partner.m_replay.timer_started( event.m_tick );
 	}
 
 	void RecordedPartner::on_mode( void* context, const mode_changed_event_t& event ) {

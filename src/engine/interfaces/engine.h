@@ -96,6 +96,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t con_is_visible_slot{ 11 };
 		static constexpr std::size_t get_local_player_slot{ 12 };
 		static constexpr std::size_t get_view_angles_slot{ 18 };
+		static constexpr std::size_t set_view_angles_slot{ 19 };
 		static constexpr std::size_t world_to_screen_matrix_slot{ 37 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
 		static constexpr std::size_t key_binding_for_key_slot{ 22 };
@@ -139,6 +140,12 @@ namespace p2sr::sdk {
 		// three floats (docs/re/engine_events.md).
 		void GetViewAngles( float* angles ) {
 			call_virtual< void, float* >( this, get_view_angles_slot, angles );
+		}
+
+		// sets the active splitscreen slot's view angles, each normalised to
+		// -180..180; NaNs are refused (docs/re/engine_events.md).
+		void SetViewAngles( const float* angles ) {
+			call_virtual< void, const float* >( this, set_view_angles_slot, angles );
 		}
 
 		bool IsInGame( ) {
