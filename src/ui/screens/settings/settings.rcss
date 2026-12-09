@@ -67,7 +67,12 @@ body {
 	border-color: #FFFFFF0F;
 }
 
-.nav-page.selected {
+/* the game options pages' document picks its own entry by its screen
+   (game_options.rml, #941). */
+.nav-page.selected,
+body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-page,
+body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-page,
+body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-page {
 	color: #FFFFFF;
 	background-color: #5B9DFF1F;
 	border-color: #5B9DFF59;
@@ -104,10 +109,13 @@ body {
 	row-gap: 8dp;
 }
 
+/* the page takes the width the navigation leaves: sized from that, not
+   from its content, which a flex box would lay out once more, the whole
+   list with it, only to measure it (#941). */
 .settings-main {
 	display: flex;
 	flex-direction: column;
-	flex: 1 1 auto;
+	flex: 1 1 0dp;
 	gap: 20dp;
 	min-width: 0dp;
 }

@@ -7,7 +7,8 @@
 // that shows all its sections one under the other. Put <scroll-spy> in the
 // scrolling element, and give each of that element's children (its rows)
 // spy-row="their index" and, on a section's heading, spy-section="the
-// section's index" (-1 on other rows). While the list scrolls, the element
+// section's index" (-1 on other rows); rows that don't show (display: none)
+// don't count. While the list scrolls, the element
 // sends a "spy" event (ev.section) when the section in view changes. When
 // its serial attribute changes, it scrolls the list itself: the heading of
 // its section attribute to the top, its row attribute's row (-1 for none)

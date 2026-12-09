@@ -365,21 +365,28 @@ namespace p2sr::settings {
 
 	void SettingsScreen::publish_navigation( ) {
 		// the list's pages, then the added ones.
-		m_nav_count = 0;
+		decltype( m_nav ) nav{ };
+		std::size_t       count = 0;
 		for( std::size_t index = 0; index < m_model.page_count( ); ++index ) {
-			page_t& page = m_nav[ m_nav_count ];
-			page         = { };
-			page.m_index = static_cast< std::int32_t >( m_nav_count++ );
+			page_t& page = nav[ count ];
+			page.m_index = static_cast< std::int32_t >( count++ );
 			copy_text( page.m_id, m_model.pages( )[ index ].m_id );
 			copy_text( page.m_label, m_model.pages( )[ index ].m_label );
 			copy_text( page.m_screen, screen_id );
 		}
 		for( std::size_t index = 0; index < m_page_count; ++index ) {
-			m_nav[ m_nav_count ]         = m_pages[ index ];
-			m_nav[ m_nav_count ].m_index = static_cast< std::int32_t >( m_nav_count );
-			++m_nav_count;
+			nav[ count ]         = m_pages[ index ];
+			nav[ count ].m_index = static_cast< std::int32_t >( count );
+			++count;
 		}
 
+		// the same pages again change nothing: every page's document lists
+		// them, so each would read them again (#941).
+		if( count == m_nav_count && std::memcmp( nav.data( ), m_nav.data( ), count * sizeof( page_t ) ) == 0 )
+			return;
+
+		m_nav       = nav;
+		m_nav_count = count;
 		for( const navigation_t& slot : m_navigation ) {
 			if( slot.m_model != invalid_model )
 				m_ui.dirty( slot.m_model, "pages" );
@@ -691,7 +698,7 @@ namespace p2sr::settings {
 		};
 		dropdown.m_context = this;
 
-		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
+		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.listed_count( ) ) &&
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_integer( m_handle, "list_page", &m_list_page ) &&

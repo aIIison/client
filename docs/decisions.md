@@ -26,6 +26,13 @@ screen size before applying queued toasts), and the stack rises above any open s
 `.footer`). The notice now reads "Blocked the server plugin <name>: P2SR Client doesn't load
 other plugins". ui_sandbox has `--toasts one|long|stack`.
 
+### 2026-12-09 · maintainer · Switching Settings categories must feel instant
+**Decision:** picking another category in Settings visibly hitched. A switch should take about
+one frame, with the usual fade, and the worst one well under a 60 Hz frame.
+**Means:** #941 measures every switch and removes the costs (UI restyling, layout, re-reading the
+display's modes and data updates on every page turn); `tests/game/settings_switch.cfg` tours the
+categories in the game with the frames traced.
+
 ### 2026-12-09 · maintainer · A setting keeps co-op's partner view open
 **Decision:** Players keep co-op's remote view (the partner's picture) open with a bind that adds
 `+remote_view` after another command, which works only because the engine never sends that
