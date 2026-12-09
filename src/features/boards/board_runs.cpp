@@ -2,6 +2,7 @@
 
 #include "boards.h"
 #include "cm_maps.h"
+#include "demos/demo_runner.h"
 #include "text.h"
 #include "ticks.h"
 #include "triggers/triggers.h"
@@ -210,17 +211,18 @@ namespace p2sr::boards {
 	}
 
 	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
-	                          std::size_t& count, std::vector< timer::path_point_t >& run_path ) {
+	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start ) {
 		count = 0;
 		run_path.clear( );
 		if( !path || !user_data || !map || !splits )
 			return run_status_t::unreadable;
 
+		const cm_map_t*                       chamber = find_cm_map( map );
 		std::vector< demos::demo_position_t > positions;
-		if( !demos::read_positions_file( path, positions ) || positions.empty( ) )
+		if( !demos::read_run_positions_file( path, chamber && chamber->m_mode != cm_mode_t::coop, final_ticks, positions ) || positions.empty( ) )
 			return run_status_t::unreadable;
-
-		demos::keep_run( positions, final_ticks );
+		if( run_start )
+			*run_start = positions.front( ).m_tick;
 
 		// without split triggers (or with ones positions can't replay), the
 		// pace against the run's path is what is left.

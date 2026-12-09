@@ -4,6 +4,7 @@
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
+#include "demos/demo_runner.h"
 #include "demos/demo_signals.h"
 #include "demos/demo_timing.h"
 #include "demos/demo_usercmds.h"
@@ -1028,7 +1029,9 @@ namespace p2sr::tests {
 			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) && std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;
 			watched.flush( );
 
-			// playback: the demo's first tick is the run's tenth.
+			// playback: without the run's own timer in the demo, its time (40)
+			// ends with the last position (29), so the first tick is the run's
+			// 11th, as a board run's replay has it.
 			game_state_t  state{ };
 			std::uint64_t frame = 0;
 			const auto    play  = [ & ]( std::int32_t tick ) {
@@ -1039,12 +1042,12 @@ namespace p2sr::tests {
 			state.m_demo_playback     = true;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
 			play( 500 );
-			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 10 && timer.split_count( ) == 0;
+			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 11 && timer.split_count( ) == 0;
 			play( 515 );
-			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 20;
+			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 21;
 			play( 540 );
 			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.ticks( ) == 40 && timer.split_count( ) == 2 &&
-			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 30;
+			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 31;
 
 			// nothing was stored.
 			watched.remove( );
@@ -1057,6 +1060,72 @@ namespace p2sr::tests {
 				             untouched, timer.ticks( ), static_cast< unsigned >( timer.split_count( ) ) );
 
 			return names && kinds && times && other && armed && started && door && done && untouched;
+		}
+
+		// #923: a single player run's splits from its demo count from its own
+		// timer's start, which its packets' server ticks place on the demo's
+		// ticks: the timer started 4 ticks before the demo's first (as
+		// Propulsion Intro's #1 run, whose timer reads 4 ticks at its first
+		// packet), so a zone the demo's player reaches at its tick 9 is the
+		// run's tick 13.
+		bool test_run_start( ) {
+			const float                                interval = 1.0f / 60.0f;
+			const std::vector< demos::runner_state_t > timer{ { 100, 4.0f / 60.0f, false, true }, { 102, 6.0f / 60.0f, false, true }, { 129, 33.0f / 60.0f, false, true } };
+			std::vector< demos::server_tick_t >        ticks;
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				ticks.push_back( { tick, tick + 100, 0 } );
+
+			// the server's ticks start after the timer's (a single player demo's
+			// first packets open with sounds), or before it; a restart counts
+			// from the last start; without a timer or ticks after it, none.
+			std::int32_t start{ };
+			const bool   before  = demos::run_start_tick( timer, ticks, interval, start ) && start == -4;
+			const bool   later   = demos::run_start_tick( timer, { { 40, 150, 0 }, { 42, 152, 0 } }, interval, start ) && start == -14;
+			const bool   inside  = demos::run_start_tick( timer, { { 0, 50, 0 }, { 2, 52, 0 }, { 46, 96, 0 }, { 48, 98, 0 } }, interval, start ) && start == 46;
+			const bool   restart = demos::run_start_tick( { { 100, 4.0f / 60.0f, false, true }, { 120, 1.0f / 60.0f, false, true } }, ticks, interval, start ) && start == 19;
+			const bool   none    = !demos::run_start_tick( { { 100, -1.0f, false, true } }, ticks, interval, start ) && !demos::run_start_tick( timer, { { 0, 20, 0 } }, interval, start );
+
+			// the player walks 10 units a tick from x 5: in the Door zone (x 90
+			// to 110) from the demo's tick 9, Exit (190 to 210) from 19.
+			std::vector< demos::demo_position_t > positions;
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				positions.push_back( { tick, { static_cast< float >( tick ) * 10.0f + 5.0f, 0.0f, 0.0f } } );
+			std::vector< demos::demo_position_t > placed = positions;
+			demos::keep_run_from( placed, -4 );
+			const bool kept = placed.size( ) == 31 && placed.front( ).m_tick == -4 && placed.front( ).m_origin.m_x == 5.0f && placed[ 1 ].m_tick == 0;
+
+			const TempFolder        folder{ "demos_run_start" };
+			const std::string       root = folder.path( );
+			triggers::trigger_set_t set;
+			std::string             error;
+			if( !write_walk_set( root.c_str( ), "sp_a1_intro3" ) || !triggers::load_for_map( root.c_str( ), "sp_a1_intro3", set, error ) )
+				return false;
+			std::vector< triggers::replay_point_t > points;
+			for( const demos::demo_position_t& position : placed )
+				points.push_back( { position.m_tick, position.m_origin } );
+			split_t           splits[ 4 ]{ };
+			const std::size_t count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, 4 );
+			const bool        zones = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door" ) == 0 && splits[ 0 ].m_ticks == 13 && splits[ 1 ].m_ticks == 23;
+
+			// one starting later than its run's start loses what came before.
+			std::vector< demos::demo_position_t > trimmed = positions;
+			demos::keep_run_from( trimmed, 5 );
+			std::vector< demos::demo_position_t > after = positions;
+			demos::keep_run_from( after, 40 );
+			const bool cut = trimmed.size( ) == 25 && trimmed.front( ).m_tick == 5 && trimmed[ 1 ].m_tick == 6 && after.size( ) == 30 && after.front( ).m_tick == 0;
+
+			// a demo without the timer is placed by the run's time: walking_demo
+			// ends at 29, so 40 ticks start 11 before its first.
+			const std::string                     file = root + "/walk.dem";
+			std::vector< demos::demo_position_t > read;
+			const bool                            untimed = write_file( file, walking_demo( "sp_a1_intro3" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 && read.front( ).m_tick == -11 &&
+			                     demos::read_run_positions_file( file, true, no_time, read ) && read.size( ) == 30 && read.front( ).m_tick == 0 &&
+			                     !demos::read_run_positions_file( root + "/missing.dem", true, 40, read ) && read.empty( );
+
+			if( !( before && later && inside && restart && none && kept && zones && cut && untimed ) )
+				std::printf( "    run start: before %d later %d inside %d restart %d none %d kept %d zones %d (%u: %d %d) cut %d untimed %d\n", before, later, inside, restart, none, kept, zones,
+				             static_cast< unsigned >( count ), splits[ 0 ].m_ticks, splits[ 1 ].m_ticks, cut, untimed );
+			return before && later && inside && restart && none && kept && zones && cut && untimed;
 		}
 
 		// #545: the first packet after the sync tick whose tick is above 0;
@@ -1982,6 +2051,7 @@ namespace p2sr::tests {
 		    { "demos chapter run", test_chapter_run },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
+		    { "demos run start", test_run_start },
 		    { "demos first packet tick", test_first_packet_tick },
 		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },

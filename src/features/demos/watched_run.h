@@ -31,10 +31,10 @@ namespace p2sr::demos {
 
 	// the watched run's times, before its splits are read: final_ticks is
 	// the run's time from the demo index or the board (no_time when unknown), and the
-	// demo holds demo_ticks. a demo starts recording a few ticks after the
-	// challenge mode timer, so the run's time at its first tick is the
-	// difference; without a time the demo's end is the finish. a reset
-	// demo has no final time.
+	// demo holds demo_ticks. a demo ends with its run, so the run's time at
+	// its first tick is about the difference, until the read places the run
+	// to the tick (a single player demo by its own timer, #923); without a
+	// time the demo's end is the finish. a reset demo has no final time.
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
 
 	struct watched_run_sources_t {

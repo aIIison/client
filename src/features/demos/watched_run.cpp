@@ -132,10 +132,16 @@ namespace p2sr::demos {
 	}
 
 	void WatchedRun::read( ) {
-		std::size_t count = 0;
+		std::size_t  count = 0;
+		std::int32_t start{ };
+		bool         placed{ };
 		try {
+			// the replay places the run in the demo: by its own timer in single
+			// player, else by its time (#923).
 			std::vector< timer::path_point_t > path;
-			if( boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_coop ? m_run.m_ticks : no_time, m_splits.data( ), m_splits.size( ), count, path ) != boards::run_status_t::ready )
+			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count, path, &start );
+			placed                                    = status != boards::run_status_t::unreadable;
+			if( status != boards::run_status_t::ready )
 				count = 0;
 
 			// a coop demo starts long before its run and ends with it, and the
@@ -150,9 +156,10 @@ namespace p2sr::demos {
 			count = 0;
 		}
 
-		// the replay counts from the demo's first tick, the run's time from m_offset - m_shift.
-		for( std::size_t index = 0; index < count && !m_coop; ++index )
-			m_splits[ index ].m_ticks += m_run.m_offset - m_shift;
+		// the splits count from the run's start, start ticks into the demo:
+		// the time follows it from there.
+		if( !m_coop && placed )
+			m_run.m_offset = m_shift - start;
 		m_run.m_splits      = m_splits.data( );
 		m_run.m_split_count = count;
 		m_done.store( true, std::memory_order_release );

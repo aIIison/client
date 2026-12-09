@@ -437,6 +437,38 @@ must be checked against the runner's.
   - Left open in #916's PR.
 - **Confidence:** observed. **Status:** Windows done; the demo format is the same on Linux.
 
+### Where a single player run sits in its demo
+
+Issue #923: a board run used as the PB got its own-zone splits from its demo a tick or more off
+the run, and a watched demo another way. No new signature: the demo's own timer
+(`demos::read_runner`, above) says where the run is.
+
+- **Format:** a packet's view origin (`demos::read_positions`, at the frame's demo tick) is the
+  player's origin on the server tick its `NET_Tick` holds, in a single player demo the demo's
+  tick plus a constant. The run's time on a server tick is that tick less `timer_start_tick`.
+- **Propulsion Intro #1** (AngerySnek, board demo 74592, board 11.21 = 673 ticks; header 672
+  ticks): packets carry `NET_Tick` from demo tick 194 (server 294), so the server's tick is the
+  demo's plus 100. The timer reads 0.0667 s at server 100: it started at 96, the demo's tick -4.
+  `m_fFlags` gets on-ground at server 530 and 590, the packets where the origin bottoms out
+  (demo 430 at height 65.9, 490 at 0.0), so a demo tick's origin is the server tick's state. The
+  timer reads 11.2 at server 768 (demo 668) and stops at 673 ticks on 769 (demo 669); the demo
+  ends 3 ticks later, at 672. The origin is first in the Ramp zone at demo 434 and in Drop at
+  496: the run's 438 and 500 ticks, 7.30 and 8.33.
+- **Before:** the board path placed the run by the board's time (673 ticks back from the last
+  packet: demo tick -1, so 7.25 and 8.28). The watched path placed it by the time it was given
+  less the header's ticks (672 from the showcase's index: 7.23 and 8.26; 673 from the board:
+  7.25 and 8.28). A demo ends a few ticks after the finish and starts a few after the timer, so
+  neither places the run to the tick.
+- **Now:** `demos::run_start_tick` moves the timer's start to the demo's ticks by the first packet
+  with a server tick from then on, and `demos::read_run_positions_file` places a single player
+  run there (`keep_run_from`). `boards::replay_demo` and `WatchedRun` both use it, and the
+  watched time takes its offset from the same start. A demo without the timer, and a coop demo
+  (whose timer is the host's and whose ticks skip), is still placed by the run's time.
+- **Used by:** `boards::replay_demo` (board runs and the watched demo's splits), `WatchedRun`.
+- **How found:** reading the board demo with `read_runner`, `read_server_ticks` and
+  `read_positions` and printing the timer, the ground flag and the origin per packet.
+- **Confidence:** observed. **Status:** Windows done; the demo format is the same on Linux.
+
 ### A driven player on the screen
 
 Issue #919: in the showcase, a player driven with `p2sr_test_drive` bobbed up and down and

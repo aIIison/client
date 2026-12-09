@@ -44,11 +44,15 @@ namespace p2sr::demos {
 	}
 
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks ) {
-		if( positions.empty( ) || final_ticks <= 0 )
+		if( !positions.empty( ) && final_ticks > 0 )
+			keep_run_from( positions, positions.back( ).m_tick - final_ticks );
+	}
+
+	void keep_run_from( std::vector< demo_position_t >& positions, std::int32_t start ) {
+		if( positions.empty( ) || start > positions.back( ).m_tick )
 			return;
 
-		const std::int32_t start = positions.back( ).m_tick - final_ticks;
-		const std::int32_t late  = positions.front( ).m_tick - start;
+		const std::int32_t late = positions.front( ).m_tick - start;
 		if( late >= 0 ) {
 			if( late > 0 && late <= max_late_start )
 				positions.insert( positions.begin( ), { start, positions.front( ).m_origin } );
