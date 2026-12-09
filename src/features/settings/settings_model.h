@@ -42,7 +42,7 @@ namespace p2sr::settings {
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
-		bool         m_menu;       // it has a menu (set_row_menu): right-click or its row action button
+		bool         m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
 		bool         m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't (and can be reset)
 		bool         m_focused;    // the keyboard's row (focus), while the keyboard is in use
 		float        m_number;     // integer and decimal value

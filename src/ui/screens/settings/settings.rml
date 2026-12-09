@@ -17,9 +17,11 @@
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
 		why in its note and has no Reset. Reset (and each heading's Reset
 		section) fades in only when it would change something (row.changed).
-		A row with a menu (row.menu, #609: where it acts and its binds,
-		features/settings/row_menu.h) opens it on a right-click or its
-		"Key & conditions…" button; row.tag is where it acts, when limited.
+		A row with a menu (#609: where it acts and its binds,
+		features/settings/row_menu.h) opens it, "Key & conditions", on a
+		right-click or Shift+Enter, under the row's controls, and the row is
+		highlighted while it is open; there is no button for it. row.tag is
+		where it acts, when limited.
 		The keyboard's row (row.focused, #872) has the focus ring and scrolls
 		into view; the hints under the list name its keys.
 		The search (#610, features/settings/settings_search.h) lists results in
@@ -46,23 +48,25 @@
 			vertical-align: middle;
 		}
 
-		/* a row's menu (#609): the theme's dropdown list under its
-		   "Key & conditions…" button, right-aligned with it; above it
-		   when there is no room below (keep-on-screen, #903). */
-		.row-menu {
+		/* a row's menu (#609, Key & conditions): the theme's dropdown list
+		   under the row's controls, right-aligned with them; above them when
+		   there is no room below (keep-on-screen, #903). Its anchor is an
+		   empty box as tall as the controls that takes no place among them. */
+		.setting-controls {
 			position: relative;
 		}
 
-		/* a row without a menu keeps the place, so the buttons line up. */
-		.row-menu.none {
-			visibility: hidden;
-		}
-
-		.row-menu-button.open {
-			border-color: #5B9DFF;
+		.row-menu {
+			position: absolute;
+			top: 0dp;
+			bottom: 0dp;
+			right: 0dp;
+			width: 0dp;
 		}
 
 		.row-menu-list {
+			top: 100%;
+			margin-top: 4dp;
 			left: auto;
 			right: 0dp;
 			width: 260dp;
@@ -131,7 +135,7 @@
 						</div>
 					</div>
 					<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
-					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
+					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.focused"/>{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
 							<div class="setting-description">{{ row.description }}</div>
@@ -147,8 +151,7 @@
 							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
-							<div class="row-menu" data-class-none="!row.menu">
-								<div class="button small icon-button row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip"><span>Key &amp; conditions…</span></span></div>
+							<div class="row-menu">
 								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
 									<keep-on-screen data-attrif-on="menu_owner == row.id"/>
 									<div class="row-menu-about">Where this setting acts, and keys that change it.</div>
@@ -170,7 +173,7 @@
 				<span class="hint"><span class="kbd">←→</span>Change</span>
 				<span class="hint"><span class="kbd">Enter</span>Select</span>
 				<span class="hint"><span class="kbd">Del</span>Reset</span>
-				<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">Right click</span><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
 				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
 			</div>
 		</div>

@@ -50,19 +50,6 @@ namespace p2sr::settings {
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
 		};
-		// the More button (a click, or Enter and Space on it); while the menu
-		// is open a click on it is outside the menu and closes it.
-		event( "menu_open", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t setting{ };
-			if( argument_index( arguments, count, setting ) )
-				menu_of( context ).open( static_cast< setting_id_t >( setting ) );
-		} );
-		event( "menu_press", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  setting{ };
-			std::int32_t button{ -1 };
-			if( argument_index( arguments, count, setting ) && argument_number( arguments, count, button, 1 ) )
-				menu_of( context ).press( static_cast< setting_id_t >( setting ), button );
-		} );
 		event( "menu_captured", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t button{ -1 };

@@ -450,9 +450,9 @@ body {
 	font-size: 18dp;
 }
 
-/* a row's icon buttons (#898): Key & conditions… and Reset, square like
-   the steppers. Their name shows in a tip to their left while the mouse
-   is over them; the hints under the list name their keys. */
+/* a row's icon button (#898): Reset, square like the steppers. Its name
+   shows in a tip to its left while the mouse is over it; the hints under
+   the list name its key. */
 .icon-button {
 	position: relative;
 	width: 44dp;
