@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A setting keeps co-op's partner view open
+**Decision:** Players keep co-op's remote view (the partner's picture) open with a bind that adds
+`+remote_view` after another command, which works only because the engine never sends that
+second command's release. The client should offer a proper on/off setting instead: off by
+default, kept through level changes, restarts and respawns, working alongside the player's own
+Remote view key, and allowed in Run mode since it shows the stock view and changes nothing in play.
+**Means:** #935: Settings › Timer & splits › Coop › **Always show partner's view**
+(`coop_remote_view`, `coop/remote_view.h`). The client holds `+remote_view -1`, a key place of
+its own, in coop maps (not during demo playback) and lets go with `-remote_view -1`.
+`docs/re/coop.md` ("`+remote_view`") has the evidence; the wiki's Settings and Coop pages say so.
+
 ### 2026-12-09 · maintainer · First public pre-release after #931
 **Decision:** The maintainer approved a first public pre-release, `v0.1.0-beta.1`. It is cut
 from `main` once #931 (the recorded partner's view) has merged.
