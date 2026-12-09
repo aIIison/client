@@ -29,8 +29,10 @@
 // default), fullgame or practice runs in that mode, so the HUD shows that
 // mode's layout (#336): fullgame plays a single player run in its third map
 // with the fullgame timer, practice switches to practice mode. --hud demo
-// watches the run as a demo, with the playback controls (#717); clean hides
-// the demo UI half a second in, with a notice up, so only the game is left.
+// watches the run as a demo, with the playback controls (#717); nobar hides
+// only the bar half a second in, so the HUD goes back down (#948); clean
+// hides the demo UI half a second in, with a notice up, so only the game is
+// left.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -94,6 +96,7 @@ namespace p2sr::sandbox {
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
+		bool                     m_no_bar{ };        // --hud nobar
 		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string              m_edit_state;
 		std::string              m_select{ "timer" };  // --hud-editor options: the element selected

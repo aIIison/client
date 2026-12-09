@@ -36,7 +36,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "clean" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
