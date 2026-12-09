@@ -127,6 +127,18 @@ and every Solo Co-op recording, measures 0. A demo whose packets name none of it
 as before. The player's own side still gets no latency: in Solo Co-op both robots are local
 split-screen players, and a delay of the player's own commands would only add input lag (Limits).
 
+In the game (Windows, the test's player standing still), with the orange board runs above: on
+Buttons (3 ticks late) every orange portal the partner can make lands where the run's did, the
+second room's floor portal 0.6 units off where it was about 10 before; the shot through blue's portals
+needs blue's. On Lasers (4 ticks late) all four orange portals land exactly, the first of them
+where it used to land 70 units off, and the reflection cube is picked up again and carried
+through the chamber, where before it stayed 2000 units away. Each sync moves the partner at most 8
+units. Left over: each cube the partner drops comes to rest 35 to 40 units further along its
+carrying direction than the run's, which stopped where it was let go. The run's server moved
+the guest's cube differently (it switched between its two carrying modes before each drop); a
+fix would put the dropped object on the run's recorded path, which needs an engine entry to move
+an entity.
+
 Approach informed by PortalRex/p2-practice (reference only, no code taken): its partner never
 replays commands; it places the robot, its portals and what it carries from the run's recorded
 server state, so a guest's latency never arises there. Ours keeps replaying the recorded inputs
