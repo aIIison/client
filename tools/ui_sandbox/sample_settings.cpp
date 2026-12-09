@@ -76,6 +76,7 @@ namespace p2sr::sandbox {
 		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, for example #00FF00 for green.", "#00FF00" ),
 		    number( "crosshair_alpha", "Crosshair", "Opacity", "How opaque the crosshair is, from 0 (unseen) to 255 (solid).", setting_type_t::integer, 255.0, 0.0, 255.0 ),
 		    toggle( "crosshair_centre_dot", "client", "Crosshair", "Centre dot", "A dot on the centre as well as the arms.", false ),
+		    toggle( "quickhud_hidden", "client", "Crosshair", "Hide the portal indicator", "No portal indicator at all: neither the game's brackets nor your own.", false ),
 		    choice( "quickhud_style", "Crosshair", "Portal indicator style", "How the portal indicator shows each portal: brackets like the game's, bars or squares. Filled while the portal is placed.", "brackets", indicators, std::size( indicators ) ),
 		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB.", "#40A0FF" ),
 		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB.", "#FFA020" ),

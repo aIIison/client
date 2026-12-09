@@ -29,7 +29,10 @@
 // picture is loaded only when its choice changes.
 // Shapes are built only when an option, the scale or the portals change:
 // per frame it reads the scale and, with the quickhud on, the portal gun,
-// and while both rows are off it does nothing but one branch. Game thread.
+// and while both rows are off it does nothing but one branch. The portal
+// indicator can be hidden altogether (#953, hidden_setting): nothing of it is
+// drawn, the stock brackets are hidden too, and the portal gun isn't read.
+// Game thread.
 namespace p2sr::crosshair {
 	// the options' settings.
 	inline constexpr const char* style_setting{ "crosshair_style" };
@@ -40,6 +43,7 @@ namespace p2sr::crosshair {
 	inline constexpr const char* colour_setting{ "crosshair_colour" };
 	inline constexpr const char* alpha_setting{ "crosshair_alpha" };
 	inline constexpr const char* centre_dot_setting{ "crosshair_centre_dot" };
+	inline constexpr const char* hidden_setting{ "quickhud_hidden" };
 	inline constexpr const char* quickhud_style_setting{ "quickhud_style" };
 	inline constexpr const char* blue_setting{ "quickhud_blue" };
 	inline constexpr const char* orange_setting{ "quickhud_orange" };
@@ -47,7 +51,7 @@ namespace p2sr::crosshair {
 	inline constexpr const char* quickhud_picture_setting{ "quickhud_picture" };
 
 	// how many option settings there are.
-	inline constexpr std::size_t option_count{ 13 };
+	inline constexpr std::size_t option_count{ 14 };
 
 	// the HUD element that draws the pictures, and its data model.
 	inline constexpr const char* pictures_element{ "crosshair_pictures" };
@@ -75,6 +79,8 @@ namespace p2sr::crosshair {
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
+		// hiding_brackets changed with a setting; null: nobody is told.
+		void ( *m_brackets_changed )( void* context );
 		void* m_context;
 
 		// draws the pictures and shows the toasts; null: no pictures, the
@@ -117,13 +123,18 @@ namespace p2sr::crosshair {
 			return m_folder;
 		}
 
-		// whether each draws: on and installed. the stock parts are hidden
-		// only then.
+		// whether each draws: on and installed, and the portal indicator not
+		// hidden. the stock dots are hidden only while the crosshair draws.
 		bool drawing_crosshair( ) const noexcept {
 			return m_installed && m_crosshair;
 		}
 		bool drawing_quickhud( ) const noexcept {
-			return m_installed && m_quickhud;
+			return m_installed && quickhud_drawn( );
+		}
+		// whether the stock brackets are hidden: the portal indicator draws in
+		// their place, or is hidden altogether.
+		bool hiding_brackets( ) const noexcept {
+			return m_installed && ( m_quickhud || m_quickhud_options.m_hidden );
 		}
 
 		// a picture as the HUD document draws it (a row of its list): its
@@ -167,6 +178,9 @@ namespace p2sr::crosshair {
 		void show_rows( std::size_t count );
 		bool crosshair_picture( ) const noexcept {
 			return m_picture.m_source[ 0 ] != '\0';
+		}
+		bool quickhud_drawn( ) const noexcept {
+			return m_quickhud && !m_quickhud_options.m_hidden;
 		}
 		bool quickhud_pictures( ) const noexcept {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';

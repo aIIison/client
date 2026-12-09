@@ -167,6 +167,8 @@ namespace p2sr::tests {
 			game_state_t                 m_state{ };
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
 			quickhud_state_t             m_gun{ };
+			int                          m_gun_reads{ };
+			int                          m_brackets_changes{ };
 			float                        m_scale{ 1.0f };
 			std::string                  m_preview;
 			int                          m_previews{ };
@@ -180,8 +182,13 @@ namespace p2sr::tests {
 				sources.m_config     = &m_config;
 				sources.m_draw       = m_draw.get( );
 				sources.m_portal_gun = []( void* context, quickhud_state_t& out ) {
-					out = static_cast< rig_t* >( context )->m_gun;
+					auto* rig = static_cast< rig_t* >( context );
+					out       = rig->m_gun;
+					++rig->m_gun_reads;
 					return true;
+				};
+				sources.m_brackets_changed = []( void* context ) {
+					++static_cast< rig_t* >( context )->m_brackets_changes;
 				};
 				sources.m_scale = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_scale;
@@ -274,6 +281,57 @@ namespace p2sr::tests {
 			const std::size_t images = ui_image_count( );
 			rig->m_crosshair.remove( );
 			return ok && rig->m_preview.empty( ) && ui_image_count( ) < images && !rig->m_crosshair.installed( );
+		}
+
+		// a hidden portal indicator (#953): no shapes and no portal gun read
+		// per frame, the stock brackets hidden even with its row off, and
+		// whoever hides them told when that changes.
+		bool test_quickhud_hidden( ) {
+			quickhud_options_t options{ };
+			quickhud_state_t   state{ };
+			state.m_held          = true;
+			state.m_can_fire[ 0 ] = state.m_can_fire[ 1 ] = true;
+			rect_list_t rects{ };
+			quickhud_rects( options, state, 1.0f, rects );
+			bool ok          = rects.m_count != 0;
+			options.m_hidden = true;
+			quickhud_rects( options, state, 1.0f, rects );
+			ok = ok && rects.m_count == 0;
+
+			auto rig                  = std::make_unique< rig_t >( );
+			ok                        = ok && rig->install( ) && !quickhud_options( rig->m_config ).m_hidden;
+			Config&            config = rig->m_config;
+			const setting_id_t hidden = config.find( hidden_setting );
+			const auto*        info   = config.info( hidden );
+			ok                        = ok && info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, section ) == 0;
+
+			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
+			rig->m_gun = state;
+			rig->m_crosshair.set_enabled( false, true );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) != 0 && rig->m_gun_reads == 1 && rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 0;
+
+			// hidden: the shapes go, and then nothing is read or drawn.
+			ok = ok && config.set_toggle( hidden, true ) && quickhud_options( config ).m_hidden && rig->m_brackets_changes == 0;
+			rig->frame( );
+			const int reads = rig->m_gun_reads;
+			for( int frame = 0; frame < 5; ++frame )
+				rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0 && rig->m_gun_reads == reads && !rig->m_crosshair.drawing_quickhud( ) && rig->m_crosshair.hiding_brackets( );
+
+			// the crosshair still draws; the gun stays unread.
+			rig->m_crosshair.set_enabled( true, true );
+			rig->frame( );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 8 && rig->m_gun_reads == reads;
+
+			// with the portal indicator's row off, the brackets stay hidden;
+			// showing it again brings them back, and says so.
+			rig->m_crosshair.set_enabled( false, false );
+			ok = ok && rig->m_crosshair.hiding_brackets( ) && config.set_toggle( hidden, false ) && !rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 1;
+			ok = ok && config.set_toggle( hidden, true ) && rig->m_brackets_changes == 2;
+			rig->m_crosshair.remove( );
+			return ok && !rig->m_crosshair.hiding_brackets( );
 		}
 
 		// the Crosshair section's heading carries the preview's source.
@@ -491,6 +549,7 @@ namespace p2sr::tests {
 		    { "crosshair_rasterize", test_rasterize },
 		    { "crosshair_options", test_crosshair_options },
 		    { "crosshair_feature", test_crosshair_feature },
+		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
 		    { "crosshair_heading_image", test_heading_image },
 		    { "crosshair_png_decode", test_png_decode },
 		    { "crosshair_picture_scan", test_picture_scan },
