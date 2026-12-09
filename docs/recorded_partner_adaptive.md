@@ -147,27 +147,27 @@ read with it. The splits compare as today.
 Each step is one issue, small, and testable on its own. The first one shows the waiting with one
 gate that every coop map has.
 
-1. **Gates from the demos (headless). (#962)** `demos/`: read the named entities' state changes from a
+1. **Gates from the demos (headless) (#962).** `demos/`: read the named entities' state changes from a
    coop demo (doors' sequence and playback rate, fizzlers, portals and who fired them, moving
    parts), drop resends, and merge both demos of a run into a list of gates with `open_tick` and
    position. A test-mode command prints a map's gates. Unit tests on small built demos. The
    Lasers and Laser Crusher gates go into the doc as the reference.
    Scope: `src/features/demos/`, `src/features/recorded_partner/` (reading only), `tests/`.
-2. **Wait at the exit door. (#963)** The partner holds at the exit door (`@exit_door`, the team door's
+2. **Wait at the exit door (#963).** The partner holds at the exit door (`@exit_door`, the team door's
    `OnProxyRelay` inputs live) until it opens in our game, with the shift. Laser Crusher's partner
    then waits for a slow player instead of walking through the closed door at 8.35 s.
    Scope: `src/features/recorded_partner/`, `tests/`, `tests/game/`. Verification: a game test
    where the driven blue stops before its end trigger; the partner must wait at the door, then
    finish once blue is driven on.
-3. **Doors, airlocks and fizzlers. (#964)** Every door and fizzler gate, with the hold tick from the
+3. **Doors, airlocks and fizzlers (#964).** Every door and fizzler gate, with the hold tick from the
    partner's path, and the idle look. Lasers' airlock (doors 1 and 2) is the test.
-4. **The other robot's portals. (#965)** Gates for the player's portals the run used, matched by
+4. **The other robot's portals (#965).** Gates for the player's portals the run used, matched by
    `portal_placed` within reach of the run's. In Lasers, blue placed portals at 554 and 605 that
    orange's run may depend on; the step checks which ones it went through.
-5. **Cues and settings. (#966)** The waiting cue, the Practice screen's "Wait for me" row (on by
+5. **Cues and settings (#966).** The waiting cue, the Practice screen's "Wait for me" row (on by
    default), the time waited in the partner's end line, and the per-map gate list for what the
    demos can't show.
-6. **Optional: skip ahead to me. (#967)** Off by default.
+6. **Optional: skip ahead to me (#967).** Off by default.
 
 Steps 1 and 2 need no new engine hooks: `entity_input`, `portal_placed` and the replay's sources
 cover them. Step 3 may need a getter for an entity's live state (for a door already open when
