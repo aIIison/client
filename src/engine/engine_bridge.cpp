@@ -1524,12 +1524,13 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::view_angles( std::int32_t player, vector_t& angles ) noexcept {
-		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player )
+	bool EngineBridge::drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept {
+		view_matrix_t matrix{ };
+		float         width{ }, height{ };
+		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player ||
+		    !view( matrix, width, height ) )
 			return false;
-
-		m_engine_client->GetViewAngles( &angles.m_x );
-		return true;
+		return view_from_matrix( matrix, eye, angles );
 	}
 
 	// a batch of user commands reaches a player before the server runs them

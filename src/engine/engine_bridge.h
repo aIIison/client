@@ -367,7 +367,11 @@ namespace p2sr {
 		// client. it changes what the player's client sends: only practice
 		// or test features may call it. game thread only.
 		bool set_view_angles( std::int32_t player, const vector_t& angles ) noexcept;
-		bool view_angles( std::int32_t player, vector_t& angles ) noexcept;
+		// the eye and the view (pitch, yaw) this client last drew a player's
+		// (0, 1) view from, out of its world-to-screen matrix (#919): what the
+		// screen shows, the client's own smoothing included. the same players
+		// as set_view_angles.
+		bool drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept;
 
 		// the ticks the challenge mode timer has counted this attempt, as of
 		// the last server tick; -1 when it isn't running or isn't known.

@@ -60,6 +60,11 @@ namespace p2sr {
 	// where the camera is; false for a matrix that can't be inverted.
 	bool camera_position( const view_matrix_t& matrix, vector_t& position ) noexcept;
 
+	// where the camera is and where it looks (pitch down positive, yaw, no
+	// roll, in degrees), as the engine's angles; false for a matrix that
+	// can't be inverted.
+	bool view_from_matrix( const view_matrix_t& matrix, vector_t& position, vector_t& angles ) noexcept;
+
 	// the world ray under a screen point: origin on the near plane, direction
 	// normalized toward the far plane. false for a matrix that can't be
 	// inverted.

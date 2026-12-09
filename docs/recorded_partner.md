@@ -331,22 +331,45 @@ p2sr_test_drive off
   the board). Without them, a demo whose last command lies within a second of the partner's is of
   the same coop run and shares the partner's clock, as both runners' demos have the same server
   ticks. Otherwise the run starts at the demo's first packet.
-- **The view (#916).** Each frame the client's view is set to the run's view for the tick the
-  next frame is drawn at (`EngineBridge::set_view_angles`, `IVEngineClient::SetViewAngles`).
-  - That is the angles of the run's packet at that tick, which carry a portal's turn and the
-    server's own view changes. Between a guest's packets, its command's angles are used.
-  - Before, only the server's commands were replaced, so the client's own view stayed where it
-    was.
-- **Steering and crouching (#916).** Steering keeps the player's own vertical velocity and pulls
-  it toward the path. Before, it set the run's recorded velocity outright. Moments are 2 to 4
-  ticks apart, so that velocity held a jump's upward speed a tick before the jump. It lifted the
-  player off the ground without the jump, and a crouch held then finished in mid-air, which the
+- **The view (#916, #919).** Each frame the client's view is set to the run's view where the
+  client draws its player (`Replay::view`, `EngineBridge::set_view_angles`,
+  `IVEngineClient::SetViewAngles`).
+  - That is the angles of the run's packets, which carry a portal's turn and the server's own
+    view changes. Between a guest's packets, its command's angles are used.
+  - The client draws its player between the last two positions it got, a server step (two ticks
+    in single player) behind the newest. The view goes with it: the run's view a step behind the
+    player's newest command, plus the time since that came, between the run's ticks
+    (`drawn_tick`, `view_between`). Where the run crossed a portal in that step, the view is the
+    newest, as the client shows the player past it at once.
+  - Before #919 the view was set only on frames where the server's tick moved, for the tick
+    after: it turned in 30 Hz steps and four ticks ahead of the player on the screen.
+- **Steering and crouching (#916, #919).** Steering keeps the player's own vertical velocity and
+  pulls it toward the path. Before #916 it set the run's recorded velocity outright. Moments are 2
+  to 4 ticks apart, so that velocity held a jump's upward speed a tick before the jump. It lifted
+  the player off the ground without the jump, and a crouch held then finished in mid-air, which the
   game doesn't allow from the ground.
+  - What a tick's steering added to the vertical velocity comes off it again the tick after
+    (`steer_velocity`'s `steered_up`). Before #919 each tick's pull piled onto the last: an
+    undamped spring that bobbed the player 4 to 8 units above and below the run in the air.
+- **The player's tick (#919).** The server sometimes runs one fewer command than ticks, so the
+  player's position is that of its newest command, a tick behind the server's
+  (`Replay::player_tick`). Steering, pull-backs and the view go by it. Before, at a fling's
+  1700 units a second that tick looked like 28 units of drift, and the player was pulled back
+  every ten ticks or so, each time standing still on the screen for two ticks.
+- **Hard syncs (#919)** put the player on the run only when it is more than a unit away
+  (`sync_reach`). A teleport isn't drawn in between, so the eye stood still for two ticks at
+  each one; a run that fires every few ticks synced every few ticks, each within a unit.
 
 Every 5 seconds of the run it prints where its player is against the run. Each frame it compares
-the client's view with the run's, and its player's crouch with the run's player's (within 3
-ticks). It prints a crouch the run's player didn't have, and the totals when the run ends or the
-drive stops.
+the view the client drew with the run's where it was drawn, and its player's crouch with the run's
+player's (within 3 ticks). Each tick it measures how much its player's height against the run
+changed on the server (a steady drive keeps it). It prints a crouch the run's player didn't have,
+and the totals when the run ends or the drive stops. Then it compares the motion on the screen
+with the run's: every 1/60 s, how far the drawn eye moved up and across and how far the view
+turned, against the run over the same time (`compare_motion`; steps across a portal aren't
+counted), and writes each frame to `logs/test_drive_<player>.csv` in the user data folder.
+The drawn eye and view come out of the world-to-screen matrix (`EngineBridge::drawn_view`).
+Solo Co-op draws the other player's view last, so in coop only the server's height is measured.
 
 In the game (Windows):
 
@@ -357,8 +380,11 @@ In the game (Windows):
     the partner's cube lit the first laser socket, and both reached the end flags.
   - The game's own result was 1096 ticks (18.26): the board's 1097 less one tick. Before #916 it
     was 17.80. The run started 21 ticks late, at its last packet less its time.
-  - View: 1102 frames, 0.009 degrees apart on average and 3.3 at most, 4 further than 1 degree.
   - Crouch: none where the run's player had none.
+  - #919, uncapped: the game's result was 1096 ticks before and after. The player's height
+    against the run changed 0.92 units a tick on the server (root mean square), 1.52 before; 2
+    hard syncs teleported it instead of 9, and it was pulled back 4 times (2 before). Both
+    robots placed the same portals. The drawn view is orange's (see above), so it isn't compared.
 - **Single player** (`tests/game/test_drive_sp.cfg`): a board run of Triple Laser in challenge
   mode (board 9.51).
   - The run now starts at its timer's start, server tick 96, with the arrival elevator.
@@ -368,10 +394,22 @@ In the game (Windows):
     drive pulls the player back 4 times on the way down, then it is 1.6 units off.
   - It placed the run's portals and finished the chamber at 570 ticks (9.50): the board's 571
     less one tick.
-  - View: 284 frames, 1.23 degrees apart on average, 5 further than 1 degree. All 5 are at the
-    run's two portal crossings: the crossing turns the view for one frame, and the client
-    smooths it for a few frames after.
   - Crouch: 4 frames, all where the run's player crouched too (the two portal crossings).
+  - #919, uncapped: 571 ticks (570 before). The drawn view was 0.16 degrees from the run's where
+    it was drawn on average and 2.1 at most (5.1 and 172 before). Every 1/60 s the drawn eye's
+    move was 1.44 units off the run's up and down (2.44 before) and 2.05 across (1.90), and its
+    turn 0.06 degrees (9.48). The largest are the elevator's ride down and the last portal.
+    1 hard sync teleported instead of 6.
+- **Propulsion Flings** (`tests/game/test_drive_flings.cfg`, #919): FifthWit's board run (12.91,
+  774 ticks) in challenge mode.
+  - 775 ticks (774 before; repeated runs of one build differ by a tick). The same 12 portals.
+  - Pulled back once instead of 16 times, and 6 hard syncs instead of 37.
+  - Height against the run on the server: 0.24 units a tick, 3.3 at most (1.94 and 10.1
+    before: the bob).
+  - Drawn view: 0.67 degrees from the run's on average, 19 at most (3.0 and 69 before).
+  - Every 1/60 s: 0.83 units off up and down (1.52), 2.59 across (7.30), turning 0.84 degrees
+    (5.22); 32 steps more than 2 units off (125). What is left is the fling's start, where the
+    client snaps the player through the portal.
 
 ## Limits
 

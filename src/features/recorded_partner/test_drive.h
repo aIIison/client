@@ -4,8 +4,10 @@
 #include "game_state.h"
 #include "replay.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // the test mode's p2sr_test_drive (#915): a player driven from a demo's
 // recorded inputs by a Replay (replay.h), as the recorded partner drives its
@@ -35,6 +37,55 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t crouch_ticks{ 3 };
 	// how many crouches the run didn't have are printed.
 	inline constexpr std::uint32_t crouch_prints{ 8 };
+	// the frames of a drive kept for its frame log: a minute at 1000 fps.
+	inline constexpr std::size_t max_frames{ 60000 };
+
+	// how often a drive's drawn motion is compared with the run's: the
+	// frames a 60 fps video shows (#919).
+	inline constexpr float motion_rate{ 60.0f };
+	// a step whose motion is further from the run's than this, in units, is
+	// a hitch.
+	inline constexpr float hitch_units{ 2.0f };
+	// a step of the run's or the drawn eye's this long, in units, crossed a
+	// portal: faster than a player moves in one.
+	inline constexpr float portal_step{ 100.0f };
+	// how far across from where the client draws the player a drawn eye is
+	// still its own, in units: another player stands at least its width
+	// (32) away.
+	inline constexpr float own_view{ 16.0f };
+
+	// one frame of a drive as this client drew it, next to the run where
+	// the client drew it (#919).
+	struct frame_sample_t {
+		float        m_time;     // seconds since the drive started
+		std::int32_t m_tick;     // the server's
+		std::int32_t m_command;  // the run's tick of the player's newest command
+		double       m_drawn;    // the run's tick the frame was drawn at
+		vector_t     m_eye;      // drawn
+		vector_t     m_view;
+		vector_t     m_server;  // the player's origin on the server
+		vector_t     m_run;     // the run's origin at m_drawn
+		vector_t     m_run_view;
+		bool         m_ducked;  // on the server
+		bool         m_pulled;  // pulled back this frame
+		bool         m_portal;  // the run crossed a portal there
+	};
+
+	// how a drive's drawn eye and view moved against the run's, in steps of
+	// 1/motion_rate s: the root mean square and the most of the difference
+	// up and down and across (units), and turning (degrees); steps where the
+	// run crossed a portal are left out.
+	struct motion_t {
+		std::uint32_t m_steps;
+		float         m_up;
+		float         m_up_most;
+		float         m_across;
+		float         m_across_most;
+		float         m_turn;
+		float         m_turn_most;
+		std::uint32_t m_hitches;  // steps more than hitch_units off
+	};
+	motion_t compare_motion( const frame_sample_t* frames, std::size_t count ) noexcept;
 
 	// the run's player was crouched within crouch_ticks of a tick.
 	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept;
@@ -47,8 +98,12 @@ namespace p2sr::recorded_partner {
 		replay_sources_t m_replay;  // its context is the drive's too
 		// one player as the server has it (0, 1).
 		player_state_t ( *m_player )( void* context, std::int32_t slot );
-		// a player's view on this client; false when it isn't this client's.
-		bool ( *m_view )( void* context, std::int32_t slot, vector_t& angles );
+		// the eye and view this client last drew the player's view from
+		// (optional); false when it isn't this client's.
+		bool ( *m_drawn )( void* context, std::int32_t slot, vector_t& eye, vector_t& angles );
+		// the user data folder, whose logs/ a drive's frames are written to
+		// when it ends (optional).
+		const char* m_user_data;
 		// the ticks our challenge mode timer has counted, -1 when it isn't
 		// running.
 		std::int32_t ( *m_timer_ticks )( void* context );
@@ -82,8 +137,8 @@ namespace p2sr::recorded_partner {
 		}
 
 	private:
-		// how the player's view and crouch compared with the run's, each
-		// frame of a drive.
+		// how the player's drawn view (each frame) and crouch (each tick)
+		// compared with the run's.
 		struct comparison_t {
 			std::uint32_t m_views;           // frames whose view was compared
 			std::uint32_t m_views_off;       // further than view_tolerance
@@ -94,16 +149,27 @@ namespace p2sr::recorded_partner {
 			std::uint32_t m_missed;          // not crouched where the run's player was
 			bool          m_extra_before;    // the frame before was such a crouch
 			std::uint32_t m_extra_crouches;  // their starts
-			bool          m_reported;        // the summary was printed
+			std::uint32_t m_heights;         // ticks whose height against the run was compared
+			double        m_height_total;    // its change since the tick before, squared
+			float         m_height_most;
+			float         m_height_before;
+			bool          m_height_known;  // m_height_before is the tick before's
+			bool          m_reported;      // the summary was printed
 		};
 
 		struct drive_t {
-			Replay       m_replay;
-			std::int32_t m_run_ticks{ };
-			bool         m_shared{ };      // the partner's clock is taken
-			std::int32_t m_checked{ -1 };  // the last check_ticks step printed
-			comparison_t m_compared{ };
-			std::int32_t m_last_compared{ -1 };  // the server tick last compared
+			Replay                        m_replay;
+			std::vector< frame_sample_t > m_frames;
+			float                         m_time{ };
+			double                        m_drawn{ -1.0 };      // the run's tick the view was last set for
+			std::int32_t                  m_server_tick{ -1 };  // the server tick of m_server_now
+			vector_t                      m_server_now{ };      // the player on the server, and the tick before
+			vector_t                      m_server_before{ };
+			std::int32_t                  m_run_ticks{ };
+			bool                          m_shared{ };      // the partner's clock is taken
+			std::int32_t                  m_checked{ -1 };  // the last check_ticks step printed
+			comparison_t                  m_compared{ };
+			std::int32_t                  m_last_compared{ -1 };  // the server tick last compared
 		};
 
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -111,12 +177,13 @@ namespace p2sr::recorded_partner {
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
 
-		void        take( drive_t& drive );
-		void        begin( drive_t& drive, const level_start_event_t& event );
-		void        share_clock( drive_t& drive, const char* map );
-		void        check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void        compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		static void report( drive_t& drive );
+		void take( drive_t& drive );
+		void begin( drive_t& drive, const level_start_event_t& event );
+		void share_clock( drive_t& drive, const char* map );
+		void check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled );
+		void report( drive_t& drive );
 
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };

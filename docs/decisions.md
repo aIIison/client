@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A driven player's view is as steady as the runner's
+**Decision:** In the showcase clips the driven player's view moves up and down, and the
+Propulsion Flings drive also looks choppy. Both are bugs: a driven player's view should be as
+steady and as smooth as the runner's own, with no bob, stutter or freezes the run didn't have.
+Find the cause of each (steering, pull-backs, view timing, interpolation, skipped command
+steps) and fix it, checked frame by frame against the demo.
+**Means:** #919: the drive logs each frame's drawn eye and view next to the run's and prints
+its motion against the run's. Vertical steering no longer piles up, steering and pull-backs go
+by the player's newest command instead of the server's tick, a shot or use within a unit of the
+run no longer teleports, and the view is set every frame for the moment the client draws.
+`docs/recorded_partner.md` ("Driving a player in test mode") and `docs/re/demo_playback.md`
+("A driven player on the screen") describe them.
+
 ### 2026-12-09 · maintainer · A board run's splits, a watched demo's end and the sum of best are exact
 **Decision:** Three timer readings found while recording the showcase must be right. A board run
 measured against the player's own zones splits where that run went through them, not at the

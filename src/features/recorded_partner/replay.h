@@ -37,6 +37,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t steer_ticks{ 4 };
 	// the buttons whose press puts the player on its run first.
 	inline constexpr std::uint32_t sync_buttons{ button_attack | button_attack2 | button_use };
+	// how far from its run, in units, the player is left where it is for a
+	// shot or use: the client draws a teleport without the motion in
+	// between, so a run that fires every few ticks stutters (#919).
+	inline constexpr float sync_reach{ 1.0f };
 
 	// ---- the timeline: the run's server clock ---------------------------------
 
@@ -81,9 +85,10 @@ namespace p2sr::recorded_partner {
 	// recorded one; up and down, the player's own (#916: the recorded step
 	// up of a jump, given a tick before the player jumps, lifts it off the
 	// ground without its jump, and a duck held then crouches it in mid-air
-	// where the run's jump uncrouched); each plus the distance left spread
-	// over steer_ticks.
-	vector_t steer_velocity( const vector_t& position, const vector_t& velocity, const path_t& path ) noexcept;
+	// where the run's jump uncrouched) less what the last steer added to it
+	// (steered_up), so the pull doesn't pile up into a bob (#919); each plus
+	// the distance left spread over steer_ticks.
+	vector_t steer_velocity( const vector_t& position, const vector_t& velocity, const path_t& path, float steered_up ) noexcept;
 
 	// a recorded command presses attack, attack2 or use, which the one before
 	// it (null for none) didn't hold: the player is put on its run first.
@@ -93,9 +98,10 @@ namespace p2sr::recorded_partner {
 	// player's own: it names an entity of the recording's game).
 	void command_from( const demos::usercmd_t& recorded, player_command_t& command ) noexcept;
 
-	// the most ticks ahead of the server's a driven player's view is set for:
-	// a frame that took longer is drawn late anyway.
-	inline constexpr std::int32_t max_view_lead{ 4 };
+	// the most ticks one server step of a driven player spans: the server's
+	// frame (two ticks in single player), or its newest command behind the
+	// server's tick. a longer one was a hitch, not the game's pace.
+	inline constexpr std::int32_t max_step{ 4 };
 
 	// what the run's player saw at a tick of the run's clock (#916): the
 	// view of the packet after its command there, which has a portal's turn
@@ -109,6 +115,24 @@ namespace p2sr::recorded_partner {
 	// how far apart two views are, in degrees: the larger of the pitch's and
 	// the yaw's (around the circle) differences.
 	float view_apart( const vector_t& one, const vector_t& other ) noexcept;
+
+	// part of the way from one view to another (0 to 1): the yaw the short
+	// way around.
+	vector_t view_between( const vector_t& from, const vector_t& to, float part ) noexcept;
+
+	// view_at and path_at between two ticks (#919): the run's view and place
+	// part of the way from one tick to the next, as the client draws them
+	// between its positions. across a portal, the place of the tick before.
+	bool view_at( const std::vector< demos::demo_usercmd_t >& commands, const std::vector< demos::demo_moment_t >& moments, std::int32_t moments_lag, double tick,
+	              vector_t& angles ) noexcept;
+	bool path_at( const std::vector< demos::demo_moment_t >& moments, double tick, path_t& path ) noexcept;
+
+	// the tick, with its fraction, that the client draws its player at
+	// (#919): it shows the player between the last two positions the
+	// server sent, step ticks apart (2 in single player, where the server
+	// runs two ticks a frame), so a step behind the newest (newest) plus
+	// the seconds since it came, never past it.
+	double drawn_tick( std::int32_t newest, std::int32_t step, float since ) noexcept;
 
 	// ---- pings, countdowns and taunts (#856) -----------------------------------
 
@@ -291,10 +315,16 @@ namespace p2sr::recorded_partner {
 
 		// once per server tick (another call on the same tick does nothing):
 		// the run's signals and drops up to it, and the player, as the server
-		// has it, steered back within reach or moved back beyond it; its view
-		// on its client the run's for the next tick. at the run's end it
-		// stands still. signals off plays none.
+		// has it, steered back within reach or moved back beyond it, against
+		// where the run was after the last command the player ran (#919). at
+		// the run's end it stands still. signals off plays none.
 		follow_t follow( std::int32_t server_tick, const player_state_t& player, std::int32_t reach, bool signals );
+
+		// once per frame, with the seconds since the last one: the player's
+		// view on its client the run's at the moment the client draws it
+		// (drawn_tick), between the run's ticks, so it turns as smoothly as
+		// the player moves (#919). the run's tick it is for, -1 for none.
+		double view( std::int32_t server_tick, float frame_time );
 
 		// where the player's portals land, to compare with the run's.
 		void portal( const portal_placed_event_t& event ) const;
@@ -329,6 +359,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t last_command( ) const noexcept {
 			return m_last_command;
 		}
+		// the run's tick the player's position stands for: that of the
+		// newest command it was given, when that is at most max_step behind
+		// the server's, else the server's (server_tick on the run's clock).
+		std::int32_t player_tick( std::int32_t server_tick ) const noexcept;
 		// pull-backs, hard syncs (shots and uses) and dropped objects put on
 		// the run's path since the replay was taken.
 		std::uint32_t pull_backs( ) const noexcept {
@@ -358,11 +392,16 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_slot{ -1 };
 		replay_demo_t m_demo;
 		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };  // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };   // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };   // the server tick last followed
-		std::int32_t  m_last_sync{ -1 };   // the run's tick of the last command synced for
-		vector_t      m_player_at{ };      // where the player was at the last server tick
+		std::int32_t  m_start_tick{ -1 };    // the server's tick that stands for the run's start
+		std::int32_t  m_last_command{ };     // the run's server tick of its last command
+		std::int32_t  m_last_tick{ -1 };     // the server tick last followed
+		std::int32_t  m_last_sync{ -1 };     // the run's tick of the last command synced for
+		std::int32_t  m_command_tick{ -1 };  // the run's tick of the newest command the player was given
+		float         m_steered_up{ };       // the vertical speed the last steer added
+		std::int32_t  m_view_tick{ -1 };     // the server tick the view last moved on from
+		std::int32_t  m_view_step{ 1 };      // how many ticks it moved on by
+		float         m_view_since{ };       // seconds since
+		vector_t      m_player_at{ };        // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_pull_backs{ };
 		std::uint32_t m_syncs{ };
