@@ -30,6 +30,20 @@ search changed the results of every loaded one, and each hidden document was lai
 every key (about 5 ms each in ui_sandbox). Nothing reads the layout of a hidden document: the UI
 only places, measures and draws documents that show.
 
+## What isn't displayed isn't updated (#941)
+
+`Source/Core/Element.cpp`, `Element::Update`: an element whose `display` is `none` updates its own
+style and stops there; the elements in it aren't updated.
+
+Why: a document that shows restyles every element in it whenever an inherited property or a
+class above them changes, including the many that don't show: the rows a `data-if` hides, the
+other pages' rows in the game options documents, closed menus. On a Settings page switch that
+restyling was most of the style time (switching from Controls to Mods went from 9 to 4.8 ms).
+Nothing in an element that isn't displayed is laid out or drawn, so nothing reads its style.
+
+The elements in it keep their pending changes, which RmlUi marks on each element, so the frame
+the element is displayed again they are updated before it's laid out and drawn.
+
 ## A text that keeps its width keeps its layout (#760)
 
 `Source/Core/ElementText.cpp`, `ElementText::SetText`: when a text that is one line, with no

@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Switching Settings categories must feel instant
+**Decision:** picking another category in Settings visibly hitched. A switch should take about
+one frame, with the usual fade, and the worst one well under a 60 Hz frame.
+**Means:** #941 measures every switch and removes the costs (UI restyling, layout, re-reading the
+display's modes and data updates on every page turn); `tests/game/settings_switch.cfg` tours the
+categories in the game with the frames traced.
+
 ### 2026-12-09 · maintainer · No progress section in the README
 **Decision:** now that a beta is out, the README no longer carries the progress bars and the
 recently landed list.

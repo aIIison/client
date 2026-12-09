@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace p2sr::game_options {
 	namespace {
@@ -65,6 +66,17 @@ namespace p2sr::game_options {
 		GameOptionsScreen& screen_of( void* context ) {
 			return *static_cast< GameOptionsScreen* >( context );
 		}
+
+		// whether a list differs from the copy last shown, which it then
+		// becomes.
+		template < typename entry_t >
+		bool changed( std::vector< entry_t >& shown, const entry_t* now, std::size_t count ) {
+			if( shown.size( ) == count && std::memcmp( shown.data( ), now, count * sizeof( entry_t ) ) == 0 )
+				return false;
+
+			shown.assign( now, now + count );
+			return true;
+		}
 	}
 
 	GameOptionsScreen::~GameOptionsScreen( ) {
@@ -82,6 +94,8 @@ namespace p2sr::game_options {
 
 		m_ui       = &ui;
 		m_settings = &settings;
+		m_shown_rows.reserve( GameOptionsModel::max_rows );
+		m_shown_sections.reserve( GameOptionsModel::max_sections );
 
 		// a choice row's dropdown picks and steps through the model, as the
 		// rows' other controls do.
@@ -111,7 +125,6 @@ namespace p2sr::game_options {
 		bool bound = ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( option_row_t ), m_model.row_count( ) ) &&
 		             ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( option_section_t ),
 		                           m_model.section_count( ) ) &&
-		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
 		             ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             ui.bind_integer( m_handle, "highlight", &m_highlight ) && ui.bind_integer( m_handle, "focus", &m_focus ) &&
 		             ui.bind_toggle( m_handle, "focus_shown", &m_focus_shown ) && ui.bind_toggle( m_handle, "undo_shown", &m_undo_shown ) &&
@@ -290,6 +303,30 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return;
 
+		prepare( );
+		changed( m_shown_rows, m_model.rows( ), *m_model.row_count( ) );
+		changed( m_shown_sections, m_model.sections( ), *m_model.section_count( ) );
+		m_ui->dirty_all( m_handle );
+	}
+
+	// a page opened (#941): only what opening one changes is shown again,
+	// and the rows and sub-sections only when reading the values again
+	// changed them. Every page's document shares the model, so making it
+	// all dirty read every row of all three documents again, about 15 ms.
+	void GameOptionsScreen::publish_opened( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		prepare( );
+		for( const char* name : { "capturing", "highlight", "focus", "focus_shown", "undo_shown", "undo_flip", "undo_text", "trial_shown", "trial_flip" } )
+			m_ui->dirty( m_handle, name );
+		if( changed( m_shown_rows, m_model.rows( ), *m_model.row_count( ) ) )
+			m_ui->dirty( m_handle, "rows" );
+		if( changed( m_shown_sections, m_model.sections( ), *m_model.section_count( ) ) )
+			m_ui->dirty( m_handle, "sections" );
+	}
+
+	void GameOptionsScreen::prepare( ) {
 		// each page's sub-sections, for Page Up from the page after it, and
 		// the highlight on one the page has.
 		for( std::size_t page = 0; page < page_count; ++page )
@@ -312,7 +349,6 @@ namespace p2sr::game_options {
 			m_trial_serial = m_model.trial_serial( );
 			m_trial_flip   = !m_trial_flip;
 		}
-		m_ui->dirty_all( m_handle );
 	}
 
 	void GameOptionsScreen::key( std::int32_t key, bool shift, bool control ) {
@@ -550,7 +586,6 @@ namespace p2sr::game_options {
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
-				copy_text( m_page_id, page_ids[ page ] );
 				m_settings->turn_page( m_handle );
 			}
 		}
@@ -560,13 +595,17 @@ namespace p2sr::game_options {
 		m_values.close( );
 		m_editing = false;
 
-		// the display's sizes for Resolution, read again in case it changed.
-		os::display_size_t sizes[ os::max_display_sizes ];
-		m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
+		// the display's sizes for Resolution, read once they are known:
+		// listing them takes about 15 ms on Windows, too long for a page
+		// switch (#941), and the game's own list doesn't change either.
+		if( !m_model.has_display_sizes( ) ) {
+			os::display_size_t sizes[ os::max_display_sizes ];
+			m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
+		}
 		m_model.refresh( );
 
 		take_pending_bind( );
-		publish( );
+		publish_opened( );
 	}
 
 	void GameOptionsScreen::take_pending_bind( ) {
