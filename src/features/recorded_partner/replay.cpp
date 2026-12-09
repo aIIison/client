@@ -58,8 +58,8 @@ namespace p2sr::recorded_partner {
 		return std::max( first, ticks.back( ).m_server - final_ticks );
 	}
 
-	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t level_start, std::int32_t run_start ) noexcept {
-		return run_start + ( server_tick - level_start );
+	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t start_tick, std::int32_t run_start ) noexcept {
+		return run_start + ( server_tick - start_tick );
 	}
 
 	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments, std::int32_t lag ) {
@@ -126,10 +126,10 @@ namespace p2sr::recorded_partner {
 		return x * x + y * y + z * z > static_cast< float >( reach ) * static_cast< float >( reach );
 	}
 
-	vector_t steer_velocity( const vector_t& position, const path_t& path ) noexcept {
+	vector_t steer_velocity( const vector_t& position, const vector_t& velocity, const path_t& path ) noexcept {
 		constexpr float pull = ticks_per_second / static_cast< float >( steer_ticks );
 		return { path.m_velocity.m_x + ( path.m_position.m_x - position.m_x ) * pull, path.m_velocity.m_y + ( path.m_position.m_y - position.m_y ) * pull,
-		         path.m_velocity.m_z + ( path.m_position.m_z - position.m_z ) * pull };
+		         velocity.m_z + ( path.m_position.m_z - position.m_z ) * pull };
 	}
 
 	bool syncs( const demos::usercmd_t& command, const demos::usercmd_t* before ) noexcept {
@@ -147,6 +147,26 @@ namespace p2sr::recorded_partner {
 		command.m_impulse = recorded.m_impulse;
 		command.m_mouse_x = recorded.m_mouse_x;
 		command.m_mouse_y = recorded.m_mouse_y;
+	}
+
+	bool view_at( const std::vector< demos::demo_usercmd_t >& commands, const std::vector< demos::demo_moment_t >& moments, std::int32_t moments_lag, std::int32_t tick,
+	              vector_t& angles ) noexcept {
+		const demos::demo_usercmd_t* command = demos::usercmd_at( commands, tick );
+		if( !command )
+			return false;
+
+		const std::int32_t moment_tick = tick - moments_lag;
+		const auto         moment      = std::lower_bound( moments.begin( ), moments.end( ), moment_tick, []( const demos::demo_moment_t& one, std::int32_t wanted ) {
+            return one.m_tick < wanted;
+        } );
+		angles                         = moment != moments.end( ) && moment->m_tick == moment_tick ? moment->m_angles : command->m_command.m_angles;
+		return true;
+	}
+
+	float view_apart( const vector_t& one, const vector_t& other ) noexcept {
+		const float pitch = std::fabs( one.m_x - other.m_x );
+		const float yaw   = std::fabs( std::remainder( one.m_y - other.m_y, 360.0f ) );
+		return std::max( pitch, yaw );
 	}
 
 	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles, std::string& command ) {
@@ -286,9 +306,11 @@ namespace p2sr::recorded_partner {
 		demos::read_usercmds( data, size, demo.m_commands );
 		demos::read_moments( data, size, demo.m_moments );
 		demos::read_server_ticks( data, size, ticks );
+		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
-		demo.m_run_start = run_start_tick( ticks, final_ticks );
+		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
+		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried );
@@ -351,7 +373,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::start( std::int32_t level_tick ) {
-		m_level_start = level_tick;
+		m_start_tick  = level_tick;
 		m_last_tick   = -1;
 		m_last_sync   = -1;
 		m_signal_tick = -1;
@@ -368,11 +390,26 @@ namespace p2sr::recorded_partner {
 		return m_source_set;
 	}
 
+	void Replay::timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept {
+		if( m_source_set && m_start_tick >= 0 && ticks >= 0 && m_demo.m_timer_start >= 0 ) {
+			m_start_tick = server_tick - ticks;
+		}
+	}
+
+	void Replay::timer_started( std::int32_t tick ) {
+		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
+			return;
+
+		console_print( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
+		               m_demo.m_run_start, m_start_tick );
+		m_start_tick = tick;
+	}
+
 	void Replay::release( ) {
 		if( m_source_set && m_sources.m_set_source )
 			m_sources.m_set_source( m_sources.m_context, m_slot, nullptr, nullptr );
-		m_source_set  = false;
-		m_level_start = -1;
+		m_source_set = false;
+		m_start_tick = -1;
 	}
 
 	void Replay::clear( ) {
@@ -397,27 +434,36 @@ namespace p2sr::recorded_partner {
 	// crossed a portal it isn't steered: the portal moves it, and one it
 	// missed leaves it beyond the distance.
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, std::int32_t reach, bool signals ) {
-		if( !ready( ) || m_level_start < 0 || server_tick == m_last_tick )
+		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
 			return follow_t::none;
-		m_last_tick = server_tick;
+		// the ticks the server ran since the last frame: as many run before
+		// the frame this one sets the view for is drawn.
+		const std::int32_t frame_ticks = m_last_tick >= 0 ? std::clamp( server_tick - m_last_tick, 1, max_view_lead ) : 1;
+		m_last_tick                    = server_tick;
 		if( m_ended || !player.m_known )
 			return follow_t::none;
 		m_player_at = player.m_position;
 
-		const std::int32_t tick = run_tick_for( server_tick, m_level_start, m_demo.m_run_start );
+		const std::int32_t tick = run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
 		if( tick > m_last_command ) {
 			m_ended = true;
 			return follow_t::ended;
 		}
 		signal( tick, signals );
 		place_drops( tick );
+		// the view of the tick the next frame is drawn at: this frame
+		// starts before the server runs its ticks (#916). where the run
+		// crossed a portal, the crossing turns the view for a frame.
+		vector_t view{ };
+		if( m_sources.m_set_view && view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), tick + frame_ticks, view ) )
+			m_sources.m_set_view( m_sources.m_context, m_slot, view );
 
 		path_t path{ };
 		if( !path_at( m_demo.m_moments, tick, path ) )
 			return follow_t::none;
 		if( !drifted( player.m_position, path.m_position, reach ) ) {
 			if( !path.m_portal ) {
-				const vector_t velocity = steer_velocity( player.m_position, path );
+				const vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path );
 				m_sources.m_teleport( m_sources.m_context, m_slot, nullptr, nullptr, &velocity );
 			}
 			return follow_t::none;
@@ -431,12 +477,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::portal( const portal_placed_event_t& event ) const {
-		if( !ready( ) || m_level_start < 0 || event.m_player != m_slot )
+		if( !ready( ) || m_start_tick < 0 || event.m_player != m_slot )
 			return;
 
 		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
 		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ),
-		               run_tick_for( event.m_tick, m_level_start, m_demo.m_run_start ) );
+		               run_tick_for( event.m_tick, m_start_tick, m_demo.m_run_start ) );
 	}
 
 	// the run's pings, countdowns and taunts up to its tick, each once; back
@@ -549,10 +595,10 @@ namespace p2sr::recorded_partner {
 	bool Replay::command_for( void* context, std::int32_t tick, player_command_t& command ) {
 		auto&                                       replay   = *static_cast< Replay* >( context );
 		const std::vector< demos::demo_usercmd_t >& commands = replay.m_demo.m_commands;
-		if( commands.empty( ) || replay.m_level_start < 0 )
+		if( commands.empty( ) || replay.m_start_tick < 0 )
 			return false;
 
-		const std::int32_t run_tick = run_tick_for( tick, replay.m_level_start, replay.m_demo.m_run_start );
+		const std::int32_t run_tick = run_tick_for( tick, replay.m_start_tick, replay.m_demo.m_run_start );
 		if( run_tick < replay.m_demo.m_run_start || run_tick > replay.m_last_command )
 			return false;
 

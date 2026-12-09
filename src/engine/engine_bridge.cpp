@@ -1516,6 +1516,22 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::set_view_angles( std::int32_t player, const vector_t& angles ) noexcept {
+		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player )
+			return false;
+
+		m_engine_client->SetViewAngles( &angles.m_x );
+		return true;
+	}
+
+	bool EngineBridge::view_angles( std::int32_t player, vector_t& angles ) noexcept {
+		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player )
+			return false;
+
+		m_engine_client->GetViewAngles( &angles.m_x );
+		return true;
+	}
+
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
 	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) {

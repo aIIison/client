@@ -392,6 +392,51 @@ buttons), so the HUD's values come from the demo file.
   225 u/s with the back key held; its demo shows 179 u/s and the back key at that moment.
 - **Confidence:** observed. **Status:** Windows done; the same code on Linux, not run there.
 
+### The run's own timer and crouch in a demo
+
+Issue #916: a driven run must start where the run's challenge mode timer started, and its crouch
+must be checked against the runner's.
+
+- **Format:** the entity packets of a demo (`svc_PacketEntities`, read with `DemoEntities` over
+  the demo's send tables, as in "Coop demos play evenly"). `CPortal_Player`'s
+  `m_StatsThisLevel.fNumSecondsTaken` is the game's own CM timer, the value the scoreboard result
+  is made from ([coop.md](coop.md#the-finish-time-scoreboardtempupdate-to-ticks)). The board's
+  time is the first player's, entity 1. The recording player's `m_fFlags` (bit 0 on the ground,
+  bit 1 ducking) and `m_Local.m_bDucked` give its crouch. That is entity 1 outside a two-player
+  game, else the demo's own player slot plus one, from `svc_ServerInfo`.
+- **Timer start:** `tick - round( seconds / interval )`, taken again wherever the value drops,
+  since the game resets it. The run's timer is the last start.
+  - **Single player** (board demo 151817, Triple Laser, board 9.51): the timer is in every
+    packet from tick 100, at 0.0667 s, so it started at 96. It reads 9.50 at 666 and 9.5333 at
+    668.
+  - **Coop** (board demos 67590 and 67591, Lasers, board 18.28): the host's demo has the timer
+    every tick. It first counts from 97 and restarts at 321, when the guest is in. It runs on
+    past the flags: 18.53 at 1433.
+  - **The guest's demo** gets entity 1's value only now and then (at 361 and 364). Its own
+    entity 2 restarts at 319 or 320. Both demos give 321 from entity 1.
+  - **Before:** the run's start was its last packet less its board time, 21 ticks late on
+    Lasers (342). In single player it was the first packet with a tick. Those packets start at
+    150, because a single-player demo's early packets open with `svc_Sounds`, not `NET_Tick`. So
+    the run started at 250, below the arrival elevator.
+- **Crouch:** in the Triple Laser demo `m_bDucked` is 1 only at 602 to 606 and 658 to 660, the
+  game's forced crouch through the two floor portals. The ducking flag is never set there. A
+  jump while ducking un-ducks in the air: the view offset goes back to 64 and `m_bDucked` never
+  becomes 1.
+- **Used by:** `demos::read_runner`, `demos::timer_start_tick` and `demos::runner_at`
+  (`src/features/demos/demo_runner.cpp`). `recorded_partner::read_replay` takes the run's start
+  from them. `TestDrive` compares crouches with them.
+- **How found:** reading the three board demos with `read_runner` and printing the timer and the
+  crouch per packet; the starts agree with the board times.
+- **In game (Windows):** `tests/game/test_drive_sp.cfg` finished at 570 ticks (board 571), and
+  `tests/game/test_drive_coop.cfg` at the game's own 1096 (board 1097). Both were driven with the
+  run's clock on ours, both timers counting together.
+- **Not found:** why both are one tick short.
+  - Moving the demo's timer start a tick earlier moved our flags a tick later on our server's
+    clock, but the game's result stayed 1096.
+  - Our timer's start event and its count each tick never disagreed in the runs.
+  - Left open in #916's PR.
+- **Confidence:** observed. **Status:** Windows done; the demo format is the same on Linux.
+
 ### Blocking a demo's commands
 
 Issue #548: a demo runs the console commands its recording ran (`dem_consolecmd`, see "Held

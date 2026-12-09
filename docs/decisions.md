@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A driven player sees and crouches as the runner did
+**Decision:** A player driven from a demo in test mode should look where the demo's runner
+looked on every tick, as the demo recorded it, not only where its commands pointed. Its crouch
+should come only from what the runner's inputs and state produced: a mid-air crouch the game
+wouldn't give a real player is a bug to find and fix at its cause.
+**Means:** #916: the drive sets the client's view from the run each frame and checks it against
+the demo each frame. Steering no longer lifts the player with the run's recorded upward
+velocity, and the drive checks the player's crouch against the runner's.
+`docs/recorded_partner.md` ("Driving a player in test mode") describes both.
+
 ### 2026-12-09 · maintainer · Test mode can drive a player from a demo (showcase)
 **Decision:** For the showcase video and for game tests, a test-mode-only command should drive a
 player from a demo's recorded inputs. In Solo Co-op blue replays one runner's demo of a board

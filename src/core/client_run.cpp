@@ -197,7 +197,8 @@ namespace p2sr {
 		partner_sources.m_problem = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->m_errors.emplace_back( why );
 		};
-		partner_sources.m_context = this;
+		partner_sources.m_context     = this;
+		partner_sources.m_timer_ticks = member_callback< &Client::m_engine, &EngineBridge::cm_timer_ticks >;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the
@@ -206,8 +207,10 @@ namespace p2sr {
 			recorded_partner::test_drive_sources_t drive_sources{ };
 			drive_sources.m_events        = &m_events;
 			drive_sources.m_replay        = { partner_sources.m_set_source, partner_sources.m_teleport, partner_sources.m_run, partner_sources.m_entity, partner_sources.m_move,
-			                                  partner_sources.m_problem, this };
+			                                  partner_sources.m_problem, this, member_callback< &Client::m_engine, &EngineBridge::set_view_angles > };
 			drive_sources.m_player        = member_callback< &Client::m_engine, &EngineBridge::server_player >;
+			drive_sources.m_view          = member_callback< &Client::m_engine, &EngineBridge::view_angles >;
+			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
 			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
 			require( m_test_drive.install( drive_sources ), "p2sr_test_drive couldn't start: no room for its event listeners" );

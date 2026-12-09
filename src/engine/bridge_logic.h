@@ -62,6 +62,11 @@ namespace p2sr {
 			return m_running;
 		}
 
+		// the ticks the running timer has counted; -1 when it isn't running.
+		std::int32_t ticks( ) const noexcept {
+			return m_running ? m_ticks : -1;
+		}
+
 	private:
 		cm_timer_change_t stop( std::int32_t tick, bool finished ) noexcept;
 

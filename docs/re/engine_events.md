@@ -106,7 +106,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   | Slot | Function | How it's used | Status |
   |---|---|---|---|
   | 12 | `GetLocalPlayer` | the coop guest's own player entity (#103) | verified (script) |
-  | 18 | `GetViewAngles( QAngle& )` | a coop guest's own view angles (#428) | verified (script): `0x10079ea0` reads the active slot's state (`push -1; call 0x1009eac0`) and copies three floats from `+0x4a60` into the argument, `ret 4`; slot 19 (`0x10079ed0`) checks three floats for NaN, SetViewAngles |
+  | 18 | `GetViewAngles( QAngle& )` | a coop guest's own view angles (#428); the test drive's view check (#916) | verified (script): `0x10079ea0` reads the active slot's state (`push -1; call 0x1009eac0`) and copies three floats from `+0x4a60` into the argument, `ret 4` |
+  | 19 | `SetViewAngles( QAngle& )` | a driven player's view in test mode (#916) | verified (REA, see below) |
   | 20 | `GetMaxClients` (already in main) | coop role | verified in game (role `none` in single-player) |
   | 25 | `IsInGame` | `level_start` gate | verified in game |
   | 26 | `IsConnected` | menu and restart detection | verified in game |
@@ -128,6 +129,21 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **How found:** REA string search for `VEngineClient015` (`ev_0271747fae0a`), its one xref
   at `0x1032df60` (`ev_7363cfbcd20c`), and the registration bytes (`ev_09049a39081a`) gave the
   interface object and its vtable. Each slot's body was then disassembled by script.
+  - Slots 18 and 19 again in the current `engine.dll` (sha256 `a9c3aa41…d713f`, #916), whose
+    addresses differ from the ones above. The registration is at `0x1032e55c`
+    (`push 0x10355ea8` "VEngineClient015"; `push 0x100797a0`). The create function returns
+    `0x10432c1c`, whose first dword is the vtable `0x10355474` (`ev_6a6a1076caea`,
+    `ev_8bb051e2a181`). Entries `+0x48` and `+0x4c` are `0x10079d30` and `0x10079d60`
+    (`ev_efca5b237b1f`).
+  - Slot 18, `0x10079d30`: `push -1; call 0x1009e980` (the active split-screen slot's state),
+    then it copies `+0x4a60`, `+0x4a64` and `+0x4a68` into the argument; `ret 4`
+    (`ev_80f09307bc5a`).
+  - Slot 19, `0x10079d60`: if any of the argument's three floats is NaN or infinite (exponent
+    `0x7f800000`), it prints a warning and keeps the old angles. Otherwise each float goes through
+    `0x1026f7d0` (normalised to -180..180) and is stored at the same `+0x4a60..68` of the active
+    split-screen slot's state; `ret 4` (`ev_ddc0b3623924`). So it sets the view of the split-screen
+    player the engine is acting for now. `EngineBridge::set_view_angles` calls it only when
+    `GetActiveSplitScreenPlayerSlot` (127) is the driven player.
   - 53 returns client state `+0xf0` (the short name); 52 returns `+0xe0` (the `maps/...bsp`
     path).
   - 86 reads the paused flag.
