@@ -4,6 +4,7 @@
 #include "practice/practice_logic.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
+#include "recorded_partner/view_check.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
@@ -1613,6 +1614,34 @@ namespace p2sr::tests {
 			return even && portal && sparse && refused && held;
 		}
 
+		// #931: a view checked against the run's: one two ticks ahead and a
+		// degree high shows as closest two ticks later, with its pitch
+		// offset; a still view far from a turning run shows as far apart.
+		bool test_partner_view_check( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				demos::usercmd_t command{ };
+				command.m_angles = { 0.0f, static_cast< float >( tick - 600 ), 0.0f };
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { }, { }, command.m_angles, 0, 0, tick } );
+			}
+			demo.m_lag = 0;
+			view_check_t ahead{ }, still{ };
+			for( std::int32_t tick = 610; tick < 690; ++tick ) {
+				check_view( ahead, demo, { 1.0f, static_cast< float >( tick + 2 - 600 ), 0.0f }, static_cast< double >( tick ) );
+				check_view( still, demo, { 0.0f, 0.0f, 0.0f }, static_cast< double >( tick ) );
+			}
+			const double samples = static_cast< double >( ahead.m_samples );
+			const bool   lagged  = ahead.m_samples == 80 && std::fabs( ahead.m_pitch / samples - 1.0 ) < 1e-6 && std::fabs( ahead.m_yaw / samples - 2.0 ) < 1e-6 &&
+			                    ahead.m_apart[ view_check_lags + 2 ] / samples == 1.0 && ahead.m_most == 2.0f;
+			const bool distant = still.m_samples == 80 && still.m_most == 89.0f && still.m_apart[ view_check_lags ] / 80.0 == 49.5;
+			if( !( lagged && distant ) )
+				std::printf( "    partner view check: lagged %d (%.3f %.3f) far %d (%.3f)\n", lagged, ahead.m_yaw / samples, static_cast< double >( ahead.m_most ), distant,
+				             static_cast< double >( still.m_most ) );
+			return lagged && distant;
+		}
+
 		// #915: p2sr_test_drive's drive: a wrong player or file is refused; a
 		// demo read starts on its map's level start, not another's, and never
 		// on the recorded partner's player; off gives the controls back.
@@ -1669,6 +1698,7 @@ namespace p2sr::tests {
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
 		    { "practice test drive view steps", test_drive_view_steps },
+		    { "practice recorded partner view check", test_partner_view_check },
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },

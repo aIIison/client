@@ -9,6 +9,7 @@
 #include "text.h"
 #include "vmt.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -1567,7 +1568,9 @@ namespace p2sr {
 			    const void*  entity = own.m_bridge->client_entity( engine.GetLocalPlayer( ) );
 			    if( !entity )
 				    return false;
-			    *own.m_angles = { own.m_bridge->m_client_fields.m_eye_pitch.of( entity ), own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 0.0f };
+			    // sent as 0 to 360; a view's pitch is -90 to 90.
+			    *own.m_angles = { std::remainder( own.m_bridge->m_client_fields.m_eye_pitch.of( entity ), 360.0f ),
+			                      std::remainder( own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 360.0f ), 0.0f };
 			    return true;
 		    },
 		    &ask );
