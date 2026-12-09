@@ -111,7 +111,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
-		bool                                                 m_toasts{ };        // --toasts: three toasts at the start; --mid toast then adds a fourth
+		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
 		// --record <folder>: --frames pictures at --fps in one run, each
 		// frame a fixed step on from the last (the UI's clock too), saved as

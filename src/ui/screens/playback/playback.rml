@@ -91,7 +91,7 @@
 </head>
 <body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)" data-event-mousemove="pointer()">
 	<div class="spacer"/>
-	<div id="toast-clear" class="column bar reveal" data-class-hidden="clean || bar_hidden">
+	<div class="column bar reveal footer" data-class-hidden="clean || bar_hidden">
 		<div class="row spread">
 			<span class="title">{{ title }}</span>
 			<span class="caption text-5">{{ side_note != '' ? side_note : 'Watching a demo · nothing here changes your runs' }}</span>

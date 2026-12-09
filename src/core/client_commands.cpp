@@ -53,9 +53,9 @@ namespace p2sr {
 			char toast[ 160 ];
 			plugin_name( blocked.m_files[ 0 ], name, sizeof( name ) );
 			if( plugins + blocked.m_dropped == 1 )
-				std::snprintf( toast, sizeof( toast ), "The server plugin %s wasn't loaded: P2SR Client keeps plugins out", name );
+				std::snprintf( toast, sizeof( toast ), "Blocked the server plugin %s: P2SR Client doesn't load other plugins", name );
 			else
-				std::snprintf( toast, sizeof( toast ), "%u server plugins weren't loaded: P2SR Client keeps plugins out", static_cast< unsigned >( plugins + blocked.m_dropped ) );
+				std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins", static_cast< unsigned >( plugins + blocked.m_dropped ) );
 			client.m_ui.toast( toast, toast_t::warning );
 		}
 		// the modpacks' file system and material system slots (#230).

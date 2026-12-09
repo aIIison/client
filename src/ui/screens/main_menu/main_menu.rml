@@ -191,7 +191,7 @@
 		</div>
 	</div>
 
-	<div class="row spread" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
+	<div class="row spread footer" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
 		<div class="row" style="gap: 24dp;">
 			<span class="status text-5">{{ version }}</span>
 			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
