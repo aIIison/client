@@ -437,6 +437,36 @@ must be checked against the runner's.
   - Left open in #916's PR.
 - **Confidence:** observed. **Status:** Windows done; the demo format is the same on Linux.
 
+### A driven player on the screen
+
+Issue #919: in the showcase, a player driven with `p2sr_test_drive` bobbed up and down and
+turned in steps, and its fling in Propulsion Flings stuttered. No new signature: the frames
+were read with `EngineBridge::drawn_view`, which takes the eye and the view out of
+`IVEngineClient::WorldToScreenMatrix` (`view_from_matrix`, `src/engine/world_view.cpp`), and
+compared with the server's player and the demo in `logs/test_drive_<n>.csv`.
+
+- **The server runs two ticks a frame in single player:** the server tick goes up by 2 at
+  once, every 1/30 s, so the client gets a position every two ticks. It draws its player
+  between the last two, one step (two ticks) behind the newest, moving smoothly every frame.
+  - The view was set only on frames where the tick moved, for the tick after, so it turned in
+    30 Hz steps (the alternate frames of a 60 fps capture didn't move) and led the drawn eye by
+    about four ticks.
+- **The server can run one fewer command than ticks:** the player's newest command was the run's
+  tick one less than the server's, for whole stretches. At a fling's 1700 u/s that one tick is
+  28 units, beyond the 16-unit pull-back distance, so the player was pulled back every ten
+  ticks or so.
+- **A teleport isn't drawn in between:** after a pull-back or a hard sync (both teleport the
+  player), the client shows the new position at once and holds it until the next one comes, so
+  the drawn eye stood still for two ticks. A run that fires every few ticks (the fling) synced
+  every two to four ticks, each within a unit of where the player already was.
+- **The view the client draws is the one set:** apart from the game's own view punches (a portal
+  shot kicks the view up about a degree and it springs back over 20 ticks) and the arrival
+  elevator's sway, the drawn view matched the view set within a hundredth of a degree.
+- **Used by:** `recorded_partner::Replay` (`follow`, `view`, `sync`) and `TestDrive`.
+- **How found:** hidden runs of the three test drives, uncapped, each frame logged; the clips
+  `ghost_drive.mp4` and `partner_coop.mp4` read frame to frame (whole-picture shifts).
+- **Confidence:** observed. **Status:** Windows; the frame log works the same on Linux.
+
 ### Blocking a demo's commands
 
 Issue #548: a demo runs the console commands its recording ran (`dem_consolecmd`, see "Held

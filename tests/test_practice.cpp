@@ -1459,6 +1459,106 @@ namespace p2sr::tests {
 			return timer && at && near && turned && command && apart;
 		}
 
+		// #919: what keeps a driven player's view steady: a view between two
+		// of the run's ticks, the tick the client draws its player at, a
+		// replay steering against the player's newest command without piling
+		// up, its view each frame between the run's ticks, and the drawn
+		// motion against the run's.
+		bool test_drive_motion( ) {
+			using namespace recorded_partner;
+			const vector_t half    = view_between( { 0.0f, 170.0f, 0.0f }, { 10.0f, -170.0f, 0.0f }, 0.5f );
+			const bool     between = half.m_x == 5.0f && half.m_y == 180.0f;
+			const bool     drawn   = drawn_tick( 100, 2, 0.0f ) == 98.0 && std::fabs( drawn_tick( 100, 2, 0.5f / 60.0f ) - 98.5 ) < 1e-4 && drawn_tick( 100, 2, 1.0f ) == 100.0;
+
+			// a run going +x a unit a tick from 600 on, its view turning a
+			// degree a tick.
+			replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				const float          into = static_cast< float >( tick - 600 );
+				demos::usercmd_t     command{ };
+				demos::demo_moment_t moment{ };
+				command.m_angles = { 0.0f, into, 0.0f };
+				moment           = { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick };
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( moment );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+			vector_t   view{ };
+			path_t     path{ };
+			const bool partway = view_at( demo.m_commands, demo.m_moments, 0, 610.25, view ) && view.m_y == 10.25f && path_at( demo.m_moments, 610.25, path ) &&
+			                     path.m_position.m_x == 10.25f;
+
+			struct rig_t {
+				command_source_fn_t     m_source{ };
+				void*                   m_source_context{ };
+				std::vector< vector_t > m_steers;
+				std::vector< vector_t > m_views;
+			} rig;
+			replay_sources_t sources{ };
+			sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
+				auto& own            = *static_cast< rig_t* >( context );
+				own.m_source         = source;
+				own.m_source_context = source_context;
+				return true;
+			};
+			sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* velocity ) {
+				if( !position && velocity )
+					static_cast< rig_t* >( context )->m_steers.push_back( *velocity );
+				return true;
+			};
+			sources.m_run      = []( void*, const char* ) { return true; };
+			sources.m_set_view = []( void* context, std::int32_t, const vector_t& angles ) {
+				static_cast< rig_t* >( context )->m_views.push_back( angles );
+				return true;
+			};
+			sources.m_context = &rig;
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			player_command_t command{ };
+			const bool       started = replay.start( 1000 ) && rig.m_source && rig.m_source( rig.m_source_context, 1009, command );
+
+			// the server is at the run's 610, the player's newest command the
+			// run's 609, where it is: no pull across. 4 below its run, it is
+			// pulled up; the next tick, what that added comes off its own
+			// speed first.
+			player_state_t player{ };
+			player.m_known    = true;
+			player.m_position = { 9.0f, 0.0f, -4.0f };
+			replay.follow( 1010, player, 16, false );
+			player.m_position = { 11.0f, 0.0f, -2.0f };
+			player.m_velocity = { 60.0f, 0.0f, 50.0f };
+			const bool handed = rig.m_source( rig.m_source_context, 1011, command );
+			replay.follow( 1012, player, 16, false );
+			const bool steered = handed && rig.m_steers.size( ) == 2 && rig.m_steers[ 0 ].m_x == 60.0f && rig.m_steers[ 0 ].m_z == 60.0f && rig.m_steers[ 1 ].m_x == 60.0f &&
+			                     rig.m_steers[ 1 ].m_z == 20.0f && replay.player_tick( 1012 ) == 611;
+
+			// each frame the view where the client draws: a step behind the
+			// player's newest command, plus the time since it came.
+			const double first = replay.view( 1012, 0.5f / 60.0f );
+			rig.m_source( rig.m_source_context, 1013, command );
+			const double second = replay.view( 1014, 0.5f / 60.0f );
+			const bool   views  = std::fabs( first - 610.5 ) < 1e-4 && std::fabs( second - 611.5 ) < 1e-4 && rig.m_views.size( ) == 2 &&
+			                   std::fabs( rig.m_views[ 0 ].m_y - 10.5f ) < 1e-3f && std::fabs( rig.m_views[ 1 ].m_y - 11.5f ) < 1e-3f;
+
+			// the motion: the drawn eye bobs 3 units once where the run went
+			// level; a step across a portal isn't counted.
+			std::vector< frame_sample_t > frames;
+			for( int index = 0; index < 5; ++index ) {
+				const float    x = static_cast< float >( index );
+				frame_sample_t frame{ 0.017f * x, 0, 0, 0.0, { x, 0.0f, index == 1 ? 67.0f : 64.0f }, {}, {}, { x, 0.0f, 0.0f }, {}, false, false, index == 4 };
+				frames.push_back( frame );
+			}
+			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
+			const bool     moved  = motion.m_steps == 3 && motion.m_up_most == 3.0f && std::fabs( motion.m_up - std::sqrt( 6.0f ) ) < 1e-4f && motion.m_across == 0.0f &&
+			                   motion.m_turn == 0.0f && motion.m_hitches == 2;
+			if( !( between && drawn && partway && started && steered && views && moved ) )
+				std::printf( "    drive motion: between %d drawn %d partway %d started %d steered %d views %d (%.3f %.3f) moved %d (%u steps, up %.3f)\n", between, drawn, partway,
+				             started, steered, views, first, second, moved, motion.m_steps, static_cast< double >( motion.m_up ) );
+			return between && drawn && partway && started && steered && views && moved;
+		}
+
 		// #915: p2sr_test_drive's drive: a wrong player or file is refused; a
 		// demo read starts on its map's level start, not another's, and never
 		// on the recorded partner's player; off gives the controls back.
@@ -1513,6 +1613,7 @@ namespace p2sr::tests {
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive run state", test_drive_run_state },
+		    { "practice test drive motion", test_drive_motion },
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },

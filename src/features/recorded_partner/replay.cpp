@@ -198,9 +198,9 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	double drawn_tick( std::int32_t server_tick, std::int32_t step, float since ) noexcept {
+	double drawn_tick( std::int32_t newest, std::int32_t step, float since ) noexcept {
 		const double into = std::min( static_cast< double >( since ) * static_cast< double >( ticks_per_second ), static_cast< double >( step ) );
-		return static_cast< double >( server_tick - step ) + into;
+		return static_cast< double >( newest - step ) + into;
 	}
 
 	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles, std::string& command ) {
@@ -520,7 +520,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {
-		return m_command_tick >= m_demo.m_run_start ? m_command_tick : run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
+		const std::int32_t server = run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
+		return m_command_tick >= m_demo.m_run_start && m_command_tick <= server && server - m_command_tick <= max_step ? m_command_tick : server;
 	}
 
 	// the client draws its player between the last two positions it got, a
@@ -532,15 +533,15 @@ namespace p2sr::recorded_partner {
 		if( !ready( ) || m_start_tick < 0 || m_ended )
 			return -1.0;
 		if( server_tick != m_view_tick ) {
-			m_view_step  = m_view_tick >= 0 ? std::clamp( server_tick - m_view_tick, 1, max_view_lead ) : 1;
+			m_view_step  = m_view_tick >= 0 ? std::clamp( server_tick - m_view_tick, 1, max_step ) : 1;
 			m_view_tick  = server_tick;
 			m_view_since = 0.0f;
 		}
 		// this frame is drawn about a frame's time after the last.
 		m_view_since += frame_time;
 
-		const std::int32_t now   = run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
-		double             drawn = drawn_tick( server_tick, m_view_step, m_view_since ) - static_cast< double >( m_start_tick ) + static_cast< double >( m_demo.m_run_start );
+		const std::int32_t now   = player_tick( server_tick );
+		double             drawn = drawn_tick( now, m_view_step, m_view_since );
 		path_t             path{ };
 		for( auto step = static_cast< std::int32_t >( std::floor( drawn ) ); step < now; ++step ) {
 			if( path_at( m_demo.m_moments, step, path ) && path.m_portal ) {
@@ -658,7 +659,7 @@ namespace p2sr::recorded_partner {
 	void Replay::sync( const demos::demo_usercmd_t& recorded ) {
 		m_last_sync = recorded.m_tick;
 		path_t path{ };
-		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) ||
+		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach ||
 		    !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
 			return;
 		m_steered_up = 0.0f;

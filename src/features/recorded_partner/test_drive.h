@@ -46,9 +46,13 @@ namespace p2sr::recorded_partner {
 	// a step whose motion is further from the run's than this, in units, is
 	// a hitch.
 	inline constexpr float hitch_units{ 2.0f };
-	// a step of the run's this long, in units, crossed a portal: faster
-	// than a player moves in one.
+	// a step of the run's or the drawn eye's this long, in units, crossed a
+	// portal: faster than a player moves in one.
 	inline constexpr float portal_step{ 100.0f };
+	// how far across from where the client draws the player a drawn eye is
+	// still its own, in units: another player stands at least its width
+	// (32) away.
+	inline constexpr float own_view{ 16.0f };
 
 	// one frame of a drive as this client drew it, next to the run where
 	// the client drew it (#919).
@@ -145,6 +149,11 @@ namespace p2sr::recorded_partner {
 			std::uint32_t m_missed;          // not crouched where the run's player was
 			bool          m_extra_before;    // the frame before was such a crouch
 			std::uint32_t m_extra_crouches;  // their starts
+			std::uint32_t m_heights;         // ticks whose height against the run was compared
+			double        m_height_total;    // its change since the tick before, squared
+			float         m_height_most;
+			float         m_height_before;
+			bool          m_height_known;    // m_height_before is the tick before's
 			bool          m_reported;        // the summary was printed
 		};
 
@@ -153,6 +162,9 @@ namespace p2sr::recorded_partner {
 			std::vector< frame_sample_t > m_frames;
 			float                         m_time{ };
 			double                        m_drawn{ -1.0 };  // the run's tick the view was last set for
+			std::int32_t                  m_server_tick{ -1 };  // the server tick of m_server_now
+			vector_t                      m_server_now{ };      // the player on the server, and the tick before
+			vector_t                      m_server_before{ };
 			std::int32_t m_run_ticks{ };
 			bool         m_shared{ };      // the partner's clock is taken
 			std::int32_t m_checked{ -1 };  // the last check_ticks step printed

@@ -13,6 +13,23 @@
 #include <system_error>
 
 namespace p2sr::recorded_partner {
+	namespace {
+		// two places are no further apart than reach, in units.
+		bool within( const vector_t& one, const vector_t& other, float reach ) noexcept {
+			const float x = one.m_x - other.m_x, y = one.m_y - other.m_y, z = one.m_z - other.m_z;
+			return x * x + y * y + z * z <= reach * reach;
+		}
+
+		// seen from above, a place is no further than reach from the line
+		// between two others.
+		bool near_line( const vector_t& place, const vector_t& from, const vector_t& to, float reach ) noexcept {
+			const float x = to.m_x - from.m_x, y = to.m_y - from.m_y, length = x * x + y * y;
+			const float part  = length > 0.0f ? std::clamp( ( ( place.m_x - from.m_x ) * x + ( place.m_y - from.m_y ) * y ) / length, 0.0f, 1.0f ) : 0.0f;
+			const float off_x = from.m_x + x * part - place.m_x, off_y = from.m_y + y * part - place.m_y;
+			return off_x * off_x + off_y * off_y <= reach * reach;
+		}
+	}
+
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
 		return std::abs( last_command - other_last_command ) <= same_run_ticks;
 	}
@@ -137,6 +154,7 @@ namespace p2sr::recorded_partner {
 		drive.m_compared = { };
 		drive.m_time     = 0.0f;
 		drive.m_drawn    = -1.0;
+		drive.m_server_tick = -1;
 		drive.m_frames.clear( );
 		drive.m_frames.reserve( max_frames );
 		console_print( "[p2sr] test_drive: player %d drives from level start tick %d, the run's server tick %d\n", slot, event.m_tick, replay.demo( ).m_run_start );
@@ -178,15 +196,32 @@ namespace p2sr::recorded_partner {
 		               static_cast< double >( std::sqrt( off.m_x * off.m_x + off.m_y * off.m_y + off.m_z * off.m_z ) ) );
 	}
 
-	// each server tick: the player's crouch against the run's.
+	// each server tick: how the player's height against its run changed
+	// since the tick before (a steady drive keeps it), and its crouch
+	// against the run's.
 	void TestDrive::compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&        replay = drive.m_replay;
 		const replay_demo_t& demo   = replay.demo( );
 		const std::int32_t   tick   = run_tick_for( server_tick, replay.start_tick( ), demo.m_run_start );
-		if( !player.m_known || tick < demo.m_run_start || tick > replay.last_command( ) || demo.m_runner_states.empty( ) )
+		comparison_t&        compared = drive.m_compared;
+		path_t               path{ };
+		if( !player.m_known || tick < demo.m_run_start || tick > replay.last_command( ) )
+			return;
+		if( path_at( demo.m_moments, replay.player_tick( server_tick ), path ) && !path.m_portal ) {
+			const float height = player.m_position.m_z - path.m_position.m_z;
+			const float moved  = std::fabs( height - compared.m_height_before );
+			if( compared.m_height_known && moved < static_cast< float >( default_reach ) ) {
+				++compared.m_heights;
+				compared.m_height_total += static_cast< double >( moved * moved );
+				compared.m_height_most = std::max( compared.m_height_most, moved );
+			}
+			compared.m_height_before = height;
+			compared.m_height_known  = true;
+		} else
+			compared.m_height_known = false;
+		if( demo.m_runner_states.empty( ) )
 			return;
 
-		comparison_t& compared     = drive.m_compared;
 		const bool    run_crouched = crouched_near( demo.m_runner_states, tick );
 		const bool extra        = player.m_ducked && !run_crouched;
 		compared.m_crouches += player.m_ducked ? 1u : 0u;
@@ -209,9 +244,18 @@ namespace p2sr::recorded_partner {
 		const replay_demo_t& demo   = replay.demo( );
 		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, {}, {}, player.m_position, {}, {}, player.m_ducked, pulled, false };
 		path_t               path{ };
+		if( server_tick != drive.m_server_tick ) {
+			drive.m_server_before = drive.m_server_now;
+			drive.m_server_now    = player.m_position;
+			drive.m_server_tick   = server_tick;
+		}
 		if( !m_sources.m_drawn || drive.m_drawn < 0.0 || !player.m_known || !m_sources.m_drawn( m_sources.m_replay.m_context, replay.slot( ), frame.m_eye, frame.m_view ) ||
 		    !path_at( demo.m_moments, drive.m_drawn, path ) ||
 		    !view_at( demo.m_commands, demo.m_moments, demo.m_lag > 0 ? demo.m_lag : 0, drive.m_drawn, frame.m_run_view ) )
+			return;
+		// the client draws its player between the last two positions it got;
+		// in Solo Co-op the view drawn last is the other player's.
+		if( !near_line( frame.m_eye, drive.m_server_before, player.m_position, own_view ) )
 			return;
 		frame.m_run    = path.m_position;
 		frame.m_portal = path.m_portal;
@@ -244,7 +288,8 @@ namespace p2sr::recorded_partner {
 			before                     = &frame;
 			const auto  length         = []( float x, float y ) { return std::sqrt( x * x + y * y ); };
 			const float run_across     = length( frame.m_run.m_x - from.m_run.m_x, frame.m_run.m_y - from.m_run.m_y );
-			if( frame.m_portal || from.m_portal || frame.m_time - from.m_time > 2.0f / motion_rate || run_across + std::fabs( frame.m_run.m_z - from.m_run.m_z ) >= portal_step )
+			if( frame.m_portal || from.m_portal || frame.m_time - from.m_time > 2.0f / motion_rate || !within( frame.m_run, from.m_run, portal_step ) ||
+			    !within( frame.m_eye, from.m_eye, portal_step ) )
 				continue;
 
 			const float up_off     = std::fabs( ( frame.m_eye.m_z - from.m_eye.m_z ) - ( frame.m_run.m_z - from.m_run.m_z ) );
@@ -280,6 +325,9 @@ namespace p2sr::recorded_partner {
 		               compared.m_views, static_cast< double >( compared.m_view_most ),
 		               compared.m_views > 0 ? compared.m_view_total / static_cast< double >( compared.m_views ) : 0.0, compared.m_views_off,
 		               static_cast< double >( view_tolerance ) );
+		console_print( "[p2sr] test_drive: player %d's height against the run's on the server: %u ticks, it changed %.2f units a tick (root mean square), %.2f at most\n",
+		               replay.slot( ), compared.m_heights, compared.m_heights > 0 ? std::sqrt( compared.m_height_total / static_cast< double >( compared.m_heights ) ) : 0.0,
+		               static_cast< double >( compared.m_height_most ) );
 		console_print( "[p2sr] test_drive: player %d's crouch against the run's: crouched %u frames, %u of them (%u times) where the run's player wasn't within %d ticks, "
 		               "not crouched %u frames where it was\n",
 		               replay.slot( ), compared.m_crouches, compared.m_extra, compared.m_extra_crouches, crouch_ticks, compared.m_missed );
