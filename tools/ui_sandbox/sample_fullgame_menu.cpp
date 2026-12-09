@@ -15,7 +15,7 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// a Single Player run's nine chapters, in seconds at PB pace: 58:51.60,
+		// a Single Player run's nine chapters, in seconds at PB pace: 59:01.60,
 		// each chapter a few percent off the chapter's IL WR on speedrun.com
 		// (2026-12; the full run's WR is 54:54).
 		constexpr double      chapter_seconds[]{ 765.4, 258.2, 338.9, 212.6, 490.3, 385.1, 208.7, 512.4, 370.0 };

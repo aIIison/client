@@ -72,7 +72,11 @@ namespace p2sr::sandbox {
 		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
-		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t, timer::board_run_t& run ) {
+		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+			// the boards know the WR only: the player's PB is the local one.
+			if( comparison != timer::comparison_t::world_record )
+				return false;
+
 			run.m_ticks = 1418;
 			copy_text( run.m_label, "i spider (WR)" );
 			return true;

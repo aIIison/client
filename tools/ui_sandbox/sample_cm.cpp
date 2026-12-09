@@ -280,12 +280,13 @@ namespace p2sr::sandbox {
 				if( you ) {
 					copy_text( runner.m_profile, sample_profile );
 					copy_text( runner.m_name, "You" );
-				} else if( place == 0 ) {
-					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800000%04d", static_cast< int >( place ) );
-					copy_text( runner.m_name, chamber.m_holder );
 				} else {
-					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800000%04d", static_cast< int >( place ) );
-					std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d", runner_names[ static_cast< std::size_t >( place ) % ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ], static_cast< int >( place + 1 ) );
+					// made-up profiles, never the player's.
+					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800010%04d", static_cast< int >( place ) );
+					if( place == 0 )
+						copy_text( runner.m_name, chamber.m_holder );
+					else
+						std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d", runner_names[ static_cast< std::size_t >( place ) % ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ], static_cast< int >( place + 1 ) );
 				}
 				// most runs have a demo; some a video too.
 				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;

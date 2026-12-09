@@ -53,7 +53,7 @@ namespace p2sr::sandbox {
 		m_store.begin_session( now - 4320 );
 		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 4000 ), nullptr, 0 );
 		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 852, now - 3900 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1380, now - 3000 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 3000 ), nullptr, 0 );
 		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1359, now - 2900 ), nullptr, 0 );
 		for( int index = 0; index < 6; ++index )
 			m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::reset, 400 + 90 * index, now - 600 + 60 * index ), nullptr, 0 );
