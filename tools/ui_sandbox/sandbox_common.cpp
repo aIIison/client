@@ -36,7 +36,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "clean" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
@@ -175,9 +175,12 @@ namespace p2sr::sandbox {
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
-			else if( argument == "--toasts" )
-				options.m_toasts = true;
-			else if( argument == "--badge" && index + 1 < count )
+			else if( argument == "--toasts" ) {
+				options.m_toasts        = "stack";
+				const std::string which = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( which == "one" || which == "long" || which == "stack" )
+					options.m_toasts = arguments[ ++index ];
+			} else if( argument == "--badge" && index + 1 < count )
 				options.m_badge = arguments[ ++index ];
 			else if( argument == "--compare" && index + 1 < count )
 				options.m_compare = arguments[ ++index ];
@@ -402,10 +405,17 @@ namespace p2sr::sandbox {
 		}
 		if( !m_options.m_stylesheet.empty( ) )
 			m_ui.add_stylesheet( "sandbox", m_options.m_stylesheet.c_str( ) );
-		// --toasts: a full stack, one of each kind but success.
-		if( m_options.m_toasts ) {
+		// --toasts: a full stack, one of each kind but success, its middle one
+		// two lines long; one: a single line; long: the two-line one alone,
+		// the plugin block's (#945).
+		constexpr const char* long_toast = "Blocked the server plugin sar: P2SR Client doesn't load other plugins";
+		if( m_options.m_toasts == "one" )
 			m_ui.toast( "Demo saved as portal_carousel_212.dem", toast_t::info );
-			m_ui.toast( "Board offline, showing cached times", toast_t::warning );
+		else if( m_options.m_toasts == "long" )
+			m_ui.toast( long_toast, toast_t::warning );
+		else if( m_options.m_toasts == "stack" ) {
+			m_ui.toast( "Demo saved as portal_carousel_212.dem", toast_t::info );
+			m_ui.toast( long_toast, toast_t::warning );
 			m_ui.toast( "Couldn't load the mod \"fancy_hud\"", toast_t::error );
 		}
 

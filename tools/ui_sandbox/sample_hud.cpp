@@ -210,8 +210,10 @@ namespace p2sr::sandbox {
 		}
 		m_state.m_tick = 1000 + ( m_grow ? 288000 : 1080 );
 
-		m_clean = layout == "clean";
-		if( m_clean || layout == "demo" ) {
+		m_clean  = layout == "clean";
+		m_no_bar = layout == "nobar";
+		m_demo   = m_clean || m_no_bar || layout == "demo";
+		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
 			playback.m_ui      = &m_ui;
 			playback.m_events  = &m_events;
@@ -225,7 +227,7 @@ namespace p2sr::sandbox {
 			if( !m_playback.install( playback ) )
 				return false;
 
-			// the demo loads, and the HUD makes room for the bar.
+			// the demo loads, and the HUD makes room for the bar once it shows.
 			m_state.m_loading = true;
 			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 			m_state.m_loading = false;
@@ -255,6 +257,17 @@ namespace p2sr::sandbox {
 			m_ui.toast( "A notice over the demo" );
 		if( m_clean && m_frame == 30 )
 			m_playback.set_clean( true );
+		// the speed and the inputs at the bottom edge, which the HUD lifts
+		// clear of the bar while it shows (#948).
+		if( m_demo && m_frame == 2 ) {
+			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
+				const std::string& id = m_hud.registry( ).element( index )->m_id;
+				if( id == "speed" || id == "inputs" )
+					m_hud.registry( ).set_visible( index, true );
+			}
+		}
+		if( m_no_bar && m_frame == 30 )
+			m_playback.set_bar_hidden( true );
 		if( m_fullgame_run )
 			++m_state.m_tick;
 		// frames around 60 FPS with some jitter and a hitch every two seconds,

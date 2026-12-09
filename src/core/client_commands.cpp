@@ -53,9 +53,9 @@ namespace p2sr {
 			char toast[ 160 ];
 			plugin_name( blocked.m_files[ 0 ], name, sizeof( name ) );
 			if( plugins + blocked.m_dropped == 1 )
-				std::snprintf( toast, sizeof( toast ), "The server plugin %s wasn't loaded: P2SR Client keeps plugins out", name );
+				std::snprintf( toast, sizeof( toast ), "Blocked the server plugin %s: P2SR Client doesn't load other plugins", name );
 			else
-				std::snprintf( toast, sizeof( toast ), "%u server plugins weren't loaded: P2SR Client keeps plugins out", static_cast< unsigned >( plugins + blocked.m_dropped ) );
+				std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins", static_cast< unsigned >( plugins + blocked.m_dropped ) );
 			client.m_ui.toast( toast, toast_t::warning );
 		}
 		// the modpacks' file system and material system slots (#230).
@@ -270,8 +270,9 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|stop|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
-				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
+				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift %.2f; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
 				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden", playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
+				               static_cast< double >( g_client.m_hud.registry( ).lift( ) ),
 				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
 				return;
 			}
