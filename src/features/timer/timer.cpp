@@ -152,11 +152,24 @@ namespace p2sr::timer {
 		return sum;
 	}
 
-	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity ) noexcept {
+	bool route_segment( const split_t* route, std::size_t route_count, const split_t* run, std::size_t index ) noexcept {
+		const split_t* at = run ? find_split( route, route_count, run[ index ].m_name ) : nullptr;
+		if( !at )
+			return true;
+
+		const auto position = static_cast< std::size_t >( at - route );
+		if( position == 0 || index == 0 )
+			return position == 0 && index == 0;
+
+		return std::strncmp( route[ position - 1 ].m_name, run[ index - 1 ].m_name, max_store_split_name ) == 0;
+	}
+
+	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity, const split_t* route,
+	                        std::size_t route_count ) noexcept {
 		for( std::size_t index = 0; run && index < run_count; ++index ) {
 			const std::int32_t segment = segment_ticks( run, run_count, index );
 			const char*        name    = run[ index ].m_name;
-			if( segment == no_time || segment < 0 || !name[ 0 ] )
+			if( segment == no_time || segment < 0 || !name[ 0 ] || !route_segment( route, route_count, run, index ) )
 				continue;
 
 			std::size_t at = 0;
@@ -176,8 +189,10 @@ namespace p2sr::timer {
 		return gold_count;
 	}
 
-	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept {
+	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks, const split_t* route, std::size_t route_count ) noexcept {
 		if( !splits || count == 0 || ticks == no_time || splits[ count - 1 ].m_ticks == no_time || splits[ count - 1 ].m_ticks > ticks )
+			return no_time;
+		if( route && route_count > 0 && std::strncmp( route[ route_count - 1 ].m_name, splits[ count - 1 ].m_name, max_store_split_name ) != 0 )
 			return no_time;
 
 		return ticks - splits[ count - 1 ].m_ticks;
@@ -607,10 +622,8 @@ namespace p2sr::timer {
 				std::copy( at + 1, m_golds.begin( ) + static_cast< std::ptrdiff_t >( m_gold_count ), at );
 				--m_gold_count;
 			}
-			improve_finish( finish_segment( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks ) );
-
 			// a run from before checkpoints (#723) has no golds of theirs.
-			improve_golds( m_local_pb_splits.data( ), m_local_pb_split_count );
+			improve_golds( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks );
 		}
 	}
 
@@ -618,15 +631,28 @@ namespace p2sr::timer {
 		return m_sources.m_triggers ? m_sources.m_triggers->finish_name( ) : "Finish";
 	}
 
-	void Timer::improve_finish( std::int32_t segment ) noexcept {
-		if( is_gold( segment, m_finish_gold ) )
-			m_finish_gold = segment;
+	std::size_t Timer::set_route( split_t* route, std::size_t capacity ) const noexcept {
+		const char*                             names[ max_store_splits ]{ };
+		std::array< split_t, max_store_splits > splits{ };
+		const std::size_t                       count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits ) : 0;
+		for( std::size_t index = 0; index < count; ++index ) {
+			copy_text( splits[ index ].m_name, names[ index ] );
+			splits[ index ].m_ticks = no_time;
+		}
+
+		return fold_checkpoints( splits.data( ), count, route, capacity );
 	}
 
-	void Timer::improve_golds( const split_t* run, std::size_t count ) noexcept {
+	void Timer::improve_golds( const split_t* run, std::size_t count, std::int32_t ticks ) noexcept {
+		std::array< split_t, max_store_splits > route{ };
+		const std::size_t                       route_count = set_route( route.data( ), route.size( ) );
 		std::array< split_t, max_store_splits > checkpoints{ };
 		const std::size_t                       folded = fold_checkpoints( run, count, checkpoints.data( ), checkpoints.size( ) );
-		m_gold_count                                   = fold_golds( checkpoints.data( ), folded, m_golds.data( ), m_gold_count, m_golds.size( ) );
+		m_gold_count                                   = fold_golds( checkpoints.data( ), folded, m_golds.data( ), m_gold_count, m_golds.size( ), route.data( ), route_count );
+
+		const std::int32_t finish = finish_segment( checkpoints.data( ), folded, ticks, route.data( ), route_count );
+		if( is_gold( finish, m_finish_gold ) )
+			m_finish_gold = finish;
 	}
 
 	void Timer::pick_pb( ) {
@@ -642,8 +668,7 @@ namespace p2sr::timer {
 			board     = own.m_ticks;
 			own_count = std::min( own.m_split_count, own.m_split_capacity );
 		}
-		improve_finish( finish_segment( m_own_splits.data( ), own_count, own.m_ticks ) );
-		improve_golds( m_own_splits.data( ), own_count );
+		improve_golds( m_own_splits.data( ), own_count, own.m_ticks );
 
 		// a local PB counts only when it beats the board run (#360).
 		m_pb_from_board              = board_pb_wins( m_local_pb_ticks, board );
@@ -662,21 +687,29 @@ namespace p2sr::timer {
 	}
 
 	void Timer::load_route( ) {
-		const triggers::Matcher* triggers = m_sources.m_triggers;
-		m_route_revision                  = triggers ? triggers->revision( ) : 0;
-		if( m_pb_split_count > 0 ) {
-			m_route_count = fold_checkpoints( m_pb_splits.data( ), m_pb_split_count, m_route.data( ), m_route.size( ) );
+		m_route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
+		std::array< split_t, max_store_splits > pb{ };
+		const std::size_t                       pb_count  = fold_checkpoints( m_pb_splits.data( ), m_pb_split_count, pb.data( ), pb.size( ) );
+		const std::size_t                       set_count = set_route( m_route.data( ), m_route.size( ) );
+
+		// a PB with splits the set doesn't have (another set's, a mod's) is
+		// the route. else the set's checkpoints are, with the PB's times: a
+		// board run read with an older category lacks some of them (#918),
+		// and the sum of best counts every one.
+		const bool within = set_count > 0 && std::all_of( pb.begin( ), pb.begin( ) + static_cast< std::ptrdiff_t >( pb_count ), [ & ]( const split_t& split ) {
+			                    return find_split( m_route.data( ), set_count, split.m_name ) != nullptr;
+		                    } );
+		if( pb_count > 0 && !within ) {
+			std::copy_n( pb.data( ), pb_count, m_route.data( ) );
+			m_route_count = pb_count;
 			return;
 		}
 
-		const char*                             names[ max_store_splits ]{ };
-		std::array< split_t, max_store_splits > splits{ };
-		const std::size_t                       count = triggers ? triggers->split_names( names, max_store_splits ) : 0;
-		for( std::size_t index = 0; index < count; ++index ) {
-			copy_text( splits[ index ].m_name, names[ index ] );
-			splits[ index ].m_ticks = no_time;
+		m_route_count = set_count;
+		for( std::size_t index = 0; index < pb_count; ++index ) {
+			const split_t* at                                                     = find_split( m_route.data( ), set_count, pb[ index ].m_name );
+			m_route[ static_cast< std::size_t >( at - m_route.data( ) ) ].m_ticks = pb[ index ].m_ticks;
 		}
-		m_route_count = fold_checkpoints( splits.data( ), count, m_route.data( ), m_route.size( ) );
 	}
 
 	void Timer::load_comparison( ) {
@@ -1170,7 +1203,7 @@ namespace p2sr::timer {
 	}
 
 	void Timer::show_watched( std::int32_t ticks ) {
-		const bool         finished = m_watch_ticks != no_time && ticks >= m_watch_ticks;
+		const bool         finished = m_watch_ticks != no_time && ticks >= m_watch_ticks - watch_end_ticks;
 		const std::int32_t shown    = finished ? m_watch_ticks : ( ticks > 0 ? ticks : 0 );
 
 		// the splits change only when one is reached, or a rewind went back

@@ -925,9 +925,27 @@ namespace p2sr::tests {
 			const bool order  = count == 4 && text_is( splits[ 0 ].m_name, "Door Trigger (mine)" ) && splits[ 3 ].m_ticks == 908;
 			const bool unsure = boards::match_segments( renamed, segments.data( ), 3, splits, 8 ) == 0 && boards::match_segments( set, segments.data( ), 0, splits, 8 ) == 0;
 
-			if( !( wr && routed && capped && order && unsure ) )
-				std::printf( "  wr=%d routed=%d capped=%d order=%d unsure=%d\n", wr, routed, capped, order, unsure );
-			return wr && routed && capped && order && unsure;
+			// the player's own zones (#918): Propulsion Intro's #1 run has the
+			// boards' Long Shot, Ending Portal Entry and Flags, as many as the
+			// zones and the finish. taken in order they made Ramp 5.96 and
+			// Drop 9.26; a set of zones goes to the run's demo instead.
+			triggers::trigger_set_t zones;
+			zones.m_name           = "Propulsion Intro";
+			zones.m_default_action = triggers::action_t::split;
+			zones.m_rules.resize( 3 );
+			zones.m_rules[ 0 ].m_name   = "Start";
+			zones.m_rules[ 0 ].m_kind   = triggers::rule_kind_t::load;
+			zones.m_rules[ 0 ].m_action = triggers::action_t::force_start;
+			zones.m_rules[ 1 ].m_name   = "Ramp";
+			zones.m_rules[ 1 ].m_kind   = triggers::rule_kind_t::zone;
+			zones.m_rules[ 2 ].m_name   = "Drop";
+			zones.m_rules[ 2 ].m_kind   = triggers::rule_kind_t::zone;
+			const std::vector< leaderboard::segment_t > board{ { "Propulsion Intro - Long Shot", 358 }, { "Propulsion Intro - Ending Portal Entry", 198 }, { "Propulsion Intro - Flags", 117 } };
+			const bool                                  own_zones = triggers::replayable( zones ) && !triggers::replayable( set ) && boards::match_segments( zones, board.data( ), board.size( ), splits, 8 ) == 0;
+
+			if( !( wr && routed && capped && order && unsure && own_zones ) )
+				std::printf( "  wr=%d routed=%d capped=%d order=%d unsure=%d own_zones=%d\n", wr, routed, capped, order, unsure, own_zones );
+			return wr && routed && capped && order && unsure && own_zones;
 		}
 
 		// a set of split rules and its stop rule, as the chambers' are.
@@ -1111,6 +1129,36 @@ namespace p2sr::tests {
 			if( !( fetched && demo_ok && wr && none ) )
 				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
 			return fetched && demo_ok && wr && none;
+		}
+
+		// your PB is your board run and the split set is your own zones
+		// (#918): the boards' segments of the run name another category's
+		// rules, one per zone plus the finish, so taken in order they would
+		// fit. they aren't: the run's demo replays the zones and gives the
+		// ticks the run crossed them.
+		bool test_boards_own_zones( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
+				return false;
+
+			// the player is runner 3 (changelog 7002, demo 502).
+			rig.m_network.m_segments    = R"([{"name": "Walk - Long Shot", "ticks": 5}, {"name": "Walk - Ending Portal Entry", "ticks": 20}, {"name": "Walk - Flags", "ticks": 4}])";
+			rig.m_network.m_segments_id = "7002";
+			rig.m_network.m_demo        = walking_demo( "sp_a1_intro3" );
+			rig.m_boards.set_steam_id( 10003ULL );
+			rig.m_boards.set_board( "sp_a1_intro3", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			split_t      splits[ 8 ]{ };
+			std::int32_t ticks{ };
+			const bool   replayed = wait_until( rig.m_boards, [ & ] {
+                return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::personal_best, ticks, splits, 8 ) == 2;
+            } );
+			const bool   crossed  = replayed && text_is( splits[ 0 ].m_name, "Door" ) && splits[ 0 ].m_ticks == 10 && text_is( splits[ 1 ].m_name, "Exit" ) && splits[ 1 ].m_ticks == 20 &&
+			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos && rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
+
+			if( !crossed )
+				std::printf( "  replayed=%d %s %d, %s %d\n", replayed, splits[ 0 ].m_name, splits[ 0 ].m_ticks, splits[ 1 ].m_name, splits[ 1 ].m_ticks );
+			return crossed;
 		}
 
 		// --- the watch flow, the controls and the browser's board tab ---
@@ -1956,6 +2004,7 @@ namespace p2sr::tests {
 		    { "boards import the finish segment", test_import_finish },
 		    { "boards compare with the boards' splits", test_boards_compare_segments },
 		    { "boards own run", test_boards_own_run },
+		    { "boards own zones replay the run's demo", test_boards_own_zones },
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },

@@ -27,6 +27,20 @@ run no longer teleports, and the view is set every frame for the moment the clie
 `docs/recorded_partner.md` ("Driving a player in test mode") and `docs/re/demo_playback.md`
 ("A driven player on the screen") describe them.
 
+### 2026-12-09 · maintainer · A board run's splits, a watched demo's end and the sum of best are exact
+**Decision:** Three timer readings found while recording the showcase must be right. A board run
+measured against the player's own zones splits where that run went through them, not at the
+boards' splits of another category taken in order. A watched demo's timer ends on the run's
+time, so the final time and its delta show. The sum of best is the best segments of the whole
+route added up, also when the PB is a board run that lacks some of the chamber's splits.
+**Means:** #918: the boards' segments are matched in order only for a split set a demo can't
+replay (`triggers::replayable`); a set of zones takes the run's demo. The timer's route is the
+trigger set's checkpoints with the PB's times (the PB's own only when it has splits the set
+doesn't), and a run's segment over two of the route's, or its way to the finish before the
+route's last split, is no gold (`timer::route_segment`). A watched run is finished from
+`timer::watch_end_ticks` before its end, as a demo's last frame comes up to two ticks early.
+`docs/triggers.md` and the wiki's Timer and Demos pages say so.
+
 ### 2026-12-09 · maintainer · A driven player sees and crouches as the runner did
 **Decision:** A player driven from a demo in test mode should look where the demo's runner
 looked on every tick, as the demo recorded it, not only where its commands pointed. Its crouch
