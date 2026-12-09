@@ -23,7 +23,8 @@
 // settings in the Crosshair section, whose heading shows a live preview.
 // Either can be a picture instead (#781, crosshair_pictures.h): a PNG file
 // or a picture set from <user data>/crosshairs, drawn by a HUD document
-// (screens/crosshair/crosshair_pictures.rml) centred on the screen. The
+// (screens/crosshair/crosshair_pictures.rml) centred on the screen. A
+// crosshair picture takes the colour, opacity and outline (#952). The
 // lists are scanned at install, when the heading's Open folder button is
 // pressed and, while a row is on and Settings is open, once a second; a
 // picture is loaded only when its choice changes.
@@ -131,16 +132,29 @@ namespace p2sr::crosshair {
 		}
 
 		// a picture as the HUD document draws it (a row of its list): its
-		// source and place in pixels from the screen's centre.
+		// source, its tint as #RRGGBBAA and its place in pixels from the
+		// screen's centre.
 		struct picture_row_view_t {
 			char         m_source[ 64 ];
+			char         m_colour[ 12 ];
 			std::int32_t m_left;
 			std::int32_t m_top;
 			std::int32_t m_width;
 			std::int32_t m_height;
 		};
 
+		// the rows the HUD document draws now, for the tests.
+		const picture_row_view_t* picture_rows( ) const noexcept {
+			return m_rows.data( );
+		}
+		std::size_t picture_row_count( ) const noexcept {
+			return m_row_count;
+		}
+
 	private:
+		// the rows: the crosshair picture's layers and the quickhud's sides.
+		using picture_rows_t = std::array< picture_row_view_t, max_picture_layers + 2 >;
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
 
@@ -210,7 +224,7 @@ namespace p2sr::crosshair {
 		ui_model_t                                       m_model{ invalid_model };
 		bool                                             m_element{ };  // the HUD element is added
 		bool                                             m_element_shown{ };
-		std::array< picture_row_view_t, 3 >              m_rows{ };
+		picture_rows_t                                   m_rows{ };
 		std::size_t                                      m_row_count{ };
 		std::array< std::array< char, 32 >, 10 >         m_retired{ };  // pictures to remove once no row shows them
 		std::size_t                                      m_retired_count{ };

@@ -24,6 +24,16 @@ while the game is paused, which that check doesn't cover. Without the check (Lin
 or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
 wiki's crosshair section says so.
 
+### 2026-12-09 · maintainer · The crosshair colour tints picture crosshairs
+**Decision:** A picture crosshair should take the crosshair colour, not only the drawn shapes: the
+picture is multiplied by the colour, so a white or grey picture comes out in it. The opacity and
+outline settings act on a picture the same way they act on the shapes.
+**Means:** #952: the picture document multiplies each picture by an `image-color` the feature
+sets (tweened), and an outline is eight black copies of the picture around it. There is no extra
+row to keep a picture's own colours: the colour's default, white, already does that, and the
+Colour row's help says so. The Settings preview tints the same way. The wiki's crosshair page
+says so.
+
 ### 2026-12-10 · maintainer · Laser Crusher's recorded partner runs ahead of its run
 **Decision:** On Laser Crusher, the recorded partner touched the ground at about 1.8 s and the run
 finished about half a second under the WR it came from. A partner replaying its own run can't beat
