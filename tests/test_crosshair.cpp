@@ -296,6 +296,13 @@ namespace p2sr::tests {
 			rig->m_game_draws = false;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
+			// paused (the pause menu): hidden too, whatever the game's check says.
+			rig->m_game_draws     = true;
+			rig->m_state.m_paused = true;
+			rig->frame( );
+			ok                    = ok && rig->m_draw->count( ) == 0;
+			rig->m_state.m_paused = false;
+			rig->m_game_draws     = false;
 			// a change the game would show waits too.
 			rig->m_gun.m_placed[ 0 ] = true;
 			ok                       = ok && rig->m_config.set_toggle( rig->m_config.find( centre_dot_setting ), true );

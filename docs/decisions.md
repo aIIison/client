@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · The crosshair shows only where the game shows its own
+**Decision:** The client's crosshair and portal indicator should be drawn only where the stock game
+would draw its own crosshair: not without the HUD's crosshair (before the portal gun, while
+dead, in cutscenes and camera views, during loading), and not in the pause menu.
+**Means:** #957: the engine bridge keeps the stock crosshair's own draw check's answer
+(`EngineBridge::crosshair_drawn`, docs/re/crosshair.md), and the crosshair feature also hides
+while the game is paused, which that check doesn't cover. Without the check (Linux until #968,
+or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
+wiki's crosshair section says so.
+
 ### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
 **Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
 hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is
