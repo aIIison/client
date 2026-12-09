@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · `os/http.h` gains a POST (contract)
+**Decision:** The contract change in #939 is approved as proposed, append only: `os/http.h`
+gets `http_post_t` and `http_post( )`, one blocking POST for worker threads with a content type
+and a borrowed body, built on the same request settings as `http_get`.
+**Means:** `docs/contracts.md` lists the POST as part of the `os/http.h` contract. Board
+submission (#937) uses it; that PR still stays a draft until verifiers approve auto-submit.
+
 ### 2026-12-09 · maintainer · Board auto-submit built now, linked in one click, merged after approval
 **Decision:** The client should submit finished challenge mode runs to the Portal 2 boards with
 the player's submit key. It is built now but stays a draft and doesn't merge until verifiers
@@ -24,7 +31,7 @@ one-press paste that checks the key) and the boards' maintainers get a written p
 hand-back. No test ever submits to the real boards or uses a real key.
 **Means:** #937 (draft PR, `blocked` until approval). The boards have no hand-back today, so the
 client opens the key page and pastes on one press; `docs/board_submit.md` describes the feature
-and the proposal. `os/http.h` needs a POST for the boards' form endpoints: contract #939.
+and the proposal. `os/http.h` needs a POST for the boards' form endpoints: contract #939 (approved, entry above).
 
 ### 2026-12-09 · maintainer · Other server plugins are kept out, not only detected
 **Decision:** The client should stop other server plugins, SourceAutoRecord among them, from
