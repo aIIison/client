@@ -28,6 +28,23 @@ namespace p2sr::recorded_partner {
 			const float off_x = from.m_x + x * part - place.m_x, off_y = from.m_y + y * part - place.m_y;
 			return off_x * off_x + off_y * off_y <= reach * reach;
 		}
+
+		// the run's view turned faster than turning_speed over the step of
+		// 1/motion_rate s before frames[ first ] and the one after
+		// frames[ last ]: a still view between them was in a turn, not at
+		// its end.
+		bool run_turning( const frame_sample_t* frames, std::size_t count, std::size_t first, std::size_t last ) noexcept {
+			std::size_t before = first, after = last;
+			while( before > 0 && frames[ first ].m_time - frames[ before - 1 ].m_time <= 1.0f / motion_rate )
+				--before;
+			while( after + 1 < count && frames[ after + 1 ].m_time - frames[ last ].m_time <= 1.0f / motion_rate )
+				++after;
+			const auto turning = [ & ]( std::size_t from, std::size_t to ) {
+				const float time = frames[ to ].m_time - frames[ from ].m_time;
+				return time > 0.0f && view_apart( frames[ to ].m_run_view, frames[ from ].m_run_view ) / time > turning_speed;
+			};
+			return turning( before, first ) && turning( last, after );
+		}
 	}
 
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
@@ -307,28 +324,30 @@ namespace p2sr::recorded_partner {
 			motion.m_hitches += up_off > hitch_units || across_off > hitch_units ? 1u : 0u;
 		}
 
-		// frame to frame: a still stretch between two turning frames.
-		float still_since{ -1.0f }, speed_before{ };
+		// frame to frame: a still stretch between two turning frames, while
+		// the run turned (the game's own view punch steps while it doesn't).
+		std::size_t still_from{ count };
+		float       speed_before{ };
 		for( std::size_t index = 1; index < count; ++index ) {
 			const frame_sample_t& from  = frames[ index - 1 ];
 			const frame_sample_t& frame = frames[ index ];
 			const float           time  = frame.m_time - from.m_time;
 			if( time <= 0.0f || time > 2.0f / motion_rate || frame.m_portal || from.m_portal ) {
-				still_since = -1.0f;
+				still_from = count;
 				continue;
 			}
 			const float turned = view_apart( frame.m_view, from.m_view );
 			if( turned < still_turn ) {
-				if( still_since < 0.0f && speed_before > turning_speed )
-					still_since = from.m_time;
+				if( still_from == count && speed_before > turning_speed )
+					still_from = index - 1;
 				continue;
 			}
 			speed_before = turned / time;
-			if( still_since >= 0.0f && speed_before > turning_speed ) {
+			if( still_from < count && speed_before > turning_speed && run_turning( frames, count, still_from, index - 1 ) ) {
 				++motion.m_holds;
-				motion.m_held += from.m_time - still_since;
+				motion.m_held += from.m_time - frames[ still_from ].m_time;
 			}
-			still_since = -1.0f;
+			still_from = count;
 		}
 
 		if( motion.m_steps > 0 ) {

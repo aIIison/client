@@ -343,6 +343,12 @@ p2sr_test_drive off
     newest, as the client shows the player past it at once.
   - Before #919 the view was set only on frames where the server's tick moved, for the tick
     after: it turned in 30 Hz steps and four ticks ahead of the player on the screen.
+  - Between two packets at most `max_step` apart, the view goes evenly from one packet's view to
+    the next's (#922); across a portal it is the next packet's at once. Single player's packets
+    come every two ticks, and the command between two of them holds the view of the packet
+    before: going through it, the view moved for one tick and stood still for the other (about
+    22 ms of each 33 ms step, then 11 ms still). Packets further apart are filled in with the
+    commands' angles.
 - **Steering and crouching (#916, #919).** Steering keeps the player's own vertical velocity and
   pulls it toward the path. Before #916 it set the run's recorded velocity outright. Moments are 2
   to 4 ticks apart, so that velocity held a jump's upward speed a tick before the jump. It lifted
@@ -367,7 +373,9 @@ changed on the server (a steady drive keeps it). It prints a crouch the run's pl
 and the totals when the run ends or the drive stops. Then it compares the motion on the screen
 with the run's: every 1/60 s, how far the drawn eye moved up and across and how far the view
 turned, against the run over the same time (`compare_motion`; steps across a portal aren't
-counted), and writes each frame to `logs/test_drive_<player>.csv` in the user data folder.
+counted). Frame to frame, it counts the times the drawn view stood still inside a turn: still
+frames between turning ones, while the run turned before and after (#922). It writes each frame
+to `logs/test_drive_<player>.csv` in the user data folder.
 The drawn eye and view come out of the world-to-screen matrix (`EngineBridge::drawn_view`).
 Solo Co-op draws the other player's view last, so in coop only the server's height is measured.
 
@@ -400,6 +408,8 @@ In the game (Windows):
     move was 1.44 units off the run's up and down (2.44 before) and 2.05 across (1.90), and its
     turn 0.06 degrees (9.48). The largest are the elevator's ride down and the last portal.
     1 hard sync teleported instead of 6.
+  - #922: the view stood still inside a turn 0 times (66 times, 1.09 s in all, with #921's view).
+    The drawn view was 0.10 degrees from the run's on average and 1.3 at most.
 - **Propulsion Flings** (`tests/game/test_drive_flings.cfg`, #919): FifthWit's board run (12.91,
   774 ticks) in challenge mode.
   - 775 ticks (774 before; repeated runs of one build differ by a tick). The same 12 portals.
@@ -410,6 +420,10 @@ In the game (Windows):
   - Every 1/60 s: 0.83 units off up and down (1.52), 2.59 across (7.30), turning 0.84 degrees
     (5.22); 32 steps more than 2 units off (125). What is left is the fling's start, where the
     client snaps the player through the portal.
+  - #922: the view stood still inside a turn 0 times (118 times, 1.95 s in all, with #921's
+    view); turning 0.59 degrees off every 1/60 s. In both of its runs the player left the
+    ground for the last fling 8.3 units lower than the run for one tick, and the next shot's
+    hard sync put it back, so the height changed 0.64 units a tick on the server, 8.3 at most.
 
 ## Limits
 

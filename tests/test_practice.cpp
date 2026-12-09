@@ -1591,17 +1591,21 @@ namespace p2sr::tests {
 			const bool refused = yaw_at( 599.0 ) == -1.0f;
 
 			// turning a degree each 1/100 s, still for three frames, turning
-			// again: one hold of 3/100 s; standing still at the end isn't one.
+			// again while the run turns on: one hold of 3/100 s; standing still
+			// at the end isn't one. the same steps while the run's view stands
+			// still (the game's own view punch) aren't either.
 			const float                   yaws[]{ 0.0f, 1.0f, 2.0f, 2.0f, 2.0f, 2.0f, 3.0f, 4.0f, 4.0f, 4.0f };
-			std::vector< frame_sample_t > frames;
+			std::vector< frame_sample_t > frames, punched;
 			for( std::size_t index = 0; index < std::size( yaws ); ++index ) {
 				frame_sample_t frame{ };
 				frame.m_time = 0.01f * static_cast< float >( index );
 				frame.m_view = { 0.0f, yaws[ index ], 0.0f };
+				punched.push_back( frame );
+				frame.m_run_view = { 0.0f, static_cast< float >( index ), 0.0f };
 				frames.push_back( frame );
 			}
 			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
-			const bool     held   = motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f;
+			const bool     held   = motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f && compare_motion( punched.data( ), punched.size( ) ).m_holds == 0;
 			if( !( even && portal && sparse && refused && held ) )
 				std::printf( "    drive view steps: even %d (%.3f %.3f) portal %d (%.3f) sparse %d (%.3f) refused %d held %d (%u, %.3f)\n", even,
 				             static_cast< double >( yaw_at( 600.5 ) ), static_cast< double >( yaw_at( 601.5 ) ), portal, static_cast< double >( yaw_at( 605.0 ) ), sparse,

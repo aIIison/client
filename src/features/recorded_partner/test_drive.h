@@ -80,7 +80,8 @@ namespace p2sr::recorded_partner {
 	// up and down and across (units), and turning (degrees); steps where the
 	// run crossed a portal are left out. and frame to frame, the times the
 	// drawn view stood still in a turn (#922): frames turning less than
-	// still_turn between frames turning faster than turning_speed.
+	// still_turn between frames turning faster than turning_speed, while
+	// the run turned that fast before and after.
 	struct motion_t {
 		std::uint32_t m_steps;
 		float         m_up;
