@@ -306,10 +306,10 @@ namespace p2sr::recorded_partner {
 		demos::read_usercmds( data, size, demo.m_commands );
 		demos::read_moments( data, size, demo.m_moments );
 		demos::read_server_ticks( data, size, ticks );
-		demos::read_runner( data, size, demo.m_runner );
+		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
-		demo.m_timer_start = demos::timer_start_tick( demo.m_runner, 1.0f / ticks_per_second );
+		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
@@ -394,9 +394,8 @@ namespace p2sr::recorded_partner {
 		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
 			return;
 
-		console_print( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)
-", m_name, tick, m_demo.m_run_start,
-		               m_start_tick );
+		console_print( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
+		               m_demo.m_run_start, m_start_tick );
 		m_start_tick = tick;
 	}
 

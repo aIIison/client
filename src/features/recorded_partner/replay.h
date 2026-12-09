@@ -188,7 +188,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t >   m_moments;
 		std::vector< partner_signal_t >       m_signals;
 		std::vector< partner_drop_t >         m_drops;
-		std::vector< demos::runner_state_t >  m_runner;
+		std::vector< demos::runner_state_t >  m_runner_states;
 		std::int32_t                          m_run_start{ -1 };
 		std::int32_t                          m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
 		std::int32_t                          m_lag{ -1 };

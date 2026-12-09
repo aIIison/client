@@ -716,11 +716,13 @@ namespace p2sr::tests {
 			                     path.m_angles.m_y == 90.0f && path_at( portal, 13, path ) && !path.m_portal && path.m_position.m_x == 900.0f;
 			const bool found = between && crossed && !path_at( { }, 5, path );
 
-			// the steering: the recorded velocity plus a quarter of the
-			// distance left each tick (60 a second); none on the path.
-			const path_t   ahead{ { 8.0f, -4.0f, 0.0f }, { 100.0f, 0.0f, 10.0f }, { }, false };
-			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, ahead ), kept = steer_velocity( ahead.m_position, ahead );
-			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == 10.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == 10.0f;
+			// the steering: across, the recorded velocity, up and down the
+			// player's own (#916), each plus a quarter of the distance left
+			// each tick (60 a second); none on the path.
+			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false };
+			const vector_t own{ 5.0f, 5.0f, -50.0f };
+			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead ), kept = steer_velocity( ahead.m_position, own, ahead );
+			const bool     steer   = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f;
 
 			// the hard syncs: a press of attack, attack2 or use, not a hold or
 			// another button.
@@ -1383,6 +1385,11 @@ namespace p2sr::tests {
 			const bool       own = both && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1005, one ) && one.m_angles.m_y == 545.0f && rig.m_source[ 1 ]( rig.m_context[ 1 ], 2005, other ) &&
 			                 other.m_angles.m_y == 575.0f;
 
+			// #916: our timer's start stands for the run's from then on.
+			first.timer_started( 1003 );
+			const bool timer = first.start_tick( ) == 1003 && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1008, one ) && one.m_angles.m_y == 545.0f && second.start_tick( ) == 2000;
+			first.timer_started( 1000 );
+
 			player_state_t strayed{ };
 			strayed.m_known    = true;
 			strayed.m_position = { 500.0f, 0.0f, 0.0f };
@@ -1394,10 +1401,49 @@ namespace p2sr::tests {
 			const bool released = !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) && first.ready( );
 			second.clear( );
 			const bool cleared = !rig.m_source[ 1 ] && !second.ready( ) && second.slot( ) == -1;
-			if( !( read && both && own && moved && released && cleared ) )
-				std::printf( "    replay two slots: read %d both %d own %d (%.0f %.0f) moved %d released %d cleared %d\n", read, both, own, static_cast< double >( one.m_angles.m_y ),
-				             static_cast< double >( other.m_angles.m_y ), moved, released, cleared );
-			return read && both && own && moved && released && cleared;
+			if( !( read && both && own && timer && moved && released && cleared ) )
+				std::printf( "    replay two slots: read %d both %d own %d (%.0f %.0f) timer %d moved %d released %d cleared %d\n", read, both, own,
+				             static_cast< double >( one.m_angles.m_y ), static_cast< double >( other.m_angles.m_y ), timer, moved, released, cleared );
+			return read && both && own && timer && moved && released && cleared;
+		}
+
+		// #916: the run's own timer and crouch in its demo's packets, what
+		// its player saw at a tick, and the test drive's crouch window.
+		bool test_drive_run_state( ) {
+			using namespace recorded_partner;
+			// a timer counting from 96, sent from 100; restarted at 321 (as
+			// a coop run's when the guest is in), one packet without it.
+			const std::vector< demos::runner_state_t > single{ { 100, 4.0f / 60.0f, false, true }, { 102, 6.0f / 60.0f, false, true }, { 668, 572.0f / 60.0f, false, false } };
+			const std::vector< demos::runner_state_t > coop{ { 112, 15.0f / 60.0f, false, true },
+			                                                 { 300, 203.0f / 60.0f, false, true },
+			                                                 { 322, 1.0f / 60.0f, true, true },
+			                                                 { 323, -1.0f, true, false },
+			                                                 { 1433, 1112.0f / 60.0f, false, false } };
+			const float interval = 1.0f / 60.0f;
+			const bool  timer    = demos::timer_start_tick( single, interval ) == 96 && demos::timer_start_tick( coop, interval ) == 321 && demos::timer_start_tick( { }, interval ) == -1 &&
+			                   demos::timer_start_tick( { { 10, -1.0f, false, false } }, interval ) == -1;
+			const bool at = demos::runner_at( coop, 111 ) == nullptr && demos::runner_at( coop, 322 )->m_ducked && demos::runner_at( coop, 400 )->m_tick == 323 &&
+			                demos::runner_at( coop, 5000 )->m_tick == 1433;
+			const bool near = crouched_near( coop, 319 ) && crouched_near( coop, 900 ) && !crouched_near( coop, 318 ) && !crouched_near( coop, 1436 ) && !crouched_near( { }, 5 );
+
+			// the view: the packet's after the command, which has a portal's
+			// turn; between a guest's packets, the command's own.
+			std::vector< demos::demo_usercmd_t > commands( 3 );
+			for( std::int32_t index = 0; index < 3; ++index ) {
+				commands[ static_cast< std::size_t >( index ) ].m_tick                 = 600 + index;
+				commands[ static_cast< std::size_t >( index ) ].m_command.m_angles.m_y = 10.0f * static_cast< float >( index );
+			}
+			std::vector< demos::demo_moment_t > moments( 1 );
+			moments[ 0 ].m_tick     = 597;
+			moments[ 0 ].m_angles   = { -10.0f, 170.0f, 0.0f };
+			vector_t   view{ };
+			const bool turned  = view_at( commands, moments, 4, 601, view ) && view.m_x == -10.0f && view.m_y == 170.0f;
+			const bool command = view_at( commands, moments, 0, 602, view ) && view.m_y == 20.0f && view_at( commands, moments, 0, 900, view ) && view.m_y == 20.0f &&
+			                     !view_at( commands, moments, 0, 599, view );
+			const bool apart = view_apart( { 0.0f, 179.0f, 0.0f }, { 0.5f, -179.0f, 0.0f } ) == 2.0f && view_apart( { 3.0f, 10.0f, 0.0f }, { 0.0f, 10.0f, 0.0f } ) == 3.0f;
+			if( !( timer && at && near && turned && command && apart ) )
+				std::printf( "    drive run state: timer %d at %d near %d turned %d command %d apart %d\n", timer, at, near, turned, command, apart );
+			return timer && at && near && turned && command && apart;
 		}
 
 		// #915: p2sr_test_drive's drive: a wrong player or file is refused; a
@@ -1414,7 +1460,7 @@ namespace p2sr::tests {
 			const recorded_partner::sources_t partner = rig.sources( events, config );
 			test_drive_sources_t              sources{ };
 			sources.m_events = &events;
-			sources.m_replay = { partner.m_set_source, partner.m_teleport, partner.m_run, nullptr, nullptr, nullptr, &rig };
+			sources.m_replay = { partner.m_set_source, partner.m_teleport, partner.m_run, nullptr, nullptr, nullptr, &rig, nullptr };
 			sources.m_player = []( void*, std::int32_t ) {
 				return player_state_t{ };
 			};
@@ -1453,6 +1499,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice test drive", test_test_drive },
+		    { "practice test drive run state", test_drive_run_state },
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },

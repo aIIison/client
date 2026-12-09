@@ -189,13 +189,13 @@ namespace p2sr::recorded_partner {
 			compared.m_views_off += apart > view_tolerance ? 1u : 0u;
 		}
 
-		if( demo.m_runner.empty( ) )
+		if( demo.m_runner_states.empty( ) )
 			return;
-		const bool run_crouched = crouched_near( demo.m_runner, tick );
+		const bool run_crouched = crouched_near( demo.m_runner_states, tick );
 		const bool extra        = player.m_ducked && !run_crouched;
 		compared.m_crouches += player.m_ducked ? 1u : 0u;
 		compared.m_extra += extra ? 1u : 0u;
-		const demos::runner_state_t* run = demos::runner_at( demo.m_runner, tick );
+		const demos::runner_state_t* run = demos::runner_at( demo.m_runner_states, tick );
 		compared.m_missed += !player.m_ducked && run && run->m_ducked ? 1u : 0u;
 		if( extra && !compared.m_extra_before && compared.m_extra_crouches++ < crouch_prints )
 			console_print( "[p2sr] test_drive: player %d crouched at run tick %d (%s, at %.1f %.1f %.1f) where the run's player wasn't (%s)\n", replay.slot( ), tick,
