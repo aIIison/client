@@ -39,7 +39,7 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
-		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context },
+		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context, nullptr },
 		                      "recorded_partner" );
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
 		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
