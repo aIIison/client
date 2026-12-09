@@ -27,7 +27,8 @@ board demos copied out of the archive (docs/re/coop.md, "A recorded partner's ti
 The host's demo has a packet every tick, and its commands' `tick_count` equals the server's tick.
 The guest's demo has a packet every 3 or 4 ticks, starts 170 to 270 server ticks later than the
 host's (it joins after the load), and its commands run 0 to 5 ticks ahead of the last packet
-(median 1 to 2): its latency.
+(median 1 to 2). The run's server ran a guest's commands later than their `tick_count`, a
+round trip after it (#912, below).
 
 ## The timeline: the server's clock
 
@@ -112,14 +113,36 @@ What the game makes of it on the server side is already measured. The guest's cl
 ticks ahead of the server, and the coop spawn fix (#624, docs/re/coop_spawn.md) puts its respawn
 and drop on the server's clock.
 
-**Decision: the partner doesn't simulate a latency.** On the server's clock, each recorded
-command runs on the server tick its client made it for. A guest's client sets that tick ahead of
-the last snapshot it got by about its latency (the 0 to 5 ticks measured), so it is about when
-the command reached the run's server (inferred, to be checked against the run in #852). The
-partner's timing is then the run's, latency included, and a delay on top would count it twice. The player's own side can't get a real
-latency either: in Solo Co-op both robots are local split-screen players. A delay of the player's
-own commands would only add input lag, with none of a real guest's prediction (Limits). A delay
-setting is left out until a run shows a need.
+**Decision: the partner runs each command when the run's server did (#912).** #852 took a
+command's `tick_count` for the tick it reached the run's server. For the host it is; for a guest
+it isn't: the server ran a guest's commands a round trip later, 3 ticks on Buttons' and 4 to 6
+on Lasers' orange board runs (docs/re/coop.md, "A guest's commands run a round trip late"). Its
+recorded positions are already on the server's clock, so the partner pressed early against its
+own path: before the fix, a shot or a use was synced to the eye from 4 to 7 ticks before the
+run's and missed (Buttons' second room), and a cube was dropped from there. Every packet a demo
+got names the newest command the server had by then, so the demo says its own lag:
+`demos::command_lag` takes the fewest ticks late in each second of packets and their median over
+the run, and `to_run_clock` puts each command that much after its `tick_count`. A host's demo,
+and every Solo Co-op recording, measures 0. A demo whose packets name none of its commands runs
+as before. The player's own side still gets no latency: in Solo Co-op both robots are local
+split-screen players, and a delay of the player's own commands would only add input lag (Limits).
+
+In the game (Windows, the test's player standing still), with the orange board runs above: on
+Buttons (3 ticks late) every orange portal the partner can make lands where the run's did, the
+second room's floor portal 0.6 units off where it was about 10 before; the shot through blue's portals
+needs blue's. On Lasers (4 ticks late) all four orange portals land exactly, the first of them
+where it used to land 70 units off, and the reflection cube is picked up again and carried
+through the chamber, where before it stayed 2000 units away. Each sync moves the partner at most 8
+units. Left over: each cube the partner drops comes to rest 35 to 40 units further along its
+carrying direction than the run's, which stopped where it was let go. The run's server moved
+the guest's cube differently (it switched between its two carrying modes before each drop); a
+fix would put the dropped object on the run's recorded path, which needs an engine entry to move
+an entity.
+
+Approach informed by PortalRex/p2-practice (reference only, no code taken): its partner never
+replays commands; it places the robot, its portals and what it carries from the run's recorded
+server state, so a guest's latency never arises there. Ours keeps replaying the recorded inputs
+(#796, #852), so it lines them up with the server's clock instead.
 
 ## Chamber changes
 

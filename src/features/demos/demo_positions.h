@@ -53,10 +53,12 @@ namespace p2sr::demos {
 
 	// a packet's tick in the demo and the server's tick it holds. demos of the
 	// same run from both coop players share the server's ticks; a demo's own
-	// skip where its game waited, so they don't map one to one.
+	// skip where its game waited, so they don't map one to one. the packet
+	// also says the newest command (by its number) the server had run by then.
 	struct server_tick_t {
 		std::int32_t m_tick;
 		std::int32_t m_server;
+		std::int32_t m_acknowledged{ };
 	};
 
 	// the server's tick in a packet frame; false when the packet starts with

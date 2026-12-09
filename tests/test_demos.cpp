@@ -1,5 +1,6 @@
 #include "boards/board_runs.h"
 #include "demos/demo_commands.h"
+#include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
 #include "demos/demo_signals.h"
@@ -254,7 +255,8 @@ namespace p2sr::tests {
 			add_server_packet( demo, 3, 112, { } );
 			add_server_packet( demo, 60, 130, { } );
 			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
-			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0;
+			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
+			                  ticks[ 0 ].m_acknowledged == 2;
 			if( !silent || !told )
 				return false;
 
@@ -268,6 +270,52 @@ namespace p2sr::tests {
 			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
 
 			return kept && whole && late && robots;
+		}
+
+		// #912: how late the run's server ran a demo's commands, from the
+		// newest command each packet says it had.
+		bool test_command_lag( ) {
+			const auto command = []( std::uint8_t slot, std::int32_t number, std::int32_t tick_count ) {
+				demos::demo_usercmd_t made{ };
+				made.m_slot             = slot;
+				made.m_command.m_number = number;
+				made.m_command.m_tick   = tick_count;
+				return made;
+			};
+			// commands 1000 on, one a tick from tick_count 300; another
+			// slot's and one without a tick_count don't count.
+			std::vector< demos::demo_usercmd_t > commands;
+			for( std::int32_t index = 0; index < 400; ++index )
+				commands.push_back( command( 0, 1000 + index, 300 + index ) );
+			commands.push_back( command( 1, 5000, 300 ) );
+			commands.push_back( command( 0, 6000, 0 ) );
+
+			// a host's: packet S says it had the command of tick S - 1.
+			std::vector< demos::server_tick_t > host;
+			for( std::int32_t server = 301; server < 700; ++server )
+				host.push_back( { server, server, 1000 + server - 301 } );
+			// a guest's: a packet every three ticks, each with the commands
+			// up to 4 ticks back, or 5 or 6 when the network held them; one
+			// second only ever late, and packets naming no command of the
+			// demo (another slot's, one long gone).
+			std::vector< demos::server_tick_t > guest;
+			for( std::int32_t server = 306; server < 700; server += 3 ) {
+				const std::int32_t late = server >= 480 && server < 540 ? 7 : 4 + server / 3 % 3;
+				guest.push_back( { server, server, 1000 + server - 1 - late - 300 } );
+			}
+			guest.push_back( { 700, 700, 5000 } );
+			guest.push_back( { 701, 701, 6000 } );
+			guest.push_back( { 702, 702, 12 } );
+
+			// a demo whose packets name none of its commands, or ran them
+			// before they were made, or more than half a second after.
+			const std::vector< demos::server_tick_t > none{ { 400, 400, 5000 }, { 401, 401, 1200 }, { 402, 402, 1001 } };
+			const bool                                lag = demos::command_lag( commands, host ) == 0 && demos::command_lag( commands, guest ) == 4 &&
+			                 demos::command_lag( commands, none ) == -1 && demos::command_lag( { }, host ) == -1 && demos::command_lag( commands, { } ) == -1;
+			if( !lag )
+				std::printf( "    command lag: host %d guest %d none %d\n", demos::command_lag( commands, host ), demos::command_lag( commands, guest ),
+				             demos::command_lag( commands, none ) );
+			return lag;
 		}
 
 		// #856: the recording player's pings, countdowns and taunts from a
@@ -1700,6 +1748,7 @@ namespace p2sr::tests {
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },
 		    { "coop demo", test_coop_demo },
+		    { "demos command lag", test_command_lag },
 		    { "demos partner signals", test_partner_signals },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },

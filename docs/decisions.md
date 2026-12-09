@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-08 · maintainer · The recorded partner replays board runs as well as local ones
+**Decision:** A partner replayed from a board run has to be as accurate as one replayed from a
+run recorded on this computer: its portal shots land where the run's did and the cubes it drops
+end where the run's ended. Board runs of orange are guest recordings, so this is about replaying
+a guest's inputs on the run's own timing. A contributor's practice tool, which drives the partner
+from the run's recorded state, was given as a reference to learn from; its code isn't used.
+**Means:** #912: the partner runs a guest's commands as late as the run's server ran them,
+measured from each demo's packets (`demos::command_lag`). This corrects the 2026-12-08 entry
+below, "A recorded partner should play like a real player": a guest's recorded command ticks
+don't carry its latency. `docs/recorded_partner.md` and `docs/re/coop.md` are updated to match.
+
 ### 2026-12-08 · maintainer · A run that had cheats on stays not legal
 **Decision:** The run badge reflects the whole attempt or run, not only the present moment. If
 sv_cheats or host_timescale were changed at any point while an attempt or run was going, it stays
