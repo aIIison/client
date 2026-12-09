@@ -704,6 +704,20 @@ namespace p2sr::tests {
 			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
 			                   run_start_tick( { }, 60 ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
+			// #954: a guest's demo without the timer takes the start of the
+			// host's demo of the same run (Laser Crusher's WR: 384, its last
+			// packets at 965 and 969); never one of another run, never over
+			// its own timer.
+			replay_demo_t coop_guest{ };
+			coop_guest.m_run_start   = 412;
+			coop_guest.m_last_server = 969;
+			replay_demo_t timed      = coop_guest;
+			timed.m_timer_start      = 400;
+			timed.m_run_start        = 400;
+			replay_demo_t stranger   = coop_guest;
+			const bool    timer      = take_timer( 384, 965, coop_guest ) && coop_guest.m_run_start == 384 && coop_guest.m_timer_start == 384 && coop_guest.m_shared_timer &&
+			                   !take_timer( 384, 965, timed ) && timed.m_run_start == 400 && !take_timer( 384, 1100, stranger ) && !take_timer( -1, 965, stranger ) &&
+			                   stranger.m_run_start == 412 && !stranger.m_shared_timer;
 			// #853: the path in between moments, before and after them, and
 			// not across a portal.
 			path_t     path{ };
@@ -787,10 +801,10 @@ namespace p2sr::tests {
 			command_from( recorded, command );
 			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
 			                    robot_slot( robot_t::orange ) == 1;
-			if( !( start && ticks && found && drift && copied && clock && steer && sync ) )
-				std::printf( "    partner logic: start %d ticks %d found %d drift %d copied %d clock %d steer %d sync %d\n", start, ticks, found, drift, copied, clock, steer,
-				             sync );
-			return start && ticks && found && drift && copied && clock && steer && sync;
+			if( !( start && ticks && timer && found && drift && copied && clock && steer && sync ) )
+				std::printf( "    partner logic: start %d ticks %d timer %d found %d drift %d copied %d clock %d steer %d sync %d\n", start, ticks, timer, found, drift, copied,
+				             clock, steer, sync );
+			return start && ticks && timer && found && drift && copied && clock && steer && sync;
 		}
 
 		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
@@ -926,6 +940,8 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
 			std::vector< std::string >     m_maps;                // the maps a demo was asked for
+			std::vector< robot_t >         m_robots;              // and the robots
+			std::string                    m_blue_path;           // blue's demo, when not the same file (#954)
 			std::string                    m_no_demo;             // a map whose run has no demo of the partner
 			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
@@ -934,13 +950,15 @@ namespace p2sr::tests {
 				recorded_partner::sources_t sources{ };
 				sources.m_events = &events;
 				sources.m_config = &config;
-				sources.m_demo   = []( void* context, const char* map, robot_t, char* path, std::size_t size, std::int32_t* ticks ) {
+				sources.m_demo   = []( void* context, const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
                     auto& rig = *static_cast< partner_rig_t* >( context );
                     rig.m_maps.emplace_back( map );
+                    rig.m_robots.push_back( robot );
                     if( rig.m_no_demo == map )
                         return recorded_partner::demo_state_t::no_demo;
-                    copy_text( path, size, rig.m_path.c_str( ) );
-                    *ticks = 60;
+                    copy_text( path, size, robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( ) : rig.m_path.c_str( ) );
+                    if( ticks )
+                        *ticks = 60;
                     return rig.m_state;
 				};
 				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
@@ -983,8 +1001,10 @@ namespace p2sr::tests {
 		bool test_recorded_partner( ) {
 			TempFolder    folder{ "recorded_partner" };
 			partner_rig_t rig;
-			rig.m_path = folder.file( "partner.dem" );
+			rig.m_path      = folder.file( "partner.dem" );
+			rig.m_blue_path = folder.file( "blue.dem" );
 			write_file( rig.m_path, partner_demo( ) );
+			write_file( rig.m_blue_path, partner_demo( ) );
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
@@ -1012,7 +1032,10 @@ namespace p2sr::tests {
 					break;
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
-			const bool orange = rig.m_player == 1 && rig.m_commands.empty( );
+			// #954: the other robot's demo is asked for too, for the run's
+			// timer; this one has none, so the run is still placed by its time.
+			const bool orange = rig.m_player == 1 && rig.m_commands.empty( ) && rig.m_robots.size( ) >= 2 && rig.m_robots[ 0 ] == robot_t::orange &&
+			                    rig.m_robots[ 1 ] == robot_t::blue;
 
 			// the run starts at the server's 540 (the last packet's 600 less
 			// its 60 ticks): our 1005 is the run's 545, the command made for it.
