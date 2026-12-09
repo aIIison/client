@@ -25,6 +25,18 @@ when it is hidden and up again when it returns, tweened both ways.
 elements over 0.12 s, quadratic-out. `p2sr_playback state` prints the lift. The wiki's demo
 viewer page says so.
 
+### 2026-12-09 · maintainer · Toasts fit their text and keep clear of footers
+**Decision:** On the main menu, a toast whose text wraps to two lines (the blocked-plugin notice)
+had its top line cut off, and the toast stack covered the screen's key hints at the bottom and
+the backdrop's caption. Toasts should grow to fit one, two or three lines, the stack should stay
+clear of every screen's footer and the screen edges, the movement should stay tweened, and the
+plugin notice should be worded more tightly.
+**Means:** #945: each toast's slot follows the toast's laid-out height (and the UI reads the
+screen size before applying queued toasts), and the stack rises above any open screen's
+`.footer`, `.hints` and `.backdrop-caption` (the playback bar's `toast-clear` id became
+`.footer`). The notice now reads "Blocked the server plugin <name>: P2SR Client doesn't load
+other plugins". ui_sandbox has `--toasts one|long|stack`.
+
 ### 2026-12-09 · maintainer · Switching Settings categories must feel instant
 **Decision:** picking another category in Settings visibly hitched. A switch should take about
 one frame, with the usual fade, and the worst one well under a 60 Hz frame.

@@ -512,6 +512,7 @@ namespace p2sr {
 			void*  m_element{ };  // Rml::Element*: its .toast-slot, which grows in and folds away
 			void*  m_toast{ };    // Rml::Element*: the .toast in it
 			double m_expires{ };  // when it starts fading out, then when it goes
+			float  m_height{ };   // the slot's height it grows to, in pixels: the toast's
 			bool   m_leaving{ };  // fading out (.toast.leaving)
 		};
 
