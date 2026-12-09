@@ -25,6 +25,12 @@ Remote view key, and allowed in Run mode since it shows the stock view and chang
 its own, in coop maps (not during demo playback) and lets go with `-remote_view -1`.
 `docs/re/coop.md` ("`+remote_view`") has the evidence; the wiki's Settings and Coop pages say so.
 
+### 2026-12-09 · maintainer · No progress section in the README
+**Decision:** now that a beta is out, the README no longer carries the progress bars and the
+recently landed list.
+**Means:** the README's progress section, `scripts/progress.py`, its workflow and
+`docs/progress/` are removed; the README's note says the client is in beta.
+
 ### 2026-12-09 · maintainer · First public pre-release after #931
 **Decision:** The maintainer approved a first public pre-release, `v0.1.0-beta.1`. It is cut
 from `main` once #931 (the recorded partner's view) has merged.
