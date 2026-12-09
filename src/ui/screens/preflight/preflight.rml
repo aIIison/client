@@ -99,7 +99,8 @@
 		</div>
 
 		<div class="row spread">
-			<span class="status text-5">This checks your setup. The client itself still waits for the verifiers' approval.</span>
+			<span class="status text-5 swap" data-class-hidden="gate">This checks your setup. The client itself still waits for the verifiers' approval.</span>
+			<span class="status text-5 swap" data-class-hidden="!gate">The start waits here.</span>
 			<div class="row" style="gap: 16dp;">
 				<div class="hints swap" data-class-hidden="clear">
 					<span class="hint"><span class="kbd">↑↓</span>Line</span>
@@ -107,7 +108,8 @@
 				</div>
 				<div class="button small swap" data-class-hidden="gate" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<div class="button small swap" data-class-hidden="!gate" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary swap" data-class-hidden="!gate" data-class-is-hover="play_focused" data-event-mouseover="focus(play_stop)" data-event-click="play()"><span class="swap" data-class-hidden="clear">Play anyway</span><span class="swap" data-class-hidden="!clear">Play</span></div>
+				<div class="button small primary swap" data-class-hidden="!gate || clear" data-class-is-hover="play_focused" data-event-mouseover="focus(play_stop)" data-event-click="play()">Play anyway</div>
+				<div class="button small primary swap" data-class-hidden="!gate || !clear" data-class-is-hover="play_focused" data-event-mouseover="focus(play_stop)" data-event-click="play()">Play</div>
 			</div>
 		</div>
 	</div>

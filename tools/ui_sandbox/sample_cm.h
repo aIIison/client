@@ -2,9 +2,9 @@
 
 #include "boards/boards.h"
 #include "cm/cm_screen.h"
-#include "preflight/preflight_screen.h"
 #include "config.h"
 #include "events.h"
+#include "preflight/preflight_screen.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "ui.h"
@@ -49,6 +49,19 @@ namespace p2sr::sandbox {
 			return m_config;
 		}
 
+		Ui& ui( ) noexcept {
+			return m_ui;
+		}
+
+		// the pre-run check Play goes through (--cm play, #934); null: none.
+		void set_check( preflight::PreflightScreen* check ) noexcept {
+			m_check = check;
+		}
+
+		preflight::PreflightScreen* check( ) noexcept {
+			return m_check;
+		}
+
 	private:
 		static bool          board( void* context, const char* map, cm::board_entry_t& entry );
 		static int           feature( void* context, feature_t which, bool& available );
@@ -79,6 +92,8 @@ namespace p2sr::sandbox {
 		std::string      m_folder;
 		double           m_longer{ };  // seconds on top of every time
 		std::int32_t     m_frames_left{ };
+
+		preflight::PreflightScreen* m_check{ };
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.

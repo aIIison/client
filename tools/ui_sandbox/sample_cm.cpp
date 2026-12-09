@@ -262,7 +262,11 @@ namespace p2sr::sandbox {
 			sample.m_preflight.refresh( );
 			return true;
 		};
-		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
+		if( !m_preflight.install( { &m_ui, &m_events, &m_state, actions } ) )
+			return false;
+
+		m_chambers.set_check( &m_preflight );
+		return true;
 	}
 
 	void SampleCm::frame( ) {
@@ -270,29 +274,31 @@ namespace p2sr::sandbox {
 		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
-	// without --cm play the check isn't installed, and the start runs at once.
+	// the browser's actions run with the chambers as their context. without
+	// --cm play there is no check, and the start runs at once.
 	bool SampleCm::play( void* context, const char* map ) {
-		return static_cast< SampleCm* >( context )->m_preflight.start( { &start_chamber, context, map, nullptr } );
+		preflight::PreflightScreen* check = static_cast< SampleChambers* >( context )->check( );
+		return check ? check->start( { &start_chamber, context, map, nullptr } ) : start_chamber( context, map, nullptr );
 	}
 
 	bool SampleCm::start_chamber( void* context, const char* map, const char* ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would start %s in challenge mode now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 
 	bool SampleCm::practice( void* context, const char* map ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would switch to practice and start %s now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 
 	bool SampleCm::watch( void* context, const char* map ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would play the PB demo of %s now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 
