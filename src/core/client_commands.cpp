@@ -69,6 +69,26 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
+		// p2sr_test_drive <player> <demo> [run ticks] | off: a player driven
+		// from a demo's inputs from the next level start of its map, as the
+		// recorded partner is (#915), for the showcase video and the game
+		// tests (tests/game/test_drive_coop.cfg). a path that isn't absolute is
+		// in the user data folder.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_drive", "Drive a player from a demo's inputs from the next level start (test mode only): p2sr_test_drive <0|1> <demo file> [run ticks] | off.", []( const sdk::CCommand& command ) {
+				std::int32_t slot{ };
+				std::int32_t ticks{ };
+				if( std::strcmp( command.Arg( 1 ), "off" ) == 0 ) {
+					g_client.m_test_drive.stop( );
+					return;
+				}
+				if( command.ArgC( ) < 3 || command.ArgC( ) > 4 || !parse_whole( command.Arg( 1 ), slot ) || ( command.ArgC( ) == 4 && ( !parse_whole( command.Arg( 3 ), ticks ) || ticks < 0 ) ) ) {
+					console_print( "[p2sr] usage: p2sr_test_drive <0|1> <demo file> [run ticks] | off\n" );
+					return;
+				}
+				const std::filesystem::path given = std::filesystem::u8path( command.Arg( 2 ) );
+				g_client.m_test_drive.drive( slot, given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / given ).u8string( ), ticks );
+			} );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
 		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).

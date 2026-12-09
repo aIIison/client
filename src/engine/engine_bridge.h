@@ -360,6 +360,15 @@ namespace p2sr {
 		// thread only; the source is cleared when the bridge is removed.
 		bool set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept;
 
+		// one player (0 blue, 1 orange) as the server had it at its last
+		// tick, whichever of them the keyboard plays (the game state names
+		// them from the controlled one's side): m_known is false when that
+		// player isn't there, the slot is unknown or the server doesn't run
+		// in this process. game thread only.
+		player_state_t server_player( std::int32_t player ) const noexcept {
+			return m_server_active && ( player == 0 || player == 1 ) ? m_server_players[ player ] : player_state_t{ };
+		}
+
 		// the server's entities that have a collision box or outputs
 		// (map_entities.h), for the trigger view's map triggers (#429). it
 		// walks every entity: once per level, never per frame. false, with

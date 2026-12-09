@@ -200,6 +200,19 @@ namespace p2sr {
 		partner_sources.m_context = this;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
+		// p2sr_test_drive (#915): a player driven from a demo the way the
+		// partner is, with the partner's engine side. test mode only.
+		if( m_test_mode ) {
+			recorded_partner::test_drive_sources_t drive_sources{ };
+			drive_sources.m_events        = &m_events;
+			drive_sources.m_replay        = { partner_sources.m_set_source, partner_sources.m_teleport, partner_sources.m_run, partner_sources.m_entity, partner_sources.m_move,
+			                                  partner_sources.m_problem, this };
+			drive_sources.m_player        = member_callback< &Client::m_engine, &EngineBridge::server_player >;
+			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
+			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
+			require( m_test_drive.install( drive_sources ), "p2sr_test_drive couldn't start: no room for its event listeners" );
+		}
+
 		// the practice tools (3.6): each checks its row and run mode when used,
 		// so nothing here depends on the mode at start.
 		practice::practice_sources_t tool_sources{ };

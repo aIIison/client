@@ -300,6 +300,47 @@ Settings > Practice > Recorded partner, as now, with:
   chamber's chosen one (as Compare does, so the timer compares against it too) and starts the
   chamber with a recorded partner.
 
+## Driving a player in test mode
+
+Since #915 one player's replay is its own unit, `Replay` (`src/features/recorded_partner/replay.h`).
+It covers everything above that concerns one player: the server's clock with the guest's lag, steering
+and pull-backs, hard syncs, signals and drops. The partner plays through one Replay, and keeps
+for itself the session, the boards' demo, the settings, the scoreboard name and the notices.
+The engine bridge keeps a command source per player, so two Replays can drive both players at once.
+
+The test mode's `p2sr_test_drive` drives one player with a Replay of its own (`TestDrive`),
+for the showcase video and the game tests. It exists only under `-p2sr_test`:
+
+```
+p2sr_test_drive <0|1> <demo file> [run ticks]   (a relative path is in the user data folder)
+p2sr_test_drive off
+```
+
+- It starts at the next level start of the demo's map and lets go on any other map.
+- It never takes the recorded partner's player.
+- A missing file, or a demo without inputs and positions, is refused with a console line.
+- The run's start comes from `run ticks` when given (as the partner's from the board).
+- Without them, a demo whose last command lies within a second of the partner's is of the same
+  coop run. It shares the partner's clock, as both runners' demos have the same server ticks.
+- Otherwise the run starts at the demo's first packet.
+
+Every 5 seconds of the run it prints where its player is against the run.
+
+In the game (Windows):
+
+- **Coop** (`tests/game/test_drive_coop.cfg`): the WR on Lasers, blue driven from its runner's
+  demo and the recorded partner playing orange.
+  - The drive took the partner's clock (server tick 342 against its own first packet's 112).
+  - It was 0.0 to 0.3 units off the run at each check.
+  - Both robots placed their portals.
+  - The partner's cube lit the first laser socket.
+  - Both reached the end flags.
+- **Single player** (`tests/game/test_drive_sp.cfg`): a board run of Triple Laser in challenge mode.
+  - It placed the run's portals, was 0.2 units off at its check, and finished the chamber.
+  - Without the run's time, an SP board demo starts some way after the level (here 180
+    ticks), so the first tick moves the player from the elevator onto the run. Give
+    `run ticks` to line the two up.
+
 ## Limits
 
 - **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has

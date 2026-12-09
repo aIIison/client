@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Test mode can drive a player from a demo (showcase)
+**Decision:** For the showcase video and for game tests, a test-mode-only command should drive a
+player from a demo's recorded inputs. In Solo Co-op blue replays one runner's demo of a board
+run while the recorded partner plays the other's, so it looks like the real coop run. In single
+player the player runs a demo while the ghost races another. It uses the recorded partner's own
+replay, factored into one shared unit rather than copied. It exists only under `-p2sr_test`:
+players never see it, and it has no menu row or wiki page.
+**Means:** #915: `recorded_partner::Replay` (`replay.h`) is the per-player replay the partner
+plays through. `TestDrive` and `p2sr_test_drive <0|1> <demo file> [run ticks] | off` drive one
+or both players with it. `EngineBridge::server_player` reads one player by slot.
+`docs/recorded_partner.md` has a "Driving a player in test mode" section.
+
 ### 2026-12-09 · maintainer · The recorded partner puts what it drops where the run did
 **Decision:** When the recorded partner lets go of an object, the object should end up where the
 run's did, not where our physics carries it. To get there the partner may move objects in the
