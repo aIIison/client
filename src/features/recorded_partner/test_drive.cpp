@@ -47,10 +47,6 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
-		return std::abs( last_command - other_last_command ) <= same_run_ticks;
-	}
-
 	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept {
 		for( std::int32_t near = tick - crouch_ticks; near <= tick + crouch_ticks; ++near ) {
 			const demos::runner_state_t* state = demos::runner_at( runner, near );

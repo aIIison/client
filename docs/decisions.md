@@ -23,6 +23,16 @@ are drawn, whether the "Custom portal indicator" row is on or off, and the porta
 per frame. It is a toggle rather than a style choice so it can be bound to a key. It hides HUD
 only, so it is allowed in runs like the custom indicator. The wiki's crosshair section says so.
 
+### 2026-12-10 · maintainer · Laser Crusher's recorded partner runs ahead of its run
+**Decision:** On Laser Crusher, the recorded partner touched the ground at about 1.8 s and the run
+finished about half a second under the WR it came from. A partner replaying its own run can't beat
+it like that, so it's a bug. The partner should land when its demo did, and a driven run should
+time within a tick or two of the WR, with Lasers unchanged.
+**Means:** #954: when the partner's demo has no timer of its own (a guest's that began recording
+after the timer started), the run's start comes from the other robot's demo of the same run.
+`Boards::partner_demo` keeps one download per robot. There is a new game test,
+`tests/game/test_drive_laser_crusher.cfg`, and `docs/recorded_partner.md` has the numbers.
+
 ### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
 **Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
 hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is

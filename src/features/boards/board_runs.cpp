@@ -579,7 +579,8 @@ namespace p2sr::boards {
 			fetch->m_request = invalid_board_request;
 		}
 		cancel_slot( m_ghost_demo );
-		cancel_slot( m_partner_demo );
+		for( demo_slot_t& slot : m_partner_demo )
+			cancel_slot( slot );
 	}
 
 	void Boards::cancel_slot( demo_slot_t& slot ) {
@@ -626,15 +627,17 @@ namespace p2sr::boards {
 		// Practice screen doesn't); asking again within its age is free.
 		if( map_board_t* board = m_enabled ? find_board( map ) : nullptr )
 			ask( static_cast< std::size_t >( board - m_boards.data( ) ), false );
-		return slot_demo( m_partner_demo, map, comparison, robot, path, size, ticks );
+		return slot_demo( m_partner_demo[ robot == robot_t::blue ? 0 : 1 ], map, comparison, robot, path, size, ticks );
 	}
 
 	void Boards::retry_partner_demo( ) {
-		if( m_partner_demo.m_failure == run_status_t::ready )
-			return;
-
-		m_partner_demo.m_failure = run_status_t::ready;
-		++m_runs_revision;
+		bool failed{ };
+		for( demo_slot_t& slot : m_partner_demo ) {
+			failed         = failed || slot.m_failure != run_status_t::ready;
+			slot.m_failure = run_status_t::ready;
+		}
+		if( failed )
+			++m_runs_revision;
 	}
 
 	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
