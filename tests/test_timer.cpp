@@ -334,11 +334,11 @@ namespace p2sr::tests {
 			const split_t route[]{ { "a", no_time }, { "b", no_time }, { "c", no_time } };
 			const split_t skipped[]{ { "b", 100 }, { "c", 150 } };
 			split_t       fresh[ 4 ]{ };
-			count              = timer::fold_golds( skipped, 2, fresh, 0, 4, route, 3 );
-			const bool spans   = count == 1 && std::strcmp( fresh[ 0 ].m_name, "c" ) == 0 && fresh[ 0 ].m_ticks == 50 && timer::fold_golds( skipped, 2, fresh, 0, 4 ) == 2;
-			const bool routed  = timer::route_segment( route, 3, run, 0 ) && timer::route_segment( route, 3, run, 2 ) && !timer::route_segment( route, 3, skipped, 0 ) &&
+			count             = timer::fold_golds( skipped, 2, fresh, 0, 4, route, 3 );
+			const bool spans  = count == 1 && std::strcmp( fresh[ 0 ].m_name, "c" ) == 0 && fresh[ 0 ].m_ticks == 50 && timer::fold_golds( skipped, 2, fresh, 0, 4 ) == 2;
+			const bool routed = timer::route_segment( route, 3, run, 0 ) && timer::route_segment( route, 3, run, 2 ) && !timer::route_segment( route, 3, skipped, 0 ) &&
 			                    timer::route_segment( route, 3, skipped, 1 ) && timer::route_segment( nullptr, 0, skipped, 0 );
-			const bool to_end  = timer::finish_segment( run, 3, 950, route, 3 ) == 50 && timer::finish_segment( run, 2, 950, route, 3 ) == no_time && timer::finish_segment( run, 2, 950 ) == 400;
+			const bool to_end = timer::finish_segment( run, 3, 950, route, 3 ) == 50 && timer::finish_segment( run, 2, 950, route, 3 ) == no_time && timer::finish_segment( run, 2, 950 ) == 400;
 
 			if( !( none && full && partial && renewed && spans && routed && to_end ) )
 				std::printf( "  none=%d full=%d partial=%d renewed=%d spans=%d routed=%d to_end=%d\n", none, full, partial, renewed, spans, routed, to_end );
@@ -362,8 +362,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the golds, the finish's ("End") among them.
-			Store                    store;
-			const split_t            segments[]{ { "Ground", 135 }, { "Mid Room", 418 }, { "Stairs", 400 }, { "End Trigger", 54 }, { "Flags", 70 }, { "End", 1 } };
+			Store                       store;
+			const split_t               segments[]{ { "Ground", 135 }, { "Mid Room", 418 }, { "Stairs", 400 }, { "End Trigger", 54 }, { "Flags", 70 }, { "End", 1 } };
 			std::vector< board_gold_t > golds;
 			for( const split_t& segment : segments ) {
 				board_gold_t gold{ };
@@ -1185,6 +1185,14 @@ namespace p2sr::tests {
 			rig.frame( tick );
 			const bool paused = rig.m_timer.ticks( ) == 595 && rig.m_timer.split_count( ) == 2;
 
+			// the demo's last frames (#918): it stops on its last tick without
+			// showing it, and a frame can show every second tick, so the run
+			// is finished from two ticks before its end.
+			rig.frame( 5842 );
+			const bool last = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 847;
+			rig.frame( 5843 );
+			const bool ended_on_time = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 850;
+
 			// the finish holds the final time; a seek back from it runs again.
 			rig.frame( 6000 );
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 850 && rig.m_timer.split_count( ) == 2;
@@ -1211,11 +1219,12 @@ namespace p2sr::tests {
 			rig.start( 9100 );
 			const bool live = !rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 0;
 
-			if( !( armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live ) )
-				std::printf( "  armed=%d first=%d before_a=%d at_a=%d rewound=%d doubled=%d paused=%d finished=%d again=%d ended=%d stored=%d quiet=%d live=%d ticks=%d events=%s\n", armed,
-				             first, before_a, at_a, rewound, doubled, paused, finished, again, ended, stored, quiet, live, rig.m_timer.ticks( ), seen.m_seen.c_str( ) );
+			const bool end = last && ended_on_time;
+			if( !( armed && first && before_a && at_a && rewound && doubled && paused && end && finished && again && ended && stored && quiet && live ) )
+				std::printf( "  armed=%d first=%d before_a=%d at_a=%d rewound=%d doubled=%d paused=%d end=%d finished=%d again=%d ended=%d stored=%d quiet=%d live=%d ticks=%d events=%s\n",
+				             armed, first, before_a, at_a, rewound, doubled, paused, end, finished, again, ended, stored, quiet, live, rig.m_timer.ticks( ), seen.m_seen.c_str( ) );
 
-			return armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live;
+			return armed && first && before_a && at_a && rewound && doubled && paused && end && finished && again && ended && stored && quiet && live;
 		}
 
 		// the coop spawn fix's hold (#624, fix 4): the host's server pauses,

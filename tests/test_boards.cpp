@@ -941,7 +941,7 @@ namespace p2sr::tests {
 			zones.m_rules[ 2 ].m_name   = "Drop";
 			zones.m_rules[ 2 ].m_kind   = triggers::rule_kind_t::zone;
 			const std::vector< leaderboard::segment_t > board{ { "Propulsion Intro - Long Shot", 358 }, { "Propulsion Intro - Ending Portal Entry", 198 }, { "Propulsion Intro - Flags", 117 } };
-			const bool own_zones = triggers::replayable( zones ) && !triggers::replayable( set ) && boards::match_segments( zones, board.data( ), board.size( ), splits, 8 ) == 0;
+			const bool                                  own_zones = triggers::replayable( zones ) && !triggers::replayable( set ) && boards::match_segments( zones, board.data( ), board.size( ), splits, 8 ) == 0;
 
 			if( !( wr && routed && capped && order && unsure && own_zones ) )
 				std::printf( "  wr=%d routed=%d capped=%d order=%d unsure=%d own_zones=%d\n", wr, routed, capped, order, unsure, own_zones );

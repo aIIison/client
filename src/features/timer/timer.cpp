@@ -697,8 +697,8 @@ namespace p2sr::timer {
 		// board run read with an older category lacks some of them (#918),
 		// and the sum of best counts every one.
 		const bool within = set_count > 0 && std::all_of( pb.begin( ), pb.begin( ) + static_cast< std::ptrdiff_t >( pb_count ), [ & ]( const split_t& split ) {
-			return find_split( m_route.data( ), set_count, split.m_name ) != nullptr;
-		} );
+			                    return find_split( m_route.data( ), set_count, split.m_name ) != nullptr;
+		                    } );
 		if( pb_count > 0 && !within ) {
 			std::copy_n( pb.data( ), pb_count, m_route.data( ) );
 			m_route_count = pb_count;
@@ -707,7 +707,7 @@ namespace p2sr::timer {
 
 		m_route_count = set_count;
 		for( std::size_t index = 0; index < pb_count; ++index ) {
-			const split_t* at                                                   = find_split( m_route.data( ), set_count, pb[ index ].m_name );
+			const split_t* at                                                     = find_split( m_route.data( ), set_count, pb[ index ].m_name );
 			m_route[ static_cast< std::size_t >( at - m_route.data( ) ) ].m_ticks = pb[ index ].m_ticks;
 		}
 	}
@@ -1203,7 +1203,7 @@ namespace p2sr::timer {
 	}
 
 	void Timer::show_watched( std::int32_t ticks ) {
-		const bool         finished = m_watch_ticks != no_time && ticks >= m_watch_ticks;
+		const bool         finished = m_watch_ticks != no_time && ticks >= m_watch_ticks - watch_end_ticks;
 		const std::int32_t shown    = finished ? m_watch_ticks : ( ticks > 0 ? ticks : 0 );
 
 		// the splits change only when one is reached, or a rewind went back

@@ -139,7 +139,7 @@ namespace p2sr::timer {
 		std::int32_t   m_board_run_ticks;
 		const split_t* m_board_run_splits;
 		std::size_t    m_board_run_split_count;
-		const split_t* m_route{ };  // the route's split names: the PB's, else the trigger set's (#647)
+		const split_t* m_route{ };  // the route's checkpoints (#647, #918): the trigger set's with the PB's times, else the PB's
 		std::size_t    m_route_count{ };
 		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish (#722); no_time when unknown
 	};
@@ -230,6 +230,12 @@ namespace p2sr::timer {
 	// seek_reload_frames do.
 	inline constexpr std::int32_t watch_start_frames{ 300 };
 	inline constexpr std::int32_t watch_gap_frames{ 60 };
+
+	// a demo stops on its last tick without showing it, and a frame can show
+	// every second tick (sv_alternateticks, docs/re/demo_playback.md), so
+	// its last frame can be this many ticks before the run's end. the run
+	// is finished from there, so its final time and delta show (#918).
+	inline constexpr std::int32_t watch_end_ticks{ 2 };
 
 	// how many of the splits (cumulative, in order) the run has reached at
 	// ticks: those at or before it.
