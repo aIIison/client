@@ -97,6 +97,32 @@ Catapults the synced partner also placed the orange portal at 597 that the drift
 and its press at 656 placed no portal where the drifted one re-placed its blue one; which of the
 two the run did needs the run's portals from the packets.
 
+**Where it looks (since #931):** each frame the partner's own view on the client is set to its
+run's view where the client draws it, as the test drive's is (`Replay::view`, below). The server
+already had the right view, from the replayed commands. But in Solo Co-op both robots are
+split-screen players of one client, and the partner's model and portal gun, as the other robot
+sees them, aim with that client's view of it, which nothing had set. It stayed where it was at
+the start, so the partner faced and aimed in one direction the whole run.
+`EngineBridge::set_view_angles` acts for the other split-screen player through
+`SetActiveSplitScreenPlayerSlot` ([engine_events.md](re/engine_events.md)).
+
+In test mode the partner checks its view once a tick against its run's view
+(`check_view`): on the server (its last command's), on the client, and the eye angles the server
+sent for it. For each it gives the mean and the most apart, the mean pitch and yaw offset, and
+which shift of up to 4 ticks comes closest (a lag). It prints them when the partner stops
+(`tests/game/test_drive_coop.cfg` turns it off at the end). Lasers, the WR's orange partner
+(hidden run, uncapped):
+
+| Partner's view, against its run's | Before | After |
+|---|---|---|
+| On the server | 0.42 degrees apart on average; no offset, closest with no shift | 0.40; the same |
+| On the client (what its model aims with) | 60.0 on average, 172 at most; it never moved | 0.00 |
+| Eye angles the server sent | 4.4 on average; closest one tick earlier (3.1) | the same |
+
+The most apart on the server, 60 degrees, is likely a single tick at a portal crossing, where
+the run's view turns at once. The sent eye angles arrive a snapshot later and at 11 bits. The
+game's result (1097 ticks before, 1096 after) and every portal of both robots stayed the same.
+
 **What to send instead of inputs:** if a shot still lands elsewhere (the player's portals or a
 moving surface changed the world), placing the recorded portal outright needs the run's portal
 positions. Those are in the demo's entity updates, which the client doesn't read. The hard syncs

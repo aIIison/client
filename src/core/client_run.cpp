@@ -199,6 +199,11 @@ namespace p2sr {
 		};
 		partner_sources.m_context     = this;
 		partner_sources.m_timer_ticks = member_callback< &Client::m_engine, &EngineBridge::cm_timer_ticks >;
+		partner_sources.m_set_view    = member_callback< &Client::m_engine, &EngineBridge::set_view_angles >;
+		if( m_test_mode ) {
+			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
+			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
+		}
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the

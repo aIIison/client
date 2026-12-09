@@ -9,6 +9,7 @@
 #include "text.h"
 #include "vmt.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -1516,12 +1517,63 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::set_view_angles( std::int32_t player, const vector_t& angles ) noexcept {
-		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player )
+	// the engine's view calls act for the active split-screen player: for
+	// another, it acts for that one and then for the one before again. the
+	// slot is clamped to the players there are, so outside split screen
+	// only player 0 is acted for.
+	bool EngineBridge::act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept {
+		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || player < 0 || player > 1 )
 			return false;
+		sdk::IVEngineClient& engine = *m_engine_client;
+		const int            active = engine.GetActiveSplitScreenPlayerSlot( );
+		if( active == player )
+			return act( engine, context );
+		engine.SetActiveSplitScreenPlayerSlot( player );
+		const bool acted = engine.GetActiveSplitScreenPlayerSlot( ) == player && act( engine, context );
+		engine.SetActiveSplitScreenPlayerSlot( active );
+		return acted;
+	}
 
-		m_engine_client->SetViewAngles( &angles.m_x );
-		return true;
+	bool EngineBridge::set_view_angles( std::int32_t player, const vector_t& angles ) noexcept {
+		return act_for(
+		    player,
+		    []( sdk::IVEngineClient& engine, void* context ) {
+			    engine.SetViewAngles( &static_cast< const vector_t* >( context )->m_x );
+			    return true;
+		    },
+		    const_cast< vector_t* >( &angles ) );
+	}
+
+	bool EngineBridge::client_view( std::int32_t player, vector_t& angles ) noexcept {
+		return act_for(
+		    player,
+		    []( sdk::IVEngineClient& engine, void* context ) {
+			    engine.GetViewAngles( &static_cast< vector_t* >( context )->m_x );
+			    return true;
+		    },
+		    &angles );
+	}
+
+	bool EngineBridge::sent_eye_angles( std::int32_t player, vector_t& angles ) noexcept {
+		struct ask_t {
+			EngineBridge* m_bridge;
+			vector_t*     m_angles;
+		} ask{ this, &angles };
+		if( !m_client_fields.m_eye_pitch.known( ) || !m_client_fields.m_eye_yaw.known( ) )
+			return false;
+		return act_for(
+		    player,
+		    []( sdk::IVEngineClient& engine, void* context ) {
+			    const ask_t& own    = *static_cast< ask_t* >( context );
+			    const void*  entity = own.m_bridge->client_entity( engine.GetLocalPlayer( ) );
+			    if( !entity )
+				    return false;
+			    // sent as 0 to 360; a view's pitch is -90 to 90.
+			    *own.m_angles = { std::remainder( own.m_bridge->m_client_fields.m_eye_pitch.of( entity ), 360.0f ),
+			                      std::remainder( own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 360.0f ), 0.0f };
+			    return true;
+		    },
+		    &ask );
 	}
 
 	bool EngineBridge::drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept {

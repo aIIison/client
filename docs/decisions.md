@@ -14,6 +14,27 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · First public pre-release after #931
+**Decision:** The maintainer approved a first public pre-release, `v0.1.0-beta.1`. It is cut
+from `main` once #931 (the recorded partner's view) has merged.
+**Means:** the release is tagged and published from `main` after #931; nothing else waits on it.
+
+### 2026-12-09 · maintainer · The pending hand tests are done
+**Decision:** The maintainer ran the hand tests that were still open: a co-op spawn across two
+computers, unloading keel, the playback pill, holding number binds in the game, and mods waiting
+to apply until the right moment.
+**Means:** none of these blocks the pre-release any longer.
+
+### 2026-12-09 · maintainer · The recorded partner aims where its runner looked
+**Decision:** In the showcase's Solo Co-op shot, the recorded partner's model and portal gun,
+seen from the other robot, don't point where its runner was looking. That is a bug: from the
+outside the partner should face and aim as in its run, checked tick by tick against its demo's
+recorded view, with the guest's command lag taken into account.
+**Means:** #931: the partner's view on the client is set to the run's each frame, as the test
+drive's is (in Solo Co-op its model aims with that view). Test mode checks the partner's view on
+the server, on the client and as the server sent it against its run. `docs/recorded_partner.md`
+and `docs/re/engine_events.md` (`SetActiveSplitScreenPlayerSlot`) describe it.
+
 ### 2026-12-09 · maintainer · A board run's ghost runs on the run's own clock
 **Decision:** A ghost from a single player board run's demo trailed the run by a few ticks. It
 should be placed with the demo's own timer, as the board run's splits now are (#923), and
