@@ -3,6 +3,7 @@
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
 #include "recorded_partner/recorded_partner.h"
+#include "recorded_partner/test_drive.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
@@ -917,9 +918,10 @@ namespace p2sr::tests {
 			std::vector< vector_t >        m_steers;     // velocities set alone
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
-			std::vector< std::string >     m_maps;     // the maps a demo was asked for
-			std::string                    m_no_demo;  // a map whose run has no demo of the partner
-			std::vector< std::string >     m_names;    // the scoreboard's partner names; "" gave it back
+			std::vector< std::string >     m_maps;                // the maps a demo was asked for
+			std::string                    m_no_demo;             // a map whose run has no demo of the partner
+			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
+			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
 
 			recorded_partner::sources_t sources( Events& events, Config& config ) {
 				recorded_partner::sources_t sources{ };
@@ -1334,7 +1336,123 @@ namespace p2sr::tests {
 			return off && blue && orange && kept && asked && armed && waits;
 		}
 
+		// #915: two replays drive two players at once, each from its own demo
+		// on its own clock through its own command source; a strayed player
+		// is moved back alone; letting one go keeps the other's.
+		bool test_replay_two_slots( ) {
+			using namespace recorded_partner;
+			struct rig_t {
+				command_source_fn_t         m_source[ 2 ]{ };
+				void*                       m_context[ 2 ]{ };
+				std::vector< std::int32_t > m_moved;  // the players teleported
+			} rig;
+			replay_sources_t sources{ };
+			sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
+				auto& rig = *static_cast< rig_t* >( context );
+				if( player < 0 || player > 1 )
+					return false;
+				rig.m_source[ player ]  = source;
+				rig.m_context[ player ] = source_context;
+				return true;
+			};
+			sources.m_teleport = []( void* context, std::int32_t player, const vector_t*, const vector_t*, const vector_t* ) {
+				static_cast< rig_t* >( context )->m_moved.push_back( player );
+				return true;
+			};
+			sources.m_run = []( void*, const char* ) {
+				return true;
+			};
+			sources.m_context = &rig;
+
+			// one demo, two runs: 60 ticks long from the server's 540, 30
+			// from 570.
+			const std::string demo  = partner_demo( );
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( demo.data( ) );
+			replay_demo_t     blue, orange;
+			const bool        read = read_replay( bytes, demo.size( ), 0, 60, blue ) && read_replay( bytes, demo.size( ), 1, 30, orange ) && blue.m_run_start == 540 &&
+			                  orange.m_run_start == 570 && std::strcmp( blue.m_map, "mp_coop_doors" ) == 0;
+			Replay first, second;
+			first.set_sources( sources, "test" );
+			second.set_sources( sources, "test" );
+			first.use( blue, 0 );
+			second.use( orange, 1 );
+			const bool both = first.start( 1000 ) && second.start( 2000 ) && rig.m_context[ 0 ] == &first && rig.m_context[ 1 ] == &second;
+
+			// our 1005 is the first run's 545, our 2005 the second's 575.
+			player_command_t one{ }, other{ };
+			const bool       own = both && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1005, one ) && one.m_angles.m_y == 545.0f && rig.m_source[ 1 ]( rig.m_context[ 1 ], 2005, other ) &&
+			                 other.m_angles.m_y == 575.0f;
+
+			player_state_t strayed{ };
+			strayed.m_known    = true;
+			strayed.m_position = { 500.0f, 0.0f, 0.0f };
+			const bool moved   = first.follow( 1010, strayed, 16, false ) == follow_t::pulled_back && rig.m_moved.size( ) == 1 && rig.m_moved[ 0 ] == 0 &&
+			                   second.follow( 2010, strayed, 16, false ) == follow_t::pulled_back && rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.pull_backs( ) == 1 &&
+			                   second.pull_backs( ) == 1;
+
+			first.release( );
+			const bool released = !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) && first.ready( );
+			second.clear( );
+			const bool cleared = !rig.m_source[ 1 ] && !second.ready( ) && second.slot( ) == -1;
+			if( !( read && both && own && moved && released && cleared ) )
+				std::printf( "    replay two slots: read %d both %d own %d (%.0f %.0f) moved %d released %d cleared %d\n", read, both, own, static_cast< double >( one.m_angles.m_y ),
+				             static_cast< double >( other.m_angles.m_y ), moved, released, cleared );
+			return read && both && own && moved && released && cleared;
+		}
+
+		// #915: p2sr_test_drive's drive: a wrong player or file is refused; a
+		// demo read starts on its map's level start, not another's, and never
+		// on the recorded partner's player; off gives the controls back.
+		bool test_test_drive( ) {
+			using namespace recorded_partner;
+			TempFolder    folder{ "test_drive" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "blue.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			const recorded_partner::sources_t partner = rig.sources( events, config );
+			test_drive_sources_t              sources{ };
+			sources.m_events = &events;
+			sources.m_replay = { partner.m_set_source, partner.m_teleport, partner.m_run, nullptr, nullptr, nullptr, &rig };
+			sources.m_player = []( void*, std::int32_t ) {
+				return player_state_t{ };
+			};
+			sources.m_partner_slot = []( void* context ) {
+				return static_cast< partner_rig_t* >( context )->m_partner_slot;
+			};
+			TestDrive drive;
+			if( !drive.install( sources ) )
+				return false;
+
+			const bool refused = !drive.drive( 2, rig.m_path, 0 ) && !drive.drive( 0, folder.file( "none.dem" ), 0 );
+			const bool reading = drive.drive( 0, rig.m_path, 60 );
+			for( int wait = 0; wait < 200 && !drive.replay( 0 ).done( ); ++wait )
+				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 500 } );
+			const bool other_map = drive.replay( 0 ).ready( ) && !drive.replay( 0 ).started( ) && rig.m_player < 0;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+			player_command_t command{ };
+			const bool       started = drive.replay( 0 ).started( ) && rig.m_player == 0 && rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 545.0f;
+
+			rig.m_partner_slot = 0;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
+			const bool partners = !drive.replay( 0 ).started( ) && rig.m_source == nullptr;
+			rig.m_partner_slot  = 1;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
+			drive.stop( );
+			const bool stopped = rig.m_source == nullptr && !drive.replay( 0 ).ready( ) && same_run( 600, 640 ) && !same_run( 600, 700 );
+			drive.remove( );
+			if( !( refused && reading && other_map && started && partners && stopped ) )
+				std::printf( "    test drive: refused %d reading %d other map %d started %d partner's %d stopped %d\n", refused, reading, other_map, started, partners, stopped );
+			return refused && reading && other_map && started && partners && stopped;
+		}
+
 		constexpr test_t tests[]{
+		    { "practice replay two slots", test_replay_two_slots },
+		    { "practice test drive", test_test_drive },
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },

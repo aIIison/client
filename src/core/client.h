@@ -47,6 +47,7 @@
 #include "store.h"
 #include "practice/practice.h"
 #include "recorded_partner/recorded_partner.h"
+#include "recorded_partner/test_drive.h"
 #include "restart/restart.h"
 #include "crosshair/crosshair.h"
 #include "ghost/ghost.h"
@@ -529,6 +530,8 @@ namespace p2sr {
 		coop::RobotSwitch m_robot_switch;
 		// practising a coop map with a recorded partner (#797).
 		recorded_partner::RecordedPartner m_recorded_partner;
+		// a player driven from a demo's inputs, test mode only (#915).
+		recorded_partner::TestDrive m_test_drive;
 
 		// a `map` typed or scripted in challenge mode leaves the map first (#158).
 		MapFromChallenge m_map_from_challenge;

@@ -74,6 +74,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/practice_screen/practice_screen.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/recorded_partner.cpp
+  src/features/recorded_partner/replay.cpp
+  src/features/recorded_partner/test_drive.cpp
   src/features/demos_screen/demos_screen.cpp
   src/features/triggers/triggers_update.cpp
   src/features/update_check/release_check.cpp
