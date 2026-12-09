@@ -283,6 +283,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_last_tick{ -1 };    // the server tick last followed
 		std::int32_t  m_last_cue{ };
 		std::int32_t  m_last_sync{ -1 };  // the run's tick of the last command synced for
+		vector_t      m_partner_at{ };    // where the partner was at the last server tick
 		bool          m_ended{ };
 		char          m_runner[ 64 ]{ };  // who recorded the demo, from its header
 		bool          m_named{ };         // the scoreboard names the partner after them

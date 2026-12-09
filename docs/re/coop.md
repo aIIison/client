@@ -1476,6 +1476,51 @@ offset or slot the client uses yet; the build-out steps add their own notes.
   m_command_tick`); `run_start_tick` from the last packet's `NET_Tick`.
 - **Confidence:** observed (files). **Status:** the demos above; in game on Windows,
   `tests/game/recorded_partner.cfg` on Doors (both robots) and Catapults.
+- **Corrected (#912):** a guest's `tick_count` is the tick its client made the command for, not
+  the tick the run's server ran it on: that is a round trip later. Next section.
+
+### A guest's commands run a round trip late (#912)
+
+- **Files:** the cached board demos of two coop runs, both players' demos of each (read only):
+  Buttons (`mp_coop_race_2`) and Lasers (`mp_coop_laser_2`), and the lag measured on 20 more
+  cached coop demos. A scratch reader dumped each command (`tick_count`, number, buttons, angles),
+  each packet's `NET_Tick` and sequence numbers, and the entity fields of both players, their
+  portals and the cubes.
+- **The host's view of the guest:** in the host's demo, orange's `m_angEyeAngles` at server tick S
+  equal orange's own command angles at `tick_count` S - 4 on Buttons (173 matches) and S - 5 or
+  S - 6 on Lasers; blue's own match S - 1.
+- **Jumps:** the first packet after a standing jump has an upward speed of 222.4 (or 217.4),
+  10 less for each tick since it left the ground. That puts the takeoff of a guest's jump 3 ticks
+  after its `tick_count` on Buttons and 4 to 6 on Lasers; a host's leaves on its own tick.
+- **Portal shots:** a guest's press of attack or attack2 opens its portal 4 to 6 ticks after the
+  press's `tick_count` in the host's demo; the host's opens 1 tick after. In `server.dll`
+  (Windows, the build in the table above, read with REA), the portal gun's fire routine
+  `0x104019d0` calls the portal's placement (`0x10391060`, `CProp_Portal::DelayedPlacementThink`
+  by the portal's data description at `0x10390d40`) directly, so the portal opens on the tick the
+  command runs: the delay is the command running late.
+- **Positions:** the guest's own recorded positions, keyed by the command before each packet, match
+  the server's positions of the guest in the host's demo on the same tick: they are already on
+  the run's clock. Only the commands are early against them.
+- **The shot's eye:** casting each orange shot of the Buttons run from the recorded position
+  `tick_count` + 3 or 4 ticks later, with the press's own angles, lands on the portal the run
+  opened (0 units off on the second room's floor); from the position at `tick_count` - 1, as the
+  partner synced before, 10 to 88 units off.
+- **The acknowledgement:** each packet frame carries two sequence numbers after its command infos;
+  the second is the newest command number the server had when it sent the packet, and the
+  command numbers are the `dem_usercmd` frames' own. Packet S acknowledging the command of
+  `tick_count` T says T ran by S - 1: S - 1 - T is 0 in a host's demo, and on Buttons 3 or 4, on
+  Lasers 4 to 6 in a guest's. The fewest per second of packets is a command that came in as
+  soon as it could: 3 on Buttons and 4 on Lasers all through the run, the same as the jumps.
+  A guest's client sends two commands to a packet, and the server runs both on one tick, so the
+  first of the two runs one tick later still; a press's eye can be a tick off for that.
+- **So:** a guest's command runs on the run's server at its `tick_count` plus the demo's lag, the
+  median over the run of the fewest per second; 0 for a host's demo.
+- **Used by:** `demos::command_lag` from `server_tick_t::m_acknowledged`
+  (`read_server_ticks`), and `recorded_partner::to_run_clock`, which puts the commands that much
+  later.
+- **Confidence:** observed (files, both players' demos of two runs) and static (the placement).
+  **Status:** Windows, in game on Buttons and Lasers (#912). Linux: the demo format is the same
+  file on both; nothing OS specific.
 
 ### Pings, countdowns and taunts are client commands to the server
 

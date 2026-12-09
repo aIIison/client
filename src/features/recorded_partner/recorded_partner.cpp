@@ -528,6 +528,7 @@ namespace p2sr::recorded_partner {
 		m_last_tick = state.m_tick;
 		if( m_ended || !state.m_partner.m_known )
 			return;
+		m_partner_at = state.m_partner.m_position;
 
 		const std::int32_t tick = run_tick_for( state.m_tick, m_level_start, m_run_start );
 		if( tick > m_last_command ) {
@@ -588,8 +589,10 @@ namespace p2sr::recorded_partner {
 			return;
 
 		++m_syncs;
-		console_print( "[p2sr] recorded_partner: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f), %u so far\n", recorded.m_tick,
-		               static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ), m_syncs );
+		const float off_x = m_partner_at.m_x - path.m_position.m_x, off_y = m_partner_at.m_y - path.m_position.m_y, off_z = m_partner_at.m_z - path.m_position.m_z;
+		console_print( "[p2sr] recorded_partner: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f, %.1f units from where it was), %u so far\n",
+		               recorded.m_tick, static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ),
+		               static_cast< double >( path.m_position.m_z ), static_cast< double >( std::sqrt( off_x * off_x + off_y * off_y + off_z * off_z ) ), m_syncs );
 	}
 
 	// the command the partner made for the run's tick the engine asks
