@@ -57,6 +57,37 @@ into the run instead of 20. On Doors, whose demo's two clocks agree, nothing cha
 Most pull-backs come from the world not being the run's, which steering (#853) is for: with it,
 Catapults went from 95 to 16 (below).
 
+**A guest's demo without the timer (#954).** The partner's run starts where the run's challenge
+mode timer did (#916, below). A guest's demo usually carries that timer (the host player's
+`fNumSecondsTaken`), but not always. On Laser Crusher's WR (9.41, Nate & Lathil), the guest's demo
+begins at server tick 412, after the timer started at 384, and has no timer value at all. Its run
+was then placed by the run's time before the demo's last packet, clamped to its first packet:
+412. That put the partner 28 ticks (0.47 s) ahead of the run. It landed at 1.80 s on our timer
+instead of with the other robot, and reached the flags 26 ticks early. With a player in the other
+robot, anything there that waits on the partner could finish early too.
+
+Since #954 the partner also gets the other robot's demo of the run (`Boards::partner_demo` keeps
+one download per robot). When its own demo has no timer, it takes the start of the other demo's
+timer (`share_timer`): both demos have the same server ticks, and the two are of the same run when
+their last packets are within a second (`same_run`). The WR's two demos show it: both robots touch
+the ground at server tick 522 to 523, 138 to 139 ticks into the run. Without the other demo, or
+with one of another run, the partner keeps the old placement.
+
+In the game (Windows, hidden run of `tests/game/test_drive_laser_crusher.cfg`: blue driven from
+Nate's demo, the recorded partner orange from Lathil's):
+
+| Laser Crusher | Before | After |
+|---|---|---|
+| Partner's run start | 412 (first packet) | 384 (the host's timer) |
+| Orange lands (eye below 100 units), ticks into our timer | 108 (1.80 s) | 136 (2.27 s) |
+| Blue lands | 133 | 133 |
+| Flags: orange, blue (server ticks) | 651, 677 | 676, 676 |
+| Run time | 564 ticks (9.40) | 564 ticks (9.40); the board's 9.41 |
+| Pull-backs | 9 | 5 |
+
+In the WR orange lands a tick after blue (by its positions every 3 ticks); here 3 ticks after. The
+Lasers WR's guest demo has its own timer and is unchanged: start 321, 1096 ticks, the same portals.
+
 ## Behaving like a real player
 
 | What it does today | Why | Fix |
@@ -354,7 +385,7 @@ p2sr_test_drive off
     (`Replay::timer_ticks`), so the two timers stay together.
   - The recorded partner does the same with its demo.
 - Without the run's timer, the start comes from `run ticks` when given (as the partner's from
-  the board). Without them, a demo whose last command lies within a second of the partner's is of
+  the board; the partner takes the other robot's demo's timer first, #954). Without them, a demo whose last command lies within a second of the partner's is of
   the same coop run and shares the partner's clock, as both runners' demos have the same server
   ticks. Otherwise the run starts at the demo's first packet.
 - **The view (#916, #919).** Each frame the client's view is set to the run's view where the

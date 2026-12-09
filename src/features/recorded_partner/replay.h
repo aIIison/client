@@ -221,6 +221,8 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
+		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet
+		bool                                 m_shared_timer{ };    // its timer's start is the other robot's demo's (#954)
 		std::int32_t                         m_lag{ -1 };
 		robot_t                              m_robot{ robot_t::none };  // the recording player's in coop
 		char                                 m_runner[ 64 ]{ };
@@ -233,6 +235,23 @@ namespace p2sr::recorded_partner {
 	// else at the demo's first packet. false when it has no commands,
 	// positions or server ticks.
 	bool read_replay( const std::uint8_t* data, std::size_t size, std::int32_t slot, std::int32_t final_ticks, replay_demo_t& demo );
+
+	// how far apart the last commands (or packets) of two demos of one coop
+	// run are at most, in ticks: a second.
+	inline constexpr std::int32_t same_run_ticks{ 60 };
+
+	// two demos' last commands (on their server clocks) are of one run.
+	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept;
+
+	// a coop run's two demos share the server's ticks. a demo without its
+	// run's timer (a guest's that began recording after the timer started,
+	// #954) takes the timer's start from the other robot's demo of the same
+	// run: other_start, where other_last (its last packet) is within
+	// same_run_ticks of this one's. false, and the demo as it was, when it
+	// has its own or the other hasn't one (other_start -1).
+	bool take_timer( std::int32_t other_start, std::int32_t other_last, replay_demo_t& demo ) noexcept;
+	// the same from the other demo's bytes.
+	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
 	// the engine's side of a replay: the command source and teleport for
 	// one player (0, 1), a console command for its signals, for what it
@@ -273,8 +292,9 @@ namespace p2sr::recorded_partner {
 		// reads the demo at path for player slot (0, 1) on a thread of its
 		// own; done( ) says when take( ) has it. the demo in play goes; a
 		// level already started for the same slot keeps its start, and the
-		// new demo plays from it once taken.
-		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks );
+		// new demo plays from it once taken. other, when not empty, is the
+		// other robot's demo of the run, for its timer (share_timer).
+		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other = { } );
 
 		// the read is done; take( ) makes it the replay's, false (and nothing
 		// to play) when the demo couldn't be read.
