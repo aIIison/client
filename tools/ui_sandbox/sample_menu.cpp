@@ -6,6 +6,7 @@
 #include "ticks.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -23,6 +24,29 @@ namespace p2sr::sandbox {
 			out.m_started_at = started_at;
 			return out;
 		}
+	}
+
+	// a chamber played until a new PB of pb ticks: resets part of the way
+	// in, finishes slower than the old PB, then the PB at until. the
+	// attempts are spread evenly from from; returns how many there were.
+	std::uint32_t SampleMenu::grind( const char* map, std::int32_t pb, std::int32_t resets, std::int32_t slower, std::int64_t from, std::int64_t until ) {
+		const std::int32_t count = resets + slower + 1;
+		const std::int32_t step  = count / ( slower + 1 );
+		for( std::int32_t index = 0; index < count; ++index ) {
+			const std::int64_t at = from + ( until - from ) * index / ( count - 1 );
+			if( index == count - 1 ) {
+				m_store.record_attempt( attempt( map, attempt_result_t::finished, pb, at ), nullptr, 0 );
+				break;
+			}
+
+			// every few attempts a finish; the rest end somewhere in the run.
+			const bool         finish = ( index + 1 ) % step == 0 && ( index + 1 ) / step <= slower;
+			const double       share  = 0.25 + 0.7 * ( index * 0.618034 - std::floor( index * 0.618034 ) );
+			const std::int32_t ticks  = finish ? pb + 60 + 9 * ( index % 7 ) : static_cast< std::int32_t >( pb * share );
+			m_store.record_attempt( attempt( map, finish ? attempt_result_t::finished : attempt_result_t::reset, ticks, at ), nullptr, 0 );
+		}
+
+		return static_cast< std::uint32_t >( count );
 	}
 
 	SampleMenu::SampleMenu( Ui& ui, Config& config, settings::SettingsScreen& settings )
@@ -47,24 +71,25 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
-		// a short history: Portal Carousel (1527 ticks is 25.45) and two
-		// older PBs, Secret Panel and Smooth Jazz.
+		// two days ago: the first PBs of Secret Panel, Smooth Jazz and Portal
+		// Carousel. then this session, an hour and 20 minutes long: each of
+		// the three ground until a new PB (1 h 10 min, 48 min and 2 min
+		// ago), about 70 minutes of play in all.
 		const std::int64_t now = unix_time( );
-		m_store.begin_session( now - 4320 );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 4000 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 852, now - 3900 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 3000 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1359, now - 2900 ), nullptr, 0 );
-		for( int index = 0; index < 6; ++index )
-			m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::reset, 400 + 90 * index, now - 600 + 60 * index ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 300 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1527, now - 120 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 2 * 86400 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 2 * 86400 + 600 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 2 * 86400 + 1200 ), nullptr, 0 );
+		m_store.begin_session( now - 4800 );
+		std::uint32_t session_attempts{ };
+		session_attempts += grind( "sp_a1_intro7", 852, 60, 6, now - 4800, now - 4200 );
+		session_attempts += grind( "sp_a1_intro4", 1359, 70, 8, now - 4150, now - 2900 );
+		session_attempts += grind( "sp_a1_intro2", 1527, 140, 12, now - 2850, now - 150 );
 
 		// the store's writes land on its worker; its cache shows them once
 		// it caught up (reopening would end the session).
-		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 5 };
+		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		session_stats_t session{ };
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.session( session ) || session.m_attempts < 12 ) )
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.session( session ) || session.m_attempts < session_attempts ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		menu::MenuScreen::sources_t sources{ };

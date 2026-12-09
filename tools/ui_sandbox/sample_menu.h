@@ -29,6 +29,8 @@ namespace p2sr::sandbox {
 		void frame( float seconds );
 
 	private:
+		std::uint32_t grind( const char* map, std::int32_t pb, std::int32_t resets, std::int32_t slower, std::int64_t from, std::int64_t until );
+
 		static bool resume( void* context, const char* map );
 		static bool open( void* context, const char* screen );
 		static void set_mode( void* context, run_mode_t mode );
