@@ -319,7 +319,9 @@ namespace p2sr::game {
 
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
-			// doesn't apply (no XInput).
+			// doesn't apply (no XInput). the server plugin block's
+			// signatures wait for engine.so (#942): until then plugins are
+			// only detected on Linux.
 			return signatures;
 		}
 

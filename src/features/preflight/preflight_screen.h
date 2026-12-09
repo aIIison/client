@@ -17,7 +17,9 @@
 // with its fix, and says Run · legal when there is nothing left. it reads
 // the setup when it opens, after every fix and whenever the badge changes;
 // a map starting or ending under it, or the game resuming, closes it.
-// Everything on the game thread.
+// it also comes up by itself before a start that could be submitted (#934,
+// start( )): then it holds the start, and offers Play anyway and Cancel
+// beside the fixes. Everything on the game thread.
 namespace p2sr::preflight {
 	// what the screen asks of the client. any may be null.
 	struct preflight_actions_t {
@@ -26,7 +28,25 @@ namespace p2sr::preflight {
 		bool ( *m_fix )( void* context, fix_t fix, feature_t feature );
 		// in a map, the game's UI is still up (the pause menu); null: always.
 		bool ( *m_paused )( void* context );
+		// the client's pause menu shows: a start held in a map waits over it.
+		bool ( *m_menu_up )( void* context );
+		// a start held in a running map: pause the game under the check, as
+		// the run-finished panel does; true when it did. null: such a start
+		// isn't held, it runs.
+		bool ( *m_pause )( void* context );
+		// let the game run again after m_pause, when the start is cancelled
+		// or goes ahead.
+		bool ( *m_resume )( void* context );
 		void* m_context;
+	};
+
+	// a start the check may hold (#934): what runs it, and its words, which
+	// the screen copies.
+	struct start_t {
+		bool ( *m_run )( void* context, const char* target, const char* extra );
+		void*       m_context;
+		const char* m_target;  // a map or a save; may be null
+		const char* m_extra;   // may be null
 	};
 
 	class PreflightScreen {
@@ -56,6 +76,7 @@ namespace p2sr::preflight {
 
 		// reads the setup and shows it; true when it is up.
 		bool open( );
+		// closes it; a held start is dropped (Cancel).
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -68,9 +89,33 @@ namespace p2sr::preflight {
 		// false when it has none or it failed. the setup is read again.
 		bool fix( std::int32_t index );
 
-		// keyboard: Up/Down move through the lines with a fix, Enter fixes
-		// the focused one, Escape closes.
+		// a start that could be submitted (#934): it runs now, or, when
+		// check_first says so, waits behind the check until Play anyway.
+		// true when it ran and started, or is held.
+		bool start( const start_t& start );
+
+		// Play anyway: the held start runs, and its problems are the set the
+		// player accepted. false when none is held or it didn't start.
+		bool play( );
+
+		// a start waits behind the check.
+		bool holding( ) const noexcept {
+			return m_held.m_run != nullptr;
+		}
+
+		// the check paused the game for a held start (the pause takeover
+		// keeps its menu closed meanwhile).
+		bool holding_game( ) const noexcept {
+			return m_open && m_paused_game;
+		}
+
+		// keyboard: Up/Down move through the lines with a fix (and Play
+		// anyway while a start is held), Enter fixes the focused one or
+		// plays, Escape closes.
 		void key( std::int32_t key );
+
+		// the focus on Play anyway.
+		static constexpr std::int32_t play_focus{ static_cast< std::int32_t >( max_lines ) };
 
 		std::int32_t focus( ) const noexcept {
 			return m_focus;
@@ -97,6 +142,7 @@ namespace p2sr::preflight {
 		void read( );
 		void publish( );
 		void move_focus( std::int32_t step );
+		void release( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -104,7 +150,20 @@ namespace p2sr::preflight {
 		ui_model_t m_model{ invalid_model };
 		bool       m_installed{ };
 		bool       m_open{ };
-		bool       m_in_map{ };  // a map ran when it opened
+		bool       m_in_map{ };       // a map ran when it opened
+		bool       m_pause_seen{ };   // the game was paused under it
+		bool       m_paused_game{ };  // m_pause paused it for a held start
+
+		// the held start (#934), its words copied, and the set of problems
+		// last played anyway this session.
+		start_t       m_held{ };
+		char          m_held_target[ 260 ]{ };
+		char          m_held_extra[ 96 ]{ };
+		std::uint64_t m_accepted{ };
+		run_mode_t    m_mode{ run_mode_t::run };
+		bool          m_gate{ };                  // bound: a start is held, Play anyway and Cancel show
+		bool          m_play_focused{ };          // bound: the focus is on Play anyway
+		std::int32_t  m_play_stop{ play_focus };  // bound: Play anyway's focus, for its mouseover
 
 		// every line, and the two lists bound to the document.
 		std::array< line_t, max_lines > m_lines{ };

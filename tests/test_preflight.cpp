@@ -231,6 +231,190 @@ namespace p2sr::tests {
 			return menu_stays && started && paused_stays && resumed && ended;
 		}
 
+		// the same problems give the same key, none gives 0; check_first
+		// asks only in Run mode with problems, not again for the set played
+		// anyway, and again once the set changed or came back after a
+		// start without any.
+		bool test_repeat_rule( ) {
+			line_t              cheats[ preflight::max_lines ]{ };
+			line_t              again[ preflight::max_lines ]{ };
+			line_t              both[ preflight::max_lines ]{ };
+			const std::size_t   one  = lines_for( stock_setup( bit( reason_t::cheats ) ), cheats );
+			const std::size_t   same = lines_for( stock_setup( bit( reason_t::cheats ) ), again );
+			const std::size_t   two  = lines_for( stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) ), both );
+			const std::uint64_t key  = preflight::problem_key( cheats, one );
+			const bool          keys = key != 0 && key == preflight::problem_key( again, same ) && key != preflight::problem_key( both, two ) && preflight::problem_key( cheats, 0 ) == 0 &&
+			                  preflight::problem_key( nullptr, 3 ) == 0;
+
+			std::uint64_t accepted{ };
+			const bool    practice = !preflight::check_first( run_mode_t::practice, key, accepted );
+			const bool    first    = preflight::check_first( run_mode_t::run, key, accepted );
+			accepted               = key;
+			const bool repeat      = !preflight::check_first( run_mode_t::run, key, accepted );
+			const bool changed     = preflight::check_first( run_mode_t::run, preflight::problem_key( both, two ), accepted );
+			const bool clean       = !preflight::check_first( run_mode_t::run, 0, accepted ) && accepted == 0;
+			const bool back        = preflight::check_first( run_mode_t::run, key, accepted );
+			return keys && practice && first && repeat && changed && clean && back;
+		}
+
+		// what the held starts did.
+		struct starts_t {
+			std::string m_log;
+			bool        m_menu_up{ };
+			bool        m_can_pause{ true };
+		};
+
+		starts_t g_starts;
+
+		bool run_start( void* context, const char* target, const char* extra ) {
+			auto& starts = *static_cast< starts_t* >( context );
+			starts.m_log += std::string{ "start " } + ( target ? target : "" ) + ( extra && extra[ 0 ] ? std::string{ " " } + extra : "" ) + ";";
+			return true;
+		}
+
+		preflight::start_t chamber( const char* map ) {
+			return { &run_start, &g_starts, map, nullptr };
+		}
+
+		// the rig in Run mode with cheats on, and the pause the check asks for.
+		bool start_gate( rig_t& rig ) {
+			g_starts = { };
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			rig.m_screen.remove( );
+			preflight::preflight_actions_t actions{ };
+			actions.m_context = &rig.m_log;
+			actions.m_read    = []( void* context, preflight::setup_t& setup ) {
+                setup = static_cast< const log_t* >( context )->m_setup;
+			};
+			actions.m_fix = []( void* context, fix_t fix, feature_t ) {
+				auto& log = *static_cast< log_t* >( context );
+				if( fix != fix_t::cheats )
+					return false;
+
+				log.m_setup.m_badge.m_reasons &= ~bit( reason_t::cheats );
+				log.m_log += "cheats;";
+				return true;
+			};
+			actions.m_paused = []( void* context ) {
+				return static_cast< const log_t* >( context )->m_paused;
+			};
+			actions.m_menu_up = []( void* ) {
+				return g_starts.m_menu_up;
+			};
+			actions.m_pause = []( void* context ) {
+				if( !g_starts.m_can_pause )
+					return false;
+
+				static_cast< log_t* >( context )->m_log += "pause;";
+				return true;
+			};
+			actions.m_resume = []( void* context ) {
+				static_cast< log_t* >( context )->m_log += "resume;";
+				return true;
+			};
+			return rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_state, actions } );
+		}
+
+		// a Run-mode chamber start with a problem waits behind the check,
+		// which offers Play anyway after the fixes; Play anyway starts it,
+		// and the next start with the same problem goes ahead at once.
+		bool test_start_held( ) {
+			rig_t rig;
+			if( !start_gate( rig ) )
+				return false;
+
+			preflight::PreflightScreen& screen = rig.m_screen;
+			const bool                  held   = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) && g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
+			// Turn cheats off, then Play anyway's stop below it.
+			const bool focus = screen.focus( ) == 0;
+			screen.key( ui_key::down );
+			const bool play_stop = screen.focus( ) == preflight::PreflightScreen::play_focus;
+			screen.key( ui_key::down );
+			const bool stays = screen.focus( ) == preflight::PreflightScreen::play_focus;
+			screen.key( ui_key::enter );
+			const bool played = g_starts.m_log == "start sp_a1_intro2;" && !screen.showing( ) && !screen.holding( );
+
+			// a quick restart with the same problem: no check.
+			const bool repeat = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro2;";
+
+			// another problem joins: the check again.
+			rig.m_log.m_setup  = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
+			const bool changed = screen.start( chamber( "sp_a1_intro3" ) ) && screen.holding( ) && screen.showing( );
+			screen.remove( );
+			return held && focus && play_stop && stays && played && repeat && changed;
+		}
+
+		// no check for a Practice-mode start, a start with no problems, or
+		// once the problems are fixed and Play takes the start; Cancel drops it.
+		bool test_start_not_held( ) {
+			rig_t rig;
+			if( !start_gate( rig ) )
+				return false;
+
+			preflight::PreflightScreen& screen = rig.m_screen;
+			rig.m_log.m_setup                  = stock_setup( bit( reason_t::practice ) | bit( reason_t::cheats ) );
+			rig.m_log.m_setup.m_mode           = run_mode_t::practice;
+			const bool practice                = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;";
+
+			rig.m_log.m_setup = stock_setup( 0 );
+			const bool clean  = screen.start( chamber( "sp_a1_intro3" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
+
+			// Cancel: nothing starts, and the next start asks again.
+			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			screen.start( chamber( "sp_a1_intro4" ) );
+			screen.key( ui_key::escape );
+			const bool cancelled = !screen.showing( ) && !screen.holding( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
+			const bool asks      = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
+
+			// fixed on the screen, Play starts it and forgets the set.
+			screen.key( ui_key::enter );
+			const bool fixed = rig.m_log.m_log == "cheats;" && screen.legal( ) && screen.focus( ) == preflight::PreflightScreen::play_focus;
+			screen.key( ui_key::enter );
+			const bool played = g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;start sp_a1_intro4;" && !screen.showing( );
+			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			const bool again  = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
+			screen.remove( );
+			return practice && clean && cancelled && asks && fixed && played && again;
+		}
+
+		// a restart in a running map: the game pauses under the check and
+		// runs again on Cancel or Play anyway; over the pause menu it
+		// doesn't pause again; when it can't pause, the restart runs.
+		bool test_start_in_map( ) {
+			rig_t rig;
+			if( !start_gate( rig ) )
+				return false;
+
+			preflight::PreflightScreen& screen = rig.m_screen;
+			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
+			rig.m_log.m_paused = false;
+			const bool held    = screen.start( chamber( "restart" ) ) && screen.holding_game( ) && rig.m_log.m_log == "pause;";
+			// the pause comes a frame later; until then it stays.
+			rig.frame( );
+			const bool waits   = screen.showing( );
+			rig.m_log.m_paused = true;
+			rig.frame( );
+			screen.key( ui_key::escape );
+			const bool cancelled = !screen.showing( ) && rig.m_log.m_log == "pause;resume;" && g_starts.m_log.empty( );
+
+			// over the pause menu: no pause of its own, Play anyway starts it.
+			g_starts.m_menu_up = true;
+			const bool menu    = screen.start( chamber( "restart" ) ) && screen.holding( ) && !screen.holding_game( ) && rig.m_log.m_log == "pause;resume;";
+			const bool played  = screen.play( ) && g_starts.m_log == "start restart;" && rig.m_log.m_log == "pause;resume;";
+
+			// a changed set where the game can't pause: the restart runs.
+			g_starts.m_menu_up   = false;
+			g_starts.m_can_pause = false;
+			rig.m_log.m_paused   = false;
+			rig.m_log.m_setup    = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
+			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_starts.m_log == "start restart;start restart;";
+			screen.remove( );
+			return held && waits && cancelled && menu && played && runs;
+		}
+
 		const test_t tests[]{
 		    { "preflight every badge reason has a line", &test_every_reason },
 		    { "preflight legal setup and line order", &test_legal_and_order },
@@ -238,6 +422,10 @@ namespace p2sr::tests {
 		    { "preflight fixes that wait", &test_waiting },
 		    { "preflight screen fixes lines", &test_screen_fixes },
 		    { "preflight screen closes with the game", &test_screen_closes },
+		    { "preflight repeat rule", &test_repeat_rule },
+		    { "preflight holds a run start with problems", &test_start_held },
+		    { "preflight lets other starts through", &test_start_not_held },
+		    { "preflight holds a restart in a map", &test_start_in_map },
 		};
 	}
 

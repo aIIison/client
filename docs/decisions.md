@@ -25,6 +25,30 @@ Remote view key, and allowed in Run mode since it shows the stock view and chang
 its own, in coop maps (not during demo playback) and lets go with `-remote_view -1`.
 `docs/re/coop.md` ("`+remote_view`") has the evidence; the wiki's Settings and Coop pages say so.
 
+### 2026-12-09 · maintainer · Other server plugins are kept out, not only detected
+**Decision:** The client should stop other server plugins, SourceAutoRecord among them, from
+loading at all, instead of only noticing them. Since Valve took out `plugin_load`, plugins load
+only from `addons/*.vdf` while the engine starts, so the block works there, at runtime and in
+memory: no vdf in the game folder is deleted or renamed.
+**Means:** #933: `fixes/plugin_block` rewrites the engine's call that loads a vdf's plugin
+when `engine.dll` is mapped, before it runs. What it kept out is listed in `p2sr_status`, printed
+to the console and shown in a toast. Without the hook (Linux until #942) the existing detection
+still marks such a run unverified. `docs/re/server_plugins.md` and the wiki's Legal runs page say
+so.
+
+### 2026-12-09 · maintainer · The pre-run check comes up by itself before a run that could count
+**Decision:** The player shouldn't have to open the pre-run check. When it has any problem, it
+should come up on its own before a start whose result could be submitted: a challenge mode
+attempt or a fullgame run started in Run mode, from the menus, Continue or a restart. It never
+comes up for Practice-mode starts or when nothing is wrong, and it shouldn't ask again on every
+quick restart. It offers each fix, Play anyway and Cancel.
+**Means:** #934: the CM browser's Play, the main menu's Continue, Next chamber, the pause
+menu's Select chamber in challenge mode, every Restart and the Fullgame screen's starts go
+through the check in Run mode. It asks once per set of problems per session: after Play anyway
+the same set goes straight through, a different set asks again, and a start with no problems
+forgets the set. A restart held in a running map pauses the game under the check. The wiki's
+pre-run check page says so.
+
 ### 2026-12-09 · maintainer · No progress section in the README
 **Decision:** now that a beta is out, the README no longer carries the progress bars and the
 recently landed list.
