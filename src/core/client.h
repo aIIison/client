@@ -35,6 +35,7 @@
 #include "menu_cursor.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "plugin_block.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
 #include "render_hook.h"
@@ -538,6 +539,9 @@ namespace p2sr {
 		// the client's console, and the takeover of the game's own panel (#276).
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
+		// other server plugins (addons/*.vdf), kept out from the engine's
+		// start (#933); what it kept out is told once the game is up.
+		PluginBlock m_plugin_block;
 	};
 
 	extern Client g_client;
