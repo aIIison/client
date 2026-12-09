@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A board run's ghost runs on the run's own clock
+**Decision:** A ghost from a single player board run's demo trailed the run by a few ticks. It
+should be placed with the demo's own timer, as the board run's splits now are (#923), and
+otherwise behave as before, since showcase clips are being recorded with it.
+**Means:** #928: the ghost reads a single player demo through `demos::read_run_positions_file`;
+coop demos and demos without the timer are placed by the run's time as before.
+`docs/re/ghost.md` ("Where the run starts") says so.
+
 ### 2026-12-09 · maintainer · Sample data looks like real runs; a fresh main menu picture
 **Decision:** The README's main menu picture should show the current client, and so should any
 other picture that has fallen behind. The ui_sandbox samples behind those pictures should look

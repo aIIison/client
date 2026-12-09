@@ -591,10 +591,10 @@ namespace p2sr::tests {
 			};
 			const bool timed = samples.size( ) == 31 && near( at( 0.0 ), 0.0f ) && near( at( 4.0 ), 0.0f ) && near( at( 14.0 ), 100.0f ) && near( at( 33.0 ), 290.0f );
 
-			const TempFolder  folder{ "ghost_run_clock" };
-			const std::string file = std::string{ folder.path( ) } + "/run.dem";
+			const TempFolder                      folder{ "ghost_run_clock" };
+			const std::string                     file = std::string{ folder.path( ) } + "/run.dem";
 			std::vector< demos::demo_position_t > read;
-			const bool untimed = write_file( file, walking_demo( "sp_a3_speed_ramp" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 &&
+			const bool                            untimed = write_file( file, walking_demo( "sp_a3_speed_ramp" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 &&
 			                     read.front( ).m_tick == -11 && demo_samples( read.data( ), read.size( ), samples ) == 31 && samples[ 1 ].m_tick == 11;
 
 			if( !( timed && untimed ) )

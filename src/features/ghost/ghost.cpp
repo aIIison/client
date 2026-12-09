@@ -130,7 +130,7 @@ namespace p2sr::ghost {
 				// by the run's time.
 				const cm_map_t*                       chamber = find_cm_map( job.m_header.m_map );
 				std::vector< demos::demo_position_t > positions;
-				const bool read = demos::read_run_positions_file( job.m_path, chamber && chamber->m_mode != cm_mode_t::coop, job.m_header.m_ticks, positions );
+				const bool                            read = demos::read_run_positions_file( job.m_path, chamber && chamber->m_mode != cm_mode_t::coop, job.m_header.m_ticks, positions );
 				if( !read || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 				std::lock_guard lock{ m_mutex };
