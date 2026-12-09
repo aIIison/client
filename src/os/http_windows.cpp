@@ -77,7 +77,9 @@ namespace p2sr::os {
 		return true;
 	}
 
-	http_response_t http_get( const http_request_t& request ) {
+	namespace {
+		// one request of either verb; body and content_type are null for a GET.
+		http_response_t perform( const http_request_t& request, const wchar_t* verb, const char* content_type, const void* body, std::size_t body_size ) {
 		http_response_t response{ };
 		if( !request.m_url || !request.m_sink ) {
 			response.m_error = "no url or sink";
@@ -121,7 +123,7 @@ namespace p2sr::os {
 			return failure( response, "connect" );
 
 		const DWORD  flags = parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", path.c_str( ), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
+		const Handle handle{ WinHttpOpenRequest( connection.get( ), verb, path.c_str( ), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
 		if( !handle )
 			return failure( response, "request" );
 
@@ -185,5 +187,24 @@ namespace p2sr::os {
 		response.m_status = http_status_t::ok;
 
 		return response;
+	}
+	}
+
+	http_response_t http_get( const http_request_t& request ) {
+		return perform( request, L"GET", nullptr, nullptr, 0 );
+	}
+
+	http_response_t http_post( const http_post_t& post ) {
+		if( post.m_body_size && !post.m_body ) {
+			http_response_t response{ };
+			response.m_error = "no body";
+			return response;
+		}
+
+		// the conditional headers belong to a GET.
+		http_request_t request      = post.m_request;
+		request.m_if_none_match     = nullptr;
+		request.m_if_modified_since = nullptr;
+		return perform( request, L"POST", post.m_content_type, post.m_body, post.m_body_size );
 	}
 }
