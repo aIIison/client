@@ -717,12 +717,15 @@ namespace p2sr::tests {
 			const bool found = between && crossed && !path_at( { }, 5, path );
 
 			// the steering: across, the recorded velocity, up and down the
-			// player's own (#916), each plus a quarter of the distance left
-			// each tick (60 a second); none on the path.
+			// player's own (#916) less what the last steer added (#919), each
+			// plus a quarter of the distance left each tick (60 a second);
+			// none on the path.
 			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false };
 			const vector_t own{ 5.0f, 5.0f, -50.0f };
-			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead ), kept = steer_velocity( ahead.m_position, own, ahead );
-			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f;
+			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 0.0f ), kept = steer_velocity( ahead.m_position, own, ahead, 0.0f );
+			const vector_t again   = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 30.0f );
+			const bool     steer   = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f &&
+			                   again.m_z == -50.0f;
 
 			// the hard syncs: a press of attack, attack2 or use, not a hold or
 			// another button.

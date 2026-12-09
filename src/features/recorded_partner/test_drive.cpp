@@ -1,9 +1,12 @@
 #include "test_drive.h"
 
 #include "console.h"
+#include "files.h"
 #include "recorded_partner.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -132,6 +135,10 @@ namespace p2sr::recorded_partner {
 		}
 		drive.m_checked  = -1;
 		drive.m_compared = { };
+		drive.m_time     = 0.0f;
+		drive.m_drawn    = -1.0;
+		drive.m_frames.clear( );
+		drive.m_frames.reserve( max_frames );
 		console_print( "[p2sr] test_drive: player %d drives from level start tick %d, the run's server tick %d\n", slot, event.m_tick, replay.demo( ).m_run_start );
 	}
 
@@ -157,7 +164,7 @@ namespace p2sr::recorded_partner {
 	// run had it, for the game tests to compare.
 	void TestDrive::check( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&      replay = drive.m_replay;
-		const std::int32_t tick   = run_tick_for( server_tick, replay.start_tick( ), replay.demo( ).m_run_start );
+		const std::int32_t tick   = replay.player_tick( server_tick );
 		const std::int32_t into   = tick - replay.demo( ).m_run_start;
 		path_t             path{ };
 		if( !player.m_known || into < 0 || into / check_ticks == drive.m_checked || tick > replay.last_command( ) || !path_at( replay.demo( ).m_moments, tick, path ) )
@@ -171,29 +178,16 @@ namespace p2sr::recorded_partner {
 		               static_cast< double >( std::sqrt( off.m_x * off.m_x + off.m_y * off.m_y + off.m_z * off.m_z ) ) );
 	}
 
-	// each frame: the view this client shows against what the run's player
-	// saw at the tick, and the player's crouch against the run's.
+	// each server tick: the player's crouch against the run's.
 	void TestDrive::compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&        replay = drive.m_replay;
 		const replay_demo_t& demo   = replay.demo( );
 		const std::int32_t   tick   = run_tick_for( server_tick, replay.start_tick( ), demo.m_run_start );
-		if( !player.m_known || tick < demo.m_run_start || tick > replay.last_command( ) )
+		if( !player.m_known || tick < demo.m_run_start || tick > replay.last_command( ) || demo.m_runner_states.empty( ) )
 			return;
 
-		comparison_t& compared = drive.m_compared;
-		vector_t      shown{ }, seen{ };
-		if( m_sources.m_view && m_sources.m_view( m_sources.m_replay.m_context, replay.slot( ), shown ) &&
-		    view_at( demo.m_commands, demo.m_moments, demo.m_lag > 0 ? demo.m_lag : 0, tick, seen ) ) {
-			const float apart = view_apart( shown, seen );
-			++compared.m_views;
-			compared.m_view_total += static_cast< double >( apart );
-			compared.m_view_most = apart > compared.m_view_most ? apart : compared.m_view_most;
-			compared.m_views_off += apart > view_tolerance ? 1u : 0u;
-		}
-
-		if( demo.m_runner_states.empty( ) )
-			return;
-		const bool run_crouched = crouched_near( demo.m_runner_states, tick );
+		comparison_t& compared     = drive.m_compared;
+		const bool    run_crouched = crouched_near( demo.m_runner_states, tick );
 		const bool extra        = player.m_ducked && !run_crouched;
 		compared.m_crouches += player.m_ducked ? 1u : 0u;
 		compared.m_extra += extra ? 1u : 0u;
@@ -206,19 +200,116 @@ namespace p2sr::recorded_partner {
 		compared.m_extra_before = extra;
 	}
 
+	// each frame of the run: the eye and view this client drew last frame
+	// against the run's where the client drew it (drive.m_drawn), the
+	// player on the server and which of its commands it ran, for the
+	// comparison and the frame log.
+	void TestDrive::sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled ) {
+		const Replay&        replay = drive.m_replay;
+		const replay_demo_t& demo   = replay.demo( );
+		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, {}, {}, player.m_position, {}, {}, player.m_ducked, pulled, false };
+		path_t               path{ };
+		if( !m_sources.m_drawn || drive.m_drawn < 0.0 || !player.m_known || !m_sources.m_drawn( m_sources.m_replay.m_context, replay.slot( ), frame.m_eye, frame.m_view ) ||
+		    !path_at( demo.m_moments, drive.m_drawn, path ) ||
+		    !view_at( demo.m_commands, demo.m_moments, demo.m_lag > 0 ? demo.m_lag : 0, drive.m_drawn, frame.m_run_view ) )
+			return;
+		frame.m_run    = path.m_position;
+		frame.m_portal = path.m_portal;
+
+		comparison_t& compared = drive.m_compared;
+		const float   apart    = view_apart( frame.m_view, frame.m_run_view );
+		++compared.m_views;
+		compared.m_view_total += static_cast< double >( apart );
+		compared.m_view_most = std::max( apart, compared.m_view_most );
+		compared.m_views_off += apart > view_tolerance ? 1u : 0u;
+		if( drive.m_frames.size( ) < max_frames )
+			drive.m_frames.push_back( frame );
+	}
+
+	motion_t compare_motion( const frame_sample_t* frames, std::size_t count ) noexcept {
+		motion_t motion{ };
+		double   up{ }, across{ }, turn{ };
+		float    next{ };
+		const frame_sample_t* before{ };
+		for( std::size_t index = 0; index < count; ++index ) {
+			const frame_sample_t& frame = frames[ index ];
+			if( before && frame.m_time < next )
+				continue;
+			next = frame.m_time + 1.0f / motion_rate;
+			if( !before ) {
+				before = &frame;
+				continue;
+			}
+			const frame_sample_t& from = *before;
+			before                     = &frame;
+			const auto  length         = []( float x, float y ) { return std::sqrt( x * x + y * y ); };
+			const float run_across     = length( frame.m_run.m_x - from.m_run.m_x, frame.m_run.m_y - from.m_run.m_y );
+			if( frame.m_portal || from.m_portal || frame.m_time - from.m_time > 2.0f / motion_rate || run_across + std::fabs( frame.m_run.m_z - from.m_run.m_z ) >= portal_step )
+				continue;
+
+			const float up_off     = std::fabs( ( frame.m_eye.m_z - from.m_eye.m_z ) - ( frame.m_run.m_z - from.m_run.m_z ) );
+			const float across_off = std::fabs( length( frame.m_eye.m_x - from.m_eye.m_x, frame.m_eye.m_y - from.m_eye.m_y ) - run_across );
+			const float turn_off   = view_apart( { frame.m_view.m_x - from.m_view.m_x, frame.m_view.m_y - from.m_view.m_y, 0.0f },
+			                                     { frame.m_run_view.m_x - from.m_run_view.m_x, frame.m_run_view.m_y - from.m_run_view.m_y, 0.0f } );
+			++motion.m_steps;
+			up += static_cast< double >( up_off * up_off );
+			across += static_cast< double >( across_off * across_off );
+			turn += static_cast< double >( turn_off * turn_off );
+			motion.m_up_most     = std::max( motion.m_up_most, up_off );
+			motion.m_across_most = std::max( motion.m_across_most, across_off );
+			motion.m_turn_most   = std::max( motion.m_turn_most, turn_off );
+			motion.m_hitches += up_off > hitch_units || across_off > hitch_units ? 1u : 0u;
+		}
+		if( motion.m_steps > 0 ) {
+			const double steps = static_cast< double >( motion.m_steps );
+			motion.m_up        = static_cast< float >( std::sqrt( up / steps ) );
+			motion.m_across    = static_cast< float >( std::sqrt( across / steps ) );
+			motion.m_turn      = static_cast< float >( std::sqrt( turn / steps ) );
+		}
+		return motion;
+	}
+
 	// once a drive, when its run ends or it stops (a run's flags come before
 	// its demo's last command).
 	void TestDrive::report( drive_t& drive ) {
 		const Replay& replay   = drive.m_replay;
 		comparison_t& compared = drive.m_compared;
 		compared.m_reported    = true;
-		console_print( "[p2sr] test_drive: player %d's view against the run's: %u frames, %.3f degrees apart at most, %.3f on average, %u further than %.1f\n", replay.slot( ),
+		console_print( "[p2sr] test_drive: player %d's drawn view against the run's where it was drawn: %u frames, %.3f degrees apart at most, %.3f on average, %u further than %.1f\n",
+		               replay.slot( ),
 		               compared.m_views, static_cast< double >( compared.m_view_most ),
 		               compared.m_views > 0 ? compared.m_view_total / static_cast< double >( compared.m_views ) : 0.0, compared.m_views_off,
 		               static_cast< double >( view_tolerance ) );
 		console_print( "[p2sr] test_drive: player %d's crouch against the run's: crouched %u frames, %u of them (%u times) where the run's player wasn't within %d ticks, "
 		               "not crouched %u frames where it was\n",
 		               replay.slot( ), compared.m_crouches, compared.m_extra, compared.m_extra_crouches, crouch_ticks, compared.m_missed );
+
+		const motion_t motion = compare_motion( drive.m_frames.data( ), drive.m_frames.size( ) );
+		console_print( "[p2sr] test_drive: player %d's motion against the run's, %u steps of 1/%d s: up and down %.2f units off (most %.2f), across %.2f (most %.2f), "
+		               "turning %.2f degrees (most %.2f), %u steps more than %.0f units off\n",
+		               replay.slot( ), motion.m_steps, static_cast< int >( motion_rate ), static_cast< double >( motion.m_up ), static_cast< double >( motion.m_up_most ),
+		               static_cast< double >( motion.m_across ), static_cast< double >( motion.m_across_most ), static_cast< double >( motion.m_turn ),
+		               static_cast< double >( motion.m_turn_most ), motion.m_hitches, static_cast< double >( hitch_units ) );
+		if( !m_sources.m_user_data || drive.m_frames.empty( ) )
+			return;
+
+		std::string text = "time,tick,command,drawn,eye_x,eye_y,eye_z,pitch,yaw,server_x,server_y,server_z,ducked,run_x,run_y,run_z,run_pitch,run_yaw,pulled,portal\n";
+		char        line[ 384 ];
+		for( const frame_sample_t& frame : drive.m_frames ) {
+			std::snprintf( line, sizeof( line ), "%.5f,%d,%d,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d\n", static_cast< double >( frame.m_time ),
+			               frame.m_tick, frame.m_command, frame.m_drawn, static_cast< double >( frame.m_eye.m_x ), static_cast< double >( frame.m_eye.m_y ),
+			               static_cast< double >( frame.m_eye.m_z ), static_cast< double >( frame.m_view.m_x ), static_cast< double >( frame.m_view.m_y ),
+			               static_cast< double >( frame.m_server.m_x ), static_cast< double >( frame.m_server.m_y ), static_cast< double >( frame.m_server.m_z ),
+			               frame.m_ducked ? 1 : 0, static_cast< double >( frame.m_run.m_x ), static_cast< double >( frame.m_run.m_y ), static_cast< double >( frame.m_run.m_z ),
+			               static_cast< double >( frame.m_run_view.m_x ), static_cast< double >( frame.m_run_view.m_y ), frame.m_pulled ? 1 : 0, frame.m_portal ? 1 : 0 );
+			text += line;
+		}
+		char path[ 64 ];
+		std::snprintf( path, sizeof( path ), "/logs/test_drive_%d.csv", replay.slot( ) );
+		const std::string file = std::string( m_sources.m_user_data ) + path;
+		console_print( "[p2sr] test_drive: player %d's %zu frames %s %s\n", replay.slot( ), drive.m_frames.size( ), write_file( file, text ) ? "written to" : "couldn't be written to",
+		               file.c_str( ) );
+		drive.m_frames.clear( );
 	}
 
 	void TestDrive::on_level_start( void* context, const level_start_event_t& event ) {
@@ -243,12 +334,16 @@ namespace p2sr::recorded_partner {
 			if( test_drive.m_sources.m_timer_ticks )
 				replay.timer_ticks( state.m_tick, test_drive.m_sources.m_timer_ticks( test_drive.m_sources.m_replay.m_context ) );
 			const player_state_t player = test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, replay.slot( ) );
+			drive.m_time += event.m_frame_time;
 			if( state.m_tick != drive.m_last_compared ) {
 				test_drive.check( drive, state.m_tick, player );
 				test_drive.compare( drive, state.m_tick, player );
 				drive.m_last_compared = state.m_tick;
 			}
-			if( replay.follow( state.m_tick, player, default_reach, true ) == follow_t::ended ) {
+			const follow_t followed = replay.follow( state.m_tick, player, default_reach, true );
+			test_drive.sample( drive, state.m_tick, player, followed == follow_t::pulled_back );
+			drive.m_drawn = replay.view( state.m_tick, event.m_frame_time );
+			if( followed == follow_t::ended ) {
 				console_print( "[p2sr] test_drive: player %d's run has ended at %.1f %.1f %.1f (%u pull-backs, %u hard syncs, %u drops placed)\n", replay.slot( ),
 				               static_cast< double >( player.m_position.m_x ), static_cast< double >( player.m_position.m_y ),
 				               static_cast< double >( player.m_position.m_z ), replay.pull_backs( ), replay.hard_syncs( ), replay.placed_drops( ) );

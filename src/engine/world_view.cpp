@@ -145,6 +145,18 @@ namespace p2sr {
 		return true;
 	}
 
+	bool view_from_matrix( const view_matrix_t& matrix, vector_t& position, vector_t& angles ) noexcept {
+		// the depth row is the view's forward direction, scaled.
+		const float x = matrix.m[ 3 ][ 0 ], y = matrix.m[ 3 ][ 1 ], z = matrix.m[ 3 ][ 2 ];
+		const float length = std::sqrt( x * x + y * y + z * z );
+		if( length < 1e-12f || !camera_position( matrix, position ) )
+			return false;
+
+		constexpr float degrees = 57.29577951308232f;
+		angles                  = { -std::asin( z / length ) * degrees, std::atan2( y, x ) * degrees, 0.0f };
+		return true;
+	}
+
 	bool invert( const view_matrix_t& matrix, view_matrix_t& out ) noexcept {
 		// Gauss-Jordan with partial pivoting on [ matrix | identity ].
 		double work[ 4 ][ 8 ];
