@@ -583,6 +583,11 @@ namespace p2sr {
 				return 1.0f;
 			return crosshair_scale_for( lines, static_cast< int >( height ) );
 		};
+		sources.m_game_draws = []( void* context ) {
+			bool shown = true;
+			static_cast< Client* >( context )->m_engine.crosshair_drawn( shown );
+			return shown;
+		};
 		sources.m_set_preview = []( void* context, const char* source ) {
 			static_cast< Client* >( context )->m_settings.set_heading_image( crosshair::section, source );
 		};

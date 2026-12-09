@@ -33,6 +33,7 @@ namespace p2sr {
 	std::atomic< EngineBridge::end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
 	std::atomic< EngineBridge::process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
 	std::atomic< EngineBridge::dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
+	std::atomic< EngineBridge::should_draw_fn_t >           EngineBridge::m_original_crosshair_should_draw{ };
 
 	namespace {
 		// the search path id of the folder demos are recorded into.
@@ -384,6 +385,15 @@ namespace p2sr {
 			m_client_globals = hud_update.operand< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
+
+		// the stock crosshair's ShouldDraw (#957): its answer, each time the
+		// HUD asks, says whether the game draws its crosshair.
+		const Address should_draw = m_signatures->crosshair_should_draw ? m_modules.m_client.find( m_signatures->crosshair_should_draw ) : Address{ };
+		void**        draw_slot   = should_draw ? m_modules.m_client.unique_slot( should_draw ) : nullptr;
+		if( draw_slot )
+			m_original_crosshair_should_draw.store( reinterpret_cast< should_draw_fn_t >( *draw_slot ), std::memory_order_release );
+		if( !draw_slot || !m_crosshair_should_draw.install( draw_slot, reinterpret_cast< void* >( &CrosshairShouldDraw ) ) )
+			add_problem( "engine bridge: the stock crosshair's draw check wasn't found; the custom crosshair draws whenever a map is shown" );
 
 		// the front end's single-player start, which the challenge mode menu
 		// uses. both calls must land in the client module.
@@ -883,6 +893,8 @@ namespace p2sr {
 		// the server first: its hooks reach into the client's state.
 		m_end_touch.remove( );
 		m_dispatch_user_message.remove( );
+		m_crosshair_should_draw.remove( );
+		m_crosshair_drawn.store( -1, std::memory_order_relaxed );
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_debug_drive                                   = { };
@@ -1609,6 +1621,24 @@ namespace p2sr {
 	// are in, inside the second one's call (#843): the game's own result
 	// message comes only in a match session without cheats, so the timer
 	// doesn't wait for it.
+	bool EngineBridge::crosshair_drawn( bool& shown ) const noexcept {
+		const std::int8_t drawn = m_crosshair_drawn.load( std::memory_order_relaxed );
+		if( drawn < 0 || !m_crosshair_should_draw.installed( ) )
+			return false;
+		shown = drawn != 0;
+		return true;
+	}
+
+	// the HUD asks each element every frame whether to draw it; the stock
+	// crosshair's answer is kept as it is.
+	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
+		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed )
+			bridge->m_crosshair_drawn.store( shown ? 1 : 0, std::memory_order_relaxed );
+		return shown;
+	}
+
 	void P2SR_THISCALL_HOOK EngineBridge::EndNodeTouch( void* self P2SR_EDX, void* other ) {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  player = -1;

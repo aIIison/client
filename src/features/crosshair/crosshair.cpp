@@ -431,9 +431,16 @@ namespace p2sr::crosshair {
 			self->build_preview( );
 		}
 
-		const game_state_t& state    = *event.m_state;
-		const bool          in_level = state.m_map[ 0 ] && !state.m_loading;
-		if( !in_level || ( !self->m_crosshair && !self->m_quickhud ) ) {
+		// in a map, and where the game would draw its own crosshair (#957).
+		const game_state_t& state      = *event.m_state;
+		const bool          in_level   = state.m_map[ 0 ] && !state.m_loading;
+		const bool          game_draws = !in_level || !self->m_sources.m_game_draws || self->m_sources.m_game_draws( self->m_sources.m_context );
+		if( game_draws != self->m_game_draws ) {
+			self->m_game_draws = game_draws;
+			// one line when it changes; the game tests read it.
+			console_print( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
+		}
+		if( !in_level || !game_draws || ( !self->m_crosshair && !self->m_quickhud ) ) {
 			if( self->m_shown ) {
 				self->m_sources.m_draw->clear( draw_layer_t::crosshair );
 				self->show_rows( 0 );

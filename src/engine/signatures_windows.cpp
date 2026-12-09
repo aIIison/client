@@ -47,6 +47,10 @@ namespace p2sr::game {
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 
+			// docs/re/crosshair.md, "When the game draws its crosshair" (#957).
+			signatures.crosshair_should_draw = "57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 "
+			                                   "FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8";
+
 			signatures.start_single_player           = "57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3";
 			signatures.xref_start_single_player_ui   = 14;
 			signatures.xref_start_single_player_play = 21;
