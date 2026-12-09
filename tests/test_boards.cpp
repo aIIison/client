@@ -6,6 +6,7 @@
 #include "boards/playback.h"
 #include "cm/cm_screen.h"
 #include "demos/demos.h"
+#include "hud/hud.h"
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
 #include "cm_maps.h"
@@ -1267,8 +1268,11 @@ namespace p2sr::tests {
 			std::string                         commands;
 			boards::PlaybackControls            controls;
 			boards::PlaybackControls::sources_t sources{ };
+			hud::HudRegistry                    registry;
+			registry.install( ui, nullptr );
 			sources.m_ui      = &ui;
 			sources.m_events  = &events;
+			sources.m_hud     = &registry;
 			sources.m_context = &commands;
 			sources.m_command = []( void* context, const char* command ) {
 				*static_cast< std::string* >( context ) += std::string( command ) + ";";
@@ -1377,35 +1381,26 @@ namespace p2sr::tests {
 				return false;
 
 			// C fades only the bar (#805): the HUD stays and the keys still work.
-			// hiding the whole UI on top keeps the bar hidden, and showing it
-			// again brings back the rest without the bar.
+			// nothing is left in its place (#948): out of sight at once, nothing
+			// takes a click, and C brings it back. the HUD is lifted clear of
+			// the bar only while it shows. hiding the whole UI on top keeps the
+			// bar hidden, and showing it again brings back the rest without it.
 			controls.set_clean( false );
-			const auto wait_out = [ & ] {
-				events.dispatch( frame_event_t{ 0, boards::hint_seconds + 0.5f, &state } );
-			};
+			const bool lifted_up = registry.lifted( );
 			commands.clear( );
 			controls.key( ui_key::c );
-			const bool bar = controls.bar_hidden( ) && !controls.clean( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
-			// the hint says how to bring it back (#878), takes clicks while it
-			// shows, goes after a while and comes back when the mouse moves.
-			const bool hinted = controls.hint( ) && !controls.bar_out_of_sight( );
-			wait_out( );
-			const bool hint_gone = !controls.hint( ) && controls.bar_out_of_sight( );
-			controls.pointer_moved( );
-			const bool hint_back = controls.hint( ) && !controls.bar_out_of_sight( );
-			controls.show_bar( );
-			const bool shown_again = !controls.bar_hidden( ) && !controls.hint( ) && !controls.bar_out_of_sight( );
-			controls.pointer_moved( );
-			const bool no_hint = !controls.hint( );
-			if( !hinted || !hint_gone || !hint_back || !shown_again || !no_hint )
+			const bool bar     = controls.bar_hidden( ) && !controls.clean( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			const bool nothing = controls.bar_out_of_sight( ) && !registry.lifted( );
+			controls.key( ui_key::c );
+			const bool shown_again = !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && registry.lifted( );
+			if( !lifted_up || !nothing || !shown_again )
 				return false;
 
 			controls.key( ui_key::c );
 			controls.key( ui_key::h );
-			const bool both = controls.clean( ) && controls.bar_hidden( ) && controls.hint( );
+			const bool both = controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( ) && !registry.lifted( );
 			controls.key( ui_key::h );
-			wait_out( );
-			const bool rest     = !controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( );
+			const bool rest     = !controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( ) && !registry.lifted( );
 			const bool back_bar = controls.command( "bar", "" ) && !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && !controls.set_bar_hidden( false ) && controls.set_bar_hidden( true ) && controls.set_clean( true );
 			if( !bar || !both || !rest || !back_bar )
 				return false;
@@ -1414,14 +1409,21 @@ namespace p2sr::tests {
 			state.m_demo_playback = false;
 			state.m_map[ 0 ]      = '\0';
 			frame( );
-			const bool hidden = !controls.clean( ) && !controls.bar_hidden( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id );
+			const bool hidden = !controls.clean( ) && !controls.bar_hidden( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id ) && !registry.lifted( );
+
+			// the screen has nothing but the bar: no hint or pill shows in its
+			// place, and the mouse moving over the demo calls nothing (#948).
+			const std::string page    = read_text( fixture_path( "../src/ui/screens/playback/playback.rml" ) );
+			const bool        no_hint = !page.empty( ) && page.find( "hint" ) == std::string::npos && page.find( "show_bar" ) == std::string::npos &&
+			                     page.find( "mousemove" ) == std::string::npos && page.find( "data-class-hidden=\"clean || bar_hidden\"" ) != std::string::npos;
 
 			char text[ 64 ];
 			boards::format_speed_command( 0, text, sizeof( text ) );
 			const bool speed_line = std::strcmp( text, "demo_timescale 0.25" ) == 0;
 
 			controls.remove( );
-			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && speed_line && events.listener_count( event_t::frame ) == 0;
+			registry.remove( );
+			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && no_hint && speed_line && events.listener_count( event_t::frame ) == 0;
 		}
 
 		// a chamber's first answer counts as out until it is in, or too late;

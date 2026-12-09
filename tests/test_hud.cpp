@@ -3227,8 +3227,50 @@ namespace p2sr::tests {
 			return shown && away && back && unknown;
 		}
 
+		// #948: the bottom elements are lifted clear of the playback bar only
+		// while it shows, tweened both ways from wherever they are; nothing
+		// moves until the next tick, and nothing runs once they arrived.
+		bool test_playback_lift( ) {
+			Ui               ui;
+			hud::HudRegistry registry;
+			registry.install( ui, nullptr );
+			if( !registry.add( { "bottom_chip", "screens/hud/timer.rml", "Bottom chip", 0.4f, 0.9f, true } ) )
+				return false;
+
+			const bool still = !registry.lifting( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
+			registry.set_lifted( true );
+			registry.set_lifted( true );
+			const bool waiting = registry.lifting( ) && registry.lifted( ) && registry.lift( ) == 0.0f;
+			registry.tick( 1.0 );
+			const bool started = registry.lifting( ) && registry.lift( ) == 0.0f;
+			registry.tick( 1.0 + screen_fade_seconds / 2.0 );
+			// eased out: past halfway at half the time.
+			const float half   = registry.lift( );
+			const bool  midway = registry.lifting( ) && half > 0.5f && half < 1.0f;
+			registry.tick( 1.0 + screen_fade_seconds );
+			const bool up = !registry.lifting( ) && registry.lift( ) == 1.0f;
+
+			// hidden: back down from the top, and turned round midway it goes
+			// back from where it is, never jumping.
+			registry.set_lifted( false );
+			registry.tick( 2.0 );
+			registry.tick( 2.0 + screen_fade_seconds / 2.0 );
+			const float going = registry.lift( );
+			registry.set_lifted( true );
+			registry.tick( 2.0 + screen_fade_seconds / 2.0 );
+			const bool turned = registry.lifting( ) && registry.lift( ) == going && going > 0.0f && going < 0.5f;
+			registry.tick( 3.0 );
+			registry.set_lifted( false );
+			registry.tick( 3.0 );
+			registry.tick( 3.0 + screen_fade_seconds );
+			const bool down = !registry.lifting( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
+			registry.remove( );
+			return still && waiting && started && midway && up && turned && down;
+		}
+
 		constexpr test_t tests[]{
 		    { "hud demo playback", test_demo_playback },
+		    { "hud playback lift", test_playback_lift },
 		    { "jump_tracker", test_jump_tracker },
 		    { "movement_format", test_movement_format },
 		    { "movement_practice_only", test_movement_practice_only },

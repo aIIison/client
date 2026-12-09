@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A hidden playback bar leaves nothing behind
+**Decision:** When the player hides the demo playback bar, nothing should stay in its place: no
+pill or hint saying how to bring it back. The key that shows it still works and stays listed
+with the other binds. The HUD's elements near the bottom, which the client moves up so the bar
+doesn't cover them, should sit higher only while the bar shows, going back to their own places
+when it is hidden and up again when it returns, tweened both ways.
+**Means:** #948: the "Show the bar" pill from #878 is gone. `PlaybackControls` tells
+`HudRegistry::set_lifted` whether the bar shows, and the registry tweens the bottom-edge
+elements over 0.12 s, quadratic-out. `p2sr_playback state` prints the lift. The wiki's demo
+viewer page says so.
+
 ### 2026-12-09 · maintainer · Toasts fit their text and keep clear of footers
 **Decision:** On the main menu, a toast whose text wraps to two lines (the blocked-plugin notice)
 had its top line cut off, and the toast stack covered the screen's key hints at the bottom and
