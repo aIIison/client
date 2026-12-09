@@ -86,6 +86,20 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
+		// p2sr_partner_gates: the recorded partner's run's gates (#962), as
+		// read from both of its demos, for development and the game tests.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_partner_gates", "Print the recorded partner's run's gates (test mode only).", []( const sdk::CCommand& ) {
+				const recorded_partner::replay_demo_t& demo = g_client.m_recorded_partner.replay_demo( );
+				console_print( "[p2sr] partner gates: %zu on %s, the run from server tick %d\n", demo.m_gates.size( ), demo.m_map, demo.m_run_start );
+				for( const demos::gate_t& gate : demo.m_gates ) {
+					const std::int32_t open = gate.m_open - demo.m_run_start;
+					console_print( "[p2sr] partner gate: %s %s open %d (%d into the run, %.2f s) close %d at %.0f %.0f %.0f owner %d seen %s%s\n", demos::gate_kind_name( gate.m_kind ),
+					               gate.m_name, gate.m_open, open, static_cast< double >( open ) / 60.0, gate.m_close, static_cast< double >( gate.m_position.m_x ),
+					               static_cast< double >( gate.m_position.m_y ), static_cast< double >( gate.m_position.m_z ), gate.m_owner,
+					               ( gate.m_seen & demos::seen_by_blue ) ? "blue " : "", ( gate.m_seen & demos::seen_by_orange ) ? "orange" : "" );
+				}
+			} );
 		// p2sr_test_drive <player> <demo> [run ticks] | off: a player driven
 		// from a demo's inputs from the next level start of its map, as the
 		// recorded partner is (#915), for the showcase video and the game

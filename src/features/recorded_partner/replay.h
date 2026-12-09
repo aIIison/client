@@ -3,6 +3,7 @@
 #include "bridge_logic.h"
 #include "callback.h"
 #include "demos/demo_carried.h"
+#include "demos/demo_gates.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_runner.h"
@@ -211,14 +212,17 @@ namespace p2sr::recorded_partner {
 	// what a Replay plays, read from a demo: its commands and positions on
 	// the run's clock, its signals and drops, the recording player's state
 	// in each packet (its crouch, for the game tests), the run's start (its
-	// timer's, when the demo has it) and the lag (-1: no packet tells), and
-	// from its header the runner and the map.
+	// timer's, when the demo has it) and the lag (-1: no packet tells), the
+	// run's gates (#962: from both demos of the run once the other's is
+	// shared), and from its header the runner and the map.
 	struct replay_demo_t {
 		std::vector< demos::demo_usercmd_t > m_commands;
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
 		std::vector< demos::runner_state_t > m_runner_states;
+		std::vector< demos::gate_change_t >  m_gate_changes;
+		std::vector< demos::gate_t >         m_gates;  // on the server's clock, like m_run_start
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
 		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet
@@ -252,6 +256,11 @@ namespace p2sr::recorded_partner {
 	bool take_timer( std::int32_t other_start, std::int32_t other_last, replay_demo_t& demo ) noexcept;
 	// the same from the other demo's bytes.
 	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
+	// the other robot's demo of the same run adds what it saw to the gates
+	// (#962): its view had what this one's didn't. false, and the gates as
+	// they were, for a demo of another run or one whose entities can't be
+	// read.
+	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
 	// the engine's side of a replay: the command source and teleport for
 	// one player (0, 1), a console command for its signals, for what it
@@ -293,7 +302,8 @@ namespace p2sr::recorded_partner {
 		// own; done( ) says when take( ) has it. the demo in play goes; a
 		// level already started for the same slot keeps its start, and the
 		// new demo plays from it once taken. other, when not empty, is the
-		// other robot's demo of the run, for its timer (share_timer).
+		// other robot's demo of the run, for its timer (share_timer) and
+		// gates (share_gates).
 		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other = { } );
 
 		// the read is done; take( ) makes it the replay's, false (and nothing

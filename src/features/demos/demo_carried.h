@@ -25,19 +25,8 @@ namespace p2sr::demos {
 		std::vector< demo_moment_t > m_path;
 	};
 
-	// a networked entity handle's index and the handle of none (11 index
-	// bits and 10 serial bits).
-	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
-	inline constexpr std::uint32_t no_handle{ 0x1fffff };
-	// cell coordinates count from the world's corner, this far from its middle.
-	inline constexpr float cell_origin{ 16384.0f };
 	// a dropped object is followed this long at most.
 	inline constexpr std::int32_t longest_settle{ 600 };
-
-	// where a cell-coded origin is in the world: cell times the cell's
-	// width (2 to the cell bits) from the world's corner, plus the offset in
-	// it.
-	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept;
 
 	// the recording player's carried objects, in pickup order; empty for a
 	// single-player demo or one whose entities can't be read. false when the

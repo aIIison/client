@@ -21,6 +21,12 @@ namespace p2sr::recorded_partner {
 		// axis): a portal, not a speed.
 		constexpr float fastest{ 6100.0f };
 
+		// which robot's demo saw a gate change.
+		std::uint8_t seen_by( robot_t robot ) noexcept {
+			return robot == robot_t::blue ? demos::seen_by_blue : robot == robot_t::orange ? demos::seen_by_orange
+			                                                                               : 0;
+		}
+
 		// the demo's pings, countdowns and taunts as the player's console
 		// lines, on the run's clock (a signal's tick is the server's, as the
 		// commands'). a ping without a place looks along the run's view at its
@@ -369,6 +375,8 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried );
 		drops_from( carried, demo.m_drops );
+		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
+		demo.m_gates = demos::gates_from( demo.m_gate_changes );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
 	}
 
@@ -397,6 +405,19 @@ namespace p2sr::recorded_partner {
 		return !ticks.empty( ) && take_timer( demos::timer_start_tick( states, 1.0f / ticks_per_second ), ticks.back( ).m_server, demo );
 	}
 
+	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
+		std::vector< demos::server_tick_t > ticks;
+		demos::read_server_ticks( other, size, ticks );
+		std::vector< demos::gate_change_t > changes;
+		if( ticks.empty( ) || demo.m_last_server < 0 || !same_run( ticks.back( ).m_server, demo.m_last_server ) ||
+		    !demos::read_gate_changes( other, size, seen_by( demos::recorded_robot( other, size ) ), changes ) )
+			return false;
+
+		demos::merge_changes( demo.m_gate_changes, changes );
+		demo.m_gates = demos::gates_from( demo.m_gate_changes );
+		return true;
+	}
+
 	Replay::~Replay( ) {
 		clear( );
 	}
@@ -422,8 +443,10 @@ namespace p2sr::recorded_partner {
 			std::string bytes;
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
-			if( m_load_ok && !other.empty( ) && m_load.m_timer_start < 0 && read_file( other, bytes, max_demo_bytes ) )
+			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
 				share_timer( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
+				share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
+			}
 			m_loaded.store( true, std::memory_order_release );
 		} );
 	}
