@@ -149,6 +149,9 @@ namespace p2sr::tests {
 		}
 
 		std::atomic< std::int64_t > g_now{ 1000000 };
+		// a finished run's first try waits for its demo to move into the
+		// demos folder.
+		constexpr std::int64_t demo_wait{ 2 };
 
 		std::int64_t fake_clock( void* ) {
 			return g_now.load( );
@@ -234,6 +237,12 @@ namespace p2sr::tests {
 				}
 
 				return false;
+			}
+
+			// the fake clock moves on, then frames go by.
+			bool pass( std::int64_t seconds ) {
+				g_now += seconds;
+				return settle( );
 			}
 
 			bool link( const char* key = fake_key ) {
@@ -493,6 +502,9 @@ namespace p2sr::tests {
 			    !same( rig.m_submit.finish_line( ), "Sending to the boards" ) || !same( rig.m_submit.history_label( map, 565 ), "sending" ) )
 				return false;
 			rig.settle( );
+			if( rig.requests( ) != 1 )
+				return false;
+			rig.pass( demo_wait );
 
 			std::vector< field_t > sent;
 			{
@@ -514,7 +526,7 @@ namespace p2sr::tests {
 			const std::size_t submits = rig.m_fake.m_submits;
 			if( !rig.m_submit.submit( counting( ), { map, 565, 1.0f / 60.0f, demo.c_str( ) }, why ) )
 				return false;
-			rig.settle( );
+			rig.pass( demo_wait );
 			if( rig.m_fake.m_submits != submits || !same( rig.m_submit.finish_line( ), "Not submitted: your time on the boards is as fast" ) )
 				return false;
 
@@ -536,7 +548,7 @@ namespace p2sr::tests {
 			rig.m_fake.m_submit_code = 400;
 			if( !rig.m_submit.submit( counting( ), { map, 400, 1.0f / 60.0f, demo.c_str( ) }, why ) )
 				return false;
-			rig.settle( );
+			rig.pass( demo_wait );
 
 			return rig.requests( ) == asked + 2 && same( rig.m_submit.history_label( map, 400 ), "not sent" ) && rig.m_submit.finish_problem( ) &&
 			       same( rig.m_submit.finish_line( ), "The boards refused it" ) && rig.m_submit.waiting( ) == 0;
@@ -554,7 +566,7 @@ namespace p2sr::tests {
 			rig.m_fake.m_down = true;
 			if( !rig.m_submit.submit( counting( ), { "sp_a1_intro3", 600, 1.0f / 60.0f, demo.c_str( ) }, why ) )
 				return false;
-			rig.settle( );
+			rig.pass( demo_wait );
 			const std::size_t first = rig.requests( );
 			if( rig.m_submit.waiting( ) != 1 || !same( rig.m_submit.finish_line( ), "Couldn't reach the boards yet; trying again" ) || !rig.m_submit.finish_problem( ) ||
 			    rig.m_events.listener_count( event_t::frame ) != 1 )

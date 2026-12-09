@@ -63,14 +63,27 @@ the player links again.
 
 **Sending.** Each run goes into a queue in `<user data>/board_submit.json`, which survives a
 restart. The leaderboard's network worker sends it, never the game thread: `current-pb`, then
-`auto-submit` with the demo. A network failure, a timeout or a 5xx tries again after 30 s, 1, 2,
+`auto-submit` with the demo. The first try waits two seconds, while the finished demo moves into
+the demos folder on the demos' own worker; a demo that still can't be read is tried twice more as
+soon, then given up. A network failure, a timeout or a 5xx tries again after 30 s, 1, 2,
 4 ... minutes, at most an hour apart, eight times in all; a 4xx is the boards' answer and isn't
 tried again. The last finished entries stay in the file for the history.
 
 **What the player sees.** A quiet toast when a run was submitted, isn't a PB on the boards or
-couldn't be sent; a line in the run-finished panel ("Submitting to the boards", then the answer);
+couldn't be sent; a line in the run-finished panel ("Sending to the boards", then the answer);
 and, in the chamber's PB history, "submitted", "sending" or "not sent" beside a PB set with the
-client.
+client. `p2sr_status` prints whether it is on, the account's state by the key's last four
+characters, and how many runs wait.
+
+## Tests
+
+- `tests/test_board_submit.cpp`: the key, the form, the rules, the files and the answers, then
+  linking, submitting, retries with backoff, the queue across a restart, giving up and unlinking,
+  all against an in-memory fake of `/api-v2` and a fake clock. Every key is made up.
+- `tests/game/board_submit.ps1`: one hidden game run (`scripts/game_test.ps1`) that finishes
+  Portal Gun in challenge mode with the client pointed at a fake board this script serves on
+  127.0.0.1, and checks that the fake board got `current-pb` and then `auto-submit` with the key,
+  the chamber's id, the time in centiseconds and the demo, and that the key shows in no log.
 
 ## Proposal for the boards: a key for an app in one click
 

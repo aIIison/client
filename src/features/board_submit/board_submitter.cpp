@@ -27,7 +27,10 @@ namespace p2sr::board_submit {
 		constexpr std::size_t max_answer{ 256 * 1024 };
 		// a challenge mode demo is a few MB at most.
 		constexpr std::size_t max_demo{ 64 * 1024 * 1024 };
-		// a demo that can't be read yet may still be moving into the demos folder.
+		// the finished demo moves into the demos folder on the demos' worker
+		// (Demos::finish): the first try waits this long for it, in seconds,
+		// and a demo that still can't be read is tried again as soon.
+		constexpr std::int64_t  demo_settle{ 2 };
 		constexpr std::uint32_t demo_tries{ 3 };
 		constexpr std::uint32_t request_timeout_ms{ 30000 };
 
@@ -331,13 +334,14 @@ namespace p2sr::board_submit {
 
 		const std::int64_t now = this->now( );
 		entry_t            entry;
-		entry.m_id      = ( static_cast< std::uint64_t >( now ) << 16 ) | ( m_next_id++ & 0xFFFFu );
-		entry.m_map     = run.m_map;
-		entry.m_map_id  = map_id;
-		entry.m_ticks   = run.m_ticks;
-		entry.m_score   = score;
-		entry.m_demo    = run.m_demo;
-		entry.m_created = now;
+		entry.m_id       = ( static_cast< std::uint64_t >( now ) << 16 ) | ( m_next_id++ & 0xFFFFu );
+		entry.m_map      = run.m_map;
+		entry.m_map_id   = map_id;
+		entry.m_ticks    = run.m_ticks;
+		entry.m_score    = score;
+		entry.m_demo     = run.m_demo;
+		entry.m_created  = now;
+		entry.m_next_try = now + demo_settle;
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_queue.push_back( entry );
@@ -733,19 +737,19 @@ namespace p2sr::board_submit {
 
 		// what became of it; a failed try waits, and fails after max_tries.
 		bool       key_refused{ };
-		const auto retry = [ & ]( std::uint32_t limit, const char* note ) {
+		const auto retry = [ & ]( std::uint32_t limit, const char* note, std::int64_t delay ) {
 			++entry.m_tries;
 			entry.m_note = note;
 			if( entry.m_tries >= limit )
 				entry.m_state = entry_state_t::failed;
 			else
-				entry.m_next_try = now( ) + retry_delay( entry.m_tries );
+				entry.m_next_try = now( ) + delay;
 		};
 
 		std::string demo;
 		bool        stopped{ };
 		if( !read_file( entry.m_demo, demo, max_demo ) )
-			retry( demo_tries, "its demo couldn't be read" );
+			retry( demo_tries, "its demo couldn't be read", demo_settle );
 		else if( !leaderboard::demo_header_valid( demo.data( ), demo.size( ) ) ) {
 			entry.m_state = entry_state_t::failed;
 			entry.m_note  = "its demo isn't a demo";
@@ -760,11 +764,11 @@ namespace p2sr::board_submit {
 			if( response.m_status == os::http_status_t::cancelled )
 				stopped = true;
 			else if( pb_outcome == outcome_t::retry )
-				retry( max_tries, "the boards couldn't be reached" );
+				retry( max_tries, "the boards couldn't be reached", retry_delay( entry.m_tries + 1 ) );
 			else if( pb_outcome == outcome_t::refused )
 				key_refused = true;
 			else if( !parse_current_pb( body, pb ) )
-				retry( max_tries, "the boards' PB answer wasn't understood" );
+				retry( max_tries, "the boards' PB answer wasn't understood", retry_delay( entry.m_tries + 1 ) );
 			else if( pb >= 0 && entry.m_score >= pb ) {
 				entry.m_state = entry_state_t::not_pb;
 				entry.m_note  = "the boards have " + std::to_string( pb ) + " cs";
@@ -780,7 +784,7 @@ namespace p2sr::board_submit {
 					entry.m_changelog_id = parse_submitted( body );
 					entry.m_note.clear( );
 				} else if( sent == outcome_t::retry ) {
-					retry( max_tries, "the boards couldn't be reached" );
+					retry( max_tries, "the boards couldn't be reached", retry_delay( entry.m_tries + 1 ) );
 				} else {
 					entry.m_state = entry_state_t::rejected;
 					entry.m_note  = "http " + std::to_string( response.m_code );

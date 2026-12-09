@@ -35,7 +35,7 @@ Rules that hold for every contract:
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
 | `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
 | `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
-| `os/http.h` | one blocking HTTP GET for worker threads | 2.10 (#24), in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
+| `os/http.h` | one blocking HTTP GET (and, pending #939, POST) for worker threads | 2.10 (#24), in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
 
 ---
 
@@ -343,6 +343,11 @@ Added by task 2.10 (#24) next to `os/os.h`, which stays unchanged. In namespace 
   `network_error`, `timeout`, `cancelled`, `unavailable`), the status code, the bytes delivered,
   `ETag` and `Last-Modified`, and a short error text. Only a 2xx body reaches the sink.
 - `http_status_name( )` for logs.
+- `http_post( http_post_t )` (proposed in #939 for board submission, #937; not approved yet)
+  performs one POST the same way: `m_request` gives the URL, `User-Agent`, timeout, sink,
+  progress and cancel (its conditional headers aren't sent), `m_content_type` the
+  `Content-Type` header and `m_body` / `m_body_size` the body, borrowed for the call. Redirects
+  are followed as for a GET.
 
 Asynchronous use (a queue, a worker, caching) is portable code in the feature that needs it; see
 `leaderboard/leaderboard.h`.

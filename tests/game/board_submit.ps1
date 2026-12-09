@@ -129,7 +129,7 @@ try {
     $sent | ForEach-Object { Write-Host "  fake board: $($_.path) mapId $($_.mapId) score $($_.score) demo $($_.demo_name) $($_.demo_size) bytes, agent '$($_.agent)'" }
 
     Test-Check 'the status says it is on and linked' (@($lines | Where-Object { $_ -match 'board submit: on, linked' }).Count -ge 1) ($lines -join ' | ')
-    Test-Check 'the finished run was queued' (@($lines | Where-Object { $_ -match 'board submit: Portal Gun \d+\.\d\d queued' }).Count -eq 1) ($lines -join ' | ')
+    Test-Check 'the finished run was queued' (@($lines | Where-Object { $_ -match 'board submit: Portal Gun \d+\.\d\d queued\s*$' }).Count -eq 1) ($lines -join ' | ')
     Test-Check 'the boards took it' (@($lines | Where-Object { $_ -match 'board submit: Portal Gun \d+\.\d\d submitted' }).Count -eq 1) ($lines -join ' | ')
 
     $pb = @($sent | Where-Object { $_.path -eq '/api-v2/current-pb' })
