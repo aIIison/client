@@ -12,6 +12,7 @@
 #include "../../Include/RmlUi/Core/StreamMemory.h"
 #include "../../Include/RmlUi/Core/SystemInterface.h"
 #include "DataModel.h"
+#include "DataViewDefault.h"
 #include "EventDispatcher.h"
 #include "PluginRegistry.h"
 #include "ScrollController.h"
@@ -184,6 +185,9 @@ bool Context::Update()
 	DebugVerifyLocaleSetting();
 
 	next_update_timeout = std::numeric_limits<double>::infinity();
+
+	// p2sr patch (#946, third_party/rmlui/P2SR_PATCHES.md): this frame's time for the rows of hidden documents.
+	p2sr_start_row_time();
 
 	if (scroll_controller->Update(mouse_position, density_independent_pixel_ratio))
 		RequestNextUpdate(0);

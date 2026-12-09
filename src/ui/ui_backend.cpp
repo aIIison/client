@@ -598,6 +598,7 @@ namespace p2sr {
 		const bool input  = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
 		const bool toasts = !m_toasts.empty( );
 		apply_input( );
+		preload_next( has_commands || input, Rml::GetSystemInterface( )->GetElapsedTime( ) );
 		const bool dirty = apply_dirty( );
 		expire_toasts( );
 		// the world drawing shows even with every document hidden: drawn
@@ -1682,6 +1683,9 @@ namespace p2sr {
 			erase_screen( m_screens, command.m_name, [ this ]( screen_t& old ) { drop_screen( old ); } );
 			route_pointer( );
 			break;
+		case kind_t::preload:
+			m_preload.push_back( command.m_name );
+			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_id != command.m_name )
@@ -1915,6 +1919,36 @@ namespace p2sr {
 			screen.m_document->SetAttribute( "p2sr-screen", screen.m_id );
 		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
+	}
+
+	void UiBackend::preload( const char* screen ) {
+		ui_command_t command{ };
+		command.m_kind = ui_command_t::kind_t::preload;
+		command.m_name = screen ? screen : "";
+		queue( std::move( command ) );
+	}
+
+	// one queued document at a time, only while open screens sit still: no
+	// command, input or fade this frame or in the quarter second before, so
+	// a load never lands on a frame the player is watching change. The next
+	// waits until the last one's rows are made (a few each frame). With
+	// nothing open the UI doesn't draw at all, and a level is never slowed.
+	void UiBackend::preload_next( bool busy, double now ) {
+		if( busy || m_fading > 0 )
+			m_busy_at = now;
+		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 || now - m_busy_at < 0.25 || Rml::HiddenRowsPending( ) )
+			return;
+
+		while( !m_preload.empty( ) ) {
+			const std::string id = std::move( m_preload.front( ) );
+			m_preload.erase( m_preload.begin( ) );
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_id == id && !screen.m_document ) {
+					load( screen );
+					return;
+				}
+			}
+		}
 	}
 
 	UiBackend::style_t UiBackend::adopt( Rml::ElementDocument* document ) const {

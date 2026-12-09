@@ -35,6 +35,11 @@ namespace p2sr::game_options {
 		bool install( const sources_t& sources, Ui& ui, settings::SettingsScreen& settings );
 		void remove( );
 
+		// reads the game's values and makes the rows before any page opened,
+		// so the pages' documents, loaded ahead, have them (#946). Opening a
+		// page reads the values again.
+		void fill( );
+
 		// opens a page, reading every value first.
 		bool open( page_t page );
 
@@ -132,6 +137,7 @@ namespace p2sr::game_options {
 		void publish_opened( );
 		// the scalars both work out from the model, and the navigation's.
 		void prepare( );
+		void read_display_sizes( );
 
 		// the focused row: Left or Right (direction), and Enter.
 		void change( std::int32_t direction, bool shift );

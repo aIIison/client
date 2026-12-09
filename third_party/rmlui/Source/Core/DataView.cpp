@@ -73,6 +73,13 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 
 		Vector<DataView*> dirty_views;
 
+		// p2sr patch (#946): the views that left work for this update.
+		if (i == 0 && !views_pending.empty())
+		{
+			dirty_views = std::move(views_pending);
+			views_pending.clear();
+		}
+
 		if (!views_to_add.empty())
 		{
 			views.reserve(views.size() + views_to_add.size());
@@ -110,7 +117,11 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 				continue;
 
 			if (view->IsValid())
+			{
 				result |= view->Update(model);
+				if (view->IsPending() && std::find(views_pending.begin(), views_pending.end(), view) == views_pending.end())
+					views_pending.push_back(view);
+			}
 		}
 
 		// Destroy views marked for destruction
@@ -119,6 +130,7 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 		{
 			for (const auto& view : views_to_remove)
 			{
+				views_pending.erase(std::remove(views_pending.begin(), views_pending.end(), view.get()), views_pending.end());
 				for (auto it = name_view_map.begin(); it != name_view_map.end();)
 				{
 					if (it->second == view.get())
