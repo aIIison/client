@@ -503,6 +503,25 @@ namespace p2sr::tests {
 			return list && same && unknown && video && sized && others;
 		}
 
+		// #946: installing reads nothing of the game; fill makes the rows
+		// before any page opened, as the client does once the main menu shows.
+		bool test_screen_fill( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			screen.fill( );
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
+				return false;
+
+			const bool empty = *screen.model( ).row_count( ) == 0;
+			screen.fill( );
+			const bool filled = *screen.model( ).row_count( ) > 0 && value_is( screen.model( ), "Anti-aliasing", "4x MSAA" );
+			screen.remove( );
+			return empty && filled;
+		}
+
 		// the pages' choice rows open the dropdown over the model: the keys
 		// pick what the arrows stepped to, Left and Right still step.
 		bool test_screen_dropdown( ) {
@@ -1277,6 +1296,7 @@ namespace p2sr::tests {
 		    { "game options resolution labels", test_resolution_labels },
 		    { "game options resolution list", test_resolution_list },
 		    { "game options choose", test_choose },
+		    { "game options fill", test_screen_fill },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
 		    { "game options in settings search", test_settings_search },

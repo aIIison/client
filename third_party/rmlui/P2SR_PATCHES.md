@@ -44,6 +44,25 @@ Nothing in an element that isn't displayed is laid out or drawn, so nothing read
 The elements in it keep their pending changes, which RmlUi marks on each element, so the frame
 the element is displayed again they are updated before it's laid out and drawn.
 
+## Hidden documents make their lists a few rows a frame (#946)
+
+`Source/Core/DataViewDefault.cpp`, `DataViewFor::Update`: in a document that isn't visible, a
+`data-for` makes its new rows only while the frame's time for them lasts (1.5 ms, and at least one
+row a frame across all documents), and says it has more to make (`DataView::IsPending`).
+`Source/Core/DataView.cpp`, `DataViews::Update`: a view with rows still to make is updated again on
+every update until it has made them all. `Source/Core/Context.cpp`, `Context::Update`: each update
+starts the frame's time. `Include/RmlUi/Core/Core.h`, `HiddenRowsPending`: whether the last update
+left rows for later.
+
+Why: the client loads the Settings pages ahead, while the main menu sits still, so the first visit
+to a page doesn't wait for its document (Video took 450 ms in the game, Audio and Controls about
+200 ms). Each game options document makes about 80 rows, about 145 ms in the game, so made at once
+the menu would freeze instead. The client loads the next document only once the last one's rows
+are made.
+
+A document that shows makes all its rows at once, so it never draws a list half made: a page opened
+before its rows are all made finishes them on the frame it opens.
+
 ## A text that keeps its width keeps its layout (#760)
 
 `Source/Core/ElementText.cpp`, `ElementText::SetText`: when a text that is one line, with no

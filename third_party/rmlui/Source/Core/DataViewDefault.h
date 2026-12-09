@@ -120,6 +120,11 @@ private:
 	Vector<DataEntry> data_entries;
 };
 
+// p2sr patch (#946): starts a frame's time for making the rows of hidden documents; takes a row of it (false: none is
+// left this frame).
+void p2sr_start_row_time();
+bool p2sr_take_row();
+
 class DataViewFor final : public DataView {
 public:
 	DataViewFor(Element* element);
@@ -130,11 +135,16 @@ public:
 
 	StringList GetVariableNameList() const override;
 
+	// p2sr patch (#946): rows still to make.
+	bool IsPending() const override { return pending; }
+
 protected:
 	void Release() override;
 
 private:
 	const String* RMLContents() const;
+
+	bool pending = false;
 
 	DataAddress container_address;
 	String iterator_name;
