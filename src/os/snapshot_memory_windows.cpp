@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 
+#include <atomic>
 #include <cwctype>
 
 namespace p2sr::os {
@@ -44,11 +45,20 @@ namespace p2sr::os {
 		using register_dll_notification_fn_t = LONG( NTAPI* )( ULONG flags, dll_notification_fn_t callback, PVOID context, PVOID* cookie );
 		constexpr ULONG dll_loaded{ 1 };
 
-		library_loaded_fn_t g_library_loaded{ };
-		void*               g_library_context{ };
+		// everyone watching, in the order they asked. they all ask before the
+		// engine loads, on the thread that starts the client.
+		struct library_watch_t {
+			library_loaded_fn_t m_loaded;
+			void*               m_context;
+		};
+
+		constexpr std::size_t      max_library_watches{ 4 };
+		library_watch_t            g_library_watches[ max_library_watches ]{ };
+		std::atomic< std::size_t > g_library_watch_count{ };
 
 		VOID CALLBACK on_dll_notification( ULONG reason, const dll_notification_t* data, PVOID ) {
-			if( reason != dll_loaded || !data || !data->m_base_name || !data->m_base_name->m_buffer || !g_library_loaded )
+			const std::size_t watches = g_library_watch_count.load( std::memory_order_acquire );
+			if( reason != dll_loaded || !data || !data->m_base_name || !data->m_base_name->m_buffer || !watches )
 				return;
 
 			// module names are ASCII; anything else can't be one we look for.
@@ -64,7 +74,8 @@ namespace p2sr::os {
 				name[ index ] = static_cast< char >( std::towlower( character ) );
 			}
 
-			g_library_loaded( name, reinterpret_cast< std::uintptr_t >( data->m_base ), data->m_size, g_library_context );
+			for( std::size_t index = 0; index < watches; ++index )
+				g_library_watches[ index ].m_loaded( name, reinterpret_cast< std::uintptr_t >( data->m_base ), data->m_size, g_library_watches[ index ].m_context );
 		}
 
 	}
@@ -191,19 +202,22 @@ namespace p2sr::os {
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
-		const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
-		if( !register_notification || !loaded || g_library_loaded )
+		const std::size_t count = g_library_watch_count.load( std::memory_order_relaxed );
+		if( !loaded || count == max_library_watches )
 			return false;
 
-		g_library_loaded  = loaded;
-		g_library_context = context;
-		// registered for the life of the process.
-		PVOID cookie{ };
-		if( register_notification( 0, &on_dll_notification, nullptr, &cookie ) == 0 )
-			return true;
+		// one notification for the life of the process, taken by the first
+		// watch; the later ones join its list.
+		if( !count ) {
+			const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
+			PVOID      cookie{ };
+			if( !register_notification || register_notification( 0, &on_dll_notification, nullptr, &cookie ) != 0 )
+				return false;
+		}
 
-		g_library_loaded = nullptr;
-		return false;
+		g_library_watches[ count ] = { loaded, context };
+		g_library_watch_count.store( count + 1, std::memory_order_release );
+		return true;
 	}
 
 	std::size_t capture_stack( void** frames, std::size_t max ) noexcept {

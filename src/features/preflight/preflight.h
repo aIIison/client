@@ -54,4 +54,17 @@ namespace p2sr::preflight {
 	// the lines for this setup, the counting ones first, in the order of the
 	// badge's reasons; how many were written. none: the setup is Run · legal.
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept;
+
+	// ---- the check before a start (#934) --------------------------------------
+
+	// the set of problems these lines name, as one number: the same lines
+	// give the same key, none gives 0.
+	std::uint64_t problem_key( const line_t* lines, std::size_t count ) noexcept;
+
+	// whether a start that could be submitted stops at the check first. only
+	// a Run-mode start with problems does, and not when they are the set the
+	// player last chose Play anyway for this session (accepted), so a quick
+	// restart doesn't ask again. a start with no problems forgets that set:
+	// the same problems coming back later ask again.
+	bool check_first( run_mode_t mode, std::uint64_t problems, std::uint64_t& accepted ) noexcept;
 }

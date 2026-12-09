@@ -238,6 +238,11 @@ namespace p2sr {
 		         "settings rows: no room for the listeners their conditions follow" );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
+		// other server plugins are kept out from the engine's start (#933),
+		// so the hook goes in now; a test's client runs without the game.
+		// without it the bridge's detection still marks a run with one.
+		if( this == &g_client )
+			require( m_plugin_block.install( ), ( std::string{ "server plugins aren't blocked: " } + ( m_plugin_block.problem( ) ? m_plugin_block.problem( ) : "the block couldn't start" ) + "; one that loads makes the run unverified" ).c_str( ) );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 		// one session per client start: the menu's "This session" and the
 		// chambers' session attempts and best count from here.
@@ -396,6 +401,8 @@ namespace p2sr {
 		// the performance fixes hand mat_queue_mode back and take their
 		// patches out; no other feature depends on them.
 		m_fixes.remove( );
+		// the plugin block's call goes back; the engine loads no more plugins by now.
+		m_plugin_block.remove( );
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );

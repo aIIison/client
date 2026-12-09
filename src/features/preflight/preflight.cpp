@@ -107,4 +107,34 @@ namespace p2sr::preflight {
 
 		return writer.count( );
 	}
+
+	// FNV-1a over each line's title, which names its problem; never 0.
+	std::uint64_t problem_key( const line_t* lines, std::size_t count ) noexcept {
+		if( !lines || !count )
+			return 0;
+
+		std::uint64_t key = 14695981039346656037ull;
+		for( std::size_t index = 0; index < count; ++index ) {
+			for( const char* at = lines[ index ].m_title; *at; ++at ) {
+				key ^= static_cast< unsigned char >( *at );
+				key *= 1099511628211ull;
+			}
+			// a line's end, so two titles never run together.
+			key ^= 0xFFu;
+			key *= 1099511628211ull;
+		}
+
+		return key ? key : 1;
+	}
+
+	bool check_first( run_mode_t mode, std::uint64_t problems, std::uint64_t& accepted ) noexcept {
+		if( mode != run_mode_t::run )
+			return false;
+		if( !problems ) {
+			accepted = 0;
+			return false;
+		}
+
+		return problems != accepted;
+	}
 }

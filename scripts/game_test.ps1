@@ -25,7 +25,11 @@ param(
     # in client/ and its user data in "P2SR Client/" (p2sr-client/ on Linux).
     [switch]$Installed,
     # more of the client's switches for this run, e.g. -p2sr_file_savestates
-    [string[]]$ExtraArguments = @()
+    [string[]]$ExtraArguments = @(),
+    # Windows: a folder of the test's own copied into the game's test
+    # profile, its first search path, before the game starts (a plugin's
+    # addons/*.vdf, tests/game/plugin_block.ps1)
+    [string]$ProfileFiles = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,7 +93,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles
     } catch {
         Write-Error $_.Exception.Message
         exit 2
