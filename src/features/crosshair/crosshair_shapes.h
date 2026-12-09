@@ -63,6 +63,7 @@ namespace p2sr::crosshair {
 
 	// the quickhud's options.
 	struct quickhud_options_t {
+		bool             m_hidden{ };  // no quickhud at all, the stock brackets neither (#953)
 		quickhud_style_t m_style{ quickhud_style_t::brackets };
 		std::uint32_t    m_blue{ 0xFF40A0FFu };
 		std::uint32_t    m_orange{ 0xFFFFA020u };
@@ -92,8 +93,8 @@ namespace p2sr::crosshair {
 	// first, then the part.
 	void crosshair_rects( const crosshair_options_t& options, float scale, rect_list_t& out ) noexcept;
 
-	// the quickhud at scale into out (emptied first): nothing while no
-	// portal gun is held; a side for each portal the gun can fire, filled
+	// the quickhud at scale into out (emptied first): nothing while it is
+	// hidden or no portal gun is held; a side for each portal the gun can fire, filled
 	// while that portal is placed and an outline while it isn't. brackets
 	// show an unplaced portal at a third of its alpha.
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept;

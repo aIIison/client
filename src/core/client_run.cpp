@@ -596,6 +596,11 @@ namespace p2sr {
 		sources.m_settings_open = []( void* context ) {
 			return static_cast< Client* >( context )->m_ui.showing( settings::SettingsScreen::screen_id );
 		};
+		// hiding the portal indicator (#953) hides the stock brackets too.
+		sources.m_brackets_changed = []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
+		};
 		sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
 		sources.m_user_data = m_user_data.c_str( );
 		sources.m_context   = this;

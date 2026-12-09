@@ -24,6 +24,15 @@ while the game is paused, which that check doesn't cover. Without the check (Lin
 or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
 wiki's crosshair section says so.
 
+### 2026-12-09 · maintainer · The portal indicator can be turned off completely
+**Decision:** The player should be able to turn the portal indicator off altogether, so none of
+it is drawn and it costs nothing while off.
+**Means:** #953: a "Hide the portal indicator" toggle in the Crosshair section, ahead of the
+indicator's pictures and style. While it is on, neither the game's brackets nor the custom ones
+are drawn, whether the "Custom portal indicator" row is on or off, and the portal gun isn't read
+per frame. It is a toggle rather than a style choice so it can be bound to a key. It hides HUD
+only, so it is allowed in runs like the custom indicator. The wiki's crosshair section says so.
+
 ### 2026-12-09 · maintainer · The crosshair colour tints picture crosshairs
 **Decision:** A picture crosshair should take the crosshair colour, not only the drawn shapes: the
 picture is multiplied by the colour, so a white or grey picture comes out in it. The opacity and
