@@ -5,6 +5,7 @@
 #include "tests.h"
 #include "text.h"
 #include "timer/timer.h"
+#include "triggers/triggers.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -326,7 +328,92 @@ namespace p2sr::tests {
 			count              = timer::fold_golds( faster, 3, golds, count, 4 );
 			const bool renewed = count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290;
 
-			return none && full && partial && renewed;
+			// against a route (#918): a run without "a" has a "b" segment
+			// from the start, over a and b both, which is no gold; nor is the
+			// way from its last split to the finish while the route goes on.
+			const split_t route[]{ { "a", no_time }, { "b", no_time }, { "c", no_time } };
+			const split_t skipped[]{ { "b", 100 }, { "c", 150 } };
+			split_t       fresh[ 4 ]{ };
+			count              = timer::fold_golds( skipped, 2, fresh, 0, 4, route, 3 );
+			const bool spans   = count == 1 && std::strcmp( fresh[ 0 ].m_name, "c" ) == 0 && fresh[ 0 ].m_ticks == 50 && timer::fold_golds( skipped, 2, fresh, 0, 4 ) == 2;
+			const bool routed  = timer::route_segment( route, 3, run, 0 ) && timer::route_segment( route, 3, run, 2 ) && !timer::route_segment( route, 3, skipped, 0 ) &&
+			                    timer::route_segment( route, 3, skipped, 1 ) && timer::route_segment( nullptr, 0, skipped, 0 );
+			const bool to_end  = timer::finish_segment( run, 3, 950, route, 3 ) == 50 && timer::finish_segment( run, 2, 950, route, 3 ) == no_time && timer::finish_segment( run, 2, 950 ) == 400;
+
+			if( !( none && full && partial && renewed && spans && routed && to_end ) )
+				std::printf( "  none=%d full=%d partial=%d renewed=%d spans=%d routed=%d to_end=%d\n", none, full, partial, renewed, spans, routed, to_end );
+			return none && full && partial && renewed && spans && routed && to_end;
+		}
+
+		// Lasers with best segments for every split (#918): the PB is the
+		// player's board run, read with an older category that has no Ground
+		// and names its flags otherwise. the sum of best still counts every
+		// checkpoint of the chamber's set at its gold, and the board run's
+		// segments over two of them (start to Mid Room, End Trigger to the
+		// finish) are no golds. it read 15.71 (the board run's three
+		// checkpoints and its way to the finish).
+		bool test_timer_route_from_set( ) {
+			TempFolder              folder{ "timer_route" };
+			triggers::trigger_set_t set;
+			std::string             error;
+			const std::string       text = read_text( fixture_path( "../src/features/triggers/base/mp_coop_laser_2.triggers.json" ) );
+			triggers::Matcher       matcher;
+			if( !triggers::read_set( text.data( ), text.size( ), set, error ) || !matcher.set( set, true, timer::cm_category ) )
+				return false;
+
+			// the golds, the finish's ("End") among them.
+			Store                    store;
+			const split_t            segments[]{ { "Ground", 135 }, { "Mid Room", 418 }, { "Stairs", 400 }, { "End Trigger", 54 }, { "Flags", 70 }, { "End", 1 } };
+			std::vector< board_gold_t > golds;
+			for( const split_t& segment : segments ) {
+				board_gold_t gold{ };
+				copy_text( gold.m_map, "mp_coop_laser_2" );
+				gold.m_segment = segment;
+				golds.push_back( gold );
+			}
+			if( !store.open( folder.path( ) ) )
+				return false;
+			store.import_board( timer::cm_category, nullptr, 0, nullptr, 0, golds.data( ), golds.size( ) );
+			store.close( );
+
+			// the WR's board segments, matched by name: no Ground, no Flags.
+			struct own_run_t {
+				split_t m_splits[ 5 ];
+			};
+			own_run_t              own{ { { "Mid Room Blue", 518 }, { "Mid Room Orange", 562 }, { "Stairs", 970 }, { "End Trigger Blue", 1005 }, { "End Trigger Orange", 1026 } } };
+			Events                 events;
+			timer::timer_sources_t sources{ &events, &store, nullptr };
+			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+				const auto* board = static_cast< own_run_t* >( context );
+				if( comparison != timer::comparison_t::personal_best )
+					return false;
+				run.m_ticks       = 1097;
+				run.m_split_count = run.m_split_capacity < 5 ? run.m_split_capacity : 5;
+				for( std::size_t index = 0; index < run.m_split_count; ++index )
+					run.m_splits[ index ] = board->m_splits[ index ];
+				return true;
+			};
+			sources.m_triggers = &matcher;
+			sources.m_context  = &own;
+			timer::Timer timer;
+			if( !store.open( folder.path( ) ) || !timer.install( sources ) )
+				return false;
+
+			events.dispatch( map_loaded_event_t{ "mp_coop_laser_2" } );
+			const split_t* route  = timer.route( );
+			const bool     listed = timer.pb_from_board( ) && timer.route_count( ) == 5 && std::strcmp( route[ 0 ].m_name, "Ground" ) == 0 && route[ 0 ].m_ticks == no_time &&
+			                    std::strcmp( route[ 1 ].m_name, "Mid Room" ) == 0 && route[ 1 ].m_ticks == 562 && std::strcmp( route[ 4 ].m_name, "Flags" ) == 0 && route[ 4 ].m_ticks == no_time;
+			const bool     summed = timer.chamber_sum_of_best( ) == 1078;
+			const split_t* mid    = timer::find_split( timer.golds( ), timer.gold_count( ), "Mid Room" );
+			const bool     kept   = mid && mid->m_ticks == 418 && timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), "Mid Room" ) == no_time &&
+			                  timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), "Stairs" ) == 8;
+			timer.set_comparison( timer::comparison_t::best_segments );
+			const bool best = timer.compare_split_count( ) == 5 && timer.compare_splits( )[ 0 ].m_ticks == 135 && timer.compare_ticks( ) == 1078;
+			timer.remove( );
+
+			if( !( listed && summed && kept && best ) )
+				std::printf( "  listed=%d summed=%d (%d) kept=%d best=%d\n", listed, summed, timer.chamber_sum_of_best( ), kept, best );
+			return listed && summed && kept && best;
 		}
 
 		// a practice attempt (#656) changes no gold, PB or history, however
@@ -1233,6 +1320,7 @@ namespace p2sr::tests {
 		    { "timer sum of best", test_timer_sum_of_best },
 		    { "timer route sum", test_route_sum },
 		    { "timer fold golds", test_fold_golds },
+		    { "timer route from the split set", test_timer_route_from_set },
 		    { "timer practice golds", test_timer_practice_golds },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },

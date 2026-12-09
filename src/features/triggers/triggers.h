@@ -347,6 +347,10 @@ namespace p2sr::triggers {
 	// frame path.
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity );
 
+	// whether replay_splits can judge every rule of the set from positions,
+	// so a run's demo gives its exact split times.
+	bool replayable( const trigger_set_t& set ) noexcept;
+
 	class Matcher {
 	public:
 		// generous: the biggest community set has about 20 rules.

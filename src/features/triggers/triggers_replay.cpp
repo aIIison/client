@@ -6,7 +6,7 @@ namespace p2sr::triggers {
 	namespace {
 		// whether positions alone decide when this rule fires, or it can be
 		// left out: flags and end rules that only stop the run.
-		bool replayable( const trigger_set_t& set, const rule_t& rule ) noexcept {
+		bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept {
 			if( rule.m_kind == rule_kind_t::load || rule.m_kind == rule_kind_t::zone )
 				return true;
 
@@ -23,13 +23,18 @@ namespace p2sr::triggers {
 		};
 	}
 
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity ) {
-		if( !points || count == 0 || !splits || capacity == 0 )
-			return 0;
+	bool replayable( const trigger_set_t& set ) noexcept {
 		for( const rule_t& rule : set.m_rules ) {
-			if( !replayable( set, rule ) )
-				return 0;
+			if( !replayable_rule( set, rule ) )
+				return false;
 		}
+
+		return true;
+	}
+
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity ) {
+		if( !points || count == 0 || !splits || capacity == 0 || !replayable( set ) )
+			return 0;
 
 		collector_t collector{ splits, capacity, 0, 0, false };
 		listener_t  listener{ };

@@ -291,7 +291,9 @@ takes that run's split times from the first of these that has them:
    ticks. An import of the player's runs also keeps the time from the last split to the finish, as a
    best segment named after the set's stop rule, so a run's best segments add up to its time, and folds each coop pair of
    splits into its checkpoint ([below](#coop-checkpoints)). When no name matches but there is one segment per split rule plus the closing one,
-   they are taken in order. Older runs and runs without SAR data answer `null`.
+   they are taken in order, unless the run's demo can replay every rule of the set (load and
+   zone rules, such as a player's own zones): then the demo gives the exact times instead of a
+   guess (#918). Older runs and runs without SAR data answer `null`.
 2. **The run's demo**, replayed with the zone rules (below).
 3. **The run's path.** A demo that replays no split still says where the runner was on each
    tick. The timer keeps that path (`timer::path_point_t`, at most 8192 points) and, once per
