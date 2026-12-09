@@ -102,7 +102,7 @@ namespace p2sr::crosshair {
 
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept {
 		out.m_count = 0;
-		if( !state.m_held )
+		if( options.m_hidden || !state.m_held )
 			return;
 
 		const std::int32_t reach     = scaled_pixels( quickhud_reach, scale );
