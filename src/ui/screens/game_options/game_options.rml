@@ -9,7 +9,8 @@
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17, #424). One
 		document, added once per page (game_options/game_options_screen);
-		page says which one shows, and every row carries its page. kind is
+		each page's document shows its own page, which its body names
+		(p2sr-screen), and every row and sub-section carries its page. kind is
 		0 a switch, 1 a number, 2 a choice (a dropdown, ui/dropdown.h), 3 a key binding: its keys one by one
 		(key0..key3 with their codes, key_count of them in all), each with its
 		own remove, and what else those keys do (other0..other2, other_count in
@@ -39,6 +40,36 @@
 		Each line's animation ends in an event; a flip restarts it.
 	-->
 	<style>
+		/* each page's document shows only its own page: its body names its
+		   screen (p2sr-screen), which picks its entry in the navigation
+		   (selected in settings.rcss), the sub-sections under it and the
+		   rows. Turning the page changes nothing in it, and the other
+		   pages' rows are never laid out (#941). */
+		.nav-sections {
+			display: none;
+		}
+
+		body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-sections,
+		body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-sections,
+		body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-sections {
+			display: block;
+		}
+
+		body[p2sr-screen="game_options_video"] .nav-section[section-page="1"],
+		body[p2sr-screen="game_options_video"] .nav-section[section-page="2"],
+		body[p2sr-screen="game_options_audio"] .nav-section[section-page="0"],
+		body[p2sr-screen="game_options_audio"] .nav-section[section-page="2"],
+		body[p2sr-screen="game_options_controls"] .nav-section[section-page="0"],
+		body[p2sr-screen="game_options_controls"] .nav-section[section-page="1"],
+		body[p2sr-screen="game_options_video"] .option-row[option-page="1"],
+		body[p2sr-screen="game_options_video"] .option-row[option-page="2"],
+		body[p2sr-screen="game_options_audio"] .option-row[option-page="0"],
+		body[p2sr-screen="game_options_audio"] .option-row[option-page="2"],
+		body[p2sr-screen="game_options_controls"] .option-row[option-page="0"],
+		body[p2sr-screen="game_options_controls"] .option-row[option-page="1"] {
+			display: none;
+		}
+
 		/* the rows, their focus ring, range, steppers, Reset's fade and the
 		   keys under the list are Settings' own (settings.rcss); a choice's
 		   button takes no focus either, so Enter never acts twice. */
@@ -168,11 +199,11 @@
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
-				<div data-for="entry : pages">
-					<div class="nav-page" data-class-selected="entry.id == page_id" data-event-click="page(entry.index)">{{ entry.label }}</div>
-					<div class="nav-sections" data-if="entry.id == page_id">
+				<div class="nav-entry" data-for="entry : pages" data-attr-nav-page="entry.id">
+					<div class="nav-page" data-event-click="page(entry.index)">{{ entry.label }}</div>
+					<div class="nav-sections">
 						<div data-for="section : sections">
-							<div class="nav-section" data-if="section.page == page" data-class-selected="section.index == subsection &amp;&amp; !searching" data-event-click="section(section.index)"><keep-in-view data-attrif-on="section.index == subsection &amp;&amp; section.page == page"/>{{ section.label }}</div>
+							<div class="nav-section" data-attr-section-page="section.page" data-class-selected="section.index == subsection &amp;&amp; !searching" data-event-click="section(section.index)"><keep-in-view data-attrif-on="section.index == subsection"/>{{ section.label }}</div>
 						</div>
 					</div>
 				</div>
@@ -205,10 +236,10 @@
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; row.page == page ? row.section : -1">
-					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading">{{ row.label }}</div>
-					<div class="empty-state swap" data-if="row.page == page &amp;&amp; row.heading" data-class-hidden="row.note == ''">{{ row.note }}</div>
-					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
+				<div class="swap option-row" data-class-hidden="searching" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading ? row.section : -1">
+					<div class="owner-heading" data-if="row.heading">{{ row.label }}</div>
+					<div class="empty-state swap" data-if="row.heading" data-class-hidden="row.note == ''">{{ row.note }}</div>
+					<div class="setting option" number-row="" data-if="!row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>

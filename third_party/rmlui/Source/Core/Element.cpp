@@ -153,6 +153,11 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 
 	meta->effects.InstanceEffects();
 
+	// p2sr patch (#941): an element that isn't displayed leaves what is in it as it is: nothing in it is laid out or
+	// drawn. Its children catch up with their pending changes once it shows again.
+	if (meta->computed_values.display() == Style::Display::None)
+		return;
+
 	for (size_t i = 0; i < children.size(); i++)
 		children[i]->Update(dp_ratio, vp_dimensions);
 

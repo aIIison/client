@@ -180,6 +180,9 @@ namespace p2sr::game_options {
 		// the sizes the display offers (os::display_sizes), for Resolution
 		// from the next refresh( ) on; none keeps a fixed list of common ones.
 		void set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept;
+		bool has_display_sizes( ) const noexcept {
+			return m_display_size_count > 0;
+		}
 
 		// every page's sub-sections, in order, each page's numbered from 0;
 		// one without a shown option is left out.
