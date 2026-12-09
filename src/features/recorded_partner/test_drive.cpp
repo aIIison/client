@@ -28,6 +28,23 @@ namespace p2sr::recorded_partner {
 			const float off_x = from.m_x + x * part - place.m_x, off_y = from.m_y + y * part - place.m_y;
 			return off_x * off_x + off_y * off_y <= reach * reach;
 		}
+
+		// the run's view turned faster than turning_speed over the step of
+		// 1/motion_rate s before frames[ first ] and the one after
+		// frames[ last ]: a still view between them was in a turn, not at
+		// its end.
+		bool run_turning( const frame_sample_t* frames, std::size_t count, std::size_t first, std::size_t last ) noexcept {
+			std::size_t before = first, after = last;
+			while( before > 0 && frames[ first ].m_time - frames[ before - 1 ].m_time <= 1.0f / motion_rate )
+				--before;
+			while( after + 1 < count && frames[ after + 1 ].m_time - frames[ last ].m_time <= 1.0f / motion_rate )
+				++after;
+			const auto turning = [ & ]( std::size_t from, std::size_t to ) {
+				const float time = frames[ to ].m_time - frames[ from ].m_time;
+				return time > 0.0f && view_apart( frames[ to ].m_run_view, frames[ from ].m_run_view ) / time > turning_speed;
+			};
+			return turning( before, first ) && turning( last, after );
+		}
 	}
 
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
@@ -306,6 +323,33 @@ namespace p2sr::recorded_partner {
 			motion.m_turn_most   = std::max( motion.m_turn_most, turn_off );
 			motion.m_hitches += up_off > hitch_units || across_off > hitch_units ? 1u : 0u;
 		}
+
+		// frame to frame: a still stretch between two turning frames, while
+		// the run turned (the game's own view punch steps while it doesn't).
+		std::size_t still_from{ count };
+		float       speed_before{ };
+		for( std::size_t index = 1; index < count; ++index ) {
+			const frame_sample_t& from  = frames[ index - 1 ];
+			const frame_sample_t& frame = frames[ index ];
+			const float           time  = frame.m_time - from.m_time;
+			if( time <= 0.0f || time > 2.0f / motion_rate || frame.m_portal || from.m_portal ) {
+				still_from = count;
+				continue;
+			}
+			const float turned = view_apart( frame.m_view, from.m_view );
+			if( turned < still_turn ) {
+				if( still_from == count && speed_before > turning_speed )
+					still_from = index - 1;
+				continue;
+			}
+			speed_before = turned / time;
+			if( still_from < count && speed_before > turning_speed && run_turning( frames, count, still_from, index - 1 ) ) {
+				++motion.m_holds;
+				motion.m_held += from.m_time - frames[ still_from ].m_time;
+			}
+			still_from = count;
+		}
+
 		if( motion.m_steps > 0 ) {
 			const double steps = static_cast< double >( motion.m_steps );
 			motion.m_up        = static_cast< float >( std::sqrt( up / steps ) );
@@ -335,10 +379,11 @@ namespace p2sr::recorded_partner {
 
 		const motion_t motion = compare_motion( drive.m_frames.data( ), drive.m_frames.size( ) );
 		console_print( "[p2sr] test_drive: player %d's motion against the run's, %u steps of 1/%d s: up and down %.2f units off (most %.2f), across %.2f (most %.2f), "
-		               "turning %.2f degrees (most %.2f), %u steps more than %.0f units off\n",
+		               "turning %.2f degrees (most %.2f), %u steps more than %.0f units off; the view stood still in a turn %u times, %.0f ms in all\n",
 		               replay.slot( ), motion.m_steps, static_cast< int >( motion_rate ), static_cast< double >( motion.m_up ), static_cast< double >( motion.m_up_most ),
 		               static_cast< double >( motion.m_across ), static_cast< double >( motion.m_across_most ), static_cast< double >( motion.m_turn ),
-		               static_cast< double >( motion.m_turn_most ), motion.m_hitches, static_cast< double >( hitch_units ) );
+		               static_cast< double >( motion.m_turn_most ), motion.m_hitches, static_cast< double >( hitch_units ), motion.m_holds,
+		               static_cast< double >( motion.m_held ) * 1000.0 );
 		if( !m_sources.m_user_data || drive.m_frames.empty( ) )
 			return;
 
