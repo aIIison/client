@@ -188,6 +188,9 @@ namespace p2sr::board_submit {
 		refused,  // the boards said the key doesn't work
 	};
 
+	// the state's name for p2sr_status: "linked".
+	const char* link_state_name( link_state_t state ) noexcept;
+
 	// a finished run the client offers.
 	struct run_t {
 		const char*  m_map;       // the map file

@@ -297,6 +297,25 @@ namespace p2sr::board_submit {
 		return body;
 	}
 
+	const char* link_state_name( link_state_t state ) noexcept {
+		switch( state ) {
+		case link_state_t::loading:
+			return "loading";
+		case link_state_t::unlinked:
+			return "not linked";
+		case link_state_t::waiting:
+			return "waiting for a key";
+		case link_state_t::checking:
+			return "checking the key";
+		case link_state_t::linked:
+			return "linked";
+		case link_state_t::refused:
+			return "the key was refused";
+		default:
+			return "";
+		}
+	}
+
 	const char* refusal( const run_check_t& check ) noexcept {
 		if( !check.m_enabled )
 			return "auto-submit is off";

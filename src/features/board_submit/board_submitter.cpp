@@ -343,6 +343,8 @@ namespace p2sr::board_submit {
 			m_queue.push_back( entry );
 			m_queue_dirty = true;
 		}
+		if( m_seen.size( ) >= max_kept * 2 && m_seen.front( ).m_state != entry_state_t::queued )
+			m_seen.erase( m_seen.begin( ) );
 		m_seen.push_back( { entry.m_id, entry.m_map, entry.m_ticks, entry_state_t::queued } );
 		m_finish_id = entry.m_id;
 		set_finish_line( "Sending to the boards" );
@@ -502,6 +504,9 @@ namespace p2sr::board_submit {
 					seen = &each;
 			}
 			if( !seen ) {
+				// as many as the queue file keeps, and every one still waiting.
+				if( m_seen.size( ) >= max_kept * 2 && m_seen.front( ).m_state != entry_state_t::queued )
+					m_seen.erase( m_seen.begin( ) );
 				m_seen.push_back( { message.m_id, message.m_map, message.m_ticks, message.m_entry_state } );
 				seen = &m_seen.back( );
 			}

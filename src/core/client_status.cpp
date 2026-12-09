@@ -179,6 +179,14 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   update check: %s%s%s%s", m_update_check.enabled( ) && !m_update_check.done( ) ? "checking" : update_check::UpdateCheck::about_line( release, m_update_check.enabled( ) ).c_str( ),
 		               release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ), release.m_problem.empty( ) ? "" : ")" );
 		print( context, line );
+		// submitting runs to the boards (#937): on or off, the account by its
+		// key's last characters only, and the runs still waiting.
+		if( m_board_submit.installed( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   board submit: %s, %s%s%s, %u waiting", m_board_submit.enabled( ) ? "on" : "off",
+			               board_submit::link_state_name( m_board_submit.state( ) ), m_board_submit.hint( ).empty( ) ? "" : " ", m_board_submit.hint( ).c_str( ),
+			               static_cast< unsigned >( m_board_submit.waiting( ) ) );
+			print( context, line );
+		}
 
 		if( const char* problem = m_practice_tools.cheats_problem( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   practice cheats: not turned on: %s", problem );
