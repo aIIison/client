@@ -23,20 +23,21 @@ namespace p2sr::sandbox {
 			bool         m_pb;
 		};
 
-		// oldest first, as they were recorded.
+		// oldest first, as they were recorded: times a few percent off each
+		// chamber's WR, sizes about 60 KB a second of the run.
 		constexpr sample_demo_t samples[]{
-		    { "sp_a1_intro1", 870, 9 * 86400, 1840, false },
-		    { "sp_a1_intro1", 835, 8 * 86400, 1790, true },
-		    { "sp_a1_intro3", 446, 6 * 86400, 1210, true },
-		    { "sp_a2_laser_intro", 1012, 5 * 86400, 0, true },
-		    { "sp_a1_intro2", -1, 3 * 86400, 410, false },
-		    { "sp_a1_intro2", 601, 3 * 86400 - 600, 1450, false },
-		    { "mp_coop_doors", 1930, 2 * 86400, 3120, true },
-		    { "sp_a1_intro2", 565, 86400, 1390, true },
-		    { "sp_a1_intro4", 690, 7200, 1620, false },
-		    { "sp_a1_intro4", -1, 3600, 260, false },
-		    { "sp_a1_intro4", 637, 1800, 1580, true },
-		    { "sp_a1_intro2", 588, 300, 1420, false },
+		    { "sp_a1_intro1", 20850, 9 * 86400, 20480, false },
+		    { "sp_a1_intro1", 20817, 8 * 86400, 20430, true },
+		    { "sp_a1_intro3", 1464, 6 * 86400, 1490, true },
+		    { "sp_a2_laser_intro", 1164, 5 * 86400, 0, true },
+		    { "sp_a1_intro2", -1, 3 * 86400, 560, false },
+		    { "sp_a1_intro2", 1563, 3 * 86400 - 600, 1600, true },
+		    { "mp_coop_doors", 489, 2 * 86400, 1020, true },
+		    { "sp_a1_intro2", 1527, 86400, 1570, true },
+		    { "sp_a1_intro4", 1404, 7200, 1440, false },
+		    { "sp_a1_intro4", -1, 3600, 390, false },
+		    { "sp_a1_intro4", 1359, 1800, 1400, true },
+		    { "sp_a1_intro2", 1548, 300, 1590, false },
 		};
 		constexpr std::size_t sample_count = sizeof( samples ) / sizeof( samples[ 0 ] );
 	}

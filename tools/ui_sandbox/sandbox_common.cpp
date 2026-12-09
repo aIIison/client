@@ -456,7 +456,7 @@ namespace p2sr::sandbox {
 		if( m_options.m_mid == "dropdown" )
 			open_dropdown( );
 		else if( m_options.m_mid == "toast" )
-			m_ui.toast( "Saved: Portal Carousel 9.41, a new personal best", toast_t::success );
+			m_ui.toast( "Saved: Portal Carousel 25.45, a new personal best", toast_t::success );
 		else if( m_options.m_mid == "close" )
 			m_settings.close( );
 		else if( m_options.m_mid == "section" )

@@ -27,29 +27,58 @@ namespace p2sr::sandbox {
 		copy_text( m_state.m_map, guest ? "mp_coop_doors" : "sp_a1_intro3" );
 		m_state.m_challenge_mode = true;
 
-		// Portal Gun's splits, two of them new golds.
-		timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, false }, { { "Button", 290 }, 178, no_time, 165, false }, { { "Exit", 520 }, 230, no_time, 236, false } };
-		splits[ 0 ].m_new_gold = state.empty( ) || state == "pb";
-		splits[ 2 ].m_new_gold = splits[ 0 ].m_new_gold;
+		// Portal Gun's splits (Doors' for a guest): the attempt's segments, the
+		// golds before it and the final time, which ends the last segment.
+		// a segment that beats its gold sets a new one, unless the attempt
+		// doesn't count; the WR and the rank a PB that fast has are the public
+		// boards' (2026-12).
+		struct sample_t {
+			std::int32_t      m_segments[ 3 ];
+			std::int32_t      m_golds[ 3 ];
+			std::int32_t      m_ticks;
+			std::int32_t      m_previous_pb;
+			cm::board_entry_t m_board;
+		};
+		constexpr sample_t portal_gun{ { 312, 486, 666 }, { 318, 471, 672 }, 1464, 1491, { 1346, 74 } };
+		constexpr sample_t doors{ { 120, 180, 189 }, { 126, 171, 192 }, 489, 504, { 374, 52 } };
+		const sample_t&    sample = guest ? doors : portal_gun;
 
 		cm::finish_input_t input{ };
 		input.m_map         = m_state.m_map;
-		input.m_ticks       = 565;
-		input.m_previous_pb = 600;
+		input.m_ticks       = sample.m_ticks;
+		input.m_previous_pb = sample.m_previous_pb;
+		if( state == "slower" )
+			input.m_ticks = 1530;
+		else if( state == "cheated" || state == "unguarded" )
+			input.m_ticks = 1440;
+
+		const char*         names[]{ "Entry", "Button", "Exit" };
+		timer::live_split_t splits[ 3 ]{ };
+		const bool          golds = state != "cheated" && state != "unguarded";
+		std::int32_t        at{ };
+		std::int32_t        sum_of_best{ };
+		for( std::size_t index = 0; index < 3; ++index ) {
+			const std::int32_t segment = index == 2 ? input.m_ticks - at : sample.m_segments[ index ];
+			at += segment;
+			copy_text( splits[ index ].m_split.m_name, names[ index ] );
+			splits[ index ].m_split.m_ticks = at;
+			splits[ index ].m_segment       = segment;
+			splits[ index ].m_pb_delta      = no_time;
+			splits[ index ].m_gold          = sample.m_golds[ index ];
+			splits[ index ].m_new_gold      = golds && segment < sample.m_golds[ index ];
+			sum_of_best += splits[ index ].m_new_gold ? segment : sample.m_golds[ index ];
+		}
+
 		input.m_splits      = splits;
 		input.m_split_count = 3;
-		input.m_sum_of_best = 530;
+		input.m_sum_of_best = sum_of_best;
 		input.m_check       = { false, true, false, 0 };
 		input.m_saved       = true;
 		input.m_guarded     = true;
-		input.m_board_known = true;
-		input.m_board       = { 500, 142 };
+		input.m_board_known = state != "slower";
+		input.m_board       = sample.m_board;
 		input.m_coop_guest  = guest;
-		if( state == "slower" ) {
-			input.m_ticks       = 660;
-			input.m_board_known = false;
-		} else if( state == "cheated" || state == "unguarded" ) {
-			input.m_ticks             = 480;
+		if( state == "cheated" || state == "unguarded" ) {
 			input.m_saved             = false;
 			input.m_guarded           = state == "cheated";
 			input.m_check.m_not_legal = 1u << static_cast< std::uint32_t >( state == "cheated" ? run_mode::reason_t::cheats : run_mode::reason_t::fixes );
