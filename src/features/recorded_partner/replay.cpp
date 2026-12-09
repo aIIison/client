@@ -413,10 +413,10 @@ namespace p2sr::recorded_partner {
 		m_command_tick = -1;
 		m_steered_up   = 0.0f;
 		m_view_tick    = -1;
-		m_signal_tick = -1;
-		m_next_signal = 0;
-		m_drop_tick   = -1;
-		m_next_drop   = 0;
+		m_signal_tick  = -1;
+		m_next_signal  = 0;
+		m_drop_tick    = -1;
+		m_next_drop    = 0;
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
@@ -461,7 +461,7 @@ namespace p2sr::recorded_partner {
 		m_demo         = { };
 		m_last_command = 0;
 		m_last_tick = m_last_sync = m_signal_tick = m_drop_tick = m_command_tick = m_view_tick = -1;
-		m_steered_up                                                                    = 0.0f;
+		m_steered_up                                                                           = 0.0f;
 		m_next_signal = m_next_drop = 0;
 		m_ended                     = false;
 		m_pull_backs = m_syncs = m_placed = 0;
@@ -687,7 +687,7 @@ namespace p2sr::recorded_partner {
 		const demos::demo_usercmd_t* recorded = demos::usercmd_at( commands, run_tick );
 		if( !recorded )
 			return false;
-		replay.m_command_tick = std::max( replay.m_command_tick, run_tick );
+		replay.m_command_tick          = std::max( replay.m_command_tick, run_tick );
 		const demos::usercmd_t* before = recorded == commands.data( ) ? nullptr : &( recorded - 1 )->m_command;
 		if( recorded->m_tick > replay.m_last_sync && syncs( recorded->m_command, before ) )
 			replay.sync( *recorded );

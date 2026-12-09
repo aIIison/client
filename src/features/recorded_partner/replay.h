@@ -392,16 +392,16 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_slot{ -1 };
 		replay_demo_t m_demo;
 		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };  // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };   // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };   // the server tick last followed
-		std::int32_t  m_last_sync{ -1 };   // the run's tick of the last command synced for
+		std::int32_t  m_start_tick{ -1 };    // the server's tick that stands for the run's start
+		std::int32_t  m_last_command{ };     // the run's server tick of its last command
+		std::int32_t  m_last_tick{ -1 };     // the server tick last followed
+		std::int32_t  m_last_sync{ -1 };     // the run's tick of the last command synced for
 		std::int32_t  m_command_tick{ -1 };  // the run's tick of the newest command the player was given
 		float         m_steered_up{ };       // the vertical speed the last steer added
 		std::int32_t  m_view_tick{ -1 };     // the server tick the view last moved on from
 		std::int32_t  m_view_step{ 1 };      // how many ticks it moved on by
 		float         m_view_since{ };       // seconds since
-		vector_t      m_player_at{ };      // where the player was at the last server tick
+		vector_t      m_player_at{ };        // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_pull_backs{ };
 		std::uint32_t m_syncs{ };

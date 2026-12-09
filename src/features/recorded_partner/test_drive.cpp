@@ -150,10 +150,10 @@ namespace p2sr::recorded_partner {
 			replay.clear( );
 			return;
 		}
-		drive.m_checked  = -1;
-		drive.m_compared = { };
-		drive.m_time     = 0.0f;
-		drive.m_drawn    = -1.0;
+		drive.m_checked     = -1;
+		drive.m_compared    = { };
+		drive.m_time        = 0.0f;
+		drive.m_drawn       = -1.0;
 		drive.m_server_tick = -1;
 		drive.m_frames.clear( );
 		drive.m_frames.reserve( max_frames );
@@ -200,9 +200,9 @@ namespace p2sr::recorded_partner {
 	// since the tick before (a steady drive keeps it), and its crouch
 	// against the run's.
 	void TestDrive::compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
-		const Replay&        replay = drive.m_replay;
-		const replay_demo_t& demo   = replay.demo( );
-		const std::int32_t   tick   = run_tick_for( server_tick, replay.start_tick( ), demo.m_run_start );
+		const Replay&        replay   = drive.m_replay;
+		const replay_demo_t& demo     = replay.demo( );
+		const std::int32_t   tick     = run_tick_for( server_tick, replay.start_tick( ), demo.m_run_start );
 		comparison_t&        compared = drive.m_compared;
 		path_t               path{ };
 		if( !player.m_known || tick < demo.m_run_start || tick > replay.last_command( ) )
@@ -222,7 +222,7 @@ namespace p2sr::recorded_partner {
 		if( demo.m_runner_states.empty( ) )
 			return;
 
-		const bool    run_crouched = crouched_near( demo.m_runner_states, tick );
+		const bool run_crouched = crouched_near( demo.m_runner_states, tick );
 		const bool extra        = player.m_ducked && !run_crouched;
 		compared.m_crouches += player.m_ducked ? 1u : 0u;
 		compared.m_extra += extra ? 1u : 0u;
@@ -242,7 +242,7 @@ namespace p2sr::recorded_partner {
 	void TestDrive::sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled ) {
 		const Replay&        replay = drive.m_replay;
 		const replay_demo_t& demo   = replay.demo( );
-		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, {}, {}, player.m_position, {}, {}, player.m_ducked, pulled, false };
+		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, { }, { }, player.m_position, { }, { }, player.m_ducked, pulled, false };
 		path_t               path{ };
 		if( server_tick != drive.m_server_tick ) {
 			drive.m_server_before = drive.m_server_now;
@@ -271,9 +271,9 @@ namespace p2sr::recorded_partner {
 	}
 
 	motion_t compare_motion( const frame_sample_t* frames, std::size_t count ) noexcept {
-		motion_t motion{ };
-		double   up{ }, across{ }, turn{ };
-		float    next{ };
+		motion_t              motion{ };
+		double                up{ }, across{ }, turn{ };
+		float                 next{ };
 		const frame_sample_t* before{ };
 		for( std::size_t index = 0; index < count; ++index ) {
 			const frame_sample_t& frame = frames[ index ];

@@ -153,23 +153,23 @@ namespace p2sr::recorded_partner {
 			double        m_height_total;    // its change since the tick before, squared
 			float         m_height_most;
 			float         m_height_before;
-			bool          m_height_known;    // m_height_before is the tick before's
-			bool          m_reported;        // the summary was printed
+			bool          m_height_known;  // m_height_before is the tick before's
+			bool          m_reported;      // the summary was printed
 		};
 
 		struct drive_t {
-			Replay       m_replay;
+			Replay                        m_replay;
 			std::vector< frame_sample_t > m_frames;
 			float                         m_time{ };
-			double                        m_drawn{ -1.0 };  // the run's tick the view was last set for
+			double                        m_drawn{ -1.0 };      // the run's tick the view was last set for
 			std::int32_t                  m_server_tick{ -1 };  // the server tick of m_server_now
 			vector_t                      m_server_now{ };      // the player on the server, and the tick before
 			vector_t                      m_server_before{ };
-			std::int32_t m_run_ticks{ };
-			bool         m_shared{ };      // the partner's clock is taken
-			std::int32_t m_checked{ -1 };  // the last check_ticks step printed
-			comparison_t m_compared{ };
-			std::int32_t m_last_compared{ -1 };  // the server tick last compared
+			std::int32_t                  m_run_ticks{ };
+			bool                          m_shared{ };      // the partner's clock is taken
+			std::int32_t                  m_checked{ -1 };  // the last check_ticks step printed
+			comparison_t                  m_compared{ };
+			std::int32_t                  m_last_compared{ -1 };  // the server tick last compared
 		};
 
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -177,13 +177,13 @@ namespace p2sr::recorded_partner {
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
 
-		void        take( drive_t& drive );
-		void        begin( drive_t& drive, const level_start_event_t& event );
-		void        share_clock( drive_t& drive, const char* map );
-		void        check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void        compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void        sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled );
-		void        report( drive_t& drive );
+		void take( drive_t& drive );
+		void begin( drive_t& drive, const level_start_event_t& event );
+		void share_clock( drive_t& drive, const char* map );
+		void check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled );
+		void report( drive_t& drive );
 
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };

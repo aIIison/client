@@ -723,8 +723,8 @@ namespace p2sr::tests {
 			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false };
 			const vector_t own{ 5.0f, 5.0f, -50.0f };
 			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 0.0f ), kept = steer_velocity( ahead.m_position, own, ahead, 0.0f );
-			const vector_t again   = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 30.0f );
-			const bool     steer   = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f &&
+			const vector_t again = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 30.0f );
+			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f &&
 			                   again.m_z == -50.0f;
 
 			// the hard syncs: a press of attack, attack2 or use, not a hold or
@@ -1547,7 +1547,7 @@ namespace p2sr::tests {
 			std::vector< frame_sample_t > frames;
 			for( int index = 0; index < 5; ++index ) {
 				const float    x = static_cast< float >( index );
-				frame_sample_t frame{ 0.017f * x, 0, 0, 0.0, { x, 0.0f, index == 1 ? 67.0f : 64.0f }, {}, {}, { x, 0.0f, 0.0f }, {}, false, false, index == 4 };
+				frame_sample_t frame{ 0.017f * x, 0, 0, 0.0, { x, 0.0f, index == 1 ? 67.0f : 64.0f }, { }, { }, { x, 0.0f, 0.0f }, { }, false, false, index == 4 };
 				frames.push_back( frame );
 			}
 			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
