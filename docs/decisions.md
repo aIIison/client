@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A driven player's view turns evenly every frame
+**Decision:** After #921 the driven view in the showcase's Propulsion Flings shot still moves in
+steps during fast single-player turns: it follows each game step for most of it and then
+stands still for the rest. That is a bug: the driven view should move evenly on every frame,
+with no still frames inside a turn, and without losing #921's steadiness, timing or crouch.
+**Means:** #922: between two of the run's packets a server step apart, the driven view goes
+evenly from one packet's view to the next's instead of through the commands in between, which
+are a tick off the packets. The drive counts the frames where its view stood still in a turn.
+`docs/recorded_partner.md` ("Driving a player in test mode") describes it.
+
 ### 2026-12-09 · maintainer · A board run's own-zone splits and the watched demo's agree with the run
 **Decision:** A board run used as the PB and the same demo watched gave different times for the
 player's own zones. Both should give the run's real times, placed in the demo at the right tick
