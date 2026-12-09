@@ -139,7 +139,7 @@ namespace p2sr::timer {
 		std::int32_t   m_board_run_ticks;
 		const split_t* m_board_run_splits;
 		std::size_t    m_board_run_split_count;
-		const split_t* m_route{ };  // the route's split names: the PB's, else the trigger set's (#647)
+		const split_t* m_route{ };  // the route's checkpoints (#647, #918): the trigger set's with the PB's times, else the PB's
 		std::size_t    m_route_count{ };
 		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish (#722); no_time when unknown
 	};
@@ -231,6 +231,12 @@ namespace p2sr::timer {
 	inline constexpr std::int32_t watch_start_frames{ 300 };
 	inline constexpr std::int32_t watch_gap_frames{ 60 };
 
+	// a demo stops on its last tick without showing it, and a frame can show
+	// every second tick (sv_alternateticks, docs/re/demo_playback.md), so
+	// its last frame can be this many ticks before the run's end. the run
+	// is finished from there, so its final time and delta show (#918).
+	inline constexpr std::int32_t watch_end_ticks{ 2 };
+
 	// how many of the splits (cumulative, in order) the run has reached at
 	// ticks: those at or before it.
 	std::size_t splits_reached( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept;
@@ -264,15 +270,28 @@ namespace p2sr::timer {
 	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds, std::size_t gold_count, const live_split_t* splits = nullptr,
 	                          std::size_t split_count = 0 ) noexcept;
 
+	// whether a run's segment ending at its split index (cumulative, in
+	// order) is one segment of the route (#918): the run's split before it
+	// is the route's one before it, and the route's first is the run's
+	// first. a run that lacks a split of the route, like a board run read
+	// with an older category, has a segment over two of the route's there,
+	// which is no gold. true without a route, and for a split the route
+	// doesn't have.
+	bool route_segment( const split_t* route, std::size_t route_count, const split_t* run, std::size_t index ) noexcept;
+
 	// the player's own board run as the baseline of the golds (#658): each
 	// of its segments becomes the gold of a split that has none or a slower
-	// one. a split without a time, and the one after it, give none. returns
+	// one. a split without a time, and the one after it, give none, nor
+	// does a segment that isn't one of the route's (route_segment). returns
 	// the gold count.
-	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity ) noexcept;
+	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity, const split_t* route = nullptr,
+	                        std::size_t route_count = 0 ) noexcept;
 
 	// the segment from a run's last split to its finish; no_time without a
-	// split or a time.
-	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept;
+	// split or a time, or when a route is given and the run's last split
+	// isn't the route's last: the rest of the way then holds the route's
+	// splits the run lacks (#918).
+	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks, const split_t* route = nullptr, std::size_t route_count = 0 ) noexcept;
 
 	// the same for an attempt whose route isn't known (no PB): its own splits
 	// are the route once it finished, and no_time before that.
@@ -454,8 +473,9 @@ namespace p2sr::timer {
 			return m_checkpoint_count;
 		}
 
-		// the route's checkpoints: the PB's with its times, else the trigger
-		// set's without any.
+		// the route's checkpoints: the trigger set's, with the PB's times
+		// where it has them (a PB from the boards may lack some, #918); the
+		// PB's when it has splits the set doesn't; without a set, the PB's.
 		const split_t* route( ) const noexcept {
 			return m_route.data( );
 		}
@@ -615,15 +635,21 @@ namespace p2sr::timer {
 		// the local PB, its splits and the golds from the store's cache.
 		void        load_pb( );
 		const char* finish_name( ) const noexcept;
-		void        improve_finish( std::int32_t segment ) noexcept;
-		void        improve_golds( const split_t* run, std::size_t count ) noexcept;
+
+		// the trigger set's split checkpoints, without times; none without a set.
+		std::size_t set_route( split_t* route, std::size_t capacity ) const noexcept;
+
+		// a run's segments (its splits, and its finish at ticks) become golds
+		// where they beat them, only where they are segments of the set's route.
+		void improve_golds( const split_t* run, std::size_t count, std::int32_t ticks ) noexcept;
 
 		// the PB from the local one and the player's board run, as the
 		// boards know it now, whose segments are golds too; the splits taken
 		// so far are measured against the PB again.
 		void pick_pb( );
 
-		// the route's split names: the PB's, else the trigger set's (#647).
+		// the route (#647): the trigger set's checkpoints with the PB's
+		// times, else the PB's (route( )).
 		void load_route( );
 
 		// the comparison from the setting and the loaded PB, golds and WR.

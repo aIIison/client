@@ -104,10 +104,13 @@ namespace p2sr::boards {
 				break;
 			}
 		}
-		if( matched > 0 || rules == 0 || count != rules + 1 )
+		// renamed rules: one segment per split rule, then the finish. a
+		// guess, so only for a set the run's demo can't replay: the player's
+		// own zones have other names than the boards' category and its rules
+		// (#918), and the demo gives their exact times.
+		if( matched > 0 || rules == 0 || count != rules + 1 || triggers::replayable( set ) )
 			return matched;
 
-		// renamed rules: one segment per split rule, then the finish.
 		ticks = 0;
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( !split_rule( set, rule ) || matched >= capacity )

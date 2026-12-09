@@ -87,7 +87,9 @@ namespace p2sr::boards {
 	// added up to its end, so segments the set doesn't have (an older or
 	// newer category) still count toward the time. when no name matches but
 	// there is one segment per split rule plus the final one, they match in
-	// order. returns the split count in run order; 0 when nothing matches.
+	// order, unless the set is one a demo replays (triggers::replayable):
+	// then the run's demo gives the times instead of a guess. returns the
+	// split count in run order; 0 when nothing matches.
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity );
 
 	// whether a set has a rule that splits (its own action, or the set's
