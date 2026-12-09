@@ -20,7 +20,6 @@ namespace p2sr::settings {
 		    { "capturing", ui_value_t::toggle, offsetof( row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
-		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
 		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
 		    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
 		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },

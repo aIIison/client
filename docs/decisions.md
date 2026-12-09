@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Key & conditions opens on right click, no button
+**Decision:** The square icon button on Settings rows that opened "Key & conditions" didn't look
+right, so it goes away. A row's Key & conditions now opens only from a right click on the row or
+from Shift+Enter, and the hint bar under the list names both.
+**Means:** #913: the button, its `key` icon and its click handlers are gone from the Settings list
+and the Video, Audio and Controls pages. A right click on a Settings row opens its menu under the
+row's controls (above them when there is no room), with the row highlighted; on those three pages
+it opens a number's value-bind bar. Rows without one ignore it. This replaces the parts of the
+two 2026-12-08 entries that gave the menu a labelled button, then an icon button. The wiki's
+Settings and Controls pages say so.
+
 ### 2026-12-08 · maintainer · The recorded partner replays board runs as well as local ones
 **Decision:** A partner replayed from a board run has to be as accurate as one replayed from a
 run recorded on this computer: its portal shots land where the run's did and the cubes it drops
