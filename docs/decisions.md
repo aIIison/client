@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · The portal indicator can be turned off completely
+**Decision:** The player should be able to turn the portal indicator off altogether, so none of
+it is drawn and it costs nothing while off.
+**Means:** #953: a "Hide the portal indicator" toggle in the Crosshair section, ahead of the
+indicator's pictures and style. While it is on, neither the game's brackets nor the custom ones
+are drawn, whether the "Custom portal indicator" row is on or off, and the portal gun isn't read
+per frame. It is a toggle rather than a style choice so it can be bound to a key. It hides HUD
+only, so it is allowed in runs like the custom indicator. The wiki's crosshair section says so.
+
 ### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
 **Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
 hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is
