@@ -35,6 +35,7 @@
 #include "menu_cursor.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "plugin_block.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
 #include "render_hook.h"
@@ -70,6 +71,7 @@
 #include "match_lobby.h"
 #include "coop/coop_link.h"
 #include "coop/host_swap.h"
+#include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
@@ -306,8 +308,13 @@ namespace p2sr {
 		// and the Practice screen. false for a map that isn't official (or
 		// without challenge mode, for challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
-		// a chamber in challenge mode: the menu's Continue, the CM browser's Play.
+		// a chamber in challenge mode: the menu's Continue, the CM browser's
+		// Play. in Run mode the pre-run check may hold it first (#934).
 		bool play_chamber( const char* map );
+		// the Restart key, the pause menu's and the run-finished panel's: a
+		// new attempt or run, which the pre-run check may hold first (#934).
+		// resume: the pause menu's, which lets the game run first.
+		bool request_restart( bool resume = false );
 		// Solo Co-op: a coop map in a splitscreen game of its own (#401), out
 		// of any challenge mode session first. the Fullgame screen's Solo
 		// Co-op, and the Practice screen's coop maps without a partner (#770).
@@ -528,6 +535,8 @@ namespace p2sr {
 		coop::HostSwap m_host_swap;
 		// Solo Co-op's Switch robot key (#401).
 		coop::RobotSwitch m_robot_switch;
+		// co-op's partner view kept open (#935).
+		coop::RemoteView m_remote_view;
 		// practising a coop map with a recorded partner (#797).
 		recorded_partner::RecordedPartner m_recorded_partner;
 		// a player driven from a demo's inputs, test mode only (#915).
@@ -538,6 +547,9 @@ namespace p2sr {
 		// the client's console, and the takeover of the game's own panel (#276).
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
+		// other server plugins (addons/*.vdf), kept out from the engine's
+		// start (#933); what it kept out is told once the game is up.
+		PluginBlock m_plugin_block;
 	};
 
 	extern Client g_client;

@@ -52,6 +52,13 @@ public static class GameLauncher {
 	// player, and there the game is the active window, so it doesn't throttle
 	// itself the way an unfocused Source game does (scripts/bench.ps1).
 	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop) {
+		return Launch(game, boot, job, gameArgs, ownDesktop, null);
+	}
+
+	// profileFiles: a folder of the test's own whose files are copied into
+	// the profile before the game starts. The profile is the game's first
+	// search path, so the game finds them as its own (an addons/*.vdf, #933).
+	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop, string profileFiles) {
 		game = Path.GetFullPath(game);
 		string profile = Path.Combine(Root, job, "portal2");
 		// never create a profile (and the folders above it) for something that isn't an install
@@ -71,6 +78,7 @@ public static class GameLauncher {
 		File.SetAttributes(ConfigPath(profile), FileAttributes.ReadOnly);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
+		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
 
 		var extra = new StringBuilder();
 		foreach (var arg in gameArgs) extra.Append(' ').Append(Quote(arg));
@@ -161,6 +169,15 @@ public static class GameLauncher {
 		var dst = Path.Combine(profile, "maps", "soundcache", "_master.cache");
 		Directory.CreateDirectory(Path.GetDirectoryName(dst));
 		File.Copy(from, dst, true);
+	}
+
+	static void CopyProfileFiles(string from, string profile) {
+		if (!Directory.Exists(from)) throw new DirectoryNotFoundException("no profile files in " + from);
+		foreach (var src in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) {
+			var dst = Path.Combine(profile, src.Substring(from.Length).TrimStart('\\', '/'));
+			Directory.CreateDirectory(Path.GetDirectoryName(dst));
+			File.Copy(src, dst, true);
+		}
 	}
 
 	static string ConfigPath(string profile) { return Path.Combine(profile, "cfg", "config.cfg"); }

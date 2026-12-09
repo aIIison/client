@@ -32,6 +32,11 @@ that folder instead of a new one. Two runs given the same folder check what last
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
 
+`-ProfileFiles <folder>` (Windows) copies a folder of the test's own into the game's test profile
+before the game starts. The profile is the game's first search path, so the game reads those files
+as its own without anything written to the install: `tests/game/plugin_block.ps1` gives the engine
+an `addons/*.vdf` that way (#933). Linux runs have no test profile of their own yet (#868).
+
 `-Installed` runs the client the way a player does: the build is installed into `client/` of the
 run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the client picks its
 default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the

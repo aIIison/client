@@ -188,10 +188,11 @@ namespace p2sr::sandbox {
 	}
 
 	SampleCm::~SampleCm( ) {
+		m_preflight.remove( );
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board, bool press_play ) {
 		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
@@ -224,6 +225,47 @@ namespace p2sr::sandbox {
 			m_screen.panel( ).show_board( true );
 		else if( !stats.empty( ) )
 			m_screen.panel( ).show_stats( true );
+		if( press_play ) {
+			m_cheats   = true;
+			m_modpacks = true;
+			return start_preflight( ) && m_screen.play( ) && m_preflight.holding( );
+		}
+		return true;
+	}
+
+	// Play goes through the check, as the client's does; its fixes change
+	// the made-up setup.
+	bool SampleCm::start_preflight( ) {
+		preflight::preflight_actions_t actions{ };
+		actions.m_context = this;
+		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
+            const auto&     sample = *static_cast< const SampleCm* >( context );
+            feature_flags_t available{ };
+            available.fill( true );
+            run_mode::game_setup_t game{ };
+            game.m_cheats     = sample.m_cheats;
+            setup.m_values    = default_features( );
+            setup.m_badge     = run_mode::make_badge( run_mode_t::run, setup.m_values, available, false, sample.m_modpacks, game );
+            setup.m_mode      = run_mode_t::run;
+            setup.m_available = available;
+		};
+		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
+			auto& sample = *static_cast< SampleCm* >( context );
+			if( fix == preflight::fix_t::cheats ) {
+				sample.m_cheats = false;
+				sample.m_ui.toast( "The game would run sv_cheats 0 now", toast_t::success );
+			} else if( fix == preflight::fix_t::modpacks_off ) {
+				sample.m_modpacks = false;
+				sample.m_ui.toast( "The modpacks would come out now", toast_t::success );
+			} else
+				return false;
+			sample.m_preflight.refresh( );
+			return true;
+		};
+		if( !m_preflight.install( { &m_ui, &m_events, &m_state, actions } ) )
+			return false;
+
+		m_chambers.set_check( &m_preflight );
 		return true;
 	}
 
@@ -232,24 +274,31 @@ namespace p2sr::sandbox {
 		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
+	// the browser's actions run with the chambers as their context. without
+	// --cm play there is no check, and the start runs at once.
 	bool SampleCm::play( void* context, const char* map ) {
+		preflight::PreflightScreen* check = static_cast< SampleChambers* >( context )->check( );
+		return check ? check->start( { &start_chamber, context, map, nullptr } ) : start_chamber( context, map, nullptr );
+	}
+
+	bool SampleCm::start_chamber( void* context, const char* map, const char* ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would start %s in challenge mode now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 
 	bool SampleCm::practice( void* context, const char* map ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would switch to practice and start %s now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 
 	bool SampleCm::watch( void* context, const char* map ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would play the PB demo of %s now", map );
-		static_cast< SampleCm* >( context )->m_ui.toast( text, toast_t::success );
+		static_cast< SampleChambers* >( context )->ui( ).toast( text, toast_t::success );
 		return true;
 	}
 

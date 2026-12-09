@@ -131,10 +131,19 @@ namespace p2sr {
 		               m_leaderboard_guard.hooked( ) ? "hooked" : "not hooked, the game's own upload can't be blocked", counts ? "may go to the boards" : why,
 		               static_cast< unsigned >( m_leaderboard_guard.kept( ) ), static_cast< unsigned >( m_leaderboard_guard.passed( ) ) );
 		print( context, line );
+		// the server plugins the engine was kept from loading (#933).
+		char plugins[ 400 ];
+		plugin_block_status( m_plugin_block.blocked( ), m_plugin_block.hooked( ), m_plugin_block.problem( ), plugins, sizeof( plugins ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   server plugins: %s", plugins );
+		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
 		m_coop_link.print_status( print, context );
 		m_host_swap.print_status( print, context );
+		char remote_view[ 120 ];
+		m_remote_view.status( m_game_state.m_player.m_buttons, m_game_state.m_partner.m_buttons, remote_view, sizeof( remote_view ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   coop partner view: %s", remote_view );
+		print( context, line );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );

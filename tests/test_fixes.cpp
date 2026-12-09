@@ -27,6 +27,7 @@
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
+#include "plugin_block.h"
 #include "projected_frustum.h"
 #include "qpc.h"
 #include "settings/feature_settings.h"
@@ -2287,6 +2288,66 @@ namespace p2sr::tests {
 			return on_windows || on_linux;
 		}
 
+		// #933: the server plugin block's signatures against engine.dll
+		// a9c3aa41 (docs/re/server_plugins.md): LoadPlugins' call at
+		// 0x1013828f and its callee, LoadPlugin, at 0x10138110. Linux waits
+		// for engine.so (#942): both are null there.
+		bool test_server_plugin_signatures( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			static constexpr std::uint8_t   call[]{ 0x6a, 0x00, 0x68, 0xe0, 0x5b, 0x37, 0x10, 0x8b, 0xce, 0xe8, 0xb3, 0x63, 0x14, 0x00, 0x85,
+			                                        0xc0, 0x74, 0x1a, 0x68, 0x90, 0x66, 0x34, 0x10, 0x68, 0xe0, 0x5b, 0x37, 0x10, 0x8b, 0xce,
+			                                        0xe8, 0x9e, 0x63, 0x14, 0x00, 0x8b, 0x4d, 0xfc, 0x50, 0xe8, 0x55, 0xfe, 0xff, 0xff };
+			static constexpr std::uint8_t   load[]{ 0x55, 0x8b, 0xec, 0x53, 0x56, 0x57, 0x68, 0x90, 0x00, 0x00, 0x00, 0x8b, 0xf1, 0xe8, 0x7e, 0xbf,
+			                                        0x07, 0x00, 0x33, 0xff, 0x83, 0xc4, 0x04, 0x3b, 0xc7, 0x74, 0x1a, 0x89, 0xb8, 0x84, 0x00, 0x00,
+			                                        0x00, 0x89, 0xb8, 0x8c, 0x00, 0x00, 0x00, 0xc6, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00, 0xc6, 0x00 };
+			if( !game.server_plugin_load_call )
+				return !game.server_plugin_load;
+
+			if( !matches_recorded( game.server_plugin_load_call, call, sizeof( call ) ) || !matches_recorded( game.server_plugin_load, load, sizeof( load ) ) )
+				return false;
+
+			// the call's target, placed at 0x1013828f, is LoadPlugin.
+			const Address        site   = Address( call ).add( game.xref_server_plugin_load_call );
+			const std::uintptr_t target = site.rel32( 1 ).as< std::uintptr_t >( ) - reinterpret_cast< std::uintptr_t >( call ) + 0x1013828fu;
+			return site.at< std::uint8_t >( 0 ) == 0xe8 && target == 0x10138110u;
+		}
+
+		// #933: what the block lists, how it names a plugin, and its p2sr_status text.
+		bool test_plugin_block( ) {
+			char name[ 32 ];
+			plugin_name( "addons/sar", name, sizeof( name ) );
+			if( std::strcmp( name, "sar" ) != 0 )
+				return false;
+			plugin_name( "C:\\plugins\\my.plugin.dll", name, sizeof( name ) );
+			if( std::strcmp( name, "my.plugin" ) != 0 )
+				return false;
+			plugin_name( "addons/.hidden", name, sizeof( name ) );
+			if( std::strcmp( name, ".hidden" ) != 0 )
+				return false;
+
+			blocked_plugins_t blocked{ };
+			char              text[ 400 ];
+			plugin_block_status( blocked, false, "its signatures aren't known on this OS yet", text, sizeof( text ) );
+			if( std::strcmp( text, "not blocked, its signatures aren't known on this OS yet; a plugin that loads makes the run unverified" ) != 0 )
+				return false;
+			plugin_block_status( blocked, true, nullptr, text, sizeof( text ) );
+			if( std::strcmp( text, "blocked, none tried to load" ) != 0 )
+				return false;
+
+			// an empty file isn't listed, the same file counts once, and past
+			// the list's room plugins are only counted.
+			if( add_blocked_plugin( blocked, "" ) || add_blocked_plugin( blocked, nullptr ) || !add_blocked_plugin( blocked, "addons/sar" ) ||
+			    !add_blocked_plugin( blocked, "addons/sar" ) || !add_blocked_plugin( blocked, "addons/other.dll" ) || blocked.m_count.load( ) != 2 )
+				return false;
+			plugin_block_status( blocked, true, nullptr, text, sizeof( text ) );
+			if( std::strcmp( text, "blocked 2: sar (addons/sar), other (addons/other.dll)" ) != 0 )
+				return false;
+
+			for( std::size_t index = 0; index < blocked_plugins_t::max_plugins; ++index )
+				add_blocked_plugin( blocked, ( "addons/p" + std::to_string( index ) ).c_str( ) );
+			return blocked.m_count.load( ) == blocked_plugins_t::max_plugins && blocked.m_dropped == 2;
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
@@ -2333,6 +2394,8 @@ namespace p2sr::tests {
 		    { "fixes_coop_spawn_hold", test_coop_spawn_hold },
 		    { "fixes_coop_spawn_prediction", test_coop_spawn_prediction },
 		    { "fixes_coop_spawn_install", test_coop_spawn_install },
+		    { "fixes_server_plugin_signatures", test_server_plugin_signatures },
+		    { "fixes_plugin_block", test_plugin_block },
 		};
 	}
 
