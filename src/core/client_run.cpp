@@ -149,10 +149,24 @@ namespace p2sr {
 			return cheats && cheats->value_integer( ) != 0;
 		};
 		robot_sources.m_release = []( void* context ) {
-			static_cast< Client* >( context )->m_engine.release_buttons( );
+			auto& client = *static_cast< Client* >( context );
+			client.m_engine.release_buttons( );
+			client.m_remote_view.reapply( );
 		};
 		robot_sources.m_print = &console_print_line;
 		require( m_robot_switch.install( robot_sources ), "the Switch robot key couldn't start: no room for its event listener" );
+
+		// co-op's partner view kept open (#935): held through the console,
+		// let go of during demo playback.
+		coop::remote_view_sources_t view_sources{ };
+		view_sources.m_events  = &m_events;
+		view_sources.m_config  = &m_config;
+		view_sources.m_run     = member_callback< &Client::run_command >;
+		view_sources.m_context = this;
+		view_sources.m_demo    = []( void* context ) {
+            return static_cast< const Client* >( context )->m_game_state.m_demo_playback;
+		};
+		require( m_remote_view.install( view_sources ), "the Always show partner's view row couldn't start: its setting or listeners couldn't be added" );
 
 		// a recorded partner for a coop map (#797): the boards' demo of the
 		// partner's side, the engine's command source and teleport for it.

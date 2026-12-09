@@ -1,6 +1,8 @@
 #include "coop/coop_link.h"
 #include "coop/host_swap.h"
+#include "coop/remote_view.h"
 #include "coop/robot_switch.h"
+#include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "store.h"
@@ -995,6 +997,88 @@ namespace p2sr::tests {
 			return refusals && first && second && switched && not_solo && practice && alone && coop_load && sp_load;
 		}
 
+		// #935: Always show partner's view. off by default; on, the client
+		// holds +remote_view with its own key place in a coop map, again at
+		// every load, spawn and restart, never in single player or during a
+		// demo, and lets go of only its own place when the row goes off or
+		// the level ends. a release of every button is followed by a hold.
+		bool test_remote_view( ) {
+			struct view_rig_t {
+				Events                     m_events;
+				Config                     m_config;
+				coop::RemoteView           m_view;
+				std::vector< std::string > m_log;
+				bool                       m_demo{ };
+			} rig;
+
+			coop::remote_view_sources_t sources{ };
+			sources.m_events  = &rig.m_events;
+			sources.m_config  = &rig.m_config;
+			sources.m_context = &rig;
+			sources.m_run     = []( void* context, const char* command ) {
+                static_cast< view_rig_t* >( context )->m_log.emplace_back( command );
+                return true;
+			};
+			sources.m_demo = []( void* context ) {
+				return static_cast< view_rig_t* >( context )->m_demo;
+			};
+			if( !rig.m_view.install( sources ) )
+				return false;
+
+			const std::string     hold{ coop::RemoteView::hold_command };
+			const std::string     release{ coop::RemoteView::release_command };
+			const setting_id_t    setting = rig.m_config.find( coop::RemoteView::setting );
+			const setting_info_t* info    = rig.m_config.info( setting );
+			const bool            row     = info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Coop" ) == 0 && !rig.m_config.toggle( setting );
+
+			// off: a coop map loads as stock.
+			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
+			rig.m_events.dispatch( level_start_event_t{ coop_map, 10 } );
+			const bool stock = rig.m_log.empty( ) && !rig.m_view.held( );
+
+			// on: held at once, and again at a restart and a respawn.
+			const bool on = rig.m_config.set_toggle( setting, true ) && rig.m_view.held( ) && rig.m_log == std::vector< std::string >{ hold };
+			rig.m_events.dispatch( restart_event_t{ coop_map, 20 } );
+			rig.m_events.dispatch( player_spawn_event_t{ 1, 30 } );
+			const bool again = rig.m_log == std::vector< std::string >{ hold, hold, hold } && rig.m_view.held( );
+
+			// the Switch robot key let go of every button: held again.
+			rig.m_view.reapply( );
+			const bool reheld = rig.m_view.held( ) && rig.m_log.back( ) == hold && rig.m_log.size( ) == 4;
+
+			// the level ends: let go; a single player map: nothing; a coop map: held.
+			rig.m_log.clear( );
+			rig.m_events.dispatch( level_end_event_t{ coop_map, 40 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 1 } );
+			const bool single = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 2 } );
+			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
+			const bool level = rig.m_view.held( ) && rig.m_log.back( ) == hold;
+
+			// a coop demo plays: not held.
+			rig.m_log.clear( );
+			rig.m_events.dispatch( level_end_event_t{ coop_map, 50 } );
+			rig.m_demo = true;
+			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
+			rig.m_events.dispatch( level_start_event_t{ coop_map, 1 } );
+			const bool demo = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
+			rig.m_demo      = false;
+			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
+
+			// off again: only the client's place is let go of, once.
+			rig.m_log.clear( );
+			const bool off = rig.m_config.set_toggle( setting, false ) && !rig.m_view.held( ) && rig.m_log == std::vector< std::string >{ release };
+			rig.m_events.dispatch( restart_event_t{ coop_map, 60 } );
+			const bool stays_off = rig.m_log.size( ) == 1;
+
+			char line[ 120 ];
+			rig.m_view.status( coop::button_remote_view, 0, line, sizeof( line ) );
+			const bool status = text_is( line, "off, not held; remote view in the players' commands: 1 0" );
+
+			return row && stock && on && again && reheld && single && level && demo && off && stays_off && status;
+		}
+
 		// ---- the host swap (#431) ---------------------------------------------------
 
 		// the messages: both separators round trip; anything else is refused.
@@ -1671,6 +1755,7 @@ namespace p2sr::tests {
 		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
+		    { "coop remote view", test_remote_view },
 		    { "coop swap messages", test_swap_messages },
 		    { "coop swap host asks", test_swap_host_asks },
 		    { "coop swap line heard next frame", test_swap_line_heard_next_frame },

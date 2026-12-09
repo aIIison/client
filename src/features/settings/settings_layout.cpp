@@ -16,6 +16,7 @@ namespace p2sr::settings {
 		    { "Custom splits", 0 },
 		    { "Challenge mode", 0 },
 		    { "Fullgame", 0 },
+		    { "Coop", 0 },
 		    { "Practice tools", 1 },
 		    { "Segment loops", 1 },
 		    { "EHM", 1 },
