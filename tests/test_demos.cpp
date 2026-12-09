@@ -1104,8 +1104,8 @@ namespace p2sr::tests {
 			for( const demos::demo_position_t& position : placed )
 				points.push_back( { position.m_tick, position.m_origin } );
 			split_t           splits[ 4 ]{ };
-			const std::size_t count  = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, 4 );
-			const bool        zones  = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door" ) == 0 && splits[ 0 ].m_ticks == 13 && splits[ 1 ].m_ticks == 23;
+			const std::size_t count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, 4 );
+			const bool        zones = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door" ) == 0 && splits[ 0 ].m_ticks == 13 && splits[ 1 ].m_ticks == 23;
 
 			// one starting later than its run's start loses what came before.
 			std::vector< demos::demo_position_t > trimmed = positions;
@@ -1116,9 +1116,9 @@ namespace p2sr::tests {
 
 			// a demo without the timer is placed by the run's time: walking_demo
 			// ends at 29, so 40 ticks start 11 before its first.
-			const std::string file = root + "/walk.dem";
+			const std::string                     file = root + "/walk.dem";
 			std::vector< demos::demo_position_t > read;
-			const bool untimed = write_file( file, walking_demo( "sp_a1_intro3" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 && read.front( ).m_tick == -11 &&
+			const bool                            untimed = write_file( file, walking_demo( "sp_a1_intro3" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 && read.front( ).m_tick == -11 &&
 			                     demos::read_run_positions_file( file, true, no_time, read ) && read.size( ) == 30 && read.front( ).m_tick == 0 &&
 			                     !demos::read_run_positions_file( root + "/missing.dem", true, 40, read ) && read.empty( );
 

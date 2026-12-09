@@ -139,8 +139,8 @@ namespace p2sr::demos {
 			// the replay places the run in the demo: by its own timer in single
 			// player, else by its time (#923).
 			std::vector< timer::path_point_t > path;
-			const boards::run_status_t status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count, path, &start );
-			placed                            = status != boards::run_status_t::unreadable;
+			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count, path, &start );
+			placed                                    = status != boards::run_status_t::unreadable;
 			if( status != boards::run_status_t::ready )
 				count = 0;
 

@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · A board run's own-zone splits and the watched demo's agree with the run
+**Decision:** A board run used as the PB and the same demo watched gave different times for the
+player's own zones. Both should give the run's real times, placed in the demo at the right tick
+(its start, the zone entries, and the demo's length against the board's time).
+**Means:** #923: a single player run is placed in its demo by the run's own challenge mode timer,
+which the demo's packets carry, for the board run's splits and the watched demo alike. On
+Propulsion Intro's #1 run that gives 7.30 and 8.33 for the Ramp and Drop zones, the times a live
+drive of the run splits at, not the 7.23 and 8.26 the viewer showed before. Coop demos and demos
+without the timer are still placed by the run's time. `docs/re/demo_playback.md` ("Where a single
+player run sits in its demo") has the evidence.
+
 ### 2026-12-09 · maintainer · A driven player's view is as steady as the runner's
 **Decision:** In the showcase clips the driven player's view moves up and down, and the
 Propulsion Flings drive also looks choppy. Both are bugs: a driven player's view should be as
