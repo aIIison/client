@@ -58,7 +58,7 @@ namespace p2sr::sandbox {
 				log.append( line % 3 == 0 ? console_kind_t::developer : console_kind_t::normal, 0, text );
 			}
 			log.append( console_kind_t::normal, 0, "Map: sp_a1_intro3\nPlayers: 1 (1 max)\n" );
-			log.append( console_kind_t::colored, 0x7FD1B9, "[p2sr] cm timer: 0:12.345 on sp_a1_intro3, a new personal best\n" );
+			log.append( console_kind_t::colored, 0x7FD1B9, "[p2sr] cm timer: 0:24.400 on sp_a1_intro3, a new personal best\n" );
 			log.append( console_kind_t::colored, 0xFF5C5C, "Error: the portal couldn't be placed on that surface\n" );
 			log.append( console_kind_t::normal, 0,
 			            "A long line from the game's console, which wraps on the screen rather than running off its edge, to show how the lines of the output fold when "

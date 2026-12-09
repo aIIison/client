@@ -32,6 +32,7 @@ namespace p2sr::sandbox {
 		static bool resume( void* context, const char* map );
 		static bool open( void* context, const char* screen );
 		static void set_mode( void* context, run_mode_t mode );
+		static bool world_record( void* context, const char* map, std::int32_t& ticks );
 		static void quit( void* context );
 
 		Ui&                       m_ui;

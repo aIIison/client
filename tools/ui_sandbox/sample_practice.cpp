@@ -71,15 +71,15 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	// a made-up WR, as the sandbox's Board tab has it; none is a real player.
+	// Doors' WR on the public boards (2026-12), as the sandbox's Board tab has it.
 	void SamplePractice::partner_run( void* context, const char*, practice::partner_run_t& run ) {
 		const auto* sample = static_cast< SamplePractice* >( context );
 		run.m_player       = sample->m_player;
 		run.m_demo         = sample->m_demo;
 		if( sample->m_demo == recorded_partner::demo_state_t::unknown )
 			return;
-		run.m_ticks = 1054;  // 17.56
-		copy_text( run.m_runners, "Aster 1 & Partner 1 (WR)" );
+		run.m_ticks = 374;  // 6.23
+		copy_text( run.m_runners, "Luke & RealCreative (WR)" );
 	}
 
 	void SamplePractice::set_player_robot( void* context, robot_t robot ) {

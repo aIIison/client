@@ -41,37 +41,39 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
-		// a PB of 9.42 (565 ticks) with Entry at 1.97 and Button at 5.02.
+		// a Portal Carousel PB of 25.45 (1527 ticks) with Entry at 4.50 and
+		// Button at 13.20.
 		// --hud long uses an hour-long PB with a long name, so the captures
 		// show how the split columns handle their longest values (#651).
 		attempt_t pb{ };
 		std::snprintf( pb.m_map, sizeof( pb.m_map ), "sp_a1_intro2" );
 		std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
 		pb.m_result     = attempt_result_t::finished;
-		pb.m_ticks      = m_grow ? 288000 : 565;
+		pb.m_ticks      = m_grow ? 288000 : 1527;
 		pb.m_started_at = 1;
-		const split_t short_splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
+		const split_t short_splits[]{ { "Entry", 270 }, { "Button", 792 }, { "Exit", 1527 } };
 		const split_t long_splits[]{ { "A very long split name that must not overlap anything", 216000 }, { "Button", 252000 }, { "Exit", 288000 } };
 		m_store.record_attempt( pb, m_grow ? long_splits : short_splits, 3 );
 
-		// --hud fullgame: a fullgame PB whose first two maps took 1:30.00 and 2:45.00.
+		// --hud fullgame: a Single Player PB of 58:58.00 whose first two maps
+		// took 5:51.50 and 6:17.80, as a runner some way off the WR (54:54).
 		attempt_t fullgame_pb{ };
 		std::snprintf( fullgame_pb.m_map, sizeof( fullgame_pb.m_map ), "sp_a1_intro1" );
 		std::snprintf( fullgame_pb.m_category, sizeof( fullgame_pb.m_category ), "fullgame:sp" );
 		fullgame_pb.m_result     = attempt_result_t::finished;
-		fullgame_pb.m_ticks      = 300000;
+		fullgame_pb.m_ticks      = 212280;
 		fullgame_pb.m_started_at = 1;
-		const split_t fullgame_splits[]{ { "Container Ride", 5400 }, { "Portal Carousel", 9900 } };
+		const split_t fullgame_splits[]{ { "Container Ride", 21090 }, { "Portal Carousel", 22668 } };
 		m_store.record_attempt( fullgame_pb, fullgame_splits, 2 );
 
 		// this session so far: resets on the way to Button (twice), Entry and
-		// Exit, and finishes in 9.83 and 9.52. the session stats count them
+		// Exit, and finishes in 26.50 and 25.95. the session stats count them
 		// before the timer ends each one, as in the client.
-		// the boards' WR here is a made-up 9.20 (552 ticks).
+		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
 		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t, timer::board_run_t& run ) {
-			run.m_ticks = 552;
+			run.m_ticks = 1418;
 			copy_text( run.m_label, "i spider (WR)" );
 			return true;
 		};
@@ -82,8 +84,8 @@ namespace p2sr::sandbox {
 			const char* names[]{ "Entry", "Button" };
 			m_events.dispatch( cm_timer_start_event_t{ start } );
 			for( std::size_t index = 0; index < reached; ++index )
-				m_timer.split( names[ index ], start + 100 + static_cast< std::int32_t >( index ) * 150 );
-			m_events.dispatch( restart_event_t{ "sp_a1_intro2", start + 400 } );
+				m_timer.split( names[ index ], start + 280 + static_cast< std::int32_t >( index ) * 530 );
+			m_events.dispatch( restart_event_t{ "sp_a1_intro2", start + 1000 } );
 		};
 		const auto finish = [ & ]( std::int32_t start, std::int32_t ticks ) {
 			m_events.dispatch( cm_timer_start_event_t{ start } );
@@ -92,9 +94,9 @@ namespace p2sr::sandbox {
 		reset( 0, 1 );
 		reset( 0, 2 );
 		reset( 0, 0 );
-		finish( 0, 590 );
+		finish( 0, 1590 );
 		reset( 0, 1 );
-		finish( 0, 571 );
+		finish( 0, 1557 );
 
 		// the attempts land in the store on its worker; reopening waits for them.
 		m_store.close( );
@@ -102,11 +104,11 @@ namespace p2sr::sandbox {
 			return false;
 
 		// --hud coop: this player hosts, and the partner on the client has a
-		// PB of 10.00 with Entry at 1.83 and Button at 5.33.
+		// PB of 26.00 with Entry at 4.37 and Button at 13.50.
 		if( coop ) {
-			const split_t partner[]{ { "Entry", 110 }, { "Button", 320 }, { "Exit", 600 } };
+			const split_t partner[]{ { "Entry", 262 }, { "Button", 810 }, { "Exit", 1560 } };
 			char          value[ coop::max_pb_setting + 1 ];
-			if( !coop::format_pb_setting( "sp_a1_intro2", 600, partner, 3, value, sizeof( value ) ) )
+			if( !coop::format_pb_setting( "sp_a1_intro2", 1560, partner, 3, value, sizeof( value ) ) )
 				return false;
 			m_partner_pb = value;
 
@@ -177,8 +179,8 @@ namespace p2sr::sandbox {
 				m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 				m_events.dispatch( level_end_event_t{ map, to } );
 			};
-			play( "sp_a1_intro1", 100, 100 + 5300 );
-			play( "sp_a1_intro2", 0, 4739 );
+			play( "sp_a1_intro1", 100, 100 + 21150 );
+			play( "sp_a1_intro2", 0, 1657 );
 			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro3" );
 			m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
 			m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
@@ -187,7 +189,7 @@ namespace p2sr::sandbox {
 			return true;
 		}
 
-		// a run of Portal Carousel 7.31 in, two splits done, ahead of the PB.
+		// a run of Portal Carousel 18.00 in, two splits done, ahead of the PB.
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro2" );
 		m_state.m_challenge_mode = true;
 		timer::comparison_t comparison{ };
@@ -199,10 +201,10 @@ namespace p2sr::sandbox {
 			m_timer.split( "A very long split name that must not overlap anything", 1000 + 216000 );
 			m_timer.split( "Button", 1000 + 252000 );
 		} else {
-			m_timer.split( "Entry", 1115 );
-			m_timer.split( "Button", 1292 );
+			m_timer.split( "Entry", 1264 );
+			m_timer.split( "Button", 1781 );
 		}
-		m_state.m_tick = 1000 + ( m_grow ? 288000 : 438 );
+		m_state.m_tick = 1000 + ( m_grow ? 288000 : 1080 );
 
 		m_clean = layout == "clean";
 		if( m_clean || layout == "demo" ) {

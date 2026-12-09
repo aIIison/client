@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "sandbox_common.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <chrono>
 #include <cstdio>
@@ -46,17 +47,18 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
-		// a short history: Portal Carousel (565 ticks is 9.42) and two older PBs.
+		// a short history: Portal Carousel (1527 ticks is 25.45) and two
+		// older PBs, Secret Panel and Smooth Jazz.
 		const std::int64_t now = unix_time( );
 		m_store.begin_session( now - 4320 );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 504, now - 4000 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 482, now - 3900 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 640, now - 3000 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 637, now - 2900 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 4000 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 852, now - 3900 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1380, now - 3000 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1359, now - 2900 ), nullptr, 0 );
 		for( int index = 0; index < 6; ++index )
-			m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::reset, 200 + index, now - 600 + index ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 572, now - 300 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 565, now - 120 ), nullptr, 0 );
+			m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::reset, 400 + 90 * index, now - 600 + 60 * index ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 300 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1527, now - 120 ), nullptr, 0 );
 
 		// the store's writes land on its worker; its cache shows them once
 		// it caught up (reopening would end the session).
@@ -70,7 +72,7 @@ namespace p2sr::sandbox {
 		sources.m_store                  = &m_store;
 		sources.m_config                 = &m_config;
 		sources.m_events                 = &m_events;
-		sources.m_actions                = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
+		sources.m_actions                = { &resume, &open, &set_mode, &quit, &world_record, nullptr, nullptr, this };
 		sources.m_actions.m_open_chamber = []( void* context, const char* map ) {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "The challenge mode browser would open at %s", map );
@@ -136,6 +138,15 @@ namespace p2sr::sandbox {
 
 		const run_mode::badge_t badge = sample_badge( sample->m_badge, mode );
 		sample->m_menu.set_badge( badge );
+	}
+
+	// Portal Carousel's WR on the public boards (2026-12), 23.63.
+	bool SampleMenu::world_record( void*, const char* map, std::int32_t& ticks ) {
+		if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
+			return false;
+
+		ticks = ticks_from_centiseconds( 2363, default_interval_per_tick );
+		return true;
 	}
 
 	void SampleMenu::quit( void* context ) {

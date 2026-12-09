@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · Sample data looks like real runs; a fresh main menu picture
+**Decision:** The README's main menu picture should show the current client, and so should any
+other picture that has fallen behind. The ui_sandbox samples behind those pictures should look
+like real runs: times no runner could get, such as a 9 s PB on Portal Carousel, are wrong.
+World records come from the public boards, PBs sit a little slower than them, splits add up,
+deltas match their colours and only a segment that beats the best is a gold.
+**Means:** #924: every ui_sandbox sample (menu, challenge mode browser and boards, HUD, finish
+panel, demos, fullgame, practice partner, console) uses the public boards' WRs and their
+runners' names (speedrun.com's times for fullgame), with made-up PBs, attempts and ranks where such
+times place. `docs/images/main-menu.png` and the wiki pictures that show sample times were
+captured again.
+
 ### 2026-12-09 · maintainer · A driven player's view is as steady as the runner's
 **Decision:** In the showcase clips the driven player's view moves up and down, and the
 Propulsion Flings drive also looks choppy. Both are bugs: a driven player's view should be as

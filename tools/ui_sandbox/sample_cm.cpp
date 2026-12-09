@@ -20,27 +20,35 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// the mockup's chapter 1, and a coop chamber: PB and WR in seconds (0 for none), attempts and board rank.
+		// chapter 1, Incinerator and a coop chamber, as the public boards had
+		// them (2026-12): the WR and its runner, and the board's time at the
+		// player's rank plus 40, where the sample board ends. the player's PB,
+		// attempts and rank are made up but where such a PB ranks; 0 for none.
 		struct sample_chamber_t {
 			const char*  m_map;
 			double       m_pb;
 			double       m_world_record;
+			const char*  m_holder;
+			double       m_tail;
 			std::int32_t m_attempts;
 			std::int32_t m_rank;
 		};
 
 		constexpr sample_chamber_t chambers[]{
-		    { "sp_a1_intro1", 13.92, 12.40, 84, 211 },
-		    { "sp_a1_intro2", 9.42, 8.83, 211, 142 },
-		    { "sp_a1_intro3", 7.15, 6.88, 57, 96 },
-		    { "sp_a1_intro4", 10.61, 9.97, 133, 178 },
-		    { "sp_a1_intro5", 12.30, 11.02, 96, 240 },
-		    { "sp_a1_intro6", 14.77, 13.55, 40, 305 },
-		    { "sp_a1_intro7", 8.04, 7.60, 162, 121 },
-		    { "sp_a1_wakeup", 0.0, 52.70, 0, 0 },
-		    { "sp_a2_intro", 18.92, 17.21, 22, 266 },
-		    { "mp_coop_doors", 24.10, 17.56, 31, 4 },
+		    { "sp_a1_intro1", 346.95, 344.73, "MilkyFrenchToast", 347.36, 23, 146 },
+		    { "sp_a1_intro2", 25.45, 23.63, "i spider", 25.93, 211, 81 },
+		    { "sp_a1_intro3", 24.40, 22.43, "i spider", 24.90, 57, 74 },
+		    { "sp_a1_intro4", 22.65, 20.76, "i spider", 23.28, 133, 67 },
+		    { "sp_a1_intro5", 13.05, 12.08, "i spider", 13.35, 96, 84 },
+		    { "sp_a1_intro6", 21.85, 19.98, "i spider", 22.48, 40, 67 },
+		    { "sp_a1_intro7", 14.20, 12.40, "Kendal", 15.76, 162, 39 },
+		    { "sp_a1_wakeup", 0.0, 163.03, "Jythonscript", 171.86, 0, 0 },
+		    { "sp_a2_intro", 34.60, 31.84, "Throw", 36.84, 48, 34 },
+		    { "mp_coop_doors", 8.15, 6.23, "Luke", 8.61, 31, 52 },
 		};
+
+		// the coop WR's second runner.
+		constexpr const char* coop_holder = "RealCreative";
 
 		// the player's own board times (#166): Container Ride is better on the
 		// board than the local PB, Portal Carousel the same run, and Wakeup
@@ -53,24 +61,24 @@ namespace p2sr::sandbox {
 		};
 
 		constexpr sample_score_t board_times[]{
-		    { "sp_a1_intro1", "62761", 1385, "2026-09-14T19:02:11" },
-		    { "sp_a1_intro2", "62758", 941, "2026-11-20T21:40:05" },
-		    { "sp_a1_wakeup", "62759", 5413, "2025-12-02T17:15:48" },
+		    { "sp_a1_intro1", "62761", 34680, "2026-09-14T19:02:11" },
+		    { "sp_a1_intro2", "62758", 2545, "2026-11-20T21:40:05" },
+		    { "sp_a1_wakeup", "62759", 17015, "2025-12-02T17:15:48" },
 		};
 
 		constexpr sample_score_t carousel_changes[]{
-		    { "sp_a1_intro2", "62758", 941, "2026-11-20T21:40:05" },
-		    { "sp_a1_intro2", "62758", 988, "2025-06-12T18:31:27" },
-		    { "sp_a1_intro2", "62758", 1015, "2025-03-01T14:03:59" },
+		    { "sp_a1_intro2", "62758", 2545, "2026-11-20T21:40:05" },
+		    { "sp_a1_intro2", "62758", 2588, "2025-06-12T18:31:27" },
+		    { "sp_a1_intro2", "62758", 2695, "2025-03-01T14:03:59" },
 		};
 
 		// the player on the fake boards.
 		constexpr const char* sample_profile = "76561198000000042";
 
-		// made-up runners for the fake boards; none is a real player.
+		// made-up runners below the WR; none is a real player.
 		constexpr const char* runner_names[]{ "Aster", "Bramble", "Cobalt", "Dune", "Ember", "Fennel", "Garnet", "Hollow", "Indigo", "Juniper", "Kestrel", "Lumen" };
 
-		// the 16 finished attempts the mockup draws; the 12th is the PB.
+		// the 16 finished attempts the chart draws; the 12th is the PB.
 		constexpr std::size_t finished_count = 16;
 		constexpr std::size_t pb_attempt     = 11;
 
@@ -113,9 +121,9 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
-		// each chamber's attempts: resets, then the mockup's 16 finished
-		// times (its own made-up spread above the PB). an imported player
-		// has played none here yet.
+		// each chamber's attempts: resets, then 16 finished times, the PB and
+		// a made-up spread above it of up to 8% (2 s at most). an imported
+		// player has played none here yet.
 		std::uint32_t total{ };
 		for( std::size_t index = 0; !imported && index < sizeof( chambers ) / sizeof( chambers[ 0 ] ); ++index ) {
 			const sample_chamber_t& chamber  = chambers[ index ];
@@ -125,19 +133,22 @@ namespace p2sr::sandbox {
 			for( std::int32_t run = 0; run < finished; ++run ) {
 				const double noise   = std::sin( ( run + 1 ) * 12.9898 + ( index + 1 ) * 78.233 ) * 43758.5453;
 				const double pb      = chamber.m_pb + m_longer;
-				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.08 + ( noise - std::floor( noise ) ) * 1.9;
+				const double spread  = std::min( 2.0, chamber.m_pb * 0.08 );
+				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.05 + ( noise - std::floor( noise ) ) * spread;
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ) ), nullptr, 0 );
 			}
 			total += static_cast< std::uint32_t >( chamber.m_attempts );
 		}
 
 		// the writes land on the store's worker; its cache shows them once it
-		// caught up with the last chamber.
-		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-		chamber_stats_t last{ };
+		// caught up with Incinerator, the last single player chamber.
+		const sample_chamber_t& incinerator = chambers[ 8 ];
+		const auto              deadline    = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
+		chamber_stats_t         last{ };
 		if( imported )
 			import_times( );
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( "sp_a2_intro", timer::cm_category, last ) || ( imported ? last.m_board_pb_ticks == no_time : last.m_attempts < 22 ) ) )
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( incinerator.m_map, timer::cm_category, last ) ||
+		                                                         ( imported ? last.m_board_pb_ticks == no_time : last.m_attempts < static_cast< std::uint32_t >( incinerator.m_attempts ) ) ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		if( imported )
 			std::printf( "sample store: imported from the boards\n" );
@@ -184,7 +195,7 @@ namespace p2sr::sandbox {
 		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
-		// the mockup selects Portal Carousel: it is the chamber Continue offers.
+		// the browser selects Portal Carousel: it is the chamber Continue offers.
 		Config&            config  = m_chambers.config( );
 		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		config.set_text( chamber, stats.empty( ) ? "sp_a1_intro2" : stats.c_str( ) );
@@ -246,14 +257,15 @@ namespace p2sr::sandbox {
 		return static_cast< SampleChambers* >( context )->m_boards.lookup( map, entry );
 	}
 
-	// each chamber's board: the mockup's WR first, made-up runners a few
-	// hundredths apart, and the player at the mockup's rank with their PB.
+	// each chamber's board: the real WR first, made-up runners spread up to
+	// the board's time 40 places below the player, quickly at first as on
+	// the real boards, and the player at their rank with their PB.
 	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers ) {
 			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
 			const double                              pb      = chamber.m_pb > 0.0 ? chamber.m_pb + m_longer : 0.0;
 			const double                              record  = chamber.m_world_record + m_longer * 0.2;
-			const double                              slowest = pb > 0.0 ? pb : record * 1.2;
+			const double                              slowest = chamber.m_tail + m_longer;
 			std::vector< leaderboard::board_entry_t > entries( static_cast< std::size_t >( places ) );
 			for( std::int32_t place = 0; place < places; ++place ) {
 				leaderboard::board_entry_t& entry = entries[ static_cast< std::size_t >( place ) ];
@@ -261,13 +273,16 @@ namespace p2sr::sandbox {
 				const double                share = places > 1 ? static_cast< double >( place ) / ( places - 1 ) : 0.0;
 				entry                             = { };
 				entry.m_rank                      = place + 1;
-				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? pb : record + ( slowest - record ) * share * 1.4 ) * 100.0 ) );
+				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? pb : record + ( slowest - record ) * std::pow( share, 0.6 ) ) * 100.0 ) );
 				entry.m_runner_count              = 1;
 				entry.m_portals                   = -1;
 				leaderboard::runner_t& runner     = entry.m_runners[ 0 ];
 				if( you ) {
 					copy_text( runner.m_profile, sample_profile );
 					copy_text( runner.m_name, "You" );
+				} else if( place == 0 ) {
+					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800000%04d", static_cast< int >( place ) );
+					copy_text( runner.m_name, chamber.m_holder );
 				} else {
 					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800000%04d", static_cast< int >( place ) );
 					std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d", runner_names[ static_cast< std::size_t >( place ) % ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ], static_cast< int >( place + 1 ) );
@@ -278,7 +293,10 @@ namespace p2sr::sandbox {
 				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
 					entry.m_runner_count = 2;
 					entry.m_roles        = place % 5 != 4;
-					std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
+					if( place == 0 )
+						copy_text( entry.m_runners[ 1 ].m_name, coop_holder );
+					else
+						std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
 					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
 				}
 				if( place % 3 == 0 )
@@ -320,7 +338,7 @@ namespace p2sr::sandbox {
 	}
 
 	// what the boards would answer for the player: their PB on every
-	// chamber they finished (the mockup's PBs, set a few days apart) and
+	// chamber they finished (the sample PBs, set a few days apart) and
 	// Portal Carousel's changelog, written the way the import writes them.
 	void SampleChambers::import_times( ) {
 		std::vector< leaderboard::score_t > scores;
