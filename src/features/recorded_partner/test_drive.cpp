@@ -254,8 +254,9 @@ namespace p2sr::recorded_partner {
 		    !view_at( demo.m_commands, demo.m_moments, demo.m_lag > 0 ? demo.m_lag : 0, drive.m_drawn, frame.m_run_view ) )
 			return;
 		// the client draws its player between the last two positions it got;
-		// in Solo Co-op the view drawn last is the other player's.
-		if( !near_line( frame.m_eye, drive.m_server_before, player.m_position, own_view ) )
+		// in Solo Co-op the view drawn last is the other player's. a longer
+		// step (a portal, a slow frame) can't tell them apart.
+		if( !within( drive.m_server_before, player.m_position, portal_step ) || !near_line( frame.m_eye, drive.m_server_before, player.m_position, own_view ) )
 			return;
 		frame.m_run    = path.m_position;
 		frame.m_portal = path.m_portal;
