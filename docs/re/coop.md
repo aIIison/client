@@ -1795,6 +1795,26 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
   come with the class baseline's name `crusher_1_fizzler` and then an empty one.
   **Confidence:** observed (both demos of both runs agree on every change once this is done).
+- **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
+  merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
+  both demos.
+
+  | Run | Gate | Opens | Closes |
+  |---|---|---|---|
+  | Lasers (67590 blue, 67591 orange), run start 321 | `airlock_1-door1` (four panels) | 678 | 895 |
+  | | `airlock_1-door2` | 943 | |
+  | | `move_stairs1` | 1291 | 1318 (stopped) |
+  | | `@exit_door` | 1347 | |
+  | | blue portal 1 | 554, again 750 and 1141 | |
+  | | blue portal 2 | 603, again 777 and 1175 | |
+  | | orange portal 1 / 2 | 519, 1167 / 670, 1289 | |
+  | Laser Crusher (156180 blue, 156179 orange), run start 384 (the host's timer) | `@exit_door` (two halves) | 885, 501 ticks into the run | |
+  | | orange portal 1 / 2 | 640 / 876 | |
+
+  All four portals in Lasers go at 1008 to 1024 (the fizzler before the stairs). The airlock's
+  panels change 6 ticks apart in turn: the gate opens with the first one. Laser Crusher has no
+  blue portal and no fizzler gate. Its exit door's opening is in both demos once a re-entering
+  entity's stale class baseline is passed over (above).
 - **The run's two drops on Lasers:** held to the packet at 638, the first one without it 641; the
   cube fell 10 units straight down from where it was let go, no further along the carry, and
   slept at 686 at (-1792.2, -190.3, -557.5). The second: held to 1121, dropped by 1124, asleep at
