@@ -319,27 +319,59 @@ p2sr_test_drive off
 - It starts at the next level start of the demo's map and lets go on any other map.
 - It never takes the recorded partner's player.
 - A missing file, or a demo without inputs and positions, is refused with a console line.
-- The run's start comes from `run ticks` when given (as the partner's from the board).
-- Without them, a demo whose last command lies within a second of the partner's is of the same
-  coop run. It shares the partner's clock, as both runners' demos have the same server ticks.
-- Otherwise the run starts at the demo's first packet.
+- **The run's clock (#916).** The run starts where its own challenge mode timer did:
+  `demos::read_runner` reads the first player's `fNumSecondsTaken` from the demo's packets
+  ([demo_playback.md](re/demo_playback.md#the-runs-own-timer-and-crouch-in-a-demo)).
+  - When our timer starts, that server tick stands for the run's start, so the run's elevator
+    and the time before its first move play too.
+  - Each tick after that, the run is where its timer had counted as many ticks as ours
+    (`Replay::timer_ticks`), so the two timers stay together.
+  - The recorded partner does the same with its demo.
+- Without the run's timer, the start comes from `run ticks` when given (as the partner's from
+  the board). Without them, a demo whose last command lies within a second of the partner's is of
+  the same coop run and shares the partner's clock, as both runners' demos have the same server
+  ticks. Otherwise the run starts at the demo's first packet.
+- **The view (#916).** Each frame the client's view is set to the run's view for the tick the
+  next frame is drawn at (`EngineBridge::set_view_angles`, `IVEngineClient::SetViewAngles`).
+  - That is the angles of the run's packet at that tick, which carry a portal's turn and the
+    server's own view changes. Between a guest's packets, its command's angles are used.
+  - Before, only the server's commands were replaced, so the client's own view stayed where it
+    was.
+- **Steering and crouching (#916).** Steering keeps the player's own vertical velocity and pulls
+  it toward the path. Before, it set the run's recorded velocity outright. Moments are 2 to 4
+  ticks apart, so that velocity held a jump's upward speed a tick before the jump. It lifted the
+  player off the ground without the jump, and a crouch held then finished in mid-air, which the
+  game doesn't allow from the ground.
 
-Every 5 seconds of the run it prints where its player is against the run.
+Every 5 seconds of the run it prints where its player is against the run. Each frame it compares
+the client's view with the run's, and its player's crouch with the run's player's (within 3
+ticks). It prints a crouch the run's player didn't have, and the totals when the run ends or the
+drive stops.
 
 In the game (Windows):
 
-- **Coop** (`tests/game/test_drive_coop.cfg`): the WR on Lasers, blue driven from its runner's
-  demo and the recorded partner playing orange.
-  - The drive took the partner's clock (server tick 342 against its own first packet's 112).
-  - It was 0.0 to 0.3 units off the run at each check.
-  - Both robots placed their portals.
-  - The partner's cube lit the first laser socket.
-  - Both reached the end flags.
-- **Single player** (`tests/game/test_drive_sp.cfg`): a board run of Triple Laser in challenge mode.
-  - It placed the run's portals, was 0.2 units off at its check, and finished the chamber.
-  - Without the run's time, an SP board demo starts some way after the level (here 180
-    ticks), so the first tick moves the player from the elevator onto the run. Give
-    `run ticks` to line the two up.
+- **Coop** (`tests/game/test_drive_coop.cfg`): the WR on Lasers (board 18.28), blue driven from
+  its runner's demo and the recorded partner playing orange.
+  - Both runs start at the run's timer start, server tick 321.
+  - The drive was 0.0 to 1.2 units off the run at each check. Both robots placed their portals,
+    the partner's cube lit the first laser socket, and both reached the end flags.
+  - The game's own result was 1096 ticks (18.26): the board's 1097 less one tick. Before #916 it
+    was 17.80. The run started 21 ticks late, at its last packet less its time.
+  - View: 1102 frames, 0.009 degrees apart on average and 3.3 at most, 4 further than 1 degree.
+  - Crouch: none where the run's player had none.
+- **Single player** (`tests/game/test_drive_sp.cfg`): a board run of Triple Laser in challenge
+  mode (board 9.51).
+  - The run now starts at its timer's start, server tick 96, with the arrival elevator.
+    Before #916 it started at 250: packets before 150 open with `svc_Sounds`, not `NET_Tick`, so
+    their ticks weren't read, and the player was moved out of the elevator at the bottom.
+  - Our elevator is about 100 units behind the run's when the run's first command comes. The
+    drive pulls the player back 4 times on the way down, then it is 1.6 units off.
+  - It placed the run's portals and finished the chamber at 570 ticks (9.50): the board's 571
+    less one tick.
+  - View: 284 frames, 1.23 degrees apart on average, 5 further than 1 degree. All 5 are at the
+    run's two portal crossings: the crossing turns the view for one frame, and the client
+    smooths it for a few frames after.
+  - Crouch: 4 frames, all where the run's player crouched too (the two portal crossings).
 
 ## Limits
 

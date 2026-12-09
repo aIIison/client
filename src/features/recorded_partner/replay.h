@@ -93,6 +93,10 @@ namespace p2sr::recorded_partner {
 	// player's own: it names an entity of the recording's game).
 	void command_from( const demos::usercmd_t& recorded, player_command_t& command ) noexcept;
 
+	// the most ticks ahead of the server's a driven player's view is set for:
+	// a frame that took longer is drawn late anyway.
+	inline constexpr std::int32_t max_view_lead{ 4 };
+
 	// what the run's player saw at a tick of the run's clock (#916): the
 	// view of the packet after its command there, which has a portal's turn
 	// and the server's own view changes; between a guest's packets, its
@@ -184,14 +188,14 @@ namespace p2sr::recorded_partner {
 	// timer's, when the demo has it) and the lag (-1: no packet tells), and
 	// from its header the runner and the map.
 	struct replay_demo_t {
-		std::vector< demos::demo_usercmd_t >  m_commands;
-		std::vector< demos::demo_moment_t >   m_moments;
-		std::vector< partner_signal_t >       m_signals;
-		std::vector< partner_drop_t >         m_drops;
-		std::vector< demos::runner_state_t >  m_runner_states;
-		std::int32_t                          m_run_start{ -1 };
-		std::int32_t                          m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
-		std::int32_t                          m_lag{ -1 };
+		std::vector< demos::demo_usercmd_t > m_commands;
+		std::vector< demos::demo_moment_t >  m_moments;
+		std::vector< partner_signal_t >      m_signals;
+		std::vector< partner_drop_t >        m_drops;
+		std::vector< demos::runner_state_t > m_runner_states;
+		std::int32_t                         m_run_start{ -1 };
+		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
+		std::int32_t                         m_lag{ -1 };
 		robot_t                              m_robot{ robot_t::none };  // the recording player's in coop
 		char                                 m_runner[ 64 ]{ };
 		char                                 m_map[ max_map_name ]{ };
@@ -273,6 +277,10 @@ namespace p2sr::recorded_partner {
 		// ours. in coop it starts again once both players are in, as the
 		// run's did; the last start counts.
 		void timer_started( std::int32_t tick );
+		// each tick: the run is where its timer counted the ticks ours has
+		// (#916), so a tick our timer missed doesn't put the run ahead of
+		// it. only for a demo with its timer; ticks -1 changes nothing.
+		void timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept;
 
 		// the player gets its own controls back; the demo stays for the next
 		// start.
@@ -350,11 +358,11 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_slot{ -1 };
 		replay_demo_t m_demo;
 		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };   // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };    // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };    // the server tick last followed
-		std::int32_t  m_last_sync{ -1 };    // the run's tick of the last command synced for
-		vector_t      m_player_at{ };       // where the player was at the last server tick
+		std::int32_t  m_start_tick{ -1 };  // the server's tick that stands for the run's start
+		std::int32_t  m_last_command{ };   // the run's server tick of its last command
+		std::int32_t  m_last_tick{ -1 };   // the server tick last followed
+		std::int32_t  m_last_sync{ -1 };   // the run's tick of the last command synced for
+		vector_t      m_player_at{ };      // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_pull_backs{ };
 		std::uint32_t m_syncs{ };

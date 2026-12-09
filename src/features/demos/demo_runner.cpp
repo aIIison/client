@@ -19,13 +19,13 @@ namespace p2sr::demos {
 		constexpr std::int64_t flag_ducking{ 1 << 1 };
 
 		struct reading_t {
-			DemoEntities                    m_entities;
-			std::int32_t                    m_player{ first_player };  // the recording player's entity
-			std::int32_t                    m_tick{ -1 };
-			bool                            m_failed{ };
-			float                           m_seconds{ -1.0f };  // sent in this packet; -1 when not
-			std::int64_t                    m_flags{ };
-			bool                            m_ducked{ };
+			DemoEntities                   m_entities;
+			std::int32_t                   m_player{ first_player };  // the recording player's entity
+			std::int32_t                   m_tick{ -1 };
+			bool                           m_failed{ };
+			float                          m_seconds{ -1.0f };  // sent in this packet; -1 when not
+			std::int64_t                   m_flags{ };
+			bool                           m_ducked{ };
 			std::vector< runner_state_t >* m_states{ };
 		};
 
@@ -71,7 +71,7 @@ namespace p2sr::demos {
 			if( reading.m_tick < 0 )
 				return;
 
-			const runner_state_t state{ reading.m_tick, reading.m_seconds, reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0, ( reading.m_flags & flag_on_ground ) != 0 };
+			const runner_state_t           state{ reading.m_tick, reading.m_seconds, reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0, ( reading.m_flags & flag_on_ground ) != 0 };
 			std::vector< runner_state_t >& states = *reading.m_states;
 			reading.m_seconds                     = -1.0f;
 			if( !states.empty( ) && states.back( ).m_tick == state.m_tick )

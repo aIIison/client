@@ -369,6 +369,12 @@ namespace p2sr {
 		bool set_view_angles( std::int32_t player, const vector_t& angles ) noexcept;
 		bool view_angles( std::int32_t player, vector_t& angles ) noexcept;
 
+		// the ticks the challenge mode timer has counted this attempt, as of
+		// the last server tick; -1 when it isn't running or isn't known.
+		std::int32_t cm_timer_ticks( ) const noexcept {
+			return m_cm_timer.ticks( );
+		}
+
 		// one player (0 blue, 1 orange) as the server had it at its last
 		// tick, whichever of them the keyboard plays (the game state names
 		// them from the controlled one's side): m_known is false when that

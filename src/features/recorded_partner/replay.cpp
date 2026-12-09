@@ -159,7 +159,7 @@ namespace p2sr::recorded_partner {
 		const auto         moment      = std::lower_bound( moments.begin( ), moments.end( ), moment_tick, []( const demos::demo_moment_t& one, std::int32_t wanted ) {
             return one.m_tick < wanted;
         } );
-		angles = moment != moments.end( ) && moment->m_tick == moment_tick ? moment->m_angles : command->m_command.m_angles;
+		angles                         = moment != moments.end( ) && moment->m_tick == moment_tick ? moment->m_angles : command->m_command.m_angles;
 		return true;
 	}
 
@@ -390,6 +390,12 @@ namespace p2sr::recorded_partner {
 		return m_source_set;
 	}
 
+	void Replay::timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept {
+		if( m_source_set && m_start_tick >= 0 && ticks >= 0 && m_demo.m_timer_start >= 0 ) {
+			m_start_tick = server_tick - ticks;
+		}
+	}
+
 	void Replay::timer_started( std::int32_t tick ) {
 		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
 			return;
@@ -430,7 +436,10 @@ namespace p2sr::recorded_partner {
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, std::int32_t reach, bool signals ) {
 		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
 			return follow_t::none;
-		m_last_tick = server_tick;
+		// the ticks the server ran since the last frame: as many run before
+		// the frame this one sets the view for is drawn.
+		const std::int32_t frame_ticks = m_last_tick >= 0 ? std::clamp( server_tick - m_last_tick, 1, max_view_lead ) : 1;
+		m_last_tick                    = server_tick;
 		if( m_ended || !player.m_known )
 			return follow_t::none;
 		m_player_at = player.m_position;
@@ -442,10 +451,11 @@ namespace p2sr::recorded_partner {
 		}
 		signal( tick, signals );
 		place_drops( tick );
-		// the view of the tick to come: the client's next command has it,
-		// and the frame after it shows it.
+		// the view of the tick the next frame is drawn at: this frame
+		// starts before the server runs its ticks (#916). where the run
+		// crossed a portal, the crossing turns the view for a frame.
 		vector_t view{ };
-		if( m_sources.m_set_view && view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), tick + 1, view ) )
+		if( m_sources.m_set_view && view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), tick + frame_ticks, view ) )
 			m_sources.m_set_view( m_sources.m_context, m_slot, view );
 
 		path_t path{ };

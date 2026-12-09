@@ -49,6 +49,9 @@ namespace p2sr::recorded_partner {
 		player_state_t ( *m_player )( void* context, std::int32_t slot );
 		// a player's view on this client; false when it isn't this client's.
 		bool ( *m_view )( void* context, std::int32_t slot, vector_t& angles );
+		// the ticks our challenge mode timer has counted, -1 when it isn't
+		// running.
+		std::int32_t ( *m_timer_ticks )( void* context );
 		// the recorded partner: the player it drives (-1 none), and its run's
 		// clock on a map (false while it plays none there).
 		std::int32_t ( *m_partner_slot )( void* context );
@@ -82,15 +85,16 @@ namespace p2sr::recorded_partner {
 		// how the player's view and crouch compared with the run's, each
 		// frame of a drive.
 		struct comparison_t {
-			std::uint32_t m_views;          // frames whose view was compared
-			std::uint32_t m_views_off;      // further than view_tolerance
-			float         m_view_most;      // the furthest, in degrees
-			double        m_view_total;     // for the mean
-			std::uint32_t m_crouches;       // frames the player was crouched
-			std::uint32_t m_extra;          // crouched where the run's player wasn't
-			std::uint32_t m_missed;         // not crouched where the run's player was
-			bool          m_extra_before;   // the frame before was such a crouch
-			std::uint32_t m_extra_crouches; // their starts
+			std::uint32_t m_views;           // frames whose view was compared
+			std::uint32_t m_views_off;       // further than view_tolerance
+			float         m_view_most;       // the furthest, in degrees
+			double        m_view_total;      // for the mean
+			std::uint32_t m_crouches;        // frames the player was crouched
+			std::uint32_t m_extra;           // crouched where the run's player wasn't
+			std::uint32_t m_missed;          // not crouched where the run's player was
+			bool          m_extra_before;    // the frame before was such a crouch
+			std::uint32_t m_extra_crouches;  // their starts
+			bool          m_reported;        // the summary was printed
 		};
 
 		struct drive_t {
@@ -107,12 +111,12 @@ namespace p2sr::recorded_partner {
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
 
-		void take( drive_t& drive );
-		void begin( drive_t& drive, const level_start_event_t& event );
-		void share_clock( drive_t& drive, const char* map );
-		void check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void report( const drive_t& drive, const player_state_t& player ) const;
+		void        take( drive_t& drive );
+		void        begin( drive_t& drive, const level_start_event_t& event );
+		void        share_clock( drive_t& drive, const char* map );
+		void        check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void        compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		static void report( drive_t& drive );
 
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };

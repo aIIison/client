@@ -76,6 +76,8 @@ namespace p2sr::recorded_partner {
 
 	void TestDrive::stop( ) {
 		for( drive_t& drive : m_drives ) {
+			if( drive.m_replay.started( ) && !drive.m_compared.m_reported )
+				report( drive );
 			if( drive.m_replay.slot( ) >= 0 )
 				console_print( "[p2sr] test_drive: player %d has its own controls again\n", drive.m_replay.slot( ) );
 			drive.m_replay.clear( );
@@ -204,12 +206,12 @@ namespace p2sr::recorded_partner {
 		compared.m_extra_before = extra;
 	}
 
-	void TestDrive::report( const drive_t& drive, const player_state_t& player ) const {
-		const Replay&       replay   = drive.m_replay;
-		const comparison_t& compared = drive.m_compared;
-		console_print( "[p2sr] test_drive: player %d's run has ended at %.1f %.1f %.1f (%u pull-backs, %u hard syncs, %u drops placed)\n", replay.slot( ),
-		               static_cast< double >( player.m_position.m_x ), static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ),
-		               replay.pull_backs( ), replay.hard_syncs( ), replay.placed_drops( ) );
+	// once a drive, when its run ends or it stops (a run's flags come before
+	// its demo's last command).
+	void TestDrive::report( drive_t& drive ) {
+		const Replay& replay   = drive.m_replay;
+		comparison_t& compared = drive.m_compared;
+		compared.m_reported    = true;
 		console_print( "[p2sr] test_drive: player %d's view against the run's: %u frames, %.3f degrees apart at most, %.3f on average, %u further than %.1f\n", replay.slot( ),
 		               compared.m_views, static_cast< double >( compared.m_view_most ),
 		               compared.m_views > 0 ? compared.m_view_total / static_cast< double >( compared.m_views ) : 0.0, compared.m_views_off,
@@ -238,14 +240,20 @@ namespace p2sr::recorded_partner {
 			if( !replay.started( ) || !replay.ready( ) )
 				continue;
 			test_drive.share_clock( drive, state.m_map );
+			if( test_drive.m_sources.m_timer_ticks )
+				replay.timer_ticks( state.m_tick, test_drive.m_sources.m_timer_ticks( test_drive.m_sources.m_replay.m_context ) );
 			const player_state_t player = test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, replay.slot( ) );
 			if( state.m_tick != drive.m_last_compared ) {
 				test_drive.check( drive, state.m_tick, player );
 				test_drive.compare( drive, state.m_tick, player );
 				drive.m_last_compared = state.m_tick;
 			}
-			if( replay.follow( state.m_tick, player, default_reach, true ) == follow_t::ended )
-				test_drive.report( drive, player );
+			if( replay.follow( state.m_tick, player, default_reach, true ) == follow_t::ended ) {
+				console_print( "[p2sr] test_drive: player %d's run has ended at %.1f %.1f %.1f (%u pull-backs, %u hard syncs, %u drops placed)\n", replay.slot( ),
+				               static_cast< double >( player.m_position.m_x ), static_cast< double >( player.m_position.m_y ),
+				               static_cast< double >( player.m_position.m_z ), replay.pull_backs( ), replay.hard_syncs( ), replay.placed_drops( ) );
+				test_drive.report( drive );
+			}
 		}
 	}
 

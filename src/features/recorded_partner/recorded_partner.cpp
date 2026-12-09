@@ -276,6 +276,8 @@ namespace p2sr::recorded_partner {
 		if( !armed( ) )
 			return;
 
+		if( m_sources.m_timer_ticks )
+			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
 		const Config&  config = *m_sources.m_config;
 		const follow_t did    = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		if( did == follow_t::ended )

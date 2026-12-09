@@ -722,7 +722,7 @@ namespace p2sr::tests {
 			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false };
 			const vector_t own{ 5.0f, 5.0f, -50.0f };
 			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead ), kept = steer_velocity( ahead.m_position, own, ahead );
-			const bool     steer   = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f;
+			const bool     steer = steered.m_x == 220.0f && steered.m_y == -60.0f && steered.m_z == -20.0f && kept.m_x == 100.0f && kept.m_y == 0.0f && kept.m_z == -50.0f;
 
 			// the hard syncs: a press of attack, attack2 or use, not a hold or
 			// another button.
@@ -1376,6 +1376,7 @@ namespace p2sr::tests {
 			Replay first, second;
 			first.set_sources( sources, "test" );
 			second.set_sources( sources, "test" );
+			blue.m_timer_start = blue.m_run_start;  // as if its timer was read
 			first.use( blue, 0 );
 			second.use( orange, 1 );
 			const bool both = first.start( 1000 ) && second.start( 2000 ) && rig.m_context[ 0 ] == &first && rig.m_context[ 1 ] == &second;
@@ -1387,8 +1388,17 @@ namespace p2sr::tests {
 
 			// #916: our timer's start stands for the run's from then on.
 			first.timer_started( 1003 );
-			const bool timer = first.start_tick( ) == 1003 && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1008, one ) && one.m_angles.m_y == 545.0f && second.start_tick( ) == 2000;
+			bool timer = first.start_tick( ) == 1003 && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1008, one ) && one.m_angles.m_y == 545.0f && second.start_tick( ) == 2000;
+			// each tick, the run is where its timer counted as many ticks as
+			// ours: a tick our timer missed holds the run back; a demo
+			// without its timer keeps its start.
+			first.timer_ticks( 1010, 7 );
+			second.timer_ticks( 2010, 7 );
+			const bool counted = first.start_tick( ) == 1003 && second.start_tick( ) == 2000;
+			first.timer_ticks( 1010, -1 );
+			const bool unknown = first.start_tick( ) == 1003;
 			first.timer_started( 1000 );
+			timer = timer && counted && unknown;
 
 			player_state_t strayed{ };
 			strayed.m_known    = true;
@@ -1419,8 +1429,8 @@ namespace p2sr::tests {
 			                                                 { 322, 1.0f / 60.0f, true, true },
 			                                                 { 323, -1.0f, true, false },
 			                                                 { 1433, 1112.0f / 60.0f, false, false } };
-			const float interval = 1.0f / 60.0f;
-			const bool  timer    = demos::timer_start_tick( single, interval ) == 96 && demos::timer_start_tick( coop, interval ) == 321 && demos::timer_start_tick( { }, interval ) == -1 &&
+			const float                                interval = 1.0f / 60.0f;
+			const bool                                 timer    = demos::timer_start_tick( single, interval ) == 96 && demos::timer_start_tick( coop, interval ) == 321 && demos::timer_start_tick( { }, interval ) == -1 &&
 			                   demos::timer_start_tick( { { 10, -1.0f, false, false } }, interval ) == -1;
 			const bool at = demos::runner_at( coop, 111 ) == nullptr && demos::runner_at( coop, 322 )->m_ducked && demos::runner_at( coop, 400 )->m_tick == 323 &&
 			                demos::runner_at( coop, 5000 )->m_tick == 1433;
@@ -1434,8 +1444,8 @@ namespace p2sr::tests {
 				commands[ static_cast< std::size_t >( index ) ].m_command.m_angles.m_y = 10.0f * static_cast< float >( index );
 			}
 			std::vector< demos::demo_moment_t > moments( 1 );
-			moments[ 0 ].m_tick     = 597;
-			moments[ 0 ].m_angles   = { -10.0f, 170.0f, 0.0f };
+			moments[ 0 ].m_tick   = 597;
+			moments[ 0 ].m_angles = { -10.0f, 170.0f, 0.0f };
 			vector_t   view{ };
 			const bool turned  = view_at( commands, moments, 4, 601, view ) && view.m_x == -10.0f && view.m_y == 170.0f;
 			const bool command = view_at( commands, moments, 0, 602, view ) && view.m_y == 20.0f && view_at( commands, moments, 0, 900, view ) && view.m_y == 20.0f &&

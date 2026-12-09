@@ -94,6 +94,10 @@ namespace p2sr::recorded_partner {
 		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 		void ( *m_problem )( void* context, const char* why );
 		void* m_context;
+		// the ticks our challenge mode timer has counted, -1 when it isn't
+		// running (#916): the run plays where its timer had counted as
+		// many. optional.
+		std::int32_t ( *m_timer_ticks )( void* context );
 	};
 
 	class RecordedPartner {
