@@ -49,6 +49,10 @@ namespace p2sr::recorded_partner {
 	// a step of the run's or the drawn eye's this long, in units, crossed a
 	// portal: faster than a player moves in one.
 	inline constexpr float portal_step{ 100.0f };
+	// a frame's view turned less than this, in degrees, stood still; one
+	// turning faster than this, in degrees a second, was in a turn.
+	inline constexpr float still_turn{ 0.002f };
+	inline constexpr float turning_speed{ 30.0f };
 	// how far across from where the client draws the player a drawn eye is
 	// still its own, in units: another player stands at least its width
 	// (32) away.
@@ -74,7 +78,9 @@ namespace p2sr::recorded_partner {
 	// how a drive's drawn eye and view moved against the run's, in steps of
 	// 1/motion_rate s: the root mean square and the most of the difference
 	// up and down and across (units), and turning (degrees); steps where the
-	// run crossed a portal are left out.
+	// run crossed a portal are left out. and frame to frame, the times the
+	// drawn view stood still in a turn (#922): frames turning less than
+	// still_turn between frames turning faster than turning_speed.
 	struct motion_t {
 		std::uint32_t m_steps;
 		float         m_up;
@@ -84,6 +90,8 @@ namespace p2sr::recorded_partner {
 		float         m_turn;
 		float         m_turn_most;
 		std::uint32_t m_hitches;  // steps more than hitch_units off
+		std::uint32_t m_holds;
+		float         m_held;  // seconds, all holds together
 	};
 	motion_t compare_motion( const frame_sample_t* frames, std::size_t count ) noexcept;
 

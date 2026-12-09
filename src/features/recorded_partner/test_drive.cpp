@@ -306,6 +306,31 @@ namespace p2sr::recorded_partner {
 			motion.m_turn_most   = std::max( motion.m_turn_most, turn_off );
 			motion.m_hitches += up_off > hitch_units || across_off > hitch_units ? 1u : 0u;
 		}
+
+		// frame to frame: a still stretch between two turning frames.
+		float still_since{ -1.0f }, speed_before{ };
+		for( std::size_t index = 1; index < count; ++index ) {
+			const frame_sample_t& from  = frames[ index - 1 ];
+			const frame_sample_t& frame = frames[ index ];
+			const float           time  = frame.m_time - from.m_time;
+			if( time <= 0.0f || time > 2.0f / motion_rate || frame.m_portal || from.m_portal ) {
+				still_since = -1.0f;
+				continue;
+			}
+			const float turned = view_apart( frame.m_view, from.m_view );
+			if( turned < still_turn ) {
+				if( still_since < 0.0f && speed_before > turning_speed )
+					still_since = from.m_time;
+				continue;
+			}
+			speed_before = turned / time;
+			if( still_since >= 0.0f && speed_before > turning_speed ) {
+				++motion.m_holds;
+				motion.m_held += from.m_time - still_since;
+			}
+			still_since = -1.0f;
+		}
+
 		if( motion.m_steps > 0 ) {
 			const double steps = static_cast< double >( motion.m_steps );
 			motion.m_up        = static_cast< float >( std::sqrt( up / steps ) );
@@ -335,10 +360,11 @@ namespace p2sr::recorded_partner {
 
 		const motion_t motion = compare_motion( drive.m_frames.data( ), drive.m_frames.size( ) );
 		console_print( "[p2sr] test_drive: player %d's motion against the run's, %u steps of 1/%d s: up and down %.2f units off (most %.2f), across %.2f (most %.2f), "
-		               "turning %.2f degrees (most %.2f), %u steps more than %.0f units off\n",
+		               "turning %.2f degrees (most %.2f), %u steps more than %.0f units off; the view stood still in a turn %u times, %.0f ms in all\n",
 		               replay.slot( ), motion.m_steps, static_cast< int >( motion_rate ), static_cast< double >( motion.m_up ), static_cast< double >( motion.m_up_most ),
 		               static_cast< double >( motion.m_across ), static_cast< double >( motion.m_across_most ), static_cast< double >( motion.m_turn ),
-		               static_cast< double >( motion.m_turn_most ), motion.m_hitches, static_cast< double >( hitch_units ) );
+		               static_cast< double >( motion.m_turn_most ), motion.m_hitches, static_cast< double >( hitch_units ), motion.m_holds,
+		               static_cast< double >( motion.m_held ) * 1000.0 );
 		if( !m_sources.m_user_data || drive.m_frames.empty( ) )
 			return;
 

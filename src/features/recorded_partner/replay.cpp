@@ -180,6 +180,24 @@ namespace p2sr::recorded_partner {
 		vector_t   next{ };
 		if( !view_at( commands, moments, moments_lag, whole, angles ) )
 			return false;
+
+		// between two packets a server step apart, the way from one's view to
+		// the other's (#922): a command's angles between them are a tick off
+		// the packets', so going through them held the view half the step.
+		const double wanted = tick - static_cast< double >( moments_lag );
+		const auto   after  = std::upper_bound( moments.begin( ), moments.end( ), wanted, []( double at, const demos::demo_moment_t& moment ) {
+            return at < static_cast< double >( moment.m_tick );
+        } );
+		if( after != moments.begin( ) && after != moments.end( ) && after->m_tick - ( after - 1 )->m_tick <= max_step ) {
+			const demos::demo_moment_t& from = *( after - 1 );
+			path_t                      step{ };
+			const double                part = ( wanted - static_cast< double >( from.m_tick ) ) / static_cast< double >( after->m_tick - from.m_tick );
+			if( path_at( moments, from.m_tick, step ) && step.m_portal )
+				angles = part > 0.0 ? after->m_angles : from.m_angles;
+			else
+				angles = view_between( from.m_angles, after->m_angles, static_cast< float >( part ) );
+			return true;
+		}
 		if( view_at( commands, moments, moments_lag, whole + 1, next ) )
 			angles = view_between( angles, next, static_cast< float >( tick - static_cast< double >( whole ) ) );
 		return true;

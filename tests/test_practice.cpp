@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -1559,6 +1560,55 @@ namespace p2sr::tests {
 			return between && drawn && partway && started && steered && views && moved;
 		}
 
+		// #922: a run whose packets come a server step (two ticks) apart and
+		// whose commands between them hold the packet before's view: the
+		// view goes evenly from one packet's to the next's, across a portal
+		// it is the next's at once, and between packets too far apart it
+		// goes by the commands. a drawn view standing still in a turn counts.
+		bool test_drive_view_steps( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 630; ++tick ) {
+				const std::int32_t packet = tick - tick % 2;
+				demos::usercmd_t   command{ };
+				command.m_angles = { 0.0f, static_cast< float >( packet - 600 ), 0.0f };
+				demo.m_commands.push_back( { tick, 0, command } );
+				const bool through = tick >= 606;  // through a portal at 606
+				if( tick % 2 == 0 && tick <= 610 ) {
+					const vector_t place{ static_cast< float >( tick - 600 ) + ( through ? 1000.0f : 0.0f ), 0.0f, 0.0f };
+					const vector_t angles{ 0.0f, through ? 90.0f + static_cast< float >( tick - 606 ) : static_cast< float >( tick - 600 ), 0.0f };
+					demo.m_moments.push_back( { tick, place, { 60.0f, 0.0f, 0.0f }, angles, 0, 0, tick } );
+				}
+			}
+			demo.m_moments.push_back( { 620, { 1020.0f, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, { 0.0f, 104.0f, 0.0f }, 0, 0, 620 } );
+			const auto yaw_at = [ & ]( double tick ) {
+				vector_t view{ };
+				return view_at( demo.m_commands, demo.m_moments, 0, tick, view ) ? view.m_y : -1.0f;
+			};
+			const bool even    = yaw_at( 600.5 ) == 0.5f && yaw_at( 601.0 ) == 1.0f && yaw_at( 601.5 ) == 1.5f && yaw_at( 602.0 ) == 2.0f;
+			const bool portal  = yaw_at( 604.0 ) == 4.0f && yaw_at( 605.0 ) == 90.0f && yaw_at( 606.0 ) == 90.0f && yaw_at( 607.0 ) == 91.0f;
+			const bool sparse  = yaw_at( 615.5 ) == 15.0f && yaw_at( 616.5 ) == 16.0f;
+			const bool refused = yaw_at( 599.0 ) == -1.0f;
+
+			// turning a degree each 1/100 s, still for three frames, turning
+			// again: one hold of 3/100 s; standing still at the end isn't one.
+			const float                   yaws[]{ 0.0f, 1.0f, 2.0f, 2.0f, 2.0f, 2.0f, 3.0f, 4.0f, 4.0f, 4.0f };
+			std::vector< frame_sample_t > frames;
+			for( std::size_t index = 0; index < std::size( yaws ); ++index ) {
+				frame_sample_t frame{ };
+				frame.m_time = 0.01f * static_cast< float >( index );
+				frame.m_view = { 0.0f, yaws[ index ], 0.0f };
+				frames.push_back( frame );
+			}
+			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
+			const bool     held   = motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f;
+			if( !( even && portal && sparse && refused && held ) )
+				std::printf( "    drive view steps: even %d (%.3f %.3f) portal %d (%.3f) sparse %d (%.3f) refused %d held %d (%u, %.3f)\n", even,
+				             static_cast< double >( yaw_at( 600.5 ) ), static_cast< double >( yaw_at( 601.5 ) ), portal, static_cast< double >( yaw_at( 605.0 ) ), sparse,
+				             static_cast< double >( yaw_at( 615.5 ) ), refused, held, motion.m_holds, static_cast< double >( motion.m_held ) );
+			return even && portal && sparse && refused && held;
+		}
+
 		// #915: p2sr_test_drive's drive: a wrong player or file is refused; a
 		// demo read starts on its map's level start, not another's, and never
 		// on the recorded partner's player; off gives the controls back.
@@ -1614,6 +1664,7 @@ namespace p2sr::tests {
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
+		    { "practice test drive view steps", test_drive_view_steps },
 		    { "practice recorded partner logic", test_partner_logic },
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
