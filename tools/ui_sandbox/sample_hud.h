@@ -97,6 +97,7 @@ namespace p2sr::sandbox {
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
 		bool                     m_no_bar{ };        // --hud nobar
+		bool                     m_demo{ };          // --hud demo, nobar or clean
 		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string              m_edit_state;
 		std::string              m_select{ "timer" };  // --hud-editor options: the element selected

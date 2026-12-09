@@ -212,7 +212,8 @@ namespace p2sr::sandbox {
 
 		m_clean  = layout == "clean";
 		m_no_bar = layout == "nobar";
-		if( m_clean || m_no_bar || layout == "demo" ) {
+		m_demo   = m_clean || m_no_bar || layout == "demo";
+		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
 			playback.m_ui      = &m_ui;
 			playback.m_events  = &m_events;
@@ -256,6 +257,15 @@ namespace p2sr::sandbox {
 			m_ui.toast( "A notice over the demo" );
 		if( m_clean && m_frame == 30 )
 			m_playback.set_clean( true );
+		// the speed and the inputs at the bottom edge, which the HUD lifts
+		// clear of the bar while it shows (#948).
+		if( m_demo && m_frame == 2 ) {
+			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
+				const std::string& id = m_hud.registry( ).element( index )->m_id;
+				if( id == "speed" || id == "inputs" )
+					m_hud.registry( ).set_visible( index, true );
+			}
+		}
 		if( m_no_bar && m_frame == 30 )
 			m_playback.set_bar_hidden( true );
 		if( m_fullgame_run )
