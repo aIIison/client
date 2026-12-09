@@ -143,12 +143,6 @@ namespace p2sr::game_options {
 			screen.m_model.step( argument_option( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen.publish( );
 		} );
-		event( "bind_values", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen&    screen = screen_of( context );
-			settings::value_row_t row{ };
-			if( screen.m_model.value_row( argument_option( arguments, count ), row ) )
-				screen.m_values.open( row );
-		} );
 		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			if( count >= 2 )
@@ -198,15 +192,13 @@ namespace p2sr::game_options {
 			screen.m_model.revert_video( );
 			screen.publish( );
 		} );
-		// a click on a row moves the keyboard's focus there, without its ring.
-		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       id{ };
-			if( argument_number( arguments, count, id ) && id != screen.m_focus ) {
-				screen.m_focus       = id;
-				screen.m_focus_shown = false;
-				screen.publish( );
-			}
+		// a press on a row moves the keyboard's focus there, without its ring;
+		// the right button opens a number's Key & conditions.
+		event( "press_row", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t id{ -1 };
+			std::int32_t button{ -1 };
+			if( argument_number( arguments, count, id ) && id >= 0 && argument_number( arguments, count, button, 1 ) )
+				screen_of( context ).press_row( id, button );
 		} );
 		// a text field took or lost the focus.
 		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -428,6 +420,19 @@ namespace p2sr::game_options {
 			publish( );
 			return;
 		}
+	}
+
+	void GameOptionsScreen::press_row( std::int32_t option, std::int32_t button ) {
+		const bool moved = option != m_focus;
+		if( moved ) {
+			m_focus       = option;
+			m_focus_shown = false;
+		}
+		if( settings::value_row_t values{ }; button == 1 && m_model.value_row( static_cast< std::size_t >( option ), values ) )
+			m_values.open( values );
+		else if( !moved )
+			return;
+		publish( );
 	}
 
 	// Enter on the focused row: a switch flips, a list opens, a key row

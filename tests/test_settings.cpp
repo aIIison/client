@@ -591,6 +591,34 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// Key & conditions has no button (#914): a right press on a row opens
+		// its menu, a left one doesn't, and a row without one gets none.
+		bool test_row_right_click( ) {
+			fake_client_t     client;
+			Config            config;
+			Ui                ui;
+			FeatureSettings   rows;
+			bool              ok = rows.install( config, client.sources( ) );
+			SettingsScreen    screen( config, ui );
+			RowMenu::source_t source{ };
+			source.m_offers = []( void* context, setting_id_t setting ) {
+				return static_cast< FeatureSettings* >( context )->offers( setting );
+			};
+			source.m_context = &rows;
+			screen.set_row_menu( &FeatureSettings::row_menu, &rows, source );
+			const auto ghost = config.find( "feature_pb_ghost" );
+			const auto dxvk  = config.find( "feature_newer_dxvk" );
+
+			screen.press_row( ghost, 0 );
+			ok = ok && !screen.menu( ).showing( );
+			screen.press_row( dxvk, 1 );
+			ok = ok && !screen.menu( ).showing( );
+			screen.press_row( ghost, 1 );
+			ok = ok && screen.menu( ).showing( ) && screen.menu( ).owner( ) == static_cast< std::int32_t >( ghost ) && screen.menu( ).count( ) > 0;
+			rows.remove( );
+			return ok;
+		}
+
 		// a key's two values (#662): the command and back, the switch between
 		// them, and the bar that takes them.
 		bool test_value_binds( ) {
@@ -916,6 +944,7 @@ namespace p2sr::tests {
 		    { "settings row value binds", test_value_binds },
 		    { "settings number bind kinds", test_number_bind_kinds },
 		    { "settings number row keys", test_number_row_keys },
+		    { "settings row right click", test_row_right_click },
 		    { "settings keyboard rows", test_keyboard_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },

@@ -103,6 +103,17 @@ namespace p2sr::game_options {
 		// otherwise leaves the page. Nothing moves while typing in a field.
 		void key( std::int32_t key, bool shift, bool control );
 
+		// the mouse pressed a row (button as ui_capture's: 0 left, 1 right):
+		// the keyboard's focus moves there without its ring, and the right
+		// button opens a number's Key & conditions (the value-bind bar).
+		// Other rows have none, and a right press on them does nothing more.
+		void press_row( std::int32_t option, std::int32_t button );
+
+		// the value-bind bar Key & conditions opens.
+		const settings::ValueBind& values( ) const noexcept {
+			return m_values;
+		}
+
 		// the pages' data model, as Settings' navigation knows it.
 		ui_model_t handle( ) const noexcept {
 			return m_handle;

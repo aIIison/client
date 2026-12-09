@@ -1219,11 +1219,46 @@ namespace p2sr::tests {
 			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
 		}
 
+		// Key & conditions has no button (#914): a right press on a number
+		// row opens its value-bind bar and moves the focus there; a left
+		// press, or a right one on a switch, doesn't.
+		bool test_row_right_click( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
+				return false;
+
+			std::string printed;
+			const auto  print = []( void* context, const char* line ) {
+                *static_cast< std::string* >( context ) += line;
+			};
+			const char* refresh[]{ "p2sr_options", "refresh" };
+			screen.command( 2, refresh, print, &printed );
+			const auto scale = static_cast< std::int32_t >( screen.model( ).find( "mat_viewportscale" ) );
+			const auto vsync = static_cast< std::int32_t >( screen.model( ).find( "mat_vsync" ) );
+
+			screen.press_row( scale, 0 );
+			const bool left = screen.focus( ) == scale && !screen.values( ).showing( );
+			screen.press_row( vsync, 1 );
+			const bool switch_row = screen.focus( ) == vsync && !screen.values( ).showing( );
+			screen.press_row( scale, 1 );
+			const bool number = screen.focus( ) == scale && screen.values( ).showing( );
+
+			screen.remove( );
+			if( !( left && switch_row && number ) )
+				std::printf( "\n  left=%d switch_row=%d number=%d\n", left, switch_row, number );
+			return left && switch_row && number;
+		}
+
 		constexpr test_t tests[]{
 		    { "game options defaults", test_defaults },
 		    { "game options bind undo", test_bind_undo },
 		    { "game options video trial", test_video_trial },
 		    { "game options keyboard", test_keyboard },
+		    { "game options row right click", test_row_right_click },
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },

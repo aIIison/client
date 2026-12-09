@@ -27,7 +27,9 @@
 		shows something else.
 		The keyboard (#873, GameOptionsScreen::key, the hints under the
 		list) moves focus, a row's option id, with its ring while
-		focus_shown (a click on a row moves it there without the ring). A row with a default (row.resettable)
+		focus_shown (a click on a row moves it there without the ring). A right
+		click on a number row, or Shift+Enter, opens its Key & conditions
+		(the value-bind bar over the top bar). A row with a default (row.resettable)
 		has Reset, which fades in while it differs (row.at_default), and the
 		bar has the page's Restore defaults. A heading with a note (Setting
 		binds while there are none) shows it as the sub-section's empty state. Clear, a key row's Reset and
@@ -206,7 +208,7 @@
 				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; row.page == page ? row.section : -1">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading">{{ row.label }}</div>
 					<div class="empty-state swap" data-if="row.page == page &amp;&amp; row.heading" data-class-hidden="row.note == ''">{{ row.note }}</div>
-					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="point(row.id)">
+					<div class="setting option" number-row="" data-if="row.page == page &amp;&amp; !row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
@@ -224,7 +226,6 @@
 							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
 							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
 							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-							<div class="button small icon-button" data-if="row.kind == 1" data-event-click="bind_values(row.id)"><img src="../../theme/icons/key.tga"/><span class="icon-tip"><span>Key &amp; conditions&#8230;</span></span></div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
@@ -245,7 +246,7 @@
 				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
 				<span class="hint"><span class="kbd">Enter</span>Select</span>
 				<span class="hint"><span class="kbd">Del</span>Reset</span>
-				<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">Right click</span><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
 				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
 				<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 			</div>

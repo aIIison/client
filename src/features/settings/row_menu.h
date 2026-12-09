@@ -9,7 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// a Settings row's menu (#609): right-click a row, or its More button, for
+// a Settings row's menu (#609, "Key & conditions"): right-click a row, or
+// Shift+Enter on it (SettingsScreen::key), for
 // "Only in" (where the row acts) and "Bind" (a key that toggles the row or
 // holds it on or off; for a number, toggles between two values or holds one
 // of them, #903). It looks like the theme's dropdown list: the open
@@ -18,8 +19,9 @@
 // condition picked keeps the menu open, ticked or not; Anywhere clears them.
 // A bind kind closes it and hands over to the page that takes the key. Bound
 // into the settings model next to its rows:
-//   menu_owner, menu_items, menu_open( id ), menu_press( id, button ),
-//   menu_hover( index ), menu_pick( index ), menu_captured( key, button, wheel )
+//   menu_owner, menu_items, menu_hover( index ), menu_pick( index ),
+//   menu_captured( key, button, wheel )
+// The screen hands the row's presses to press( ).
 // Nothing runs while it is closed. All calls on the game thread.
 namespace p2sr::settings {
 	// one entry as RML binds it ({{ item.label }}).

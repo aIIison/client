@@ -167,8 +167,8 @@ namespace p2sr::settings {
 		// main menu does (#872): Up and Down (Home, End) move between rows,
 		// Left and Right change a value (shift: ten steps), Enter or Space
 		// switches a toggle, opens a choice or binds a key, Delete resets,
-		// Shift+Enter opens the row's menu (its "Key & conditions…"
-		// button), and Page Up and Page Down go through the sections, then
+		// Shift+Enter opens the row's menu (Key & conditions, as a
+		// right-click does), and Page Up and Page Down go through the sections, then
 		// the pages.
 		void key( std::int32_t key, bool shift = false );
 
