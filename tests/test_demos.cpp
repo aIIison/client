@@ -383,7 +383,7 @@ namespace p2sr::tests {
 			return ping && point && taunt && refused && alone && names;
 		}
 
-		// #913: a coop demo whose recording player (entity 2) carries a cube
+		// #914: a coop demo whose recording player (entity 2) carries a cube
 		// (entity 5) and drops it: its server class's tables, the instance
 		// baseline that holds its cells, and packets of who holds what and
 		// where the cube is.

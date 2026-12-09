@@ -10,7 +10,7 @@
 
 // the entities in a demo's packets (#856): the server's send tables, from the
 // demo's data tables frame, and each packet's changed entities read with
-// them, so one entity's networked values, or every entity's (#913), can be
+// them, so one entity's networked values, or every entity's (#914), can be
 // followed through the demo.
 // docs/re/coop.md ("A coop demo's entities") has the layouts. for the files
 // in this folder only; never on the game thread's frame path.

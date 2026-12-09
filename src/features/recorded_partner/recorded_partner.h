@@ -34,7 +34,7 @@
 // press of attack, attack2 or use, it is put exactly where the run had it,
 // so the shot or use starts from the recorded eye. What it lets go of is put
 // on the run's recorded path until it comes to rest where the run's did
-// (#913): the demo's entities say what the run's partner carried
+// (#914): the demo's entities say what the run's partner carried
 // (demos/demo_carried.h). All of it runs on the
 // server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
@@ -146,7 +146,7 @@ namespace p2sr::recorded_partner {
 	// the first signal at or after a tick; signals in tick order.
 	std::size_t first_signal( const std::vector< partner_signal_t >& signals, std::int32_t tick ) noexcept;
 
-	// ---- what the partner carried (#913) -------------------------------------------
+	// ---- what the partner carried (#914) -------------------------------------------
 
 	// an object the run's partner let go of: the run's ticks it is put on
 	// its recorded path, from the first tick after the last packet that had
@@ -219,7 +219,7 @@ namespace p2sr::recorded_partner {
 		// gives it back. optional.
 		bool ( *m_name )( void* context, const char* name );
 		// one of the server's entities, and a teleport of it, for what the
-		// partner drops (#913): optional; without them a dropped object goes
+		// partner drops (#914): optional; without them a dropped object goes
 		// where the inputs put it. problem says once why it can't be moved.
 		entity_fn_t m_entity;
 		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-// what the player who recorded a coop demo carried (#913): each object they
+// what the player who recorded a coop demo carried (#914): each object they
 // picked up, when they let go of it and where it went from the pickup until
 // it came to rest, on the server's clock, from the entities in the demo's
 // packets (demo_entities.h). docs/re/coop.md ("What a coop player carries,

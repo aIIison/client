@@ -187,7 +187,7 @@ namespace p2sr {
 		partner_sources.m_name = []( void* context, const char* name ) {
 			return static_cast< Client* >( context )->m_engine.name_second_player( name );
 		};
-		// what the partner drops goes where the run's went (#913).
+		// what the partner drops goes where the run's went (#914).
 		partner_sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 			return static_cast< Client* >( context )->m_engine.server_entity( index, entity );
 		};

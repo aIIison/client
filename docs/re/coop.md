@@ -1718,7 +1718,7 @@ say "(script)".
 - **Confidence:** observed (static for the flags and the callback; in game for the rename and the
   Cloud save).
 
-### What a coop player carries, in its demo (#913)
+### What a coop player carries, in its demo (#914)
 
 What `demos::read_carried` (`src/features/demos/demo_carried.cpp`) reads, so the recorded partner
 can put what it drops where the run's went. Nothing here is a signature or an offset in the game.

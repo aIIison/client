@@ -6,7 +6,7 @@ other robot runs the demo's recorded inputs through the engine's command source 
 demo's position it is steered back to it, beyond the pull-back distance moved back, and each
 recorded shot or use starts from the recorded position (#853). It follows the session's chamber
 changes (#854), and the player picks their robot (#855). What it drops lands where the
-run's did (#913). This document covers what each build-out step changes and
+run's did (#914). This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
 [docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
 [docs/re/demo_playback.md](re/demo_playback.md).
@@ -23,7 +23,7 @@ board demos copied out of the archive (docs/re/coop.md, "A recorded partner's ti
 | The server's tick | every packet starts with `NET_Tick` | the same ticks in both runners' demos |
 | Position and view | each packet's command info | the recording player's own view, as their client predicted it |
 | Key binds of the radial menus | `dem_consolecmd` `+mouse_menu`, `+mouse_menu_taunt` | the ping or taunt picked from them is **not** recorded |
-| The other robot, portals, cubes | the packets' entity updates | read for the runner's taunts (#856) and what they carried (#913) |
+| The other robot, portals, cubes | the packets' entity updates | read for the runner's taunts (#856) and what they carried (#914) |
 
 The host's demo has a packet every tick, and its commands' `tick_count` equals the server's tick.
 The guest's demo has a packet every 3 or 4 ticks, starts 170 to 270 server ticks later than the
@@ -65,7 +65,7 @@ Catapults went from 95 to 16 (below).
 | Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (#853, below) |
 | Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` (#853) |
 | Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot (#853) |
-| Drops a cube in the wrong place | our physics carries it on after the drop | the run's path from the drop to its rest (#913, below) |
+| Drops a cube in the wrong place | our physics carries it on after the drop | the run's path from the drop to its rest (#914, below) |
 
 **Steering (since #853):** within the pull-back distance, each tick sets the partner's velocity
 to the recorded one plus the distance left over 4 ticks (`steer_velocity`), through the engine's
@@ -137,7 +137,7 @@ through the chamber, where before it stayed 2000 units away. Each sync moves the
 units. Left over: each cube the partner drops comes to rest 35 to 40 units further along its
 carrying direction than the run's, which stopped where it was let go. The run's server moved
 the guest's cube differently (it switched between its two carrying modes before each drop).
-#913 puts the dropped object on the run's recorded path (below).
+#914 puts the dropped object on the run's recorded path (below).
 
 Approach informed by PortalRex/p2-practice (reference only, no code taken): its partner never
 replays commands; it places the robot, its portals and what it carries from the run's recorded
@@ -146,13 +146,13 @@ server state, so a guest's latency never arises there. Ours keeps replaying the 
 
 ## What the partner drops
 
-**Before #913:** the partner carried and dropped objects with its inputs alone. Our server let
+**Before #914:** the partner carried and dropped objects with its inputs alone. Our server let
 the cube go on along the carry, where the run's server stopped it where it was let go (the guest's
 cube was switched to the other carrying mode before each drop, docs/re/coop.md, "What a coop
 player carries, in its demo"). On Lasers that left the reflection cube 36 and 42 units from the
 run's, off the laser's socket.
 
-**Since #913:** when the partner's demo loads, `demos::read_carried` reads what its runner carried
+**Since #914:** when the partner's demo loads, `demos::read_carried` reads what its runner carried
 from the demo's entities: the object, the last packet it was in hand, and its path (position and
 angles at each packet) from there until it slept, the other player took it or 10 seconds passed.
 `drops_from` makes each one a drop on the run's clock: from the tick after the last packet in hand
@@ -309,7 +309,7 @@ Settings > Practice > Recorded partner, as now, with:
   portal, standing where the run's robot didn't, a late button), the partner's inputs no longer
   fit. Pull-backs keep it on its path; they can't make it wait for the player.
 - **Cubes and other props** the partner carries follow the inputs while in hand; only from the
-  drop to their rest are they put on the run's path (#913). An object the run's partner never
+  drop to their rest are they put on the run's path (#914). An object the run's partner never
   carried is never moved, nor one of ours more than 96 units from the run's when it is let go.
 - **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
   portals or a moving surface changed what it hits, it lands where it lands, until the portals

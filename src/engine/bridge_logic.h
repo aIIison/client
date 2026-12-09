@@ -242,7 +242,7 @@ namespace p2sr {
 	// refuses are left alone.
 	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept;
 
-	// ---- a server entity for a feature (#913) -----------------------------------
+	// ---- a server entity for a feature (#914) -----------------------------------
 
 	// one of the server's entities as a feature sees it: its class name
 	// (the server's, prop_weighted_cube; it lives as long as the entity),

@@ -845,7 +845,7 @@ namespace p2sr::tests {
 			return std::string( demo.begin( ), demo.end( ) );
 		}
 
-		// #913: what the partner dropped, as drops on the run's clock, and
+		// #914: what the partner dropped, as drops on the run's clock, and
 		// the entity of ours that is the run's.
 		struct drop_world_t {
 			std::vector< server_entity_t > m_entities;  // by index; a null class is none

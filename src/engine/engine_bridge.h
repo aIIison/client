@@ -339,7 +339,7 @@ namespace p2sr {
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 
 		// one of the server's entities by its index (its edict), as a
-		// teleport of it needs to find it (#913): false for none, or when the
+		// teleport of it needs to find it (#914): false for none, or when the
 		// server doesn't run in this process (a coop guest). game thread only.
 		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
 

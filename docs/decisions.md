@@ -18,10 +18,10 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 **Decision:** When the recorded partner lets go of an object, the object should end up where the
 run's did, not where our physics carries it. To get there the partner may move objects in the
 world, but only the ones the run's partner carried or dropped, and only in practice. The engine
-side stays in `engine/`, and the feature turns itself off cleanly when the game can't do it. The
-same contributor's practice tool, which places carried objects from recorded state, is credited
-for the idea; its code isn't used.
-**Means:** #913: the partner reads what its runner carried from the demo's entities
+side stays in `engine/`, and the feature turns itself off cleanly when the game can't do it.
+PortalRex/p2-practice, which places carried objects from recorded state, gets credit for the
+idea. It has no license, so none of its code is used.
+**Means:** #914: the partner reads what its runner carried from the demo's entities
 (`demos::read_carried`) and, from each drop to the object's rest, moves our matching entity onto
 the recorded path (`EngineBridge::move_entity`). `docs/recorded_partner.md`, `docs/re/coop.md`
 and `docs/re/engine_events.md` are updated to match.
