@@ -196,6 +196,7 @@ add_executable(p2sr_tests
   tests/test_config.cpp
   tests/test_timer.cpp
   tests/test_demos.cpp
+  tests/test_partner_gates.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
   tests/test_practice.cpp

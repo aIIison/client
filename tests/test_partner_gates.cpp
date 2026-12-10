@@ -1,0 +1,338 @@
+#include "demos/demo_entities.h"
+#include "demos/demo_gates.h"
+#include "recorded_partner/replay.h"
+#include "files.h"
+#include "test_demo_files.h"
+#include "tests.h"
+#include "text.h"
+#include "user_data.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+// the run's gates read from its demos (#962, docs/recorded_partner_adaptive.md).
+namespace p2sr::tests {
+	namespace {
+		using demos::gate_change_t;
+		using demos::gate_kind_t;
+		using demos::gate_prop_t;
+		using demos::gate_t;
+
+		// feeds a GateTracker one entity's props, packet by packet.
+		struct feed_t {
+			demos::GateTracker           m_tracker;
+			std::vector< gate_change_t > m_changes;
+			std::uint8_t                 m_seen{ demos::seen_by_blue };
+
+			void prop( std::int32_t entity, const char* class_name, const char* name, std::uint32_t type, std::int64_t integer, float number = 0.0f, bool baseline = false ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = type;
+				prop.m_name = name;
+				demos::prop_value_t value{ };
+				value.m_integer = integer;
+				value.m_float   = number;
+				m_tracker.prop( entity, class_name, prop, value, baseline );
+			}
+			void text( std::int32_t entity, const char* class_name, const char* name, const char* text, bool baseline = false ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = demos::prop_string;
+				prop.m_name = name;
+				demos::prop_value_t value{ };
+				copy_text( value.m_text, text );
+				m_tracker.prop( entity, class_name, prop, value, baseline );
+			}
+			void origin( std::int32_t entity, const char* class_name, const vector_t& at ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = demos::prop_vector;
+				prop.m_name = "m_vecOrigin";
+				demos::prop_value_t value{ };
+				value.m_vector = at;
+				m_tracker.prop( entity, class_name, prop, value, false );
+			}
+			void packet( std::int32_t tick ) {
+				m_tracker.packet( tick, m_seen, m_changes );
+			}
+		};
+
+		const gate_t* find_gate( const std::vector< gate_t >& gates, const char* name, std::size_t nth = 0 ) {
+			for( const gate_t& gate : gates ) {
+				if( std::strcmp( gate.m_name, name ) == 0 && nth-- == 0 )
+					return &gate;
+			}
+			return nullptr;
+		}
+
+		std::size_t count_gates( const std::vector< gate_t >& gates, const char* name ) {
+			std::size_t count{ };
+			for( const gate_t& gate : gates )
+				count += std::strcmp( gate.m_name, name ) == 0 ? 1 : 0;
+			return count;
+		}
+
+		bool near_tick( std::int32_t tick, std::int32_t expected, std::int32_t slack = 2 ) {
+			return tick >= expected - slack && tick <= expected + slack;
+		}
+
+		// a door's first value is no change; a later one is; the class
+		// baseline handed to it when it comes back into view is passed over
+		// (its stale name and sequence aren't a change); a float is rounded.
+		bool test_door_changes( ) {
+			feed_t      feed;
+			const char* door = "CDynamicProp";
+			feed.text( 30, door, "m_iName", "", true );  // its class's baseline first
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.text( 30, door, "m_iName", "airlock_1-door1-upper_panel_1" );
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 3 );
+			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.0f );
+			feed.origin( 30, door, { -704.0f, 32.0f, -448.0f } );
+			feed.packet( 100 );
+			const bool first = feed.m_changes.empty( );
+
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );
+			feed.packet( 110 );
+			feed.text( 30, door, "m_iName", "", true );  // back into view
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.packet( 150 );
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );  // a resend of the same value
+			feed.packet( 160 );
+			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.9f );
+			feed.packet( 170 );
+			const bool changed = feed.m_changes.size( ) == 2 && feed.m_changes[ 0 ].m_tick == 110 && feed.m_changes[ 0 ].m_prop == gate_prop_t::sequence &&
+			                     feed.m_changes[ 0 ].m_value == 1 && std::strcmp( feed.m_changes[ 0 ].m_name, "airlock_1-door1-upper_panel_1" ) == 0 &&
+			                     feed.m_changes[ 0 ].m_position.m_y == 32.0f && feed.m_changes[ 0 ].m_entity == 30 && feed.m_changes[ 0 ].m_kind == gate_kind_t::door &&
+			                     feed.m_changes[ 0 ].m_seen == demos::seen_by_blue && feed.m_changes[ 1 ].m_tick == 170 && feed.m_changes[ 1 ].m_prop == gate_prop_t::playback_rate &&
+			                     feed.m_changes[ 1 ].m_value == 1;
+
+			// another class in the same index starts afresh: its first value is no change.
+			feed.text( 30, "CBaseAnimating", "m_iName", "team_door-door" );
+			feed.prop( 30, "CBaseAnimating", "m_nSequence", demos::prop_int, 4 );
+			feed.packet( 180 );
+			const bool fresh = feed.m_changes.size( ) == 2;
+			if( !( first && changed && fresh ) )
+				std::printf( "    door changes: first %d changed %d (%zu) fresh %d\n", first, changed, feed.m_changes.size( ), fresh );
+			return first && changed && fresh;
+		}
+
+		// a named fizzler turned off and on; an unnamed one, or one whose
+		// class baseline alone names it, isn't a gate. a moving part's start
+		// and stop.
+		bool test_fizzler_and_mover( ) {
+			feed_t      feed;
+			const char* fizzler = "CTriggerPortalCleanser";
+			feed.text( 40, fizzler, "m_iName", "crusher_1_fizzler", true );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1, 0.0f, true );
+			feed.text( 40, fizzler, "m_iName", "" );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.text( 41, fizzler, "m_iName", "fizzler_2" );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.text( 42, "CFuncMoveLinear", "m_iName", "move_stairs1" );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.packet( 200 );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.packet( 210 );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 1 );
+			feed.packet( 220 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.packet( 250 );
+
+			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
+			const gate_t*               fizz   = find_gate( gates, "fizzler_2" );
+			const gate_t*               stairs = find_gate( gates, "move_stairs1" );
+			const bool                  ok     = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz && fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 &&
+			                fizz->m_close == 220 && stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 && stairs->m_close == 250 &&
+			                !find_gate( gates, "crusher_1_fizzler" ) && !find_gate( gates, "" );
+			if( !ok )
+				std::printf( "    fizzler and mover: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+			return ok;
+		}
+
+		// a portal placed, placed again elsewhere while up, and gone: each
+		// placement is a gate of whose portal it is, closed by the next.
+		bool test_portals( ) {
+			feed_t      feed;
+			const char* portal = "CProp_Portal";
+			const auto  handle = []( std::int64_t index ) {
+                return index | ( std::int64_t{ 5 } << 11 );
+			};
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.prop( 50, portal, "m_bIsPortal2", demos::prop_int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int, static_cast< std::int64_t >( demos::no_handle ) );
+			feed.packet( 300 );
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int, handle( 2 ) );
+			feed.origin( 50, portal, { 10.0f, 20.0f, 30.0f } );
+			feed.packet( 310 );
+			feed.origin( 50, portal, { 10.5f, 20.0f, 30.0f } );  // not moved: within a unit
+			feed.packet( 320 );
+			feed.origin( 50, portal, { 400.0f, 20.0f, 30.0f } );
+			feed.packet( 330 );
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.packet( 340 );
+
+			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
+			const gate_t*               first  = find_gate( gates, "orange portal 2" );
+			const gate_t*               second = find_gate( gates, "orange portal 2", 1 );
+			const bool                  ok     = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 && first->m_close == 330 &&
+			                first->m_owner == 2 && first->m_position.m_x == 10.0f && second && second->m_open == 330 && second->m_close == 340 &&
+			                second->m_position.m_x == 400.0f && second->m_kind == gate_kind_t::portal;
+			if( !ok )
+				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+			return ok;
+		}
+
+		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
+			gate_change_t made{ };
+			made.m_tick   = tick;
+			made.m_entity = entity;
+			made.m_kind   = gate_kind_t::door;
+			made.m_prop   = prop;
+			made.m_value  = value;
+			copy_text( made.m_name, name );
+			made.m_position = at;
+			made.m_seen     = seen;
+			return made;
+		}
+
+		// both demos' changes: the same one within gate_merge_ticks is one,
+		// at the earlier tick and seen by both; one demo's alone stays. a
+		// door's panels are one gate in their middle, opened by the first
+		// and closed by the first to close.
+		bool test_merge_and_doors( ) {
+			const std::uint8_t           blue = demos::seen_by_blue, orange = demos::seen_by_orange;
+			const gate_prop_t            sequence = gate_prop_t::sequence;
+			std::vector< gate_change_t > changes{
+			    change( 696, 265, "airlock_1-door1-upper_panel_1", sequence, 1, blue, { -704.0f, 32.0f, -448.0f } ),
+			    change( 702, 271, "airlock_1-door1-lower_panel_1", sequence, 1, blue, { -704.0f, -32.0f, -576.0f } ),
+			    change( 913, 265, "airlock_1-door1-upper_panel_1", sequence, 2, blue ),
+			    change( 919, 271, "airlock_1-door1-lower_panel_1", sequence, 2, blue ),
+			};
+			const std::vector< gate_change_t > other{
+			    change( 698, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange, { -704.0f, 32.0f, -448.0f } ),
+			    change( 885, 120, "@exit_door", gate_prop_t::playback_rate, 1, orange, { 1664.0f, -1216.0f, 0.0f } ),
+			    change( 1000, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange ),
+			};
+			demos::merge_changes( changes, other );
+			const bool merged = changes.size( ) == 6 && changes[ 0 ].m_tick == 696 && changes[ 0 ].m_seen == ( blue | orange ) && changes[ 2 ].m_tick == 885 &&
+			                    changes[ 2 ].m_seen == orange && changes.back( ).m_tick == 1000;
+
+			const std::vector< gate_t > gates = demos::gates_from( changes );
+			const gate_t*               door  = find_gate( gates, "airlock_1-door1" );
+			const gate_t*               again = find_gate( gates, "airlock_1-door1", 1 );
+			const gate_t*               exit  = find_gate( gates, "@exit_door" );
+			const bool                  doors = gates.size( ) == 3 && door && door->m_open == 696 && door->m_close == 913 && door->m_position.m_x == -704.0f &&
+			                   door->m_position.m_y == 0.0f && door->m_position.m_z == -512.0f && door->m_seen == ( blue | orange ) && again && again->m_open == 1000 &&
+			                   again->m_close == -1 && exit && exit->m_open == 885 && exit->m_kind == gate_kind_t::door && exit->m_seen == orange &&
+			                   std::strcmp( demos::gate_kind_name( gate_kind_t::fizzler ), "fizzler" ) == 0;
+			if( !( merged && doors ) )
+				std::printf( "    merge and doors: merged %d (%zu) doors %d (%zu)\n", merged, changes.size( ), doors, gates.size( ) );
+			return merged && doors;
+		}
+
+		// a coop demo without gate entities reads to its end with none; one
+		// whose packet can't be read is refused.
+		bool test_built_demo( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
+			add_coop_start( demo, 1 );
+			coop_packet_t packet{ };
+			packet.m_tick        = 100;
+			packet.m_server_tick = 1100;
+			packet.m_enters      = true;
+			packet.m_conditions  = 0;
+			add_coop_packet( demo, packet );
+			add_frame( demo, 7, 200 );
+			std::vector< gate_change_t > changes;
+			const bool                   read = demos::read_gate_changes( demo.data( ), demo.size( ), demos::seen_by_blue, changes ) && changes.empty( );
+
+			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 200 );
+			add_coop_start( broken, 1 );
+			add_frame( broken, 2, 100 );
+			add_int( broken, 1000 );  // a packet longer than the file
+			const bool refused = !demos::read_gate_changes( broken.data( ), broken.size( ), demos::seen_by_blue, changes );
+			if( !( read && refused ) )
+				std::printf( "    built demo: read %d refused %d\n", read, refused );
+			return read && refused;
+		}
+
+		// the board demos of the Lasers and Laser Crusher world records, from
+		// the client's board download (its demo cache, board_<id>.dem) in the
+		// folder P2SR_TEST_DEMOS names; skipped without it (CI has no board
+		// demos, and none are committed).
+		bool read_board_demo( const std::string& folder, const char* id, std::string& bytes ) {
+			return read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 );
+		}
+
+		bool replay_of( const std::string& folder, const char* id, const char* other, std::int32_t slot, recorded_partner::replay_demo_t& demo ) {
+			std::string bytes, other_bytes;
+			if( !read_board_demo( folder, id, bytes ) || !read_board_demo( folder, other, other_bytes ) ||
+			    !recorded_partner::read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, 0, demo ) )
+				return false;
+			recorded_partner::share_timer( reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) ), other_bytes.size( ), demo );
+			return recorded_partner::share_gates( reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) ), other_bytes.size( ), demo );
+		}
+
+		bool test_world_record_demos( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "67591", probe ) ) {
+				std::printf( "    world record gates: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+
+			// Lasers: RealCreative (blue, 67590) and unity (orange, 67591);
+			// the partner plays orange, whose demo has the timer.
+			recorded_partner::replay_demo_t lasers;
+			const bool                      lasers_read = replay_of( folder, "67591", "67590", 1, lasers );
+			const std::vector< gate_t >&    gates       = lasers.m_gates;
+			const gate_t*                   door1       = find_gate( gates, "airlock_1-door1" );
+			const gate_t*                   door2       = find_gate( gates, "airlock_1-door2" );
+			const gate_t*                   exit        = find_gate( gates, "@exit_door" );
+			const gate_t*                   stairs      = find_gate( gates, "move_stairs1" );
+			const gate_t*                   blue1       = find_gate( gates, "blue portal 1" );
+			const gate_t*                   blue2       = find_gate( gates, "blue portal 2" );
+			const gate_t*                   orange1     = find_gate( gates, "orange portal 1" );
+			const std::uint8_t              both        = demos::seen_by_blue | demos::seen_by_orange;
+			const bool                      lasers_ok =
+			    lasers_read && lasers.m_run_start == 321 && door1 && near_tick( door1->m_open, 680 ) && near_tick( door1->m_close, 897 ) && door1->m_seen == both && door2 &&
+			    near_tick( door2->m_open, 945 ) && door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) && exit->m_seen == both && stairs &&
+			    near_tick( stairs->m_open, 1291 ) && blue1 && near_tick( blue1->m_open, 554 ) && blue1->m_owner == 1 && blue2 && near_tick( blue2->m_open, 604 ) && orange1 &&
+			    near_tick( orange1->m_open, 520 ) && orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 && count_gates( gates, "@exit_door" ) == 1;
+
+			// Laser Crusher: Nate (host, blue, 156180) and Lathil (guest,
+			// orange, 156179, without the timer); the partner plays orange.
+			recorded_partner::replay_demo_t crusher;
+			const bool                      crusher_read = replay_of( folder, "156179", "156180", 1, crusher );
+			const gate_t*                   crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
+			const bool                      crusher_ok   = crusher_read && crusher.m_run_start == 384 && crusher_exit && crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
+			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 && find_gate( crusher.m_gates, "orange portal 1" ) &&
+			                        !find_gate( crusher.m_gates, "blue portal 1" );
+			if( !( lasers_ok && crusher_ok ) ) {
+				for( const recorded_partner::replay_demo_t* demo : { &lasers, &crusher } ) {
+					std::printf( "    %s gates (run start %d):\n", demo->m_map, demo->m_run_start );
+					for( const gate_t& gate : demo->m_gates )
+						std::printf( "      %s %s open %d close %d at %.0f %.0f %.0f owner %d seen %d\n", demos::gate_kind_name( gate.m_kind ), gate.m_name, gate.m_open, gate.m_close,
+						             static_cast< double >( gate.m_position.m_x ), static_cast< double >( gate.m_position.m_y ), static_cast< double >( gate.m_position.m_z ),
+						             gate.m_owner, gate.m_seen );
+				}
+			}
+			return lasers_ok && crusher_ok;
+		}
+
+		constexpr test_t tests[]{
+		    { "partner gates door changes", test_door_changes },
+		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
+		    { "partner gates portals", test_portals },
+		    { "partner gates merge and doors", test_merge_and_doors },
+		    { "partner gates built demo", test_built_demo },
+		    { "partner gates world record demos", test_world_record_demos },
+		};
+	}
+
+	// partner gate tests go here, in this file only.
+	test_table_t partner_gates_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

@@ -181,6 +181,12 @@ namespace p2sr::recorded_partner {
 			return m_replay.placed_drops( );
 		}
 
+		// the demo in play, as read: its run's start and gates (#962), for
+		// the test mode's p2sr_partner_gates.
+		const replay_demo_t& replay_demo( ) const noexcept {
+			return m_replay.demo( );
+		}
+
 		// for the Practice screen (#857), in partner_run.cpp: the robot the
 		// player plays (You play; the partner plays the other), and how far
 		// the demo the partner would play on a map got. asking starts its
