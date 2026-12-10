@@ -120,6 +120,21 @@ namespace p2sr {
 				const std::filesystem::path given = std::filesystem::u8path( command.Arg( 2 ) );
 				g_client.m_test_drive.drive( slot, given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / given ).u8string( ), ticks );
 			} );
+		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
+		// player waits that long there, slower than its run, for the recorded
+		// partner to wait for (tests/game/partner_waits_laser_crusher.cfg,
+		// #963).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_drive_hold", "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
+			                             []( const sdk::CCommand& command ) {
+				                             std::int32_t slot{ }, into{ }, ticks{ };
+				                             if( command.ArgC( ) != 4 || !parse_whole( command.Arg( 1 ), slot ) || !parse_whole( command.Arg( 2 ), into ) ||
+				                                 !parse_whole( command.Arg( 3 ), ticks ) ) {
+					                             console_print( "[p2sr] usage: p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>\n" );
+					                             return;
+				                             }
+				                             g_client.m_test_drive.hold( slot, into, ticks );
+			                             } );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
 		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).

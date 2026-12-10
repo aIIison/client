@@ -2,8 +2,10 @@
 
 #include "console.h"
 #include "text.h"
+#include "timer/timer.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -59,7 +61,8 @@ namespace p2sr::recorded_partner {
 		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
-		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this );
+		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
+		                events.add_listener< entity_input_event_t >( &on_input, this );
 		m_installed = ok;
 		if( !ok )
 			remove( );
@@ -221,7 +224,28 @@ namespace p2sr::recorded_partner {
 		                                                                                                             : "placed by the run's time",
 		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
 		               demo.m_drops.size( ) );
+		hold_at_gates( );
 		name_partner( );
+	}
+
+	// the partner waits for the player where its run went through a gate
+	// the player opens (#963): the exit door, which the run went through
+	// once it was open.
+	void RecordedPartner::hold_at_gates( ) {
+		const replay_demo_t& demo = m_replay.demo( );
+		for( const demos::gate_t& gate : demo.m_gates ) {
+			if( !exit_door( gate ) )
+				continue;
+			const std::int32_t tick = hold_tick( gate, demo.m_moments );
+			if( tick < 0 ) {
+				console_print( "[p2sr] recorded_partner: its run didn't go through %s after it opened at server tick %d, so it doesn't wait for it\n", gate.m_name, gate.m_open );
+				continue;
+			}
+			m_replay.hold( tick, -1, gate.m_name );
+			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run) until %s opens; in the run it opened at %d\n", tick, tick - demo.m_run_start,
+			               gate.m_name, gate.m_open );
+			break;
+		}
 	}
 
 	// in a session every coop map arms the partner for it (the same map, a
@@ -279,6 +303,13 @@ namespace p2sr::recorded_partner {
 			partner.frame( *event.m_state, event.m_frame_time );
 	}
 
+	// a gate the partner waits for opened in our game.
+	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
+		auto& partner = *static_cast< RecordedPartner* >( context );
+		if( partner.armed( ) && event.m_target_name && event.m_input_name && opens( event.m_input_name ) )
+			partner.m_replay.gate_opened( event.m_target_name );
+	}
+
 	// where the partner's portals land, to compare with the run's.
 	void RecordedPartner::on_portal( void* context, const portal_placed_event_t& event ) {
 		static_cast< const RecordedPartner* >( context )->m_replay.portal( event );
@@ -308,7 +339,13 @@ namespace p2sr::recorded_partner {
 		const follow_t did    = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		if( did == follow_t::ended ) {
-			say( "The recorded partner's run has ended" );
+			char text[ 96 ];
+			char waited[ 32 ];
+			if( m_replay.waited( ) > 0 && timer::format_time( m_replay.waited( ), waited, sizeof( waited ) ) > 0 )
+				std::snprintf( text, sizeof( text ), "The recorded partner's run has ended, after waiting %s for you", waited );
+			else
+				copy_text( text, sizeof( text ), "The recorded partner's run has ended" );
+			say( text );
 			report_view( );
 		} else if( did == follow_t::pulled_back && m_sources.m_toast && config.toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;

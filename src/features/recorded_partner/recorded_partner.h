@@ -202,6 +202,7 @@ namespace p2sr::recorded_partner {
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
+		static void on_input( void* context, const entity_input_event_t& event );
 
 		bool         arm_map( const char* map );
 		void         drop( );
@@ -211,6 +212,7 @@ namespace p2sr::recorded_partner {
 		void         fetch( );
 		void         fetch_other( );
 		void         take_loaded( );
+		void         hold_at_gates( );
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );

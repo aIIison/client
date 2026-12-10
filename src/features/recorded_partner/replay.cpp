@@ -418,6 +418,25 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool exit_door( const demos::gate_t& gate ) noexcept {
+		return gate.m_kind == demos::gate_kind_t::door && std::strcmp( gate.m_name, "@exit_door" ) == 0;
+	}
+
+	bool opens( const char* input ) noexcept {
+		return std::strcmp( input, "Open" ) == 0;
+	}
+
+	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {
+		const vector_t& at = gate.m_position;
+		if( at.m_x == 0.0f && at.m_y == 0.0f && at.m_z == 0.0f )
+			return -1;
+		for( const demos::demo_moment_t& moment : moments ) {
+			if( moment.m_tick >= gate.m_open && apart( moment.m_position, at ) <= gate_reach )
+				return std::max( moment.m_tick - 1, gate.m_open + hold_after_open );
+		}
+		return -1;
+	}
+
 	Replay::~Replay( ) {
 		clear( );
 	}
@@ -465,6 +484,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::use( replay_demo_t& demo, std::int32_t slot ) {
 		m_slot = slot;
+		m_holds.clear( );
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
 	}
@@ -487,6 +507,13 @@ namespace p2sr::recorded_partner {
 		m_next_signal  = 0;
 		m_drop_tick    = -1;
 		m_next_drop    = 0;
+		m_shift        = 0;
+		m_clock_tick   = -1;
+		for( replay_hold_t& hold : m_holds ) {
+			hold.m_waited  = 0;
+			hold.m_open    = false;
+			hold.m_waiting = false;
+		}
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
@@ -495,6 +522,71 @@ namespace p2sr::recorded_partner {
 		if( !m_source_set )
 			m_source_set = m_slot >= 0 && m_sources.m_set_source && m_sources.m_set_source( m_sources.m_context, m_slot, &command_for, this );
 		return m_source_set;
+	}
+
+	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate ) {
+		replay_hold_t hold{ };
+		hold.m_tick  = tick;
+		hold.m_ticks = ticks;
+		copy_text( hold.m_gate, sizeof( hold.m_gate ), gate );
+		const auto at = std::upper_bound( m_holds.begin( ), m_holds.end( ), tick, []( std::int32_t wanted, const replay_hold_t& one ) {
+			return wanted < one.m_tick;
+		} );
+		m_holds.insert( at, hold );
+	}
+
+	void Replay::gate_opened( const char* gate ) {
+		for( replay_hold_t& hold : m_holds ) {
+			if( hold.m_open || hold.m_ticks >= 0 || std::strcmp( hold.m_gate, gate ) != 0 )
+				continue;
+			hold.m_open = true;
+			if( hold.m_waiting )
+				console_print( "[p2sr] %s: %s opened: the run goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, gate, hold.m_tick, hold.m_waited,
+				               m_shift );
+			else
+				console_print( "[p2sr] %s: %s opened before the run got to it (run tick %d), so it doesn't wait\n", m_name, gate, hold.m_tick );
+		}
+	}
+
+	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
+		return run_tick_for( server_tick, m_start_tick, m_demo.m_run_start ) - m_shift;
+	}
+
+	// a hold is waited at when the run gets to it from before (a run that
+	// jumps past it, a savestate, doesn't go back to it).
+	const replay_hold_t* Replay::hold_at( std::int32_t tick ) const noexcept {
+		for( const replay_hold_t& hold : m_holds ) {
+			if( hold.m_tick > tick )
+				break;
+			if( !hold.m_open && ( hold.m_waiting || m_clock_tick < hold.m_tick ) )
+				return &hold;
+		}
+		return nullptr;
+	}
+
+	std::int32_t Replay::held_tick( std::int32_t server_tick ) {
+		const std::int32_t tick = run_tick( server_tick );
+		for( replay_hold_t& hold : m_holds ) {
+			if( hold.m_tick > tick )
+				break;
+			if( hold.m_open || ( !hold.m_waiting && m_clock_tick >= hold.m_tick ) )
+				continue;
+			if( !hold.m_waiting ) {
+				hold.m_waiting = true;
+				console_print( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate[ 0 ] ? hold.m_gate : "its time" );
+			}
+			const std::int32_t more = tick - hold.m_tick;
+			m_shift += more;
+			hold.m_waited += more;
+			if( hold.m_ticks >= 0 && hold.m_waited >= hold.m_ticks ) {
+				hold.m_open = true;
+				console_print( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
+			}
+			m_clock_tick = hold.m_tick;
+			return hold.m_tick;
+		}
+		m_clock_tick = tick;
+		return tick;
 	}
 
 	void Replay::timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept {
@@ -535,6 +627,9 @@ namespace p2sr::recorded_partner {
 		m_next_signal = m_next_drop = 0;
 		m_ended                     = false;
 		m_pull_backs = m_syncs = m_placed = 0;
+		m_holds.clear( );
+		m_shift      = 0;
+		m_clock_tick = -1;
 	}
 
 	// steered back to the run within the pull-back distance, moved back at
@@ -556,7 +651,7 @@ namespace p2sr::recorded_partner {
 			m_steered_up = 0.0f;
 		m_player_at = player.m_position;
 
-		const std::int32_t tick = run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
+		const std::int32_t tick = held_tick( server_tick );
 		if( tick > m_last_command ) {
 			m_ended = true;
 			return follow_t::ended;
@@ -590,7 +685,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {
-		const std::int32_t server = run_tick_for( server_tick, m_start_tick, m_demo.m_run_start );
+		const std::int32_t server = run_tick( server_tick );
 		return m_command_tick >= m_demo.m_run_start && m_command_tick <= server && server - m_command_tick <= max_step ? m_command_tick : server;
 	}
 
@@ -633,7 +728,7 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
 		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ),
-		               run_tick_for( event.m_tick, m_start_tick, m_demo.m_run_start ) );
+		               run_tick( event.m_tick ) );
 	}
 
 	// the run's pings, countdowns and taunts up to its tick, each once; back
@@ -750,9 +845,21 @@ namespace p2sr::recorded_partner {
 		if( commands.empty( ) || replay.m_start_tick < 0 )
 			return false;
 
-		const std::int32_t run_tick = run_tick_for( tick, replay.m_start_tick, replay.m_demo.m_run_start );
+		const std::int32_t run_tick = replay.run_tick( tick );
 		if( run_tick < replay.m_demo.m_run_start || run_tick > replay.m_last_command )
 			return false;
+
+		// waiting: still, with the run's view and crouch where it waits.
+		if( const replay_hold_t* hold = replay.hold_at( run_tick ) ) {
+			const demos::demo_usercmd_t* there = demos::usercmd_at( commands, hold->m_tick );
+			if( !there )
+				return false;
+			command               = { };
+			command.m_angles      = there->m_command.m_angles;
+			command.m_buttons     = there->m_command.m_buttons & button_duck;
+			replay.m_command_tick = std::max( replay.m_command_tick, hold->m_tick );
+			return true;
+		}
 
 		const demos::demo_usercmd_t* recorded = demos::usercmd_at( commands, run_tick );
 		if( !recorded )
