@@ -72,8 +72,9 @@ scaled by the window height over N:
 - the bracket scale as a float.
 
 A change of the row rewrites the panels already seen (one per split-screen slot). The HUD is built
-before the slot is replaced, so the first non-zero value runs `hud_reloadscheme` once to bring the
-panels through. The dots stay 1 pixel each.
+before the slot is replaced, so while no panel has been seen, a non-zero row or hidden brackets run
+`hud_reloadscheme` to bring the panels through: on the change, and when the fix installs, for a
+value set before then (a saved setting at start-up, #1001). The dots stay 1 pixel each.
 
 ### The dots helper (#774)
 
@@ -181,3 +182,45 @@ answer (`EngineBridge::crosshair_drawn`).
   the callees); `inferred` for the names of the client mode and engine virtuals, from what the
   public SDK's `hud_quickinfo.cpp` checks. Evidence bundle:
   `research/rea/crosshair_should_draw_957.evidence.json` (gitignored).
+
+### Everything that hides the crosshair (#1001)
+
+Read on the same Windows `client.dll` as #957 (SHA-256 `6435058…a8f`) with REA (Ghidra 12.1),
+from `CHUDQuickInfo::ShouldDraw` and Paint. No new signature or offset: the client reads only what
+the #957 hook already returns, and the `hud_quickinfo` console variable by name.
+
+- **Holding an object.** ShouldDraw's client mode check (step 2 above) is
+  `ClientModePortalNormal::ShouldDrawCrosshair`, `0x1028a260`, slot `+0x70` of the client mode
+  vtable `0x107bf404` (the objects at `0x10a08070`, one per split-screen slot, handed out by the
+  getter `0x1028a0a0`). It says no while `GetLocalPlayer( -1 )`'s byte at `+0x1fd4` is set, and
+  otherwise calls the base's, which always says yes (`0x1011d9e0`). The receive table built at
+  `0x10276f80` names that field: `C_Portal_Player::m_bIsHoldingSomething` (`push 0x1fd4` next to
+  its name). So the #957 hook already sees it.
+- **HUD hide bits.** `CHudElement::ShouldDraw` (`0x10130430`) asks `CHud::IsHidden`
+  (`0x1012d1a0`) with the element's bits, `0x100` (`HIDEHUD_CROSSHAIR`, set by the constructor).
+  The bits come from the player's `m_iHideHUD` (`+0x13e0`) or the `hidehud` variable; `0x4`
+  (`HIDEHUD_ALL`) hides every element. Cutscene cameras and map logic that hide the HUD go this
+  way. `HIDEHUD_PLAYERDEAD` (`0x10`) isn't among the element's bits.
+- **The rest of ShouldDraw** (the list above): the bracket textures, `crosshair 0`, the coop
+  radial menu (pings and gestures), the observer mode and target (spectating the partner) and the
+  loading picture.
+- **Paint** (`0x1028bb40`, Panel vtable `0x107c053c` slot 100, reached only through the table):
+  the dots are drawn whenever Paint runs and there's a local player, in white with alpha 255
+  minus the screen fade's (view effects `GetFadeParams`, vtable `0x1078de24` `+8`). Nothing in it
+  reads a held object, a zoom or a taunt. The brackets also need:
+  1. an active weapon (player virtual `+0x3c8`) that is a `CWeaponPortalgun` (RTTI cast);
+  2. `hud_quickinfo` (`0x10a0824c`, int at `+0x30`) not 0;
+  3. the gun able to fire at least one portal (`0x103de820`, `0x103de830`).
+  `hud_quickinfo_swap` (`0x10a082a4`) swaps which side is which colour.
+- **What the client does:** the crosshair and portal indicator draw only while the #957 hook says
+  yes and the game isn't paused; the portal indicator also needs the portal gun able to fire a side
+  (as before) and `hud_quickinfo` on, read through `crosshair_sources_t::m_quickinfo`, never set.
+  Neither function checks a zoom, so zooming keeps both (not checked in game).
+- **Observed in game** (Windows, hidden runs): `tests/game/crosshair_held_object.cfg` (a cube
+  picked up and dropped in sp_a1_intro2: the hook says no while it's held, the stock dots and the
+  custom crosshair are gone, both back after the drop); `tests/game/quickhud_hidden_start.cfg` (the
+  setting saved on: no stock brackets from the first frame, `hud_quickinfo` still 1).
+- **Confidence:** `observed` for the functions, the field name and the checks (disassembly, the
+  receive table); `inferred` for the names of the view effects call and the hide bits, from the
+  public SDK's `hud.cpp` and `shareddefs.h`. Evidence bundle:
+  `research/rea/crosshair_hide_rules_1001.evidence.json` (gitignored).

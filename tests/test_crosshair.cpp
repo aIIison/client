@@ -332,7 +332,7 @@ namespace p2sr::tests {
 			// portal indicator goes and the crosshair stays; back with it on.
 			rig->m_quickinfo = false;
 			rig->frame( );
-			ok = ok && rig->m_draw->count( ) == 10;
+			ok               = ok && rig->m_draw->count( ) == 10;
 			rig->m_quickinfo = true;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == dotted;

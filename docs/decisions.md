@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The crosshair hides by the game's own rules
+**Decision:** The custom crosshair and portal indicator show only when the game would show its
+own crosshair: not while an object is held, nor wherever the game's own check hides it. The
+portal indicator also follows the player's `hud_quickinfo`, which the client reads but never
+changes. "Hide the portal indicator" hides the game's brackets from the moment the game starts.
+**Means:** #1001: `features/crosshair` reads `hud_quickinfo` through a source, and
+`fixes/crosshair_scale` hands a saved setting to the HUD when the fixes install;
+docs/re/crosshair.md lists the game's rules.
+
 ### 2026-12-10 · maintainer · The chat box keeps the lines in place, without key hints
 **Decision:** The chat box's row of key hints added nothing, and opening the box shouldn't push the
 chat lines up: they stay where the feed shows them and the box's line opens under them.
