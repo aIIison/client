@@ -266,6 +266,7 @@ namespace p2sr::recorded_partner {
 		char           m_name[ 96 ];       // a button's targetname; a portal's gate name ("orange portal 1")
 		vector_t       m_position;         // the button's, the object's or the portal's place in the run
 		std::int32_t   m_portal;           // a portal's 1 or 2
+		vector_t       m_angles;           // a portal's facing in the run (#1007)
 		std::int32_t   m_landed{ -1 };     // our server tick it happened on in our game; -1 not yet
 		std::int32_t   m_delivered{ -1 };  // our server tick it was done for the player; -1 not
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
@@ -325,6 +326,41 @@ namespace p2sr::recorded_partner {
 	// class, at at) to pick it up, the player's ForceDropPhysObjects to drop
 	// what it holds. false for a portal.
 	bool deliver_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name, const vector_t& at, std::string& command );
+
+	// ---- the run's portals (#1007) ---------------------------------------------------
+
+	// a portal the player placed in our game (0 the pair's first, 1 its
+	// second) on the run's tick is the run's portal outcome: the same one of
+	// the pair, within portal_reach of the run's place, from outcome_early
+	// before the run's tick to outcome_late after it.
+	bool portal_lands( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
+
+	// where our game last placed one of the player's own portals since the
+	// level started; not known before its first placement there.
+	struct own_portal_t {
+		vector_t m_position;
+		bool     m_known;
+	};
+
+	// what becomes of a portal of the run's once its turn is past
+	// (outcome_late): its own shot landed it, or the player's own portal of
+	// that pair is moved to the run's place and facing, or, with none of
+	// that pair in our game yet, nothing can be moved and it is missed.
+	enum class portal_fallback_t : std::uint8_t {
+		landed,
+		place,
+		no_portal,
+	};
+	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours ) noexcept;
+
+	// how near where our game last placed it, in units, the player's own
+	// portal is looked for.
+	inline constexpr float portal_find_reach{ 8.0f };
+	// the console line that moves the player's own portal, the prop_portal
+	// at ours, to the run's place and facing with its NewLocation input:
+	// the same step that ends a placement by a shot, without the shot
+	// (docs/re/portal_placement.md). false for any other outcome.
+	bool place_portal_command( const partner_outcome_t& outcome, const vector_t& ours, std::string& command );
 
 	// ---- one demo, one player ---------------------------------------------------------
 
@@ -795,6 +831,8 @@ namespace p2sr::recorded_partner {
 		void arm( partner_outcome_t& outcome );
 		void deliver( partner_outcome_t& outcome, std::int32_t server_tick );
 		void land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how );
+		// a portal of the run's its own shot didn't land: placed for it.
+		void place_portal( partner_outcome_t& outcome, std::int32_t server_tick );
 		// our object for the run's at a place: its index, class and place.
 		bool ours( std::int32_t entity, const vector_t& position, std::int32_t& index, server_entity_t& found ) const;
 		// our object is near the player's eye: in its hands.
@@ -853,6 +891,7 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                m_outcomes_delivered{ };
 		std::uint32_t                m_outcomes_missed{ };
 		bool                         m_outcomes_reported{ };
+		own_portal_t                 m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

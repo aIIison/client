@@ -1,0 +1,76 @@
+# Placing a portal without a shot (#1007)
+
+The recorded partner places a portal of its run's for itself when its own shot didn't land
+within `portal_reach` of the run's (docs/recorded_partner.md, "The run's portals"). It does
+that through the game's own entity input, from the console's `script`, with no hook and no
+signature.
+
+## `prop_portal`'s `NewLocation` input
+
+- **Module:** `server.dll` (Windows), SHA-256
+  `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad`, opened in REA (Ghidra
+  12.1.2).
+- **Datamap:** `CProp_Portal`'s, built at `0x10390d40` (the function that names
+  `"CProp_Portal"` and returns `0x1078eb24`). Its inputs:
+
+  | Input | Field type | Handler |
+  |---|---|---|
+  | `SetActivatedState` | 6 (bool) | `0x1038ff60` |
+  | `Fizzle` | 0 (void) | `0x10390c40` |
+  | `NewLocation` | 2 (string) | `0x1038eee0` |
+  | `Resize` | 2 (string) | `0x1038efc0` |
+  | `SetLinkageGroupId` | 5 (integer) | `0x10390c70` |
+
+- **`InputNewLocation` (`0x1038eee0`):** copies the parameter (at most 260 characters), splits
+  it on spaces with `strtok` and reads six numbers with `atof`: the origin `x y z`, then the
+  angles `pitch yaw roll`. It calls the virtual at vtable `+0x3b4` with the two vectors.
+- **The virtual at `+0x3b4`:** `CProp_Portal`'s vtable starts at `0x106760cc` (its
+  `GetDataDescMap`, `0x1038eab0`, is at `0x106760f8`, after the RTTI locator at
+  `0x106760c8`); `+0x3b4` is `0x10676480`, holding `0x1038f410`. That calls the base
+  portal's step `0x10339aa0`, which sets the origin and angles, turns the portal on (vtable
+  `+0x3ac` with 1), relinks the pair (`+0x3c0`), looks behind the new place for a surface to
+  attach to (a trace 10 units back along the facing), and then plays
+  `Portal.open_blue` or `Portal.open_red`. It checks no surface: the portal goes exactly where
+  it is told.
+- **The same step as a shot.** The shot's placement (docs/re/engine_events.md,
+  `portal_placement`) calls the same virtual `+0x3b4` with its placed origin (`+0x530`)
+  after `IncrementPortalsPlaced` and the `OnPrimaryPortalPlaced` or `OnSecondaryPortalPlaced`
+  output. `NewLocation` is that last step alone: the portal opens and links as after a shot,
+  but the owner's portals-placed statistic doesn't go up, its outputs don't fire, and the
+  client's `portal_placed` event (which compares that statistic) doesn't come.
+
+## How the partner uses it
+
+- **Its own portal of the pair.** `NewLocation` goes to an existing `prop_portal`. The partner's
+  portal of that pair is the one our game last placed for its player (the `portal_placed`
+  event's position, the placement's origin), found with
+  `Entities.FindByClassnameNearest("prop_portal", <there>, 8)` (`portal_find_reach`). Before
+  its first placement in our game there is none to move, and the run's portal is missed.
+- **The run's place and facing** are its `prop_portal`'s `m_vecOrigin` and `m_angRotation`
+  in the demo's entity updates when it was placed (`demos::gate_t::m_angles`).
+- **The line** (`place_portal_command`):
+  `script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(x,y,z),8)} {if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","x y z pitch yaw roll",0,null,null)}`.
+  `script` runs on the server without cheats, as the outcomes' other lines (#1004).
+
+## Evidence
+
+- Strings `NewLocation`, `InputNewLocation`: `ev_ee2c6dc733497e849426661e8fc7f5dff2ee88086821e687321d4d6416b8134e`.
+- The datamap: `ev_4958de2c6e2a5cd76659ee0dfcf8a301a343be45c6b8488fdf2fcc830f5645be`
+  (pseudocode), `ev_b26fe84e473df031b500fca8f15a9b2873dc83d56c5d8da2960bf98232a2b173` (assembly).
+- `InputNewLocation`: `ev_8c35b38c9ca8acddfcfad5416557d54c8b556b6e05f638f76cb525d1531bc2fc`.
+- The vtable: `ev_d7e4ae7d59bf776f5352729a616890b6cbd7e735726594898aa7278fdb1ef26a`,
+  `ev_2578db7d60f4b1fa1c91565565652b5baf01d0b43534ef252e2d4c73b84e32ae`; the virtual
+  `ev_bcdd2f36f012712af60a09268c4bd0200613942381ec4ece102546589832838c` and its base
+  `ev_82169c5053db4f36e7b8ddfa4071031159ff34808c5b61bda60d04c98e747c3b`.
+
+## Confidence and limits
+
+- **Observed** (static): the input's name, its parameter's format and that it ends in the
+  virtual the shot's placement calls last.
+- **Observed in the game** (Windows): see docs/recorded_partner.md, "The run's portals".
+- **Linux:** not checked. The input is found by its name in the entity's datamap at run time,
+  so the line needs no per-OS signature; `server.so` wasn't at hand to confirm the same
+  handler.
+- A portal of the run's on a moving surface has its origin and angles relative to that
+  surface in the demo (`m_vecOrigin` is the local origin); placed with them it would land
+  elsewhere. None of the ten WR maps' partner portals checked so far is on one.

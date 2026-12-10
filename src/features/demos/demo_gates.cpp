@@ -169,6 +169,8 @@ namespace p2sr::demos {
 			entity.m_owner = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? 0 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
 		else if( std::strcmp( name, "m_bIsPortal2" ) == 0 )
 			entity.m_portal = value.m_integer != 0 ? 2 : 1;
+		else if( std::strcmp( name, "m_angRotation" ) == 0 )
+			entity.m_angles = value.m_vector;
 		else if( gate_prop( name, which ) ) {
 			const auto at          = static_cast< std::size_t >( which );
 			entity.m_pending[ at ] = prop.m_type == prop_float ? static_cast< std::int64_t >( std::lround( value.m_float ) ) : value.m_integer;
@@ -220,6 +222,7 @@ namespace p2sr::demos {
 		change.m_value  = value;
 		copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
 		entity.m_origin.position( change.m_position );
+		change.m_angles = entity.m_angles;
 		change.m_owner  = entity.m_owner;
 		change.m_portal = entity.m_portal;
 		change.m_seen   = seen;
@@ -254,6 +257,7 @@ namespace p2sr::demos {
 			if( change.m_tick < same->m_tick ) {
 				same->m_tick     = change.m_tick;
 				same->m_position = change.m_position;
+				same->m_angles   = change.m_angles;
 			}
 		}
 		std::stable_sort( changes.begin( ), changes.end( ), []( const gate_change_t& left, const gate_change_t& right ) {
@@ -311,6 +315,7 @@ namespace p2sr::demos {
 				gate.m_close  = -1;
 				gate.m_owner  = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
 				gate.m_portal = change.m_kind == gate_kind_t::portal ? change.m_portal : 0;
+				gate.m_angles = change.m_kind == gate_kind_t::portal ? change.m_angles : vector_t{ };
 				in->m_gate    = gates.size( );
 				in->m_open    = true;
 				in->m_sum     = { };
