@@ -156,8 +156,9 @@ gate that every coop map has.
    position. A test-mode command prints a map's gates. Unit tests on small built demos. The
    Lasers and Laser Crusher gates go into the doc as the reference.
    Scope: `src/features/demos/`, `src/features/recorded_partner/` (reading only), `tests/`.
-2. **Wait at the exit door (#963).** The partner holds at the exit door (`@exit_door`, the team door's
-   `OnProxyRelay` inputs live) until it opens in our game, with the shift. Laser Crusher's partner
+2. **Wait at the exit door (#963).** The partner holds at the exit door (`@exit_door`; live, its `Open`
+   input) until it opens in our game, with the shift. As built, see
+   [recorded_partner.md](recorded_partner.md#waiting-at-the-exit-door-963). Laser Crusher's partner
    then waits for a slow player instead of walking through the closed door at 8.35 s.
    Scope: `src/features/recorded_partner/`, `tests/`, `tests/game/`. Verification: a game test
    where the driven blue stops before its end trigger; the partner must wait at the door, then

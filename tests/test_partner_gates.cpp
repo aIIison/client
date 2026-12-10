@@ -442,9 +442,9 @@ namespace p2sr::tests {
 			const player_command_t still   = rig.command( 1026 );
 			const bool             waiting = replay.waited( ) == 5 && replay.player_tick( 1025 ) == 620 && still.m_forward == 0.0f && still.m_angles.m_y == 20.0f &&
 			                     still.m_buttons == button_duck && replay.holds( )[ 0 ].m_waiting && replay.holds( )[ 0 ].m_waited == 5;
-			replay.gate_opened( "@other_door" );
+			replay.gate_opened( "@other_door", 1025 );
 			const bool other = !replay.holds( )[ 0 ].m_open;
-			replay.gate_opened( "@exit_door" );
+			replay.gate_opened( "@exit_door", 1025 );
 			// on from 621 at our 1026, the ping at the run's 630 at our 1035.
 			rig.follow( 1026, 1034 );
 			const bool no_ping = rig.m_signals.empty( );
@@ -457,16 +457,27 @@ namespace p2sr::tests {
 			const bool timed = replay.waited( ) == 8 && replay.holds( )[ 1 ].m_open && replay.player_tick( 1049 ) == 641;
 
 			// a restart waits again; a gate opened before it gets there isn't waited for.
-			const bool again = replay.start( 2000 ) && replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_open;
-			replay.gate_opened( "@exit_door" );
+			const bool again = replay.start( 2000 ) && replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
+			replay.gate_opened( "@exit_door", 2000 );
 			rig.follow( 2000, 2030 );
 			const bool open_before = replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_waiting && replay.player_tick( 2030 ) == 630;
-			if( !( started && waiting && opened && timed && again && open_before ) )
-				std::printf( "    replay holds: started %d waiting %d (%d, %.0f %.0f %u) opened %d (%.0f %.0f, %zu signals) timed %d (%d) again %d open before %d (%d)\n", started,
-				             waiting, replay.waited( ), static_cast< double >( still.m_forward ), static_cast< double >( still.m_angles.m_y ), still.m_buttons, opened,
+
+			// the run got to its hold 10 ticks after the door opened: a door
+			// opened 8 ticks before the run gets there is waited for 2 more,
+			// so the run's next tick is 11 after it opened, as in the run.
+			hold_rig_t later;
+			later.m_replay.hold( 620, -1, "@exit_door", 10 );
+			later.m_replay.start( 1000 );
+			later.follow( 1000, 1011 );
+			later.m_replay.gate_opened( "@exit_door", 1012 );
+			later.follow( 1012, 1023 );
+			const bool after = later.m_replay.waited( ) == 2 && later.m_replay.player_tick( 1023 ) == 621 && later.m_replay.holds( )[ 0 ].m_open;
+			if( !( started && waiting && opened && timed && again && open_before && after ) )
+				std::printf( "    replay holds: started %d waiting %d (%d, %.0f %.0f %u) opened %d (%.0f %.0f, %zu signals) timed %d (%d) again %d open before %d (%d) after %d (%d)\n",
+				             started, waiting, replay.waited( ), static_cast< double >( still.m_forward ), static_cast< double >( still.m_angles.m_y ), still.m_buttons, opened,
 				             static_cast< double >( going.m_forward ), static_cast< double >( going.m_angles.m_y ), rig.m_signals.size( ), timed, replay.waited( ), again,
-				             open_before, replay.player_tick( 2030 ) );
-			return started && waiting && opened && timed && again && open_before;
+				             open_before, replay.player_tick( 2030 ), after, later.m_replay.waited( ) );
+			return started && waiting && opened && timed && again && open_before && after;
 		}
 
 		constexpr test_t tests[]{

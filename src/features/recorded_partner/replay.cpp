@@ -510,6 +510,7 @@ namespace p2sr::recorded_partner {
 		m_shift        = 0;
 		m_clock_tick   = -1;
 		for( replay_hold_t& hold : m_holds ) {
+			hold.m_opened  = -1;
 			hold.m_waited  = 0;
 			hold.m_open    = false;
 			hold.m_waiting = false;
@@ -524,10 +525,12 @@ namespace p2sr::recorded_partner {
 		return m_source_set;
 	}
 
-	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate ) {
+	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate, std::int32_t after ) {
 		replay_hold_t hold{ };
-		hold.m_tick  = tick;
-		hold.m_ticks = ticks;
+		hold.m_tick   = tick;
+		hold.m_ticks  = ticks;
+		hold.m_after  = std::max( after, 0 );
+		hold.m_opened = -1;
 		copy_text( hold.m_gate, sizeof( hold.m_gate ), gate );
 		const auto at = std::upper_bound( m_holds.begin( ), m_holds.end( ), tick, []( std::int32_t wanted, const replay_hold_t& one ) {
 			return wanted < one.m_tick;
@@ -535,16 +538,13 @@ namespace p2sr::recorded_partner {
 		m_holds.insert( at, hold );
 	}
 
-	void Replay::gate_opened( const char* gate ) {
+	void Replay::gate_opened( const char* gate, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || std::strcmp( hold.m_gate, gate ) != 0 )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || std::strcmp( hold.m_gate, gate ) != 0 )
 				continue;
-			hold.m_open = true;
-			if( hold.m_waiting )
-				console_print( "[p2sr] %s: %s opened: the run goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, gate, hold.m_tick, hold.m_waited,
-				               m_shift );
-			else
-				console_print( "[p2sr] %s: %s opened before the run got to it (run tick %d), so it doesn't wait\n", m_name, gate, hold.m_tick );
+			hold.m_opened = server_tick;
+			console_print( "[p2sr] %s: %s opened at server tick %d; the run waited for it at run tick %d, %d ticks after it opened\n", m_name, gate, server_tick, hold.m_tick,
+			               hold.m_after );
 		}
 	}
 
@@ -571,6 +571,13 @@ namespace p2sr::recorded_partner {
 				break;
 			if( hold.m_open || ( !hold.m_waiting && m_clock_tick >= hold.m_tick ) )
 				continue;
+			const bool done = hold.m_ticks >= 0 ? hold.m_waited >= hold.m_ticks : hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_after;
+			if( done ) {
+				hold.m_open = true;
+				if( hold.m_waiting )
+					console_print( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
+				continue;
+			}
 			if( !hold.m_waiting ) {
 				hold.m_waiting = true;
 				console_print( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate[ 0 ] ? hold.m_gate : "its time" );
@@ -578,10 +585,6 @@ namespace p2sr::recorded_partner {
 			const std::int32_t more = tick - hold.m_tick;
 			m_shift += more;
 			hold.m_waited += more;
-			if( hold.m_ticks >= 0 && hold.m_waited >= hold.m_ticks ) {
-				hold.m_open = true;
-				console_print( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
-			}
 			m_clock_tick = hold.m_tick;
 			return hold.m_tick;
 		}
@@ -668,6 +671,12 @@ namespace p2sr::recorded_partner {
 		m_steered_up                  = 0.0f;
 		if( !path_at( m_demo.m_moments, at, path ) )
 			return follow_t::none;
+		// waiting, it stands at the run's place there, not going on with
+		// the run's speed.
+		if( hold_at( tick ) ) {
+			path.m_velocity = { };
+			path.m_portal   = false;
+		}
 		if( !drifted( player.m_position, path.m_position, reach ) ) {
 			if( !path.m_portal ) {
 				const vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );

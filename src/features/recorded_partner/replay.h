@@ -283,15 +283,18 @@ namespace p2sr::recorded_partner {
 	// that near (it didn't go through) or the gate's place isn't known.
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
 
-	// a run tick the run waits at: until its gate opens in our game, or for
-	// a number of server ticks (the test mode's slower drive).
+	// a run tick the run waits at: until its gate opened in our game as
+	// long before as it had in the run (a door takes a while to open), or
+	// for a number of server ticks (the test mode's slower drive).
 	struct replay_hold_t {
 		std::int32_t m_tick;
-		std::int32_t m_ticks;       // -1: until the gate opens
+		std::int32_t m_ticks;       // -1: for the gate
+		std::int32_t m_after;       // the run got there this long after the gate opened
 		char         m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
+		std::int32_t m_opened;      // our server tick the gate opened at; -1 not yet
 		std::int32_t m_waited;      // server ticks waited there
-		bool         m_open;        // the gate opened, or the ticks are waited
-		bool         m_waiting;     // the run got there before
+		bool         m_open;        // done with: let go, or passed without waiting
+		bool         m_waiting;     // the run got there before it was done with
 	};
 
 	// the engine's side of a replay: the command source and teleport for
@@ -394,13 +397,14 @@ namespace p2sr::recorded_partner {
 		void portal( const portal_placed_event_t& event ) const;
 
 		// the run waits at the run's tick for ticks server ticks or, with
-		// ticks -1, until gate opens in our game (gate_opened): the player
+		// ticks -1, until gate opened in our game (gate_opened) after ticks
+		// ago, as the run got there that long after it opened: the player
 		// stands still there with the run's view, its signals and drops wait
 		// too, and the run goes on later by the time waited. holds go with
 		// the demo; each level start waits at them again.
-		void hold( std::int32_t tick, std::int32_t ticks, const char* gate );
-		// a gate opened in our game: the run waits for it no more.
-		void gate_opened( const char* gate );
+		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, std::int32_t after = 0 );
+		// a gate opened in our game on the server's tick.
+		void gate_opened( const char* gate, std::int32_t server_tick );
 		// the server ticks the run waited since the level's start: its clock
 		// is that much behind ours.
 		std::int32_t waited( ) const noexcept {
