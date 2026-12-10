@@ -1744,11 +1744,12 @@ namespace p2sr::tests {
 			const signature::trusted_keys_t keys{ signature::public_key( release_seed ), true, signature::public_key( signature::development_seed( ) ) };
 			stamp::seal_fields_t            fields;
 			demos::badge_fields( run_mode::badge_level_t::unverified, 1u << static_cast< std::uint32_t >( run_mode::reason_t::mods ), fields );
-			const auto sealed = [ & ]( const signature::signing_key_t& key ) {
-				std::vector< std::uint8_t >       bytes = demo;
-				const std::vector< std::uint8_t > tail  = stamp::seal( demo.data( ), demo.size( ), fields, key, 0xc0ffee00u );
-				bytes.insert( bytes.end( ), tail.begin( ), tail.end( ) );
-				return bytes;
+			fields.m_test_mode = "on";
+			const auto sealed  = [ & ]( const signature::signing_key_t& key ) {
+                std::vector< std::uint8_t >       bytes = demo;
+                const std::vector< std::uint8_t > tail  = stamp::seal( demo.data( ), demo.size( ), fields, key, 0xc0ffee00u );
+                bytes.insert( bytes.end( ), tail.begin( ), tail.end( ) );
+                return bytes;
 			};
 			const std::vector< std::uint8_t > release     = sealed( { release_seed, signature::key_kind_t::release } );
 			const std::vector< std::uint8_t > development = sealed( { signature::development_seed( ), signature::key_kind_t::development } );
@@ -1762,7 +1763,7 @@ namespace p2sr::tests {
 			};
 			const bool verified = report.m_demo && report.m_signed == stamp::signed_t::release && report.m_checksum == stamp::checksum_t::valid && report.m_entries.size( ) == 9 &&
 			                      report.m_sealed.size( ) == 5 && field( 0, "p2sr_build", "release" ) && field( 1, "p2sr_badge", "unverified" ) &&
-			                      field( 2, "p2sr_badge_reasons", "Unverified mods loaded" ) && field( 3, "p2sr_test_mode", "unknown" ) && field( 4, "p2sr_native_mods", "unknown" );
+			                      field( 2, "p2sr_badge_reasons", "Unverified mods loaded" ) && field( 3, "p2sr_test_mode", "on" ) && field( 4, "p2sr_native_mods", "unknown" );
 
 			// a development key's seal is a development build's, under the
 			// build's own keys too.
@@ -1793,11 +1794,22 @@ namespace p2sr::tests {
 			if( found != edited_field.end( ) )
 				std::memcpy( &*found, "legal\0\0\0\0\0", 10 );
 			recompute_checksum( edited_field );
-			stamp::report_t changed_demo, changed_field;
+			// a game test run's "on" made into "no", to pass as a real run.
+			std::vector< std::uint8_t > edited_test = release;
+			const char*                 test_name   = "p2sr_test_mode";
+			const auto                  test_found  = std::search( edited_test.begin( ) + static_cast< std::ptrdiff_t >( demo.size( ) ), edited_test.end( ), test_name, test_name + std::strlen( test_name ) );
+			const char*                 on          = "on";
+			const auto                  on_found    = test_found == edited_test.end( ) ? edited_test.end( ) : std::search( test_found, edited_test.end( ), on, on + 2 );
+			if( on_found != edited_test.end( ) )
+				std::memcpy( &*on_found, "no", 2 );
+			recompute_checksum( edited_test );
+			stamp::report_t changed_demo, changed_field, changed_test;
 			stamp::read( edited_demo.data( ), edited_demo.size( ), changed_demo, keys );
 			stamp::read( edited_field.data( ), edited_field.size( ), changed_field, keys );
+			stamp::read( edited_test.data( ), edited_test.size( ), changed_test, keys );
 			const bool edits = changed_demo.m_checksum == stamp::checksum_t::valid && changed_demo.m_signed == stamp::signed_t::invalid && found != edited_field.end( ) &&
-			                   changed_field.m_checksum == stamp::checksum_t::valid && changed_field.m_signed == stamp::signed_t::invalid && changed_field.m_sealed.empty( );
+			                   changed_field.m_checksum == stamp::checksum_t::valid && changed_field.m_signed == stamp::signed_t::invalid && changed_field.m_sealed.empty( ) &&
+			                   on_found != edited_test.end( ) && changed_test.m_checksum == stamp::checksum_t::valid && changed_test.m_signed == stamp::signed_t::invalid;
 
 			// a release seal under keys that don't trust its key isn't valid.
 			stamp::report_t untrusted;
@@ -1904,6 +1916,7 @@ namespace p2sr::tests {
 		};
 
 		std::int64_t g_stamp_clock{ 1700000000000 };
+		bool         g_stamp_test_mode{ };
 
 		bool test_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -1930,6 +1943,9 @@ namespace p2sr::tests {
 			sources.m_native_mods = []( void*, std::vector< demos::stamp_mod_t >& mods ) {
 				mods.push_back( { "hud_value", std::string( 64, 'a' ) } );
 				mods.push_back( { "timer_extra", std::string( 64, 'b' ) } );
+			};
+			sources.m_test_mode = []( void* ) {
+				return g_stamp_test_mode;
 			};
 			const bool installed = stamps.install( sources );
 
@@ -1971,10 +1987,17 @@ namespace p2sr::tests {
 			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, 1.0f / 60.0f, 50.0 / 60.0 } );
 			const bool stopped = !stamps.stamping( ) && sink.m_writes == after_stop && !sink.m_listener;
 
-			// the seal keeps the worst badge of the recording, practice here.
-			const stamp::seal_fields_t fields = stamps.seal_fields( );
-			const bool                 sealed = fields.m_badge == "practice" && fields.m_badge_reasons == run_mode::reason_text( run_mode::reason_t::practice ) &&
-			                    fields.m_test_mode == stamp::unknown_value && fields.m_mods == "hud_value " + std::string( 64, 'a' ) + ", timer_extra " + std::string( 64, 'b' ) &&
+			// the seal keeps the worst badge of the recording, practice here,
+			// and says whether this is a game test run as the recording stops;
+			// without the sources every field is unknown_value.
+			g_stamp_test_mode                     = true;
+			const stamp::seal_fields_t fields     = stamps.seal_fields( );
+			g_stamp_test_mode                     = false;
+			const stamp::seal_fields_t not_tested = stamps.seal_fields( );
+			const stamp::seal_fields_t no_sources = demos::DemoStamps{ }.seal_fields( );
+			const bool                 sealed     = fields.m_badge == "practice" && fields.m_badge_reasons == run_mode::reason_text( run_mode::reason_t::practice ) && fields.m_test_mode == "on" &&
+			                    not_tested.m_test_mode == "off" && no_sources.m_test_mode == stamp::unknown_value && no_sources.m_badge == stamp::unknown_value &&
+			                    no_sources.m_mods == stamp::unknown_value && fields.m_mods == "hud_value " + std::string( 64, 'a' ) + ", timer_extra " + std::string( 64, 'b' ) &&
 			                    demos::mods_field( { } ) == "none";
 
 			// read back: every entry, the run's result and the summary.

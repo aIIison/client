@@ -173,6 +173,10 @@ namespace p2sr {
 			for( const mods::native_mod_t& mod : static_cast< const Client* >( context )->m_mods.native_mods( ) )
 				loaded.push_back( { mod.m_id, mod.m_sha256 } );
 		};
+		// and whether this session is a game test run (#978).
+		stamp_sources.m_test_mode = []( void* context ) {
+			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
+		};
 		require( m_demo_stamps.install( stamp_sources ), "demo stamps unavailable: no room for their event listeners" );
 		demos::demos_sources_t demo_sources{ };
 		demo_sources.m_events   = &m_events;

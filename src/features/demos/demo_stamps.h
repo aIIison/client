@@ -87,6 +87,11 @@ namespace p2sr::demos {
 		// the loaded native mods (the mod loader's), asked as a recording
 		// stops, with m_context. null: the seal says unknown_value.
 		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
+
+		// whether the session is a game test run (-p2sr_test, the run
+		// badge's), asked as a recording stops, with m_context. null: the
+		// seal says unknown_value.
+		bool ( *m_test_mode )( void* context ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them

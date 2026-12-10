@@ -193,7 +193,6 @@ namespace p2sr::demos {
 	}
 
 	stamp::seal_fields_t DemoStamps::seal_fields( ) const {
-		// test mode stays unknown_value until #978's getter is wired in (#984).
 		stamp::seal_fields_t fields;
 		if( m_badge_seen )
 			badge_fields( m_badge_level, m_badge_reasons, fields );
@@ -202,6 +201,8 @@ namespace p2sr::demos {
 			m_sources.m_native_mods( m_sources.m_context, mods );
 			fields.m_mods = mods_field( mods );
 		}
+		if( m_sources.m_test_mode )
+			fields.m_test_mode = m_sources.m_test_mode( m_sources.m_context ) ? "on" : "off";
 
 		return fields;
 	}
