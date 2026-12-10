@@ -294,3 +294,29 @@ endif()
 target_compile_definitions(p2sr_tests PRIVATE
   P2SR_LIVESPLIT_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:livesplit,P2SR_MOD_FOLDER>>"
 )
+
+# the first-party mods the build ships (#979), each by the SHA-256 of the
+# library it just made: only a mod whose library hashes to its entry is
+# first-party, wherever it sits. The list is compiled into the client
+# (src/mods/first_party_mods.h), so a development build's list holds its own
+# libraries and the demos' checksum of the client covers it.
+set(P2SR_FIRST_PARTY_MODS livesplit)
+if(p2sr_multi_config)
+  set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/$<CONFIG>/first_party_mods.cpp")
+else()
+  set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/first_party_mods.cpp")
+endif()
+set(p2sr_first_party_arguments)
+foreach(mod IN LISTS P2SR_FIRST_PARTY_MODS)
+  # the mod's folder is <output>/<id>.
+  get_target_property(mod_folder ${mod} P2SR_MOD_FOLDER)
+  get_filename_component(mod_id "${mod_folder}" NAME)
+  list(APPEND p2sr_first_party_arguments "${mod_id}" "$<TARGET_FILE:${mod}>")
+endforeach()
+add_custom_command(OUTPUT "${P2SR_FIRST_PARTY_SOURCE}"
+  COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${P2SR_FIRST_PARTY_SOURCE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake" ${p2sr_first_party_arguments}
+  DEPENDS ${P2SR_FIRST_PARTY_MODS} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake"
+  COMMENT "First-party mod hashes"
+  VERBATIM
+)
+target_sources(p2sr_core_lib PRIVATE "${P2SR_FIRST_PARTY_SOURCE}")

@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
+#include "first_party_mods.h"
 #include "game_state.h"
 #include "hud/hud.h"
 #include "mod_manifest.h"
@@ -18,7 +19,7 @@
 #include <vector>
 
 // the mod loader (plan section 4): finds mods/*/mod.json in the client's own
-// folder (first-party mods, #174) and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
+// folder (#174) and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
 // built on the client's own contracts, keeps practice-only mods off in Run
 // mode, and honours safe mode. A mod that fails to load is listed with the
 // reason and changes nothing else.
@@ -78,6 +79,11 @@ namespace p2sr::mods {
 		// the client's own folder: first-party mods ship in its mods/ folder
 		// and load before the user's. null loads only the user's.
 		const char* m_client_folder;
+
+		// the native mods that count as first-party, by library hash, ended
+		// by a null id (#979). null: the build's own list
+		// (build_first_party_mods), which the tests replace.
+		const first_party_mod_t* m_first_party_mods;
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -97,7 +103,8 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
-		bool         m_first_party;                // ships in the client's folder: never deleted from the Mods screen
+		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's folder
+		std::string  m_sha256;                     // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 	};
@@ -124,6 +131,13 @@ namespace p2sr::mods {
 	// The existing one, or a new one labelled with the mod's name.
 	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name );
 
+	// a loaded native mod as a demo stamp records it (#979).
+	struct native_mod_t {
+		std::string m_id;
+		std::string m_sha256;       // its library's hash, as hex
+		bool        m_first_party;  // the hash is on the build's list
+	};
+
 	class ModLoader {
 	public:
 		ModLoader( );
@@ -144,6 +158,10 @@ namespace p2sr::mods {
 		// "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
 
+		// every loaded native mod with its library's hash, in load order: the
+		// hashes taken once at start, so this reads no files.
+		std::vector< native_mod_t > native_mods( ) const;
+
 		// a value a mod published (add_value), as text; false for an unknown
 		// mod or value. For tests and tools, never the frame path.
 		bool value_text( const char* mod, const char* name, std::string& text ) const;
@@ -160,7 +178,7 @@ namespace p2sr::mods {
 		friend struct api_access_t;
 
 		std::unique_ptr< instance_t >& add_instance( );
-		void                           load( const std::string& root, const std::string& folder_name, bool first_party );
+		void                           load( const std::string& root, const std::string& folder_name, bool client_folder );
 		void                           unload( instance_t& instance );
 		void                           update_listeners( );
 		bool                           allowed( const instance_t& instance ) const noexcept;
@@ -174,7 +192,7 @@ namespace p2sr::mods {
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;
 		std::vector< mod_status_t >                  m_failed;       // folders that never became instances
-		std::vector< std::string >                   m_first_party;  // the folder names in <client>/mods
+		std::vector< std::string >                   m_client_mods;  // the folder names in <client>/mods
 		run_mode_t                                   m_mode{ run_mode_t::run };
 		p2sr_game_state_t                            m_state{ };
 		bool                                         m_listening_frame{ };

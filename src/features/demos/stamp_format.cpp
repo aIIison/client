@@ -110,7 +110,9 @@ namespace p2sr::demos::stamp {
 		// start, the client binaries' checksum the checksum frame carries,
 		// the demo's hash before the fields, then the fields' frames.
 		std::vector< std::uint8_t > signed_message( const std::uint8_t* bytes, std::uint32_t offset, std::uint32_t client_crc, const std::uint8_t* fields, std::size_t fields_size ) {
-			const sha256_t              hash = sha256( bytes, offset );
+			Sha256 running;
+			running.update( bytes, offset );
+			const sha256_digest_t       hash = running.finish( );
 			std::vector< std::uint8_t > message( signed_text, signed_text + sizeof( signed_text ) );
 			const std::size_t           at = message.size( );
 			message.resize( at + 8 );

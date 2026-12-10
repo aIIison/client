@@ -22,8 +22,18 @@ client to sign its demos itself.
 SHA-256 and the stamp fields (badge and reasons, test mode, native mods), ahead of the CRC frame,
 which stays for SAR's tools. Release builds sign with a key from the `P2SR_DEMO_SIGNING_KEY`
 secret; other builds sign as "development build". The Demos screen and `p2sr_demo_verify` show the
-signature; docs/releasing.md has the key setup and docs/verification.md the states. Test mode and
-the mods are filled in by #984 once #978 and #979 land.
+signature; docs/releasing.md has the key setup and docs/verification.md the states. The native
+mods come from #979's loader; test mode is filled in by #984 once #978 lands.
+
+### 2026-12-10 · maintainer · First-party mods are recognised by hash
+**Decision:** Being in the client's own `mods` folder shouldn't make a native mod first-party,
+since a native mod can run any code. A mod counts as first-party only when the hash of its
+library matches the list the build made of the mods it ships; every other native mod is
+unverified, wherever it was found.
+**Means:** #979: the build compiles each first-party mod's id and SHA-256 into the client
+(`cmake/first_party_mods.cmake`), the loader hashes each native library once at start, the Mods
+page labels the rest **Unverified** and the badge reads "Run · unverified mods". The loader lists
+each loaded native mod's id and hash for the demo stamp (#980). `docs/modding.md` says so.
 
 ### 2026-12-10 · maintainer · The adaptive partner plan is approved
 **Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a

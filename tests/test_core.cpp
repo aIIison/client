@@ -56,6 +56,34 @@ namespace p2sr::tests {
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
+		// SHA-256 (#979) matches FIPS 180-4's examples, whole or fed in
+		// uneven pieces across block edges, and for a file.
+		bool test_sha256( ) {
+			const std::string two_blocks = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+			const std::string million( 1000000, 'a' );
+			const bool        known = sha256_hex( "", 0 ) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+			                   sha256_hex( "abc", 3 ) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" &&
+			                   sha256_hex( two_blocks.data( ), two_blocks.size( ) ) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" &&
+			                   sha256_hex( million.data( ), million.size( ) ) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
+
+			Sha256      pieces;
+			std::size_t done{ };
+			for( std::size_t size = 1; done < million.size( ); size = size * 3 + 1 ) {
+				const std::size_t left = million.size( ) - done;
+				const std::size_t take = size < left ? size : left;
+				pieces.update( million.data( ) + done, take );
+				done += take;
+			}
+			const bool streamed = sha256_hex( pieces.finish( ) ) == sha256_hex( million.data( ), million.size( ) );
+
+			const TempFolder  folder{ "sha256" };
+			const std::string path = std::string( folder.path( ) ) + "/abc.bin";
+			std::string       hex;
+			const bool        file = write_file( path, "abc" ) && file_sha256( path, hex ) && hex == sha256_hex( "abc", 3 ) && !file_sha256( path + ".gone", hex ) && hex.empty( );
+
+			return known && streamed && file;
+		}
+
 		// every row has a unique name, help text, and a default within range.
 		bool test_feature_table( ) {
 			static_assert( std::size( feature_table ) == feature_count );
@@ -1113,35 +1141,13 @@ namespace p2sr::tests {
 			return ordered && shared.empty( );
 		}
 
-		// FIPS 180-4's examples, a run over several blocks fed in pieces, a
-		// file, and the hex helpers.
-		bool test_sha256( ) {
-			const auto  empty   = hex_text( sha256( "", 0 ).data( ), 32 );
-			const auto  abc     = hex_text( sha256( "abc", 3 ).data( ), 32 );
-			const char* two     = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-			const auto  blocks  = hex_text( sha256( two, std::strlen( two ) ).data( ), 32 );
-			const bool  vectors = empty == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
-			                     abc == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" && blocks == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1";
-
-			// a million 'a's in uneven pieces.
-			const std::string a( 1001, 'a' );
-			Sha256            running;
-			for( int piece = 0; piece < 1000; ++piece )
-				running.update( a.data( ), piece % 2 ? 999 : 1001 );
-			const bool million = hex_text( running.finish( ).data( ), 32 ) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
-
-			const TempFolder folder{ "sha256" };
-			sha256_t         digest{ };
-			const bool       file = write_file( folder.file( "abc.txt" ), "abc" ) && file_sha256( folder.file( "abc.txt" ), digest ) && digest == sha256( "abc", 3 ) &&
-			                  !file_sha256( folder.file( "none.txt" ), digest );
-
+		// bytes to hex and back (the demo signature's keys and values).
+		bool test_hex_text( ) {
 			std::uint8_t bytes[ 3 ]{ };
 			const bool   hex = hex_text( "\x01\xab\xff", 3 ) == "01abff" && parse_hex( "01ABff", 6, bytes, 3 ) && bytes[ 0 ] == 1 && bytes[ 1 ] == 0xab && bytes[ 2 ] == 0xff &&
 			                 !parse_hex( "01ab", 4, bytes, 3 ) && !parse_hex( "01abfg", 6, bytes, 3 ) && !parse_hex( nullptr, 0, bytes, 0 );
 
-			if( !( vectors && million && file && hex ) )
-				std::printf( "  vectors=%d (%s) million=%d file=%d hex=%d\n", vectors, blocks.c_str( ), million, file, hex );
-			return vectors && million && file && hex;
+			return hex;
 		}
 
 		constexpr test_t tests[]{
@@ -1177,6 +1183,7 @@ namespace p2sr::tests {
 		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
+		    { "hex text", test_hex_text },
 		};
 	}
 

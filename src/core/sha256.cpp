@@ -5,8 +5,7 @@
 
 namespace p2sr {
 	namespace {
-		// the first 32 bits of the fractional parts of the cube roots of the
-		// first 64 primes.
+		// the first 32 bits of the fractional parts of the cube roots of the first 64 primes.
 		constexpr std::uint32_t round_constants[ 64 ]{
 		    0x428a2f98,
 		    0x71374491,
@@ -75,32 +74,33 @@ namespace p2sr {
 		};
 
 		constexpr std::uint32_t rotate( std::uint32_t value, int bits ) noexcept {
-			return value >> bits | value << ( 32 - bits );
+			return ( value >> bits ) | ( value << ( 32 - bits ) );
 		}
 	}
 
-	// the first 32 bits of the fractional parts of the square roots of the
-	// first 8 primes.
 	Sha256::Sha256( ) noexcept
 	    : m_state{ 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 } {
 	}
 
-	void Sha256::block( const std::uint8_t* bytes ) noexcept {
-		std::uint32_t schedule[ 64 ];
+	void Sha256::block( const std::uint8_t* data ) noexcept {
+		std::uint32_t words[ 64 ];
 		for( int index = 0; index < 16; ++index )
-			schedule[ index ] = static_cast< std::uint32_t >( bytes[ index * 4 ] ) << 24 | static_cast< std::uint32_t >( bytes[ index * 4 + 1 ] ) << 16 |
-			                    static_cast< std::uint32_t >( bytes[ index * 4 + 2 ] ) << 8 | bytes[ index * 4 + 3 ];
+			words[ index ] = ( std::uint32_t{ data[ index * 4 ] } << 24 ) | ( std::uint32_t{ data[ index * 4 + 1 ] } << 16 ) |
+			                 ( std::uint32_t{ data[ index * 4 + 2 ] } << 8 ) | std::uint32_t{ data[ index * 4 + 3 ] };
 		for( int index = 16; index < 64; ++index ) {
-			const std::uint32_t low  = rotate( schedule[ index - 15 ], 7 ) ^ rotate( schedule[ index - 15 ], 18 ) ^ schedule[ index - 15 ] >> 3;
-			const std::uint32_t high = rotate( schedule[ index - 2 ], 17 ) ^ rotate( schedule[ index - 2 ], 19 ) ^ schedule[ index - 2 ] >> 10;
-			schedule[ index ]        = schedule[ index - 16 ] + low + schedule[ index - 7 ] + high;
+			const std::uint32_t low  = rotate( words[ index - 15 ], 7 ) ^ rotate( words[ index - 15 ], 18 ) ^ ( words[ index - 15 ] >> 3 );
+			const std::uint32_t high = rotate( words[ index - 2 ], 17 ) ^ rotate( words[ index - 2 ], 19 ) ^ ( words[ index - 2 ] >> 10 );
+			words[ index ]           = words[ index - 16 ] + low + words[ index - 7 ] + high;
 		}
 
 		std::uint32_t a = m_state[ 0 ], b = m_state[ 1 ], c = m_state[ 2 ], d = m_state[ 3 ];
 		std::uint32_t e = m_state[ 4 ], f = m_state[ 5 ], g = m_state[ 6 ], h = m_state[ 7 ];
 		for( int index = 0; index < 64; ++index ) {
-			const std::uint32_t first  = h + ( rotate( e, 6 ) ^ rotate( e, 11 ) ^ rotate( e, 25 ) ) + ( ( e & f ) ^ ( ~e & g ) ) + round_constants[ index ] + schedule[ index ];
-			const std::uint32_t second = ( rotate( a, 2 ) ^ rotate( a, 13 ) ^ rotate( a, 22 ) ) + ( ( a & b ) ^ ( a & c ) ^ ( b & c ) );
+			const std::uint32_t sum1   = rotate( e, 6 ) ^ rotate( e, 11 ) ^ rotate( e, 25 );
+			const std::uint32_t choice = ( e & f ) ^ ( ~e & g );
+			const std::uint32_t first  = h + sum1 + choice + round_constants[ index ] + words[ index ];
+			const std::uint32_t sum0   = rotate( a, 2 ) ^ rotate( a, 13 ) ^ rotate( a, 22 );
+			const std::uint32_t major  = ( a & b ) ^ ( a & c ) ^ ( b & c );
 			h                          = g;
 			g                          = f;
 			f                          = e;
@@ -108,7 +108,7 @@ namespace p2sr {
 			d                          = c;
 			c                          = b;
 			b                          = a;
-			a                          = first + second;
+			a                          = first + sum0 + major;
 		}
 		m_state[ 0 ] += a;
 		m_state[ 1 ] += b;
@@ -124,72 +124,81 @@ namespace p2sr {
 		const auto* bytes = static_cast< const std::uint8_t* >( data );
 		m_length += size;
 		while( size > 0 ) {
-			// whole blocks straight from the input when nothing is buffered.
-			if( m_buffered == 0 && size >= m_buffer.size( ) ) {
+			// whole blocks straight from the input when nothing is waiting.
+			if( m_used == 0 && size >= m_buffer.size( ) ) {
 				block( bytes );
 				bytes += m_buffer.size( );
 				size -= m_buffer.size( );
 				continue;
 			}
 
-			const std::size_t count = size < m_buffer.size( ) - m_buffered ? size : m_buffer.size( ) - m_buffered;
-			for( std::size_t index = 0; index < count; ++index )
-				m_buffer[ m_buffered + index ] = bytes[ index ];
-			m_buffered += count;
-			bytes += count;
-			size -= count;
-			if( m_buffered == m_buffer.size( ) ) {
+			const std::size_t take = size < m_buffer.size( ) - m_used ? size : m_buffer.size( ) - m_used;
+			for( std::size_t index = 0; index < take; ++index )
+				m_buffer[ m_used + index ] = bytes[ index ];
+			m_used += take;
+			bytes += take;
+			size -= take;
+			if( m_used == m_buffer.size( ) ) {
 				block( m_buffer.data( ) );
-				m_buffered = 0;
+				m_used = 0;
 			}
 		}
 	}
 
-	sha256_t Sha256::finish( ) noexcept {
-		// a one bit, zeros up to 56 bytes into a block, then the length in
-		// bits, big-endian.
+	sha256_digest_t Sha256::finish( ) noexcept {
+		// a 1 bit, zeros up to 56 bytes into a block, then the length in bits, big-endian.
 		const std::uint64_t bits = m_length * 8;
 		const std::uint8_t  one  = 0x80;
 		const std::uint8_t  zero = 0;
 		update( &one, 1 );
-		while( m_buffered != 56 )
+		while( m_used != 56 )
 			update( &zero, 1 );
 		std::uint8_t length[ 8 ];
 		for( int index = 0; index < 8; ++index )
 			length[ index ] = static_cast< std::uint8_t >( bits >> ( 56 - index * 8 ) );
 		update( length, sizeof( length ) );
 
-		sha256_t digest{ };
+		sha256_digest_t digest{ };
 		for( std::size_t index = 0; index < digest.size( ); ++index )
-			digest[ index ] = static_cast< std::uint8_t >( m_state[ index / 4 ] >> ( 24 - index % 4 * 8 ) );
+			digest[ index ] = static_cast< std::uint8_t >( m_state[ index / 4 ] >> ( 24 - ( index % 4 ) * 8 ) );
 
 		return digest;
 	}
 
-	sha256_t sha256( const void* data, std::size_t size ) noexcept {
-		Sha256 hash;
-		hash.update( data, size );
-		return hash.finish( );
+	std::string sha256_hex( const sha256_digest_t& digest ) {
+		constexpr char digits[]{ "0123456789abcdef" };
+		std::string    hex;
+		hex.reserve( digest.size( ) * 2 );
+		for( const std::uint8_t byte : digest ) {
+			hex += digits[ byte >> 4 ];
+			hex += digits[ byte & 0xf ];
+		}
+
+		return hex;
 	}
 
-	bool file_sha256( const std::string& path, sha256_t& digest ) {
-		digest = { };
+	std::string sha256_hex( const void* data, std::size_t size ) {
+		Sha256 hash;
+		hash.update( data, size );
+
+		return sha256_hex( hash.finish( ) );
+	}
+
+	bool file_sha256( const std::string& path, std::string& hex ) {
+		hex.clear( );
 		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
 		if( !file )
 			return false;
 
 		Sha256 hash;
 		char   buffer[ 64 * 1024 ];
-		while( file ) {
-			file.read( buffer, sizeof( buffer ) );
-			const auto count = file.gcount( );
-			if( count > 0 )
-				hash.update( buffer, static_cast< std::size_t >( count ) );
-		}
+		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
+			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
 		if( file.bad( ) )
 			return false;
 
-		digest = hash.finish( );
+		hex = sha256_hex( hash.finish( ) );
+
 		return true;
 	}
 }

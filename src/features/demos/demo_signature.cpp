@@ -30,7 +30,9 @@ namespace p2sr::demos::signature {
 	}
 
 	seed_t development_seed( ) noexcept {
-		return sha256( development_text, sizeof( development_text ) - 1 );
+		Sha256 hash;
+		hash.update( development_text, sizeof( development_text ) - 1 );
+		return hash.finish( );
 	}
 
 	signing_key_t build_key( ) noexcept {
