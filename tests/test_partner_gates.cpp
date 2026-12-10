@@ -300,6 +300,13 @@ namespace p2sr::tests {
 			    near_tick( door2->m_open, 945 ) && door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) && exit->m_seen == both && stairs &&
 			    near_tick( stairs->m_open, 1291 ) && blue1 && near_tick( blue1->m_open, 554 ) && blue1->m_owner == 1 && blue2 && near_tick( blue2->m_open, 604 ) && orange1 &&
 			    near_tick( orange1->m_open, 520 ) && orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 && count_gates( gates, "@exit_door" ) == 1;
+			// #964: orange waits at each airlock door, the stairs and the exit
+			// door; at the first, long after it opened, and on the ground at
+			// 834 before it hops up to it at 841.
+			const auto hold = [ & ]( const gate_t* gate ) {
+				return gate ? recorded_partner::hold_tick( *gate, lasers.m_moments ) : -1;
+			};
+			const bool lasers_holds = hold( door1 ) == 834 && near_tick( hold( door2 ), 945 ) && near_tick( hold( stairs ), 1293 ) && near_tick( hold( exit ), 1373 );
 
 			// Laser Crusher: Nate (host, blue, 156180) and Lathil (guest,
 			// orange, 156179, without the timer); the partner plays orange.
@@ -308,7 +315,7 @@ namespace p2sr::tests {
 			const gate_t*                   crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
 			const bool                      crusher_ok   = crusher_read && crusher.m_run_start == 384 && crusher_exit && crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
 			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 && find_gate( crusher.m_gates, "orange portal 1" ) &&
-			                        !find_gate( crusher.m_gates, "blue portal 1" );
+			                        !find_gate( crusher.m_gates, "blue portal 1" ) && recorded_partner::hold_tick( *crusher_exit, crusher.m_moments ) == 922;
 			if( !( lasers_ok && crusher_ok ) ) {
 				for( const recorded_partner::replay_demo_t* demo : { &lasers, &crusher } ) {
 					std::printf( "    %s gates (run start %d):\n", demo->m_map, demo->m_run_start );
@@ -318,7 +325,9 @@ namespace p2sr::tests {
 						             gate.m_owner, gate.m_seen );
 				}
 			}
-			return lasers_ok && crusher_ok;
+			if( !lasers_holds )
+				std::printf( "    lasers holds: %d %d %d %d\n", hold( door1 ), hold( door2 ), hold( stairs ), hold( exit ) );
+			return lasers_ok && lasers_holds && crusher_ok;
 		}
 
 		// #963: where the partner waits for a gate: the last tick before its
@@ -349,14 +358,45 @@ namespace p2sr::tests {
 			const bool away     = hold_tick( door, moments ) == -1;
 			door.m_position     = { };
 			const bool unknown  = hold_tick( door, moments ) == -1;
-			gate_t     fizzler  = door;
-			fizzler.m_kind      = gate_kind_t::fizzler;
-			gate_t other_door   = door;
-			copy_text( other_door.m_name, "airlock_1-door1" );
-			const bool kinds = exit_door( door ) && !exit_door( fizzler ) && !exit_door( other_door ) && opens( "Open" ) && !opens( "Close" ) && !opens( "open" );
-			if( !( waiting && reaching && away && unknown && kinds ) )
-				std::printf( "    hold tick: waiting %d reaching %d (%d) away %d unknown %d kinds %d\n", waiting, reaching, hold_tick( door, moments ), away, unknown, kinds );
-			return waiting && reaching && away && unknown && kinds;
+			// #964: hopping (up or down from 40) to within reach at 55: the
+			// last moment on the ground, 46; none since the opening: as before.
+			door.m_position = { 200.0f, 0.0f, 0.0f };
+			for( demos::demo_moment_t& moment : moments )
+				moment.m_velocity.m_z = moment.m_tick >= 40 && moment.m_tick != 46 ? 200.0f : 0.0f;
+			const bool hopping   = hold_tick( door, moments ) == 46;
+			door.m_open          = 50;
+			const bool no_ground = hold_tick( door, moments ) == 54;
+			door.m_open          = 10;
+			for( demos::demo_moment_t& moment : moments )
+				moment.m_velocity.m_z = 0.0f;
+			gate_t fizzler   = door;
+			fizzler.m_kind   = gate_kind_t::fizzler;
+			gate_t portal    = door;
+			portal.m_kind    = gate_kind_t::portal;
+			const bool kinds = waits_for( door ) && waits_for( fizzler ) && !waits_for( portal );
+			// #964: what opens each kind in our game.
+			const gate_kind_t door_kind = gate_kind_t::door, mover = gate_kind_t::mover;
+			const char*       airlock = "airlock_1-door1";
+			const bool        doors   = opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Open" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "LockOpen" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Close" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "open" ) &&
+			                   opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Enable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door1-push_door", "trigger_push", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door2-airlock_player_block", "func_brush", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door10-airlock_player_block", "func_brush", "Disable" );
+			const bool others = opens( "fizzler", gate_kind_t::fizzler, "fizzler", "trigger_portal_cleanser", "Disable" ) &&
+			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler", "trigger_portal_cleanser", "Enable" ) &&
+			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler-brush", "func_brush", "Disable" ) &&
+			                    opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Close" ) && opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Open" ) &&
+			                    !opens( "move_stairs1", mover, "move_stairs10", "func_movelinear", "Close" ) &&
+			                    !opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "SetSpeed" ) &&
+			                    !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Open" );
+			if( !( waiting && reaching && away && unknown && hopping && no_ground && kinds && doors && others ) )
+				std::printf( "    hold tick: waiting %d reaching %d (%d) away %d unknown %d hopping %d no ground %d kinds %d doors %d others %d\n", waiting, reaching, hold_tick( door, moments ), away, unknown,
+				             hopping, no_ground, kinds, doors, others );
+			return waiting && reaching && away && unknown && hopping && no_ground && kinds && doors && others;
 		}
 
 		// a run 100 ticks long from the server's 600: it walks a unit a tick
@@ -442,9 +482,10 @@ namespace p2sr::tests {
 			const player_command_t still   = rig.command( 1026 );
 			const bool             waiting = replay.waited( ) == 5 && replay.player_tick( 1025 ) == 620 && still.m_forward == 0.0f && still.m_angles.m_y == 20.0f &&
 			                     still.m_buttons == button_duck && replay.holds( )[ 0 ].m_waiting && replay.holds( )[ 0 ].m_waited == 5;
-			replay.gate_opened( "@other_door", 1025 );
-			const bool other = !replay.holds( )[ 0 ].m_open;
-			replay.gate_opened( "@exit_door", 1025 );
+			replay.gate_opened( "@other_door", "prop_testchamber_door", "Open", 1025 );
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Close", 1025 );
+			const bool other = !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1025 );
 			// on from 621 at our 1026, the ping at the run's 630 at our 1035.
 			rig.follow( 1026, 1034 );
 			const bool no_ping = rig.m_signals.empty( );
@@ -458,7 +499,7 @@ namespace p2sr::tests {
 
 			// a restart waits again; a gate opened before it gets there isn't waited for.
 			const bool again = replay.start( 2000 ) && replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
-			replay.gate_opened( "@exit_door", 2000 );
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 2000 );
 			rig.follow( 2000, 2030 );
 			const bool open_before = replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_waiting && replay.player_tick( 2030 ) == 630;
 
@@ -466,10 +507,10 @@ namespace p2sr::tests {
 			// opened 8 ticks before the run gets there is waited for 2 more,
 			// so the run's next tick is 11 after it opened, as in the run.
 			hold_rig_t later;
-			later.m_replay.hold( 620, -1, "@exit_door", 10 );
+			later.m_replay.hold( 620, -1, "@exit_door", gate_kind_t::door, 10 );
 			later.m_replay.start( 1000 );
 			later.follow( 1000, 1011 );
-			later.m_replay.gate_opened( "@exit_door", 1012 );
+			later.m_replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1012 );
 			later.follow( 1012, 1023 );
 			const bool after = later.m_replay.waited( ) == 2 && later.m_replay.player_tick( 1023 ) == 621 && later.m_replay.holds( )[ 0 ].m_open;
 			if( !( started && waiting && opened && timed && again && open_before && after ) )
@@ -478,6 +519,45 @@ namespace p2sr::tests {
 				             static_cast< double >( going.m_forward ), static_cast< double >( going.m_angles.m_y ), rig.m_signals.size( ), timed, replay.waited( ), again,
 				             open_before, replay.player_tick( 2030 ), after, later.m_replay.waited( ) );
 			return started && waiting && opened && timed && again && open_before && after;
+		}
+
+		// #964: two gates at one hold: it goes on once both are open. waiting,
+		// it turns toward the other player near it, a little each tick, and
+		// eases back to the run's view once it goes on.
+		bool test_two_gates_and_idle( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 620, -1, "airlock_1-door1", gate_kind_t::door );
+			replay.hold( 620, -1, "fizzler", gate_kind_t::fizzler );
+			player_state_t other{ };
+			other.m_known    = true;
+			other.m_position = { 20.0f, 100.0f, 0.0f };
+			replay.watch( other );
+			const bool started = replay.start( 1000 ) && rig.m_source;
+
+			// our 1020 is the run's 620; the run looks at yaw 20 there, the
+			// other player is at yaw 90.
+			rig.follow( 1000, 1030 );
+			const float turning = rig.command( 1031 ).m_angles.m_y;
+			replay.gate_opened( "airlock_1-door1-airlock_player_block", "func_brush", "Disable", 1030 );
+			rig.follow( 1031, 1100 );
+			const player_command_t watching = rig.command( 1101 );
+			const bool             one_open = replay.holds( )[ 0 ].m_open && !replay.holds( )[ 1 ].m_open && replay.player_tick( 1100 ) == 620;
+			const bool             turned   = turning > 20.0f && turning <= 20.0f + idle_turn * 12.0f && std::fabs( watching.m_angles.m_y - 90.0f ) < 0.01f && watching.m_forward == 0.0f;
+			replay.gate_opened( "fizzler", "trigger_portal_cleanser", "Disable", 1100 );
+			rig.follow( 1101, 1103 );
+			const float easing = rig.command( 1104 ).m_angles.m_y;
+			const float run    = static_cast< float >( replay.player_tick( 1103 ) - 600 );
+			rig.follow( 1104, 1130 );
+			const player_command_t back  = rig.command( 1131 );
+			const bool             going = replay.holds( )[ 1 ].m_open && easing > run && easing < 90.0f && back.m_forward == 1.0f &&
+			                   back.m_angles.m_y == static_cast< float >( replay.player_tick( 1131 ) - 600 );
+			if( !( started && one_open && turned && going ) )
+				std::printf( "    two gates and idle: started %d one open %d (%d) turned %d (%.1f %.1f) going %d (%.1f against %.1f, %.1f)\n", started, one_open,
+				             replay.player_tick( 1100 ), turned, static_cast< double >( turning ), static_cast< double >( watching.m_angles.m_y ), going,
+				             static_cast< double >( easing ), static_cast< double >( run ), static_cast< double >( back.m_angles.m_y ) );
+			return started && one_open && turned && going;
 		}
 
 		constexpr test_t tests[]{
@@ -489,6 +569,7 @@ namespace p2sr::tests {
 		    { "partner gates world record demos", test_world_record_demos },
 		    { "partner gates hold tick", test_hold_tick },
 		    { "partner gates replay holds", test_replay_holds },
+		    { "partner gates two gates and idle", test_two_gates_and_idle },
 		};
 	}
 

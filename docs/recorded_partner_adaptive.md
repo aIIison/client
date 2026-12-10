@@ -164,7 +164,12 @@ gate that every coop map has.
    where the driven blue stops before its end trigger; the partner must wait at the door, then
    finish once blue is driven on.
 3. **Doors, airlocks and fizzlers (#964).** Every door and fizzler gate, with the hold tick from the
-   partner's path, and the idle look. Lasers' airlock (doors 1 and 2) is the test.
+   partner's path, and the idle look. Lasers' airlock (doors 1 and 2) is the test. As built, see
+   [recorded_partner.md](recorded_partner.md#waiting-at-doors-airlocks-fizzlers-and-movers-964).
+   It covers movers too. Each kind has its own opening inputs. The wait after an opening is capped
+   at 40 ticks, and the hold moves to the last moment on the ground where the run was in the air.
+   On Lasers with blue held 5 s, orange waits 231 ticks at door 1 and 25 at door 2 with no
+   pull-back there.
 4. **The other robot's portals (#965).** Gates for the player's portals the run used, matched by
    `portal_placed` within reach of the run's. In Lasers, blue placed portals at 554 and 605 that
    orange's run may depend on; the step checks which ones it went through.
@@ -173,6 +178,8 @@ gate that every coop map has.
    demos can't show.
 6. **Optional: skip ahead to me (#967).** Off by default.
 
-Steps 1 and 2 need no new engine hooks: `entity_input`, `portal_placed` and the replay's sources
-cover them. Step 3 may need a getter for an entity's live state (for a door already open when
-the partner gets there). That goes through an issue for `engine/`, per AGENTS.md.
+Steps 1 to 3 need no new engine hooks: `entity_input`, `portal_placed` and the replay's sources
+cover them. Step 3 needed no getter for an entity's live state either. A gate's opening input is
+kept from the level start on, so a door already open in our game when the partner gets there
+doesn't hold it. A gate opened before the level start, or before the run started in the demo,
+isn't waited for at all.

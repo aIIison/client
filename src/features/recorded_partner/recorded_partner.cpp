@@ -229,22 +229,22 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the partner waits for the player where its run went through a gate
-	// the player opens (#963): the exit door, which the run went through
-	// once it was open.
+	// once it was open (#963, #964): the doors, airlocks, fizzlers and
+	// movers that opened during the run. it waits no longer after the
+	// opening than the run did, nor than gate_settle.
 	void RecordedPartner::hold_at_gates( ) {
 		const replay_demo_t& demo = m_replay.demo( );
 		for( const demos::gate_t& gate : demo.m_gates ) {
-			if( !exit_door( gate ) )
+			if( !waits_for( gate ) || gate.m_open <= demo.m_run_start )
 				continue;
 			const std::int32_t tick = hold_tick( gate, demo.m_moments );
 			if( tick < 0 ) {
 				console_print( "[p2sr] recorded_partner: its run didn't go through %s after it opened at server tick %d, so it doesn't wait for it\n", gate.m_name, gate.m_open );
 				continue;
 			}
-			m_replay.hold( tick, -1, gate.m_name, tick - gate.m_open );
-			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run) until %s opens; in the run it opened at %d\n", tick, tick - demo.m_run_start,
-			               gate.m_name, gate.m_open );
-			break;
+			m_replay.hold( tick, -1, gate.m_name, gate.m_kind, std::min( tick - gate.m_open, gate_settle ) );
+			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run) until %s %s opens; in the run it opened at %d\n", tick, tick - demo.m_run_start,
+			               demos::gate_kind_name( gate.m_kind ), gate.m_name, gate.m_open );
 		}
 	}
 
@@ -329,8 +329,8 @@ namespace p2sr::recorded_partner {
 	// a gate the partner waits for opened in our game.
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_target_name && event.m_input_name && opens( event.m_input_name ) )
-			partner.m_replay.gate_opened( event.m_target_name, event.m_tick );
+		if( partner.armed( ) && event.m_target_name && event.m_class_name && event.m_input_name )
+			partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick );
 	}
 
 	// where the partner's portals land, to compare with the run's.
@@ -358,8 +358,9 @@ namespace p2sr::recorded_partner {
 
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
-		const Config&  config = *m_sources.m_config;
-		const follow_t did    = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
+		const Config& config = *m_sources.m_config;
+		m_replay.watch( state.m_player );
+		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		if( did == follow_t::ended ) {
 			say_waited( "The recorded partner's run has ended" );

@@ -270,31 +270,54 @@ namespace p2sr::recorded_partner {
 	// before waiting for it: what the player did then may be what opened it
 	// (its own way up to the exit door), and then it opens in our game too.
 	inline constexpr std::int32_t hold_after_open{ 2 };
+	// the most ticks the run is waited for after its gate opened in our game:
+	// a door is open by then. The run may have got there much later (#964:
+	// the airlock's far door), and the partner doesn't stand there that long.
+	inline constexpr std::int32_t gate_settle{ 40 };
+	// waiting, the partner looks at the player when they are this near, in
+	// units (#964), turning at most idle_turn degrees a tick; once it goes on
+	// its view eases back to the run's over idle_ease ticks.
+	inline constexpr float        idle_watch_reach{ 512.0f };
+	inline constexpr float        idle_turn{ 1.5f };
+	inline constexpr std::int32_t idle_ease{ 15 };
+	// the view, pitch and yaw, from one place toward another.
+	vector_t facing( const vector_t& from, const vector_t& to ) noexcept;
+	// a view turned toward another, by at most most degrees in pitch and yaw.
+	vector_t turned_toward( const vector_t& from, const vector_t& to, float most ) noexcept;
 
-	// the run's exit door (@exit_door), which both robots leave through.
-	bool exit_door( const demos::gate_t& gate ) noexcept;
-	// an input that opens a door in our game (the entity_input event's):
-	// Open.
-	bool opens( const char* input ) noexcept;
+	// a gate the partner waits for when its run went through it (#964):
+	// doors, airlocks, fizzlers and movers, which the other robot may open.
+	bool waits_for( const demos::gate_t& gate ) noexcept;
+	// an input in our game (the entity_input event's) that opens the gate
+	// named gate of kind: Open on a door or one of its entities (named
+	// gate-...), or Disable on its player block (an airlock's func_brush);
+	// Disable on a fizzler; Open, Close or SetPosition on a mover.
+	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept;
 
+	// a run's moment is on the ground when it goes up or down no faster
+	// than this, in units a second.
+	inline constexpr float standing_speed{ 4.0f };
 	// the run's tick to wait at for a gate: the last before its path came
 	// within gate_reach of the gate after it opened, and not before
-	// hold_after_open ticks after the opening. -1 when the path never came
-	// that near (it didn't go through) or the gate's place isn't known.
+	// hold_after_open ticks after the opening; where the path was in the
+	// air then, the last moment on the ground before (#964), if there was
+	// one since. -1 when the path never came that near (it didn't go
+	// through) or the gate's place isn't known.
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
 
 	// a run tick the run waits at: until its gate opened in our game as
 	// long before as it had in the run (a door takes a while to open), or
 	// for a number of server ticks (the test mode's slower drive).
 	struct replay_hold_t {
-		std::int32_t m_tick;
-		std::int32_t m_ticks;       // -1: for the gate
-		std::int32_t m_after;       // the run got there this long after the gate opened
-		char         m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
-		std::int32_t m_opened;      // our server tick the gate opened at; -1 not yet
-		std::int32_t m_waited;      // server ticks waited there
-		bool         m_open;        // done with: let go, or passed without waiting
-		bool         m_waiting;     // the run got there before it was done with
+		std::int32_t       m_tick;
+		std::int32_t       m_ticks;       // -1: for the gate
+		std::int32_t       m_after;       // the run got there this long after the gate opened
+		char               m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
+		demos::gate_kind_t m_kind;        // the gate's
+		std::int32_t       m_opened;      // our server tick the gate opened at; -1 not yet
+		std::int32_t       m_waited;      // server ticks waited there
+		bool               m_open;        // done with: let go, or passed without waiting
+		bool               m_waiting;     // the run got there before it was done with
 	};
 
 	// the engine's side of a replay: the command source and teleport for
@@ -397,14 +420,21 @@ namespace p2sr::recorded_partner {
 		void portal( const portal_placed_event_t& event ) const;
 
 		// the run waits at the run's tick for ticks server ticks or, with
-		// ticks -1, until gate opened in our game (gate_opened) after ticks
-		// ago, as the run got there that long after it opened: the player
-		// stands still there with the run's view, its signals and drops wait
-		// too, and the run goes on later by the time waited. holds go with
-		// the demo; each level start waits at them again.
-		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, std::int32_t after = 0 );
-		// a gate opened in our game on the server's tick.
-		void gate_opened( const char* gate, std::int32_t server_tick );
+		// ticks -1, until the gate of kind opened in our game (gate_opened)
+		// at least after ticks ago, as the run got there that long after it
+		// opened: the player stands still there with the run's view, its
+		// signals and drops wait too, and the run goes on later by the time
+		// waited. holds go with the demo; each level start waits at them
+		// again.
+		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, demos::gate_kind_t kind = demos::gate_kind_t::door, std::int32_t after = 0 );
+		// an input in our game on the server's tick: the gates it opens
+		// (opens) are open.
+		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick );
+		// the other player, whom the partner looks at while it waits; set
+		// before each follow.
+		void watch( const player_state_t& other ) noexcept {
+			m_watched = other;
+		}
 		// the server ticks the run waited since the level's start: its clock
 		// is that much behind ours.
 		std::int32_t waited( ) const noexcept {
@@ -469,6 +499,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t held_tick( std::int32_t server_tick );
 		// the hold a command for the run's tick waits at; null for none.
 		const replay_hold_t* hold_at( std::int32_t tick ) const noexcept;
+		// follow's idle view at the hold it waits at (null: none).
+		void idle( const replay_hold_t* held, const player_state_t& player );
+		// the run's view, or the idle view while waiting and easing back.
+		vector_t idle_view( const vector_t& run ) const noexcept;
 
 		void join_loader( );
 		void forget( );
@@ -501,6 +535,11 @@ namespace p2sr::recorded_partner {
 		std::vector< replay_hold_t > m_holds;             // by run tick
 		std::int32_t                 m_shift{ };          // the server ticks waited
 		std::int32_t                 m_clock_tick{ -1 };  // the run's tick follow last played
+		player_state_t               m_watched{ };        // the other player (watch)
+		vector_t                     m_idle_run{ };       // the run's view at the hold waited at
+		vector_t                     m_idle_now{ };       // the view while waiting
+		bool                         m_idling{ };
+		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
 		std::size_t                  m_next_signal{ };
 		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                  m_next_drop{ };

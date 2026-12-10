@@ -487,10 +487,10 @@ In the game (Windows):
 - **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
   a latency or the prediction a guest has. A real one would mean a second game copy over a
   loopback with a fake lag: a test setup, not something to ship.
-- **The partner reacts only at the exit door so far.** It replays a run: if the player does
-  something else (another portal, standing where the run's robot didn't, a late button), the
-  partner's inputs no longer fit. Pull-backs keep it on its path. It waits for the player only at
-  the exit door (below); other doors, airlocks, fizzlers and portals follow in #964 and #965.
+- **The partner reacts only at gates so far.** It replays a run: if the player does something
+  else (another portal, standing where the run's robot didn't, a late button), the partner's
+  inputs no longer fit. Pull-backs keep it on its path. It waits for the player at doors,
+  airlocks, fizzlers and movers (below); the player's portals follow in #965.
 - **Cubes and other props** the partner carries follow the inputs while in hand; only from the
   drop to their rest are they put on the run's path (#914). An object the run's partner never
   carried is never moved, nor one of ours more than 96 units from the run's when it is let go.
@@ -534,6 +534,59 @@ player wait the same way for a number of ticks: a player slower than the run. Hi
 
 Before the lead was added, the partner went on as soon as `Open` came. It reached the door while
 it was still opening and was pulled back through it once.
+
+## Waiting at doors, airlocks, fizzlers and movers (#964)
+
+Step 3 waits at every gate the partner's run went through after it opened during the run: doors
+(the exit door and the airlocks' doors), fizzlers and movers such as Lasers' stairs. Portals are
+left to #965. A gate that opened before the run started isn't waited for. Each gate gets its own
+hold, from the same `hold_tick` rule. Each opens in our game on the inputs for its kind
+(`opens`):
+
+| Kind | Opening inputs in our game | Example |
+|---|---|---|
+| door | `Open` or `LockOpen` on the door or one of its entities (named `<gate>-...`), or `Disable` on its `func_brush` player block | `@exit_door Open`, Lasers' `@exit_door LockOpen` when the door opens straight from its lock, `airlock_1-door1-airlock_player_block Disable` |
+| fizzler | `Disable` | |
+| mover | `Open`, `Close` or `SetPosition` | `move_stairs1 Close` (its first move raises the stairs) |
+
+Only a gate's first opening after the level start counts. The airlock's door 1 is disabled again
+several times while it is open, and those later inputs don't move the opening.
+
+The partner then waits after the opening as long as the run did, but never more than
+`gate_settle` (40 ticks), as a door is open by then. On Lasers, orange got to airlock door 1 165
+ticks after it opened. Waiting that long in front of an open door would only look slow.
+
+Where the run's path was in the air at the hold tick, the partner waits at the last moment on the
+ground before it, if there was one since the opening. On the ground means going up or down no
+faster than `standing_speed` (4 units a second). Waiting in the air, it would fall off its run and
+be pulled back over and over. On Lasers, orange hops up to door 1 from 834, so it waits at 834,
+not 843. With 843 it was pulled back 7 times while waiting.
+
+Two holds at the same tick both wait: the run goes on once both gates are open.
+
+While it waits, the partner looks where the run looked there. When the other player comes within
+`idle_watch_reach` (512 units), it turns toward them, at most `idle_turn` (1.5 degrees) a tick.
+Its commands and its view both do this. When it goes on, a view that turned eases back to the
+run's over `idle_ease` (15 ticks).
+
+Hidden game runs (Windows):
+
+| Run | Gates opened (our server tick) | Partner waited | Pull-backs while waiting | Run time |
+|---|---|---|---|---|
+| Lasers, blue held 300 ticks at 200 into the run, before its portals for door 1's laser (`tests/game/partner_waits_lasers.cfg`) | door 1 at 820, door 2 at 994, the stairs at 1342, the exit door at 1426 | 231 ticks at door 1 (run tick 834), 25 at door 2 (945), 0 at the stairs, 28 at the exit door; 4.73 s in all | 0 at the doors, 1 at the exit door | 1395 ticks: the WR's 1097 plus blue's 300 |
+| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | all before the partner got there | none | | 1097, the WR's |
+| Laser Crusher, blue held 180 (`partner_waits_laser_crusher.cfg`) | exit door 793 | 180 at 922 | 0 | 744, as in #963 |
+
+Away from its holds, the partner on Lasers is pulled back where its run hops or rides the
+stairs, as before: 12 times in the held run and 9 at pace (7 in #963's). 4 of the held run's
+come right after door 1 (run ticks 839 to 913), where it hops on from standing still. The one
+pull-back at the exit door puts it back on its hold point. It never goes through a closed gate.
+
+A blue held later, after its portals for door 1 (780 into the run), doesn't make orange wait at the
+stairs. Lasers' stairs move when orange's own portal finishes the laser's path, after blue has
+taken turret 2 out of it. Held there, blue took the turret only after orange's portal, and the
+stairs never moved. The order of what the two robots do matters too, not only when gates open.
+That is the per-map list's and #965's to cover.
 
 ## Build-out steps
 
