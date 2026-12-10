@@ -389,11 +389,11 @@ namespace p2sr::tests {
 		// (entity 5) and drops it: its server class's tables, the instance
 		// baseline that holds its cells, and packets of who holds what and
 		// where the cube is.
-		void add_carry_start( std::vector< std::uint8_t >& bytes ) {
+		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1 ) {
 			bit_writer_t info;
 			info.put( 8, 6 );
 			info.put( 0, 162 );
-			info.put( 1, 8 );  // slot 1: entity 2
+			info.put( slot, 8 );  // slot 1: entity 2, whose carrying the packets set
 			info.put( 2, 8 );
 			info.put_float( 1.0f / 60.0f );
 			info.put( 'w', 8 );
@@ -598,12 +598,27 @@ namespace p2sr::tests {
 			const bool second = read && carried[ 1 ].m_picked == 1130 && carried[ 1 ].m_dropped == -1 && carried[ 1 ].m_rest == 1140 && at( 1, 1140, 44.0f, 2.0f, 9.0f, 100.0f );
 			const bool cells  = demos::cell_coordinate( 455, 5, 31.8125f ) == -1792.1875f && demos::cell_coordinate( 512, 5, 0.0f ) == 0.0f;
 
+			// #965: the same carried by the other player (the recording one is
+			// player 1 now): what it took, and nothing of the recording one's.
+			std::vector< std::uint8_t > other = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( other, 0 );
+			add_carry_packet( other, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( other, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( other, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
+			add_carry_packet( other, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_frame( other, 7, 200 );
+			std::vector< demos::taken_t > taken;
+			const bool                    others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) && carried.empty( ) && taken.size( ) == 2 &&
+			                    taken[ 0 ].m_entity == 5 && taken[ 0 ].m_tick == 1110 && std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 && !taken[ 0 ].m_name[ 0 ] &&
+			                    taken[ 1 ].m_tick == 1130;
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d alone %d\n", read, carried.size( ), first, second, cells, alone );
-			return first && second && cells && alone;
+			if( !( first && second && cells && others && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d alone %d\n", read, carried.size( ), first, second, cells, others,
+				             alone );
+			return first && second && cells && others && alone;
 		}
 
 		bool test_names( ) {

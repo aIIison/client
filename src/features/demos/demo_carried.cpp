@@ -25,6 +25,7 @@ namespace p2sr::demos {
 			bool            m_asleep;  // went to sleep in this packet
 			std::int64_t    m_attached;
 			bool            m_attached_changed;
+			char            m_name[ 64 ];  // m_iName
 		};
 
 		struct reading_t {
@@ -34,6 +35,7 @@ namespace p2sr::demos {
 			std::int32_t                               m_tick{ -1 };
 			bool                                       m_failed{ };
 			std::vector< carried_t >*                  m_carried{ };
+			std::vector< taken_t >*                    m_others{ };
 			std::int32_t                               m_held{ -1 };  // the carried object in hand
 			std::vector< std::size_t >                 m_settling;    // dropped, still moving
 		};
@@ -61,6 +63,8 @@ namespace p2sr::demos {
 				state.m_moved  = true;
 			} else if( std::strcmp( name, "m_bAwake" ) == 0 )
 				state.m_asleep = value.m_integer == 0;
+			else if( std::strcmp( name, "m_iName" ) == 0 )
+				copy_text( state.m_name, sizeof( state.m_name ), value.m_text );
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {
@@ -128,8 +132,18 @@ namespace p2sr::demos {
 				const std::int32_t entity =
 				    static_cast< std::uint64_t >( state.m_attached ) == no_handle ? -1 : static_cast< std::int32_t >( static_cast< std::uint64_t >( state.m_attached ) & handle_index_mask );
 				if( player != reading.m_player ) {
-					if( entity > players )
+					if( entity > players && static_cast< std::size_t >( entity ) < max_entities ) {
 						taken( reading, entity );
+						if( reading.m_others ) {
+							taken_t     other{ };
+							const char* class_name = reading.m_entities.entity_class( entity );
+							other.m_entity         = entity;
+							other.m_tick           = reading.m_tick;
+							copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
+							copy_text( other.m_name, sizeof( other.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
+							reading.m_others->push_back( other );
+						}
+					}
 					continue;
 				}
 
@@ -181,10 +195,13 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried ) {
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others ) {
 		carried.clear( );
+		if( others )
+			others->clear( );
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_carried = &carried;
+		reading->m_others  = others;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		for( entity_state_t& state : reading->m_states )
 			state.m_attached = static_cast< std::int64_t >( no_handle );
@@ -206,6 +223,8 @@ namespace p2sr::demos {
                             } );
 		if( !walked || reading->m_failed || reading->m_player < 0 ) {
 			carried.clear( );
+			if( others )
+				others->clear( );
 			return false;
 		}
 

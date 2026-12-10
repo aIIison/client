@@ -172,7 +172,12 @@ gate that every coop map has.
    pull-back there.
 4. **The other robot's portals (#965).** Gates for the player's portals the run used, matched by
    `portal_placed` within reach of the run's. In Lasers, blue placed portals at 554 and 605 that
-   orange's run may depend on; the step checks which ones it went through.
+   orange's run may depend on; the step checks which ones it went through. As built, see
+   [recorded_partner.md](recorded_partner.md#waiting-for-the-players-portals-and-pickups-965). The
+   partner waits before a portal crossing for both of the player's portals. Before its own portal
+   shots it also waits for the player's portals and named pickups of the 90 ticks before. On Lasers
+   that holds orange's stairs portal until blue has taken turret 2. Pull-back notices show only
+   for a move of 256 units or more.
 5. **Cues and settings (#966).** The waiting cue, the Practice screen's "Wait for me" row (on by
    default), the time waited in the partner's end line, and the per-map gate list for what the
    demos can't show.

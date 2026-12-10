@@ -124,7 +124,7 @@ namespace p2sr::recorded_partner {
 		if( drive.m_hold_into < 0 )
 			return;
 		const std::int32_t tick = drive.m_replay.demo( ).m_run_start + drive.m_hold_into;
-		drive.m_replay.hold( tick, drive.m_hold_ticks, "" );
+		drive.m_replay.hold( tick, drive.m_hold_ticks );
 		console_print( "[p2sr] test_drive: player %d waits %d ticks at run tick %d (%d into the run)\n", drive.m_replay.slot( ), drive.m_hold_ticks, tick, drive.m_hold_into );
 		drive.m_hold_into = -1;
 	}
@@ -475,8 +475,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	void TestDrive::on_portal( void* context, const portal_placed_event_t& event ) {
-		const auto& test_drive = *static_cast< const TestDrive* >( context );
-		for( const drive_t& drive : test_drive.m_drives )
+		auto& test_drive = *static_cast< TestDrive* >( context );
+		for( drive_t& drive : test_drive.m_drives )
 			drive.m_replay.portal( event );
 	}
 }

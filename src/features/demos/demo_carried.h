@@ -25,11 +25,22 @@ namespace p2sr::demos {
 		std::vector< demo_moment_t > m_path;
 	};
 
+	// what the other player picked up, as the recording player's demo saw it
+	// (#965): the object, its server class and name (m_iName; empty when it
+	// has none), and the server's tick of the first packet it is held in.
+	struct taken_t {
+		std::int32_t m_entity;
+		char         m_class[ 64 ];
+		char         m_name[ 64 ];
+		std::int32_t m_tick;
+	};
+
 	// a dropped object is followed this long at most.
 	inline constexpr std::int32_t longest_settle{ 600 };
 
 	// the recording player's carried objects, in pickup order; empty for a
-	// single-player demo or one whose entities can't be read. false when the
-	// demo isn't a coop one that could be read to its end.
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried );
+	// single-player demo or one whose entities can't be read. with others,
+	// what the other player picked up too, in order. false when the demo
+	// isn't a coop one that could be read to its end.
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others = nullptr );
 }

@@ -68,13 +68,14 @@ namespace p2sr::recorded_partner {
 	// position in between and the velocity of that step (a guest's demo has a
 	// moment every 3 or 4 ticks); the angles of the moment before. across a
 	// portal (a step faster than a player can move) the moment before it,
-	// with m_portal. the first moment before the first, the last after the
-	// last; false without any.
+	// with m_portal and the moment after it in m_through. the first moment
+	// before the first, the last after the last; false without any.
 	struct path_t {
 		vector_t m_position;
 		vector_t m_velocity;
 		vector_t m_angles;
 		bool     m_portal;
+		vector_t m_through;  // across a portal: where the run came out
 	};
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
@@ -220,6 +221,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
+		std::vector< demos::taken_t >        m_taken;  // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;  // on the server's clock, like m_run_start
@@ -266,6 +268,10 @@ namespace p2sr::recorded_partner {
 
 	// how near a gate's middle, in units, the run's path went through it.
 	inline constexpr float gate_reach{ 128.0f };
+	// how near the run's a player's portal must land to be the one it went
+	// through or waited for, in units: a portal is 64 wide, and on Lasers
+	// blue's next pair lands 71 and 108 units from its first (#965).
+	inline constexpr float portal_reach{ 48.0f };
 	// the ticks after a gate opened in the run that are always played
 	// before waiting for it: what the player did then may be what opened it
 	// (its own way up to the exit door), and then it opens in our game too.
@@ -285,14 +291,16 @@ namespace p2sr::recorded_partner {
 	// a view turned toward another, by at most most degrees in pitch and yaw.
 	vector_t turned_toward( const vector_t& from, const vector_t& to, float most ) noexcept;
 
-	// a gate the partner waits for when its run went through it (#964):
-	// doors, airlocks, fizzlers and movers, which the other robot may open.
-	bool waits_for( const demos::gate_t& gate ) noexcept;
 	// an input in our game (the entity_input event's) that opens the gate
 	// named gate of kind: Open on a door or one of its entities (named
 	// gate-...), or Disable on its player block (an airlock's func_brush);
-	// Disable on a fizzler; Open, Close or SetPosition on a mover.
+	// Disable on a fizzler; Open, Close or SetPosition on a mover; Use on an
+	// object picked up (#965).
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept;
+	// a portal placed in our game by the player (not the partner) that
+	// opens a portal gate: the same one of the pair, within portal_reach of
+	// the run's (#965).
+	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
 
 	// a run's moment is on the ground when it goes up or down no faster
 	// than this, in units a second.
@@ -305,19 +313,57 @@ namespace p2sr::recorded_partner {
 	// through) or the gate's place isn't known.
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
 
+	// waiting, the partner keeps this far from the other player, in units:
+	// a player is 32 wide, and nearer they get stuck in each other (#965).
+	inline constexpr float player_clearance{ 40.0f };
+	// a player is this tall: one standing on or under the other, nearer
+	// across than player_clearance, is in them too.
+	inline constexpr float player_height{ 72.0f };
+	// whether players at these two places (their feet) are in each other:
+	// nearer than player_clearance across and player_height up or down.
+	bool too_near( const vector_t& one, const vector_t& other ) noexcept;
+	// how far back along its run it goes for that, at most, in units, and
+	// how fast it walks there, in units a second.
+	inline constexpr float clear_back_reach{ 256.0f };
+	inline constexpr float clear_speed{ 150.0f };
+	// where a partner waiting at a run's tick stands clear of the other
+	// player at other: the latest moment of the run at or before the tick
+	// that is on the ground and not too_near other, not back
+	// through a portal nor further than clear_back_reach; false for none.
+	bool clear_spot( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& other, vector_t& spot ) noexcept;
+
+	// the other robot's actions a step of the partner's run (its portal
+	// shot) waits for in our game: those this many ticks before it (#965).
+	inline constexpr std::int32_t depends_window{ 90 };
+	// where the run waits for the player, with the gate it waits for and
+	// how long after its opening the run got there.
+	struct run_hold_t {
+		std::int32_t  m_tick;
+		demos::gate_t m_gate;
+		std::int32_t  m_after;
+		bool          m_step;  // before its own portal shot, not at the gate
+	};
+	// every hold of a run (#963 to #965), by tick:
+	// - each door, fizzler and mover that opened during the run and the
+	//   path went through (hold_tick), the run's lead capped by gate_settle;
+	// - each pair of the other robot's portals the path went through, at
+	//   its approach to the entry;
+	// - before each of its own portal shots, each of the other robot's
+	//   portals and named pickups depends_window before the shot, at the
+	//   last moment on the ground since then.
+	void run_holds( const replay_demo_t& demo, std::vector< run_hold_t >& holds );
 	// a run tick the run waits at: until its gate opened in our game as
 	// long before as it had in the run (a door takes a while to open), or
 	// for a number of server ticks (the test mode's slower drive).
 	struct replay_hold_t {
-		std::int32_t       m_tick;
-		std::int32_t       m_ticks;       // -1: for the gate
-		std::int32_t       m_after;       // the run got there this long after the gate opened
-		char               m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
-		demos::gate_kind_t m_kind;        // the gate's
-		std::int32_t       m_opened;      // our server tick the gate opened at; -1 not yet
-		std::int32_t       m_waited;      // server ticks waited there
-		bool               m_open;        // done with: let go, or passed without waiting
-		bool               m_waiting;     // the run got there before it was done with
+		std::int32_t  m_tick;
+		std::int32_t  m_ticks;    // -1: for the gate
+		std::int32_t  m_after;    // the run got there this long after the gate opened
+		demos::gate_t m_gate;     // its name empty for a hold by ticks
+		std::int32_t  m_opened;   // our server tick the gate opened at; -1 not yet
+		std::int32_t  m_waited;   // server ticks waited there
+		bool          m_open;     // done with: let go, or passed without waiting
+		bool          m_waiting;  // the run got there before it was done with
 	};
 
 	// the engine's side of a replay: the command source and teleport for
@@ -416,17 +462,18 @@ namespace p2sr::recorded_partner {
 		// the player moves (#919). the run's tick it is for, -1 for none.
 		double view( std::int32_t server_tick, float frame_time );
 
-		// where the player's portals land, to compare with the run's.
-		void portal( const portal_placed_event_t& event ) const;
+		// where the player's portals land, to compare with the run's; the
+		// other player's open the portal gates it places (opens).
+		void portal( const portal_placed_event_t& event );
 
-		// the run waits at the run's tick for ticks server ticks or, with
-		// ticks -1, until the gate of kind opened in our game (gate_opened)
-		// at least after ticks ago, as the run got there that long after it
-		// opened: the player stands still there with the run's view, its
-		// signals and drops wait too, and the run goes on later by the time
-		// waited. holds go with the demo; each level start waits at them
-		// again.
-		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, demos::gate_kind_t kind = demos::gate_kind_t::door, std::int32_t after = 0 );
+		// the run waits at the run's tick for ticks server ticks, or until
+		// the gate opened in our game (gate_opened, portal) at least after
+		// ticks ago, as the run got there that long after it opened: the
+		// player stands still there with the run's view, its signals and
+		// drops wait too, and the run goes on later by the time waited.
+		// holds go with the demo; each level start waits at them again.
+		void hold( std::int32_t tick, std::int32_t ticks );
+		void hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after = 0 );
 		// an input in our game on the server's tick: the gates it opens
 		// (opens) are open.
 		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick );
@@ -483,6 +530,14 @@ namespace p2sr::recorded_partner {
 		std::uint32_t pull_backs( ) const noexcept {
 			return m_pull_backs;
 		}
+		// pull-backs since the run last started (start), and how far the
+		// last one moved the player, in units.
+		std::uint32_t run_pull_backs( ) const noexcept {
+			return m_run_pull_backs;
+		}
+		float pulled_by( ) const noexcept {
+			return m_pulled_by;
+		}
 		std::uint32_t hard_syncs( ) const noexcept {
 			return m_syncs;
 		}
@@ -504,6 +559,7 @@ namespace p2sr::recorded_partner {
 		// the run's view, or the idle view while waiting and easing back.
 		vector_t idle_view( const vector_t& run ) const noexcept;
 
+		void insert_hold( replay_hold_t hold );
 		void join_loader( );
 		void forget( );
 		void sync( const demos::demo_usercmd_t& recorded );
@@ -530,6 +586,8 @@ namespace p2sr::recorded_partner {
 		vector_t                     m_player_at{ };        // where the player was at the last server tick
 		bool                         m_ended{ };
 		std::uint32_t                m_pull_backs{ };
+		std::uint32_t                m_run_pull_backs{ };
+		float                        m_pulled_by{ };
 		std::uint32_t                m_syncs{ };
 		std::uint32_t                m_placed{ };
 		std::vector< replay_hold_t > m_holds;             // by run tick
@@ -540,6 +598,9 @@ namespace p2sr::recorded_partner {
 		vector_t                     m_idle_now{ };       // the view while waiting
 		bool                         m_idling{ };
 		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
+		vector_t                     m_clear_at{ };     // waiting, where it stands clear of the other player
+		bool                         m_clearing{ };
+		bool                         m_aside{ };  // it stepped clear at this hold: it walks, never pulled back
 		std::size_t                  m_next_signal{ };
 		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                  m_next_drop{ };
