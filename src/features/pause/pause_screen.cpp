@@ -95,7 +95,7 @@ namespace p2sr::pause {
 
 	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view ) {
 		using restart::reset_kind_t;
-		view.m_restart_run = plan.m_kind == reset_kind_t::load_save || plan.m_kind == reset_kind_t::start_map || plan.m_kind == reset_kind_t::coop_map;
+		view.m_restart_run = plan.m_kind == reset_kind_t::load_save || plan.m_kind == reset_kind_t::start_map || plan.m_kind == reset_kind_t::coop_map || plan.m_kind == reset_kind_t::host_run;
 		if( state.m_demo_playback ) {
 			view.m_can_restart = false;
 			copy_text( view.m_restart_note, "Not while a demo plays" );

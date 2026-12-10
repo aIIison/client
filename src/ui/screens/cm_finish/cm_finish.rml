@@ -144,10 +144,10 @@
 		<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
 		<div class="stat-line swap" data-class-hidden="!partner_waited"><span>Recorded partner waited</span><span class="body-s text-3">{{ partner_wait }}</span></div>
 
-		<span class="caption text-5 host-note swap" data-class-hidden="!coop_guest">Your host restarts the chamber or picks the next one.</span>
+		<span class="caption text-5 host-note swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
 
 		<div class="row actions">
-			<div class="button primary" data-class-is-hover="focus == 0" data-class-disabled="!can_restart" data-event-mouseover="focus(0)" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
+			<div class="button primary" data-class-is-hover="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
 			<div class="button" data-class-is-hover="focus == 1" data-class-disabled="!can_next" data-event-mouseover="focus(1)" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
 			<div class="button" data-class-is-hover="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Chamber list<span class="kbd">B</span></div>
 			<div class="button" data-class-is-hover="focus == 3" data-class-disabled="!can_watch" data-event-mouseover="focus(3)" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch demo<span class="kbd">W</span></div>

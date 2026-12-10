@@ -70,7 +70,17 @@ namespace p2sr::tests {
 			pause::apply_restart_plan( state, { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" }, view );
 			ok = ok && !view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "The host resets the run for both of you" );
 
+			// a coop guest's (#993): the host restarts the run, or the level.
+			state.m_coop_role = coop_role_t::guest;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::host_run, nullptr, nullptr }, view );
+			ok                     = ok && view.m_can_restart && view.m_restart_run;
 			state.m_challenge_mode = true;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::host_level, "mp_restart_level", nullptr }, view );
+			ok                = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			state.m_coop_role = coop_role_t::none;
+
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
 			ok = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );

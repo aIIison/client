@@ -44,6 +44,7 @@ namespace p2sr::tests {
 			std::string                m_setting;    // its p2sr_coop_pb
 			std::string                m_reset;      // its p2sr_coop_reset
 			std::string                m_spawn;      // its p2sr_coop_spawn
+			std::string                m_restart;    // its p2sr_coop_restart (#993)
 			std::size_t                m_resets{ };  // the link's reset listener calls
 			std::size_t                m_settings{ };
 			bool                       m_share_mode{ };  // the link shares the mode (#844)
@@ -81,7 +82,8 @@ namespace p2sr::tests {
 				};
 				sources.m_set_setting = []( void* context, const char* name, const char* value ) {
 					auto& player = *static_cast< player_t* >( context );
-					++player.m_settings;
+					// the restart request's setting (#993) is counted apart.
+					player.m_settings += std::strcmp( name, coop::restart_setting ) == 0 ? 0 : 1;
 					if( player.m_partner != coop_partner_t::p2sr || !coop_line_safe( value ) )
 						return false;
 					if( std::strcmp( name, coop::pb_setting ) == 0 )
@@ -90,6 +92,8 @@ namespace p2sr::tests {
 						player.m_reset = value;
 					else if( std::strcmp( name, coop::spawn_setting ) == 0 )
 						player.m_spawn = value;
+					else if( std::strcmp( name, coop::restart_setting ) == 0 )
+						player.m_restart = value;
 					else
 						return false;
 					return true;
@@ -100,6 +104,9 @@ namespace p2sr::tests {
 						return "";
 					if( std::strcmp( name, coop::spawn_setting ) == 0 )
 						return player.m_other->m_spawn.c_str( );
+					// as the engine: only a name the host has itself is read.
+					if( std::strcmp( name, coop::restart_setting ) == 0 )
+						return player.m_restart.empty( ) ? "" : player.m_other->m_restart.c_str( );
 					return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( ) : player.m_other->m_setting.c_str( );
 				};
 
@@ -1746,6 +1753,79 @@ namespace p2sr::tests {
 			return sent && unheard && taken && led && switched && broken && left && again && stock;
 		}
 
+		// a guest's restart request (#993): the host takes each request once,
+		// acts through its listener and answers; the guest hears the answer
+		// to its latest request once. a value the guest came with is never
+		// acted on, and a stock host is never asked.
+		bool test_coop_link_restart( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			struct heard_t {
+				std::vector< coop::restart_answer_t > m_answers;
+				std::size_t                           m_runs{ };
+				coop::restart_answer_t                m_answer{ coop::restart_answer_t::done };
+			} heard;
+			host.m_link.set_restart_listener(
+			    []( void* context ) {
+				    auto& state = *static_cast< heard_t* >( context );
+				    ++state.m_runs;
+				    return state.m_answer;
+			    },
+			    &heard );
+			guest.m_link.set_restart_answer_listener(
+			    []( void* context, coop::restart_answer_t answer ) {
+				    static_cast< heard_t* >( context )->m_answers.push_back( answer );
+			    },
+			    &heard );
+			// the host's frames until the next read of the guest's setting.
+			std::int32_t tick{ };
+			const auto   poll = [ & ]( ) {
+                for( std::uint32_t frame = 0; frame <= coop::restart_poll_frames; ++frame )
+                    host.frame( ++tick );
+			};
+
+			// a request left from an older connection: noted, never acted on.
+			guest.m_restart = "3.9";
+			poll( );
+			poll( );
+			const bool stale = host.m_restart == "0" && heard.m_runs == 0 && host.m_sent.empty( );
+
+			// a request: the host acts on it once and answers.
+			const bool asked = guest.m_link.request_restart( ) && guest.m_restart == "7.1";
+			poll( );
+			poll( );
+			const bool acted = heard.m_runs == 1 && host.m_sent == std::vector< std::string >{ "restart 7.1 done" } && host.m_link.restarts( ) == 1;
+			// the answer reaches the guest once; a repeat or another id is refused.
+			const bool answered = pair.deliver( 0 ) && heard.m_answers == std::vector< coop::restart_answer_t >{ coop::restart_answer_t::done } && !pair.deliver( 0 ) &&
+			                      !pair.deliver_text( "restart 7.2 done" ) && !pair.deliver_text( "restart 7.1" ) && heard.m_answers.size( ) == 1;
+
+			// the next one: a busy host ignores it and says so.
+			heard.m_answer = coop::restart_answer_t::busy;
+			guest.m_link.request_restart( );
+			poll( );
+			const bool busy = heard.m_runs == 2 && host.m_sent.size( ) == 2 && host.m_sent[ 1 ] == "restart 7.2 busy" && pair.deliver( 1 ) &&
+			                  heard.m_answers.back( ) == coop::restart_answer_t::busy && host.m_link.restarts( ) == 1;
+			// a broken value is noted and not acted on; an older id is answered no more.
+			guest.m_restart = "7.x";
+			poll( );
+			const bool broken = heard.m_runs == 2 && host.m_sent.size( ) == 2 && !pair.deliver_text( "restart 7.2 fly" );
+
+			// a stock host is never asked: the guest's request doesn't go out.
+			pair_t stock;
+			if( !stock.install( ) )
+				return false;
+			stock.m_guest.m_partner = coop_partner_t::stock;
+			const bool silent       = !stock.m_guest.m_link.request_restart( ) && stock.m_guest.m_restart.empty( );
+
+			host.m_link.set_restart_listener( nullptr, nullptr );
+			guest.m_link.set_restart_answer_listener( nullptr, nullptr );
+			return stale && asked && acted && answered && busy && broken && silent;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
@@ -1757,6 +1837,7 @@ namespace p2sr::tests {
 		    { "coop link stock", test_coop_link_stock },
 		    { "coop link spawn", test_coop_link_spawn },
 		    { "coop link mode", test_coop_link_mode },
+		    { "coop link restart", test_coop_link_restart },
 		    { "coop reset progress", test_coop_reset_progress },
 		    { "coop final time", test_coop_final_time },
 		    { "coop fullgame lines", test_coop_fullgame_lines },
