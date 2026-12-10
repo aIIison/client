@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · Demos carry the client's own signature
+**Decision:** A demo's CRC-32 can be worked out again by anyone who edits it, and SourceAutoRecord's
+signature can't be had while the client runs (the client blocks SAR), so the maintainer wants the
+client to sign its demos itself.
+**Means:** #980: the seal at a demo's end gains Ed25519 (Monocypher, vendored) over the demo's
+SHA-256 and the stamp fields (badge and reasons, test mode, native mods), ahead of the CRC frame,
+which stays for SAR's tools. Release builds sign with a key from the `P2SR_DEMO_SIGNING_KEY`
+secret; other builds sign as "development build". The Demos screen and `p2sr_demo_verify` show the
+signature; docs/releasing.md has the key setup and docs/verification.md the states. Test mode and
+the mods are filled in by #984 once #978 and #979 land.
+
 ### 2026-12-10 · maintainer · The adaptive partner plan is approved
 **Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
 recorded partner that waits for the player at doors and the like, and asked for work to start

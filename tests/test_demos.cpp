@@ -1828,11 +1828,22 @@ namespace p2sr::tests {
 			                   text_is( demos::signature_text( stamp::signed_t::missing ), "Missing" );
 
 			// the build's release key, when it has one, is the committed one.
-			const bool matches = signature::release_key_matches( );
+			// RFC 8032's second Ed25519 test: the keys openssl makes, which
+			// docs/releasing.md has the maintainer make, are the same.
+			signature::seed_t       rfc_seed{ };
+			signature::public_key_t rfc_public{ };
+			signature::signature_t  rfc_signature{ };
+			const std::uint8_t      rfc_message = 0x72;
+			const bool              rfc         = parse_hex( "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", 64, rfc_seed.data( ), 32 ) &&
+			                 parse_hex( "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", 64, rfc_public.data( ), 32 ) &&
+			                 parse_hex( "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00", 128,
+			                            rfc_signature.data( ), 64 ) &&
+			                 signature::public_key( rfc_seed ) == rfc_public && signature::sign( rfc_seed, &rfc_message, 1 ) == rfc_signature;
+			const bool matches = signature::release_key_matches( ) && rfc;
 
 			if( !( verified && dev && passed == 0 && edits && missing && shown && matches ) )
-				std::printf( "  verified=%d (%u sealed) dev=%d passed=%u edits=%d missing=%d shown=%d (%s) matches=%d\n", verified, static_cast< unsigned >( report.m_sealed.size( ) ), dev,
-				             static_cast< unsigned >( passed ), edits, missing, shown, lines.size( ) > 1 ? lines[ 1 ].c_str( ) : "", matches );
+				std::printf( "  verified=%d (%u sealed) dev=%d passed=%u edits=%d missing=%d shown=%d (%s) matches=%d (rfc %d)\n", verified, static_cast< unsigned >( report.m_sealed.size( ) ), dev,
+				             static_cast< unsigned >( passed ), edits, missing, shown, lines.size( ) > 1 ? lines[ 1 ].c_str( ) : "", matches, rfc );
 			return verified && dev && passed == 0 && edits && missing && shown && matches;
 		}
 

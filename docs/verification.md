@@ -100,6 +100,25 @@ matches, and the demo stamps all 58 rows of that build (before the two removals)
 practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
 "60 active". So the stamps record what is in effect, not only the setting.
 
+**Demo signature** (#980). The CRC-32 at a demo's end only shows that nothing changed by accident:
+anyone can edit a demo and compute it again. So every demo the client records is also signed
+(Ed25519, `src/features/demos/demo_signature.h`): after the stop come the stamp fields
+`p2sr_build`, `p2sr_badge` (the run badge's worst level in the recording), `p2sr_badge_reasons`,
+`p2sr_test_mode` and `p2sr_native_mods` (the last two read "unknown" until #984), then
+`p2sr_signature`, then the CRC frame. The signature covers the SHA-256 of the demo before the
+fields, the fields byte for byte and the client binaries' checksum; the CRC frame must be the
+one the seal wrote. The Demos screen's Signature row and `p2sr_demo_verify` say one of:
+
+| Says | Means |
+|---|---|
+| valid (release build) | signed with the release key, unchanged since |
+| development build | signed with the development key (a local or PR build): never counts as signed |
+| missing | no signature: recorded before #980, or not by the client |
+| invalid (edited after sealing) | the demo, a stamp field or the checksum changed after the seal |
+
+The release key ships inside the binary, so this stops casual editing, not a determined attacker
+who digs the key out: the same limit SourceAutoRecord's signature has (docs/releasing.md).
+
 ## Verifier notes on p2boost's fixes
 
 | Note | Reproduced? | Numbers | Applied |
