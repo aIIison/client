@@ -358,8 +358,9 @@ namespace p2sr::recorded_partner {
 
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
-		const Config&  config = *m_sources.m_config;
-		const follow_t did    = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
+		const Config& config = *m_sources.m_config;
+		m_replay.watch( state.m_player );
+		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		if( did == follow_t::ended ) {
 			say_waited( "The recorded partner's run has ended" );
