@@ -65,6 +65,7 @@ namespace p2sr::settings {
 		    { "recorded_partner_reach", "Recorded partner" },
 		    { "recorded_partner_cue", "Recorded partner" },
 		    { "recorded_partner_pings", "Recorded partner" },
+		    { "recorded_partner_wait", "Recorded partner" },
 		};
 
 		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {

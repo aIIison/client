@@ -1,5 +1,7 @@
 #include "sample_settings.h"
 
+#include "recorded_partner/recorded_partner.h"
+
 #include <iterator>
 
 namespace p2sr::sandbox {
@@ -65,6 +67,7 @@ namespace p2sr::sandbox {
 		    number( "recorded_partner_reach", "Practice", "Recorded partner pull-back", "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.", setting_type_t::integer, 64.0, 0.0, 256.0 ),
 		    toggle( "recorded_partner_cue", "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.", true ),
 		    toggle( "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "The recorded partner pings, counts down and taunts where its runner did in the run.", true ),
+		    recorded_partner::wait_setting_info( ),
 		    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).", false ),
 		    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets", "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.", true ),
 		    choice( "crosshair_picture", "Crosshair", "Crosshair picture", "A PNG picture from the crosshairs folder in place of the shapes, drawn at its own size in the colour, opacity and outline below. Open folder shows the folder.", "shapes", pictures, std::size( pictures ) ),

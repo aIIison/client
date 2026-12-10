@@ -346,6 +346,7 @@ Settings > Practice > Recorded partner, as now, with:
 | Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
 | Show partner pull-backs | toggle | on | a notice only for a pull-back of 256 units or more; the end-of-run line counts all of them (#965) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
+| Wait for me | toggle | on | it waits for the player at gates, portals and pickups; also on the Practice screen (#966) |
 
 - **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
   **With a recorded partner**: You play (Blue / Orange, the same setting as the Settings row) and
@@ -667,6 +668,54 @@ would wait in the airlock. One run in three on Lasers, held or not, also lost tu
 laser after the test drive put it back on its path. It was killed, the stairs went down again and
 the run didn't finish. That happened once in #964's runs too: it is the test drive's turret, not
 the partner.
+
+## What the player sees and sets (#966)
+
+- **Wait for me** (`recorded_partner_wait`, on by default) is a row on the Practice screen's
+  Recorded partner part and in Settings > Practice > Recorded partner. Off, the partner gets no
+  holds and keeps to its run's time. Turning it off while a map plays ends a wait in progress.
+  Turning it on sets the holds again for what is still ahead. The Practice screen shows the row
+  while the partner has added the setting.
+- **The waiting cue.** After `wait_cue_ticks` (600, 10 s) of one wait, a notice says what the
+  partner waits for: "Partner waiting for airlock door 1". It shows once a wait, and again after
+  a restart. The name comes from the map's gate list, else from the gate:
+
+  | Gate | The cue says |
+  |---|---|
+  | `@exit_door` | the exit door |
+  | `airlock_<n>-door<m>` | airlock door m |
+  | another door, a fizzler, a mover | a door, a fizzler, a moving part |
+  | a portal of the player's | your portal |
+  | a pickup | you to pick up (its label, else something) |
+
+- **The time waited** is in the partner's end line, as since #963: "The run is done. The
+  recorded partner waited 12.00 for you and was moved back to its run 8 times". The run-finished
+  panel doesn't show it yet. It lives in `src/features/cm/`, outside this step's scope (see the
+  issue).
+- **Per-map gate lists** ship next to the trigger sets as
+  `src/features/triggers/base/<map>.gates.json`. They are copied with the folder to
+  `<core>/triggers/base/` and read once a map, when the partner's demo is taken (`map_gates.h`):
+
+  ```json
+  { "version": 1, "map": "mp_coop_laser_2", "gates": [
+      { "name": "move_stairs1", "label": "the stairs" },
+      { "name": "<a gate the demos show>", "skip": true },
+      { "name": "<an entity>", "kind": "door", "position": [ 0, 0, 0 ] } ] }
+  ```
+
+  A `label` names the gate in the cue. `skip` drops the demos' gate of that name, so there is no
+  wait there. A gate with a `kind` and a `position` is one the demos don't show. The partner
+  waits for it before its path first comes within `gate_reach`, from the run's start on, until
+  the entity gets its kind's opening input. Lasers' list names the stairs and the turret. Its
+  stairs order case needs no entry, because #965's hold before orange's shot covers it. The
+  shipped-sets test checks that every list reads. `scripts/triggers_base.ps1` keeps them when it
+  rebuilds the sets.
+
+Hidden game run (Windows, `tests/game/partner_wait_cue.cfg`): Lasers, with blue held 720 ticks at
+290 into the run. The log showed "2 gates from .../mp_coop_laser_2.gates.json". Orange waited 691
+ticks at run tick 779 for blue portal 1, and "Partner waiting for your portal" showed once, 10 s
+in. It then waited 27 for blue portal 2 and 2 at 1164. The run finished: "waited 12.00 for you and
+was moved back to its run 8 times".
 
 ## Build-out steps
 
