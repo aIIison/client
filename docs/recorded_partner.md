@@ -720,6 +720,47 @@ ticks at run tick 779 for blue portal 1, and "Partner waiting for your portal" s
 in. It then waited 27 for blue portal 2 and 2 at 1164. The run finished: "waited 12.00 for you and
 was moved back to its run 8 times".
 
+## Skipping ahead to the player (#967)
+
+**Skip ahead to me** (`recorded_partner_skip`, off by default) is a row on the Practice screen's
+Recorded partner part, under Wait for me, and in Settings > Practice > Recorded partner. It
+works with Wait for me: without holds there is no gate to skip to. Like the rest of the partner
+it is practice only.
+
+- **When.** The player waits at a gate ahead of the partner: the first door, fizzler or mover
+  hold after the partner's run tick that the player is within `skip_reach` (256 units) of, by
+  the gate's middle or the partner's spot there (`skip_hold`). Every hold before it must be done
+  with or have its gate open in our game; a closed one ends the search, so the partner never
+  skips past a closed gate. After `skip_after` (180 ticks, 3 s) of that the partner skips. The
+  player's wait counts on while the partner waits at a gate of its own, and the skip comes as
+  soon as that gate opens.
+- **Where to.** `skip_landing`: the hold's tick, or earlier, `skip_lead` (30 ticks) before the
+  first thing the partner does itself on the way: a shot or use (`syncs`), or the opening of a
+  door, fizzler or mover that no hold waits for (its own button may open it). Then back to the
+  last moment of the run on the ground. A skip that gains less than `skip_least` (60 ticks), or
+  lands within `skip_reach` of where the partner is, doesn't happen and is tried again
+  `skip_after` later. A skip that stops before its own shot plays the shot as in the run, and a
+  later skip goes on from there.
+- **How.** `Replay::skip_ahead`: the run's clock goes ahead by what it skipped (`skipped()`,
+  the opposite of the time waited, which stays as it was), the holds it passed are done with,
+  and the partner is put at the run's place there, still, with the run's view. It isn't a
+  pull-back. Its signals and drops on the way are passed over as after any jump. The notice says
+  "Partner skipped ahead to you"; the log line names the gate and the run ticks.
+- **Test mode.** `p2sr_test_partner_hold <ticks into the run> <ticks>` makes the partner stand
+  still, so the player gets ahead of it.
+
+Unit tests (`tests/test_partner_gates.cpp`): `test_skip_landing` (the gate the player waits at,
+only past open gates, the landing short of a use and of a gate no hold waits for, on the ground,
+and none for a short gain) and `test_skip_ahead` (off changes nothing; on, no skip while the
+partner waits at a closed door before the gate, then one skip as soon as it opens, to its spot,
+still, not a pull-back, the time waited unchanged).
+
+Hidden game run (Windows, `tests/game/partner_skip_ahead.cfg`): Lasers, blue held 600 ticks at 600
+into the run, by airlock 1's second door, and the partner held 400 at 390, after its last portal
+shot. Once the partner went on: "the other player waits at airlock_1-door2 ahead: it skips from
+run tick 712 to 945 (233 ticks)", the notice, no pull-back for it, and door 2 opened about a second
+later with both robots inside; the partner waited 63 ticks there and went on.
+
 ## Build-out steps
 
 A partner that waits for the player at doors and the like, instead of replaying on the run's clock

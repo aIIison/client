@@ -120,7 +120,7 @@ While held:
 
 The partner never runs faster than its run: the run is already the fastest the runner played it.
 A player who gets to a gate before the partner waits there, as for a real partner. The partner's
-run time is then the run's, plus what it waited. Optionally, later: a setting "Skip ahead to
+run time is then the run's, plus what it waited. Optionally (built in #967): a setting "Skip ahead to
 me". When the player waits at a gate the partner hasn't reached, the partner is moved to its hold
 point there (along the run's path, never through a closed gate), with a notice. It is off by
 default.
@@ -184,8 +184,9 @@ gate that every coop map has.
    [recorded_partner.md](recorded_partner.md#what-the-player-sees-and-sets-966). The cue comes after
    10 s of one wait, once. The row is on the Practice screen and in Settings. The lists ship as
    `triggers/base/<map>.gates.json` with labels, skips and added gates. The run-finished panel
-   doesn't show the time waited yet.
-6. **Optional: skip ahead to me (#967).** Off by default.
+   shows the time waited (#974).
+6. **Optional: skip ahead to me (#967).** Off by default. Done: see
+   [recorded_partner.md](recorded_partner.md#skipping-ahead-to-the-player-967).
 
 Steps 1 to 3 need no new engine hooks: `entity_input`, `portal_placed` and the replay's sources
 cover them. Step 3 needed no getter for an entity's live state either. A gate's opening input is
