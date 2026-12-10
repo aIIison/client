@@ -150,4 +150,12 @@ namespace p2sr::demos {
 		void*                                            m_context{ };
 		bool                                             m_from_baseline{ };
 	};
+
+	// once a packet's entities are read, with the server's tick it holds.
+	using entity_packet_fn_t = void ( * )( void* context, std::int32_t tick );
+
+	// walks a demo's frames with entities, which follow( ) set up: its
+	// tables, then each packet's entities, and packet after each. false when
+	// the demo or its entities can't be read to the end.
+	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities, entity_packet_fn_t packet, void* context );
 }

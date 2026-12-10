@@ -1,5 +1,8 @@
 #include "demo_entities.h"
 
+#include "demo_reader.h"
+#include "demos.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -465,5 +468,43 @@ namespace p2sr::demos {
 		}
 
 		return !bits.over( );
+	}
+
+	namespace {
+		struct walking_t {
+			DemoEntities& m_entities;
+			std::int32_t  m_tick;
+			bool          m_failed;
+		};
+
+		bool on_walked_message( void* context, const net_message_t& message ) {
+			auto& walking = *static_cast< walking_t* >( context );
+			if( message.m_type == net_tick )
+				walking.m_tick = static_cast< std::int32_t >( message.m_tick );
+			else if( message.m_type == net_packet_entities && walking.m_entities.has_tables( ) && !walking.m_entities.read_entities( message ) ) {
+				walking.m_failed = true;
+				return false;
+			}
+			return true;
+		}
+	}
+
+	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities, entity_packet_fn_t packet, void* context ) {
+		walking_t     walking{ entities, -1, false };
+		demo_header_t header{ };
+		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+                                if( frame.m_command == command_data_tables )
+                                    walking.m_failed = !entities.read_tables( frame.m_body, frame.m_body_size );
+                                else if( frame.m_command == command_string_table )
+                                    walking.m_failed = !entities.read_string_tables( frame.m_body, frame.m_body_size );
+                                else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
+                                        walking.m_failed = true;
+                                    else
+                                        packet( context, walking.m_tick );
+                                }
+                                return !walking.m_failed;
+                            } );
+		return walked && !walking.m_failed;
 	}
 }

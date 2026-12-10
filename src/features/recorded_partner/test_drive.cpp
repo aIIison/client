@@ -70,7 +70,8 @@ namespace p2sr::recorded_partner {
 			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
-		              events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this );
+		              events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
+		              events.add_listener< entity_input_event_t >( &on_input, this );
 		if( !m_installed )
 			remove( );
 		return m_installed;
@@ -478,5 +479,12 @@ namespace p2sr::recorded_partner {
 		auto& test_drive = *static_cast< TestDrive* >( context );
 		for( drive_t& drive : test_drive.m_drives )
 			drive.m_replay.portal( event );
+	}
+
+	// what a driven player's run did, heard in our game (#1004).
+	void TestDrive::on_input( void* context, const entity_input_event_t& event ) {
+		auto& test_drive = *static_cast< TestDrive* >( context );
+		for( drive_t& drive : test_drive.m_drives )
+			drive.m_replay.heard( event.m_target_name, event.m_input_name, event.m_parameter, event.m_tick );
 	}
 }

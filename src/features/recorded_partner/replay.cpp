@@ -277,7 +277,7 @@ namespace p2sr::recorded_partner {
 		const double     ahead[ 3 ]{ std::cos( pitch ) * std::cos( yaw ) * reach, std::cos( pitch ) * std::sin( yaw ) * reach, -std::sin( pitch ) * reach };
 		const double     right[ 3 ]{ -std::sin( yaw ) * side, std::cos( yaw ) * side, 0.0 };
 		const double     up[ 3 ]{ std::sin( pitch ) * std::cos( yaw ) * side, std::sin( pitch ) * std::sin( yaw ) * side, std::cos( pitch ) * side };
-		const char*      partner = slot == 0 ? R"(Entities.FindByClassname(null,"player"))" : R"(Entities.FindByClassname(Entities.FindByClassname(null,"player"),"player"))";
+		const char*      partner = player_script( slot );
 		std::snprintf( line, sizeof( line ),
 		               "script {::p2sr_e<-%s} {::p2sr_s<-p2sr_e.EyePosition()} {::p2sr_a<-Vector(%.2f,%.2f,%.2f)} {::p2sr_b<-Vector(%.2f,%.2f,%.2f)} "
 		               "{::p2sr_c<-Vector(%.2f,%.2f,%.2f)}\n",
@@ -298,6 +298,10 @@ namespace p2sr::recorded_partner {
 		               signal.m_name );
 		command += line;
 		return true;
+	}
+
+	const char* player_script( std::int32_t slot ) noexcept {
+		return slot == 0 ? R"(Entities.FindByClassname(null,"player"))" : R"(Entities.FindByClassname(Entities.FindByClassname(null,"player"),"player"))";
 	}
 
 	std::size_t first_signal( const std::vector< partner_signal_t >& signals, std::int32_t tick ) noexcept {
@@ -434,10 +438,14 @@ namespace p2sr::recorded_partner {
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried, &demo.m_taken );
+		for( demos::carried_t& one : carried )
+			guess_held_path( demo.m_moments, one );
 		drops_from( carried, demo.m_drops );
 		held_from( carried, demo.m_held );
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
+		demos::read_presses( data, size, demo.m_presses );
+		outcomes_from( demo, nullptr, demo.m_outcomes );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
 	}
 
@@ -534,13 +542,29 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	namespace {
-		// whose portals a robot's are: blue's fired by player 1, orange's by 2.
-		std::int32_t portal_owner( robot_t robot ) noexcept {
-			return robot == robot_t::blue ? 1 : robot == robot_t::orange ? 2
-			                                                             : 0;
+	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried ) {
+		if( !carried.m_path.empty( ) )
+			return;
+		for( const demos::demo_moment_t& moment : moments ) {
+			if( moment.m_tick < carried.m_picked || moment.m_tick > carried.m_held )
+				continue;
+			const vector_t       forward = view_basis( moment.m_angles ).m_forward;
+			demos::demo_moment_t point{ };
+			point.m_tick         = moment.m_tick;
+			point.m_command_tick = moment.m_tick;
+			point.m_position     = { moment.m_position.m_x + forward.m_x * held_distance, moment.m_position.m_y + forward.m_y * held_distance,
+			                         moment.m_position.m_z + eye_height + forward.m_z * held_distance };
+			point.m_angles       = moment.m_angles;
+			carried.m_path.push_back( point );
 		}
+	}
 
+	std::int32_t portal_owner( robot_t robot ) noexcept {
+		return robot == robot_t::blue ? 1 : robot == robot_t::orange ? 2
+		                                                             : 0;
+	}
+
+	namespace {
 		// owner's portal up at tick nearest to at, within gate_reach; null
 		// for none.
 		const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept {
@@ -712,6 +736,7 @@ namespace p2sr::recorded_partner {
 			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
 				share_timer( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 				share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
+				share_outcomes( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			}
 			m_loaded.store( true, std::memory_order_release );
 		} );
@@ -773,7 +798,15 @@ namespace p2sr::recorded_partner {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
 		}
-		m_ended = false;
+		report_outcomes( );
+		reset_outcomes( 0 );
+		m_next_outcome = 0;
+		m_outcome_tick = -1;
+		m_relayed.clear( );
+		m_heard_tick      = -1;
+		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
+		m_outcomes_reported                                          = false;
+		m_ended                                                      = false;
 		if( !m_source_set )
 			m_source_set = m_slot >= 0 && m_sources.m_set_source && m_sources.m_set_source( m_sources.m_context, m_slot, &command_for, this );
 		return m_source_set;
@@ -786,15 +819,12 @@ namespace p2sr::recorded_partner {
 		insert_hold( hold );
 	}
 
-	void Replay::hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after, const char* input, std::int32_t window ) {
+	void Replay::hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after ) {
 		replay_hold_t hold{ };
-		hold.m_tick   = tick;
-		hold.m_ticks  = -1;
-		hold.m_after  = std::max( after, 0 );
-		hold.m_gate   = gate;
-		hold.m_window = std::max( window, 0 );
-		if( input )
-			copy_text( hold.m_input, sizeof( hold.m_input ), input );
+		hold.m_tick  = tick;
+		hold.m_ticks = -1;
+		hold.m_after = std::max( after, 0 );
+		hold.m_gate  = gate;
 		insert_hold( hold );
 	}
 
@@ -808,11 +838,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick, const char* parameter ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || ( hold.m_opened >= 0 && hold.m_window == 0 ) )
-				continue;
-			const bool opened = hold.m_input[ 0 ] ? equal_without_case( target, hold.m_gate.m_name ) && equal_without_case( input, hold.m_input )
-			                                      : opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter );
-			if( !opened )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter ) )
 				continue;
 			hold.m_opened = server_tick;
 			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
@@ -939,12 +965,6 @@ namespace p2sr::recorded_partner {
 				break;
 			if( hold.m_open || ( !hold.m_waiting && m_clock_tick > hold.m_tick ) )
 				continue;
-			// a windowed signal from too long ago doesn't count: the next does.
-			if( hold.m_window > 0 && hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_window ) {
-				console_print( "[p2sr] %s: %s's %s at server tick %d is more than %d ticks old at run tick %d, so it waits for the next\n", m_name, hold.m_gate.m_name,
-				               hold.m_input, hold.m_opened, hold.m_window, hold.m_tick );
-				hold.m_opened = -1;
-			}
 			const bool done = hold.m_ticks >= 0 ? hold.m_waited >= hold.m_ticks : hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_after;
 			if( done ) {
 				hold.m_open = true;
@@ -1077,12 +1097,18 @@ namespace p2sr::recorded_partner {
 
 	// the demo in play and what following it counted go.
 	void Replay::forget( ) {
+		report_outcomes( );
 		m_demo         = { };
 		m_last_command = 0;
 		m_last_tick = m_last_sync = m_signal_tick = m_drop_tick = m_command_tick = m_view_tick = -1;
 		m_steered_up                                                                           = 0.0f;
-		m_next_signal = m_next_drop = 0;
-		m_ended                     = false;
+		m_next_signal = m_next_drop = m_next_outcome = 0;
+		m_outcome_tick                               = -1;
+		m_relayed.clear( );
+		m_heard_tick      = -1;
+		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
+		m_outcomes_reported                                          = false;
+		m_ended                                                      = false;
 		m_pull_backs = m_syncs = m_placed = 0;
 		m_holds.clear( );
 		m_shift      = 0;
@@ -1113,12 +1139,15 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = held_tick( server_tick );
 		if( tick > m_last_command ) {
 			m_ended = true;
+			report_outcomes( );
 			return follow_t::ended;
 		}
 		if( skip_ahead( server_tick, tick, player ) )
 			return follow_t::skipped;
 		signal( tick, signals );
 		place_drops( tick );
+		outcomes( tick, server_tick );
+		hold_objects( tick, player );
 
 		// the server can run fewer of the player's commands in a frame than
 		// it runs ticks, and more in the next: where the player is, the run
@@ -1194,36 +1223,7 @@ namespace p2sr::recorded_partner {
 		++m_run_pull_backs;
 		m_pulled_by = apart( player.m_position, path.m_position );
 		console_print( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
-		carry( at, player.m_position, path );
 		return follow_t::pulled_back;
-	}
-
-	// ours is found in front of where the player was, as the run held its
-	// own at its last packet in hand before the tick.
-	void Replay::carry( std::int32_t tick, const vector_t& was, const path_t& to ) {
-		if( !m_sources.m_entity || !m_sources.m_move )
-			return;
-		for( const partner_held_t& held : m_demo.m_held ) {
-			if( tick < held.m_from || tick > held.m_to )
-				continue;
-			const auto point = std::upper_bound( held.m_path.begin( ), held.m_path.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
-				return wanted < one.m_tick;
-			} );
-			path_t     then{ };
-			if( point == held.m_path.begin( ) || !path_at( m_demo.m_moments, std::prev( point )->m_tick, then ) )
-				continue;
-			const vector_t& object = std::prev( point )->m_position;
-			path_t          ours_then{ then };
-			ours_then.m_position     = was;
-			const std::int32_t ours  = match_entity( held.m_entity, held_in_front( then, object, ours_then ), m_sources.m_entity, m_sources.m_context );
-			const vector_t     there = held_in_front( then, object, to );
-			if( ours < 0 || !m_sources.m_move( m_sources.m_context, ours, &there, nullptr, &to.m_velocity ) ) {
-				console_print( "[p2sr] %s: nothing of ours near what the run held at run tick %d (its entity %d), so it doesn't go along\n", m_name, tick, held.m_entity );
-				continue;
-			}
-			console_print( "[p2sr] %s: what it holds (ours %d, the run's %d) goes along to %.1f %.1f %.1f\n", m_name, ours, held.m_entity, static_cast< double >( there.m_x ),
-			               static_cast< double >( there.m_y ), static_cast< double >( there.m_z ) );
-		}
 	}
 
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {
@@ -1279,9 +1279,19 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		const std::int32_t tick = run_tick( event.m_tick );
 		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
-		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ),
-		               run_tick( event.m_tick ) );
+		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ), tick );
+		// the run's portal it is (#1004): the same one, near its place, near its time.
+		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
+		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick; ++index ) {
+			partner_outcome_t& outcome = list[ index ];
+			if( outcome.m_kind == outcome_kind_t::portal && outcome.m_landed < 0 && !outcome.m_missed && tick <= outcome.m_tick + outcome_late &&
+			    outcome.m_portal == event.m_portal + 1 && apart( event.m_position, outcome.m_position ) <= portal_reach ) {
+				land( outcome, event.m_tick, "" );
+				return;
+			}
+		}
 	}
 
 	// the run's pings, countdowns and taunts up to its tick, each once; back

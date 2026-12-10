@@ -1,8 +1,5 @@
 #include "demo_gates.h"
 
-#include "demo_messages.h"
-#include "demo_reader.h"
-#include "demos.h"
 #include "text.h"
 
 #include <algorithm>
@@ -51,20 +48,11 @@ namespace p2sr::demos {
 			return false;
 		}
 
-		bool names_door( const char* name ) noexcept {
-			for( const char* at = name; *at; ++at ) {
-				if( std::tolower( static_cast< unsigned char >( at[ 0 ] ) ) == 'd' && std::strncmp( at + 1, "oor", 3 ) == 0 )
-					return true;
-			}
-			return false;
-		}
-
 		struct reading_t {
-			DemoEntities m_entities;
-			GateTracker  m_tracker;
-			std::int32_t m_tick{ -1 };
-			std::uint8_t m_seen{ };
-			bool         m_failed{ };
+			DemoEntities                  m_entities;
+			GateTracker                   m_tracker;
+			std::uint8_t                  m_seen{ };
+			std::vector< gate_change_t >* m_changes{ };
 		};
 
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
@@ -73,15 +61,9 @@ namespace p2sr::demos {
 			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value, reading.m_entities.from_baseline( ) );
 		}
 
-		bool on_message( void* context, const net_message_t& message ) {
+		void on_packet( void* context, std::int32_t tick ) {
 			auto& reading = *static_cast< reading_t* >( context );
-			if( message.m_type == net_tick )
-				reading.m_tick = static_cast< std::int32_t >( message.m_tick );
-			else if( message.m_type == net_packet_entities && reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
-				reading.m_failed = true;
-				return false;
-			}
-			return true;
+			reading.m_tracker.packet( tick, reading.m_seen, *reading.m_changes );
 		}
 
 		bool same_change( const gate_change_t& left, const gate_change_t& right ) noexcept {
@@ -119,6 +101,14 @@ namespace p2sr::demos {
 			vector_t     m_sum;
 			std::int32_t m_count;
 		};
+	}
+
+	bool names_door( const char* name ) noexcept {
+		for( const char* at = name; *at; ++at ) {
+			if( std::tolower( static_cast< unsigned char >( at[ 0 ] ) ) == 'd' && std::strncmp( at + 1, "oor", 3 ) == 0 )
+				return true;
+		}
+		return false;
 	}
 
 	const char* gate_kind_name( gate_kind_t kind ) noexcept {
@@ -238,30 +228,15 @@ namespace p2sr::demos {
 
 	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen, std::vector< gate_change_t >& changes ) {
 		changes.clear( );
-		auto reading    = std::make_unique< reading_t >( );
-		reading->m_seen = seen;
+		auto reading       = std::make_unique< reading_t >( );
+		reading->m_seen    = seen;
+		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
-
-		demo_header_t header{ };
-		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                                if( frame.m_command == command_data_tables ) {
-                                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_string_table ) {
-                                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-                                        reading->m_failed = true;
-                                    else
-                                        reading->m_tracker.packet( reading->m_tick, reading->m_seen, changes );
-                                }
-                                return !reading->m_failed;
-                            } );
+		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 		std::stable_sort( changes.begin( ), changes.end( ), []( const gate_change_t& left, const gate_change_t& right ) {
 			return left.m_tick < right.m_tick;
 		} );
-		return walked && !reading->m_failed;
+		return walked;
 	}
 
 	void merge_changes( std::vector< gate_change_t >& changes, const std::vector< gate_change_t >& other ) {

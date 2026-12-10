@@ -56,6 +56,10 @@ namespace p2sr::demos {
 		std::uint8_t m_seen;        // seen_by_blue, seen_by_orange
 	};
 
+	// a targetname with "door" in it (any case at its first letter): a
+	// door's animated parts.
+	bool names_door( const char* name ) noexcept;
+
 	// the kind of gate an entity of a server class with a targetname is;
 	// false for none.
 	bool gate_kind( const char* class_name, const char* name, gate_kind_t& kind ) noexcept;

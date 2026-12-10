@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The recorded partner reproduces its run's effects on every map
+**Decision:** Playback should reproduce what the run did to the world exactly, on any coop map,
+through one general mechanism rather than map-by-map workarounds. Every button the partner's
+run pressed, every object it picked up or dropped and every portal it placed is read from the
+demos; when the player's game doesn't get the same effect within a few ticks of the run's
+moment, the client applies it to that entity directly. Inputs and positions are replayed as
+before, with the effects on top.
+**Means:** reverses the Fling Crushers part of the #1000 entry below: the per-map `input` and
+`window` gates and `mp_coop_fling_crushers.gates.json` are gone, as is the pull-back carry
+(`Replay::carry`), replaced by the held sync; `src/features/recorded_partner/outcomes.cpp`,
+`src/features/demos/demo_presses.h`; docs/recorded_partner.md, "The run's outcomes" (#1004).
+
 ### 2026-12-10 · agent (#1000) · A partner's hold gives up after a minute; Fling Crushers waits for the player's button
 **Decision:** The issue asked for a safety net under the partner's waits. A wait whose gate never
 opens in the player's game now ends 60 s past the run's own wait there, with a log line naming
