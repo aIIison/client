@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The Run badge checks the whole command list
+**Decision:** The Run badge should check everything the rules' command list (and the rules' prose)
+limits that the client can see, `rate` and the other network rates included, rather than the
+subset #985 picked. A row the list marks "Banned" with a value next to it means the player may
+not change that setting, and the value shown is the one the game itself uses.
+**Means:** #992: `run_mode/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
+`cl_interp`, `cl_interp_ratio`, `cl_cmdrate`, `cl_updaterate`, `vm_debug`, `net_fake*`) and the
+tickrate. A banned setting is allowed at the list's value or, for `rate`, at the value the engine
+gave it from Steam's own setting as the game started (docs/re/rules.md). A setting outside the
+rules during an attempt keeps marking it once set back. docs/verification.md (R-cmd and R-misc)
+and the wiki's What-counts-as-a-legal-run page say so; the crosshair note is #995.
+
 ### 2026-12-10 · maintainer · The release demo signing key exists
 **Decision:** The maintainer made the release key pair for demo signatures and added its seed as
 the `P2SR_DEMO_SIGNING_KEY` repository secret.
