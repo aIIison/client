@@ -241,6 +241,11 @@ namespace p2sr::pause {
 			m_view.m_can_select = false;
 			copy_text( m_view.m_select_note, "Not available here" );
 		}
+		// a session started from the Practice screen picks its next chamber there.
+		const pause_actions_t& actions = m_sources.m_actions;
+		m_to_practice                  = m_view.m_can_select && actions.m_back_to_practice && actions.m_practice_session && actions.m_practice_session( actions.m_context );
+		if( m_to_practice )
+			copy_text( m_view.m_select_note, "Back to the Practice screen" );
 		read_swap( );
 		m_focus          = static_cast< std::int32_t >( entry_t::resume );
 		m_picking        = false;
@@ -497,6 +502,12 @@ namespace p2sr::pause {
 		case entry_t::select_chamber:
 			if( !m_view.m_can_select ) {
 				notice( m_view.m_select_note );
+				break;
+			}
+			if( m_to_practice ) {
+				close( );
+				if( !actions.m_back_to_practice( context ) )
+					notice( "The Practice screen couldn't open" );
 				break;
 			}
 			set_focus( static_cast< std::int32_t >( entry ) );
