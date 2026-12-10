@@ -1,4 +1,4 @@
-# core/: library entry, Client, feature table, events, file and text helpers, test mode, version.
+# core/: library entry, Client, feature table, events, file and text helpers, SHA-256, test mode, version.
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client.cpp
@@ -13,6 +13,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/files.cpp
   src/core/frame_metrics.cpp
   src/core/overlay_shapes.cpp
+  src/core/sha256.cpp
   src/core/test_mode.cpp
   src/core/version.cpp
 )

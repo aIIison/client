@@ -15,6 +15,10 @@ if(P2SR_VERSION AND NOT P2SR_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Z
   message(FATAL_ERROR "P2SR_VERSION '${P2SR_VERSION}' isn't a version like 1.2.3 or 1.2.3-rc.1")
 endif()
 set(P2SR_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# the demo signing key: a release build's from the P2SR_DEMO_SIGNING_KEY
+# secret, compiled in masked as p2sr_demo_key.h; any other build signs with
+# the development key (#980, docs/releasing.md).
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/demo_key.cmake")
 
 if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   message(FATAL_ERROR "P2SR Client targets Portal 2 on Windows and Linux")
@@ -117,6 +121,8 @@ target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
 # PNG pictures (ui_png.cpp, #781): stb_image, PNG only.
 target_link_libraries(p2sr_core_lib PRIVATE stb_image)
+# the demo signature (demos/demo_signature.cpp, #980): Ed25519.
+target_link_libraries(p2sr_core_lib PRIVATE monocypher)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)

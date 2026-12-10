@@ -8,6 +8,7 @@
 #include "feature_table.h"
 #include "frame_metrics.h"
 #include "settings/settings_model.h"
+#include "sha256.h"
 #include "spsc_ring.h"
 #include "test_mode.h"
 #include "test_support.h"
@@ -1112,8 +1113,40 @@ namespace p2sr::tests {
 			return ordered && shared.empty( );
 		}
 
+		// FIPS 180-4's examples, a run over several blocks fed in pieces, a
+		// file, and the hex helpers.
+		bool test_sha256( ) {
+			const auto  empty   = hex_text( sha256( "", 0 ).data( ), 32 );
+			const auto  abc     = hex_text( sha256( "abc", 3 ).data( ), 32 );
+			const char* two     = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+			const auto  blocks  = hex_text( sha256( two, std::strlen( two ) ).data( ), 32 );
+			const bool  vectors = empty == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+			                     abc == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" && blocks == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1";
+
+			// a million 'a's in uneven pieces.
+			const std::string a( 1001, 'a' );
+			Sha256            running;
+			for( int piece = 0; piece < 1000; ++piece )
+				running.update( a.data( ), piece % 2 ? 999 : 1001 );
+			const bool million = hex_text( running.finish( ).data( ), 32 ) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
+
+			const TempFolder folder{ "sha256" };
+			sha256_t         digest{ };
+			const bool       file = write_file( folder.file( "abc.txt" ), "abc" ) && file_sha256( folder.file( "abc.txt" ), digest ) && digest == sha256( "abc", 3 ) &&
+			                  !file_sha256( folder.file( "none.txt" ), digest );
+
+			std::uint8_t bytes[ 3 ]{ };
+			const bool   hex = hex_text( "\x01\xab\xff", 3 ) == "01abff" && parse_hex( "01ABff", 6, bytes, 3 ) && bytes[ 0 ] == 1 && bytes[ 1 ] == 0xab && bytes[ 2 ] == 0xff &&
+			                 !parse_hex( "01ab", 4, bytes, 3 ) && !parse_hex( "01abfg", 6, bytes, 3 ) && !parse_hex( nullptr, 0, bytes, 0 );
+
+			if( !( vectors && million && file && hex ) )
+				std::printf( "  vectors=%d (%s) million=%d file=%d hex=%d\n", vectors, blocks.c_str( ), million, file, hex );
+			return vectors && million && file && hex;
+		}
+
 		constexpr test_t tests[]{
 		    { "spsc ring", test_spsc_ring },
+		    { "sha256", test_sha256 },
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },

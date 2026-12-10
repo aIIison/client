@@ -158,6 +158,7 @@ namespace p2sr {
             const auto& client = *static_cast< const Client* >( context );
             state.m_mode       = client.mode( );
             state.m_run_status = client.run_status( );
+            state.m_badge      = client.m_run_mode.badge( );
             for( std::size_t index = 0; index < feature_count; ++index ) {
                 const auto which          = static_cast< feature_t >( index );
                 state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };

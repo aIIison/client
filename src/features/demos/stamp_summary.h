@@ -21,6 +21,8 @@ namespace p2sr::demos {
 		char         m_settings[ 64 ];
 		char         m_files[ 48 ];
 		char         m_timer[ 96 ];
+		std::int32_t m_signed;  // stamp::signed_t + 1; 0 not read yet
+		char         m_signature[ 48 ];
 	};
 
 	enum class stamp_verdict_t : std::int32_t {
@@ -33,8 +35,13 @@ namespace p2sr::demos {
 	// the summary of a read report; interval for the run's time.
 	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick );
 
-	// every line p2sr_demo_verify prints: the checksum, the client, the
-	// snapshot, the changes, the game files and the timer.
+	// what the summary says of a signature: "Missing", "Development build",
+	// "Valid (release build)" or "Invalid (edited after sealing)".
+	const char* signature_text( stamp::signed_t signed_state ) noexcept;
+
+	// every line p2sr_demo_verify prints: the checksum, the signature and
+	// the fields it covers, the client, the snapshot, the changes, the game
+	// files and the timer.
 	void print_report( const stamp::report_t& report, print_fn_t print, void* context );
 
 	// reads one demo's stamps at a time on its own thread; the newest
