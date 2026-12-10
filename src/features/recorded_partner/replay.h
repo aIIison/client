@@ -324,9 +324,6 @@ namespace p2sr::recorded_partner {
 	// its string pool keeps the first spelling it saw, so Open arrives as
 	// open on a map that wrote open before (#1000).
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input, const char* parameter = "" ) noexcept;
-	// two names, inputs or parameters the game takes as the same: equal in
-	// any case.
-	bool same_name( const char* one, const char* other ) noexcept;
 	// a portal placed in our game by the player (not the partner) that
 	// opens a portal gate: the same one of the pair, within portal_reach of
 	// the run's (#965).

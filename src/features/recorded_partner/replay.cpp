@@ -6,7 +6,6 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -480,33 +479,15 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	namespace {
-		char lower( char c ) noexcept {
-			return static_cast< char >( std::tolower( static_cast< unsigned char >( c ) ) );
-		}
-
-		// one starts with the first length characters of other, in any case.
-		bool starts_as( const char* one, const char* other, std::size_t length ) noexcept {
-			for( std::size_t index = 0; index < length; ++index ) {
-				if( !one[ index ] || lower( one[ index ] ) != lower( other[ index ] ) )
-					return false;
-			}
-			return true;
-		}
-	}
-
-	bool same_name( const char* one, const char* other ) noexcept {
-		const std::size_t length = std::strlen( other );
-		return starts_as( one, other, length ) && !one[ length ];
-	}
-
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input, const char* parameter ) noexcept {
-		const auto        is     = same_name;
+		const auto is = []( const char* one, const char* other ) {
+			return equal_without_case( one, other );
+		};
 		const std::size_t length = std::strlen( gate );
 		const bool        whole  = is( target, gate );
 		switch( kind ) {
 		case demos::gate_kind_t::door:
-			if( !whole && ( !starts_as( target, gate, length ) || target[ length ] != '-' ) )
+			if( !whole && ( !starts_without_case( target, gate, length ) || target[ length ] != '-' ) )
 				return false;
 			return is( input, "Open" ) || is( input, "LockOpen" ) || ( is( input, "Disable" ) && is( class_name, "func_brush" ) ) ||
 			       ( whole && is( input, "SetAnimation" ) && is( parameter, "open" ) );
@@ -829,7 +810,7 @@ namespace p2sr::recorded_partner {
 		for( replay_hold_t& hold : m_holds ) {
 			if( hold.m_open || hold.m_ticks >= 0 || ( hold.m_opened >= 0 && hold.m_window == 0 ) )
 				continue;
-			const bool opened = hold.m_input[ 0 ] ? same_name( target, hold.m_gate.m_name ) && same_name( input, hold.m_input )
+			const bool opened = hold.m_input[ 0 ] ? equal_without_case( target, hold.m_gate.m_name ) && equal_without_case( input, hold.m_input )
 			                                      : opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter );
 			if( !opened )
 				continue;

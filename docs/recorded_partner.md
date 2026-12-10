@@ -779,7 +779,7 @@ and the safety net under every hold.
   exit door's `SetAnimation` parameter, so every `Open` arrives as `open`. `opens()` compared
   exactly, so the hold never opened. The exit door there is a `prop_dynamic` that opens with
   `SetAnimation open`, which `opens()` didn't take either. Now names, inputs and the parameter
-  match in any case (`same_name`, as the game's own input lookup does), and a door's entity
+  match in any case (`equal_without_case`, as the game's own input lookup does), and a door's entity
   opens with `SetAnimation open` too. Scanned for other spellings of the opening inputs (open,
   close, disable and the rest), 18 of the 55 coop maps' entities have one: all 8 of course 5,
   Gel Maze, Crazier Box, Triple Axis, Bridge Testing, Turret Walls, Turret Assassin, Funnel Maze
