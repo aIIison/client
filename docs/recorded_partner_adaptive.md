@@ -180,7 +180,11 @@ gate that every coop map has.
    for a move of 256 units or more.
 5. **Cues and settings (#966).** The waiting cue, the Practice screen's "Wait for me" row (on by
    default), the time waited in the partner's end line, and the per-map gate list for what the
-   demos can't show.
+   demos can't show. As built, see
+   [recorded_partner.md](recorded_partner.md#what-the-player-sees-and-sets-966). The cue comes after
+   10 s of one wait, once. The row is on the Practice screen and in Settings. The lists ship as
+   `triggers/base/<map>.gates.json` with labels, skips and added gates. The run-finished panel
+   doesn't show the time waited yet.
 6. **Optional: skip ahead to me (#967).** Off by default.
 
 Steps 1 to 3 need no new engine hooks: `entity_input`, `portal_placed` and the replay's sources

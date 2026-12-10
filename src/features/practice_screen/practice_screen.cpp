@@ -118,7 +118,8 @@ namespace p2sr::practice {
 		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) && ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
 		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
 		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) && ui.bind_integer( m_model, "with_partner", &m_with_partner ) &&
-		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) &&
+		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) && ui.bind_toggle( m_model, "partner_wait", &m_partner_wait ) &&
+		             ui.bind_toggle( m_model, "partner_wait_offered", &m_wait_offered ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -158,6 +159,10 @@ namespace p2sr::practice {
 			std::int32_t orange{ };
 			if( argument_number( arguments, count, orange ) )
 				static_cast< PracticeScreen* >( context )->set_player_robot( orange != 0 ? robot_t::orange : robot_t::blue );
+		} );
+		event( "toggle_wait", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< PracticeScreen* >( context );
+			screen->set_partner_wait( !screen->partner_wait( ) );
 		} );
 		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< PracticeScreen* >( context );
@@ -282,6 +287,9 @@ namespace p2sr::practice {
 		m_partner_usable = m_partner_run.m_demo != recorded_partner::demo_state_t::no_demo && m_partner_run.m_demo != recorded_partner::demo_state_t::failed;
 		if( !m_partner_usable )
 			m_with_partner = 0;
+		const setting_id_t wait = m_sources.m_config ? m_sources.m_config->find( recorded_partner::wait_setting ) : invalid_setting;
+		m_wait_offered          = wait != invalid_setting;
+		m_partner_wait          = m_wait_offered && m_sources.m_config->toggle( wait );
 	}
 
 	void PracticeScreen::publish( ) {
@@ -392,6 +400,19 @@ namespace p2sr::practice {
 		m_with_partner = partner ? 1 : 0;
 		publish( );
 		return true;
+	}
+
+	void PracticeScreen::set_partner_wait( bool wait ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_partner == 0 )
+			return;
+		const setting_id_t setting = config->find( recorded_partner::wait_setting );
+		if( setting == invalid_setting )
+			return;
+		config->set_toggle( setting, wait );
+		config->save( );
+		build_partner( );
+		publish( );
 	}
 
 	void PracticeScreen::retry_partner( ) {

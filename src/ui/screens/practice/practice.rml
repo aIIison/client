@@ -14,7 +14,8 @@
 		(with_partner: 0 alone, 1 with the partner, #881), You play and the
 		partner's run (#857): its runners, time and demo (partner_state is
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
-		Retry download shows; partner_usable is off for 3 and 4).
+		Retry download shows; partner_usable is off for 3 and 4), and Wait
+		for me (partner_wait, #966), shown while the partner has the setting.
 	-->
 	<style>
 		body {
@@ -202,6 +203,10 @@
 						<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
 						<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
 					</div>
+				</div>
+				<div class="setting swap" data-class-hidden="!partner_wait_offered" data-event-click="toggle_wait()">
+					<div class="setting-text"><span class="setting-label">Wait for me</span><span class="setting-description">The partner waits where its run needed you</span></div>
+					<div class="toggle" data-class-on="partner_wait"><div class="toggle-knob"/></div>
 				</div>
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>

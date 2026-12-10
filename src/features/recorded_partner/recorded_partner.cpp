@@ -3,10 +3,12 @@
 #include "console.h"
 #include "text.h"
 #include "display_format.h"
+#include "files.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <iterator>
 
 namespace p2sr::recorded_partner {
@@ -27,6 +29,20 @@ namespace p2sr::recorded_partner {
 
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
+	}
+
+	setting_info_t wait_setting_info( ) noexcept {
+		return { wait_setting,
+		         "client",
+		         "Practice",
+		         "Wait for me",
+		         "The recorded partner waits for you where its run needed you: at doors, airlocks, fizzlers and moving parts, for your portals and for what you pick up. "
+		         "Off, it keeps to its run's time.",
+		         setting_type_t::toggle,
+		         1.0,
+		         0.0,
+		         1.0,
+		         nullptr };
 	}
 
 	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
@@ -56,9 +72,12 @@ namespace p2sr::recorded_partner {
 		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		m_wait_setting       = find_or_add( wait_setting_info( ) );
+		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
+		                m_wait_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
@@ -120,6 +139,8 @@ namespace p2sr::recorded_partner {
 		m_fetching = false;
 		m_demo_path.clear( );
 		m_last_cue = 0;
+		m_map_gates.clear( );
+		m_cued = nullptr;
 	}
 
 	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept {
@@ -224,8 +245,40 @@ namespace p2sr::recorded_partner {
 		                                                                                                             : "placed by the run's time",
 		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
 		               demo.m_drops.size( ) );
+		read_map_gates( );
 		hold_at_gates( );
 		name_partner( );
+	}
+
+	// the map's gate list, when there is one: once a map, as its demo is
+	// taken.
+	void RecordedPartner::read_map_gates( ) {
+		m_map_gates.clear( );
+		if( m_gates_folder.empty( ) )
+			return;
+		const std::string path = m_gates_folder + "/" + m_map + map_gates_extension;
+		std::string       text, error;
+		std::error_code   missing;
+		if( !std::filesystem::is_regular_file( std::filesystem::u8path( path ), missing ) )
+			return;
+		if( !read_file( path, text ) || !recorded_partner::read_map_gates( text, m_map_gates, error ) ) {
+			console_print( "[p2sr] recorded_partner: the gate list %s couldn't be read (%s), so it isn't used\n", path.c_str( ), error.empty( ) ? "no access" : error.c_str( ) );
+			m_map_gates.clear( );
+			return;
+		}
+		console_print( "[p2sr] recorded_partner: %zu gates from %s\n", m_map_gates.size( ), path.c_str( ) );
+	}
+
+	// once a wait has gone on for wait_cue_ticks, a notice says what the
+	// partner waits for: once a wait.
+	void RecordedPartner::cue_wait( ) {
+		const replay_hold_t* hold = m_replay.waiting_at( );
+		if( !hold || hold == m_cued || hold->m_waited < wait_cue_ticks )
+			return;
+		m_cued = hold;
+		char text[ 160 ];
+		wait_cue( hold->m_gate, m_map_gates, text, sizeof( text ) );
+		say( text );
 	}
 
 	// the partner waits for the player where its run did (#963 to #965):
@@ -233,9 +286,16 @@ namespace p2sr::recorded_partner {
 	// through, and before its own portal shots for what the player did
 	// just before (run_holds).
 	void RecordedPartner::hold_at_gates( ) {
+		m_cued  = nullptr;
+		m_waits = m_sources.m_config->toggle( m_wait_setting );
+		if( !m_waits ) {
+			console_print( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
+			return;
+		}
 		const replay_demo_t&      demo = m_replay.demo( );
 		std::vector< run_hold_t > holds;
 		run_holds( demo, holds );
+		apply_map_gates( m_map_gates, demo, holds );
 		for( const run_hold_t& hold : holds ) {
 			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
 			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
@@ -271,6 +331,7 @@ namespace p2sr::recorded_partner {
 
 		partner.m_session_started = true;
 		partner.m_end_said        = false;
+		partner.m_cued            = nullptr;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_replay.start( event.m_tick ) ) {
@@ -366,9 +427,16 @@ namespace p2sr::recorded_partner {
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
 		const Config& config = *m_sources.m_config;
+		// Wait for me turned on or off while it plays: the holds go, or come
+		// back for what is still ahead.
+		if( m_replay.ready( ) && config.toggle( m_wait_setting ) != m_waits ) {
+			m_replay.clear_holds( );
+			hold_at_gates( );
+		}
 		m_replay.watch( state.m_player );
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
+		cue_wait( );
 		if( did == follow_t::ended ) {
 			say_end( "The recorded partner's run has ended" );
 			report_view( );

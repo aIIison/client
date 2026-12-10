@@ -74,6 +74,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/cm/cm_screen.cpp
   src/features/fullgame_screen/fullgame_screen.cpp
   src/features/practice_screen/practice_screen.cpp
+  src/features/recorded_partner/map_gates.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/recorded_partner.cpp
   src/features/recorded_partner/replay.cpp

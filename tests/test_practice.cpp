@@ -1117,6 +1117,56 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// #966: the map's gate list adds a door the demo doesn't show; the
+		// partner waits before it, and after wait_cue_ticks of waiting a
+		// notice says what for, once. Wait for me turned off lets it go on at
+		// once.
+		bool test_recorded_partner_wait_cue( ) {
+			TempFolder    folder{ "recorded_partner_wait" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			write_file( folder.file( "mp_coop_doors.gates.json" ),
+			            R"({ "version": 1, "map": "mp_coop_doors", "gates": [ { "name": "test_door", "kind": "door", "position": [ 95, 0, 0 ], "label": "the test door" } ] })" );
+			Events                      events;
+			Config                      config;
+			recorded_partner::sources_t sources = rig.sources( events, config );
+			sources.m_gates_folder              = folder.path( );
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( sources ) )
+				return false;
+			partner.set_enabled( true );
+			const bool drives = partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+
+			// the run starts at the server's 540: it waits at 542, our 1002.
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_partner.m_known    = true;
+			state.m_partner.m_position = { 42.0f, 0.0f, 0.0f };
+			const frame_event_t frame{ 1, 0.016f, &state };
+			const auto          play = [ & ]( std::int32_t first, std::int32_t last ) {
+                for( state.m_tick = first; state.m_tick <= last; ++state.m_tick )
+                    events.dispatch( frame );
+			};
+			const auto forward = [ & ]( std::int32_t tick ) {
+				player_command_t command{ };
+				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
+			};
+			play( 1001, 1500 );
+			const bool waiting = forward( 1500 ) == 0.0f && rig.m_toasts.empty( );
+			play( 1501, 1700 );
+			const bool cued = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Partner waiting for the test door";
+
+			config.set_toggle( config.find( recorded_partner::wait_setting ), false );
+			play( 1701, 1702 );
+			const bool goes = forward( 1703 ) == 175.0f && rig.m_toasts.size( ) == 1;
+			partner.remove( );
+			if( !( drives && waiting && cued && goes ) )
+				std::printf( "    partner wait cue: drives %d waiting %d (%.0f) cued %d (%zu) goes %d\n", drives, waiting, static_cast< double >( forward( 1500 ) ), cued,
+				             rig.m_toasts.size( ), goes );
+			return drives && waiting && cued && goes;
+		}
+
 		// #856: the guest's taunt, its ping without a place and its countdown
 		// play as the second player's commands at the run's ticks, each once;
 		// a restart plays them again, unless the setting is off; after a jump
@@ -1726,6 +1776,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
+		    { "practice recorded partner wait cue", test_recorded_partner_wait_cue },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },

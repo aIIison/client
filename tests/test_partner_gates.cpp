@@ -1,5 +1,6 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
+#include "recorded_partner/map_gates.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
 #include "test_demo_files.h"
@@ -711,6 +712,50 @@ namespace p2sr::tests {
 			return found && clear && above && below && no_portal && no_air && started && back && stays && near && again;
 		}
 
+		// #966: a map's gate list: labels, skips and gates of its own; a
+		// gate of its own needs a kind and a position.
+		bool test_map_gates( ) {
+			using namespace recorded_partner;
+			std::vector< map_gate_t > list;
+			std::string               error;
+			const bool                read = read_map_gates( R"({ "version": 1, "map": "x", "gates": [
+				{ "name": "move_stairs1", "label": "the stairs" },
+				{ "name": "skipped", "skip": true },
+				{ "name": "door_far", "kind": "door", "position": [ 60, 0, 0 ] } ] })",
+			                                                 list, error ) &&
+			                  list.size( ) == 3 && list[ 0 ].m_label == "the stairs" && !list[ 0 ].m_add && list[ 1 ].m_skip && list[ 2 ].m_add &&
+			                  list[ 2 ].m_kind == gate_kind_t::door && list[ 2 ].m_position.m_x == 60.0f;
+			std::vector< map_gate_t > bad;
+			const bool                refused = !read_map_gates( R"({ "version": 2, "gates": [ ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "name": "a", "kind": "door" } ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "name": "a", "kind": "window", "position": [ 1, 2, 3 ] } ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "label": "no name" } ] })", bad, error ) && !read_map_gates( "[", bad, error );
+
+			// the walk goes x 0 to 99 from the run's 600: the skipped gate's
+			// hold goes, the added door is waited for before the path comes
+			// within gate_reach, from the run's start on.
+			const replay_demo_t       walk = walking_run( );
+			std::vector< run_hold_t > holds{ { 650, named( "skipped", gate_kind_t::door ), 0, false }, { 640, named( "move_stairs1", gate_kind_t::mover ), 2, false } };
+			apply_map_gates( list, walk, holds );
+			const bool applied = holds.size( ) == 2 && holds[ 0 ].m_tick == 602 && std::strcmp( holds[ 0 ].m_gate.m_name, "door_far" ) == 0 &&
+			                     holds[ 0 ].m_gate.m_open == 600 && holds[ 1 ].m_tick == 640;
+
+			char       text[ 128 ];
+			const auto cue = [ & ]( const char* name, gate_kind_t kind, const char* expected ) {
+				wait_cue( named( name, kind ), list, text, sizeof( text ) );
+				return std::strcmp( text, expected ) == 0;
+			};
+			const bool cues = cue( "move_stairs1", gate_kind_t::mover, "Partner waiting for the stairs" ) && cue( "@exit_door", gate_kind_t::door, "Partner waiting for the exit door" ) &&
+			                  cue( "airlock_1-door2", gate_kind_t::door, "Partner waiting for airlock door 2" ) &&
+			                  cue( "airlock_1-door2-x", gate_kind_t::door, "Partner waiting for a door" ) &&
+			                  cue( "blue portal 1", gate_kind_t::portal, "Partner waiting for your portal" ) &&
+			                  cue( "turret_2", gate_kind_t::pickup, "Partner waiting for you to pick up something" ) &&
+			                  cue( "fizzler_1", gate_kind_t::fizzler, "Partner waiting for a fizzler" );
+			if( !( read && refused && applied && cues ) )
+				std::printf( "    map gates: read %d (%s) refused %d applied %d (%zu) cues %d (%s)\n", read, error.c_str( ), refused, applied, holds.size( ), cues, text );
+			return read && refused && applied && cues;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
@@ -723,6 +768,7 @@ namespace p2sr::tests {
 		    { "partner gates two gates and idle", test_two_gates_and_idle },
 		    { "partner gates through a portal", test_through_portal },
 		    { "partner gates wait clear of the player", test_wait_clear_of_player },
+		    { "partner gates per-map list", test_map_gates },
 		};
 	}
 
