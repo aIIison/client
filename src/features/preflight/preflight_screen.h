@@ -26,6 +26,8 @@ namespace p2sr::preflight {
 		void ( *m_read )( void* context, setup_t& setup );
 		// carry out a line's fix; feature is the row for feature_off.
 		bool ( *m_fix )( void* context, fix_t fix, feature_t feature );
+		// rule_value's fix: set a console variable to a value (#978).
+		bool ( *m_set_variable )( void* context, const char* name, float value );
 		// in a map, the game's UI is still up (the pause menu); null: always.
 		bool ( *m_paused )( void* context );
 		// the client's pause menu shows: a start held in a map waits over it.

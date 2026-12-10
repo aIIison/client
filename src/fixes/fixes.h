@@ -91,6 +91,7 @@ namespace p2sr {
 		using installed_fn_t       = void ( * )( Client& client );
 		using set_performance_fn_t = void ( * )( Client& client, const feature_values_t& values );
 		using display_handed_fn_t  = void ( * )( Client& client, const char* problem );
+		using development_fn_t     = bool ( * )( Client& client, const char* command );
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
@@ -100,6 +101,7 @@ namespace p2sr {
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h); load_progress_fps filters their progress. may be null
 			display_handed_fn_t  m_display_handed;   // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
+			development_fn_t     m_development;      // asked before p2sr_coop_spawn_test turns on (#978); false refuses it. may be null
 		};
 
 		~Fixes( );

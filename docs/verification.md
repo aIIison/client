@@ -19,7 +19,7 @@ Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit
 | Ref | Section (rules.portal2.sr) | What this pass relies on |
 |---|---|---|
 | R-ext | General rules: External modifications | SAR is the only allowed modification; others need a moderator's exception |
-| R-cmd | General rules: Commands, and its command list (`commands.csv`) | allowed values per command, e.g. `fps_max` 30 to 999, `cl_fov` 45 to 140, `sar_hud_precision` 0 to 2, `sar_ent_slot_serial` banned |
+| R-cmd | General rules: Commands, and its command list (`commands.csv`) | allowed values per command, e.g. `fps_max` 30 to 999, `cl_fov` 45 to 140, `sar_hud_precision` 0 to 2, `sar_ent_slot_serial` banned. Checked by the Run badge since #978 (below) |
 | R-hud | General rules: Commands, HUDs | a HUD is allowed when the game or SAR has an allowed equivalent |
 | R-gfx | General rules: Commands, Graphics | graphics commands are allowed unless they hide parts of the world or change default behavior majorly |
 | R-script | General rules: Scripting | automation only of non-functional commands during a run |
@@ -29,6 +29,21 @@ Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit
 | R-misc | General rules: Miscellaneous | tickrate unchanged, FPS at most 1000, EHM banned, `sar_prevent_ehm` recommended |
 | R-time | Timing | demo time; Challenge Mode uses the game's own timer |
 | R-proof | Proof standards | demos for every segment |
+
+**R-cmd on the Run badge (#978).** The badge checks the game settings the command list limits
+and the client can read: `fps_max` 30 to 999, `cl_fov` 45 to 140, `cl_forwardspeed`,
+`cl_backspeed` and `cl_sidespeed` 0 to 175, `cl_mouselook`, `cl_showpos`, `developer` and
+`mat_fullbright` 0 or 1, and the banned ones at the one value the list gives (`cl_interp` 0.1,
+`cl_interp_ratio` 2) or off (`vm_debug`, `net_fakelag`, `net_fakejitter`,
+`net_fakeloss`). The table is `src/features/run_mode/rules.h`, written by hand from `commands.csv`
+at `3cb8816`. A value outside makes the badge "Run · not legal" with "<setting> is outside the
+rules (allowed a–b)", and the pre-run check sets the nearest allowed value. The values are read
+when Run mode starts and when one changes (the console's change callback), never per frame. Not
+checked: the SAR commands (the client keeps SAR out); `sensitivity`, `cl_yawspeed` and
+`cl_pitchspeed`, whose limit ("Non-NaN related values") is no range; and `rate`, which the list
+gives as 10000, the game's default, while the game sets it to 30000 as it starts (seen in the
+#978 game run), so every setup would read as outside. That one is for the verifiers to settle. The badge also counts a test
+run (`-p2sr_test`) and development commands used in Run mode as not legal.
 
 ## Measurements
 

@@ -21,6 +21,9 @@ namespace p2sr::cm {
 		    "an unverified mod was loaded",
 		    "unverified fixes were on",
 		    "modpacks aren't verified yet",
+		    "the game was started for a test",
+		    "a development command was used",
+		    "a setting was outside the rules",
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
 
@@ -37,6 +40,9 @@ namespace p2sr::cm {
 		    "Turn off unverified mods",
 		    "Turn off unverified fixes",
 		    "Turn off modpacks",
+		    "Start the game without -p2sr_test",
+		    "Leave development commands to Practice mode",
+		    "Set it back inside the rules",
 		};
 		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a fix" );
 

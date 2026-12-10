@@ -753,6 +753,31 @@ namespace p2sr {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
+	void EngineBridge::set_variable_listener( variable_fn_t listener, void* context ) {
+		sdk::ICvar* cvar    = m_hooks_removed ? nullptr : m_interfaces.cvar( );
+		m_variable_listener = listener;
+		m_variable_context  = context;
+		if( listener && cvar && !m_variable_callback ) {
+			m_variable_thread = os::current_thread_id( );
+			cvar->InstallGlobalChangeCallback( &VariableChanged );
+			m_variable_callback = true;
+		} else if( !listener && m_variable_callback ) {
+			if( cvar )
+				cvar->RemoveGlobalChangeCallback( &VariableChanged );
+			m_variable_callback = false;
+		}
+	}
+
+	// every ConVar set anywhere reaches this, changed or not; the listener
+	// compares a pointer or two.
+	void P2SR_CDECL EngineBridge::VariableChanged( void* variable, const char*, float ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || bridge->m_hooks_removed || !bridge->m_variable_listener || !variable || os::current_thread_id( ) != bridge->m_variable_thread )
+			return;
+
+		bridge->m_variable_listener( bridge->m_variable_context, con_var_t::of( variable ) );
+	}
+
 	bool EngineBridge::clear_cheats_flagged( ) {
 		if( !m_engine_client || m_hooks_removed || !m_cheats_flagged )
 			return false;
@@ -924,6 +949,10 @@ namespace p2sr {
 
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
+		if( m_variable_callback && m_interfaces.cvar( ) )
+			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &VariableChanged );
+		m_variable_callback = false;
+		m_variable_listener = nullptr;
 		remove_client_buttons( );
 		name_second_player( nullptr );
 		m_second_name = nullptr;
