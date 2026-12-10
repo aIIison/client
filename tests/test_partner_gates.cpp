@@ -321,6 +321,165 @@ namespace p2sr::tests {
 			return lasers_ok && crusher_ok;
 		}
 
+		// #963: where the partner waits for a gate: the last tick before its
+		// path comes within gate_reach after the gate opened, never before
+		// hold_after_open ticks after it; not at all when the path doesn't
+		// go there or the gate's place isn't known.
+		bool test_hold_tick( ) {
+			using namespace recorded_partner;
+			std::vector< demos::demo_moment_t > moments;
+			for( std::int32_t tick = 0; tick <= 100; ++tick ) {
+				demos::demo_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_position = { -200.0f + 5.0f * static_cast< float >( tick ), 0.0f, 0.0f };
+				moments.push_back( moment );
+			}
+			gate_t door{ };
+			copy_text( door.m_name, "@exit_door" );
+			door.m_kind     = gate_kind_t::door;
+			door.m_open     = 50;
+			door.m_position = { 100.0f, 0.0f, 0.0f };
+			// already within reach when it opens: 2 ticks after.
+			const bool waiting = hold_tick( door, moments ) == 52;
+			// coming within reach of it at 55 (x 75), after it opened at 10.
+			door.m_position     = { 200.0f, 0.0f, 0.0f };
+			door.m_open         = 10;
+			const bool reaching = hold_tick( door, moments ) == 54;
+			door.m_position     = { 2000.0f, 0.0f, 0.0f };
+			const bool away     = hold_tick( door, moments ) == -1;
+			door.m_position     = { };
+			const bool unknown  = hold_tick( door, moments ) == -1;
+			gate_t     fizzler  = door;
+			fizzler.m_kind      = gate_kind_t::fizzler;
+			gate_t other_door   = door;
+			copy_text( other_door.m_name, "airlock_1-door1" );
+			const bool kinds = exit_door( door ) && !exit_door( fizzler ) && !exit_door( other_door ) && opens( "Open" ) && !opens( "Close" ) && !opens( "open" );
+			if( !( waiting && reaching && away && unknown && kinds ) )
+				std::printf( "    hold tick: waiting %d reaching %d (%d) away %d unknown %d kinds %d\n", waiting, reaching, hold_tick( door, moments ), away, unknown, kinds );
+			return waiting && reaching && away && unknown && kinds;
+		}
+
+		// a run 100 ticks long from the server's 600: it walks a unit a tick
+		// along x, its view's yaw the ticks into the run, crouched from 615.
+		recorded_partner::replay_demo_t walking_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				const float      into = static_cast< float >( tick - 600 );
+				demos::usercmd_t command{ };
+				command.m_angles  = { 0.0f, into, 0.0f };
+				command.m_forward = 1.0f;
+				command.m_buttons = tick >= 615 ? button_duck | button_jump : 0u;
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+			return demo;
+		}
+
+		struct hold_rig_t {
+			recorded_partner::Replay   m_replay;
+			command_source_fn_t        m_source{ };
+			void*                      m_source_context{ };
+			std::vector< std::string > m_signals;
+
+			hold_rig_t( ) {
+				recorded_partner::replay_sources_t sources{ };
+				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
+					auto& rig            = *static_cast< hold_rig_t* >( context );
+					rig.m_source         = source;
+					rig.m_source_context = source_context;
+					return true;
+				};
+				sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+					return true;
+				};
+				sources.m_run = []( void* context, const char* command ) {
+					static_cast< hold_rig_t* >( context )->m_signals.emplace_back( command );
+					return true;
+				};
+				sources.m_context = this;
+				m_replay.set_sources( sources, "test" );
+				recorded_partner::replay_demo_t    demo = walking_run( );
+				recorded_partner::partner_signal_t ping{ };
+				ping.m_tick    = 630;
+				ping.m_command = "ping";
+				demo.m_signals.push_back( ping );
+				m_replay.use( demo, 0 );
+			}
+			player_command_t command( std::int32_t tick ) {
+				player_command_t made{ };
+				m_source( m_source_context, tick, made );
+				return made;
+			}
+			// the server's ticks from first to last followed, the player on
+			// its run.
+			void follow( std::int32_t first, std::int32_t last ) {
+				for( std::int32_t tick = first; tick <= last; ++tick ) {
+					player_state_t player{ };
+					player.m_known    = true;
+					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					m_replay.follow( tick, player, 16, true );
+				}
+			}
+		};
+
+		// #963: the run waits at a hold until its gate opens in our game:
+		// still there, with the run's view and crouch, its signals waiting
+		// too; then on from there, later by the time waited. a gate open
+		// before the run gets there isn't waited for; each start waits again;
+		// a hold by ticks lets go by itself.
+		bool test_replay_holds( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 620, -1, "@exit_door" );
+			replay.hold( 640, 3, "" );
+			const bool started = replay.start( 1000 ) && rig.m_source;
+
+			// our 1020 is the run's 620: it waits there, five ticks.
+			rig.follow( 1000, 1025 );
+			const player_command_t still   = rig.command( 1026 );
+			const bool             waiting = replay.waited( ) == 5 && replay.player_tick( 1025 ) == 620 && still.m_forward == 0.0f && still.m_angles.m_y == 20.0f &&
+			                     still.m_buttons == button_duck && replay.holds( )[ 0 ].m_waiting && replay.holds( )[ 0 ].m_waited == 5;
+			replay.gate_opened( "@other_door", 1025 );
+			const bool other = !replay.holds( )[ 0 ].m_open;
+			replay.gate_opened( "@exit_door", 1025 );
+			// on from 621 at our 1026, the ping at the run's 630 at our 1035.
+			rig.follow( 1026, 1034 );
+			const bool no_ping = rig.m_signals.empty( );
+			rig.follow( 1035, 1035 );
+			const player_command_t going  = rig.command( 1036 );
+			const bool             opened = other && replay.holds( )[ 0 ].m_open && going.m_forward == 1.0f && going.m_angles.m_y == 31.0f && no_ping &&
+			                    rig.m_signals.size( ) == 1 && replay.waited( ) == 5;
+			// the run's 640 at our 1045: three ticks there by themselves.
+			rig.follow( 1036, 1049 );
+			const bool timed = replay.waited( ) == 8 && replay.holds( )[ 1 ].m_open && replay.player_tick( 1049 ) == 641;
+
+			// a restart waits again; a gate opened before it gets there isn't waited for.
+			const bool again = replay.start( 2000 ) && replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
+			replay.gate_opened( "@exit_door", 2000 );
+			rig.follow( 2000, 2030 );
+			const bool open_before = replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_waiting && replay.player_tick( 2030 ) == 630;
+
+			// the run got to its hold 10 ticks after the door opened: a door
+			// opened 8 ticks before the run gets there is waited for 2 more,
+			// so the run's next tick is 11 after it opened, as in the run.
+			hold_rig_t later;
+			later.m_replay.hold( 620, -1, "@exit_door", 10 );
+			later.m_replay.start( 1000 );
+			later.follow( 1000, 1011 );
+			later.m_replay.gate_opened( "@exit_door", 1012 );
+			later.follow( 1012, 1023 );
+			const bool after = later.m_replay.waited( ) == 2 && later.m_replay.player_tick( 1023 ) == 621 && later.m_replay.holds( )[ 0 ].m_open;
+			if( !( started && waiting && opened && timed && again && open_before && after ) )
+				std::printf( "    replay holds: started %d waiting %d (%d, %.0f %.0f %u) opened %d (%.0f %.0f, %zu signals) timed %d (%d) again %d open before %d (%d) after %d (%d)\n",
+				             started, waiting, replay.waited( ), static_cast< double >( still.m_forward ), static_cast< double >( still.m_angles.m_y ), still.m_buttons, opened,
+				             static_cast< double >( going.m_forward ), static_cast< double >( going.m_angles.m_y ), rig.m_signals.size( ), timed, replay.waited( ), again,
+				             open_before, replay.player_tick( 2030 ), after, later.m_replay.waited( ) );
+			return started && waiting && opened && timed && again && open_before && after;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
@@ -328,6 +487,8 @@ namespace p2sr::tests {
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },
+		    { "partner gates hold tick", test_hold_tick },
+		    { "partner gates replay holds", test_replay_holds },
 		};
 	}
 

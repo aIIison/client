@@ -262,6 +262,41 @@ namespace p2sr::recorded_partner {
 	// read.
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
+	// ---- waiting for the player (#963, docs/recorded_partner_adaptive.md) ----
+
+	// how near a gate's middle, in units, the run's path went through it.
+	inline constexpr float gate_reach{ 128.0f };
+	// the ticks after a gate opened in the run that are always played
+	// before waiting for it: what the player did then may be what opened it
+	// (its own way up to the exit door), and then it opens in our game too.
+	inline constexpr std::int32_t hold_after_open{ 2 };
+
+	// the run's exit door (@exit_door), which both robots leave through.
+	bool exit_door( const demos::gate_t& gate ) noexcept;
+	// an input that opens a door in our game (the entity_input event's):
+	// Open.
+	bool opens( const char* input ) noexcept;
+
+	// the run's tick to wait at for a gate: the last before its path came
+	// within gate_reach of the gate after it opened, and not before
+	// hold_after_open ticks after the opening. -1 when the path never came
+	// that near (it didn't go through) or the gate's place isn't known.
+	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
+
+	// a run tick the run waits at: until its gate opened in our game as
+	// long before as it had in the run (a door takes a while to open), or
+	// for a number of server ticks (the test mode's slower drive).
+	struct replay_hold_t {
+		std::int32_t m_tick;
+		std::int32_t m_ticks;       // -1: for the gate
+		std::int32_t m_after;       // the run got there this long after the gate opened
+		char         m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
+		std::int32_t m_opened;      // our server tick the gate opened at; -1 not yet
+		std::int32_t m_waited;      // server ticks waited there
+		bool         m_open;        // done with: let go, or passed without waiting
+		bool         m_waiting;     // the run got there before it was done with
+	};
+
 	// the engine's side of a replay: the command source and teleport for
 	// one player (0, 1), a console command for its signals, for what it
 	// drops one of the server's entities and a teleport of it (optional:
@@ -361,6 +396,24 @@ namespace p2sr::recorded_partner {
 		// where the player's portals land, to compare with the run's.
 		void portal( const portal_placed_event_t& event ) const;
 
+		// the run waits at the run's tick for ticks server ticks or, with
+		// ticks -1, until gate opened in our game (gate_opened) after ticks
+		// ago, as the run got there that long after it opened: the player
+		// stands still there with the run's view, its signals and drops wait
+		// too, and the run goes on later by the time waited. holds go with
+		// the demo; each level start waits at them again.
+		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, std::int32_t after = 0 );
+		// a gate opened in our game on the server's tick.
+		void gate_opened( const char* gate, std::int32_t server_tick );
+		// the server ticks the run waited since the level's start: its clock
+		// is that much behind ours.
+		std::int32_t waited( ) const noexcept {
+			return m_shift;
+		}
+		const std::vector< replay_hold_t >& holds( ) const noexcept {
+			return m_holds;
+		}
+
 		// the run's start is that of another demo of the same run, whose
 		// clock this one shares (a coop run's two demos have the same server
 		// ticks).
@@ -410,6 +463,13 @@ namespace p2sr::recorded_partner {
 	private:
 		static bool command_for( void* context, std::int32_t tick, player_command_t& command );
 
+		// the run's tick for ours, the time waited taken off.
+		std::int32_t run_tick( std::int32_t server_tick ) const noexcept;
+		// follow's run tick: a hold the run gets to keeps it there.
+		std::int32_t held_tick( std::int32_t server_tick );
+		// the hold a command for the run's tick waits at; null for none.
+		const replay_hold_t* hold_at( std::int32_t tick ) const noexcept;
+
 		void join_loader( );
 		void forget( );
 		void sync( const demos::demo_usercmd_t& recorded );
@@ -421,27 +481,30 @@ namespace p2sr::recorded_partner {
 		const char*      m_name{ "replay" };
 		bool             m_move_failed{ };  // said once per set_sources
 
-		std::int32_t  m_slot{ -1 };
-		replay_demo_t m_demo;
-		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };    // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };     // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };     // the server tick last followed
-		std::int32_t  m_last_sync{ -1 };     // the run's tick of the last command synced for
-		std::int32_t  m_command_tick{ -1 };  // the run's tick of the newest command the player was given
-		float         m_steered_up{ };       // the vertical speed the last steer added
-		std::int32_t  m_view_tick{ -1 };     // the server tick the view last moved on from
-		std::int32_t  m_view_step{ 1 };      // how many ticks it moved on by
-		float         m_view_since{ };       // seconds since
-		vector_t      m_player_at{ };        // where the player was at the last server tick
-		bool          m_ended{ };
-		std::uint32_t m_pull_backs{ };
-		std::uint32_t m_syncs{ };
-		std::uint32_t m_placed{ };
-		std::size_t   m_next_signal{ };
-		std::int32_t  m_signal_tick{ -1 };  // the run's tick signals were played to
-		std::size_t   m_next_drop{ };
-		std::int32_t  m_drop_tick{ -1 };  // the run's tick drops were placed to
+		std::int32_t                 m_slot{ -1 };
+		replay_demo_t                m_demo;
+		bool                         m_source_set{ };
+		std::int32_t                 m_start_tick{ -1 };    // the server's tick that stands for the run's start
+		std::int32_t                 m_last_command{ };     // the run's server tick of its last command
+		std::int32_t                 m_last_tick{ -1 };     // the server tick last followed
+		std::int32_t                 m_last_sync{ -1 };     // the run's tick of the last command synced for
+		std::int32_t                 m_command_tick{ -1 };  // the run's tick of the newest command the player was given
+		float                        m_steered_up{ };       // the vertical speed the last steer added
+		std::int32_t                 m_view_tick{ -1 };     // the server tick the view last moved on from
+		std::int32_t                 m_view_step{ 1 };      // how many ticks it moved on by
+		float                        m_view_since{ };       // seconds since
+		vector_t                     m_player_at{ };        // where the player was at the last server tick
+		bool                         m_ended{ };
+		std::uint32_t                m_pull_backs{ };
+		std::uint32_t                m_syncs{ };
+		std::uint32_t                m_placed{ };
+		std::vector< replay_hold_t > m_holds;             // by run tick
+		std::int32_t                 m_shift{ };          // the server ticks waited
+		std::int32_t                 m_clock_tick{ -1 };  // the run's tick follow last played
+		std::size_t                  m_next_signal{ };
+		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
+		std::size_t                  m_next_drop{ };
+		std::int32_t                 m_drop_tick{ -1 };  // the run's tick drops were placed to
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

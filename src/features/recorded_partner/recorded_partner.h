@@ -202,6 +202,8 @@ namespace p2sr::recorded_partner {
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
+		static void on_input( void* context, const entity_input_event_t& event );
+		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 
 		bool         arm_map( const char* map );
 		void         drop( );
@@ -211,9 +213,11 @@ namespace p2sr::recorded_partner {
 		void         fetch( );
 		void         fetch_other( );
 		void         take_loaded( );
+		void         hold_at_gates( );
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );
+		void         say_waited( const char* first );
 		setting_id_t find_or_add( const setting_info_t& info );
 
 		sources_t    m_sources{ };
@@ -237,7 +241,8 @@ namespace p2sr::recorded_partner {
 		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
 		std::int32_t m_demo_ticks{ };  // the run's time
 		std::int32_t m_last_cue{ };
-		bool         m_named{ };  // the scoreboard names the partner after its runner
+		bool         m_named{ };        // the scoreboard names the partner after its runner
+		bool         m_waited_said{ };  // the time it waited for the player was said this level
 		Replay       m_replay;
 
 		// test mode (#931): the partner's view on the server, on the client

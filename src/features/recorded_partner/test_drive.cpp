@@ -107,6 +107,28 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool TestDrive::hold( std::int32_t slot, std::int32_t into, std::int32_t ticks ) {
+		if( !m_installed || ( slot != 0 && slot != 1 ) || into < 0 || ticks <= 0 ) {
+			console_print( "[p2sr] test_drive: player %d can't wait %d ticks at %d into its run\n", slot, ticks, into );
+			return false;
+		}
+		drive_t& drive     = m_drives[ slot ];
+		drive.m_hold_into  = into;
+		drive.m_hold_ticks = ticks;
+		if( drive.m_replay.ready( ) )
+			apply_hold( drive );
+		return true;
+	}
+
+	void TestDrive::apply_hold( drive_t& drive ) {
+		if( drive.m_hold_into < 0 )
+			return;
+		const std::int32_t tick = drive.m_replay.demo( ).m_run_start + drive.m_hold_into;
+		drive.m_replay.hold( tick, drive.m_hold_ticks, "" );
+		console_print( "[p2sr] test_drive: player %d waits %d ticks at run tick %d (%d into the run)\n", drive.m_replay.slot( ), drive.m_hold_ticks, tick, drive.m_hold_into );
+		drive.m_hold_into = -1;
+	}
+
 	void TestDrive::stop( ) {
 		for( drive_t& drive : m_drives ) {
 			if( drive.m_replay.started( ) && !drive.m_compared.m_reported )
@@ -135,6 +157,7 @@ namespace p2sr::recorded_partner {
 		               slot, demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_map, robot, demo.m_commands.size( ), demo.m_run_start,
 		               demo.m_timer_start >= 0 ? "its timer's start" : "no timer in the demo", drive.m_replay.last_command( ), demo.m_lag > 0 ? demo.m_lag : 0,
 		               demo.m_signals.size( ), demo.m_drops.size( ) );
+		apply_hold( drive );
 	}
 
 	// a drive starts on its demo's map and lets go on any other. the

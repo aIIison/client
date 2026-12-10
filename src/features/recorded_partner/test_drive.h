@@ -131,6 +131,11 @@ namespace p2sr::recorded_partner {
 		// false, saying why, when slot isn't 0 or 1 or there is no such file.
 		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks );
 
+		// player slot's run waits ticks server ticks at into ticks into the
+		// run (#963): a player slower than the run, for the recorded
+		// partner to wait for. set before or after drive( ), for its demo.
+		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
+
 		// every drive stops, and the players get their own controls back.
 		void stop( );
 
@@ -173,7 +178,11 @@ namespace p2sr::recorded_partner {
 			std::int32_t                  m_checked{ -1 };  // the last check_ticks step printed
 			comparison_t                  m_compared{ };
 			std::int32_t                  m_last_compared{ -1 };  // the server tick last compared
+			std::int32_t                  m_hold_into{ -1 };      // hold( ): where into the run, -1 none
+			std::int32_t                  m_hold_ticks{ };
 		};
+
+		void apply_hold( drive_t& drive );
 
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_timer_start( void* context, const cm_timer_start_event_t& event );

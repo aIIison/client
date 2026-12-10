@@ -487,9 +487,10 @@ In the game (Windows):
 - **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
   a latency or the prediction a guest has. A real one would mean a second game copy over a
   loopback with a fake lag: a test setup, not something to ship.
-- **The partner can't react.** It replays a run: if the player does something else (another
-  portal, standing where the run's robot didn't, a late button), the partner's inputs no longer
-  fit. Pull-backs keep it on its path; they can't make it wait for the player.
+- **The partner reacts only at the exit door so far.** It replays a run: if the player does
+  something else (another portal, standing where the run's robot didn't, a late button), the
+  partner's inputs no longer fit. Pull-backs keep it on its path. It waits for the player only at
+  the exit door (below); other doors, airlocks, fizzlers and portals follow in #964 and #965.
 - **Cubes and other props** the partner carries follow the inputs while in hand; only from the
   drop to their rest are they put on the run's path (#914). An object the run's partner never
   carried is never moved, nor one of ours more than 96 units from the run's when it is let go.
@@ -497,6 +498,42 @@ In the game (Windows):
   portals or a moving surface changed what it hits, it lands where it lands, until the portals
   can be read from the demo.
 - **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
+
+## Waiting at the exit door (#963)
+
+The first step of [recorded_partner_adaptive.md](recorded_partner_adaptive.md). When the
+partner's demo is read, its run's gates come from both demos (#962). For the exit door
+(`@exit_door`), the run's **hold tick** is the last tick before the partner's path came within
+`gate_reach` (128 units) of the door after it opened. It is never earlier than
+`hold_after_open` (2) ticks after the opening, so a partner that opened the door itself does
+that again and doesn't wait for itself. The `Replay` holds there (`Replay::hold`) until the door
+opens in our game: the `entity_input` event of `@exit_door Open`.
+
+The partner waits until the door opened as long before as it had in the run when the partner got
+there, since a door takes about 48 ticks to open. On Laser Crusher that is 37 ticks. Then the run
+goes on from the hold tick. While it waits:
+- its clock stands still: the run's tick is `run_start + (server_tick - start_tick) - shift`, and
+  the shift grows by a tick each tick it waits;
+- its commands are still: no movement or buttons but a crouch, with the run's view there;
+- steering and pull-backs aim at the hold point with no speed;
+- its pings, taunts and drops wait too, as they go by the run's tick.
+
+A restart waits again. A door that opens before the partner gets there isn't waited for, except
+for the lead above. The time waited (`Replay::waited`) is said when the partner's run ends, or at
+the chamber's finish when that comes first: "The recorded partner waited 3.00 for you".
+
+The test mode's `p2sr_test_drive_hold <player> <ticks into the run> <ticks>` makes a driven
+player wait the same way for a number of ticks: a player slower than the run. Hidden game runs
+(Windows):
+
+| Run | Door opened (our server tick) | Partner waited | Pull-backs while waiting | Run time |
+|---|---|---|---|---|
+| Laser Crusher, blue held 180 ticks at 400 into the run (`tests/game/partner_waits_laser_crusher.cfg`) | 791 | 180 ticks at run tick 922 | 0 | 744 ticks: the WR's 564 plus 180; every split +3.00 |
+| Laser Crusher, blue at the run's pace (`test_drive_laser_crusher.cfg`) | 611 (the run's 884) | 0 | | 564, the WR's, every split 0.00 |
+| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | 1140 (the run's 1345) | none (opened before) | | 1096, as before |
+
+Before the lead was added, the partner went on as soon as `Open` came. It reached the door while
+it was still opening and was pulled back through it once.
 
 ## Build-out steps
 
