@@ -7,6 +7,7 @@
 #include "text.h"
 #include "user_data.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -325,15 +326,46 @@ namespace p2sr::tests {
 						             gate.m_owner, gate.m_seen );
 				}
 			}
+			// #965: orange went through blue's second and third pairs of
+			// portals (at 790 and 1218), not its first; before its shots at
+			// 651, 1165 and 1288 it waits for blue's portal 2 (603), portal 1
+			// (1141) and blue taking turret 2 (1253).
+			std::vector< recorded_partner::run_hold_t > holds;
+			recorded_partner::run_holds( lasers, holds );
+			const auto has = [ & ]( const char* name, std::int32_t open, bool step ) {
+				return std::any_of( holds.begin( ), holds.end( ), [ & ]( const recorded_partner::run_hold_t& one ) {
+					return std::strcmp( one.m_gate.m_name, name ) == 0 && near_tick( one.m_gate.m_open, open ) && one.m_step == step;
+				} );
+			};
+			const auto portal_holds   = std::count_if( holds.begin( ), holds.end( ), []( const recorded_partner::run_hold_t& one ) {
+                return one.m_gate.m_kind == gate_kind_t::portal && !one.m_step;
+            } );
+			const bool lasers_portals = portal_holds == 4 && has( "blue portal 1", 750, false ) && has( "blue portal 2", 777, false ) && has( "blue portal 2", 1175, false ) &&
+			                            has( "blue portal 1", 1141, false ) && !has( "blue portal 1", 554, false ) && !has( "blue portal 2", 603, false ) &&
+			                            has( "blue portal 2", 603, true ) && has( "blue portal 1", 1141, true ) && has( "turret_2", 1253, true ) && holds.size( ) == 11;
+			if( !lasers_portals ) {
+				for( const recorded_partner::run_hold_t& one : holds )
+					std::printf( "      hold %d %s %s open %d after %d%s\n", one.m_tick, demos::gate_kind_name( one.m_gate.m_kind ), one.m_gate.m_name, one.m_gate.m_open,
+					             one.m_after, one.m_step ? " (step)" : "" );
+			}
 			if( !lasers_holds )
 				std::printf( "    lasers holds: %d %d %d %d\n", hold( door1 ), hold( door2 ), hold( stairs ), hold( exit ) );
-			return lasers_ok && lasers_holds && crusher_ok;
+			return lasers_ok && lasers_holds && lasers_portals && crusher_ok;
 		}
 
 		// #963: where the partner waits for a gate: the last tick before its
 		// path comes within gate_reach after the gate opened, never before
 		// hold_after_open ticks after it; not at all when the path doesn't
 		// go there or the gate's place isn't known.
+		// a gate by name and kind, for a hold.
+		gate_t named( const char* name, gate_kind_t kind ) {
+			gate_t gate{ };
+			copy_text( gate.m_name, name );
+			gate.m_kind  = kind;
+			gate.m_close = -1;
+			return gate;
+		}
+
 		bool test_hold_tick( ) {
 			using namespace recorded_partner;
 			std::vector< demos::demo_moment_t > moments;
@@ -369,11 +401,31 @@ namespace p2sr::tests {
 			door.m_open          = 10;
 			for( demos::demo_moment_t& moment : moments )
 				moment.m_velocity.m_z = 0.0f;
-			gate_t fizzler   = door;
-			fizzler.m_kind   = gate_kind_t::fizzler;
-			gate_t portal    = door;
-			portal.m_kind    = gate_kind_t::portal;
-			const bool kinds = waits_for( door ) && waits_for( fizzler ) && !waits_for( portal );
+			// #965: the player's portal opens a portal gate: the same one of
+			// the pair, near the run's; the partner's own doesn't; nor does a
+			// portal a pickup or another kind.
+			gate_t portal     = door;
+			portal.m_kind     = gate_kind_t::portal;
+			portal.m_portal   = 2;
+			portal.m_position = { 100.0f, 0.0f, 0.0f };
+			portal_placed_event_t placed{ };
+			placed.m_player      = 0;
+			placed.m_portal      = 1;
+			placed.m_position    = { 150.0f, 40.0f, 0.0f };
+			const bool player    = opens( portal, placed, 1 );
+			placed.m_portal      = 0;
+			const bool other_one = opens( portal, placed, 1 );
+			placed.m_portal      = 1;
+			placed.m_player      = 1;
+			const bool own       = opens( portal, placed, 1 );
+			placed.m_player      = 0;
+			placed.m_position    = { 300.0f, 0.0f, 0.0f };
+			const bool far       = opens( portal, placed, 1 );
+			const bool kinds     = player && !other_one && !own && !far && !opens( door, placed, 1 ) &&
+			                   opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Use" ) &&
+			                   !opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Disable" ) &&
+			                   !opens( "turret_2", gate_kind_t::pickup, "turret_3", "npc_portal_turret_floor", "Use" ) &&
+			                   !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Use" );
 			// #964: what opens each kind in our game.
 			const gate_kind_t door_kind = gate_kind_t::door, mover = gate_kind_t::mover;
 			const char*       airlock = "airlock_1-door1";
@@ -473,8 +525,8 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			hold_rig_t rig;
 			Replay&    replay = rig.m_replay;
-			replay.hold( 620, -1, "@exit_door" );
-			replay.hold( 640, 3, "" );
+			replay.hold( 620, named( "@exit_door", gate_kind_t::door ) );
+			replay.hold( 640, 3 );
 			const bool started = replay.start( 1000 ) && rig.m_source;
 
 			// our 1020 is the run's 620: it waits there, five ticks.
@@ -507,7 +559,7 @@ namespace p2sr::tests {
 			// opened 8 ticks before the run gets there is waited for 2 more,
 			// so the run's next tick is 11 after it opened, as in the run.
 			hold_rig_t later;
-			later.m_replay.hold( 620, -1, "@exit_door", gate_kind_t::door, 10 );
+			later.m_replay.hold( 620, named( "@exit_door", gate_kind_t::door ), 10 );
 			later.m_replay.start( 1000 );
 			later.follow( 1000, 1011 );
 			later.m_replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1012 );
@@ -528,8 +580,8 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			hold_rig_t rig;
 			Replay&    replay = rig.m_replay;
-			replay.hold( 620, -1, "airlock_1-door1", gate_kind_t::door );
-			replay.hold( 620, -1, "fizzler", gate_kind_t::fizzler );
+			replay.hold( 620, named( "airlock_1-door1", gate_kind_t::door ) );
+			replay.hold( 620, named( "fizzler", gate_kind_t::fizzler ) );
 			player_state_t other{ };
 			other.m_known    = true;
 			other.m_position = { 20.0f, 100.0f, 0.0f };

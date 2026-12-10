@@ -385,7 +385,7 @@ namespace p2sr::recorded_partner {
 		demo.m_last_server = ticks.empty( ) ? -1 : ticks.back( ).m_server;
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
-		demos::read_carried( data, size, carried );
+		demos::read_carried( data, size, carried, &demo.m_taken );
 		drops_from( carried, demo.m_drops );
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
@@ -430,10 +430,6 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	bool waits_for( const demos::gate_t& gate ) noexcept {
-		return gate.m_kind != demos::gate_kind_t::portal;
-	}
-
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept {
 		const auto is = []( const char* one, const char* other ) {
 			return std::strcmp( one, other ) == 0;
@@ -449,10 +445,17 @@ namespace p2sr::recorded_partner {
 			return whole && is( input, "Disable" );
 		case demos::gate_kind_t::mover:
 			return whole && ( is( input, "Open" ) || is( input, "Close" ) || is( input, "SetPosition" ) );
+		case demos::gate_kind_t::pickup:
+			return whole && is( input, "Use" );
 		case demos::gate_kind_t::portal:
 			break;
 		}
 		return false;
+	}
+
+	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept {
+		return gate.m_kind == demos::gate_kind_t::portal && event.m_player != partner && event.m_portal + 1 == gate.m_portal &&
+		       apart( event.m_position, gate.m_position ) <= gate_reach;
 	}
 
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {
@@ -479,6 +482,156 @@ namespace p2sr::recorded_partner {
 			return std::max( moment.m_tick - 1, earliest );
 		}
 		return -1;
+	}
+
+	namespace {
+		// whose portals a robot's are: blue's fired by player 1, orange's by 2.
+		std::int32_t portal_owner( robot_t robot ) noexcept {
+			return robot == robot_t::blue ? 1 : robot == robot_t::orange ? 2
+			                                                             : 0;
+		}
+
+		// owner's portal up at tick nearest to at, within gate_reach; null
+		// for none.
+		const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept {
+			const demos::gate_t* nearest = nullptr;
+			float                best    = gate_reach;
+			for( const demos::gate_t& gate : gates ) {
+				if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != owner || gate.m_open > tick || ( gate.m_close >= 0 && gate.m_close <= tick ) )
+					continue;
+				const float away = apart( gate.m_position, at );
+				if( away <= best ) {
+					best    = away;
+					nearest = &gate;
+				}
+			}
+			return nearest;
+		}
+
+		// a portal is fired this long before it is placed at most.
+		constexpr std::int32_t shot_lead{ 30 };
+
+		// the start of the press of the button that fired a portal (attack
+		// the first, attack2 the second) placed at placed; placed itself when
+		// the commands don't show one.
+		std::int32_t shot_tick( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t portal, std::int32_t placed ) noexcept {
+			const std::uint32_t button = portal == 2 ? button_attack2 : button_attack;
+			auto                at     = std::upper_bound( commands.begin( ), commands.end( ), placed, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
+                return wanted < one.m_tick;
+            } );
+			std::int32_t        shot   = placed;
+			while( at != commands.begin( ) ) {
+				--at;
+				if( at->m_tick < placed - shot_lead )
+					break;
+				if( ( at->m_command.m_buttons & button ) != 0 )
+					shot = at->m_tick;
+				else if( shot != placed )
+					break;
+			}
+			return shot;
+		}
+
+		// the last moment on the ground from earliest to latest, or latest;
+		// -1 when latest is before earliest.
+		std::int32_t standing_tick( const std::vector< demos::demo_moment_t >& moments, std::int32_t earliest, std::int32_t latest ) noexcept {
+			if( latest < earliest )
+				return -1;
+			auto at = std::upper_bound( moments.begin( ), moments.end( ), latest, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
+				return wanted < one.m_tick;
+			} );
+			while( at != moments.begin( ) ) {
+				--at;
+				if( at->m_tick < earliest )
+					break;
+				if( std::fabs( at->m_velocity.m_z ) <= standing_speed )
+					return at->m_tick;
+			}
+			return latest;
+		}
+
+		void add_hold( std::vector< run_hold_t >& holds, std::int32_t tick, const demos::gate_t& gate, std::int32_t after, bool step ) {
+			if( tick >= 0 )
+				holds.push_back( { tick, gate, std::clamp( after, 0, gate_settle ), step } );
+		}
+	}
+
+	void run_holds( const replay_demo_t& demo, std::vector< run_hold_t >& holds ) {
+		holds.clear( );
+		const std::vector< demos::gate_t >&        gates   = demo.m_gates;
+		const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
+
+		// doors, fizzlers and movers (#963, #964).
+		for( const demos::gate_t& gate : gates ) {
+			if( gate.m_kind == demos::gate_kind_t::portal || gate.m_open <= demo.m_run_start )
+				continue;
+			const std::int32_t tick = hold_tick( gate, moments );
+			add_hold( holds, tick, gate, tick - gate.m_open, false );
+		}
+
+		const std::int32_t own   = portal_owner( demo.m_robot );
+		const std::int32_t other = own == 1 ? 2 : own == 2 ? 1
+		                                                   : 0;
+		if( other == 0 ) {
+			std::stable_sort( holds.begin( ), holds.end( ), []( const run_hold_t& left, const run_hold_t& right ) {
+				return left.m_tick < right.m_tick;
+			} );
+			return;
+		}
+
+		// the other robot's portals the path went through: a jump between
+		// two moments too fast to be walked, from by one of its portals to
+		// by the other (#965).
+		for( std::size_t index = 1; index < moments.size( ); ++index ) {
+			const demos::demo_moment_t& from = moments[ index - 1 ];
+			const demos::demo_moment_t& to   = moments[ index ];
+			if( to.m_tick <= from.m_tick || from.m_tick <= demo.m_run_start ||
+			    apart( from.m_position, to.m_position ) * ticks_per_second < fastest * static_cast< float >( to.m_tick - from.m_tick ) )
+				continue;
+			const demos::gate_t* entry = portal_near( gates, other, from.m_tick, from.m_position );
+			const demos::gate_t* exit  = portal_near( gates, other, from.m_tick, to.m_position );
+			if( !entry || !exit || entry == exit )
+				continue;
+			demos::gate_t both      = *entry;
+			both.m_open             = std::max( entry->m_open, exit->m_open );
+			const std::int32_t tick = std::min( hold_tick( both, moments ), from.m_tick );
+			add_hold( holds, tick, *entry, 0, false );
+			add_hold( holds, tick, *exit, 0, false );
+		}
+
+		// before each of its own portal shots, what the other robot did just
+		// before: its portals and the named objects it picked up (#965,
+		// Lasers' stairs: orange's shot finishes the laser's path once blue
+		// took turret 2 out of it).
+		for( const demos::gate_t& gate : gates ) {
+			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != own || gate.m_open <= demo.m_run_start )
+				continue;
+			const std::int32_t shot = shot_tick( demo.m_commands, gate.m_portal, gate.m_open );
+			for( const demos::gate_t& before : gates ) {
+				if( before.m_kind == demos::gate_kind_t::portal && before.m_owner == other && before.m_open < shot && before.m_open >= shot - depends_window )
+					add_hold( holds, standing_tick( moments, before.m_open + hold_after_open, shot - 1 ), before, shot - 1 - before.m_open, true );
+			}
+			for( std::size_t at = 0; at < demo.m_taken.size( ); ++at ) {
+				const demos::taken_t& taken = demo.m_taken[ at ];
+				if( !taken.m_name[ 0 ] || taken.m_tick >= shot || taken.m_tick < shot - depends_window )
+					continue;
+				// taken again since: the later pickup counts.
+				const bool again = std::any_of( demo.m_taken.begin( ) + static_cast< std::ptrdiff_t >( at ) + 1, demo.m_taken.end( ), [ & ]( const demos::taken_t& later ) {
+					return later.m_tick < shot && std::strcmp( later.m_name, taken.m_name ) == 0;
+				} );
+				if( again )
+					continue;
+				demos::gate_t picked{ };
+				copy_text( picked.m_name, sizeof( picked.m_name ), taken.m_name );
+				picked.m_kind  = demos::gate_kind_t::pickup;
+				picked.m_open  = taken.m_tick;
+				picked.m_close = -1;
+				add_hold( holds, standing_tick( moments, taken.m_tick + hold_after_open, shot - 1 ), picked, shot - 1 - taken.m_tick, true );
+			}
+		}
+		std::stable_sort( holds.begin( ), holds.end( ), []( const run_hold_t& left, const run_hold_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
 	}
 
 	Replay::~Replay( ) {
@@ -572,15 +725,25 @@ namespace p2sr::recorded_partner {
 		return m_source_set;
 	}
 
-	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate, demos::gate_kind_t kind, std::int32_t after ) {
+	void Replay::hold( std::int32_t tick, std::int32_t ticks ) {
 		replay_hold_t hold{ };
-		hold.m_tick   = tick;
-		hold.m_ticks  = ticks;
-		hold.m_kind   = kind;
-		hold.m_after  = std::max( after, 0 );
+		hold.m_tick  = tick;
+		hold.m_ticks = ticks;
+		insert_hold( hold );
+	}
+
+	void Replay::hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after ) {
+		replay_hold_t hold{ };
+		hold.m_tick  = tick;
+		hold.m_ticks = -1;
+		hold.m_after = std::max( after, 0 );
+		hold.m_gate  = gate;
+		insert_hold( hold );
+	}
+
+	void Replay::insert_hold( replay_hold_t hold ) {
 		hold.m_opened = -1;
-		copy_text( hold.m_gate, sizeof( hold.m_gate ), gate );
-		const auto at = std::upper_bound( m_holds.begin( ), m_holds.end( ), tick, []( std::int32_t wanted, const replay_hold_t& one ) {
+		const auto at = std::upper_bound( m_holds.begin( ), m_holds.end( ), hold.m_tick, []( std::int32_t wanted, const replay_hold_t& one ) {
 			return wanted < one.m_tick;
 		} );
 		m_holds.insert( at, hold );
@@ -588,10 +751,10 @@ namespace p2sr::recorded_partner {
 
 	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate, hold.m_kind, target, class_name, input ) )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input ) )
 				continue;
 			hold.m_opened = server_tick;
-			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate,
+			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
 			               server_tick, input, target, hold.m_tick, hold.m_after );
 		}
 	}
@@ -628,7 +791,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( !hold.m_waiting ) {
 				hold.m_waiting = true;
-				console_print( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate[ 0 ] ? hold.m_gate : "its time" );
+				console_print( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate.m_name[ 0 ] ? hold.m_gate.m_name : "its time" );
 			}
 			const std::int32_t more = tick - hold.m_tick;
 			m_shift += more;
@@ -814,9 +977,20 @@ namespace p2sr::recorded_partner {
 		return drawn;
 	}
 
-	void Replay::portal( const portal_placed_event_t& event ) const {
-		if( !ready( ) || m_start_tick < 0 || event.m_player != m_slot )
+	void Replay::portal( const portal_placed_event_t& event ) {
+		if( !ready( ) || m_start_tick < 0 )
 			return;
+		if( event.m_player != m_slot ) {
+			for( replay_hold_t& hold : m_holds ) {
+				if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate, event, m_slot ) )
+					continue;
+				hold.m_opened = event.m_tick;
+				console_print( "[p2sr] %s: %s placed at server tick %d (%.1f %.1f %.1f); the run waits for it at run tick %d, %d ticks after it is placed\n", m_name,
+				               hold.m_gate.m_name, event.m_tick, static_cast< double >( event.m_position.m_x ), static_cast< double >( event.m_position.m_y ),
+				               static_cast< double >( event.m_position.m_z ), hold.m_tick, hold.m_after );
+			}
+			return;
+		}
 
 		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
 		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ),

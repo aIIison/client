@@ -45,6 +45,8 @@ namespace p2sr::demos {
 				return prop == gate_prop_t::movement;
 			case gate_kind_t::portal:
 				return prop == gate_prop_t::activated;
+			case gate_kind_t::pickup:
+				break;
 			}
 			return false;
 		}
@@ -129,6 +131,8 @@ namespace p2sr::demos {
 			return "mover";
 		case gate_kind_t::portal:
 			return "portal";
+		case gate_kind_t::pickup:
+			return "pickup";
 		}
 		return "?";
 	}
@@ -305,6 +309,8 @@ namespace p2sr::demos {
 				opens  = change.m_value != 0;
 				closes = !opens;
 				break;
+			case gate_kind_t::pickup:
+				break;
 			}
 
 			const std::string name = gate_name( change );
@@ -325,14 +331,15 @@ namespace p2sr::demos {
 			if( !in->m_open ) {
 				gate_t gate{ };
 				copy_text( gate.m_name, sizeof( gate.m_name ), name );
-				gate.m_kind  = change.m_kind;
-				gate.m_open  = change.m_tick;
-				gate.m_close = -1;
-				gate.m_owner = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
-				in->m_gate   = gates.size( );
-				in->m_open   = true;
-				in->m_sum    = { };
-				in->m_count  = 0;
+				gate.m_kind   = change.m_kind;
+				gate.m_open   = change.m_tick;
+				gate.m_close  = -1;
+				gate.m_owner  = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
+				gate.m_portal = change.m_kind == gate_kind_t::portal ? change.m_portal : 0;
+				in->m_gate    = gates.size( );
+				in->m_open    = true;
+				in->m_sum     = { };
+				in->m_count   = 0;
 				gates.push_back( gate );
 			}
 			gate_t& gate = gates[ in->m_gate ];

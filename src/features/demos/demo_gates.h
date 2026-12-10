@@ -25,6 +25,7 @@ namespace p2sr::demos {
 		fizzler,
 		mover,
 		portal,
+		pickup,  // an object the other robot picked up (#965), from demo_carried.h; never a change
 	};
 
 	enum class gate_prop_t : std::uint8_t {
@@ -116,6 +117,7 @@ namespace p2sr::demos {
 		std::int32_t m_close;     // and closed again; -1 when it stayed open
 		vector_t     m_position;  // its middle at the opening: its entities' origins'
 		std::int32_t m_owner;     // a portal's: who fired it, 1 (blue) or 2 (orange); 0 for the rest
+		std::int32_t m_portal;    // a portal's: 1 or 2 (m_bIsPortal2); 0 for the rest
 		std::uint8_t m_seen;      // seen_by_blue, seen_by_orange: whose demos had its opening
 	};
 

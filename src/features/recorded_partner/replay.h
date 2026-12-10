@@ -220,6 +220,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
+		std::vector< demos::taken_t >        m_taken;  // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;  // on the server's clock, like m_run_start
@@ -285,14 +286,16 @@ namespace p2sr::recorded_partner {
 	// a view turned toward another, by at most most degrees in pitch and yaw.
 	vector_t turned_toward( const vector_t& from, const vector_t& to, float most ) noexcept;
 
-	// a gate the partner waits for when its run went through it (#964):
-	// doors, airlocks, fizzlers and movers, which the other robot may open.
-	bool waits_for( const demos::gate_t& gate ) noexcept;
 	// an input in our game (the entity_input event's) that opens the gate
 	// named gate of kind: Open on a door or one of its entities (named
 	// gate-...), or Disable on its player block (an airlock's func_brush);
-	// Disable on a fizzler; Open, Close or SetPosition on a mover.
+	// Disable on a fizzler; Open, Close or SetPosition on a mover; Use on an
+	// object picked up (#965).
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept;
+	// a portal placed in our game by the player (not the partner) that
+	// opens a portal gate: the same one of the pair, within gate_reach of
+	// the run's (#965).
+	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
 
 	// a run's moment is on the ground when it goes up or down no faster
 	// than this, in units a second.
@@ -305,19 +308,38 @@ namespace p2sr::recorded_partner {
 	// through) or the gate's place isn't known.
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
 
+	// the other robot's actions a step of the partner's run (its portal
+	// shot) waits for in our game: those this many ticks before it (#965).
+	inline constexpr std::int32_t depends_window{ 90 };
+	// where the run waits for the player, with the gate it waits for and
+	// how long after its opening the run got there.
+	struct run_hold_t {
+		std::int32_t  m_tick;
+		demos::gate_t m_gate;
+		std::int32_t  m_after;
+		bool          m_step;  // before its own portal shot, not at the gate
+	};
+	// every hold of a run (#963 to #965), by tick:
+	// - each door, fizzler and mover that opened during the run and the
+	//   path went through (hold_tick), the run's lead capped by gate_settle;
+	// - each pair of the other robot's portals the path went through, at
+	//   its approach to the entry;
+	// - before each of its own portal shots, each of the other robot's
+	//   portals and named pickups depends_window before the shot, at the
+	//   last moment on the ground since then.
+	void run_holds( const replay_demo_t& demo, std::vector< run_hold_t >& holds );
 	// a run tick the run waits at: until its gate opened in our game as
 	// long before as it had in the run (a door takes a while to open), or
 	// for a number of server ticks (the test mode's slower drive).
 	struct replay_hold_t {
-		std::int32_t       m_tick;
-		std::int32_t       m_ticks;       // -1: for the gate
-		std::int32_t       m_after;       // the run got there this long after the gate opened
-		char               m_gate[ 96 ];  // the gate's name; empty for a hold by ticks
-		demos::gate_kind_t m_kind;        // the gate's
-		std::int32_t       m_opened;      // our server tick the gate opened at; -1 not yet
-		std::int32_t       m_waited;      // server ticks waited there
-		bool               m_open;        // done with: let go, or passed without waiting
-		bool               m_waiting;     // the run got there before it was done with
+		std::int32_t  m_tick;
+		std::int32_t  m_ticks;    // -1: for the gate
+		std::int32_t  m_after;    // the run got there this long after the gate opened
+		demos::gate_t m_gate;     // its name empty for a hold by ticks
+		std::int32_t  m_opened;   // our server tick the gate opened at; -1 not yet
+		std::int32_t  m_waited;   // server ticks waited there
+		bool          m_open;     // done with: let go, or passed without waiting
+		bool          m_waiting;  // the run got there before it was done with
 	};
 
 	// the engine's side of a replay: the command source and teleport for
@@ -416,17 +438,18 @@ namespace p2sr::recorded_partner {
 		// the player moves (#919). the run's tick it is for, -1 for none.
 		double view( std::int32_t server_tick, float frame_time );
 
-		// where the player's portals land, to compare with the run's.
-		void portal( const portal_placed_event_t& event ) const;
+		// where the player's portals land, to compare with the run's; the
+		// other player's open the portal gates it places (opens).
+		void portal( const portal_placed_event_t& event );
 
-		// the run waits at the run's tick for ticks server ticks or, with
-		// ticks -1, until the gate of kind opened in our game (gate_opened)
-		// at least after ticks ago, as the run got there that long after it
-		// opened: the player stands still there with the run's view, its
-		// signals and drops wait too, and the run goes on later by the time
-		// waited. holds go with the demo; each level start waits at them
-		// again.
-		void hold( std::int32_t tick, std::int32_t ticks, const char* gate, demos::gate_kind_t kind = demos::gate_kind_t::door, std::int32_t after = 0 );
+		// the run waits at the run's tick for ticks server ticks, or until
+		// the gate opened in our game (gate_opened, portal) at least after
+		// ticks ago, as the run got there that long after it opened: the
+		// player stands still there with the run's view, its signals and
+		// drops wait too, and the run goes on later by the time waited.
+		// holds go with the demo; each level start waits at them again.
+		void hold( std::int32_t tick, std::int32_t ticks );
+		void hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after = 0 );
 		// an input in our game on the server's tick: the gates it opens
 		// (opens) are open.
 		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick );
@@ -512,6 +535,7 @@ namespace p2sr::recorded_partner {
 		// the run's view, or the idle view while waiting and easing back.
 		vector_t idle_view( const vector_t& run ) const noexcept;
 
+		void insert_hold( replay_hold_t hold );
 		void join_loader( );
 		void forget( );
 		void sync( const demos::demo_usercmd_t& recorded );
