@@ -926,7 +926,34 @@ replay hearing only the first does `PressOut` and `PressIn` for the rest) and
 
 Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats, the
 player pressing nothing):
-RESULTS
+- `tests/game/partner_fling_crushers.cfg`: the relay heard the partner's own first press of
+  `button_fling_1` (run tick 684, server 423: `button_timer_1` Press, `counter_startdoor` Add)
+  and its release (691). The second press didn't come, and at 694 it was done for it
+  (`PressIn`): `button_timer_1` Press, a second Add, and `transition_exit_doorway_1` opened at
+  server tick 434, 11 ticks after the first. The partner went on through the door. Later the
+  partner was pulled back 2456 units after a portal of its own went elsewhere, so its use of
+  `button_timer` (968) didn't happen; at 974 it was done for it (`Use`), the crushers stopped and
+  `transition_exit_doorway_2` opened.
+- `tests/game/partner_bridge_testing.cfg`: the partner's first portal of the pair (1343) missed
+  and was logged. Its pickup of the ball (1507) happened; pulled back across the wall at 1530,
+  the ball stayed behind, and at 1535 the held sync put it back in its hands (595 units), on the
+  socket's side. `camera_door_7` opened at server tick 1160, and the partner waited 114 ticks at
+  1553 and went on. The ball's drop (1531) found no object near the run's last place in hand,
+  behind the portal; a drop is now done without one (the held object is the one the held sync
+  keeps, else whatever the partner holds).
+- `tests/game/partner_outcomes.cfg`, the ten maps in one game: Doors finished in 6.23 (the WR's
+  time). Of its five portals three landed, one landed 51 units from the run's (beyond
+  `portal_reach`, the same wall) and one (545) didn't come at all, after a put-on-run of 487
+  units. The next map's load came in the same frame as the command, before the test's
+  `map_loaded` wait was armed, so the run stopped there; the later maps now wait for
+  `level_start` alone. That game then wouldn't close (a process left with one thread), and the
+  test rig won't start a second game beside it, so the other eight maps weren't played. Their
+  outcome lists are checked from the demos (`test_world_record_outcomes`): Buttons a use of
+  `race_buttons`, a dropper cube's pickup and drop and 5 portals; Lasers two pickups and drops of
+  the cube and 4 portals; Laser Crusher 2 portals; Flings a press of `button_ball-button`, a
+  dropper cube's pickup and drop and 2 portals; Infinifling 3 portals; Vertical Flings 5 portals;
+  Fling Crushers its 2 presses and releases, a use of `button_timer` and 3 portals; Bridge Testing
+  two pickups and drops (the ball, then a dropper cube) and 8 portals; Wall Repulsion 2 portals.
 
 ## Build-out steps
 
