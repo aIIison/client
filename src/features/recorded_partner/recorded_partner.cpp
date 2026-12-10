@@ -50,8 +50,8 @@ namespace p2sr::recorded_partner {
 		         "client",
 		         "Practice",
 		         "Skip ahead to me",
-		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to yet, it skips ahead along its run to where it waits there. "
-		         "It never skips past a gate that isn't open, or what it does itself on the way. Works with Wait for me.",
+		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
+		         "Works with Wait for me.",
 		         setting_type_t::toggle,
 		         0.0,
 		         0.0,
@@ -404,6 +404,17 @@ namespace p2sr::recorded_partner {
 		if( pulled > 0 && at < sizeof( text ) )
 			std::snprintf( text + at, sizeof( text ) - at, " was moved back to its run %u time%s", pulled, pulled == 1 ? "" : "s" );
 		say( text );
+	}
+
+	bool RecordedPartner::test_hold( std::int32_t into, std::int32_t ticks ) {
+		if( !armed( ) || !m_replay.ready( ) || into < 0 || ticks <= 0 ) {
+			console_print( "[p2sr] recorded_partner: can't wait %d ticks at %d into its run: no partner's demo in play\n", ticks, into );
+			return false;
+		}
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+		m_replay.hold( tick, ticks );
+		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks, tick, into );
+		return true;
 	}
 
 	// a gate the partner waits for opened in our game.

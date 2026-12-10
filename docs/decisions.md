@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · Step 6 of the adaptive partner goes ahead
+**Decision:** The maintainer approved the optional sixth step of the adaptive partner plan: a
+setting that lets the recorded partner skip ahead along its run when the player is faster and
+waits for it at a gate.
+**Means:** #967 is unblocked and built: "Skip ahead to me", off by default, on the Practice
+screen and in Settings > Practice > Recorded partner (`docs/recorded_partner.md`, "Skipping
+ahead to the player (#967)").
+
 ### 2026-12-10 · maintainer · The adaptive partner plan is approved
 **Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
 recorded partner that waits for the player at doors and the like, and asked for work to start

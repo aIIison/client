@@ -188,6 +188,11 @@ namespace p2sr::recorded_partner {
 		// false otherwise.
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
 
+		// test mode (#967): the partner in play waits ticks server ticks at
+		// into ticks into its run, slower than its run, so the player gets
+		// ahead of it. false, saying why, without its demo.
+		bool test_hold( std::int32_t into, std::int32_t ticks );
+
 		// the server ticks the partner in play waited for the player this
 		// level (#974); 0 without one.
 		std::int32_t waited( ) const noexcept {

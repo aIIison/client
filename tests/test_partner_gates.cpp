@@ -793,10 +793,10 @@ namespace p2sr::tests {
 
 		// #967: Skip ahead to me in a replay. off, nothing changes; on, the
 		// other player waiting at the exit door while door A before it is
-		// closed changes nothing either (the partner waits at door A). once
-		// door A opens and they wait skip_after ticks, the partner is put at
-		// its spot before the exit door, still, and waits there: not a
-		// pull-back, and the time waited stays what it was.
+		// closed changes nothing either: the partner waits at door A, never
+		// past it. their wait counts meanwhile, so once door A opens the
+		// partner is put at its spot before the exit door, still, and waits
+		// there: not a pull-back, and the time waited stays what it was.
 		bool test_skip_ahead( ) {
 			using namespace recorded_partner;
 			// the skips, the last one's server tick, and where it put the partner and how fast.
@@ -838,9 +838,10 @@ namespace p2sr::tests {
 			run_skip( true, skips, on_rig );
 			const std::int32_t at     = skips.m_at;
 			const Replay&      replay = on_rig.m_replay;
-			// waiting at door A no skip; from our 1301 the player waits
-			// skip_after ticks: at our 1481, the run's 881, it skips to 1300.
-			const bool skipped = skips.m_count == 1 && at == 1301 + skip_after && replay.skipped( ) == 1300 - 881 && skips.m_moved && skips.m_to.m_x == 2800.0f &&
+			// the partner waits at door A from our 1100, the run's 700, and the
+			// player at the exit door all along; door A opens at our 1300, and
+			// at 1301, the run's 701, it skips to 1300.
+			const bool skipped = skips.m_count == 1 && at == 1301 && replay.skipped( ) == 1300 - 701 && skips.m_moved && skips.m_to.m_x == 2800.0f &&
 			                     skips.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
 			const bool waits = replay.holds( )[ 0 ].m_open && replay.holds( )[ 1 ].m_waiting && replay.player_tick( 1600 ) == 1300 && replay.waited( ) == 200 + 1600 - at;
 			if( !( off && skipped && waits ) )

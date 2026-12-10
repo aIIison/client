@@ -941,9 +941,11 @@ namespace p2sr::recorded_partner {
 	// the other player waiting skip_after ticks at a gate ahead: the run
 	// jumps to where skip_landing says, the holds it passes are done with,
 	// and the player is put there, still, with the run's view; not a
-	// pull-back. when it can't, it tries again skip_after later.
+	// pull-back. their wait counts while the partner waits at a gate of its
+	// own, and it skips once that opens. when it can't, it tries again
+	// skip_after later.
 	bool Replay::skip_ahead( std::int32_t server_tick, std::int32_t tick, const player_state_t& player ) {
-		const replay_hold_t* ahead = m_skip && m_watched.m_known && !hold_at( tick ) ? skip_hold( m_holds, m_demo.m_moments, tick, m_watched.m_position ) : nullptr;
+		const replay_hold_t* ahead = m_skip && m_watched.m_known ? skip_hold( m_holds, m_demo.m_moments, tick, m_watched.m_position ) : nullptr;
 		if( !ahead ) {
 			m_skip_from = -1;
 			return false;
@@ -953,7 +955,7 @@ namespace p2sr::recorded_partner {
 			m_skip_hold = ahead->m_tick;
 			return false;
 		}
-		if( server_tick - m_skip_from < skip_after )
+		if( server_tick - m_skip_from < skip_after || hold_at( tick ) )
 			return false;
 		m_skip_from = server_tick;
 
