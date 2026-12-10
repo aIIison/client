@@ -1136,7 +1136,9 @@ namespace p2sr::tests {
 			if( !partner.install( sources ) )
 				return false;
 			partner.set_enabled( true );
-			const bool drives = partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			// Skip ahead to me (#967) is there, off.
+			const setting_id_t skip   = config.find( recorded_partner::skip_setting );
+			const bool         drives = skip != invalid_setting && !config.toggle( skip ) && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
 
 			// the run starts at the server's 540: it waits at 542, our 1002.
 			game_state_t state{ };

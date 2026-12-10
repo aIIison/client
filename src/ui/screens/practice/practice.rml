@@ -15,7 +15,8 @@
 		partner's run (#857): its runners, time and demo (partner_state is
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
 		Retry download shows; partner_usable is off for 3 and 4), and Wait
-		for me (partner_wait, #966), shown while the partner has the setting.
+		for me (partner_wait, #966) and Skip ahead to me (partner_skip, #967),
+		each shown while the partner has its setting.
 	-->
 	<style>
 		body {
@@ -89,11 +90,11 @@
 		}
 
 		.partner {
-			gap: 8dp;
+			gap: 6dp;
 		}
 
 		.partner .setting {
-			margin: 4dp 0dp;
+			margin: 0dp;
 		}
 
 		.partner-retry {
@@ -185,7 +186,7 @@
 			</div>
 			<span class="note">Practice mode: savestates, noclip and the other practice tools are on, and nothing is timed as a run.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Start the chamber in challenge mode, with its timer and the Restart key</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Starts it in challenge mode, with its timer and the Restart key</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 			<div class="column partner swap" data-class-hidden="!partner">
@@ -208,11 +209,15 @@
 					<div class="setting-text"><span class="setting-label">Wait for me</span><span class="setting-description">The partner waits where its run needed you</span></div>
 					<div class="toggle" data-class-on="partner_wait"><div class="toggle-knob"/></div>
 				</div>
+				<div class="setting swap" data-class-hidden="!partner_skip_offered" data-event-click="toggle_skip()">
+					<div class="setting-text"><span class="setting-label">Skip ahead to me</span><span class="setting-description">When you wait at a gate it hasn't got to, the partner skips ahead</span></div>
+					<div class="toggle" data-class-on="partner_skip"><div class="toggle-knob"/></div>
+				</div>
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
 				<div class="stat-line"><span>Demo</span><span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span></div>
 				<div class="button small partner-retry swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
-				<span class="note">With a recorded partner, the chamber starts in Solo Co-op and challenge mode, and the other robot replays the run above.</span>
+				<span class="note">It starts in Solo Co-op and challenge mode; the other robot replays the run.</span>
 			</div>
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>

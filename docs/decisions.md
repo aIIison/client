@@ -28,6 +28,14 @@ read when Run mode starts and when one changes, and one outside its limits is a 
 one-click fix in the pre-run check. `docs/verification.md` (R-cmd) and the wiki's Run mode page
 say so.
 
+### 2026-12-10 · maintainer · Step 6 of the adaptive partner goes ahead
+**Decision:** The maintainer approved the optional sixth step of the adaptive partner plan: a
+setting that lets the recorded partner skip ahead along its run when the player is faster and
+waits for it at a gate.
+**Means:** #967 is unblocked and built: "Skip ahead to me", off by default, on the Practice
+screen and in Settings > Practice > Recorded partner (`docs/recorded_partner.md`, "Skipping
+ahead to the player (#967)").
+
 ### 2026-12-10 · maintainer · First-party mods are recognised by hash
 **Decision:** Being in the client's own `mods` folder shouldn't make a native mod first-party,
 since a native mod can run any code. A mod counts as first-party only when the hash of its

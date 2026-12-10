@@ -145,11 +145,9 @@ namespace p2sr::practice {
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
-		// Wait for me (#966): the partner's setting, while the partner has it.
-		void set_partner_wait( bool wait );
-		bool partner_wait( ) const noexcept {
-			return m_partner_wait;
-		}
+		// Wait for me (#966) and Skip ahead to me (#967): the partner's
+		// toggle setting of that name, while the partner has it.
+		void set_partner_toggle( const char* setting, bool on );
 
 		const partner_run_t& partner_run( ) const noexcept {
 			return m_partner_run;
@@ -218,6 +216,8 @@ namespace p2sr::practice {
 		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
 		bool                                               m_wait_offered{ };    // the partner's Wait for me setting is there
 		bool                                               m_partner_wait{ };    // and on
+		bool                                               m_skip_offered{ };    // its Skip ahead to me setting is there
+		bool                                               m_partner_skip{ };    // and on
 		char                                               m_partner_time[ 16 ]{ };
 		char                                               m_partner_demo[ 64 ]{ };
 		bool                                               m_challenge{ };  // the Challenge mode switch

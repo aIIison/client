@@ -47,6 +47,7 @@ namespace p2sr::sandbox {
 			sources.m_actions.m_partner_run      = &partner_run;
 			sources.m_actions.m_set_player_robot = &set_player_robot;
 			m_config.add( recorded_partner::wait_setting_info( ) );
+			m_config.add( recorded_partner::skip_setting_info( ) );
 		}
 		if( !m_screen.install( sources ) )
 			return false;

@@ -366,6 +366,37 @@ namespace p2sr::recorded_partner {
 		bool          m_waiting;  // the run got there before it was done with
 	};
 
+	// ---- skipping ahead to the player (#967) ----------------------------------
+
+	// the player waits at a gate ahead of the partner while they stay this
+	// near its middle, or the partner's place in its run at the hold there,
+	// in units.
+	inline constexpr float skip_reach{ 256.0f };
+	// how long the player waits there before the partner skips ahead, in
+	// server ticks (3 s).
+	inline constexpr std::int32_t skip_after{ 180 };
+	// a skip gains at least this many of the run's ticks (1 s): a shorter
+	// way the partner walks.
+	inline constexpr std::int32_t skip_least{ 60 };
+	// it lands this many ticks before what it does itself on the way.
+	inline constexpr std::int32_t skip_lead{ 30 };
+
+	// the hold ahead of the run's tick from that the player at player waits
+	// at: the first door, fizzler or mover hold after from with the player
+	// within skip_reach of its gate's middle or of the run's place there,
+	// each hold before it done with or its gate opened in our game. null
+	// when a gate before it isn't open, or the player is near none.
+	const replay_hold_t* skip_hold( const std::vector< replay_hold_t >& holds, const std::vector< demos::demo_moment_t >& moments, std::int32_t from,
+	                                const vector_t& player ) noexcept;
+
+	// the run's tick a skip from the run's tick from toward the hold at to
+	// lands on: the last moment on the ground at or before to, and skip_lead
+	// before the first thing on the way the partner does itself, a shot or
+	// use (syncs) or the opening of a door, fizzler or mover no hold waits
+	// for (its own button may open it). -1 when that gains less than
+	// skip_least.
+	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept;
+
 	// the engine's side of a replay: the command source and teleport for
 	// one player (0, 1), a console command for its signals, for what it
 	// drops one of the server's entities and a teleport of it (optional:
@@ -389,6 +420,7 @@ namespace p2sr::recorded_partner {
 		none,
 		pulled_back,  // moved back to its run at once
 		ended,        // the run's last command is past, once
+		skipped,      // moved ahead along its run to the other player (#967)
 	};
 
 	class Replay {
@@ -497,6 +529,20 @@ namespace p2sr::recorded_partner {
 		void clear_holds( ) noexcept {
 			m_holds.clear( );
 		}
+		// Skip ahead to me (#967): with the other player waiting at a gate
+		// ahead (skip_hold) for skip_after ticks, follow moves the player
+		// ahead along its run to where skip_landing says, never past a gate
+		// that isn't open in our game, and says skipped.
+		void set_skip( bool skip ) noexcept {
+			if( skip != m_skip )
+				m_skip_from = -1;
+			m_skip = skip;
+		}
+		// the run's ticks skipped since the level's start: its clock is that
+		// much ahead of ours.
+		std::int32_t skipped( ) const noexcept {
+			return m_skipped;
+		}
 
 		// the run's start is that of another demo of the same run, whose
 		// clock this one shares (a coop run's two demos have the same server
@@ -565,6 +611,9 @@ namespace p2sr::recorded_partner {
 		void idle( const replay_hold_t* held, const player_state_t& player );
 		// the run's view, or the idle view while waiting and easing back.
 		vector_t idle_view( const vector_t& run ) const noexcept;
+		// follow's skip ahead at the run's tick (set_skip): true when the
+		// player was moved.
+		bool skip_ahead( std::int32_t server_tick, std::int32_t tick, const player_state_t& player );
 
 		void insert_hold( replay_hold_t hold );
 		void join_loader( );
@@ -607,7 +656,11 @@ namespace p2sr::recorded_partner {
 		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
 		vector_t                     m_clear_at{ };     // waiting, where it stands clear of the other player
 		bool                         m_clearing{ };
-		bool                         m_aside{ };  // it stepped clear at this hold: it walks, never pulled back
+		bool                         m_aside{ };         // it stepped clear at this hold: it walks, never pulled back
+		bool                         m_skip{ };          // Skip ahead to me (set_skip)
+		std::int32_t                 m_skipped{ };       // the run's ticks skipped
+		std::int32_t                 m_skip_from{ -1 };  // the server tick the other player began to wait at m_skip_hold
+		std::int32_t                 m_skip_hold{ -1 };  // the run's tick of the hold they wait at
 		std::size_t                  m_next_signal{ };
 		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                  m_next_drop{ };

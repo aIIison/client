@@ -54,6 +54,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* cue_setting{ "recorded_partner_cue" };
 	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 	inline constexpr const char* wait_setting{ "recorded_partner_wait" };
+	inline constexpr const char* skip_setting{ "recorded_partner_skip" };
 
 	// the pull-back distance's default, in units: about half a player's width
 	// past where inputs alone keep it.
@@ -71,6 +72,10 @@ namespace p2sr::recorded_partner {
 	// Wait for me (#966), on by default: the Settings row, and the Practice
 	// screen's while the partner has added it.
 	setting_info_t wait_setting_info( ) noexcept;
+	// Skip ahead to me (#967), off by default: the same rows. with the
+	// player waiting at a gate the partner hasn't got to, it skips ahead
+	// along its run (Replay::set_skip).
+	setting_info_t skip_setting_info( ) noexcept;
 
 	// the split-screen player a robot is: blue the first, orange the second.
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
@@ -183,6 +188,11 @@ namespace p2sr::recorded_partner {
 		// false otherwise.
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
 
+		// test mode (#967): the partner in play waits ticks server ticks at
+		// into ticks into its run, slower than its run, so the player gets
+		// ahead of it. false, saying why, without its demo.
+		bool test_hold( std::int32_t into, std::int32_t ticks );
+
 		// the server ticks the partner in play waited for the player this
 		// level (#974); 0 without one.
 		std::int32_t waited( ) const noexcept {
@@ -253,6 +263,7 @@ namespace p2sr::recorded_partner {
 		setting_id_t m_cue_setting{ invalid_setting };
 		setting_id_t m_pings_setting{ invalid_setting };
 		setting_id_t m_wait_setting{ invalid_setting };
+		setting_id_t m_skip_setting{ invalid_setting };
 		std::string  m_gates_folder;
 
 		// the session: on from arm, a level of it started (the menu ends
