@@ -45,6 +45,7 @@ int main( ) {
 	    chat_tests,
 	    modpacks_tests,
 	    update_check_tests,
+	    board_submit_tests,
 	    settings_tests,
 	};
 

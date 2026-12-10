@@ -2,6 +2,7 @@
 
 #include "screen_input.h"
 #include "screen_shared.h"
+#include "text.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -29,7 +30,8 @@ namespace p2sr::cm {
 		finish_view_t& view  = m_view;
 		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_next", &m_can_next ) &&
 		             ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
-		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix );
+		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix ) &&
+		             ui.bind_toggle( m_model, "has_submit", &m_has_submit );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			bound = bound && ui.bind_text( m_model, name, buffer, size );
 		};
@@ -50,6 +52,7 @@ namespace p2sr::cm {
 		text( "status", view.m_status, sizeof( view.m_status ) );
 		text( "fix", view.m_fix, sizeof( view.m_fix ) );
 		text( "boards", view.m_boards, sizeof( view.m_boards ) );
+		text( "submit", view.m_submit, sizeof( view.m_submit ) );
 		text( "next_label", view.m_next_label, sizeof( view.m_next_label ) );
 		text( "partner_wait", view.m_partner_wait, sizeof( view.m_partner_wait ) );
 		toggle( "has_delta", &view.m_has_delta );
@@ -60,6 +63,7 @@ namespace p2sr::cm {
 		toggle( "new_pb", &view.m_new_pb );
 		toggle( "saved", &view.m_saved );
 		toggle( "boards_problem", &view.m_boards_problem );
+		toggle( "submit_problem", &view.m_submit_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );
 		const ui_field_t split_fields[]{
@@ -135,6 +139,7 @@ namespace p2sr::cm {
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
+		m_has_submit  = view.m_submit[ 0 ] != '\0';
 		m_can_next    = view.m_next >= 0 && !view.m_coop_guest;
 		m_can_watch   = can_watch;
 		m_focus       = static_cast< std::int32_t >( finish_action_t::restart );
@@ -169,6 +174,13 @@ namespace p2sr::cm {
 		const finish_actions_t& actions = m_sources.m_actions;
 		if( actions.m_resume )
 			actions.m_resume( actions.m_context );
+	}
+
+	void CmFinishScreen::set_submit( const char* text, bool problem ) {
+		copy_text( m_view.m_submit, text ? text : "" );
+		m_view.m_submit_problem = problem;
+		m_has_submit            = m_view.m_submit[ 0 ] != '\0';
+		publish( );
 	}
 
 	void CmFinishScreen::publish( ) {

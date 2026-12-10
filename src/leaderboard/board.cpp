@@ -141,6 +141,18 @@ namespace p2sr::leaderboard {
 		return changelog_id > 0 ? joined( base, "/getDemo?id=" + std::to_string( changelog_id ) ) : std::string{ };
 	}
 
+	std::string api_v2_url( const char* base, const char* endpoint ) {
+		if( !endpoint || !endpoint[ 0 ] )
+			return { };
+
+		for( const char* character = endpoint; *character; ++character ) {
+			if( !( *character >= 'a' && *character <= 'z' ) && *character != '-' )
+				return { };
+		}
+
+		return joined( base, std::string{ "/api-v2/" } + endpoint );
+	}
+
 	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out ) {
 		out.clear( );
 		json::value_t root;

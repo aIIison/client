@@ -28,6 +28,9 @@ namespace p2sr::os {
 		constexpr int  curlopt_httpheader{ 10023 };
 		constexpr int  curlopt_headerdata{ 10029 };
 		constexpr int  curlopt_noprogress{ 43 };
+		constexpr int  curlopt_post{ 47 };
+		constexpr int  curlopt_postfields{ 10015 };
+		constexpr int  curlopt_postfieldsize{ 60 };
 		constexpr int  curlopt_followlocation{ 52 };
 		constexpr int  curlopt_maxredirs{ 68 };
 		constexpr int  curlopt_nosignal{ 99 };
@@ -198,85 +201,121 @@ namespace p2sr::os {
 		return loaded( );
 	}
 
+	namespace {
+		// one request; a POST when post isn't null.
+		http_response_t perform( const http_request_t& request, const http_post_t* post ) {
+			http_response_t response{ };
+			if( !request.m_url || !request.m_sink ) {
+				response.m_error = "no url or sink";
+				return response;
+			}
+			if( !loaded( ) ) {
+				response.m_status = http_status_t::unavailable;
+				response.m_error  = "libcurl not found";
+				return response;
+			}
+
+			curl_handle_t* handle = g_curl.m_easy_init( );
+			if( !handle ) {
+				response.m_error = "curl_easy_init failed";
+				return response;
+			}
+
+			curl_list_t* headers{ };
+			std::string  line;
+			if( request.m_if_none_match && request.m_if_none_match[ 0 ] ) {
+				line    = std::string{ "If-None-Match: " } + request.m_if_none_match;
+				headers = g_curl.m_slist_append( headers, line.c_str( ) );
+			}
+			if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] ) {
+				line    = std::string{ "If-Modified-Since: " } + request.m_if_modified_since;
+				headers = g_curl.m_slist_append( headers, line.c_str( ) );
+			}
+			if( post ) {
+				if( post->m_content_type && post->m_content_type[ 0 ] ) {
+					line    = std::string{ "Content-Type: " } + post->m_content_type;
+					headers = g_curl.m_slist_append( headers, line.c_str( ) );
+				}
+				// libcurl asks a larger body's server for 100-continue first and
+				// waits for it; an empty Expect sends the body at once, as WinHTTP does.
+				headers = g_curl.m_slist_append( headers, "Expect:" );
+			}
+
+			// a stall shorter than a second would never trip; libcurl counts
+			// the low-speed window in whole seconds.
+			const long timeout_ms    = request.m_timeout_ms ? static_cast< long >( request.m_timeout_ms ) : 15000L;
+			const long stall_seconds = timeout_ms < 1000 ? 1L : timeout_ms / 1000;
+
+			transfer_t transfer{ &request, &response, handle, false };
+			g_curl.m_easy_setopt( handle, curlopt_url, request.m_url );
+			g_curl.m_easy_setopt( handle, curlopt_useragent, request.m_user_agent ? request.m_user_agent : "" );
+			g_curl.m_easy_setopt( handle, curlopt_nosignal, 1L );
+			g_curl.m_easy_setopt( handle, curlopt_followlocation, 1L );
+			g_curl.m_easy_setopt( handle, curlopt_maxredirs, 5L );
+			g_curl.m_easy_setopt( handle, curlopt_accept_encoding, "" );
+			g_curl.m_easy_setopt( handle, curlopt_connecttimeout_ms, timeout_ms );
+			g_curl.m_easy_setopt( handle, curlopt_low_speed_limit, 1L );
+			g_curl.m_easy_setopt( handle, curlopt_low_speed_time, stall_seconds );
+			g_curl.m_easy_setopt( handle, curlopt_writefunction, static_cast< write_fn_t >( on_body ) );
+			g_curl.m_easy_setopt( handle, curlopt_writedata, &transfer );
+			g_curl.m_easy_setopt( handle, curlopt_headerfunction, static_cast< write_fn_t >( on_header ) );
+			g_curl.m_easy_setopt( handle, curlopt_headerdata, &transfer );
+			g_curl.m_easy_setopt( handle, curlopt_noprogress, 0L );
+			g_curl.m_easy_setopt( handle, curlopt_xferinfofunction, static_cast< xferinfo_fn_t >( on_progress ) );
+			g_curl.m_easy_setopt( handle, curlopt_xferinfodata, &transfer );
+			if( headers )
+				g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
+			if( post ) {
+				// the size first, so libcurl never reads the body as a C string.
+				g_curl.m_easy_setopt( handle, curlopt_post, 1L );
+				g_curl.m_easy_setopt( handle, curlopt_postfieldsize, static_cast< long >( post->m_body_size ) );
+				g_curl.m_easy_setopt( handle, curlopt_postfields, post->m_body_size ? post->m_body : "" );
+			}
+
+			const curl_code_t result = g_curl.m_easy_perform( handle );
+			long              code{ };
+			g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
+			response.m_code = static_cast< std::int32_t >( code );
+
+			if( transfer.m_stopped || result == curle_aborted_by_callback || ( result == curle_write_error && transfer.m_stopped ) ) {
+				response.m_status = http_status_t::cancelled;
+			} else if( result == curle_operation_timedout ) {
+				response.m_status = http_status_t::timeout;
+				response.m_error  = g_curl.m_easy_strerror( result );
+			} else if( result != curle_ok ) {
+				response.m_status = http_status_t::network_error;
+				response.m_error  = g_curl.m_easy_strerror( result );
+			} else if( code == 304 ) {
+				response.m_status = http_status_t::not_modified;
+			} else if( code < 200 || code >= 300 ) {
+				response.m_status = http_status_t::http_error;
+				response.m_error  = "http " + std::to_string( code );
+			} else {
+				response.m_status = http_status_t::ok;
+			}
+
+			g_curl.m_slist_free_all( headers );
+			g_curl.m_easy_cleanup( handle );
+
+			return response;
+		}
+	}
+
 	http_response_t http_get( const http_request_t& request ) {
-		http_response_t response{ };
-		if( !request.m_url || !request.m_sink ) {
-			response.m_error = "no url or sink";
-			return response;
-		}
-		if( !loaded( ) ) {
-			response.m_status = http_status_t::unavailable;
-			response.m_error  = "libcurl not found";
-			return response;
-		}
+		return perform( request, nullptr );
+	}
 
-		curl_handle_t* handle = g_curl.m_easy_init( );
-		if( !handle ) {
-			response.m_error = "curl_easy_init failed";
+	http_response_t http_post( const http_post_t& post ) {
+		if( post.m_body_size && !post.m_body ) {
+			http_response_t response{ };
+			response.m_error = "no body";
 			return response;
 		}
 
-		curl_list_t* headers{ };
-		std::string  line;
-		if( request.m_if_none_match && request.m_if_none_match[ 0 ] ) {
-			line    = std::string{ "If-None-Match: " } + request.m_if_none_match;
-			headers = g_curl.m_slist_append( headers, line.c_str( ) );
-		}
-		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] ) {
-			line    = std::string{ "If-Modified-Since: " } + request.m_if_modified_since;
-			headers = g_curl.m_slist_append( headers, line.c_str( ) );
-		}
-
-		// a stall shorter than a second would never trip; libcurl counts
-		// the low-speed window in whole seconds.
-		const long timeout_ms    = request.m_timeout_ms ? static_cast< long >( request.m_timeout_ms ) : 15000L;
-		const long stall_seconds = timeout_ms < 1000 ? 1L : timeout_ms / 1000;
-
-		transfer_t transfer{ &request, &response, handle, false };
-		g_curl.m_easy_setopt( handle, curlopt_url, request.m_url );
-		g_curl.m_easy_setopt( handle, curlopt_useragent, request.m_user_agent ? request.m_user_agent : "" );
-		g_curl.m_easy_setopt( handle, curlopt_nosignal, 1L );
-		g_curl.m_easy_setopt( handle, curlopt_followlocation, 1L );
-		g_curl.m_easy_setopt( handle, curlopt_maxredirs, 5L );
-		g_curl.m_easy_setopt( handle, curlopt_accept_encoding, "" );
-		g_curl.m_easy_setopt( handle, curlopt_connecttimeout_ms, timeout_ms );
-		g_curl.m_easy_setopt( handle, curlopt_low_speed_limit, 1L );
-		g_curl.m_easy_setopt( handle, curlopt_low_speed_time, stall_seconds );
-		g_curl.m_easy_setopt( handle, curlopt_writefunction, static_cast< write_fn_t >( on_body ) );
-		g_curl.m_easy_setopt( handle, curlopt_writedata, &transfer );
-		g_curl.m_easy_setopt( handle, curlopt_headerfunction, static_cast< write_fn_t >( on_header ) );
-		g_curl.m_easy_setopt( handle, curlopt_headerdata, &transfer );
-		g_curl.m_easy_setopt( handle, curlopt_noprogress, 0L );
-		g_curl.m_easy_setopt( handle, curlopt_xferinfofunction, static_cast< xferinfo_fn_t >( on_progress ) );
-		g_curl.m_easy_setopt( handle, curlopt_xferinfodata, &transfer );
-		if( headers )
-			g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
-
-		const curl_code_t result = g_curl.m_easy_perform( handle );
-		long              code{ };
-		g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
-		response.m_code = static_cast< std::int32_t >( code );
-
-		if( transfer.m_stopped || result == curle_aborted_by_callback || ( result == curle_write_error && transfer.m_stopped ) ) {
-			response.m_status = http_status_t::cancelled;
-		} else if( result == curle_operation_timedout ) {
-			response.m_status = http_status_t::timeout;
-			response.m_error  = g_curl.m_easy_strerror( result );
-		} else if( result != curle_ok ) {
-			response.m_status = http_status_t::network_error;
-			response.m_error  = g_curl.m_easy_strerror( result );
-		} else if( code == 304 ) {
-			response.m_status = http_status_t::not_modified;
-		} else if( code < 200 || code >= 300 ) {
-			response.m_status = http_status_t::http_error;
-			response.m_error  = "http " + std::to_string( code );
-		} else {
-			response.m_status = http_status_t::ok;
-		}
-
-		g_curl.m_slist_free_all( headers );
-		g_curl.m_easy_cleanup( handle );
-
-		return response;
+		// the conditional headers belong to a GET.
+		http_request_t request      = post.m_request;
+		request.m_if_none_match     = nullptr;
+		request.m_if_modified_since = nullptr;
+		return perform( request, &post );
 	}
 }

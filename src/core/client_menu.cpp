@@ -240,10 +240,17 @@ namespace p2sr {
 		cm_actions.m_watch_run       = member_callback< &Client::m_boards, &boards::Boards::watch >;
 		cm_actions.m_watch_video     = member_callback< &Client::m_boards, &boards::Boards::watch_video >;
 		cm_actions.m_cancel_download = member_callback< &Client::m_boards, &boards::Boards::cancel_download >;
-		cm_actions.m_board_revision  = member_callback< &Client::m_boards, &boards::Boards::revision >;
-		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
-		cm_actions.m_board_pending   = member_callback< &Client::m_boards, &boards::Boards::pending >;
-		cm_actions.m_board_hold      = member_callback< &Client::m_boards, &boards::Boards::hold >;
+		// board submission's answers (#937) show in the PB history too.
+		cm_actions.m_board_revision = []( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.m_boards.revision( ) + client.m_board_submit.revision( );
+		};
+		cm_actions.m_submit_label = []( void* context, const char* map, std::int32_t ticks ) {
+			return static_cast< const Client* >( context )->m_board_submit.history_label( map, ticks );
+		};
+		cm_actions.m_board_history = member_callback< &Client::m_boards, &boards::Boards::history >;
+		cm_actions.m_board_pending = member_callback< &Client::m_boards, &boards::Boards::pending >;
+		cm_actions.m_board_hold    = member_callback< &Client::m_boards, &boards::Boards::hold >;
 		// Practice with this partner on the Board tab (#857): the row's run
 		// becomes the chosen one, which the partner plays and the timer
 		// compares against, as Compare makes it.

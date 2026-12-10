@@ -14,6 +14,25 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-09 · maintainer · `os/http.h` gains a POST (contract)
+**Decision:** The contract change in #939 is approved as proposed, append only: `os/http.h`
+gets `http_post_t` and `http_post( )`, one blocking POST for worker threads with a content type
+and a borrowed body, built on the same request settings as `http_get`.
+**Means:** `docs/contracts.md` lists the POST as part of the `os/http.h` contract. Board
+submission (#937) uses it; that PR still stays a draft until verifiers approve auto-submit.
+
+### 2026-12-09 · maintainer · Board auto-submit built now, linked in one click, merged after approval
+**Decision:** The client should submit finished challenge mode runs to the Portal 2 boards with
+the player's submit key. It is built now but stays a draft and doesn't merge until verifiers
+approve the client for submissions. Linking the account should take one click: a button opens the
+boards' key page in the browser and the client gets the key without the player copying it. If the
+boards can't hand a key back to an app, the client offers the nearest thing (the key page plus a
+one-press paste that checks the key) and the boards' maintainers get a written proposal for a
+hand-back. No test ever submits to the real boards or uses a real key.
+**Means:** #937 (draft PR, `blocked` until approval). The boards have no hand-back today, so the
+client opens the key page and pastes on one press; `docs/board_submit.md` describes the feature
+and the proposal. `os/http.h` needs a POST for the boards' form endpoints: contract #939 (approved, entry above).
+
 ### 2026-12-10 · maintainer · The recorded partner reproduces its run's effects on every map
 **Decision:** Playback should reproduce what the run did to the world exactly, on any coop map,
 through one general mechanism rather than map-by-map workarounds. Every button the partner's

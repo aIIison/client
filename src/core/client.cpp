@@ -151,7 +151,17 @@ namespace p2sr {
 				client.m_fixes.set_performance( on );
 		};
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
-		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+		// the board submission row says how the account stands (#937); every
+		// other row is the feature rows'.
+		m_settings.set_row_state(
+		    []( void* context, setting_id_t setting, char* note, std::size_t size ) {
+			    auto& client = *static_cast< Client* >( context );
+			    bool  locked{ };
+			    if( client.m_board_submit.row_state( setting, note, size, locked ) )
+				    return locked;
+			    return settings::FeatureSettings::row_state( &client.m_feature_settings, setting, note, size );
+		    },
+		    this );
 		// each row's menu (#609): its "only in…" conditions, and a bind that
 		// opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };
@@ -270,6 +280,7 @@ namespace p2sr {
 		install_trigger_tools( );
 		install_crosshair( );
 		install_about_page( );
+		install_board_submit( );
 		install_preload( );
 		m_feature_settings.rows_added( );
 	}
@@ -455,6 +466,8 @@ namespace p2sr {
 		// worker stops before the store its cache writes into.
 		m_boards.remove( );
 		m_leaderboard.remove( );
+		// its tasks ran on the leaderboard's worker, stopped just above.
+		m_board_submit.remove( );
 		// the HUD layout editor edits the HUD's registry.
 		m_hud_editor.remove( );
 		// the fullgame element sits in the HUD's registry and reads the

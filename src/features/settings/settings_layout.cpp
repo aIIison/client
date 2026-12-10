@@ -27,6 +27,7 @@ namespace p2sr::settings {
 		    { "Portal gun", 2 },
 		    { "Demos", 3 },
 		    { "Leaderboards", 3 },
+		    { "Submitting runs", 3 },
 		    { "Performance fixes", 4 },
 		    { "Fixes", 4 },
 		    { "Menu", general_page },

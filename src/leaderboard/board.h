@@ -115,6 +115,11 @@ namespace p2sr::leaderboard {
 	std::string old_chamber_url( const char* base, const char* map );
 	std::string old_demo_url( const char* base, std::int64_t changelog_id );
 
+	// the boards' SAR-compatible form API (#937), on both boards: base +
+	// "/api-v2/" + endpoint ("validate-user", "current-pb", "auto-submit").
+	// empty for an endpoint that isn't letters and '-'.
+	std::string api_v2_url( const char* base, const char* endpoint );
+
 	// --- parsing ---
 	// each takes a whole response body and replaces out. false (out empty)
 	// when the body isn't the expected JSON; entries missing a required field

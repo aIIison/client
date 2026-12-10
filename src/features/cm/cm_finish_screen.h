@@ -101,6 +101,10 @@ namespace p2sr::cm {
 		void key( std::int32_t key );
 		void activate( finish_action_t action );
 
+		// board submission's line changed while the panel shows (#937): the
+		// answer comes from the network after the panel opened.
+		void set_submit( const char* text, bool problem );
+
 		const finish_view_t& view( ) const noexcept {
 			return m_view;
 		}
@@ -169,5 +173,6 @@ namespace p2sr::cm {
 		bool          m_can_watch{ };
 		bool          m_has_eyebrow{ };
 		bool          m_has_fix{ };
+		bool          m_has_submit{ };
 	};
 }

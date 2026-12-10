@@ -84,6 +84,9 @@ namespace p2sr::cm {
 		// m_partner_offered false, hides the button.
 		bool ( *m_practice_partner )( void* context, const char* map, std::int32_t row ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+		// what board submission did with a PB set with the client (#937),
+		// for the PB history; null leaves it out.
+		const char* ( *m_submit_label )(void* context, const char* map, std::int32_t ticks){ };
 	};
 
 	// the panel's choice row (a dropdown): what the timer's splits compare
@@ -280,7 +283,7 @@ namespace p2sr::cm {
 		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
 
 		board_source_t board( ) const noexcept {
-			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
+			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history, m_sources.m_actions.m_submit_label };
 		}
 
 		sources_t     m_sources{ };

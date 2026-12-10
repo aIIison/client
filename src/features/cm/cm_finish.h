@@ -101,6 +101,8 @@ namespace p2sr::cm {
 		char           m_next_name[ 48 ];   // its name; empty for none
 		char           m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
 		bool           m_coop_guest;
+		char           m_submit[ 96 ];  // board submission's line (#937), set by CmFinishScreen::set_submit; empty when it is off
+		bool           m_submit_problem;
 		char           m_partner_wait[ 16 ];  // the recorded partner's time waited: "12.00"
 		bool           m_partner_waited;      // it waited: the row shows
 	};
