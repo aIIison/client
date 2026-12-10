@@ -36,9 +36,8 @@ namespace p2sr {
 	// keeps other server plugins (SourceAutoRecord and the like) out of the
 	// game (#933, docs/re/server_plugins.md). the engine loads every plugin
 	// an addons/*.vdf names while it starts, in CServerPlugin::LoadPlugins;
-	// that call is rewritten when the engine is mapped, before any of its
+	// that call is rewritten when engine.dll is mapped, before any of its
 	// code runs, so LoadPlugin never runs and no plugin module is loaded.
-	// on Linux the plugin_load command's call to it is rewritten too (#942).
 	// the client and its mods aren't server plugins and load as before.
 	// fails closed: without the call the engine loads plugins as before, and
 	// the engine bridge's detection marks such a run unverified.
@@ -55,9 +54,9 @@ namespace p2sr {
 		bool install( );
 		void remove( );
 
-		// every call is rewritten: from here on no plugin loads.
+		// the call is rewritten: from here on no plugin loads.
 		bool hooked( ) const noexcept {
-			return m_call.installed( ) && ( !m_command_site || m_command.installed( ) );
+			return m_call.installed( );
 		}
 
 		// why the block isn't in place; null while it is, or is waiting
@@ -78,15 +77,13 @@ namespace p2sr {
 		// os::watch_library_loads: a module was mapped, under the loader lock.
 		static void library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
 
-		// rewrite the calls in the mapped engine; false (with problem set,
-		// and nothing written) when their signatures don't match.
+		// rewrite the call in the mapped engine; false (with problem set)
+		// when its signatures don't match.
 		bool place( const Module& engine );
 
 		static PluginBlock* m_instance;
 
 		CallSitePatch              m_call;
-		CallSitePatch              m_command;       // plugin_load's call (Linux)
-		bool                       m_command_site{ };  // this OS has that call
 		blocked_plugins_t          m_blocked{ };
 		std::atomic< const char* > m_problem{ };
 		bool                       m_watching{ };

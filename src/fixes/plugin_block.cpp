@@ -88,8 +88,7 @@ namespace p2sr {
 		}
 
 		m_problem.store( nullptr, std::memory_order_release );
-		m_command_site = game.server_plugin_command_call != nullptr;
-		m_instance     = this;
+		m_instance = this;
 		// the core starts before the engine; were it already loaded, its
 		// plugins may be in too, and the call only keeps out later loads.
 		const Module engine{ game::portal2_engine_signatures( ).engine_module };
@@ -108,7 +107,6 @@ namespace p2sr {
 	}
 
 	void PluginBlock::remove( ) {
-		m_command.remove( );
 		m_call.remove( );
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -117,44 +115,26 @@ namespace p2sr {
 	void PluginBlock::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 		PluginBlock* const instance = m_instance;
 		const char* const  engine   = game::portal2_engine_signatures( ).engine_module;
-		if( !instance || instance->hooked( ) || !engine || std::strcmp( name, engine ) != 0 )
+		if( !instance || instance->m_call.installed( ) || !engine || std::strcmp( name, engine ) != 0 )
 			return;
 
 		instance->place( Module{ Address{ base } } );
 	}
 
-	namespace {
-		// the call at signature + xref in the engine, when it is there and
-		// calls LoadPlugin; empty otherwise.
-		Address load_plugin_call( const Module& engine, const char* signature, std::ptrdiff_t xref, const char* load_plugin ) {
-			const Address site   = engine.find( signature );
-			const Address call   = site ? site.add( xref ) : Address{ };
-			const Address target = call ? call.call_target( ) : Address{ };
-			return call && engine.matches( target, load_plugin ) ? call : Address{ };
-		}
-
-		bool patch_call( CallSitePatch& patch, const Address& call, void* replacement ) {
-			const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-			const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-			return patch.install( call.as< void* >( ), expected, replacement );
-		}
-	}
-
 	bool PluginBlock::place( const Module& engine ) {
 		const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-		// LoadPlugins' call to LoadPlugin and, where the engine still has
-		// plugin_load, the command's: each checked by its callee, and both
-		// found before either is written.
-		const Address vdfs    = load_plugin_call( engine, game.server_plugin_load_call, game.xref_server_plugin_load_call, game.server_plugin_load );
-		const Address command = m_command_site ? load_plugin_call( engine, game.server_plugin_command_call, game.xref_server_plugin_command_call, game.server_plugin_load ) : Address{ };
-		if( !vdfs || ( m_command_site && !command ) ) {
+		// LoadPlugins' one call to LoadPlugin, checked by its callee.
+		const Address site   = engine.find( game.server_plugin_load_call );
+		const Address call   = site ? site.add( game.xref_server_plugin_load_call ) : Address{ };
+		const Address target = call ? call.call_target( ) : Address{ };
+		if( !site || !engine.matches( target, game.server_plugin_load ) ) {
 			m_problem.store( "the engine's plugin loader wasn't found", std::memory_order_release );
 			return false;
 		}
 
-		void* const replacement = reinterpret_cast< void* >( &LoadPlugin );
-		if( !patch_call( m_call, vdfs, replacement ) || ( m_command_site && !patch_call( m_command, command, replacement ) ) ) {
-			m_call.remove( );
+		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
+		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &LoadPlugin ) ) ) {
 			m_problem.store( "the engine's plugin loader couldn't be patched", std::memory_order_release );
 			return false;
 		}
