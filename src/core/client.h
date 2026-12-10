@@ -4,6 +4,8 @@
 #include "cm/cm_finish_screen.h"
 #include "cm/cm_screen.h"
 #include "config.h"
+#include "chat/chat.h"
+#include "chat_takeover.h"
 #include "console/console.h"
 #include "console_takeover.h"
 #include "demos/demo_commands.h"
@@ -351,6 +353,7 @@ namespace p2sr {
 		// the pre-run check (#611), which every run badge opens, after run mode.
 		void install_preflight( );
 		void install_console( );
+		void install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.
@@ -549,6 +552,9 @@ namespace p2sr {
 		// the client's console, and the takeover of the game's own panel (#276).
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
+		// the client's chat feed and chat box, and the takeover of the game's (#989).
+		chat::Chat   m_chat;
+		ChatTakeover m_chat_takeover;
 		// other server plugins (addons/*.vdf), kept out from the engine's
 		// start (#933); what it kept out is told once the game is up.
 		PluginBlock m_plugin_block;

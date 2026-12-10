@@ -40,6 +40,11 @@ namespace p2sr::console {
 		bool right( bool extend = false ) noexcept;
 		bool home( bool extend = false ) noexcept;
 		bool end( bool extend = false ) noexcept;
+		// Ctrl+Left and Ctrl+Right: to the start of this word or the one
+		// before, and to the start of the next word (the end of the line
+		// after the last), words being split by spaces.
+		bool word_left( bool extend = false ) noexcept;
+		bool word_right( bool extend = false ) noexcept;
 
 		// the caret to a byte offset (a click), moved back to a whole
 		// character's start; extend keeps the anchor where it was (a drag).
@@ -101,9 +106,10 @@ namespace p2sr::console {
 
 	// clipboard text as one line for the input line: a single line keeps its
 	// spacing (tabs become spaces); several lines, each trimmed and blank ones
-	// dropped, are joined with "; ", so a pasted block of commands runs as the
-	// engine runs a config's lines. control characters are dropped.
-	std::string paste_line( const char* text );
+	// dropped, are joined with separator: "; " for the console, so a pasted
+	// block of commands runs as the engine runs a config's lines, a space for
+	// the chat box (#989). control characters are dropped.
+	std::string paste_line( const char* text, const char* separator = "; " );
 
 	// the commands run, oldest first, browsed from the newest back.
 	class History {

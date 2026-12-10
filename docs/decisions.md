@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The client draws its own chat
+**Decision:** Coop chat moves into the client the way the console and the pause menu did: its own
+chat feed on the HUD and its own chat box, which select, copy and paste like the console. Lines
+the client itself causes, such as the recorded partner taking the runner's name, and lines only
+mods read, such as SourceAutoRecord's sync messages, are kept out of it.
+**Means:** #989: `frontend/chat_takeover` hooks the game's chat HUD and hands its lines and the
+say binds to `features/chat`; the feature row `chat_takeover` (on, allowed) and the Settings rows
+"Client chat" and "Seconds a chat line stays" (General, Chat) control it. The console's line
+editor gained word jumps and a paste separator for it. `docs/re/chat.md` holds the notes; Linux
+keeps the game's chat until its port issue lands.
+
 ### 2026-12-10 · maintainer · Either coop player can restart
 **Decision:** In coop the guest (orange) should be able to restart the chamber or the run as well,
 with the same outcome as when the host restarts: everything restarts for both players and the

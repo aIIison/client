@@ -855,6 +855,7 @@ namespace p2sr::tests {
 			    { "console_height", "Console" },
 			    { "console_developer", "Console" },
 			    { "console_notify_lines", "Console" },
+			    { "chat_line_seconds", "Chat" },
 			    { "update_check", "Updates" },
 			    // a section the layout doesn't know yet, and settings kept off the list.
 			    { "brand_new", "Something new" },
@@ -898,7 +899,7 @@ namespace p2sr::tests {
 			                           "HUD & crosshair: HUD Crosshair Portal gun|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Performance fixes Fixes|"
-			                           "General: Menu Console Updates Something new|"
+			                           "General: Menu Console Chat Updates Something new|"
 			                           "Mod settings: zeta|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );

@@ -205,8 +205,11 @@ namespace p2sr {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
 		// an orange partner's runner on the coop scoreboard (#855).
+		// the chat keeps the name-change lines this causes out of its feed (#989).
 		partner_sources.m_name = []( void* context, const char* name ) {
-			return static_cast< Client* >( context )->m_engine.name_second_player( name );
+			auto& client = *static_cast< Client* >( context );
+			client.m_chat.client_renamed( name );
+			return client.m_engine.name_second_player( name );
 		};
 		// what the partner drops goes where the run's went (#914).
 		partner_sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {

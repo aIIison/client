@@ -51,6 +51,7 @@ namespace p2sr::settings {
 		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair" },
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
 		    { feature_t::recorded_partner, "Practice", "Recorded partner" },
+		    { feature_t::chat_takeover, "Chat", "Client chat", "Shows coop chat in the client's own feed and chat box, which select, copy and paste, in place of the game's; off, the game's own chat is back." },
 		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },

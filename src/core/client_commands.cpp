@@ -714,6 +714,82 @@ namespace p2sr {
 			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
 			               input.substr( end ).c_str( ) );
 		} );
+		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]:
+		// the client's chat's state after the action, for the game test
+		// (tests/game/chat.cfg). type puts the line's text, key types text at
+		// the caret as typing does, submit is Enter; open and open_team open
+		// the box as the say and say_team binds do. copy, cut and paste work
+		// as in p2sr_console: what reached the clipboard is printed and the
+		// clipboard gets back what it held.
+		client.m_engine.add_command( "p2sr_chat", "Show the client's chat's state, or act on it: p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
+			chat::Chat& chat   = g_client.m_chat;
+			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::string text;
+			for( int index = 2; index < command.ArgC( ); ++index )
+				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
+			if( std::strcmp( action, "open" ) == 0 || std::strcmp( action, "open_team" ) == 0 ) {
+				if( g_client.feature_active( feature_t::chat_takeover ) )
+					chat.open( action[ 4 ] == '_' );
+			} else if( std::strcmp( action, "close" ) == 0 )
+				chat.close( );
+			else if( std::strcmp( action, "type" ) == 0 )
+				chat.set_input( text.c_str( ) );
+			else if( std::strcmp( action, "key" ) == 0 ) {
+				chat.key( 0, false, false );
+				chat.text( text.c_str( ) );
+			} else if( std::strcmp( action, "submit" ) == 0 )
+				chat.submit( );
+			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
+				chat.select_history( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ), std::strtoul( command.Arg( 4 ), nullptr, 10 ),
+				                     std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
+			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
+				chat.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
+			else if( std::strcmp( action, "select_all" ) == 0 )
+				chat.key( ui_key::a, true, false );
+			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
+				std::string kept;
+				const bool  had_text = os::paste_text( kept );
+				const bool  paste    = std::strcmp( action, "paste" ) == 0;
+				if( paste )
+					os::copy_text( text.c_str( ) );
+				chat.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c
+				                                                 : ui_key::x,
+				          true, false );
+				chat.frame( );
+				std::string clipboard;
+				os::paste_text( clipboard );
+				if( !paste ) {
+					for( char& character : clipboard )
+						character = character == '\n' ? '|' : character;
+					console_print( "[p2sr] chat clipboard: %s\n", clipboard.c_str( ) );
+				}
+				os::copy_text( had_text ? kept.c_str( ) : "" );
+			}
+			chat.frame( );
+
+			console_print( "[p2sr] chat: box %s%s, takeover %s, %zu kept, %zu in the feed, %llu shown, %llu by the game's filters, %llu client renames, %llu SAR sync, %llu to the game's feed\n",
+			               chat.showing( ) ? "open" : "closed", chat.showing( ) && chat.team( ) ? " (team)" : "", g_client.m_chat_takeover.hooked( ) ? "hooked" : "not hooked",
+			               chat.history( ).size( ), chat.feed_count( ), static_cast< unsigned long long >( chat.judged( chat::verdict_t::shown ) ),
+			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::game_filter ) ), static_cast< unsigned long long >( chat.judged( chat::verdict_t::client_rename ) ),
+			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::sar_sync ) ), static_cast< unsigned long long >( g_client.m_chat_takeover.stock_lines( ) ) );
+			// the three newest kept lines, oldest first, with who sent them.
+			const chat::History& history = chat.history( );
+			for( std::size_t index = history.size( ) > 3 ? history.size( ) - 3 : 0; index < history.size( ); ++index )
+				console_print( "[p2sr] chat line: player %d: %s\n", history.at( index ).m_player, history.at( index ).m_text );
+			// the newest line each reason kept out.
+			for( const chat::verdict_t verdict : { chat::verdict_t::game_filter, chat::verdict_t::client_rename, chat::verdict_t::sar_sync } ) {
+				if( chat.last_kept_out( verdict )[ 0 ] )
+					console_print( "[p2sr] chat kept out (%s): %s\n", chat::verdict_name( verdict ), chat.last_kept_out( verdict ) );
+			}
+			for( const std::string& line : chat.sent( ) )
+				console_print( "[p2sr] chat sent: %s\n", line.c_str( ) );
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = chat.input( );
+			const bool        selected = chat.input_selection( start, end );
+			console_print( "[p2sr] chat input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
+		} );
 		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
 		// with an action, the lobby screen's own first (open hosts the
 		// chamber), for the game test (tests/game/coop_lobby.cfg).

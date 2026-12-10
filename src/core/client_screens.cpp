@@ -597,6 +597,55 @@ namespace p2sr {
 		} );
 	}
 
+	// the client's chat (#989): its own feed on the HUD and its own chat box,
+	// in place of the game's. the takeover hands it every line the game's
+	// chat HUD prints and the say and say_team binds. its feed is a HUD
+	// element, so with the HUD row off the game's own chat stays. where the
+	// takeover can't hook (Linux, until its slots are found, #998) the chat
+	// never starts, its row stays unavailable and the game's chat stays, as
+	// with the pause menu; p2sr_status says why.
+	void Client::install_chat( ) {
+		if( !ChatTakeover::supported( ) )
+			return;
+
+		require_ui( feature_t::chat_takeover, chat::Chat::document, []( Client& client ) {
+			chat::chat_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_config  = &client.m_config;
+			sources.m_context = &client;
+			sources.m_run     = []( void* context, const char* line ) {
+                static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_filter_flags = []( void* context ) {
+				const char*  value = static_cast< Client* >( context )->m_engine.console_variable( "cl_chatfilters" );
+				std::int32_t flags{ };
+				return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
+			};
+			sources.m_hud = []( void* context ) {
+				return static_cast< Client* >( context )->feature_active( feature_t::hud );
+			};
+			if( !client.m_chat.install( sources ) )
+				return false;
+
+			ChatTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::chat_takeover ) && client.m_chat.receive( player, filter, text, source );
+			};
+			takeover.m_open = []( void* context, bool team ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.feature_active( feature_t::chat_takeover ) && client.m_chat.open( team );
+			};
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );
+			};
+			return client.m_chat_takeover.install( takeover );
+		} );
+	}
+
 	bool Client::resume_game( ) {
 		return run_command( "gameui_hide" );
 	}

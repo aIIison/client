@@ -1,0 +1,18 @@
+<rml>
+<head>
+	<title>Chat feed</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="../hud/hud_element.rcss"/>
+	<link type="text/rcss" href="chat.rcss"/>
+	<!-- the client's chat feed (#989), bound to the 'chat' data model from
+	     features/chat: feed holds its rows, oldest first, each with the
+	     sender's name (name_before), the message after it (before), the
+	     sender's player number (1 Atlas, 2 P-body, 0 the game) and whether
+	     it has faded. The element is anchored at its bottom left, so it
+	     grows upwards as lines come. -->
+</head>
+<body class="hud" data-model="chat">
+	<div class="chat-line feed-line" data-for="row : feed" data-class-faded="row.faded"><span class="chat-name" data-class-orange="row.player == 2" data-class-server="row.player == 0">{{ row.name_before }}</span><span>{{ row.before }}</span></div>
+</body>
+</rml>

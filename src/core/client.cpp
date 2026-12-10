@@ -263,6 +263,7 @@ namespace p2sr {
 		install_pause( );
 		install_coop_lobby( );
 		install_console( );
+		install_chat( );
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
 		install_preflight( );
@@ -413,6 +414,9 @@ namespace p2sr {
 		m_pause.remove( );
 		// the takeover opens the console, so its hooks go first; the console's
 		// key reaches it through the UI backend, which stops calling it here.
+		// the chat's takeover hands lines and binds to the chat, so it goes first.
+		m_chat_takeover.remove( );
+		m_chat.remove( );
 		m_console_takeover.remove( );
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
@@ -604,6 +608,8 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
+		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
+		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );
