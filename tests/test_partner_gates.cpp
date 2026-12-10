@@ -712,6 +712,139 @@ namespace p2sr::tests {
 			return found && clear && above && below && no_portal && no_air && started && back && stays && near && again;
 		}
 
+		// a run 800 ticks long from the server's 600: 4 units a tick along x,
+		// on the ground, its view's yaw the ticks into the run.
+		recorded_partner::replay_demo_t long_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 1400; ++tick ) {
+				const float      into = static_cast< float >( tick - 600 );
+				demos::usercmd_t command{ };
+				command.m_angles  = { 0.0f, into, 0.0f };
+				command.m_forward = 1.0f;
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { 4.0f * into, 0.0f, 0.0f }, { 240.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+			return demo;
+		}
+
+		demos::gate_t door_at( const char* name, float x ) {
+			demos::gate_t gate = named( name, gate_kind_t::door );
+			gate.m_position    = { x, 0.0f, 0.0f };
+			return gate;
+		}
+
+		// #967: where a skip ahead goes. the hold the player waits at, only
+		// past open gates; it lands on the ground, short of the partner's own
+		// shots and uses and of a gate no hold waits for, and not for less
+		// than skip_least.
+		bool test_skip_landing( ) {
+			using namespace recorded_partner;
+			const replay_demo_t run = long_run( );
+			// door A at the run's 700 (x 400), the exit door at 1300 (x 2800).
+			std::vector< replay_hold_t > holds( 2 );
+			holds[ 0 ].m_tick   = 700;
+			holds[ 0 ].m_ticks  = -1;
+			holds[ 0 ].m_gate   = door_at( "door_a", 420.0f );
+			holds[ 0 ].m_opened = -1;
+			holds[ 1 ].m_tick   = 1300;
+			holds[ 1 ].m_ticks  = -1;
+			holds[ 1 ].m_gate   = door_at( "@exit_door", 2820.0f );
+			holds[ 1 ].m_opened = -1;
+			const vector_t at_exit{ 2900.0f, 0.0f, 0.0f };
+			const bool     closed = skip_hold( holds, run.m_moments, 650, at_exit ) == nullptr;
+			holds[ 0 ].m_opened   = 1000;
+			const bool open       = skip_hold( holds, run.m_moments, 650, at_exit ) == &holds[ 1 ];
+			// near the partner's spot there, not the door's middle; nowhere near.
+			const bool spot    = skip_hold( holds, run.m_moments, 650, { 2600.0f, 0.0f, 0.0f } ) == &holds[ 1 ];
+			const bool nowhere = skip_hold( holds, run.m_moments, 650, { 2000.0f, 0.0f, 0.0f } ) == nullptr;
+			// at door A, still ahead; past it, the exit door.
+			const bool first = skip_hold( holds, run.m_moments, 650, { 420.0f, 0.0f, 0.0f } ) == &holds[ 0 ] &&
+			                   skip_hold( holds, run.m_moments, 700, at_exit ) == &holds[ 1 ];
+			// a hold by ticks (the test's slow drive) is no gate to wait at, and closed.
+			std::vector< replay_hold_t > timed = holds;
+			timed[ 0 ].m_ticks                 = 30;
+			const bool by_ticks                = skip_hold( timed, run.m_moments, 650, at_exit ) == nullptr;
+
+			const bool    straight = skip_landing( run, holds, 831, 1300 ) == 1300;
+			replay_demo_t pressing   = run;
+			pressing.m_commands[ 400 ].m_command.m_buttons = button_use;  // the run's 1000
+			const bool    use      = skip_landing( pressing, holds, 831, 1300 ) == 1000 - skip_lead;
+			replay_demo_t opening  = run;
+			opening.m_gates.push_back( door_at( "@other_door", 3000.0f ) );
+			opening.m_gates.back( ).m_open = 1100;
+			opening.m_gates.push_back( door_at( "@exit_door", 2820.0f ) );
+			opening.m_gates.back( ).m_open = 1050;
+			const bool    gate             = skip_landing( opening, holds, 831, 1300 ) == 1100 - skip_lead;
+			replay_demo_t hopping          = run;
+			for( demos::demo_moment_t& moment : hopping.m_moments ) {
+				if( moment.m_tick >= 1250 )
+					moment.m_velocity.m_z = 50.0f;
+			}
+			const bool ground = skip_landing( hopping, holds, 831, 1300 ) == 1249;
+			const bool too_short = skip_landing( run, holds, 1250, 1300 ) == -1 && skip_landing( pressing, holds, 950, 1300 ) == -1;
+			if( !( closed && open && spot && nowhere && first && by_ticks && straight && use && gate && ground && too_short ) )
+				std::printf( "    skip landing: closed %d open %d spot %d nowhere %d first %d by ticks %d straight %d (%d) use %d (%d) gate %d (%d) ground %d (%d) short %d\n", closed, open,
+				             spot, nowhere, first, by_ticks, straight, skip_landing( run, holds, 831, 1300 ), use, skip_landing( pressing, holds, 831, 1300 ), gate,
+				             skip_landing( opening, holds, 831, 1300 ), ground, skip_landing( hopping, holds, 831, 1300 ), too_short );
+			return closed && open && spot && nowhere && first && by_ticks && straight && use && gate && ground && too_short;
+		}
+
+		// #967: Skip ahead to me in a replay. off, nothing changes; on, the
+		// other player waiting at the exit door while door A before it is
+		// closed changes nothing either (the partner waits at door A). once
+		// door A opens and they wait skip_after ticks, the partner is put at
+		// its spot before the exit door, still, and waits there: not a
+		// pull-back, and the time waited stays what it was.
+		bool test_skip_ahead( ) {
+			using namespace recorded_partner;
+			const auto run_skip = [ & ]( bool skip, std::int32_t& skips, std::int32_t& skipped_at, hold_rig_t& rig ) {
+				Replay& replay = rig.m_replay;
+				replay.hold( 700, door_at( "door_a", 420.0f ) );
+				replay.hold( 1300, door_at( "@exit_door", 2820.0f ) );
+				replay.set_skip( skip );
+				player_state_t other{ };
+				other.m_known    = true;
+				other.m_position = { 2900.0f, 0.0f, 0.0f };
+				replay.watch( other );
+				replay.start( 1000 );
+				for( std::int32_t tick = 1000; tick <= 1600; ++tick ) {
+					if( tick == 1300 )
+						replay.gate_opened( "door_a", "prop_testchamber_door", "Open", tick );
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { 4.0f * static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					if( replay.follow( tick, partner, 16, true ) == follow_t::skipped ) {
+						++skips;
+						skipped_at = tick;
+					}
+				}
+			};
+			hold_rig_t   off_rig( long_run( ) );
+			std::int32_t off_skips{ };
+			std::int32_t off_at{ -1 };
+			run_skip( false, off_skips, off_at, off_rig );
+			// door A at our 1100 to 1300; then on, the run's 900 at our 1500.
+			const bool off = off_skips == 0 && off_rig.m_replay.skipped( ) == 0 && off_rig.m_replay.waited( ) == 200 && off_rig.m_replay.player_tick( 1600 ) == 1000;
+
+			hold_rig_t   on_rig( long_run( ) );
+			std::int32_t skips{ };
+			std::int32_t at{ -1 };
+			run_skip( true, skips, at, on_rig );
+			const Replay& replay = on_rig.m_replay;
+			// waiting at door A no skip; from our 1301 the player waits
+			// skip_after ticks: at our 1481, the run's 881, it skips to 1300.
+			const bool skipped = skips == 1 && at == 1301 + skip_after && replay.skipped( ) == 1300 - 881 && on_rig.m_moved && on_rig.m_moved_to.m_x == 2800.0f &&
+			                     on_rig.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
+			const bool waits = replay.holds( )[ 0 ].m_open && replay.holds( )[ 1 ].m_waiting && replay.player_tick( 1600 ) == 1300 && replay.waited( ) == 200 + 1600 - at;
+			if( !( off && skipped && waits ) )
+				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f, %u) waits %d (%d, %d)\n", off, off_skips, off_rig.m_replay.waited( ),
+				             off_rig.m_replay.player_tick( 1600 ), skipped, skips, at, replay.skipped( ), static_cast< double >( on_rig.m_moved_to.m_x ), replay.pull_backs( ),
+				             waits, replay.player_tick( 1600 ), replay.waited( ) );
+			return off && skipped && waits;
+		}
+
 		// #966: a map's gate list: labels, skips and gates of its own; a
 		// gate of its own needs a kind and a position.
 		bool test_map_gates( ) {
@@ -768,6 +901,8 @@ namespace p2sr::tests {
 		    { "partner gates two gates and idle", test_two_gates_and_idle },
 		    { "partner gates through a portal", test_through_portal },
 		    { "partner gates wait clear of the player", test_wait_clear_of_player },
+		    { "partner gates skip landing", test_skip_landing },
+		    { "partner gates skip ahead", test_skip_ahead },
 		    { "partner gates per-map list", test_map_gates },
 		};
 	}

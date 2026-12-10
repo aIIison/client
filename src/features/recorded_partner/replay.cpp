@@ -709,6 +709,8 @@ namespace p2sr::recorded_partner {
 		m_drop_tick      = -1;
 		m_next_drop      = 0;
 		m_shift          = 0;
+		m_skipped        = 0;
+		m_skip_from      = -1;
 		m_clock_tick     = -1;
 		m_idling         = false;
 		m_idle_easing    = 0;
@@ -793,8 +795,68 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
+	namespace {
+		// a gate the other player waits at: one they open, not a portal or a pickup.
+		bool waited_at( demos::gate_kind_t kind ) noexcept {
+			return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover;
+		}
+	}
+
+	const replay_hold_t* skip_hold( const std::vector< replay_hold_t >& holds, const std::vector< demos::demo_moment_t >& moments, std::int32_t from,
+	                                const vector_t& player ) noexcept {
+		for( const replay_hold_t& hold : holds ) {
+			if( hold.m_tick <= from )
+				continue;
+			if( hold.m_ticks < 0 && waited_at( hold.m_gate.m_kind ) ) {
+				path_t path{ };
+				if( apart( player, hold.m_gate.m_position ) <= skip_reach || ( path_at( moments, hold.m_tick, path ) && apart( player, path.m_position ) <= skip_reach ) )
+					return &hold;
+			}
+			if( !hold.m_open && ( hold.m_ticks >= 0 || hold.m_opened < 0 ) )
+				return nullptr;
+		}
+		return nullptr;
+	}
+
+	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept {
+		std::int32_t stop = to;
+		// its own shots and uses.
+		const std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
+		const auto                                  after    = std::upper_bound( commands.begin( ), commands.end( ), from, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
+            return wanted < one.m_tick;
+        } );
+		for( auto command = after; command != commands.end( ) && command->m_tick <= stop; ++command ) {
+			if( syncs( command->m_command, command == commands.begin( ) ? nullptr : &std::prev( command )->m_command ) ) {
+				stop = command->m_tick - skip_lead;
+				break;
+			}
+		}
+		// a gate it may open itself.
+		for( const demos::gate_t& gate : demo.m_gates ) {
+			if( gate.m_open <= from || gate.m_open > stop + skip_lead || !waited_at( gate.m_kind ) )
+				continue;
+			const bool held = std::any_of( holds.begin( ), holds.end( ), [ & ]( const replay_hold_t& hold ) {
+				return std::strcmp( hold.m_gate.m_name, gate.m_name ) == 0;
+			} );
+			if( !held )
+				stop = std::min( stop, gate.m_open - skip_lead );
+		}
+		// on the ground there.
+		auto moment = std::upper_bound( demo.m_moments.begin( ), demo.m_moments.end( ), stop, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
+			return wanted < one.m_tick;
+		} );
+		while( moment != demo.m_moments.begin( ) ) {
+			--moment;
+			if( moment->m_tick - from < skip_least )
+				return -1;
+			if( std::fabs( moment->m_velocity.m_z ) <= standing_speed )
+				return moment->m_tick;
+		}
+		return -1;
+	}
+
 	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
-		return run_tick_for( server_tick, m_start_tick, m_demo.m_run_start ) - m_shift;
+		return run_tick_for( server_tick, m_start_tick, m_demo.m_run_start ) - m_shift + m_skipped;
 	}
 
 	// a hold is waited at when the run gets to it from before (a run that
@@ -876,6 +938,45 @@ namespace p2sr::recorded_partner {
 		return view_between( run, m_idle_now, static_cast< float >( m_idle_easing ) / static_cast< float >( idle_ease ) );
 	}
 
+	// the other player waiting skip_after ticks at a gate ahead: the run
+	// jumps to where skip_landing says, the holds it passes are done with,
+	// and the player is put there, still, with the run's view; not a
+	// pull-back. when it can't, it tries again skip_after later.
+	bool Replay::skip_ahead( std::int32_t server_tick, std::int32_t tick, const player_state_t& player ) {
+		const replay_hold_t* ahead = m_skip && m_watched.m_known && !hold_at( tick ) ? skip_hold( m_holds, m_demo.m_moments, tick, m_watched.m_position ) : nullptr;
+		if( !ahead ) {
+			m_skip_from = -1;
+			return false;
+		}
+		if( m_skip_from < 0 || m_skip_hold != ahead->m_tick ) {
+			m_skip_from = server_tick;
+			m_skip_hold = ahead->m_tick;
+			return false;
+		}
+		if( server_tick - m_skip_from < skip_after )
+			return false;
+		m_skip_from = server_tick;
+
+		const std::int32_t to = skip_landing( m_demo, m_holds, tick, ahead->m_tick );
+		path_t             path{ };
+		if( to < 0 || !path_at( m_demo.m_moments, to, path ) || apart( player.m_position, path.m_position ) <= skip_reach )
+			return false;
+		const vector_t still{ };
+		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &path.m_angles, &still ) )
+			return false;
+		const char* gate = ahead->m_gate.m_name;
+		for( replay_hold_t& hold : m_holds ) {
+			if( hold.m_tick > tick && hold.m_tick < to )
+				hold.m_open = true;
+		}
+		m_skipped += to - tick;
+		m_clock_tick = to;
+		m_player_at  = path.m_position;
+		m_steered_up = 0.0f;
+		console_print( "[p2sr] %s: the other player waits at %s ahead: it skips from run tick %d to %d (%d ticks, %d in all)\n", m_name, gate, tick, to, to - tick, m_skipped );
+		return true;
+	}
+
 	void Replay::timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept {
 		if( m_source_set && m_start_tick >= 0 && ticks >= 0 && m_demo.m_timer_start >= 0 ) {
 			m_start_tick = server_tick - ticks;
@@ -916,6 +1017,8 @@ namespace p2sr::recorded_partner {
 		m_pull_backs = m_syncs = m_placed = 0;
 		m_holds.clear( );
 		m_shift      = 0;
+		m_skipped    = 0;
+		m_skip_from  = -1;
 		m_clock_tick = -1;
 	}
 
@@ -943,6 +1046,8 @@ namespace p2sr::recorded_partner {
 			m_ended = true;
 			return follow_t::ended;
 		}
+		if( skip_ahead( server_tick, tick, player ) )
+			return follow_t::skipped;
 		signal( tick, signals );
 		place_drops( tick );
 
