@@ -19,7 +19,7 @@ namespace p2sr::demos::signature {
 
 		// the release seed, unmasked through a volatile read so the
 		// compiler can't fold the two arrays back into the plain key.
-		seed_t release_seed( ) noexcept {
+		[[maybe_unused]] seed_t release_seed( ) noexcept {
 			seed_t                       seed{ };
 			const volatile std::uint8_t* mask = seed_mask.data( );
 			for( std::size_t index = 0; index < seed.size( ); ++index )
