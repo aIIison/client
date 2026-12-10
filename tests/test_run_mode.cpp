@@ -11,12 +11,15 @@
 #include "tests.h"
 #include "ui.h"
 
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -524,13 +527,204 @@ namespace p2sr::tests {
 			                     std::strcmp( level_class( badge_level_t::not_legal ), "not-legal" ) == 0 && std::strcmp( level_class( badge_level_t::practice ), "practice" ) == 0;
 
 			screen_badge_t badge;
-			const bool     first   = badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0 } ) && std::strcmp( badge.m_level, "legal" ) == 0;
-			const bool     same    = !badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0 } );
-			const bool     level   = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 legal", 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
-			const bool     text    = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 unverified", 0 } ) && std::strcmp( badge.m_text, "Run \xC2\xB7 unverified" ) == 0;
-			const bool     no_text = !badge.set( { badge_level_t::not_legal, nullptr, 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
+			const bool     first   = badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } ) && std::strcmp( badge.m_level, "legal" ) == 0;
+			const bool     same    = !badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } );
+			const bool     level   = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 legal", 0, 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
+			const bool     text    = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 unverified", 0, 0 } ) && std::strcmp( badge.m_text, "Run \xC2\xB7 unverified" ) == 0;
+			const bool     no_text = !badge.set( { badge_level_t::not_legal, nullptr, 0, 0 } ) && std::strcmp( badge.m_level, "unverified" ) == 0;
 
 			return classes && first && same && level && text && no_text;
+		}
+
+		// test mode, a development command and a setting outside the rules
+		// each make the badge not legal (#978); only test mode leaves an
+		// attempt counting, since it never reaches the boards anyway.
+		bool test_legality_reasons( ) {
+			const feature_flags_t  available = all_available( );
+			const feature_values_t values{ };
+			game_setup_t           test{ };
+			test.m_test_mode = true;
+			game_setup_t development{ };
+			development.m_development = true;
+			game_setup_t rules_broken{ };
+			rules_broken.m_rules   = 1u;
+			const badge_t tested   = make_badge( run_mode_t::run, values, available, false, false, test );
+			const badge_t used     = make_badge( run_mode_t::run, values, available, false, false, development );
+			const badge_t outside  = make_badge( run_mode_t::run, values, available, false, false, rules_broken );
+			const badge_t practice = make_badge( run_mode_t::practice, values, available, false, false, test );
+
+			return shows( tested, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && tested.has( reason_t::test_mode ) && tested.m_reasons == ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) &&
+			       counting_reasons( tested.m_reasons ) == 0 && shows( used, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && used.has( reason_t::development ) &&
+			       counting_reasons( used.m_reasons ) == used.m_reasons && shows( outside, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && outside.has( reason_t::rules ) &&
+			       outside.m_rules == 1u && counting_reasons( outside.m_reasons ) == outside.m_reasons && shows( practice, badge_level_t::practice, "Practice" ) &&
+			       std::strlen( reason_text( reason_t::test_mode ) ) > 0 && std::strlen( reason_text( reason_t::development ) ) > 0 && std::strlen( reason_text( reason_t::rules ) ) > 0;
+		}
+
+		// the index of a rules[] entry by name.
+		std::size_t rule_index( const char* name ) {
+			for( std::size_t index = 0; index < rule_count; ++index ) {
+				if( std::strcmp( rules[ index ].m_name, name ) == 0 )
+					return index;
+			}
+			return rule_count;
+		}
+
+		// the rules' command list as the client reads it: fps_max 1000 and
+		// cl_fov 150 are outside, and the reason names the limits.
+		bool test_rule_limits( ) {
+			const std::size_t fps  = rule_index( "fps_max" );
+			const std::size_t fov  = rule_index( "cl_fov" );
+			const std::size_t look = rule_index( "cl_mouselook" );
+			const std::size_t rate = rule_index( "cl_interp_ratio" );
+			if( fps == rule_count || fov == rule_count || look == rule_count || rate == rule_count )
+				return false;
+
+			const bool limits = !inside_rule( rules[ fps ], 1000.0f ) && inside_rule( rules[ fps ], 999.0f ) && inside_rule( rules[ fps ], 30.0f ) && !inside_rule( rules[ fps ], 0.0f ) &&
+			                    !inside_rule( rules[ fov ], 150.0f ) && inside_rule( rules[ fov ], 90.0f ) && !inside_rule( rules[ fov ], 44.0f ) && inside_rule( rules[ look ], 1.0f ) &&
+			                    !inside_rule( rules[ look ], 0.5f ) && !inside_rule( rules[ fps ], std::nanf( "" ) );
+			const bool nearest = nearest_allowed( rules[ fps ], 1000.0f ) == 999.0f && nearest_allowed( rules[ fps ], 0.0f ) == 30.0f && nearest_allowed( rules[ fov ], 150.0f ) == 140.0f &&
+			                     nearest_allowed( rules[ look ], 0.4f ) == 0.0f && nearest_allowed( rules[ fps ], std::nanf( "" ) ) == 30.0f;
+
+			char fps_text[ 96 ];
+			char fov_text[ 96 ];
+			char look_text[ 32 ];
+			char rate_text[ 32 ];
+			rule_text( rules[ fps ], fps_text, sizeof( fps_text ) );
+			rule_text( rules[ fov ], fov_text, sizeof( fov_text ) );
+			allowed_text( rules[ look ], look_text, sizeof( look_text ) );
+			allowed_text( rules[ rate ], rate_text, sizeof( rate_text ) );
+			const bool texts = std::strcmp( fps_text, "fps_max is outside the rules (allowed 30\xE2\x80\x93"
+			                                          "999)" ) == 0 &&
+			                   std::strcmp( fov_text, "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
+			                                          "140)" ) == 0 &&
+			                   std::strcmp( look_text, "0 or 1" ) == 0 &&
+			                   std::strcmp( rate_text, "2" ) == 0;
+
+			std::array< float, rule_count > values{ };
+			std::array< bool, rule_count >  known{ };
+			for( std::size_t index = 0; index < rule_count; ++index )
+				values[ index ] = rules[ index ].m_min;
+			values[ fps ]                = 1000.0f;
+			values[ fov ]                = 150.0f;
+			known[ fps ]                 = true;
+			const std::uint32_t only_fps = rules_broken( values.data( ), known.data( ) );
+			known.fill( true );
+			const std::uint32_t both = rules_broken( values.data( ), known.data( ) );
+
+			return limits && nearest && texts && only_fps == 1u << fps && both == ( ( 1u << fps ) | ( 1u << fov ) );
+		}
+
+		// the rules' settings are read when they are handed in, when one is
+		// set and when Run mode begins, never per frame; p2sr_status names
+		// each one outside the rules.
+		bool test_rules_on_change( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			std::vector< con_var_t > fakes;
+			fakes.reserve( rule_count );
+			std::array< const con_var_t*, rule_count > watched{ };
+			for( std::size_t index = 0; index < rule_count; ++index ) {
+				fakes.push_back( variable( rules[ index ].m_name, "", rules[ index ].m_min ) );
+				watched[ index ] = &fakes.back( );
+			}
+			const std::size_t fps = rule_index( "fps_max" );
+			const std::size_t fov = rule_index( "cl_fov" );
+			fakes[ fps ].m_float  = 1000.0f;
+			rig.m_run_mode.watch_rules( watched.data( ) );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && rig.m_run_mode.badge( ).has( reason_t::rules ) &&
+			                     rig.m_run_mode.rule_value( fps ) == 1000.0f &&
+			                     status.find( "[p2sr]     - fps_max is outside the rules (allowed 30\xE2\x80\x93"
+			                                  "999)\n" ) != std::string::npos;
+
+			// set back without telling: the frames don't read it.
+			fakes[ fps ].m_float = 999.0f;
+			rig.frames( 10 );
+			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
+			// another variable changing reads nothing either.
+			rig.m_run_mode.variable_changed( &cheats );
+			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
+			rig.m_run_mode.variable_changed( &fakes[ fps ] );
+			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// cl_fov 150, then Run mode beginning reads it again.
+			fakes[ fov ].m_float = 150.0f;
+			rig.m_run_mode.variable_changed( &fakes[ fov ] );
+			status.clear( );
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool fov_named = status.find( "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
+			                                    "140)" ) != std::string::npos &&
+			                       status.find( "fps_max" ) == std::string::npos;
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			fakes[ fov ].m_float = 90.0f;
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			return outside && not_per_frame && others && back && fov_named && run_start;
+		}
+
+		// test mode is not legal for the whole session, and says so.
+		bool test_test_mode( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			rig.m_run_mode.set_test_mode( true );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			const bool tested = rig.m_run_mode.test_mode( ) && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			                    status.find( "Test mode: started with -p2sr_test" ) != std::string::npos;
+			// a new attempt doesn't clear it.
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 0 } );
+
+			return tested && rig.m_run_mode.badge( ).has( reason_t::test_mode );
+		}
+
+		// a development command in Run mode prints its line, does nothing
+		// and marks the attempt; in practice it acts. one left on from
+		// practice marks Run mode as it begins.
+		bool test_development_refused( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			std::string printed;
+			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &collect_line, &printed ) &&
+			                     printed == "[p2sr] p2sr_debug_draw is a development command and is off in run mode; switch with Run / Practice in the pause menu\n" &&
+			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && rig.m_run_mode.badge( ).has( reason_t::development ) &&
+			                     rig.m_run_mode.badge( ).m_reasons == ( 1u << static_cast< std::uint32_t >( reason_t::development ) );
+			// the next attempt starts afresh.
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			const bool fresh = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// practice: it acts, nothing printed.
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			printed.clear( );
+			const bool acts = rig.m_run_mode.allow_development( "p2sr_debug_draw", &collect_line, &printed ) && printed.empty( );
+
+			// still on as Run mode begins, and through a new attempt, until off.
+			bool on = true;
+			rig.m_run_mode.set_development_source(
+			    []( void* context ) {
+				    return *static_cast< bool* >( context );
+			    },
+			    &on );
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			const bool left_on = rig.m_run_mode.badge( ).has( reason_t::development );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			const bool still = rig.m_run_mode.badge( ).has( reason_t::development );
+			on               = false;
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			const bool off = !rig.m_run_mode.badge( ).has( reason_t::development );
+
+			return refused && fresh && acts && left_on && still && off;
 		}
 
 		// before the engine is up the bridge has no console to give, and this
@@ -639,6 +833,11 @@ namespace p2sr::tests {
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
 		    { "run_mode_screen_badge", &test_screen_badge },
+		    { "run_mode_legality_reasons", &test_legality_reasons },
+		    { "run_mode_rule_limits", &test_rule_limits },
+		    { "run_mode_rules_on_change", &test_rules_on_change },
+		    { "run_mode_test_mode", &test_test_mode },
+		    { "run_mode_development_refused", &test_development_refused },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
 		    { "run_mode_client_mods", &test_client_mods },

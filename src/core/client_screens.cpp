@@ -6,6 +6,7 @@
 #include "ui_backend.h"
 #include "version.h"
 
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -339,6 +340,14 @@ namespace p2sr {
             for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) )
                 packs_on = packs_on || pack.m_enabled;
             setup.m_modpacks_leaving = client.m_modpacks.mounted( ) && ( !packs_on || !client.m_modpacks.enabled( ) );
+            for( std::size_t index = 0; index < run_mode::rule_count; ++index )
+                setup.m_rule_values[ index ] = client.m_run_mode.rule_value( index );
+		};
+		// a setting outside the rules (#978): set as the console would.
+		actions.m_set_variable = []( void* context, const char* name, float value ) {
+			char command[ 64 ];
+			std::snprintf( command, sizeof( command ), "%s %g", name, static_cast< double >( value ) );
+			return static_cast< Client* >( context )->run_command( command );
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t feature ) {
 			auto& client = *static_cast< Client* >( context );

@@ -45,6 +45,20 @@ namespace p2sr::recorded_partner {
 		         nullptr };
 	}
 
+	setting_info_t skip_setting_info( ) noexcept {
+		return { skip_setting,
+		         "client",
+		         "Practice",
+		         "Skip ahead to me",
+		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
+		         "Works with Wait for me.",
+		         setting_type_t::toggle,
+		         0.0,
+		         0.0,
+		         1.0,
+		         nullptr };
+	}
+
 	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
 		Config&            config  = *m_sources.m_config;
 		const setting_id_t setting = config.find( info.m_name );
@@ -73,11 +87,12 @@ namespace p2sr::recorded_partner {
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_wait_setting       = find_or_add( wait_setting_info( ) );
+		m_skip_setting       = find_or_add( skip_setting_info( ) );
 		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
-		                m_wait_setting != invalid_setting &&
+		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
@@ -391,6 +406,17 @@ namespace p2sr::recorded_partner {
 		say( text );
 	}
 
+	bool RecordedPartner::test_hold( std::int32_t into, std::int32_t ticks ) {
+		if( !armed( ) || !m_replay.ready( ) || into < 0 || ticks <= 0 ) {
+			console_print( "[p2sr] recorded_partner: can't wait %d ticks at %d into its run: no partner's demo in play\n", ticks, into );
+			return false;
+		}
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+		m_replay.hold( tick, ticks );
+		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks, tick, into );
+		return true;
+	}
+
 	// a gate the partner waits for opened in our game.
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
@@ -409,7 +435,7 @@ namespace p2sr::recorded_partner {
 	// the menu ends a session once a level of it started (a start from a
 	// map passes the menu before its own load). once per server tick the
 	// partner follows its run: a big pull-back is shown, at most every
-	// cue_ticks, and the run's end is said.
+	// cue_ticks, a skip ahead (#967) and the run's end are said.
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
 			console_print( "[p2sr] recorded_partner: the session ended at the menu\n" );
@@ -434,14 +460,17 @@ namespace p2sr::recorded_partner {
 			hold_at_gates( );
 		}
 		m_replay.watch( state.m_player );
+		m_replay.set_skip( config.toggle( m_skip_setting ) );
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		cue_wait( );
 		if( did == follow_t::ended ) {
 			say_end( "The recorded partner's run has ended" );
 			report_view( );
-		} else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
-		           ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
+		} else if( did == follow_t::skipped )
+			say( "Partner skipped ahead to you" );
+		else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
+		         ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}

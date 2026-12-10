@@ -796,8 +796,10 @@ namespace p2sr {
 		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
+		// turning it on is development, refused in Run mode (#978); off
+		// works in every mode.
 		bool on{ };
-		if( parse_toggle( command, on ) )
+		if( parse_toggle( command, on ) && ( !on || !fixes->m_host.m_development || fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_coop_spawn_test" ) ) )
 			fixes->m_coop_spawn.set_test( on );
 		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n", fixes->m_coop_spawn.test( ) ? "on" : "off" );
 	}

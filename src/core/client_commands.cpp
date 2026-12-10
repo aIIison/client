@@ -135,6 +135,19 @@ namespace p2sr {
 				                             }
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
+		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
+		// partner waits that long there, behind the player, for it to skip
+		// ahead to them (tests/game/partner_skip_ahead.cfg, #967).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
+			                             []( const sdk::CCommand& command ) {
+				                             std::int32_t into{ }, ticks{ };
+				                             if( command.ArgC( ) != 3 || !parse_whole( command.Arg( 1 ), into ) || !parse_whole( command.Arg( 2 ), ticks ) ) {
+					                             console_print( "[p2sr] usage: p2sr_test_partner_hold <ticks into the run> <ticks>\n" );
+					                             return;
+				                             }
+				                             g_client.m_recorded_partner.test_hold( into, ticks );
+			                             } );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
 		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).

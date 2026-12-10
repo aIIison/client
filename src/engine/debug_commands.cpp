@@ -10,7 +10,9 @@
 
 // the p2sr_debug_* console commands: checks for the world drawing, the
 // events, the game options and the coop code, run by hand or by the test
-// scripts. they read the bridge and never change what the client does.
+// scripts. the ones that only print work in every mode; the ones that
+// change something (drawing, driving or moving a player) ask the
+// development gate first, which refuses them in Run mode (#978).
 
 namespace p2sr {
 	namespace {
@@ -100,9 +102,13 @@ namespace p2sr {
 		}
 	}
 
+	bool EngineBridge::development_allowed( const char* command ) const {
+		return !m_development_gate || m_development_gate( m_development_gate_context, command );
+	}
+
 	void P2SR_CDECL EngineBridge::DebugTeleportCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge )
+		if( !bridge || !bridge->development_allowed( "p2sr_debug_teleport" ) )
 			return;
 		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_teleport needs sv_cheats 1\n" );
@@ -154,7 +160,7 @@ namespace p2sr {
 			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f\n", number, player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
 			               static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ) );
 		}
-		if( command.ArgC( ) == 1 )
+		if( command.ArgC( ) == 1 || !bridge->development_allowed( "p2sr_debug_drive" ) )
 			return;
 		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_drive needs sv_cheats 1\n" );
@@ -200,10 +206,11 @@ namespace p2sr {
 
 	// p2sr_debug_draw: a zone-style box around the player, a line along
 	// their view and a label at its end in the world overlay's look,
-	// following the player every frame; again turns it off.
+	// following the player every frame; again turns it off, which works in
+	// every mode.
 	void P2SR_CDECL EngineBridge::DebugDrawCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge )
+		if( !bridge || ( !bridge->m_debug_draw && !bridge->development_allowed( "p2sr_debug_draw" ) ) )
 			return;
 		bridge->m_debug_draw = !bridge->m_debug_draw;
 		if( !bridge->m_debug_draw )

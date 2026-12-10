@@ -500,6 +500,21 @@ namespace p2sr {
 			    return client.solo_coop_run( );
 		    },
 		    this );
+		// a game test run is never legal; its demos say so too (#978).
+		m_run_mode.set_test_mode( m_test_mode );
+		// development commands (#978): refused in Run mode, and one left on
+		// from practice marks the run.
+		m_run_mode.set_development_source(
+		    []( void* context ) {
+			    auto& client = *static_cast< Client* >( context );
+			    return client.m_engine.development_on( ) || client.m_fixes.coop_spawn( ).test( );
+		    },
+		    this );
+		m_engine.set_development_gate(
+		    []( void* context, const char* command ) {
+			    return static_cast< Client* >( context )->m_run_mode.allow_development( command, &console_print_line, nullptr );
+		    },
+		    this );
 	}
 
 	// the trigger editor and the trigger view: zones drawn in the world

@@ -24,12 +24,18 @@ namespace p2sr::tests {
 		// a run mode setup with every row installed, at its default. no row is
 		// pending approval since #769 but the modpacks, which have their own
 		// reason, so the fixes reason gives the line for what it can't name.
+		// the rules reason comes with fps_max at 1000 (#978).
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
-			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons };
-			setup.m_mode   = run_mode_t::run;
-			setup.m_values = default_features( );
+			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
+			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons, rules ? 1u : 0u };
+			setup.m_mode             = run_mode_t::run;
+			setup.m_values           = default_features( );
 			setup.m_available.fill( true );
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index )
+				setup.m_rule_values[ index ] = run_mode::rules[ index ].m_min;
+			if( rules )
+				setup.m_rule_values[ 0 ] = 1000.0f;
 			return setup;
 		}
 
@@ -63,7 +69,37 @@ namespace p2sr::tests {
 			};
 			return ok && fix_of( reason_t::practice ) == fix_t::run_mode && fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none && fix_of( reason_t::mods ) == fix_t::mods_off &&
-			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off;
+			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off && fix_of( reason_t::test_mode ) == fix_t::none &&
+			       fix_of( reason_t::development ) == fix_t::none && fix_of( reason_t::rules ) == fix_t::rule_value;
+		}
+
+		// each setting outside the rules is a line of its own whose button
+		// sets the nearest allowed value; test mode's line is there but never
+		// holds a start (#978).
+		bool test_rule_lines( ) {
+			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f, "fps_max, then cl_fov" );
+			preflight::setup_t setup = stock_setup( bit( reason_t::rules ) );
+			setup.m_badge.m_rules    = 3u;
+			setup.m_rule_values[ 1 ] = 150.0f;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count = lines_for( setup, lines );
+			const bool        rules = count == 2 && text_is( lines[ 0 ].m_title, "fps_max is outside the rules" ) &&
+			                   text_is( lines[ 0 ].m_note, "The rules allow 30\xE2\x80\x93"
+			                                               "999, so no attempt counts." ) &&
+			                   text_is( lines[ 0 ].m_button, "Set to 999" ) &&
+			                   lines[ 0 ].m_rule == 0 && lines[ 0 ].m_value == 999.0f && lines[ 0 ].m_counts && lines[ 0 ].m_can_fix && text_is( lines[ 1 ].m_title, "cl_fov is outside the rules" ) &&
+			                   text_is( lines[ 1 ].m_button, "Set to 140" ) && lines[ 1 ].m_value == 140.0f;
+
+			// test mode alone holds no start; beside practice, the key is practice's.
+			line_t            tested[ preflight::max_lines ]{ };
+			line_t            practice[ preflight::max_lines ]{ };
+			const std::size_t alone     = lines_for( stock_setup( bit( reason_t::test_mode ) ), tested );
+			const bool        no_hold   = alone == 1 && !tested[ 0 ].m_holds && !tested[ 0 ].m_can_fix && preflight::problem_key( tested, alone ) == 0;
+			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ), tested );
+			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
+			const bool        same_key  = both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) && preflight::problem_key( practice, practices ) != 0;
+
+			return rules && no_hold && same_key;
 		}
 
 		// a legal setup has no lines; the counting reasons come first, in the
@@ -153,6 +189,14 @@ namespace p2sr::tests {
 				actions.m_paused = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_paused;
 				};
+				// a setting set back inside the rules clears its line.
+				actions.m_set_variable = []( void* context, const char* name, float value ) {
+					auto& log = *static_cast< log_t* >( context );
+					log.m_log += std::string{ name } + " " + std::to_string( static_cast< int >( value ) ) + ";";
+					log.m_setup.m_badge.m_reasons &= ~bit( reason_t::rules );
+					log.m_setup.m_badge.m_rules = 0;
+					return true;
+				};
 				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
 			}
 
@@ -197,6 +241,21 @@ namespace p2sr::tests {
 			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 0;
 			screen.remove( );
 			return opened && lines && run && stays && fixed && none && legal && closed && !screen.open( );
+		}
+
+		// a setting outside the rules: its fix sets the nearest allowed
+		// value through the client, and the line goes (#978).
+		bool test_screen_rule_fix( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
+			preflight::PreflightScreen& screen = rig.m_screen;
+			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
+			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
+			screen.remove( );
+			return opened && fixed;
 		}
 
 		// from the menus a map starting closes it; over the pause menu the
@@ -420,7 +479,9 @@ namespace p2sr::tests {
 		    { "preflight legal setup and line order", &test_legal_and_order },
 		    { "preflight unverified fixes split", &test_fixes_split },
 		    { "preflight fixes that wait", &test_waiting },
+		    { "preflight rules and test mode lines", &test_rule_lines },
 		    { "preflight screen fixes lines", &test_screen_fixes },
+		    { "preflight screen sets a rule back", &test_screen_rule_fix },
 		    { "preflight screen closes with the game", &test_screen_closes },
 		    { "preflight repeat rule", &test_repeat_rule },
 		    { "preflight holds a run start with problems", &test_start_held },

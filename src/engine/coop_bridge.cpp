@@ -248,10 +248,15 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
+		// reading a slot is development (#978); -1 stops in every mode.
 		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
-		if( std::strcmp( text, "-1" ) == 0 || std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 )
-			bridge->m_client_view_slot = text[ 0 ] == '-' ? -1 : text[ 0 ] - '0';
-		else if( command.ArgC( ) != 1 ) {
+		if( std::strcmp( text, "-1" ) == 0 )
+			bridge->m_client_view_slot = -1;
+		else if( std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 ) {
+			if( !bridge->development_allowed( "p2sr_debug_client_player" ) )
+				return;
+			bridge->m_client_view_slot = text[ 0 ] - '0';
+		} else if( command.ArgC( ) != 1 ) {
 			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
 			return;
 		}
