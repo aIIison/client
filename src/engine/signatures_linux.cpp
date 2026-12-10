@@ -59,6 +59,11 @@ namespace p2sr::game {
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
+			// docs/re/crosshair.md, "When the game draws its crosshair" (#957,
+			// #968): this from the stack, the four bracket textures, then the
+			// client mode's virtual at +0x74.
+			signatures.crosshair_should_draw = "57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75";
+
 			// CFadeOutStartGame's start handler: call CUIGameData::Get, then
 			// InitiateSinglePlayerPlay with this on the stack (#107).
 			signatures.start_single_player           = "E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10";

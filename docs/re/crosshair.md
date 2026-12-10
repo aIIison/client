@@ -142,8 +142,28 @@ answer (`EngineBridge::crosshair_drawn`).
 - **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8`,
   from the start, unique in the module (checked on the file); the bridge also requires exactly one
   vtable slot, which it replaces with a call-through that keeps the answer.
-- **Linux:** not done: no Linux `client.so` was at hand. #968 ports it; until then the signature
-  is null there and the crosshair draws whenever a map is shown and the game isn't paused.
+- **Linux** (#968): `portal2/bin/linux32/client.so`, SHA-256
+  `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` (Portal 2 build 27196539,
+  the build the Windows file above is from), analysed in IDA 9 (headless idalib); the module is
+  stripped. The RTTI name `13CHUDQuickInfo` (`0x12e541c`) leads to its typeinfo (`0x12e542c`,
+  two bases: `11CHudElement` at offset 0, `N4vgui5PanelE` at `0x34`) and to the primary
+  vtable, CHudElement's part, whose functions start at `0x12e5838`. `CHUDQuickInfo::ShouldDraw`
+  is slot 12 there, `0x12e5868` -> `0xbc6e70`: the Windows slot 11 plus one, as the Itanium ABI
+  gives a class two destructor slots. It's cdecl (`this` on the stack). It checks the same
+  things in the same order:
+  1. the bracket textures at `+0x1a4`, `+0x19c`, `+0x1a8` and `+0x1a0`;
+  2. the client mode's virtual at `+0x74`, the Windows `+0x70` shifted by the same extra slot;
+  3. `GetLocalPlayer( -1 )`;
+  4. the `crosshair` cvar's int at `+0x30`;
+  5. the radial menu (`0xd486f0`);
+  6. the observer mode, through player virtual `+0x608` for the split-screen slot from engine
+     client virtual `+0x1fc`, and the observer target (`+0x16a0`);
+  7. `CHudElement::ShouldDraw` (`0xb1a010`);
+  8. engine client virtual `+0x6c`, negated.
+- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75`,
+  from the start through the client mode's call: one match in `client.so` (IDA's byte search),
+  and one vtable slot holds the function (`0x12e5868`). The field offsets, branch lengths and
+  call displacements are wildcarded.
 - **Not covered by it:** the pause menu. Observed in game: the answer stays yes with the pause menu
   open, so the feature also hides while `game_state_t::m_paused` is set. Whether Paint draws
   nothing without a weapon wasn't settled from the code: Paint reads the active weapon at its
