@@ -418,12 +418,29 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	bool exit_door( const demos::gate_t& gate ) noexcept {
-		return gate.m_kind == demos::gate_kind_t::door && std::strcmp( gate.m_name, "@exit_door" ) == 0;
+	bool waits_for( const demos::gate_t& gate ) noexcept {
+		return gate.m_kind != demos::gate_kind_t::portal;
 	}
 
-	bool opens( const char* input ) noexcept {
-		return std::strcmp( input, "Open" ) == 0;
+	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept {
+		const auto is = []( const char* one, const char* other ) {
+			return std::strcmp( one, other ) == 0;
+		};
+		const std::size_t length = std::strlen( gate );
+		const bool        whole  = is( target, gate );
+		switch( kind ) {
+		case demos::gate_kind_t::door:
+			if( !whole && ( std::strncmp( target, gate, length ) != 0 || target[ length ] != '-' ) )
+				return false;
+			return is( input, "Open" ) || ( is( input, "Disable" ) && is( class_name, "func_brush" ) );
+		case demos::gate_kind_t::fizzler:
+			return whole && is( input, "Disable" );
+		case demos::gate_kind_t::mover:
+			return whole && ( is( input, "Open" ) || is( input, "Close" ) || is( input, "SetPosition" ) );
+		case demos::gate_kind_t::portal:
+			break;
+		}
+		return false;
 	}
 
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {
@@ -525,10 +542,11 @@ namespace p2sr::recorded_partner {
 		return m_source_set;
 	}
 
-	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate, std::int32_t after ) {
+	void Replay::hold( std::int32_t tick, std::int32_t ticks, const char* gate, demos::gate_kind_t kind, std::int32_t after ) {
 		replay_hold_t hold{ };
 		hold.m_tick   = tick;
 		hold.m_ticks  = ticks;
+		hold.m_kind   = kind;
 		hold.m_after  = std::max( after, 0 );
 		hold.m_opened = -1;
 		copy_text( hold.m_gate, sizeof( hold.m_gate ), gate );
@@ -538,13 +556,13 @@ namespace p2sr::recorded_partner {
 		m_holds.insert( at, hold );
 	}
 
-	void Replay::gate_opened( const char* gate, std::int32_t server_tick ) {
+	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || std::strcmp( hold.m_gate, gate ) != 0 )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate, hold.m_kind, target, class_name, input ) )
 				continue;
 			hold.m_opened = server_tick;
-			console_print( "[p2sr] %s: %s opened at server tick %d; the run waited for it at run tick %d, %d ticks after it opened\n", m_name, gate, server_tick, hold.m_tick,
-			               hold.m_after );
+			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate,
+			               server_tick, input, target, hold.m_tick, hold.m_after );
 		}
 	}
 
