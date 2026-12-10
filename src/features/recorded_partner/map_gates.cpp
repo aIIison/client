@@ -12,6 +12,14 @@ namespace p2sr::recorded_partner {
 		constexpr demos::gate_kind_t kinds[]{ demos::gate_kind_t::door, demos::gate_kind_t::fizzler, demos::gate_kind_t::mover, demos::gate_kind_t::portal,
 		                                      demos::gate_kind_t::pickup };
 
+		const map_gate_t* listed( const std::vector< map_gate_t >& list, const char* name ) noexcept {
+			for( const map_gate_t& gate : list ) {
+				if( gate.m_name == name )
+					return &gate;
+			}
+			return nullptr;
+		}
+
 		// "airlock_1-door2" is the second door of an airlock: "airlock door 2".
 		bool airlock_door( const char* name, char* text, std::size_t size ) {
 			const auto digits = []( const char* at ) {
@@ -33,14 +41,6 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	const map_gate_t* map_gate( const std::vector< map_gate_t >& list, const char* name ) noexcept {
-		for( const map_gate_t& gate : list ) {
-			if( gate.m_name == name )
-				return &gate;
-		}
-		return nullptr;
-	}
-
 	bool read_map_gates( const std::string& text, std::vector< map_gate_t >& gates, std::string& error ) {
 		gates.clear( );
 		json::value_t root;
@@ -57,27 +57,17 @@ namespace p2sr::recorded_partner {
 			gate.m_name  = json::text( entry, "name" );
 			gate.m_label = json::text( entry, "label" );
 			gate.m_skip  = json::boolean( entry, "skip" );
-			gate.m_input = json::text( entry, "input" );
 			if( gate.m_name.empty( ) ) {
 				error = "a gate without a name";
 				return false;
 			}
-			const std::int64_t window = json::integer( entry, "window" );
-			if( window < 0 || window > hold_give_up || gate.m_input.size( ) >= sizeof( replay_hold_t::m_input ) ) {
-				error = "gate " + gate.m_name + " has an input longer than 31 characters or a window outside 0 to " + std::to_string( hold_give_up ) + " ticks";
-				return false;
-			}
-			gate.m_window = static_cast< std::int32_t >( window );
 
-			// an input says what opens it: a door's hold unless a kind is given.
-			std::string          kind     = json::text( entry, "kind" );
+			const std::string    kind     = json::text( entry, "kind" );
 			const json::value_t* position = json::member( entry, "position" );
-			if( kind.empty( ) && !position && gate.m_input.empty( ) ) {
+			if( kind.empty( ) && !position ) {
 				gates.push_back( gate );
 				continue;
 			}
-			if( kind.empty( ) && !gate.m_input.empty( ) )
-				kind = demos::gate_kind_name( demos::gate_kind_t::door );
 			const auto found = std::find_if( std::begin( kinds ), std::end( kinds ), [ & ]( demos::gate_kind_t one ) {
 				return kind == demos::gate_kind_name( one );
 			} );
@@ -85,7 +75,7 @@ namespace p2sr::recorded_partner {
 			    std::any_of( position->m_items.begin( ), position->m_items.end( ), []( const json::value_t& axis ) {
 				    return axis.m_type != json::type_t::number;
 			    } ) ) {
-				error = "gate " + gate.m_name + " needs a kind (door, fizzler, mover) or an input, and a position [ x, y, z ]";
+				error = "gate " + gate.m_name + " needs a kind (door, fizzler, mover) and a position [ x, y, z ]";
 				return false;
 			}
 			gate.m_kind     = *found;
@@ -100,7 +90,7 @@ namespace p2sr::recorded_partner {
 	void apply_map_gates( const std::vector< map_gate_t >& list, const replay_demo_t& demo, std::vector< run_hold_t >& holds ) {
 		holds.erase( std::remove_if( holds.begin( ), holds.end( ),
 		                             [ & ]( const run_hold_t& hold ) {
-			                             const map_gate_t* gate = map_gate( list, hold.m_gate.m_name );
+			                             const map_gate_t* gate = listed( list, hold.m_gate.m_name );
 			                             return gate && gate->m_skip;
 		                             } ),
 		             holds.end( ) );
@@ -125,7 +115,7 @@ namespace p2sr::recorded_partner {
 
 	void wait_cue( const demos::gate_t& gate, const std::vector< map_gate_t >& list, char* text, std::size_t size ) {
 		char              what[ 96 ]{ };
-		const map_gate_t* entry = map_gate( list, gate.m_name );
+		const map_gate_t* entry = listed( list, gate.m_name );
 		if( entry && !entry->m_label.empty( ) )
 			copy_text( what, entry->m_label.c_str( ) );
 		else if( gate.m_kind == demos::gate_kind_t::door && std::strcmp( gate.m_name, "@exit_door" ) == 0 )

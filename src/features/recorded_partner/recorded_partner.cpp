@@ -312,13 +312,6 @@ namespace p2sr::recorded_partner {
 		run_holds( demo, holds );
 		apply_map_gates( m_map_gates, demo, holds );
 		for( const run_hold_t& hold : holds ) {
-			const map_gate_t* listed = map_gate( m_map_gates, hold.m_gate.m_name );
-			if( listed && !listed->m_input.empty( ) ) {
-				m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after, listed->m_input.c_str( ), listed->m_window );
-				console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run) for %s on %s, the player's half, one at most %d ticks old (0: any)\n",
-				               hold.m_tick, hold.m_tick - demo.m_run_start, listed->m_input.c_str( ), hold.m_gate.m_name, listed->m_window );
-				continue;
-			}
 			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
 			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
 			               hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
@@ -424,11 +417,15 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	// a gate the partner waits for opened in our game.
+	// a gate the partner waits for opened in our game, or one of its run's
+	// outcomes happened there (#1004).
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_target_name && event.m_class_name && event.m_input_name )
-			partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, event.m_parameter ? event.m_parameter : "" );
+		if( !partner.armed( ) || !event.m_target_name || !event.m_class_name || !event.m_input_name )
+			return;
+		const char* parameter = event.m_parameter ? event.m_parameter : "";
+		partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, parameter );
+		partner.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
 	}
 
 	// where the partner's portals land, to compare with the run's; the

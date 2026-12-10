@@ -101,8 +101,7 @@ gate whose place isn't known, or that the path never came near, gets no hold (as
 Live, a gate is open when its entity received its opening input (`entity_input` by name: `Open`,
 `Disable` for a player block or fizzler, the proxy relays, `SetAnimation open` for a prop exit
 door; names and inputs in any case, #1000), or, for a portal, when the player placed one within
-reach of the run's. A gate in the map's list can wait for another input instead: the player's
-half of something both robots do, such as Fling Crushers' first button (#1000).
+reach of the run's.
 
 ### How it waits
 

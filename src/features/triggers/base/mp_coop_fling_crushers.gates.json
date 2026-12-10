@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "map": "mp_coop_fling_crushers",
-  "gates": [
-    { "name": "button_timer_2", "label": "your button", "input": "Press", "window": 60, "position": [ 4000, -128, 224 ] }
-  ]
-}

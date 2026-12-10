@@ -15,6 +15,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_lag.cpp
   src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp
+  src/features/demos/demo_presses.cpp
   src/features/demos/demo_runner.cpp
   src/features/demos/demo_signals.cpp
   src/features/demos/demo_signature.cpp
@@ -78,6 +79,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame_screen/fullgame_screen.cpp
   src/features/practice_screen/practice_screen.cpp
   src/features/recorded_partner/map_gates.cpp
+  src/features/recorded_partner/outcomes.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/recorded_partner.cpp
   src/features/recorded_partner/replay.cpp
