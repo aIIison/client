@@ -61,6 +61,13 @@ namespace p2sr::demos {
 		run_mode::badge_t                            m_badge;  // the run badge now
 	};
 
+	// a loaded native mod as a seal records it: its id and its library's
+	// SHA-256 as hex.
+	struct stamp_mod_t {
+		std::string m_id;
+		std::string m_sha256;
+	};
+
 	struct stamps_sources_t {
 		Events*                    m_events;
 		StampSink*                 m_sink;
@@ -76,6 +83,10 @@ namespace p2sr::demos {
 
 		// wall clock in milliseconds; null uses the system clock.
 		std::int64_t ( *m_unix_milliseconds )( ){ };
+
+		// the loaded native mods (the mod loader's), asked as a recording
+		// stops, with m_context. null: the seal says unknown_value.
+		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -93,6 +104,10 @@ namespace p2sr::demos {
 
 	// the badge fields of a seal: the level's class and the reasons' texts.
 	void badge_fields( run_mode::badge_level_t level, std::uint32_t reasons, stamp::seal_fields_t& fields );
+
+	// the native mods field of a seal: "<id> <sha256>" each, ", " between
+	// them, or "none".
+	std::string mods_field( const std::vector< stamp_mod_t >& mods );
 
 	class DemoStamps {
 	public:

@@ -104,7 +104,8 @@ practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the chang
 anyone can edit a demo and compute it again. So every demo the client records is also signed
 (Ed25519, `src/features/demos/demo_signature.h`): after the stop come the stamp fields
 `p2sr_build`, `p2sr_badge` (the run badge's worst level in the recording), `p2sr_badge_reasons`,
-`p2sr_test_mode` and `p2sr_native_mods` (the last two read "unknown" until #984), then
+`p2sr_test_mode` ("unknown" until #984) and `p2sr_native_mods` (each loaded native mod's id and
+library SHA-256, from the mod loader), then
 `p2sr_signature`, then the CRC frame. The signature covers the SHA-256 of the demo before the
 fields, the fields byte for byte and the client binaries' checksum; the CRC frame must be the
 one the seal wrote. The Demos screen's Signature row and `p2sr_demo_verify` say one of:

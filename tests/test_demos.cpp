@@ -1927,6 +1927,10 @@ namespace p2sr::tests {
 				for( std::size_t index = 0; index < feature_count; ++index )
 					state.m_features[ index ] = { feature_table[ index ].m_default, true, feature_table[ index ].m_default != 0 };
 			};
+			sources.m_native_mods = []( void*, std::vector< demos::stamp_mod_t >& mods ) {
+				mods.push_back( { "hud_value", std::string( 64, 'a' ) } );
+				mods.push_back( { "timer_extra", std::string( 64, 'b' ) } );
+			};
 			const bool installed = stamps.install( sources );
 
 			// the timer starts before the recording takes data: its entry waits.
@@ -1970,7 +1974,8 @@ namespace p2sr::tests {
 			// the seal keeps the worst badge of the recording, practice here.
 			const stamp::seal_fields_t fields = stamps.seal_fields( );
 			const bool                 sealed = fields.m_badge == "practice" && fields.m_badge_reasons == run_mode::reason_text( run_mode::reason_t::practice ) &&
-			                    fields.m_test_mode == stamp::unknown_value && fields.m_mods == stamp::unknown_value;
+			                    fields.m_test_mode == stamp::unknown_value && fields.m_mods == "hud_value " + std::string( 64, 'a' ) + ", timer_extra " + std::string( 64, 'b' ) &&
+			                    demos::mods_field( { } ) == "none";
 
 			// read back: every entry, the run's result and the summary.
 			add_frame( sink.m_bytes, 7, 60 );

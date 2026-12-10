@@ -91,6 +91,14 @@ namespace p2sr::demos {
 			fields.m_badge_reasons = "none";
 	}
 
+	std::string mods_field( const std::vector< stamp_mod_t >& mods ) {
+		std::string field;
+		for( const stamp_mod_t& mod : mods )
+			field += ( field.empty( ) ? "" : ", " ) + mod.m_id + " " + mod.m_sha256;
+
+		return field.empty( ) ? "none" : field;
+	}
+
 	// ---- DemoStamps ---------------------------------------------------------------
 
 	DemoStamps::~DemoStamps( ) {
@@ -185,11 +193,15 @@ namespace p2sr::demos {
 	}
 
 	stamp::seal_fields_t DemoStamps::seal_fields( ) const {
-		// test mode (#978) and the native mods (#979) stay unknown_value
-		// until their getters are wired in (#984).
+		// test mode stays unknown_value until #978's getter is wired in (#984).
 		stamp::seal_fields_t fields;
 		if( m_badge_seen )
 			badge_fields( m_badge_level, m_badge_reasons, fields );
+		if( m_sources.m_native_mods ) {
+			std::vector< stamp_mod_t > mods;
+			m_sources.m_native_mods( m_sources.m_context, mods );
+			fields.m_mods = mods_field( mods );
+		}
 
 		return fields;
 	}
