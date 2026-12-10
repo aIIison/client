@@ -459,7 +459,7 @@ namespace p2sr::recorded_partner {
 
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept {
 		return gate.m_kind == demos::gate_kind_t::portal && event.m_player != partner && event.m_portal + 1 == gate.m_portal &&
-		       apart( event.m_position, gate.m_position ) <= gate_reach;
+		       apart( event.m_position, gate.m_position ) <= portal_reach;
 	}
 
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {

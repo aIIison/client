@@ -268,6 +268,10 @@ namespace p2sr::recorded_partner {
 
 	// how near a gate's middle, in units, the run's path went through it.
 	inline constexpr float gate_reach{ 128.0f };
+	// how near the run's a player's portal must land to be the one it went
+	// through or waited for, in units: a portal is 64 wide, and on Lasers
+	// blue's next pair lands 71 and 108 units from its first (#965).
+	inline constexpr float portal_reach{ 48.0f };
 	// the ticks after a gate opened in the run that are always played
 	// before waiting for it: what the player did then may be what opened it
 	// (its own way up to the exit door), and then it opens in our game too.
@@ -294,7 +298,7 @@ namespace p2sr::recorded_partner {
 	// object picked up (#965).
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept;
 	// a portal placed in our game by the player (not the partner) that
-	// opens a portal gate: the same one of the pair, within gate_reach of
+	// opens a portal gate: the same one of the pair, within portal_reach of
 	// the run's (#965).
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
 

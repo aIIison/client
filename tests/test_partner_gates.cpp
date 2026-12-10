@@ -411,7 +411,7 @@ namespace p2sr::tests {
 			portal_placed_event_t placed{ };
 			placed.m_player      = 0;
 			placed.m_portal      = 1;
-			placed.m_position    = { 150.0f, 40.0f, 0.0f };
+			placed.m_position    = { 130.0f, 20.0f, 0.0f };
 			const bool player    = opens( portal, placed, 1 );
 			placed.m_portal      = 0;
 			const bool other_one = opens( portal, placed, 1 );
@@ -419,7 +419,7 @@ namespace p2sr::tests {
 			placed.m_player      = 1;
 			const bool own       = opens( portal, placed, 1 );
 			placed.m_player      = 0;
-			placed.m_position    = { 300.0f, 0.0f, 0.0f };
+			placed.m_position    = { 171.0f, 0.0f, 0.0f };
 			const bool far       = opens( portal, placed, 1 );
 			const bool kinds     = player && !other_one && !own && !far && !opens( door, placed, 1 ) &&
 			                   opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Use" ) &&
