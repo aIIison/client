@@ -36,8 +36,8 @@ would draw its own crosshair: not without the HUD's crosshair (before the portal
 dead, in cutscenes and camera views, during loading), and not in the pause menu.
 **Means:** #957: the engine bridge keeps the stock crosshair's own draw check's answer
 (`EngineBridge::crosshair_drawn`, docs/re/crosshair.md), and the crosshair feature also hides
-while the game is paused, which that check doesn't cover. Without the check (Linux until #968,
-or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
+while the game is paused, which that check doesn't cover. Without the check (a build where it
+isn't found) the crosshair draws as before and `p2sr_status` says why. The
 wiki's crosshair section says so.
 
 ### 2026-12-09 · maintainer · The portal indicator can be turned off completely
