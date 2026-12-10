@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 // the rules' limits that the run badge reads (docs/verification.md, R-cmd
 // and R-misc): every row of the command list that names a game setting the
@@ -11,7 +12,7 @@
 // docs/verification.md.
 namespace p2sr::run_mode {
 	// how a rule reads its value.
-	enum class rule_kind_t : unsigned char {
+	enum class rule_kind_t : std::uint8_t {
 		// between m_min and m_max; only whole numbers with m_whole (the list
 		// gives "0, 1").
 		range,
