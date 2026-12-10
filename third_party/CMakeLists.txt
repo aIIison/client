@@ -84,6 +84,18 @@ p2sr_configure_third_party(stb_image)
 target_include_directories(stb_image SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
 target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
 
+# Monocypher, for the demo signature (#980): the core and its optional
+# RFC 8032 Ed25519 (SHA-512), which openssl's ed25519 keys match.
+add_library(monocypher STATIC
+  monocypher/monocypher.c
+  monocypher/optional/monocypher-ed25519.c
+)
+p2sr_configure_third_party(monocypher)
+target_include_directories(monocypher SYSTEM PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/monocypher"
+  "${CMAKE_CURRENT_SOURCE_DIR}/monocypher/optional"
+)
+
 # RmlUi Core with its default (FreeType) font engine. Lua, SVG, Lottie and
 # the samples aren't vendored.
 add_library(rmlui STATIC

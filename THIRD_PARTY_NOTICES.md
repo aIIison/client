@@ -14,6 +14,7 @@ in the files named in each section.
 | FreeType | 2.15.0 | `third_party/freetype/` | FreeType License (FTL) |
 | SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
 | stb_image | 2.34, commit `6b5799b` | `third_party/stb/` | Public domain or MIT (dual) |
+| Monocypher | 4.0.3 | `third_party/monocypher/` | BSD-2-Clause or CC0-1.0 (dual) |
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
@@ -113,6 +114,20 @@ folder's files with the same selection, and update its section here.
   `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. Only the
   crosshair and quickhud images (#781) use it.
 - **License:** the end of `stb_image.h`: public domain (Unlicense) or MIT, at the user's choice.
+
+## Monocypher 4.0.3
+
+- **Source:** https://monocypher.org/download/monocypher-4.0.3.tar.gz
+- **SHA-512 of the archive:** `40904ada5c7ee4f7741733e38b69a30a4b0561cbffba5ffe7c2dce16136d540251ec0d9056ff606510d3b5b708fb8a40db7e0870d4a0b2dc17ba2bfb880f8965`
+  (940,390 bytes)
+- **Verified:** the archive's SHA-512 matches the `monocypher-4.0.3.tar.gz.sha512` published next
+  to it on https://monocypher.org/download/.
+- **Vendored:** `src/monocypher.c`, `src/monocypher.h`, `src/optional/monocypher-ed25519.c` and
+  `src/optional/monocypher-ed25519.h` (into `monocypher/` and `monocypher/optional/`), and
+  `LICENCE.md`, unmodified. Not vendored: the tests, the documentation and the makefile.
+- **Built as:** static library `monocypher`. Only the demo signature (#980,
+  `src/features/demos/demo_signature.cpp`) uses it: RFC 8032 Ed25519 from the optional file.
+- **License:** `third_party/monocypher/LICENCE.md`: BSD-2-Clause or CC0-1.0, at the user's choice.
 
 ## DXVK-native headers (DXVK v3.0.2)
 
