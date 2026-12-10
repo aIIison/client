@@ -1500,6 +1500,37 @@ namespace p2sr::tests {
 			return carried;
 		}
 
+		// #1009: a portal the client moved to a portal gate's place with
+		// NewLocation (a driven player's portal placed for it, #1007) opens
+		// the partner's hold there as a shot would; one elsewhere, another
+		// input or another class doesn't.
+		bool test_portal_moved_opens( ) {
+			using namespace recorded_partner;
+			gate_t portal       = named( "orange portal 1", gate_kind_t::portal );
+			portal.m_portal     = 1;
+			portal.m_position   = { -10242.6f, -544.0f, 56.0f };
+			const bool function = moved_to( portal, "prop_portal", "NewLocation", "-10242.600 -544.000 56.000 0.000 270.000 0.000" ) &&
+			                      moved_to( portal, "prop_portal", "newlocation", "-10230 -544 60 0 270 0" ) &&
+			                      !moved_to( portal, "prop_portal", "NewLocation", "-10142.6 -544.0 56.0 0 270 0" ) &&
+			                      !moved_to( portal, "prop_portal", "SetActivatedState", "-10242.6 -544.0 56.0 0 270 0" ) &&
+			                      !moved_to( portal, "prop_weighted_cube", "NewLocation", "-10242.6 -544.0 56.0 0 270 0" ) &&
+			                      !moved_to( portal, "prop_portal", "NewLocation", "-10242.6 -544.0" ) &&
+			                      !moved_to( named( "@exit_door", gate_kind_t::door ), "prop_portal", "NewLocation", "0 0 0 0 0 0" );
+
+			hold_rig_t rig;
+			rig.m_replay.hold( 620, portal, 0 );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1100 );
+			rig.m_replay.gate_opened( "", "prop_portal", "NewLocation", 1100, "-10142.600 -544.000 56.000 0.000 270.000 0.000" );
+			const bool elsewhere = !rig.m_replay.holds( )[ 0 ].m_open && rig.m_replay.holds( )[ 0 ].m_opened < 0;
+			rig.m_replay.gate_opened( "", "prop_portal", "NewLocation", 1101, "-10242.600 -544.000 56.000 0.000 270.000 0.000" );
+			rig.follow( 1101, 1110 );
+			const bool opened = rig.m_replay.holds( )[ 0 ].m_open && rig.m_replay.waited( ) == 81;
+			if( !( function && elsewhere && opened ) )
+				std::printf( "    portal moved opens: function %d elsewhere %d opened %d (waited %d)\n", function, elsewhere, opened, rig.m_replay.waited( ) );
+			return function && elsewhere && opened;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
@@ -1522,6 +1553,7 @@ namespace p2sr::tests {
 		    { "partner gates portal fallback", test_portal_fallback },
 		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
+		    { "partner gates portal moved opens", test_portal_moved_opens },
 		};
 	}
 

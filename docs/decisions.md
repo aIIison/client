@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-11 · maintainer · The recorded partner gets fixed until it works perfectly
+**Decision:** The maintainer approved working through every partner problem that is left, without
+stopping to ask in between, until the partner plays all ten WR-demo coop maps through cleanly
+with the partner on either robot. Fixes go to the replay's causes, not to single maps, unless a
+map needs something its demos don't hold.
+**Means:** #1009: `tests/game/partner_full_runs.ps1` plays the twenty runs; the results table and
+each fix are in docs/recorded_partner.md, "Full runs on the ten maps (#1009)".
+
 ### 2026-12-10 · maintainer · The recorded partner's portals land where the run's did
 **Decision:** Every portal the partner's run placed should end up where the run had it. Where the
 partner's own shot still lands elsewhere, or not at all, the client puts the partner's portal of

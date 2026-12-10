@@ -520,6 +520,23 @@ namespace p2sr::recorded_partner {
 		       apart( event.m_position, gate.m_position ) <= portal_reach;
 	}
 
+	bool moved_to( const demos::gate_t& gate, const char* class_name, const char* input, const char* parameter ) {
+		if( gate.m_kind != demos::gate_kind_t::portal || !equal_without_case( class_name, "prop_portal" ) || !equal_without_case( input, "NewLocation" ) || !parameter )
+			return false;
+		double      place[ 3 ]{ };
+		const char* at = parameter;
+		for( double& value : place ) {
+			while( *at == ' ' )
+				++at;
+			const char* end = std::strchr( at, ' ' );
+			if( !end || !parse_decimal( std::string( at, end ), value ) )
+				return false;
+			at = end;
+		}
+		const vector_t position{ static_cast< float >( place[ 0 ] ), static_cast< float >( place[ 1 ] ), static_cast< float >( place[ 2 ] ) };
+		return apart( position, gate.m_position ) <= portal_reach;
+	}
+
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {
 		const vector_t& at = gate.m_position;
 		if( at.m_x == 0.0f && at.m_y == 0.0f && at.m_z == 0.0f )
@@ -843,7 +860,8 @@ namespace p2sr::recorded_partner {
 
 	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick, const char* parameter ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter ) )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 ||
+			    !( opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter ) || moved_to( hold.m_gate, class_name, input, parameter ) ) )
 				continue;
 			hold.m_opened = server_tick;
 			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,

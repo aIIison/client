@@ -495,6 +495,13 @@ namespace p2sr::recorded_partner {
 	// the run's (#965).
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
 
+	// a portal moved to a portal gate's place, within portal_reach, by its
+	// NewLocation input ("x y z pitch yaw roll"): the client places a portal
+	// of a run that way when its shot didn't land (#1007), with no
+	// portal_placed event, so a driven player's placed portal opens the
+	// partner's hold as its shot would have (#1009).
+	bool moved_to( const demos::gate_t& gate, const char* class_name, const char* input, const char* parameter );
+
 	// a run's moment is on the ground when it goes up or down no faster
 	// than this, in units a second.
 	inline constexpr float standing_speed{ 4.0f };
