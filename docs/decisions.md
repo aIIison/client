@@ -25,6 +25,12 @@ In such a session the pause menu's Select chamber reads "Back to the Practice sc
 the map for it, except in an online coop session, where it keeps its in-session list so the
 partner isn't dropped. Leaving to the menu opens no list, so nothing changes there.
 
+### 2026-12-10 · maintainer · Skip ahead to me is on by default
+**Decision:** The recorded partner's Skip ahead to me setting (#967) should be on unless the
+player turns it off.
+**Means:** `recorded_partner_skip` defaults to on; `docs/recorded_partner.md` says so. A player
+who saved it off keeps it off.
+
 ### 2026-12-10 · maintainer · The release demo signing key exists
 **Decision:** The maintainer made the release key pair for demo signatures and added its seed as
 the `P2SR_DEMO_SIGNING_KEY` repository secret.

@@ -722,7 +722,7 @@ was moved back to its run 8 times".
 
 ## Skipping ahead to the player (#967)
 
-**Skip ahead to me** (`recorded_partner_skip`, off by default) is a row on the Practice screen's
+**Skip ahead to me** (`recorded_partner_skip`, on by default since 2026-12-10) is a row on the Practice screen's
 Recorded partner part, under Wait for me, and in Settings > Practice > Recorded partner. It
 works with Wait for me: without holds there is no gate to skip to. Like the rest of the partner
 it is practice only.
