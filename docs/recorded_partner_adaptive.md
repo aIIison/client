@@ -99,8 +99,10 @@ gate whose place isn't known, or that the path never came near, gets no hold (as
 #963).
 
 Live, a gate is open when its entity received its opening input (`entity_input` by name: `Open`,
-`Disable` for a player block or fizzler, the proxy relays), or, for a portal, when the player
-placed one within reach of the run's.
+`Disable` for a player block or fizzler, the proxy relays, `SetAnimation open` for a prop exit
+door; names and inputs in any case, #1000), or, for a portal, when the player placed one within
+reach of the run's. A gate in the map's list can wait for another input instead: the player's
+half of something both robots do, such as Fling Crushers' first button (#1000).
 
 ### How it waits
 
@@ -136,7 +138,7 @@ read with it. The splits compare as today.
 
 | Case | What happens |
 |---|---|
-| A gate that never opens (the player took another route, or the map's state differs) | the partner waits. After 10 s a cue says what it waits for ("Waiting for airlock door 1"). It never teleports through |
+| A gate that never opens (the player took another route, or the map's state differs) | the partner waits. After 10 s a cue says what it waits for ("Waiting for airlock door 1"). After 60 s past the run's own wait there (`hold_give_up`, #1000) it gives up, says so in the log and goes on with its run |
 | A gate seen in neither demo (a logic-only dependency) | no hold. Today's behaviour, pull-backs included. The per-map list can add it |
 | A resend taken for a change | an open gate is checked against the live state too. A gate already open in our game doesn't hold |
 | The partner off its path while held (pushed by the player or a cube) | steered back to the hold point within reach. Beyond it, moved back to the hold point, not past the gate |
