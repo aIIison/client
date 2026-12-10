@@ -474,7 +474,8 @@ namespace p2sr::tests {
 			command_source_fn_t        m_source{ };
 			void*                      m_source_context{ };
 			std::vector< std::string > m_signals;
-			bool                       m_moved{ };     // the last teleport moved it
+			bool                       m_moved{ };  // the last teleport moved it
+			vector_t                   m_moved_to{ };
 			vector_t                   m_velocity{ };  // the last teleport's
 
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
@@ -488,6 +489,8 @@ namespace p2sr::tests {
 				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* velocity ) {
 					auto& rig   = *static_cast< hold_rig_t* >( context );
 					rig.m_moved = position != nullptr;
+					if( position )
+						rig.m_moved_to = *position;
 					if( velocity )
 						rig.m_velocity = *velocity;
 					return true;
@@ -650,16 +653,20 @@ namespace p2sr::tests {
 		}
 
 		// #965: waiting, the partner never stands in the other player: with
-		// them within player_clearance of its spot it walks back along its
-		// run to where it is clear of them, and once they are well away to
-		// its spot again, no faster than clear_speed and never pulled back. not back through a portal, nor to a spot in the air.
+		// them in its spot it waits back along its run where it is clear of
+		// them (put there at once if it is in them), and once they are well
+		// away it walks to its spot again, no faster than clear_speed and
+		// never pulled back. not back through a portal, nor to a spot in the air.
 		bool test_wait_clear_of_player( ) {
 			using namespace recorded_partner;
 			const replay_demo_t walk = walking_run( );
 			vector_t            spot{ };
-			const bool          found  = clear_spot( walk.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot ) && spot.m_x == 1.0f;
-			const bool          clear  = clear_spot( walk.m_moments, 640, { 200.0f, 0.0f, 0.0f }, spot ) && spot.m_x == 40.0f;
-			replay_demo_t       portal = walk;
+			const bool          found = clear_spot( walk.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot ) && spot.m_x == 1.0f;
+			const bool          clear = clear_spot( walk.m_moments, 640, { 200.0f, 0.0f, 0.0f }, spot ) && spot.m_x == 40.0f;
+			// in the air above its path, or on a floor below it.
+			const bool    above  = clear_spot( walk.m_moments, 640, { 60.0f, 10.0f, 30.0f }, spot ) && spot.m_x == 21.0f;
+			const bool    below  = clear_spot( walk.m_moments, 640, { 40.0f, 0.0f, -80.0f }, spot ) && spot.m_x == 40.0f;
+			replay_demo_t portal = walk;
 			for( demos::demo_moment_t& moment : portal.m_moments ) {
 				if( moment.m_tick > 620 )
 					moment.m_position.m_x += 950.0f;
@@ -687,7 +694,8 @@ namespace p2sr::tests {
 			other.m_known    = true;
 			other.m_position = { 40.0f, 10.0f, 0.0f };
 			replay.watch( other );
-			const bool back  = at( 1046, 40.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x + clear_speed ) < 0.01f && replay.pull_backs( ) == 0;
+			// in them already: put clear at once, not a pull-back.
+			const bool back  = at( 1046, 40.0f ) == follow_t::none && rig.m_moved && rig.m_moved_to.m_x == 1.0f && rig.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
 			const bool stays = at( 1047, 1.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x ) < 0.01f;
 			// a little away, still near: it stays clear.
 			other.m_position = { 70.0f, 10.0f, 0.0f };
@@ -696,11 +704,11 @@ namespace p2sr::tests {
 			other.m_position = { 200.0f, 0.0f, 0.0f };
 			replay.watch( other );
 			const bool again = at( 1049, 1.0f ) == follow_t::none && !rig.m_moved && std::fabs( rig.m_velocity.m_x - clear_speed ) < 0.01f && replay.pull_backs( ) == 0;
-			if( !( found && clear && no_portal && no_air && started && back && stays && near && again ) )
-				std::printf( "    wait clear: found %d (%.0f) clear %d portal %d air %d started %d back %d (%.0f, %u) stays %d near %d again %d\n", found,
-				             static_cast< double >( spot.m_x ), clear, no_portal, no_air, started, back, static_cast< double >( rig.m_velocity.m_x ), replay.pull_backs( ),
+			if( !( found && clear && above && below && no_portal && no_air && started && back && stays && near && again ) )
+				std::printf( "    wait clear: found %d (%.0f) clear %d above %d below %d portal %d air %d started %d back %d (%.0f, %u) stays %d near %d again %d\n", found,
+				             static_cast< double >( spot.m_x ), clear, above, below, no_portal, no_air, started, back, static_cast< double >( rig.m_velocity.m_x ), replay.pull_backs( ),
 				             stays, near, again );
-			return found && clear && no_portal && no_air && started && back && stays && near && again;
+			return found && clear && above && below && no_portal && no_air && started && back && stays && near && again;
 		}
 
 		constexpr test_t tests[]{

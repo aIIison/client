@@ -765,6 +765,10 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	bool too_near( const vector_t& one, const vector_t& other ) noexcept {
+		return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y ) < player_clearance && std::fabs( one.m_z - other.m_z ) < player_height;
+	}
+
 	bool clear_spot( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& other, vector_t& spot ) noexcept {
 		auto moment = std::upper_bound( moments.begin( ), moments.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
 			return wanted < one.m_tick;
@@ -781,7 +785,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( apart( moment->m_position, from ) > clear_back_reach )
 				return false;
-			if( std::fabs( moment->m_velocity.m_z ) <= standing_speed && apart( moment->m_position, other ) >= player_clearance ) {
+			if( std::fabs( moment->m_velocity.m_z ) <= standing_speed && !too_near( moment->m_position, other ) ) {
 				spot = moment->m_position;
 				return true;
 			}
@@ -955,7 +959,7 @@ namespace p2sr::recorded_partner {
 			// are well away (#965).
 			if( m_watched.m_known ) {
 				const vector_t& standing = m_clearing ? m_clear_at : path.m_position;
-				if( apart( m_watched.m_position, standing ) < player_clearance ) {
+				if( too_near( m_watched.m_position, standing ) ) {
 					const bool was = m_clearing;
 					m_clearing     = clear_spot( m_demo.m_moments, held->m_tick, m_watched.m_position, m_clear_at );
 					if( m_clearing && !was )
@@ -971,6 +975,13 @@ namespace p2sr::recorded_partner {
 		} else {
 			m_clearing = false;
 			m_aside    = false;
+		}
+		// already in the other player it can't walk out of them: it is put
+		// where it waits clear of them, not counted as a pull-back.
+		if( m_clearing && too_near( player.m_position, m_watched.m_position ) ) {
+			const vector_t still{ };
+			m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, nullptr, &still );
+			return follow_t::none;
 		}
 		// across a portal the player may be through it already, or not quite
 		// at it: the run's packets come every few ticks, the player's moves

@@ -316,13 +316,19 @@ namespace p2sr::recorded_partner {
 	// waiting, the partner keeps this far from the other player, in units:
 	// a player is 32 wide, and nearer they get stuck in each other (#965).
 	inline constexpr float player_clearance{ 40.0f };
+	// a player is this tall: one standing on or under the other, nearer
+	// across than player_clearance, is in them too.
+	inline constexpr float player_height{ 72.0f };
+	// whether players at these two places (their feet) are in each other:
+	// nearer than player_clearance across and player_height up or down.
+	bool too_near( const vector_t& one, const vector_t& other ) noexcept;
 	// how far back along its run it goes for that, at most, in units, and
 	// how fast it walks there, in units a second.
 	inline constexpr float clear_back_reach{ 256.0f };
 	inline constexpr float clear_speed{ 150.0f };
 	// where a partner waiting at a run's tick stands clear of the other
 	// player at other: the latest moment of the run at or before the tick
-	// that is on the ground and player_clearance from other, not back
+	// that is on the ground and not too_near other, not back
 	// through a portal nor further than clear_back_reach; false for none.
 	bool clear_spot( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& other, vector_t& spot ) noexcept;
 
