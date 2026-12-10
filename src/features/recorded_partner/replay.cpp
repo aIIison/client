@@ -809,6 +809,14 @@ namespace p2sr::recorded_partner {
 		return nullptr;
 	}
 
+	const replay_hold_t* Replay::waiting_at( ) const noexcept {
+		for( const replay_hold_t& hold : m_holds ) {
+			if( hold.m_waiting && !hold.m_open )
+				return &hold;
+		}
+		return nullptr;
+	}
+
 	std::int32_t Replay::held_tick( std::int32_t server_tick ) {
 		const std::int32_t tick = run_tick( server_tick );
 		for( replay_hold_t& hold : m_holds ) {

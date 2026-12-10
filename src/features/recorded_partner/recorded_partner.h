@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
+#include "map_gates.h"
 #include "replay.h"
 #include "view_check.h"
 #include "robot.h"
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // practising a coop map with a recorded partner (#775, #797): Solo Co-op on
 // the map, where the other robot replays a board run's partner from its
@@ -51,6 +53,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* reach_setting{ "recorded_partner_reach" };
 	inline constexpr const char* cue_setting{ "recorded_partner_cue" };
 	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
+	inline constexpr const char* wait_setting{ "recorded_partner_wait" };
 
 	// the pull-back distance's default, in units: about half a player's width
 	// past where inputs alone keep it.
@@ -61,6 +64,13 @@ namespace p2sr::recorded_partner {
 	// in units (#965): the many short ones where a run hops are only counted
 	// and said at the end.
 	inline constexpr float big_pull_back{ 256.0f };
+	// after this many server ticks (10 s) of one wait a notice says what the
+	// partner waits for (#966).
+	inline constexpr std::int32_t wait_cue_ticks{ 600 };
+
+	// Wait for me (#966), on by default: the Settings row, and the Practice
+	// screen's while the partner has added it.
+	setting_info_t wait_setting_info( ) noexcept;
 
 	// the split-screen player a robot is: blue the first, orange the second.
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
@@ -112,6 +122,9 @@ namespace p2sr::recorded_partner {
 		// eye angles the server sent for it, checked against the run.
 		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );
 		bool ( *m_sent_eye_angles )( void* context, std::int32_t player, vector_t& angles );
+		// the folder of the per-map gate lists (map_gates.h, #966): the
+		// shipped trigger sets'. optional.
+		const char* m_gates_folder;
 	};
 
 	class RecordedPartner {
@@ -218,6 +231,8 @@ namespace p2sr::recorded_partner {
 		void         fetch_other( );
 		void         take_loaded( );
 		void         hold_at_gates( );
+		void         read_map_gates( );
+		void         cue_wait( );
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );
@@ -231,6 +246,8 @@ namespace p2sr::recorded_partner {
 		setting_id_t m_reach_setting{ invalid_setting };
 		setting_id_t m_cue_setting{ invalid_setting };
 		setting_id_t m_pings_setting{ invalid_setting };
+		setting_id_t m_wait_setting{ invalid_setting };
+		std::string  m_gates_folder;
 
 		// the session: on from arm, a level of it started (the menu ends
 		// it only then), ended by the menu.
@@ -239,15 +256,18 @@ namespace p2sr::recorded_partner {
 		bool m_left_to_menu{ };
 
 		// the partner in play: its map, robot and demo, and its replay.
-		char         m_map[ max_map_name ]{ };
-		robot_t      m_robot{ robot_t::orange };
-		bool         m_fetching{ };
-		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
-		std::int32_t m_demo_ticks{ };  // the run's time
-		std::int32_t m_last_cue{ };
-		bool         m_named{ };     // the scoreboard names the partner after its runner
-		bool         m_end_said{ };  // the time it waited and its pull-backs were said this level
-		Replay       m_replay;
+		char                      m_map[ max_map_name ]{ };
+		robot_t                   m_robot{ robot_t::orange };
+		bool                      m_fetching{ };
+		std::string               m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
+		std::int32_t              m_demo_ticks{ };  // the run's time
+		std::int32_t              m_last_cue{ };
+		bool                      m_named{ };     // the scoreboard names the partner after its runner
+		bool                      m_end_said{ };  // the time it waited and its pull-backs were said this level
+		Replay                    m_replay;
+		bool                      m_waits{ };   // Wait for me, as the holds were set
+		std::vector< map_gate_t > m_map_gates;  // the map's gate list
+		const replay_hold_t*      m_cued{ };    // the hold whose wait was said
 
 		// test mode (#931): the partner's view on the server, on the client
 		// and as the server sent it, against the run's, once a tick.

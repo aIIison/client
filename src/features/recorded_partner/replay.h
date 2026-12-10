@@ -490,6 +490,13 @@ namespace p2sr::recorded_partner {
 		const std::vector< replay_hold_t >& holds( ) const noexcept {
 			return m_holds;
 		}
+		// the hold the run waits at now; null while it doesn't wait (#966).
+		const replay_hold_t* waiting_at( ) const noexcept;
+		// no holds any more (Wait for me turned off, #966): a wait in
+		// progress ends, the time waited stays.
+		void clear_holds( ) noexcept {
+			m_holds.clear( );
+		}
 
 		// the run's start is that of another demo of the same run, whose
 		// clock this one shares (a coop run's two demos have the same server
