@@ -656,11 +656,11 @@ namespace p2sr::recorded_partner {
 		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
 		vector_t                     m_clear_at{ };     // waiting, where it stands clear of the other player
 		bool                         m_clearing{ };
-		bool                         m_aside{ };  // it stepped clear at this hold: it walks, never pulled back
-		bool                         m_skip{ };            // Skip ahead to me (set_skip)
-		std::int32_t                 m_skipped{ };         // the run's ticks skipped
-		std::int32_t                 m_skip_from{ -1 };    // the server tick the other player began to wait at m_skip_hold
-		std::int32_t                 m_skip_hold{ -1 };    // the run's tick of the hold they wait at
+		bool                         m_aside{ };         // it stepped clear at this hold: it walks, never pulled back
+		bool                         m_skip{ };          // Skip ahead to me (set_skip)
+		std::int32_t                 m_skipped{ };       // the run's ticks skipped
+		std::int32_t                 m_skip_from{ -1 };  // the server tick the other player began to wait at m_skip_hold
+		std::int32_t                 m_skip_hold{ -1 };  // the run's tick of the hold they wait at
 		std::size_t                  m_next_signal{ };
 		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                  m_next_drop{ };

@@ -459,7 +459,7 @@ namespace p2sr::recorded_partner {
 		} else if( did == follow_t::skipped )
 			say( "Partner skipped ahead to you" );
 		else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
-		           ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
+		         ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}

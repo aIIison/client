@@ -767,11 +767,11 @@ namespace p2sr::tests {
 			timed[ 0 ].m_ticks                 = 30;
 			const bool by_ticks                = skip_hold( timed, run.m_moments, 650, at_exit ) == nullptr;
 
-			const bool    straight = skip_landing( run, holds, 831, 1300 ) == 1300;
-			replay_demo_t pressing   = run;
+			const bool    straight                         = skip_landing( run, holds, 831, 1300 ) == 1300;
+			replay_demo_t pressing                         = run;
 			pressing.m_commands[ 400 ].m_command.m_buttons = button_use;  // the run's 1000
-			const bool    use      = skip_landing( pressing, holds, 831, 1300 ) == 1000 - skip_lead;
-			replay_demo_t opening  = run;
+			const bool    use                              = skip_landing( pressing, holds, 831, 1300 ) == 1000 - skip_lead;
+			replay_demo_t opening                          = run;
 			opening.m_gates.push_back( door_at( "@other_door", 3000.0f ) );
 			opening.m_gates.back( ).m_open = 1100;
 			opening.m_gates.push_back( door_at( "@exit_door", 2820.0f ) );
@@ -782,7 +782,7 @@ namespace p2sr::tests {
 				if( moment.m_tick >= 1250 )
 					moment.m_velocity.m_z = 50.0f;
 			}
-			const bool ground = skip_landing( hopping, holds, 831, 1300 ) == 1249;
+			const bool ground    = skip_landing( hopping, holds, 831, 1300 ) == 1249;
 			const bool too_short = skip_landing( run, holds, 1250, 1300 ) == -1 && skip_landing( pressing, holds, 950, 1300 ) == -1;
 			if( !( closed && open && spot && nowhere && first && by_ticks && straight && use && gate && ground && too_short ) )
 				std::printf( "    skip landing: closed %d open %d spot %d nowhere %d first %d by ticks %d straight %d (%d) use %d (%d) gate %d (%d) ground %d (%d) short %d\n", closed, open,
@@ -799,7 +799,15 @@ namespace p2sr::tests {
 		// pull-back, and the time waited stays what it was.
 		bool test_skip_ahead( ) {
 			using namespace recorded_partner;
-			const auto run_skip = [ & ]( bool skip, std::int32_t& skips, std::int32_t& skipped_at, hold_rig_t& rig ) {
+			// the skips, the last one's server tick, and where it put the partner and how fast.
+			struct skips_t {
+				std::int32_t m_count{ };
+				std::int32_t m_at{ -1 };
+				bool         m_moved{ };
+				vector_t     m_to{ };
+				vector_t     m_velocity{ };
+			};
+			const auto run_skip = [ & ]( bool skip, skips_t& skips, hold_rig_t& rig ) {
 				Replay& replay = rig.m_replay;
 				replay.hold( 700, door_at( "door_a", 420.0f ) );
 				replay.hold( 1300, door_at( "@exit_door", 2820.0f ) );
@@ -815,32 +823,30 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { 4.0f * static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-					if( replay.follow( tick, partner, 16, true ) == follow_t::skipped ) {
-						++skips;
-						skipped_at = tick;
-					}
+					if( replay.follow( tick, partner, 16, true ) == follow_t::skipped )
+						skips = { skips.m_count + 1, tick, rig.m_moved, rig.m_moved_to, rig.m_velocity };
 				}
 			};
-			hold_rig_t   off_rig( long_run( ) );
-			std::int32_t off_skips{ };
-			std::int32_t off_at{ -1 };
-			run_skip( false, off_skips, off_at, off_rig );
+			hold_rig_t off_rig( long_run( ) );
+			skips_t    off_skips;
+			run_skip( false, off_skips, off_rig );
 			// door A at our 1100 to 1300; then on, the run's 900 at our 1500.
-			const bool off = off_skips == 0 && off_rig.m_replay.skipped( ) == 0 && off_rig.m_replay.waited( ) == 200 && off_rig.m_replay.player_tick( 1600 ) == 1000;
+			const bool off = off_skips.m_count == 0 && off_rig.m_replay.skipped( ) == 0 && off_rig.m_replay.waited( ) == 200 && off_rig.m_replay.player_tick( 1600 ) == 1000;
 
-			hold_rig_t   on_rig( long_run( ) );
-			std::int32_t skips{ };
-			std::int32_t at{ -1 };
-			run_skip( true, skips, at, on_rig );
-			const Replay& replay = on_rig.m_replay;
+			hold_rig_t on_rig( long_run( ) );
+			skips_t    skips;
+			run_skip( true, skips, on_rig );
+			const std::int32_t at     = skips.m_at;
+			const Replay&      replay = on_rig.m_replay;
 			// waiting at door A no skip; from our 1301 the player waits
 			// skip_after ticks: at our 1481, the run's 881, it skips to 1300.
-			const bool skipped = skips == 1 && at == 1301 + skip_after && replay.skipped( ) == 1300 - 881 && on_rig.m_moved && on_rig.m_moved_to.m_x == 2800.0f &&
-			                     on_rig.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
+			const bool skipped = skips.m_count == 1 && at == 1301 + skip_after && replay.skipped( ) == 1300 - 881 && skips.m_moved && skips.m_to.m_x == 2800.0f &&
+			                     skips.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
 			const bool waits = replay.holds( )[ 0 ].m_open && replay.holds( )[ 1 ].m_waiting && replay.player_tick( 1600 ) == 1300 && replay.waited( ) == 200 + 1600 - at;
 			if( !( off && skipped && waits ) )
-				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f, %u) waits %d (%d, %d)\n", off, off_skips, off_rig.m_replay.waited( ),
-				             off_rig.m_replay.player_tick( 1600 ), skipped, skips, at, replay.skipped( ), static_cast< double >( on_rig.m_moved_to.m_x ), replay.pull_backs( ),
+				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f %.0f, %u) waits %d (%d, %d)\n", off, off_skips.m_count, off_rig.m_replay.waited( ),
+				             off_rig.m_replay.player_tick( 1600 ), skipped, skips.m_count, at, replay.skipped( ), static_cast< double >( skips.m_to.m_x ),
+				             static_cast< double >( skips.m_velocity.m_x ), replay.pull_backs( ),
 				             waits, replay.player_tick( 1600 ), replay.waited( ) );
 			return off && skipped && waits;
 		}
