@@ -317,11 +317,21 @@ namespace p2sr::game {
 			signatures.crosshair_dots          = "55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8";
 			signatures.crosshair_dots_prologue = 7;
 
+			// the server plugin block (#933, #942): the vdf's "file" read
+			// (KeyValues::GetString( kv, "file", "" )) and the call it feeds,
+			// in CServerPlugin::LoadPlugins; the callee is LoadPlugin( this,
+			// file ), cdecl, from its start through its CPlugin's
+			// construction. engine.so still registers plugin_load, whose
+			// handler calls LoadPlugin too: that call is the second site.
+			signatures.server_plugin_load_call         = "6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8";
+			signatures.xref_server_plugin_load_call    = 43;
+			signatures.server_plugin_load              = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
+			signatures.server_plugin_command_call      = "53 83 EC 08 8B 5C 24 10 83 3B 01 7E ? 83 EC 08 FF B3 0C 04 00 00 FF 35 ? ? ? ? E8";
+			signatures.xref_server_plugin_command_call = 28;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
-			// doesn't apply (no XInput). the server plugin block's
-			// signatures wait for engine.so (#942): until then plugins are
-			// only detected on Linux.
+			// doesn't apply (no XInput).
 			return signatures;
 		}
 

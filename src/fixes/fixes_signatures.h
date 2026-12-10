@@ -335,10 +335,15 @@ namespace p2sr::game {
 		// engine's CServerPlugin::LoadPlugins, the call that loads the
 		// plugin one addons/*.vdf names, xref_server_plugin_load_call into
 		// the match, and that callee, CServerPlugin::LoadPlugin, from its
-		// start.
+		// start. server_plugin_command_call is the plugin_load command's
+		// call to LoadPlugin, xref_server_plugin_command_call into the
+		// match: only engine.so still has the command (#942); null on
+		// Windows, where the vdfs are the only way in.
 		const char*    server_plugin_load_call{ };
 		std::ptrdiff_t xref_server_plugin_load_call{ };
 		const char*    server_plugin_load{ };
+		const char*    server_plugin_command_call{ };
+		std::ptrdiff_t xref_server_plugin_command_call{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.
