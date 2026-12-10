@@ -758,6 +758,9 @@ namespace p2sr::recorded_partner {
 		std::uint32_t outcomes_missed( ) const noexcept {
 			return m_outcomes_missed;
 		}
+		// the counts' line, once for each play of the run that got to an
+		// outcome: at its end, a restart or when the demo goes.
+		void report_outcomes( );
 
 	private:
 		static bool command_for( void* context, std::int32_t tick, player_command_t& command );
@@ -844,9 +847,12 @@ namespace p2sr::recorded_partner {
 		std::size_t                  m_next_outcome{ };
 		std::int32_t                 m_outcome_tick{ -1 };  // the run's tick outcomes were followed to
 		std::vector< std::int32_t >  m_relayed;             // the run's entities whose relay is set up since the level started
+		std::int32_t                 m_heard_tick{ -1 };    // the server tick and entity (2 x index + down) last heard from the relay
+		std::int32_t                 m_heard_key{ -1 };
 		std::uint32_t                m_outcomes_landed{ };
 		std::uint32_t                m_outcomes_delivered{ };
 		std::uint32_t                m_outcomes_missed{ };
+		bool                         m_outcomes_reported{ };
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

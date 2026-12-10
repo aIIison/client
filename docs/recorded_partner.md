@@ -494,13 +494,13 @@ In the game (Windows):
   airlocks, fizzlers and movers, for the player's portals it went through or shot after, and for
   named objects the player took before its shots (below). An unnamed cube the player moves isn't
   waited for.
-- **Cubes and other props** the partner carries follow the inputs while in hand; only from the
-  drop to their rest are they put on the run's path (#914), and on a pull-back they go along in
-  front of it (#1000). An object the run's partner never carried is never moved, nor one of ours
-  more than 96 units from where the run's was.
+- **Cubes and other props** the partner carries follow the inputs while in hand, and one left
+  behind (by a pull-back, or a pickup that didn't take) is put back in its hands (#1004); from
+  the drop to their rest they are put on the run's path (#914). An object the run's partner never
+  carried is never moved, nor one of ours more than 96 units from where the run's was.
 - **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
-  portals or a moving surface changed what it hits, it lands where it lands, until the portals
-  can be read from the demo.
+  portals or a moving surface changed what it hits, it lands where it lands. A portal of the
+  run's that doesn't land in our game is logged as missed (#1004), not placed for it.
 - **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
 
 ## Waiting at the exit door (#963)
@@ -792,13 +792,10 @@ and the safety net under every hold.
   A replay lands one of them (a guest's positions come every 3 or 4 ticks, and the slide down the
   wall doesn't repeat), so the counter stays at 1. The player's half, `button_fling_2`, only
   counts within 2 s of the partner's press, which comes at the run's moment with nothing waiting
-  for it. With Wait for me on, then, the partner waited at the door's hold (737) for good. The
-  map's gate list (`mp_coop_fling_crushers.gates.json`) now has the partner wait on the ledge
-  before its button (run tick 645, 36 ticks before its press) until the player's half: `Press` on
-  `button_timer_2`, which `button_fling_2` presses. Only a press at most 60 ticks old when the
-  partner gets there counts, so the partner's own press always lands inside the player's 2 s
-  (`Replay::hold` with an input and a window). An older one is forgotten, and the cue says
-  "Partner waiting for your button". No other coop map has this counter (a scan of the 55 coop
+  for it. With Wait for me on, then, the partner waited at the door's hold (737) for good. #1000
+  had the partner wait for the player's half through an input gate in the map's gate list; #1004
+  removed it, as the partner's own double press now lands ("The run's outcomes", below), and the
+  player presses nothing. No other coop map has this counter (a scan of the 55 coop
   maps' entities for buttons that take their press back after a delay). Four maps have buttons
   both robots must hold at once (a `logic_coop_manager`): Doors, Vertical Flings
   (`mp_coop_fling_1`), Flings (`mp_coop_fling_3`) and Infinifling. Their WR demos show no press of
@@ -813,10 +810,8 @@ and the safety net under every hold.
   their own clock, not the run's. The partner is then pulled back across the wall at 1530 (673
   units), still holding the ball. Our physics can't pull the ball through the wall, so it stayed
   behind and never reached the socket. The door never opened, and the partner waited at 1553 for
-  good. A pull-back now takes what the partner holds along (`Replay::carry`, `partner_held_t`
-  from `demos::read_carried`). Our object, found in front of where the partner was as the run
-  held its own, is moved to the same place in front of the partner at the run's spot, through
-  the engine's teleport.
+  good. #1000 had a pull-back take what the partner held along; since #1004 the held sync does it
+  for any object the run holds, pull-back or not ("The run's outcomes", below).
 - **The safety net.** A hold whose gate hasn't opened in our game lets go `hold_give_up` (3600
   ticks, 60 s) past the run's own lead there (`m_after`). The log names it: "gives up waiting for
   door transition_exit_doorway_1 at run tick 737: it didn't open in 3640 ticks". The partner then
@@ -828,25 +823,110 @@ and the safety net under every hold.
   gate opened by something the partner carried and that vanished in its hands is Bridge Testing's
   ball.
 
-Unit tests (`tests/test_partner_gates.cpp`): `test_hold_gives_up`, `test_signal_hold` (only the
-input on that entity counts, an old one is forgotten, the newest counts), `opens()` in any case
-and with `SetAnimation open` in `test_hold_tick`, the list's `input` and `window` in
-`test_map_gates`, and, from the WR demos (`P2SR_TEST_DEMOS`, skipped without them),
-`test_wall_repulsion_doors`, `test_fling_crushers_buttons` and `test_bridge_testing_ball`. All
-three fail without the fix.
+Unit tests (`tests/test_partner_gates.cpp`): `test_hold_gives_up`, `opens()` in any case and
+with `SetAnimation open` in `test_hold_tick`, and, from the WR demos (`P2SR_TEST_DEMOS`, skipped
+without them), `test_wall_repulsion_doors` and `test_bridge_testing_ball` (since #1004 the held
+sync's). The Fling Crushers checks are #1004's.
 
 Hidden game runs (Windows, all with Wait for me on, blue replaying the WR's host half):
 - `tests/game/partner_wall_repulsion.cfg`: airlock 1's second door opened at server tick 666
   (`open`), and the exit door at 1110 (`SetAnimation open`). The partner waited 0 ticks at both
   and finished the run. Without the fix it stood in the airlock with the door open.
-- `tests/game/partner_fling_crushers.cfg`: the WR's host half never presses its button, so the
-  test fires `button_fling_2`'s `PressIn` 8 s in. The partner waited 204 ticks at 645. 39 ticks
-  after the player's press its own landed (`button_timer_1` Press), the counter opened
-  `transition_exit_doorway_1`, and the partner went on through it.
-- `tests/game/partner_bridge_testing.cfg`: the partner's first portal missed and it was pulled
-  back 673 units at 1530. Its ball went along ("what it holds (ours 32, the run's 49) goes
-  along"), the trigger took it, the laser went off, and `camera_door_7` opened. The partner
-  waited 8 ticks at 1553 and went on through the door.
+- `tests/game/partner_fling_crushers.cfg` and `partner_bridge_testing.cfg`: since #1004, below.
+
+## The run's outcomes (#1004)
+
+The partner replays its run's inputs and positions; on top of them it now replays what the run
+did to the world. Its outcomes are every button it pressed (by touch or by use), every object it
+picked up or dropped and every portal it placed. When our game doesn't get the same effect
+within a few ticks of the run's moment, it is done for the partner on that entity directly, so
+every map plays out as in the run without per-map fixes.
+
+**Why Fling Crushers' second press missed, even with the hard sync.** `button_fling_1` is a
+`prop_floor_button` on the wall: it goes down while something touches its trigger, not on use, so
+the hard sync (newly pressed `+attack`, `+attack2` or `+use`) never puts the partner on its run
+there. The WR's orange slides down the wall past it, moving left and right (A from 680, D from
+683). Its demo shows the button down (sequence 3) at 682, up (1) at 685, down at 688 and up at
+691, with `button_timer_1` pressed at 682 and again at 688. A guest's demo has the player's
+position every 3 or 4 ticks; between them the replay draws a straight line, and steering spreads
+each correction over 4 ticks. That smooths the in, out and in again into one touch: in our game
+`button_fling_1` went down once (server tick 423) and up once (430), 7 ticks later, so
+`counter_startdoor` got one Add and stayed at 1. The touch that left and came back 3 ticks apart
+isn't in the inputs at all; it is in the positions the demo doesn't have.
+
+### Reading them
+
+- **Buttons** (`demos::read_presses`, `demo_presses.h`): each named `CPropFloorButton` (floor and
+  wall buttons, pressed by touch) and each named `CBaseAnimating` or `CDynamicProp` (pedestal
+  and wall buttons, pressed by use; doors excluded by name, `names_door`) whose `m_nSequence`
+  leaves its first value (its rest) goes down, and comes up when it returns. The run's own
+  entity walk is shared with the gate reader now (`walk_entity_packets` in `demo_entities.h`).
+- **Whose press** (`outcomes_from`, `outcomes.cpp`): a floor button is the partner's when the
+  middle of its robot was within 96 units of it (`touch_reach`) and nearer than the other robot,
+  whose positions come from the other demo (`share_outcomes`); its release is an outcome once its
+  press was. A use button is the partner's when it went down up to 12 ticks (`use_lead`) after the
+  partner's newly pressed `+use`, within 192 units of its eye (`use_reach`), the nearest one for
+  each use. Fling Crushers' orange: `button_fling_1` pressed at 682, let go at 685, pressed at
+  688, let go at 691, and `button_timer` used at 968; none of blue's `button_fling_2`.
+- **Pickups and drops**: the spans the run held something (`partner_held_t`, from
+  `demos::read_carried`), the first packet in hand and the first out of it. An object made during
+  the run (a dropper's cube) has no places in the demo: its class's baseline comes in a string
+  table update the reader skips. It is taken to be held 64 units in front of the eye
+  (`guess_held_path`); Buttons, Flings and Bridge Testing each have one such carry.
+- **Portals**: the run's own portal gates, its owner's (`portal_owner`), with the place and the
+  portal of the pair.
+
+### Live
+
+On the run's clock, like signals and drops, waiting with the holds (`Replay::outcomes`):
+
+- **Listening.** `outcome_arm` (30) ticks before an outcome its entity is set up to say when it
+  happens in our game, once a level. Through the console's `script` (a server command without
+  cheats, as for pings), a VScript line makes an `info_target` named `p2sr_outcome` and adds
+  outputs to our entity: a button's `OnPressed` and `OnUnPressed`, an object's `OnPhysGunPickup`
+  and `OnPhysGunDrop`, each firing `FireUser4` on the relay with "p2sr <slot> <the run's entity>
+  <1 or 0>" (`relay_command`). The `entity_input` event already carries every input
+  (`AcceptInput`), so the relay's arrive with no new hook (`relay_heard`). Our button is the one
+  named as in the run nearest its place (`FindByNameNearest`, 64 units); our object the one the
+  drops and the held sync use (`match_entity`), found by class near where we see it.
+- **Landing.** An outcome heard from `outcome_early` (6) ticks before the run's moment to
+  `outcome_late` (6) after it happened on its own. A portal of the partner's that lands within
+  `portal_reach` of the run's, the same one of the pair, is one too.
+- **Doing it.** Otherwise, `outcome_late` after the run's moment, it is done on that entity with
+  the partner as the activator (`deliver_command`, `EntFireByHandle`): `PressIn` for a floor
+  button's press, `PressOut` for its release, `Use` for a use button and for a pickup, the
+  partner's `ForceDropPhysObjects` for a drop. A pickup or drop already the case in our game (the
+  object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
+  portal can't be placed for it and is logged as missed, with the run's place. One passed over by
+  a skip or a savestate jump is missed; going back in time, the outcomes come again.
+- **The held sync** replaces #1000's pull-back carry: while the run holds an object, ours is
+  where the run's was, as seen from the partner (`held_in_front`). Away more than 128 units
+  (`held_reach`) for 4 ticks in a row (`held_grace`: a guest's packets are 3 or 4 ticks apart, and
+  a portal moves the holder and the object at once), it is put back there, from the pickup's turn
+  to 4 ticks past the run's drop. Bridge Testing's ball, left behind a wall by a pull-back at
+  1530, is put back on the socket's side at 1535.
+- **The log** names each one ("its press of button_fling_1 (run tick 682) happened in our game at
+  run tick 684", "its press of button_fling_1 at run tick 688 didn't happen in our game by run
+  tick 694, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in
+  our game, D were done for it and M were missed". Test drives (`p2sr_test_drive`) sync their
+  outcomes too.
+
+It costs nothing when the partner is off: the `entity_input` listener returns at once, and the
+frame does nothing more. Practice only, as the partner is.
+
+The per-map `input` and `window` gates (#1000) and `mp_coop_fling_crushers.gates.json` are gone,
+and with them the cue "Partner waiting for your button" and `Replay::carry`.
+
+Unit tests (`tests/test_partner_gates.cpp`): `test_outcome_commands` (the console lines and the
+relay's parameter); from the WR demos (`P2SR_TEST_DEMOS`, skipped without them)
+`test_world_record_outcomes` (all ten maps' outcomes read and in order),
+`test_fling_crushers_outcomes` (the list names both presses, 682 and 688, and their releases; a
+replay hearing only the first does `PressOut` and `PressIn` for the rest) and
+`test_bridge_testing_ball` (the held sync puts the ball back past the wall).
+
+Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats, the
+player pressing nothing):
+RESULTS
 
 ## Build-out steps
 

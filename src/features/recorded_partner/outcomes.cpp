@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 // what the run's player did to the world, and the same done in our game
@@ -291,6 +292,14 @@ namespace p2sr::recorded_partner {
 		return apart( object.m_position, raised( m_player_at, eye_height ) ) <= held_reach;
 	}
 
+	void Replay::report_outcomes( ) {
+		if( m_outcomes_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
+			return;
+		m_outcomes_reported = true;
+		console_print( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u were missed (to run tick %d)\n", m_name,
+		               m_demo.m_outcomes.size( ), m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed, m_outcome_tick );
+	}
+
 	void Replay::reset_outcomes( std::size_t from ) {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
@@ -384,7 +393,10 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		if( list.empty( ) )
 			return;
+		// back in time (a savestate) the entities may have lost the relay's
+		// outputs: they are set up again, and a doubled one is heard once.
 		if( tick < m_outcome_tick ) {
+			m_relayed.clear( );
 			m_next_outcome = 0;
 			while( m_next_outcome < list.size( ) && list[ m_next_outcome ].m_tick + outcome_late < tick )
 				++m_next_outcome;
@@ -418,6 +430,11 @@ namespace p2sr::recorded_partner {
 		bool         down{ };
 		if( !ready( ) || m_start_tick < 0 || !relay_heard( target, input, parameter, slot, entity, down ) || slot != m_slot )
 			return;
+		const std::int32_t heard_key = entity * 2 + ( down ? 1 : 0 );
+		if( server_tick == m_heard_tick && heard_key == m_heard_key )
+			return;
+		m_heard_tick = server_tick;
+		m_heard_key  = heard_key;
 
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		const auto                        same = [ & ]( const partner_outcome_t& outcome ) {

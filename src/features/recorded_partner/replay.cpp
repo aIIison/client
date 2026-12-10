@@ -798,11 +798,14 @@ namespace p2sr::recorded_partner {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
 		}
+		report_outcomes( );
 		reset_outcomes( 0 );
 		m_next_outcome = 0;
 		m_outcome_tick = -1;
 		m_relayed.clear( );
+		m_heard_tick      = -1;
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
+		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
 		if( !m_source_set )
 			m_source_set = m_slot >= 0 && m_sources.m_set_source && m_sources.m_set_source( m_sources.m_context, m_slot, &command_for, this );
@@ -1094,6 +1097,7 @@ namespace p2sr::recorded_partner {
 
 	// the demo in play and what following it counted go.
 	void Replay::forget( ) {
+		report_outcomes( );
 		m_demo         = { };
 		m_last_command = 0;
 		m_last_tick = m_last_sync = m_signal_tick = m_drop_tick = m_command_tick = m_view_tick = -1;
@@ -1101,7 +1105,9 @@ namespace p2sr::recorded_partner {
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
 		m_relayed.clear( );
+		m_heard_tick      = -1;
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
+		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
 		m_pull_backs = m_syncs = m_placed = 0;
 		m_holds.clear( );
@@ -1133,9 +1139,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = held_tick( server_tick );
 		if( tick > m_last_command ) {
 			m_ended = true;
-			if( !m_demo.m_outcomes.empty( ) )
-				console_print( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u were missed\n", m_name, m_demo.m_outcomes.size( ),
-				               m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed );
+			report_outcomes( );
 			return follow_t::ended;
 		}
 		if( skip_ahead( server_tick, tick, player ) )
