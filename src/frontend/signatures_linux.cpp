@@ -45,10 +45,13 @@ namespace p2sr::game {
 			signatures.challenge_mode_cheat_session          = "56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00";
 			signatures.challenge_mode_cheat_session_prologue = 5;
 
-			// the chat takeover (#989): CHudChat's slots on Linux aren't
-			// known yet (its SayText2 handler sits at 35, not Windows' 28,
-			// so the others don't follow by an offset). until the port
-			// issue (#998) finds them, chat_type stays null and the game's own chat stays.
+			// the chat takeover (#989, #998, docs/re/chat.md): client.so's
+			// CHudChat vtable, by its RTTI name. slot 25 is ChatPrintf (cdecl
+			// varargs, this on the stack) and slot 26 StartMessageMode; the
+			// Itanium vtable has more slots before them than Windows' 22 and 23.
+			signatures.chat_type                    = "8CHudChat";
+			signatures.chat_printf_slot             = 25;
+			signatures.chat_start_message_mode_slot = 26;
 			return signatures;
 		}
 
