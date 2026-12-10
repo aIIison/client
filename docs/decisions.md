@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The Run badge stops calling unchecked setups legal
+**Decision:** The Run mode badge must not say a setup is legal while something it doesn't look at
+is going on. Three gaps were named: a session started in test mode, development commands that
+still worked in Run mode, and console settings outside the limits of the rules' command list.
+**Means:** #978: test mode is a "not legal" reason for the whole session (attempts still save
+locally, since test runs never reach the boards), and `RunMode::test_mode( )` lets the demo stamp
+record it. Development commands that change something (`p2sr_debug_draw`, `_drive`, `_teleport`,
+`_client_player`, `p2sr_coop_spawn_test`) are refused in Run mode, and a refused one, or one still
+on when Run mode begins, makes the attempt not legal; the print-only ones keep working. The game
+settings the rules limit (`run_mode/rules.h`, from p2sr/rules `commands.csv` at `3cb8816`) are
+read when Run mode starts and when one changes, and one outside its limits is a reason with a
+one-click fix in the pre-run check. `docs/verification.md` (R-cmd) and the wiki's Run mode page
+say so.
+
 ### 2026-12-10 · maintainer · The adaptive partner plan is approved
 **Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
 recorded partner that waits for the player at doors and the like, and asked for work to start

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "engine_bridge.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -19,6 +20,9 @@ namespace p2sr::run_mode {
 		    "Unverified mods loaded",
 		    "Unverified fixes on",
 		    "Modpack loaded: not verified",
+		    "Test mode: started with -p2sr_test, whose commands move and drive players",
+		    "A development command was used in Run mode, or was on when it began",
+		    "A setting is outside the rules",
 		};
 		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );
 
@@ -26,8 +30,11 @@ namespace p2sr::run_mode {
 			return 1u << static_cast< std::uint32_t >( reason );
 		}
 
-		// the game's settings that change gameplay: on now, or earlier in the run.
-		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier );
+		// what changes gameplay or can't be vouched for: the game's settings,
+		// on now or earlier in the run, a test run, development commands and
+		// settings outside the rules.
+		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
+		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules );
 
 		// the feature values with the modpacks row left out: whether modpacks
 		// count depends on what is mounted, not on the row (#464).
@@ -40,7 +47,7 @@ namespace p2sr::run_mode {
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
-		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons;
+		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons && left.m_rules == right.m_rules;
 	}
 
 	const char* level_class( badge_level_t level ) noexcept {
@@ -71,9 +78,10 @@ namespace p2sr::run_mode {
 		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_cheats_seen && !game.m_cheats ? bit( reason_t::cheats_earlier ) : 0u ) |
 		                        ( game.m_timescale_seen && !game.m_timescale ? bit( reason_t::timescale_earlier ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
 		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
-		                        ( modpacks_mounted ? bit( reason_t::modpacks ) : 0u );
+		                        ( modpacks_mounted ? bit( reason_t::modpacks ) : 0u ) | ( game.m_test_mode ? bit( reason_t::test_mode ) : 0u ) |
+		                        ( game.m_development ? bit( reason_t::development ) : 0u ) | ( game.m_rules ? bit( reason_t::rules ) : 0u );
 
-		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons };
+		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules };
 		if( mode == run_mode_t::practice ) {
 			badge.m_level = badge_level_t::practice;
 			badge.m_text  = "Practice";
@@ -101,6 +109,53 @@ namespace p2sr::run_mode {
 	const char* reason_text( reason_t reason ) noexcept {
 		const auto index = static_cast< std::size_t >( reason );
 		return index < static_cast< std::size_t >( reason_t::count ) ? reason_texts[ index ] : "";
+	}
+
+	bool inside_rule( const rule_t& rule, float value ) noexcept {
+		// NaN is inside nothing.
+		return value >= rule.m_min && value <= rule.m_max && ( !rule.m_whole || value == std::floor( value ) );
+	}
+
+	float nearest_allowed( const rule_t& rule, float value ) noexcept {
+		if( !( value >= rule.m_min ) )
+			return rule.m_min;
+		if( value > rule.m_max )
+			return rule.m_max;
+
+		return rule.m_whole ? std::floor( value + 0.5f ) : value;
+	}
+
+	void allowed_text( const rule_t& rule, char* out, std::size_t size ) noexcept {
+		if( !out || !size )
+			return;
+
+		const double low  = static_cast< double >( rule.m_min );
+		const double high = static_cast< double >( rule.m_max );
+		if( rule.m_min == rule.m_max )
+			std::snprintf( out, size, "%g", low );
+		else if( rule.m_whole && rule.m_max - rule.m_min == 1.0f )
+			std::snprintf( out, size, "%g or %g", low, high );
+		else
+			std::snprintf( out, size, "%g\xE2\x80\x93%g", low, high );
+	}
+
+	void rule_text( const rule_t& rule, char* out, std::size_t size ) noexcept {
+		if( !out || !size )
+			return;
+
+		char allowed[ 32 ];
+		allowed_text( rule, allowed, sizeof( allowed ) );
+		std::snprintf( out, size, "%s is outside the rules (allowed %s)", rule.m_name, allowed );
+	}
+
+	std::uint32_t rules_broken( const float* values, const bool* known ) noexcept {
+		std::uint32_t broken{ };
+		for( std::size_t index = 0; values && known && index < rule_count; ++index ) {
+			if( known[ index ] && !inside_rule( rules[ index ], values[ index ] ) )
+				broken |= 1u << index;
+		}
+
+		return broken;
 	}
 
 	bool parse_mode( const char* text, run_mode_t& mode ) noexcept {
@@ -154,6 +209,8 @@ namespace p2sr::run_mode {
 	void RunMode::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		if( m_connected && m_sources.m_engine )
+			m_sources.m_engine->set_variable_listener( nullptr, nullptr );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -169,17 +226,90 @@ namespace p2sr::run_mode {
 		m_badge     = { };
 		m_running   = 0;
 		m_playing   = false;
+		m_rule_variables.fill( nullptr );
+		m_rule_values.fill( 0.0f );
 	}
 
 	void RunMode::update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) {
 		// another mode starts afresh: what the run had belongs to the old one.
-		if( mode != m_mode ) {
+		// Run mode beginning looks at the rules' settings again, and at
+		// development commands left on from practice.
+		const bool begins = mode != m_mode;
+		if( begins ) {
 			m_game.m_cheats_seen    = false;
 			m_game.m_timescale_seen = false;
 		}
 		m_mode      = mode;
 		m_values    = values;
 		m_available = available;
+		if( begins ) {
+			m_game.m_development = mode == run_mode_t::run && development_on( );
+			check_rules( );
+		}
+		refresh( );
+	}
+
+	void RunMode::set_test_mode( bool test_mode ) {
+		m_game.m_test_mode = test_mode;
+		refresh( );
+	}
+
+	void RunMode::set_development_source( bool ( *on )( void* context ), void* context ) {
+		m_development_on      = on;
+		m_development_context = context;
+	}
+
+	bool RunMode::development_on( ) const {
+		return m_development_on && m_development_on( m_development_context );
+	}
+
+	bool RunMode::allow_development( const char* command, print_fn_t print, void* context ) {
+		if( m_mode == run_mode_t::practice )
+			return true;
+
+		if( print ) {
+			char line[ 192 ];
+			std::snprintf( line, sizeof( line ), "[p2sr] %s is a development command and is off in run mode; switch with Run / Practice in the pause menu", command ? command : "this" );
+			print( context, line );
+		}
+		if( !m_game.m_development ) {
+			m_game.m_development = true;
+			refresh( );
+		}
+
+		return false;
+	}
+
+	void RunMode::watch_rules( const con_var_t* const* variables ) {
+		for( std::size_t index = 0; index < rule_count; ++index )
+			m_rule_variables[ index ] = variables ? variables[ index ] : nullptr;
+		check_rules( );
+	}
+
+	void RunMode::variable_changed( const con_var_t* variable ) {
+		if( !variable )
+			return;
+
+		for( const con_var_t* watched : m_rule_variables ) {
+			if( watched == variable ) {
+				check_rules( );
+				return;
+			}
+		}
+	}
+
+	// one read per rule; refresh( ) only when the broken set changed.
+	void RunMode::check_rules( ) {
+		std::array< bool, rule_count > known{ };
+		for( std::size_t index = 0; index < rule_count; ++index ) {
+			known[ index ]         = m_rule_variables[ index ] != nullptr;
+			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->value_float( ) : 0.0f;
+		}
+		const std::uint32_t broken = rules_broken( m_rule_values.data( ), known.data( ) );
+		if( broken == m_game.m_rules )
+			return;
+
+		m_game.m_rules = broken;
 		refresh( );
 	}
 
@@ -254,13 +384,16 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	// a new attempt or run, or none going: nothing is remembered.
+	// a new attempt or run, or none going: nothing is remembered but a
+	// development command still on.
 	void RunMode::forget( ) {
-		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen )
+		const bool development = m_mode == run_mode_t::run && development_on( );
+		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen && development == m_game.m_development )
 			return;
 
 		m_game.m_cheats_seen    = false;
 		m_game.m_timescale_seen = false;
+		m_game.m_development    = development;
 		refresh( );
 	}
 
@@ -273,6 +406,12 @@ namespace p2sr::run_mode {
 			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
 		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
 		set_plugins( engine.server_plugins_loaded( ) );
+		// the rules' settings: read now, then again only when one is set.
+		std::array< const con_var_t*, rule_count > variables{ };
+		for( std::size_t index = 0; index < rule_count; ++index )
+			variables[ index ] = engine.find_variable( rules[ index ].m_name );
+		watch_rules( variables.data( ) );
+		engine.set_variable_listener( &on_variable, this );
 
 		// without both settings there is nothing to read per frame.
 		if( m_game.m_unknown && m_sources.m_events )
@@ -310,8 +449,21 @@ namespace p2sr::run_mode {
 			if( !m_badge.has( reason ) )
 				continue;
 
-			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", reason_text( reason ) );
-			print( context, line );
+			if( reason != reason_t::rules ) {
+				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", reason_text( reason ) );
+				print( context, line );
+				continue;
+			}
+			// each setting outside the rules on a line of its own.
+			for( std::size_t rule = 0; rule < rule_count; ++rule ) {
+				if( !( m_badge.m_rules >> rule & 1u ) )
+					continue;
+
+				char text[ 96 ];
+				rule_text( rules[ rule ], text, sizeof( text ) );
+				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", text );
+				print( context, line );
+			}
 		}
 		if( m_problem ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", m_problem );
@@ -349,6 +501,10 @@ namespace p2sr::run_mode {
 			run_mode->set_plugins( run_mode->m_sources.m_engine->server_plugins_loaded( ) );
 		if( run_mode->m_running == 0 )
 			run_mode->forget( );
+	}
+
+	void RunMode::on_variable( void* context, const con_var_t* variable ) {
+		static_cast< RunMode* >( context )->variable_changed( variable );
 	}
 
 	// a start begins afresh with what the game has right now.

@@ -128,6 +128,10 @@ namespace p2sr {
 				    client.m_errors.emplace_back( problem );
 			    client.apply_enabled_state( );
 		    },
+		    // p2sr_coop_spawn_test is development: off in Run mode (#978).
+		    []( Client& client, const char* command ) {
+			    return client.m_run_mode.allow_development( command, &console_print_line, nullptr );
+		    },
 		};
 		require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
 		// automatic demos record through the bridge; the files stay in the

@@ -120,7 +120,7 @@ namespace p2sr::tests {
 			if( !screen.install( { &ui, &events, &count_close, &closed, &count_present } ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
-			screen.set_badge( { run_mode::badge_level_t::legal, "Run \xC2\xB7 legal", 0 } );
+			screen.set_badge( { run_mode::badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } );
 			const bool opened = screen.begin( "sp_a1_intro4", true ) && ui.showing( loading::LoadingScreen::screen_id ) && events.listener_count( event_t::frame ) == 1 &&
 			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) && screen.percent( ) == 0;
 			screen.progress( 9 );

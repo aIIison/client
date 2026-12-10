@@ -2,6 +2,8 @@
 
 #include "text.h"
 
+#include <cstdio>
+
 namespace p2sr::preflight {
 	namespace {
 		using run_mode::reason_t;
@@ -22,8 +24,10 @@ namespace p2sr::preflight {
 				line.m_index   = static_cast< std::int32_t >( m_count );
 				line.m_fix     = static_cast< std::int32_t >( fix );
 				line.m_feature = -1;
+				line.m_rule    = -1;
 				line.m_counts  = counts;
 				line.m_can_fix = fix != fix_t::none;
+				line.m_holds   = true;
 				copy_text( line.m_title, title );
 				copy_text( line.m_note, note );
 				copy_text( line.m_button, button );
@@ -72,6 +76,30 @@ namespace p2sr::preflight {
 			if( writer.count( ) == before )
 				writer.add( fix_t::none, false, "Unverified fixes on", "Something verifiers haven't approved yet is on. Times still count.", "" );
 		}
+
+		// one line per setting outside the rules (#978), its button setting
+		// the nearest value they allow.
+		void add_rules( const setup_t& setup, writer_t& writer ) {
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+				if( !( setup.m_badge.m_rules >> index & 1u ) )
+					continue;
+
+				const run_mode::rule_t& rule = run_mode::rules[ index ];
+				const float             to   = run_mode::nearest_allowed( rule, setup.m_rule_values[ index ] );
+				char                    allowed[ 32 ];
+				char                    title[ 48 ];
+				char                    note[ 96 ];
+				char                    button[ 32 ];
+				run_mode::allowed_text( rule, allowed, sizeof( allowed ) );
+				std::snprintf( title, sizeof( title ), "%s is outside the rules", rule.m_name );
+				std::snprintf( note, sizeof( note ), "The rules allow %s, so no attempt counts.", allowed );
+				std::snprintf( button, sizeof( button ), "Set to %g", static_cast< double >( to ) );
+				if( line_t* line = writer.add( fix_t::rule_value, true, title, note, button ) ) {
+					line->m_rule  = static_cast< std::int32_t >( index );
+					line->m_value = to;
+				}
+			}
+		}
 	}
 
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
@@ -97,6 +125,18 @@ namespace p2sr::preflight {
 			if( setup.m_mods_next_off )
 				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
+		if( badge.has( reason_t::development ) )
+			wait( writer.add( fix_t::none, true, "Development command used", "", "" ),
+			      "A development command was used in Run mode, or was still on when it began, so this run doesn't count. Start a new attempt.", next_attempt );
+		if( badge.has( reason_t::rules ) )
+			add_rules( setup, writer );
+		// a game test's session: nothing to fix, and no start waits for it.
+		if( badge.has( reason_t::test_mode ) ) {
+			line_t* line = writer.add( fix_t::none, false, "Test mode", "", "" );
+			wait( line, "The game was started for a scripted test, whose commands move and drive players. Nothing goes to the boards.", next_start );
+			if( line )
+				line->m_holds = false;
+		}
 		if( badge.has( reason_t::fixes ) )
 			add_fixes( setup, writer );
 		if( badge.has( reason_t::modpacks ) ) {
@@ -115,6 +155,8 @@ namespace p2sr::preflight {
 
 		std::uint64_t key = 14695981039346656037ull;
 		for( std::size_t index = 0; index < count; ++index ) {
+			if( !lines[ index ].m_holds )
+				continue;
 			for( const char* at = lines[ index ].m_title; *at; ++at ) {
 				key ^= static_cast< unsigned char >( *at );
 				key *= 1099511628211ull;
@@ -123,6 +165,10 @@ namespace p2sr::preflight {
 			key ^= 0xFFu;
 			key *= 1099511628211ull;
 		}
+
+		// only lines that don't hold: none.
+		if( key == 14695981039346656037ull )
+			return 0;
 
 		return key ? key : 1;
 	}

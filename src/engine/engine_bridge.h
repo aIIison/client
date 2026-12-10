@@ -190,6 +190,27 @@ namespace p2sr {
 		// variable isn't there. game thread, from the first frame event on.
 		const con_var_t* find_variable( const char* name ) const;
 
+		// one listener for every console variable set on the game thread
+		// from now on (the run badge's rules, #978), through the console's
+		// global change callback; null stops. game thread, from the first
+		// frame event on.
+		using variable_fn_t = void ( * )( void* context, const con_var_t* variable );
+		void set_variable_listener( variable_fn_t listener, void* context );
+
+		// development commands (#978): every p2sr_debug_* command that
+		// changes something asks this first, with its name, and does
+		// nothing when it answers false. null: they always act.
+		using development_gate_fn_t = bool ( * )( void* context, const char* command );
+		void set_development_gate( development_gate_fn_t gate, void* context ) noexcept {
+			m_development_gate         = gate;
+			m_development_gate_context = context;
+		}
+		// a development command's effect is on: the debug drawing, a debug
+		// drive or the client player's view.
+		bool development_on( ) const noexcept {
+			return m_debug_draw || m_debug_drive.m_player >= 0 || m_client_view_slot >= 0;
+		}
+
 		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats
 		// going on sets (and connect and disconnect clear): while it is 1 the
 		// match session's cheat mark comes back every frame (#849,
@@ -627,6 +648,9 @@ namespace p2sr {
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
+		// asks the development gate; false: the command doesn't act.
+		bool                   development_allowed( const char* command ) const;
+		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
 		// scene_depth.h's projection: this frame's shapes for the first 3D view.
 		static screen_frame_t* SceneFrame( void* context );
 		void                   add_debug_commands( );
@@ -780,8 +804,14 @@ namespace p2sr {
 		ConsoleCapture                      m_console_capture;
 		EngineModConsole                    m_mod_console{ m_commands };
 		WorldDraw                           m_world_draw;
-		bool                                m_debug_draw{ };    // p2sr_debug_draw
-		ScreenLines*                        m_screen_lines{ };  // after m_commands: it removes its commands first
+		bool                                m_debug_draw{ };  // p2sr_debug_draw
+		development_gate_fn_t               m_development_gate{ };
+		void*                               m_development_gate_context{ };
+		variable_fn_t                       m_variable_listener{ };
+		void*                               m_variable_context{ };
+		std::uint32_t                       m_variable_thread{ };    // the game thread: the only one the listener hears
+		bool                                m_variable_callback{ };  // VariableChanged is installed
+		ScreenLines*                        m_screen_lines{ };       // after m_commands: it removes its commands first
 		SceneDepth                          m_scene_depth;
 		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
 		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
