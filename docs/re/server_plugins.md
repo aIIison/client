@@ -92,7 +92,7 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 - **Evidence:** `ev_2708d5b1fda0`, `ev_1d8ab61d3545`, `ev_dc6b849b55c0`, `ev_0249e6e20004`
   (the bytes from `0x10138261`).
 - **Confidence:** observed.
-- **Status:** verified in game on Windows (below).
+- **Status:** verified in game on Windows and Linux (below).
 - **Risks:** a game update that moves the code changes the bytes: the scan finds nothing, the
   block stays off and says why in `p2sr_status` (`server plugins: not blocked, the engine's
   plugin loader wasn't found; …`), and the engine loads plugins as before, which the engine
@@ -113,7 +113,7 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 - **Evidence:** `ev_02fec3d9f7c9`, `ev_f4ca9e0d80d5`, `ev_f18f634fe9b5` (its first 48 bytes),
   `ev_51db4727d0e6` (its one caller).
 - **Confidence:** observed.
-- **Status:** verified in game on Windows (below).
+- **Status:** verified in game on Windows and Linux (below).
 - **Risks:** as above.
 
 ---
@@ -152,3 +152,14 @@ The console log showed the client's line for that file, `server plugins: blocked
 serverplugin_empty (…)` in `p2sr_status`, `Unknown command "empty_version"`, no line from the
 plugin, and no plugin reason on the run badge. The listed file proves LoadPlugins read the vdf
 and reached the call; no run without the block was made.
+
+Linux (#942), one hidden run of `tests/game/plugin_block.cfg` in WSL (Ubuntu 24.04, Xvfb,
+Steam signed in, muted, `-ip 127.0.0.1`, no file transfers), Portal 2 build 27196539. Linux runs
+have no test profile of their own yet (#868), so the run used a hand-made profile under `/tmp`
+(a `gameinfo.txt` mounting the game's folders by absolute path) holding
+`addons/p2sr_test_plugin.vdf`. Linux ships no `serverplugin_empty`, so the vdf named a test
+plugin built for the run, whose constructor writes a marker file when the module is opened. The
+game's console showed the client's line for that file and `server plugins: blocked 1:
+p2sr_test_plugin (…)` in `p2sr_status`, the run badge had no plugin reason, and the marker was
+never written: the module was never opened. The client was built with g++ 10 for that run (WSL
+has no clang); CI builds and tests it with clang.

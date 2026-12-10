@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 
-# Linux runs have no test profile of their own (#868), and no block yet (#942).
+# Linux runs have no test profile of their own yet (#868).
 if (-not $onWindows) { Write-Host 'skipped: Linux runs have no test profile of their own yet (#868)'; exit 2 }
 if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Host 'skipped: Portal 2 not found; pass -Game <folder>'; exit 2 } }
 $plugin = Join-Path $Game 'bin/serverplugin_empty.dll'
