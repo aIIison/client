@@ -1226,8 +1226,8 @@ namespace p2sr::mods {
 			                                                                                                  : std::string( );
 			const std::string detail = !reason.empty( ) ? reason : state == mod_state_t::loaded ? mod.m_status_text
 			                                                                                    : std::string( );
-			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s", mod.m_id.c_str( ), mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ),
-			               mod.m_native ? "native" : "content", mod_state_name( state ), detail.empty( ) ? "" : ": ", detail.c_str( ),
+			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ),
+			               mod.m_native ? "native" : "content", mod_state_name( state ), mod.m_native && !mod.m_first_party ? " (unverified)" : "", detail.empty( ) ? "" : ": ", detail.c_str( ),
 			               switch_pending( mod ) ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" ) : "" );
 			print( context, line );
 		}

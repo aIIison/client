@@ -417,7 +417,7 @@ namespace p2sr::tests {
 				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
 			    },
 			    &printed );
-			on = on && printed.find( "loaded: ready" ) != std::string::npos;
+			on = on && printed.find( "loaded (unverified): ready" ) != std::string::npos;
 
 			// stopping calls shutdown and takes back what it registered, its
 			// screen too: removed, not only closed (#762).
@@ -588,7 +588,7 @@ namespace p2sr::tests {
 			    },
 			    &lines );
 			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos && lines.find( "hud_theme" ) != std::string::npos &&
-			                     lines.find( "native   loaded" ) != std::string::npos;
+			                     lines.find( "native   loaded (unverified)" ) != std::string::npos;
 
 			// unloading takes the elements back out of the registry.
 			loader.stop( );
