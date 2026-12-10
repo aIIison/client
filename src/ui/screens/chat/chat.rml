@@ -24,18 +24,14 @@
 			background-color: transparent;
 		}
 
-		.chat-box {
+		/* the lines end where the feed's do (Chat::feed_x, feed_y: 2.5% in,
+		   26% up), so opening the box leaves them in place; the box's line
+		   opens just under them. */
+		.chat-history {
 			position: absolute;
 			left: 2.5%;
 			bottom: 26%;
 			width: 600dp;
-			display: flex;
-			flex-direction: column;
-			align-items: flex-start;
-		}
-
-		.chat-history {
-			position: relative;
 			display: flex;
 			flex-direction: column;
 			align-items: flex-start;
@@ -69,10 +65,13 @@
 		}
 
 		.chat-input {
+			position: absolute;
+			left: 2.5%;
+			top: 74%;
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			width: 100%;
+			width: 600dp;
 			height: 42dp;
 			margin-top: 8dp;
 			padding: 0dp 8dp 0dp 6dp;
@@ -124,32 +123,15 @@
 			vertical-align: middle;
 			background-color: #5B9DFF;
 		}
-
-		.chat-hints {
-			margin-top: 8dp;
-			padding: 6dp 10dp;
-			border-radius: 8dp;
-			background-color: #0C0D0FCC;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="chat" data-event-keydown="key(ev.key_identifier, ev.ctrl_key, ev.shift_key)" data-event-textinput="text(ev.text)" data-event-mouseup="release()">
-	<div class="chat-box">
-		<div class="chat-history" data-event-mousescroll="scroll(ev.wheel_delta_y)">
-			<div class="chat-line box-line appear" text-hit="" data-for="row, index : lines" data-event-mousedown="line_press(index, ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="line_drag(index, ev.text_offset)"><span class="chat-name" data-class-orange="row.player == 2" data-class-server="row.player == 0"><span>{{ row.name_before }}</span><span class="marked">{{ row.name_marked }}</span><span>{{ row.name_after }}</span></span><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span></div>
-			<div class="chat-line chat-empty swap" data-class-hidden="lines.size > 0">No chat yet</div>
-			<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
-		</div>
-
-		<div class="chat-input" data-class-unfocused="!focus_input" data-event-mousedown="field_press(ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="field_drag(ev.text_offset)"><span class="tag chat-mode" data-class-team="team"><span data-if="!team">Say</span><span data-if="team">Team</span></span><div class="field-text" text-hit=""><span>{{ input_before }}</span><span class="caret" data-if="focus_input &amp;&amp; input_caret_first"/><span class="marked">{{ input_marked }}</span><span class="caret" data-if="focus_input &amp;&amp; !input_caret_first"/><span>{{ input_after }}</span></div></div>
-
-		<div class="hints chat-hints">
-			<span class="hint"><span class="kbd">Enter</span>Send</span>
-			<span class="hint"><span class="kbd">Ctrl A</span>Select all</span>
-			<span class="hint"><span class="kbd">Ctrl C</span>Copy</span>
-			<span class="hint"><span class="kbd">Ctrl V</span>Paste</span>
-			<span class="hint"><span class="kbd">Esc</span>Close</span>
-		</div>
+	<div class="chat-history" data-event-mousescroll="scroll(ev.wheel_delta_y)">
+		<div class="chat-line box-line appear" text-hit="" data-for="row, index : lines" data-event-mousedown="line_press(index, ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="line_drag(index, ev.text_offset)"><span class="chat-name" data-class-orange="row.player == 2" data-class-server="row.player == 0"><span>{{ row.name_before }}</span><span class="marked">{{ row.name_marked }}</span><span>{{ row.name_after }}</span></span><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span></div>
+		<div class="chat-line chat-empty swap" data-class-hidden="lines.size > 0">No chat yet</div>
+		<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
 	</div>
+
+	<div class="chat-input" data-class-unfocused="!focus_input" data-event-mousedown="field_press(ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="field_drag(ev.text_offset)"><span class="tag chat-mode" data-class-team="team"><span data-if="!team">Say</span><span data-if="team">Team</span></span><div class="field-text" text-hit=""><span>{{ input_before }}</span><span class="caret" data-if="focus_input &amp;&amp; input_caret_first"/><span class="marked">{{ input_marked }}</span><span class="caret" data-if="focus_input &amp;&amp; !input_caret_first"/><span>{{ input_after }}</span></div></div>
 </body>
 </rml>
