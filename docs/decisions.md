@@ -23,7 +23,7 @@ attempt counts as a reset on both sides.
 stock pause menu (docs/re/restart.md, "A coop guest's restart"). A guest's fullgame run reset is
 asked of a P2SR host's client over the coop link (`p2sr_coop_restart`), which runs its own
 Restart unless it is in a menu or loading. The guest sees a toast when nothing happens within
-about a second, or when a stock host can't reset a run. The wiki's Binds page says so.
+about a second, or when a stock host can't reset a run. The wiki's Coop, Controls and menus pages say so.
 
 ### 2026-12-10 · maintainer · A Practice session goes back to Practice
 **Decision:** When a chamber was started from the Practice screen, every way back to a chamber
