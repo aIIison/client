@@ -28,6 +28,16 @@ read when Run mode starts and when one changes, and one outside its limits is a 
 one-click fix in the pre-run check. `docs/verification.md` (R-cmd) and the wiki's Run mode page
 say so.
 
+### 2026-12-10 · maintainer · First-party mods are recognised by hash
+**Decision:** Being in the client's own `mods` folder shouldn't make a native mod first-party,
+since a native mod can run any code. A mod counts as first-party only when the hash of its
+library matches the list the build made of the mods it ships; every other native mod is
+unverified, wherever it was found.
+**Means:** #979: the build compiles each first-party mod's id and SHA-256 into the client
+(`cmake/first_party_mods.cmake`), the loader hashes each native library once at start, the Mods
+page labels the rest **Unverified** and the badge reads "Run · unverified mods". The loader lists
+each loaded native mod's id and hash for the demo stamp (#980). `docs/modding.md` says so.
+
 ### 2026-12-10 · maintainer · The adaptive partner plan is approved
 **Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
 recorded partner that waits for the player at doors and the like, and asked for work to start

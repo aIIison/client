@@ -8,6 +8,7 @@
 #include "feature_table.h"
 #include "frame_metrics.h"
 #include "settings/settings_model.h"
+#include "sha256.h"
 #include "spsc_ring.h"
 #include "test_mode.h"
 #include "test_support.h"
@@ -53,6 +54,34 @@ namespace p2sr::tests {
 			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
 
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
+		}
+
+		// SHA-256 (#979) matches FIPS 180-4's examples, whole or fed in
+		// uneven pieces across block edges, and for a file.
+		bool test_sha256( ) {
+			const std::string two_blocks = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+			const std::string million( 1000000, 'a' );
+			const bool        known = sha256_hex( "", 0 ) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+			                   sha256_hex( "abc", 3 ) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" &&
+			                   sha256_hex( two_blocks.data( ), two_blocks.size( ) ) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" &&
+			                   sha256_hex( million.data( ), million.size( ) ) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
+
+			Sha256      pieces;
+			std::size_t done{ };
+			for( std::size_t size = 1; done < million.size( ); size = size * 3 + 1 ) {
+				const std::size_t left = million.size( ) - done;
+				const std::size_t take = size < left ? size : left;
+				pieces.update( million.data( ) + done, take );
+				done += take;
+			}
+			const bool streamed = sha256_hex( pieces.finish( ) ) == sha256_hex( million.data( ), million.size( ) );
+
+			const TempFolder  folder{ "sha256" };
+			const std::string path = std::string( folder.path( ) ) + "/abc.bin";
+			std::string       hex;
+			const bool        file = write_file( path, "abc" ) && file_sha256( path, hex ) && hex == sha256_hex( "abc", 3 ) && !file_sha256( path + ".gone", hex ) && hex.empty( );
+
+			return known && streamed && file;
 		}
 
 		// every row has a unique name, help text, and a default within range.
@@ -1144,6 +1173,7 @@ namespace p2sr::tests {
 		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
+		    { "sha256", test_sha256 },
 		};
 	}
 

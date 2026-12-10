@@ -33,7 +33,8 @@ namespace p2sr::mods {
 		bool         m_switchable;   // it has a switch: the manifest named the mod
 		bool         m_enabled;      // the switch
 		bool         m_pending;      // the switch changed since this start
-		bool         m_first_party;  // ships with the client: shown as built in, never deleted
+		bool         m_first_party;  // the build's own: shown as built in
+		bool         m_unverified;   // native and not on the build's list: shown as unverified
 		bool         m_focused;      // the keyboard's row
 		char         m_name[ 64 ];
 		char         m_version[ 24 ];

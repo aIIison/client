@@ -166,6 +166,7 @@
 									<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
 									<span class="badge behind" data-if="mod.practice_only">Practice only</span>
 									<span class="badge" data-if="mod.first_party">Built in</span>
+									<span class="badge behind" data-if="mod.unverified">Unverified</span>
 								</div>
 								<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
 								<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
