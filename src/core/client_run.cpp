@@ -644,7 +644,7 @@ namespace p2sr {
 		cm::build_finish( input, view );
 		// the attempt's demo was filed at the game's finish, just before this (#350).
 		const bool can_watch = !m_demos.finished_demo( ).empty( );
-		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
+		console_print( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 		m_cm_finish.open( view, can_watch );
 	}
 
