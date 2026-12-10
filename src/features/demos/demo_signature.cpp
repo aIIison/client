@@ -9,10 +9,9 @@
 
 namespace p2sr::demos::signature {
 	namespace {
-		// the release key's public half, as 64 hex digits; empty until the
-		// maintainer makes the key pair (docs/releasing.md, "The demo
-		// signing key"). Until then no demo verifies as a release build's.
-		constexpr const char release_public_key[]{ "" };
+		// the release key's public half, as 64 hex digits (docs/releasing.md,
+		// "The demo signing key"). Its private half is only in release CI.
+		constexpr const char release_public_key[]{ "780330b3149c17a306d045ddeab9eba4a482c72c39b0072febb36396a7d39668" };
 
 		// hashed into the development key's seed: public on purpose.
 		constexpr const char development_text[]{ "P2SR Client development demo key: public, never a release key" };
