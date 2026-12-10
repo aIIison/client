@@ -48,6 +48,16 @@ them **Built in**: they come and go with the client, so the page never offers to
 Their writable folder is still `<user data>/mod_data/<mod id>/`. A mod in `<user data>/mods/`
 with the id of a first-party mod isn't loaded; the Mods page shows it with the reason.
 
+A native mod counts as first-party by what it is, not where it sits (#979). The build writes the
+id and SHA-256 of every first-party library it makes (`cmake/first_party_mods.cmake`) and compiles
+that list into the client, so a development build's list holds its own libraries. At start the
+loader hashes each native mod's library once, before it is switched on or loaded: only a library
+whose hash is on the list for its id is first-party. Any other native mod, including a changed
+copy of a first-party one or a library dropped into the client's own `mods/` folder, is
+unverified: the Mods page labels it **Unverified** and the Run-mode badge reads
+"Run · unverified mods". The loader also lists each loaded native mod's id and hash
+(`ModLoader::native_mods`) for the demo stamp.
+
 Launch with `-p2sr_safe` to start with every mod disabled; their switches stay as they are.
 
 ## The manifest
@@ -394,8 +404,10 @@ The mod's own `version` is yours: bump it however you like.
 Runs have to be verifiable, so the client tells the player, and verifiers, what is loaded:
 
 - **Content mods are always fine.** They can't change gameplay.
-- **A native mod** turns the Run-mode badge to **"Unverified mods loaded"**, unless it is on the
-  list of mods verifiers have approved (to be set up by the verifiers later).
+- **A native mod** turns the Run-mode badge to **"Unverified mods loaded"**, unless it is one
+  of the client's first-party mods, checked by the hash of its library (see
+  [Where mods live](#where-mods-live)), or on the list of mods verifiers have approved (to be
+  set up by the verifiers later).
 - **`practice_only` mods** are disabled in Run mode and come back in Practice mode. Declare
   `practice_only` if your mod changes anything a run is timed on, or helps the player in a way a
   leaderboard wouldn't accept.
