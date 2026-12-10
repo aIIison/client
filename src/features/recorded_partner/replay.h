@@ -313,6 +313,19 @@ namespace p2sr::recorded_partner {
 	// through) or the gate's place isn't known.
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept;
 
+	// waiting, the partner keeps this far from the other player, in units:
+	// a player is 32 wide, and nearer they get stuck in each other (#965).
+	inline constexpr float player_clearance{ 40.0f };
+	// how far back along its run it goes for that, at most, in units, and
+	// how fast it walks there, in units a second.
+	inline constexpr float clear_back_reach{ 256.0f };
+	inline constexpr float clear_speed{ 150.0f };
+	// where a partner waiting at a run's tick stands clear of the other
+	// player at other: the latest moment of the run at or before the tick
+	// that is on the ground and player_clearance from other, not back
+	// through a portal nor further than clear_back_reach; false for none.
+	bool clear_spot( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& other, vector_t& spot ) noexcept;
+
 	// the other robot's actions a step of the partner's run (its portal
 	// shot) waits for in our game: those this many ticks before it (#965).
 	inline constexpr std::int32_t depends_window{ 90 };
@@ -579,6 +592,9 @@ namespace p2sr::recorded_partner {
 		vector_t                     m_idle_now{ };       // the view while waiting
 		bool                         m_idling{ };
 		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
+		vector_t                     m_clear_at{ };     // waiting, where it stands clear of the other player
+		bool                         m_clearing{ };
+		bool                         m_aside{ };  // it stepped clear at this hold: it walks, never pulled back
 		std::size_t                  m_next_signal{ };
 		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                  m_next_drop{ };

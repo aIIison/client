@@ -712,6 +712,8 @@ namespace p2sr::recorded_partner {
 		m_clock_tick     = -1;
 		m_idling         = false;
 		m_idle_easing    = 0;
+		m_clearing       = false;
+		m_aside          = false;
 		m_run_pull_backs = 0;
 		for( replay_hold_t& hold : m_holds ) {
 			hold.m_opened  = -1;
@@ -761,6 +763,30 @@ namespace p2sr::recorded_partner {
 			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
 			               server_tick, input, target, hold.m_tick, hold.m_after );
 		}
+	}
+
+	bool clear_spot( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& other, vector_t& spot ) noexcept {
+		auto moment = std::upper_bound( moments.begin( ), moments.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
+			return wanted < one.m_tick;
+		} );
+		if( moment == moments.begin( ) )
+			return false;
+		const vector_t from = std::prev( moment )->m_position;
+		for( auto after = moments.end( ); moment != moments.begin( ); after = moment ) {
+			--moment;
+			if( after != moments.end( ) ) {
+				const auto ticks = static_cast< float >( std::max( after->m_tick - moment->m_tick, 1 ) );
+				if( apart( after->m_position, moment->m_position ) * ticks_per_second >= fastest * ticks )
+					return false;
+			}
+			if( apart( moment->m_position, from ) > clear_back_reach )
+				return false;
+			if( std::fabs( moment->m_velocity.m_z ) <= standing_speed && apart( moment->m_position, other ) >= player_clearance ) {
+				spot = moment->m_position;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
@@ -924,14 +950,45 @@ namespace p2sr::recorded_partner {
 		if( held ) {
 			path.m_velocity = { };
 			path.m_portal   = false;
+			// never in the other player: with them near where it waits, it
+			// waits back along its run where it is clear of them, until they
+			// are well away (#965).
+			if( m_watched.m_known ) {
+				const vector_t& standing = m_clearing ? m_clear_at : path.m_position;
+				if( apart( m_watched.m_position, standing ) < player_clearance ) {
+					const bool was = m_clearing;
+					m_clearing     = clear_spot( m_demo.m_moments, held->m_tick, m_watched.m_position, m_clear_at );
+					if( m_clearing && !was )
+						console_print( "[p2sr] %s: the other player is at its spot at run tick %d; it waits %.0f units back along its run, clear of them\n", m_name,
+						               held->m_tick, static_cast< double >( apart( m_clear_at, path.m_position ) ) );
+				} else if( m_clearing && apart( m_watched.m_position, path.m_position ) >= 2.0f * player_clearance )
+					m_clearing = false;
+			}
+			if( m_clearing ) {
+				path.m_position = m_clear_at;
+				m_aside         = true;
+			}
+		} else {
+			m_clearing = false;
+			m_aside    = false;
 		}
 		// across a portal the player may be through it already, or not quite
 		// at it: the run's packets come every few ticks, the player's moves
 		// every tick (#965). near either side it is left to go through.
-		const std::int32_t slack = path.m_portal && reach > 0 ? std::max( reach, portal_slack ) : reach;
+		// stepping clear of the other player and back it walks.
+		const std::int32_t slack = m_aside && reach > 0         ? static_cast< std::int32_t >( clear_back_reach + player_clearance )
+		                           : path.m_portal && reach > 0 ? std::max( reach, portal_slack )
+		                                                        : reach;
 		if( !drifted( player.m_position, path.m_position, slack ) || ( path.m_portal && !drifted( player.m_position, path.m_through, slack ) ) ) {
 			if( !path.m_portal ) {
-				const vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );
+				vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );
+				if( m_aside ) {
+					const float across = std::hypot( velocity.m_x, velocity.m_y );
+					if( across > clear_speed ) {
+						velocity.m_x *= clear_speed / across;
+						velocity.m_y *= clear_speed / across;
+					}
+				}
 				if( m_sources.m_teleport( m_sources.m_context, m_slot, nullptr, nullptr, &velocity ) )
 					m_steered_up = velocity.m_z - ( player.m_velocity.m_z - steered_up );
 			}
