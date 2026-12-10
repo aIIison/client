@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The chat box keeps the lines in place, without key hints
+**Decision:** The chat box's row of key hints added nothing, and opening the box shouldn't push the
+chat lines up: they stay where the feed shows them and the box's line opens under them.
+**Means:** `src/ui/screens/chat/chat.rml` drops the hints; its lines end where the feed's do and
+the box's line sits just below.
+
 ### 2026-12-10 · maintainer · The client draws its own chat
 **Decision:** Coop chat moves into the client the way the console and the pause menu did: its own
 chat feed on the HUD and its own chat box, which select, copy and paste like the console. Lines
