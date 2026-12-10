@@ -24,6 +24,22 @@ while the game is paused, which that check doesn't cover. Without the check (Lin
 or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
 wiki's crosshair section says so.
 
+### 2026-12-10 · maintainer · The adaptive partner plan is approved
+**Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
+recorded partner that waits for the player at doors and the like, and asked for work to start
+with its first step: reading the run's gates from the demos.
+**Means:** the plan's steps become issues in the order the doc gives, each blocked until the one
+before it merges. Step 1 starts now.
+
+### 2026-12-10 · maintainer · Plan first for a partner that adapts to the player
+**Decision:** The recorded partner should eventually play along with the live player: wait at a
+door, airlock or button it depends on until the player has opened it, then carry on from there,
+instead of passing through on its run's clock. The maintainer wants a written plan to approve
+before any of it is built.
+**Means:** #955: `docs/recorded_partner_adaptive.md` covers the gates found in the Lasers and
+Laser Crusher demos, how the partner waits (a time shift per segment), the faster player,
+timing, failure cases and the ordered steps. Nothing is implemented until it is approved.
+
 ### 2026-12-09 · maintainer · The portal indicator can be turned off completely
 **Decision:** The player should be able to turn the portal indicator off altogether, so none of
 it is drawn and it costs nothing while off.
@@ -1350,7 +1366,6 @@ the run again and invites the partner again. Alone it resets in a splitscreen ga
 stock partner is reset by the host's game too, but can't confirm it, and the lobby says so. The
 player's own progress isn't restored afterwards. In-game tests of it reset the coop progress of
 the account the game runs on, so they are run only on an account that may lose it.
-
 
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our

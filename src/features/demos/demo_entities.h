@@ -58,6 +58,33 @@ namespace p2sr::demos {
 	// (an entity's m_vecOrigin with m_cellX, m_cellY and m_cellZ).
 	bool cell_coded( const send_prop_t& prop ) noexcept;
 
+	// a networked entity handle's index and the handle of none (11 index
+	// bits and 10 serial bits).
+	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
+	inline constexpr std::uint32_t no_handle{ 0x1fffff };
+	// cell coordinates count from the world's corner, this far from its middle.
+	inline constexpr float cell_origin{ 16384.0f };
+
+	// where a cell-coded origin is in the world: cell times the cell's
+	// width (2 to the cell bits) from the world's corner, plus the offset in
+	// it.
+	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept;
+
+	// an entity's origin as the packets send it: whole, or cell-coded (its
+	// cell bits and three cells apart from the offset in the cell).
+	struct entity_origin_t {
+		std::int64_t m_cell_bits;
+		std::int64_t m_cells[ 3 ];
+		vector_t     m_origin;  // the offset in its cell when cell-coded
+		std::uint8_t m_known;   // which parts were sent
+		bool         m_cell_coded;
+
+		// a prop that is part of the origin; false for any other.
+		bool take( const send_prop_t& prop, const prop_value_t& value ) noexcept;
+		// where the entity is, once every part of its origin was sent.
+		bool position( vector_t& position ) const noexcept;
+	};
+
 	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
 
 	// follows every entity instead of one.
@@ -99,6 +126,13 @@ namespace p2sr::demos {
 		// index, as the packets read so far left it; null for none.
 		const char* entity_class( std::int32_t entity ) const noexcept;
 
+		// while visit is handed an entering entity's class baseline: its
+		// values may be stale for one seen before, whose update the server
+		// sends against the last state the client kept of it instead.
+		bool from_baseline( ) const noexcept {
+			return m_from_baseline;
+		}
+
 	private:
 		bool read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class, bool followed );
 
@@ -114,5 +148,6 @@ namespace p2sr::demos {
 		std::int32_t                                     m_followed{ -1 };
 		prop_visit_fn_t                                  m_visit{ };
 		void*                                            m_context{ };
+		bool                                             m_from_baseline{ };
 	};
 }

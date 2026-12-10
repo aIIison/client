@@ -9,6 +9,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_carried.cpp
   src/features/demos/demo_commands.cpp
   src/features/demos/demo_entities.cpp
+  src/features/demos/demo_gates.cpp
   src/features/demos/demo_lag.cpp
   src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp

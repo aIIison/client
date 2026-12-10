@@ -219,6 +219,54 @@ namespace p2sr::demos {
 		return ( prop.m_flags & ( flag_cell | flag_cell_low | flag_cell_int ) ) != 0;
 	}
 
+	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept {
+		return static_cast< float >( cell * ( std::int64_t{ 1 } << ( cell_bits & 31 ) ) ) - cell_origin + offset;
+	}
+
+	namespace {
+		// which parts of a cell-coded origin a packet has sent: its cell
+		// bits, the three cells and the offset in them.
+		constexpr std::uint8_t known_bits{ 1u << 0 };
+		constexpr std::uint8_t known_cells{ 7u << 1 };
+		constexpr std::uint8_t known_offset{ 1u << 4 };
+		constexpr std::uint8_t known_cell_origin{ known_bits | known_cells | known_offset };
+	}
+
+	bool entity_origin_t::take( const send_prop_t& prop, const prop_value_t& value ) noexcept {
+		const char* name = prop.m_name.c_str( );
+		if( std::strcmp( name, "m_vecOrigin" ) == 0 ) {
+			m_origin     = value.m_vector;
+			m_cell_coded = cell_coded( prop );
+			m_known |= known_offset;
+			return true;
+		}
+		if( std::strcmp( name, "m_cellbits" ) == 0 ) {
+			m_cell_bits = value.m_integer;
+			m_known |= known_bits;
+			return true;
+		}
+		if( std::strncmp( name, "m_cell", 6 ) == 0 && name[ 6 ] >= 'X' && name[ 6 ] <= 'Z' && name[ 7 ] == '\0' ) {
+			const int axis  = name[ 6 ] - 'X';
+			m_cells[ axis ] = value.m_integer;
+			m_known |= static_cast< std::uint8_t >( 1u << ( 1 + axis ) );
+			return true;
+		}
+		return false;
+	}
+
+	bool entity_origin_t::position( vector_t& position ) const noexcept {
+		if( !m_cell_coded ) {
+			position = m_origin;
+			return ( m_known & known_offset ) != 0;
+		}
+		if( ( m_known & known_cell_origin ) != known_cell_origin )
+			return false;
+
+		position = { cell_coordinate( m_cells[ 0 ], m_cell_bits, m_origin.m_x ), cell_coordinate( m_cells[ 1 ], m_cell_bits, m_origin.m_y ),
+		             cell_coordinate( m_cells[ 2 ], m_cell_bits, m_origin.m_z ) };
+		return true;
+	}
+
 	bool DemoEntities::read_tables( const std::uint8_t* body, std::size_t size ) {
 		m_tables.clear( );
 		m_table_index.clear( );
@@ -407,7 +455,9 @@ namespace p2sr::demos {
 				const auto baseline = m_baselines.find( static_cast< std::uint32_t >( server_class ) );
 				if( baseline != m_baselines.end( ) ) {
 					message_bits_t from{ reinterpret_cast< const std::uint8_t* >( baseline->second.data( ) ), baseline->second.size( ) * 8, 0 };
+					m_from_baseline = true;
 					read_props( from, entity, static_cast< std::uint32_t >( server_class ), true );
+					m_from_baseline = false;
 				}
 			}
 			if( server_class < 0 || !read_props( bits, entity, static_cast< std::uint32_t >( server_class ), followed ) )

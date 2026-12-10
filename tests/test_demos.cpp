@@ -1,6 +1,7 @@
 #include "boards/board_runs.h"
 #include "demos/demo_carried.h"
 #include "demos/demo_commands.h"
+#include "demos/demo_entities.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"

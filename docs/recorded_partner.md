@@ -500,6 +500,9 @@ In the game (Windows):
 
 ## Build-out steps
 
+A partner that waits for the player at doors and the like, instead of replaying on the run's clock
+alone, is planned in [recorded_partner_adaptive.md](recorded_partner_adaptive.md) (#955).
+
 Each is an issue that links back to #848:
 
 1. [#852](https://github.com/aIIison/client/issues/852) **The server's clock** for the
