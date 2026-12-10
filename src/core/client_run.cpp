@@ -629,6 +629,13 @@ namespace p2sr {
 			static_cast< Client* >( context )->m_engine.crosshair_drawn( shown );
 			return shown;
 		};
+		// the player's hud_quickinfo, only read; found once.
+		sources.m_quickinfo = []( void* context ) {
+			static const con_var_t* quickinfo{ };
+			if( !quickinfo )
+				quickinfo = static_cast< const Client* >( context )->m_engine.find_variable( "hud_quickinfo" );
+			return !quickinfo || quickinfo->value_integer( ) != 0;
+		};
 		sources.m_set_preview = []( void* context, const char* source ) {
 			static_cast< Client* >( context )->m_settings.set_heading_image( crosshair::section, source );
 		};

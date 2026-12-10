@@ -56,6 +56,9 @@ namespace p2sr {
 			remove( );
 			return false;
 		}
+		// a row or hidden brackets set before the fixes installed (a saved
+		// setting at start-up, #1001) reach the panels built before then.
+		refresh( );
 		return true;
 	}
 
@@ -70,9 +73,20 @@ namespace p2sr {
 	}
 
 	void CrosshairScale::set_lines( int lines ) {
-		if( m_lines.exchange( lines, std::memory_order_relaxed ) == lines || !installed( ) )
-			return;
+		if( m_lines.exchange( lines, std::memory_order_relaxed ) != lines )
+			refresh( );
+	}
 
+	void CrosshairScale::set_hide_brackets( bool hide ) {
+		if( m_hide_brackets == hide )
+			return;
+		m_hide_brackets = hide;
+		refresh( );
+	}
+
+	void CrosshairScale::refresh( ) {
+		if( !installed( ) )
+			return;
 		bool written = false;
 		for( const panel_t& panel : m_panels ) {
 			if( panel.m_panel ) {
@@ -82,24 +96,7 @@ namespace p2sr {
 		}
 		// the HUD was built before the slot was replaced: the game applies
 		// its scheme again, and the panels come through ApplySchemeSettings.
-		if( !written && lines > 0 && m_interfaces ) {
-			if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
-				engine_client->ExecuteClientCmd( reload_command );
-		}
-	}
-
-	void CrosshairScale::set_hide_brackets( bool hide ) {
-		if( m_hide_brackets == hide )
-			return;
-		m_hide_brackets = hide;
-		bool written    = false;
-		for( const panel_t& panel : m_panels ) {
-			if( panel.m_panel ) {
-				write( panel );
-				written = true;
-			}
-		}
-		if( !written && hide && installed( ) && m_interfaces ) {
+		if( !written && ( lines( ) > 0 || m_hide_brackets ) && m_interfaces ) {
 			if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
 				engine_client->ExecuteClientCmd( reload_command );
 		}

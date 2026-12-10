@@ -81,6 +81,10 @@ namespace p2sr::crosshair {
 		// only then, as the stock one would. null: they draw whenever a map
 		// is shown.
 		bool ( *m_game_draws )( void* context );
+		// whether the game's hud_quickinfo is on (#1001): without it the
+		// game draws no portal brackets, and the portal indicator draws
+		// nothing either. Read, never set. null: on.
+		bool ( *m_quickinfo )( void* context );
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );

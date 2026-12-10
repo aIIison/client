@@ -59,11 +59,13 @@ namespace p2sr {
 		void remove( );
 
 		// the window height to draw as (0 = stock); the built panels take it
-		// at once. before any is seen, the HUD's scheme is applied again.
+		// at once, and a value set before install when it installs.
 		void set_lines( int lines );
 
 		// the stock portal brackets drawn at scale 0, so not at all, while a
-		// custom quickhud (#774) is on; the built panels take it at once.
+		// custom quickhud (#774) is on or the portal indicator is hidden
+		// (#953); the built panels take it at once, and a value set before
+		// install when it installs.
 		void set_hide_brackets( bool hide );
 
 		int lines( ) const noexcept {
@@ -85,6 +87,10 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK ApplySchemeSettings( void* self P2SR_EDX, void* scheme );
 
 		static CrosshairScale* m_instance;
+
+		// the panels seen take the row and the brackets as they are now;
+		// before any is seen, the HUD's scheme is applied again.
+		void refresh( );
 
 		// the panel's remembered entry; a new one when there's room.
 		panel_t*          remember( void* panel ) noexcept;
