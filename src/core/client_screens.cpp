@@ -601,13 +601,12 @@ namespace p2sr {
 	// in place of the game's. the takeover hands it every line the game's
 	// chat HUD prints and the say and say_team binds. its feed is a HUD
 	// element, so with the HUD row off the game's own chat stays. where the
-	// takeover can't hook (Linux, until its slots are found) the chat never
-	// starts and the game's chat stays (p2sr_status says why).
+	// takeover can't hook (Linux, until its slots are found, #998) the chat
+	// never starts, its row stays unavailable and the game's chat stays, as
+	// with the pause menu; p2sr_status says why.
 	void Client::install_chat( ) {
-		if( !ChatTakeover::supported( ) ) {
-			require( feature_t::chat_takeover, false, "chat_takeover unavailable: the game's chat HUD isn't known on this OS yet; the game's own chat stays" );
+		if( !ChatTakeover::supported( ) )
 			return;
-		}
 
 		require_ui( feature_t::chat_takeover, chat::Chat::document, []( Client& client ) {
 			chat::chat_sources_t sources{ };

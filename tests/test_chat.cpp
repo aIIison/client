@@ -9,6 +9,7 @@
 #include "tests.h"
 #include "ui.h"
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -196,67 +197,98 @@ namespace p2sr::tests {
 			Config      config;
 			fake_game_t game;
 			Chat        chat;
-			bool        ok = chat.install( fake_sources( ui, events, config, game ) ) && events.listener_count( event_t::frame ) == 1;
-			ok             = ok && config.find( Chat::line_seconds_setting ) != invalid_setting;
-			ok             = ok && config.integer( config.find( Chat::line_seconds_setting ) ) == Chat::default_line_seconds;
+			bool        ok{ true };
+			// a frame after a moment the feed changes at, so the checks never
+			// hang on how the last bit of a sum such as 12.0 + 0.2 rounds.
+			constexpr double past = 0.001;
+			// the first check that failed, for the log.
+			int        failed_line{ };
+			const auto mark = [ & ]( int line ) {
+				if( !ok && !failed_line )
+					failed_line = line;
+			};
+			ok = chat.install( fake_sources( ui, events, config, game ) ) && events.listener_count( event_t::frame ) == 1;
+			ok = ok && config.find( Chat::line_seconds_setting ) != invalid_setting;
+			ok = ok && config.integer( config.find( Chat::line_seconds_setting ) ) == Chat::default_line_seconds;
+			mark( __LINE__ );
 			int hud{ };
 
 			chat.client_renamed( "Runner" );
 			ok = ok && chat.receive( 0, filter_name_change, "Player split changed name to Runner", &hud ) && chat.history( ).size( ) == 0;
+			mark( __LINE__ );
 			ok = ok && chat.judged( verdict_t::client_rename ) == 1 && std::strcmp( chat.last_kept_out( verdict_t::client_rename ), "Player split changed name to Runner" ) == 0;
+			mark( __LINE__ );
 			chat.client_renamed( nullptr );
 			ok = ok && chat.receive( 0, filter_name_change, "Player Runner changed name to split", &hud ) && chat.judged( verdict_t::client_rename ) == 2;
+			mark( __LINE__ );
 
 			ok = ok && chat.receive( 1, 0, "\x03"
 			                               "Alice\x01: hello",
 			                         &hud ) &&
 			     chat.receive( 2, 0, "Bob: hi", &hud );
+			mark( __LINE__ );
 			chat.frame( );
-			ok         = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 0 ].m_faded && std::strcmp( chat.feed_rows( )[ 0 ].m_name_before, "Alice" ) == 0;
+			ok = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 0 ].m_faded && std::strcmp( chat.feed_rows( )[ 0 ].m_name_before, "Alice" ) == 0;
+			mark( __LINE__ );
 			game.m_now = 11.9;
 			chat.frame( );
-			ok         = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 1 ].m_faded;
-			game.m_now = 12.0;
+			ok = ok && chat.feed_count( ) == 2 && !chat.feed_rows( )[ 1 ].m_faded;
+			mark( __LINE__ );
+			game.m_now = 12.0 + past;
 			chat.frame( );
-			ok         = ok && chat.feed_count( ) == 2 && chat.feed_rows( )[ 0 ].m_faded && chat.feed_rows( )[ 1 ].m_faded;
-			game.m_now = 12.0 + Chat::fade_seconds;
+			ok = ok && chat.feed_count( ) == 2 && chat.feed_rows( )[ 0 ].m_faded && chat.feed_rows( )[ 1 ].m_faded;
+			mark( __LINE__ );
+			game.m_now = 12.0 + Chat::fade_seconds + past;
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 0 && chat.history( ).size( ) == 2;
+			mark( __LINE__ );
 
 			// more than feed_shown lines: the oldest fade at once.
 			for( std::size_t index = 0; index <= Chat::feed_shown; ++index )
 				chat.receive( 1, 0, ( "Alice: " + std::to_string( index ) ).c_str( ), &hud );
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == Chat::feed_shown + 1 && chat.feed_rows( )[ 0 ].m_faded && !chat.feed_rows( )[ 1 ].m_faded;
-			game.m_now += Chat::default_line_seconds;
+			mark( __LINE__ );
+			game.m_now += Chat::default_line_seconds + past;
 			chat.frame( );
-			game.m_now += Chat::fade_seconds;
+			game.m_now += Chat::fade_seconds + past;
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 0;
+			mark( __LINE__ );
 
 			// a full feed fades every row, then starts over with the waiting lines.
 			for( std::size_t index = 0; index < Chat::feed_capacity; ++index )
 				chat.receive( 2, 0, ( "Bob: " + std::to_string( index ) ).c_str( ), &hud );
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == Chat::feed_capacity && !chat.feed_rows( )[ Chat::feed_capacity - 1 ].m_faded;
+			mark( __LINE__ );
 			chat.receive( 2, 0, "Bob: waiting", &hud );
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == Chat::feed_capacity && chat.feed_rows( )[ Chat::feed_capacity - 1 ].m_faded;
-			game.m_now += Chat::fade_seconds;
+			mark( __LINE__ );
+			game.m_now += Chat::fade_seconds + past;
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 1 && std::strcmp( chat.feed_rows( )[ 0 ].m_text, "Bob: waiting" ) == 0;
+			mark( __LINE__ );
 
 			// the HUD off or the chat off: the game's chat has the line.
 			game.m_hud = false;
 			ok         = ok && !chat.receive( 1, 0, "Alice: lost?", &hud ) && !chat.open( false );
+			mark( __LINE__ );
 			game.m_hud = true;
 			chat.set_enabled( false );
 			ok = ok && !chat.receive( 1, 0, "Alice: lost?", &hud );
+			mark( __LINE__ );
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 0;
+			mark( __LINE__ );
 
 			chat.remove( );
-			return ok && events.listener_count( event_t::frame ) == 0;
+			ok = ok && events.listener_count( event_t::frame ) == 0;
+			mark( __LINE__ );
+			if( failed_line )
+				std::printf( "    chat feed: the check at line %d failed\n", failed_line );
+			return ok;
 		}
 
 		// the box's keys: Shift selects, Ctrl+X cuts, Ctrl+A selects all,
