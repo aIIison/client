@@ -153,7 +153,7 @@ namespace p2sr {
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
 		print( context, line );
-		// the client's chat (#989); a hook it couldn't find is in the problems above.
+		// the client's chat (#989); a hook it couldn't find is among the problems below.
 		std::snprintf( line, sizeof( line ), "[p2sr]   chat: %s",
 		               m_chat_takeover.hooked( )     ? "the client's feed and chat box"
 		               : !ChatTakeover::supported( ) ? "the game's own, the client's chat isn't known on this OS yet"
