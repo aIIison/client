@@ -22,7 +22,7 @@ namespace p2sr::preflight {
 		feature_off,   // switch the line's feature row off
 		mods_off,      // switch the unverified native mods off, from the next start
 		modpacks_off,  // switch every modpack off
-		rule_value,    // set the line's console variable to its value, the nearest the rules allow
+		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
 	};
 
 	// what the check reads: the badge, and what the badge's fixes and the
@@ -35,8 +35,9 @@ namespace p2sr::preflight {
 		bool              m_mods_next_off;     // every unverified mod is switched off: gone from the next start
 		bool              m_modpacks_leaving;  // modpacks are mounted, none switched on: out when the map ends
 		// the value of each run_mode::rules[] entry, for those the badge's
-		// m_rules names.
+		// m_rules names, and its value as the game started it (NaN: unknown).
 		std::array< float, run_mode::rule_count > m_rule_values;
+		std::array< float, run_mode::rule_count > m_rule_starts;
 	};
 
 	// one line: bound to the screen's lists as they are.
@@ -56,8 +57,8 @@ namespace p2sr::preflight {
 	};
 
 	// more than the badge can give: the counting reasons, the pending rows,
-	// the modpacks and every rule broken at once.
-	constexpr std::size_t max_lines = 40;
+	// the modpacks and every rule broken at once, now or earlier.
+	constexpr std::size_t max_lines = 48;
 
 	// the lines for this setup, the counting ones first, in the order of the
 	// badge's reasons; how many were written. none: the setup is Run · legal.

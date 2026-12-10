@@ -25,6 +25,18 @@ asked of a P2SR host's client over the coop link (`p2sr_coop_restart`), which ru
 Restart unless it is in a menu or loading. The guest sees a toast when nothing happens within
 about a second, or when a stock host can't reset a run. The wiki's Coop, Controls and menus pages say so.
 
+### 2026-12-10 · maintainer · The Run badge checks the whole command list
+**Decision:** The Run badge should check everything the rules' command list (and the rules' prose)
+limits that the client can see, `rate` and the other network rates included, rather than the
+subset #985 picked. A row the list marks "Banned" with a value next to it means the player may
+not change that setting, and the value shown is the one the game itself uses.
+**Means:** #992: `run_mode/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
+`cl_interp`, `cl_interp_ratio`, `cl_cmdrate`, `cl_updaterate`, `vm_debug`, `net_fake*`) and the
+tickrate. A banned setting is allowed at the list's value or, for `rate`, at the value the engine
+gave it from Steam's own setting as the game started (docs/re/rules.md). A setting outside the
+rules during an attempt keeps marking it once set back. docs/verification.md (R-cmd and R-misc)
+and the wiki's What-counts-as-a-legal-run page say so; the crosshair note is #995.
+
 ### 2026-12-10 · maintainer · A Practice session goes back to Practice
 **Decision:** When a chamber was started from the Practice screen, every way back to a chamber
 list should lead to the Practice screen, not to the challenge mode browser; sessions started from

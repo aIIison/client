@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 // run and practice mode (plan section 1, "Honest"): the run badge that says
 // how legal the setup is and why, the p2sr_mode command, and the check every
@@ -51,7 +52,7 @@ namespace p2sr::run_mode {
 		modpacks,     // a modpack is mounted (#464)
 		test_mode,    // started with -p2sr_test, whose commands move and drive players (#978)
 		development,  // a development command was refused in this run, or on when it began (#978)
-		rules,        // a console variable is outside the rules' command list (#978)
+		rules,        // a setting is outside the rules, now or earlier in the run going on (#978, #992)
 		count
 	};
 
@@ -70,17 +71,22 @@ namespace p2sr::run_mode {
 		bool          m_test_mode{ };    // -p2sr_test: for the whole session
 		bool          m_development{ };  // a development command was refused, or was on when Run mode began
 		std::uint32_t m_rules{ };        // one bit per entry of rules[] whose value is outside it
+		// one bit per entry of rules[] that was outside it at some point while
+		// a map was played in the attempt or run going on (#992).
+		std::uint32_t m_rules_seen{ };
 	};
 
 	// the badge: a level, the short text the HUD chip and the menu tag show,
-	// one bit per reason, and one bit per rules[] entry outside the rules.
-	// the text is a static string, so a badge is plain data and comparing two
+	// one bit per reason, one bit per rules[] entry outside the rules, and one
+	// per entry inside them now but outside earlier in the run going on. the
+	// text is a static string, so a badge is plain data and comparing two
 	// costs nothing.
 	struct badge_t {
 		badge_level_t m_level;
 		const char*   m_text;
 		std::uint32_t m_reasons;
 		std::uint32_t m_rules{ };
+		std::uint32_t m_rules_earlier{ };
 
 		bool has( reason_t reason ) const noexcept {
 			return ( m_reasons >> static_cast< std::uint32_t >( reason ) & 1u ) != 0;
@@ -125,25 +131,36 @@ namespace p2sr::run_mode {
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
 
-	// whether value is inside a rule's limits.
-	bool inside_rule( const rule_t& rule, float value ) noexcept;
+	// a rule's own game value: for a game rule, start (its value when the
+	// client first read it) when that lies in [m_min, m_max], else m_value.
+	// NaN for start: none was read.
+	float game_value( const rule_t& rule, float start ) noexcept;
 
-	// the allowed value nearest to value: a limit, or a whole number for a
-	// rule of whole numbers.
-	float nearest_allowed( const rule_t& rule, float value ) noexcept;
+	// whether value is inside a rule's limits; start as for game_value. a
+	// game rule takes its game value and the list's own (m_value).
+	bool inside_rule( const rule_t& rule, float value, float start ) noexcept;
 
-	// a rule's allowed values as the rules give them: "30–999",
-	// "0 or 1", "2".
-	void allowed_text( const rule_t& rule, char* out, std::size_t size ) noexcept;
+	// the allowed value nearest to value: a limit, a whole number for a rule
+	// of whole numbers, or the game's own value.
+	float nearest_allowed( const rule_t& rule, float value, float start ) noexcept;
+
+	// whether the pre-run check can put it right: everything read from the
+	// console, not the tickrate (a launch option).
+	bool fixable( const rule_t& rule ) noexcept;
+
+	// a rule's allowed values as the rules give them: "30–999", "0 or 1",
+	// "2", "any number", or the game's own value.
+	void allowed_text( const rule_t& rule, float start, char* out, std::size_t size ) noexcept;
 
 	// the reason for a rule broken: "fps_max is outside the rules (allowed
-	// 30–999)".
-	void rule_text( const rule_t& rule, char* out, std::size_t size ) noexcept;
+	// 30–999)", "rate was changed from the game's 30000 (the rules ban
+	// changing it)".
+	void rule_text( const rule_t& rule, float start, char* out, std::size_t size ) noexcept;
 
-	// the bit of each rules[] entry whose value is outside it; values holds
-	// one value per entry, and a variable the game hasn't (known false)
-	// counts as inside.
-	std::uint32_t rules_broken( const float* values, const bool* known ) noexcept;
+	// the bit of each rules[] entry whose value is outside it; values and
+	// starts hold one value per entry, and a setting the game hasn't (known
+	// false) counts as inside.
+	std::uint32_t rules_broken( const float* values, const bool* known, const float* starts ) noexcept;
 
 	// "run" or "practice"; false for anything else.
 	bool parse_mode( const char* text, run_mode_t& mode ) noexcept;
@@ -232,15 +249,23 @@ namespace p2sr::run_mode {
 		// attempt or run going on, and returns false.
 		bool allow_development( const char* command, print_fn_t print, void* context );
 
-		// the rules' variables (rules[], null where the game has none). the
-		// first frame finds them and has the engine bridge report every
-		// change; tests hand in their own. read now and on each change.
+		// the rules' variables (rules[], null where the game has none and
+		// for the tickrate). the first frame finds them and has the engine
+		// bridge report every change; tests hand in their own. read now, when
+		// each one's start value is kept, and on each change.
 		void watch_rules( const con_var_t* const* variables );
 		// a console variable was set: read it again when it is one of rules[].
 		void variable_changed( const con_var_t* variable );
+		// the game's seconds per tick, as a map comes in; 0 or less: unknown.
+		void set_tick_interval( float interval );
 		// the value of a rules[] entry as last read; 0 when unknown.
 		float rule_value( std::size_t index ) const noexcept {
 			return index < rule_count ? m_rule_values[ index ] : 0.0f;
+		}
+		// the value a rules[] entry had when watch_rules( ) first read it;
+		// NaN when unknown.
+		float rule_start( std::size_t index ) const noexcept {
+			return index < rule_count ? m_rule_starts[ index ] : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
 
 		// p2sr_mode [run|practice]: arguments counts the command's name.
@@ -266,6 +291,7 @@ namespace p2sr::run_mode {
 		void connect( );
 		void check_variables( );
 		void check_rules( );
+		void remember_rules( );
 		void forget( );
 		void refresh( );
 		bool development_on( ) const;
@@ -294,8 +320,10 @@ namespace p2sr::run_mode {
 		const con_var_t* m_cheats{ };
 		const con_var_t* m_timescale{ };
 
-		// the rules' variables and their values as last read.
+		// the rules' variables, their values as last read and as first read.
 		std::array< const con_var_t*, rule_count > m_rule_variables{ };
 		std::array< float, rule_count >            m_rule_values{ };
+		std::array< float, rule_count >            m_rule_starts{ };
+		bool                                       m_tick_known{ };  // m_rule_values holds the tickrate
 	};
 }
