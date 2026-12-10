@@ -162,10 +162,16 @@ namespace p2sr {
             const auto& client = *static_cast< const Client* >( context );
             state.m_mode       = client.mode( );
             state.m_run_status = client.run_status( );
+            state.m_badge      = client.m_run_mode.badge( );
             for( std::size_t index = 0; index < feature_count; ++index ) {
                 const auto which          = static_cast< feature_t >( index );
                 state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };
             }
+		};
+		// the seal lists every loaded native mod with its library's hash (#979).
+		stamp_sources.m_native_mods = []( void* context, std::vector< demos::stamp_mod_t >& loaded ) {
+			for( const mods::native_mod_t& mod : static_cast< const Client* >( context )->m_mods.native_mods( ) )
+				loaded.push_back( { mod.m_id, mod.m_sha256 } );
 		};
 		require( m_demo_stamps.install( stamp_sources ), "demo stamps unavailable: no room for their event listeners" );
 		demos::demos_sources_t demo_sources{ };

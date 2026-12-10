@@ -63,6 +63,7 @@ namespace p2sr::demos {
 			copy_text( summary.m_settings, text );
 			copy_text( summary.m_files, text );
 			copy_text( summary.m_timer, text );
+			copy_text( summary.m_signature, text );
 		}
 
 		void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept {
@@ -223,6 +224,7 @@ namespace p2sr::demos {
 		fill( summary.m_client, sizeof( summary.m_client ) );
 		fill( summary.m_settings, sizeof( summary.m_settings ) );
 		fill( summary.m_files, sizeof( summary.m_files ) );
+		fill( summary.m_signature, sizeof( summary.m_signature ) );
 		fill( summary.m_timer, sizeof( summary.m_timer ) );
 	}
 
@@ -272,7 +274,8 @@ namespace p2sr::demos {
 		             ui.bind_toggle( m_model, "missing", &m_missing ) && ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
 		             text( "stamp_checksum", m_stamp.m_checksum, sizeof( m_stamp.m_checksum ) ) && text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
 		             text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) && text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
-		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) &&
+		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) && ui.bind_integer( m_model, "stamp_signed", &m_stamp.m_signed ) &&
+		             text( "stamp_signature", m_stamp.m_signature, sizeof( m_stamp.m_signature ) ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( demo_row_t ), &m_row_count );
 
 		// the map filter: a dropdown of every map with demos, All maps first.

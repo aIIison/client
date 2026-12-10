@@ -1141,8 +1141,18 @@ namespace p2sr::tests {
 			return ordered && shared.empty( );
 		}
 
+		// bytes to hex and back (the demo signature's keys and values).
+		bool test_hex_text( ) {
+			std::uint8_t bytes[ 3 ]{ };
+			const bool   hex = hex_text( "\x01\xab\xff", 3 ) == "01abff" && parse_hex( "01ABff", 6, bytes, 3 ) && bytes[ 0 ] == 1 && bytes[ 1 ] == 0xab && bytes[ 2 ] == 0xff &&
+			                 !parse_hex( "01ab", 4, bytes, 3 ) && !parse_hex( "01abfg", 6, bytes, 3 ) && !parse_hex( nullptr, 0, bytes, 0 );
+
+			return hex;
+		}
+
 		constexpr test_t tests[]{
 		    { "spsc ring", test_spsc_ring },
+		    { "sha256", test_sha256 },
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
@@ -1173,7 +1183,7 @@ namespace p2sr::tests {
 		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
-		    { "sha256", test_sha256 },
+		    { "hex text", test_hex_text },
 		};
 	}
 

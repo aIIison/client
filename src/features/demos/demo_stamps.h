@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "feature_table.h"
+#include "run_mode/run_mode.h"
 #include "stamp_format.h"
 
 #include <array>
@@ -21,7 +22,10 @@
 // file. Only the client's own recordings are stamped: another demo's file
 // may be in the game folder, which the client never writes. Writes happen
 // at the recording's start, on changes and at its stop, never as a matter
-// of course per frame; the checksums of files are taken on a worker.
+// of course per frame; the checksums of files are taken on a worker. The
+// seal at the end is signed (#980) and carries the stamp fields: the run
+// badge's worst level and reasons in the recording, test mode and the
+// native mods.
 namespace p2sr::demos {
 	// how the stamps reach the recording: the engine's recorder data
 	// (engine/demo_recorder_data.h) behind EngineDemoRecorder.
@@ -54,6 +58,14 @@ namespace p2sr::demos {
 		run_mode_t                                   m_mode;
 		run_status_t                                 m_run_status;
 		std::array< stamp_feature_t, feature_count > m_features;
+		run_mode::badge_t                            m_badge;  // the run badge now
+	};
+
+	// a loaded native mod as a seal records it: its id and its library's
+	// SHA-256 as hex.
+	struct stamp_mod_t {
+		std::string m_id;
+		std::string m_sha256;
 	};
 
 	struct stamps_sources_t {
@@ -71,6 +83,10 @@ namespace p2sr::demos {
 
 		// wall clock in milliseconds; null uses the system clock.
 		std::int64_t ( *m_unix_milliseconds )( ){ };
+
+		// the loaded native mods (the mod loader's), asked as a recording
+		// stops, with m_context. null: the seal says unknown_value.
+		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -85,6 +101,13 @@ namespace p2sr::demos {
 
 	// a feature row's entry value: "<value> <active|off|unavailable> <run status>".
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept;
+
+	// the badge fields of a seal: the level's class and the reasons' texts.
+	void badge_fields( run_mode::badge_level_t level, std::uint32_t reasons, stamp::seal_fields_t& fields );
+
+	// the native mods field of a seal: "<id> <sha256>" each, ", " between
+	// them, or "none".
+	std::string mods_field( const std::vector< stamp_mod_t >& mods );
 
 	class DemoStamps {
 	public:
@@ -121,10 +144,14 @@ namespace p2sr::demos {
 			return m_binaries_crc.load( std::memory_order_acquire );
 		}
 
-		// appends the checksum to a finished demo of ours. thread-safe: the
-		// demos worker calls it before it moves the file. false when the
-		// file couldn't be sealed.
-		bool seal( const std::string& path ) const;
+		// the stamp fields of the recording that ran last, for its seal: on
+		// the game thread, as it stops.
+		stamp::seal_fields_t seal_fields( ) const;
+
+		// appends the signed seal and the checksum to a finished demo of
+		// ours. thread-safe: the demos worker calls it before it moves the
+		// file. false when the file couldn't be sealed.
+		bool seal( const std::string& path, const stamp::seal_fields_t& fields ) const;
 
 	private:
 		struct segment_t {
@@ -167,6 +194,11 @@ namespace p2sr::demos {
 		bool          m_stamping{ };
 		bool          m_files_written{ };
 		stamp_state_t m_state{ };
+
+		// the worst badge the recording had, for its seal.
+		bool                    m_badge_seen{ };
+		run_mode::badge_level_t m_badge_level{ };
+		std::uint32_t           m_badge_reasons{ };
 
 		// a pause going: when it started.
 		bool         m_paused{ };

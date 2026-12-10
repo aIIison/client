@@ -323,4 +323,42 @@ namespace p2sr {
 		return true;
 	}
 
+	// bytes as lowercase hex, two digits each.
+	inline std::string hex_text( const void* data, std::size_t size ) {
+		static constexpr char digits[]{ "0123456789abcdef" };
+		const auto*           bytes = static_cast< const unsigned char* >( data );
+		std::string           text( size * 2, '0' );
+		for( std::size_t index = 0; index < size; ++index ) {
+			text[ index * 2 ]     = digits[ bytes[ index ] >> 4 ];
+			text[ index * 2 + 1 ] = digits[ bytes[ index ] & 15 ];
+		}
+
+		return text;
+	}
+
+	// exactly size * 2 hex digits (either case) into size bytes; false,
+	// leaving out as it may be, for any other length or character.
+	inline bool parse_hex( const char* text, std::size_t length, void* out, std::size_t size ) noexcept {
+		if( !text || length != size * 2 )
+			return false;
+
+		auto*      bytes = static_cast< unsigned char* >( out );
+		const auto digit = []( char character ) noexcept -> int {
+			if( character >= '0' && character <= '9' )
+				return character - '0';
+			if( character >= 'a' && character <= 'f' )
+				return character - 'a' + 10;
+			return character >= 'A' && character <= 'F' ? character - 'A' + 10 : -1;
+		};
+		for( std::size_t index = 0; index < size; ++index ) {
+			const int high = digit( text[ index * 2 ] );
+			const int low  = digit( text[ index * 2 + 1 ] );
+			if( high < 0 || low < 0 )
+				return false;
+			bytes[ index ] = static_cast< unsigned char >( high << 4 | low );
+		}
+
+		return true;
+	}
+
 }
