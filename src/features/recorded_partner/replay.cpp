@@ -130,6 +130,10 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool sync_side( const path_t& path, const vector_t& player ) noexcept {
+		return !path.m_portal || apart( player, path.m_position ) <= apart( player, path.m_through );
+	}
+
 	bool drifted( const vector_t& position, const vector_t& recorded, std::int32_t reach ) noexcept {
 		if( reach <= 0 )
 			return true;
@@ -1390,8 +1394,13 @@ namespace p2sr::recorded_partner {
 	void Replay::sync( const demos::demo_usercmd_t& recorded ) {
 		m_last_sync = recorded.m_tick;
 		path_t path{ };
-		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach ||
-		    !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
+		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach )
+			return;
+		if( !sync_side( path, m_player_at ) ) {
+			console_print( "[p2sr] %s: through the portal its run crosses at run tick %d already, so it is left there for the shot or use\n", m_name, recorded.m_tick );
+			return;
+		}
+		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
 			return;
 		m_steered_up = 0.0f;
 

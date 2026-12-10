@@ -316,6 +316,7 @@ namespace p2sr::demos {
 				gate.m_owner  = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
 				gate.m_portal = change.m_kind == gate_kind_t::portal ? change.m_portal : 0;
 				gate.m_angles = change.m_kind == gate_kind_t::portal ? change.m_angles : vector_t{ };
+				gate.m_entity = change.m_kind == gate_kind_t::portal ? change.m_entity : -1;
 				in->m_gate    = gates.size( );
 				in->m_open    = true;
 				in->m_sum     = { };

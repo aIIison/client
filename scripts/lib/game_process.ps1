@@ -39,8 +39,13 @@ public static class P2srForeground {
 
 # every process that is a running Portal 2: the stock game, our boot binary
 # (which runs the game in its own process on Windows) and the Linux binary.
+# a process that has exited already but is still listed (Windows keeps one
+# whose last thread is stuck in the kernel, and it can't be killed) runs no
+# game, so it doesn't count.
 function Get-RunningGame {
-    @(Get-Process -Name 'portal2', 'p2sr', 'portal2_linux' -ErrorAction SilentlyContinue)
+    @(Get-Process -Name 'portal2', 'p2sr', 'portal2_linux' -ErrorAction SilentlyContinue | Where-Object {
+        try { -not $_.HasExited } catch { $true }
+    })
 }
 
 # the Portal 2 folder: $env:P2SR_GAME_ROOT, else the Steam library that has

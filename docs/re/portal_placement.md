@@ -44,13 +44,29 @@ signature.
 - **Its own portal of the pair.** `NewLocation` goes to an existing `prop_portal`. The partner's
   portal of that pair is the one our game last placed for its player (the `portal_placed`
   event's position, the placement's origin), found with
-  `Entities.FindByClassnameNearest("prop_portal", <there>, 8)` (`portal_find_reach`). Before
-  its first placement in our game there is none to move, and the run's portal is missed.
+  `Entities.FindByClassnameNearest("prop_portal", <there>, 8)` (`portal_find_reach`).
+- **One never placed in our game yet.** Each player's portal gun has both portals of its pair
+  as `prop_portal` entities from the level's start, at the world's origin and off until first
+  placed (Vertical Flings in our game: 936 and 939 blue's, 944 and 947 orange's, listed by
+  `tests/game/partner_vertical_flings.cfg`). The two a gun makes are 3 indices apart in every
+  WR demo whose pair the gun made (orange's 943 and 946 on Vertical Flings, 974 and 977 on
+  Doors, 1122 and 1125 on Buttons, 1044 and 1047, 1095 and 1098, 964 and 967, 1136 and 1139),
+  though the indices themselves differ from ours by one or more. So, when the run's own two are
+  3 apart (`partner_outcome_t::m_pair_step`) and the other of the pair was placed in our game,
+  the one to move is the `prop_portal` 3 indices from it, taken only while it is still at the
+  world's origin. Where the run's pair wasn't the gun's two (Bridge Testing's orange 124 and
+  1093, one of them the map's own), the step could name the other robot's portal, so it stays
+  missed. With neither of the pair placed in our game there is nothing to find from, and it is
+  missed. Portal 2's VScript has no `EntIndexToHScript`; the line walks the `prop_portal`s with
+  `Entities.FindByClassname` for that index.
 - **The run's place and facing** are its `prop_portal`'s `m_vecOrigin` and `m_angRotation`
   in the demo's entity updates when it was placed (`demos::gate_t::m_angles`).
 - **The line** (`place_portal_command`):
-  `script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(x,y,z),8)} {if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","x y z pitch yaw roll",0,null,null)}`.
-  `script` runs on the server without cheats, as the outcomes' other lines (#1004).
+  `script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(x,y,z),8)} {if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","x y z pitch yaw roll",0,null,null)}`;
+  for one never placed, between the two, a function that walks the `prop_portal`s to the
+  index 3 from the other's and a check that it is at the origin. `script` runs on the server
+  without cheats, as the outcomes' other lines (#1004). The console splits a line at
+  semicolons, so each statement is its own `{ }` block.
 
 ## Evidence
 

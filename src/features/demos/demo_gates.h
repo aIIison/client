@@ -126,6 +126,7 @@ namespace p2sr::demos {
 		std::int32_t m_owner;     // a portal's: who fired it, 1 (blue) or 2 (orange); 0 for the rest
 		std::int32_t m_portal;    // a portal's: 1 or 2 (m_bIsPortal2); 0 for the rest
 		std::uint8_t m_seen;      // seen_by_blue, seen_by_orange: whose demos had its opening
+		std::int32_t m_entity;    // a portal's entity index in the run (#1007); -1 for the rest
 	};
 
 	// the gates in a run's changes (merged or one demo's), in opening order.
