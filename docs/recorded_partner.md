@@ -344,7 +344,7 @@ Settings > Practice > Recorded partner, as now, with:
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
-| Show partner pull-backs | toggle | on | unchanged |
+| Show partner pull-backs | toggle | on | a notice only for a pull-back of 256 units or more; the end-of-run line counts all of them (#965) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
 
 - **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
@@ -490,7 +490,9 @@ In the game (Windows):
 - **The partner reacts only at gates so far.** It replays a run: if the player does something
   else (another portal, standing where the run's robot didn't, a late button), the partner's
   inputs no longer fit. Pull-backs keep it on its path. It waits for the player at doors,
-  airlocks, fizzlers and movers (below); the player's portals follow in #965.
+  airlocks, fizzlers and movers, for the player's portals it went through or shot after, and for
+  named objects the player took before its shots (below). An unnamed cube the player moves isn't
+  waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand; only from the
   drop to their rest are they put on the run's path (#914). An object the run's partner never
   carried is never moved, nor one of ours more than 96 units from the run's when it is let go.
@@ -573,7 +575,7 @@ Hidden game runs (Windows):
 
 | Run | Gates opened (our server tick) | Partner waited | Pull-backs while waiting | Run time |
 |---|---|---|---|---|
-| Lasers, blue held 300 ticks at 200 into the run, before its portals for door 1's laser (`tests/game/partner_waits_lasers.cfg`) | door 1 at 820, door 2 at 994, the stairs at 1342, the exit door at 1426 | 231 ticks at door 1 (run tick 834), 25 at door 2 (945), 0 at the stairs, 28 at the exit door; 4.73 s in all | 0 at the doors, 1 at the exit door | 1395 ticks: the WR's 1097 plus blue's 300 |
+| Lasers, blue held 300 ticks at 200 into the run, before its portals for door 1's laser (`tests/game/partner_waits_lasers.cfg` before #965) | door 1 at 820, door 2 at 994, the stairs at 1342, the exit door at 1426 | 231 ticks at door 1 (run tick 834), 25 at door 2 (945), 0 at the stairs, 28 at the exit door; 4.73 s in all | 0 at the doors, 1 at the exit door | 1395 ticks: the WR's 1097 plus blue's 300 |
 | Lasers, blue at the run's pace (`test_drive_coop.cfg`) | all before the partner got there | none | | 1097, the WR's |
 | Laser Crusher, blue held 180 (`partner_waits_laser_crusher.cfg`) | exit door 793 | 180 at 922 | 0 | 744, as in #963 |
 
@@ -586,7 +588,74 @@ A blue held later, after its portals for door 1 (780 into the run), doesn't make
 stairs. Lasers' stairs move when orange's own portal finishes the laser's path, after blue has
 taken turret 2 out of it. Held there, blue took the turret only after orange's portal, and the
 stairs never moved. The order of what the two robots do matters too, not only when gates open.
-That is the per-map list's and #965's to cover.
+#965 covers it (below).
+
+## Waiting for the player's portals and pickups (#965)
+
+Step 4 makes the partner wait for what the other robot did that its run needed. Two kinds of
+holds come from both demos of the run (`run_holds`), next to #964's gates:
+
+- **Through the player's portals.** Where the partner's run crossed a portal (a step faster than
+  `fastest`) and both ends were the other robot's portals, it waits before the crossing for each
+  of them. The gate is the portal up at that tick nearest the crossing's two ends. The hold goes at
+  `hold_tick` of the entry, but never after the crossing, with no wait after the opening.
+- **Before its own portal shots.** The partner's portal shot (the start of the button press
+  before its own portal opened) waits for the other robot's portals, and for the named objects it
+  picked up, in the `depends_window` (90 ticks) before it. It waits at the last moment on the ground
+  before the shot. After the opening it waits as long as the run did, up to `gate_settle`.
+
+A pickup comes from the other robot's carried object in the partner's own demo
+(`read_carried`'s `taken_t`, with the entity's `m_iName`). Only named objects count, as an unnamed
+cube can't be matched live. Live, a portal gate opens on a `portal_placed` of the player (not the
+partner) for the same one of the pair, within `portal_reach` (48 units) of the run's. A portal is
+64 wide. On Lasers, blue's second pair lands 71 and 108 units from its first, and a wider reach
+took the first pair for the second. A pickup opens on `Use` on the object.
+
+On Lasers (the WR, orange's half), `run_holds` finds:
+
+| Run tick | Hold | What it waits for | In the run |
+|---|---|---|---|
+| 649 | before its shot (portal 2 at 670) | blue portal 2 | 603 |
+| 779 | through blue's portals at 790 | blue portals 1 and 2 | 750, 777 |
+| 1164 | before its shot (portal 1 at 1167) | blue portal 1 | 1141 |
+| 1196 | through blue's portals at 1218 | blue portals 2 and 1 | 1175, 1141 |
+| 1287 | before its shot (portal 2 at 1289, which finishes the laser to the stairs) | blue taking `turret_2` | 1253 |
+
+It doesn't find blue's first portals at 554 and 603 as crossings: orange's run never went through
+them. The stairs case from #964 is covered by the 1287 hold. Orange fires its stairs portal only
+once blue has taken the turret out of the laser.
+
+Two fixes came with it. Both are in `Replay`:
+
+- **Crossings without pull-backs.** The run's packets come every few ticks, and the player's
+  moves every tick. Across a portal, a partner within `portal_slack` (64 units) of either side is
+  left to go through on its own. It used to be pulled back 588 to 735 units through the portal.
+- **Shots aim as in the run.** A command with a shot or use takes the run's view and ends the easing
+  back from the idle look. A portal fired right after a wait would otherwise land where the eased
+  view pointed.
+
+**Pull-back notices.** On Lasers a run showed 9 to 12 "Partner moved back to its run" notices.
+Now one shows only for a pull-back of `big_pull_back` (256 units) or more. Every pull-back still
+counts, and the end-of-run line says how many: "The recorded partner waited 5.00 for you and was
+moved back to its run 9 times". None of the runs below had a pull-back over 34 units, so none
+showed a notice.
+
+Hidden game runs (Windows):
+
+| Run | Partner waited | Pull-backs (largest) | Run time |
+|---|---|---|---|
+| Lasers, blue held 300 ticks at 290 into the run, after its first portals and before its second (`partner_waits_lasers.cfg`) | 271 ticks at 779 for blue portal 1, then 27 for blue portal 2, both placed live at 845 and 872; 2 at 1164 | 9 (22 units) | 1396: the WR's 1097 plus 299 |
+| Lasers, blue held 240 at 780, before its last room's portals and the turret (`partner_waits_lasers_portals.cfg`) | 240 at 1164 for blue portal 1; the stairs then move | 8 (18) | 1336: 1097 plus 239 |
+| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | none (0 at 1164) | 5 (18); 9 before | 1096 |
+| Laser Crusher, blue held 180 (`partner_waits_laser_crusher.cfg`) | 180 at the exit door | 5 (34) | 744, as before |
+
+Held at 200 into the run instead, before its first portals, the test-driven blue misses one of
+them after its hold. The partner waits for the next portal blue places there, and the driven blue,
+which can't wait, leaves the airlock before orange comes, so door 2 never opens. A real player
+would wait in the airlock. One run in three on Lasers, held or not, also lost turret 2 to the
+laser after the test drive put it back on its path. It was killed, the stairs went down again and
+the run didn't finish. That happened once in #964's runs too: it is the test drive's turret, not
+the partner.
 
 ## Build-out steps
 
