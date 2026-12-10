@@ -475,7 +475,7 @@ namespace p2sr::tests {
 			void*                      m_source_context{ };
 			std::vector< std::string > m_signals;
 
-			hold_rig_t( ) {
+			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
 				recorded_partner::replay_sources_t sources{ };
 				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
 					auto& rig            = *static_cast< hold_rig_t* >( context );
@@ -492,7 +492,6 @@ namespace p2sr::tests {
 				};
 				sources.m_context = this;
 				m_replay.set_sources( sources, "test" );
-				recorded_partner::replay_demo_t    demo = walking_run( );
 				recorded_partner::partner_signal_t ping{ };
 				ping.m_tick    = 630;
 				ping.m_command = "ping";
@@ -612,6 +611,38 @@ namespace p2sr::tests {
 			return started && one_open && turned && going;
 		}
 
+		// #965: where the run went through a portal, a player already through
+		// it (the run's packets come every few ticks) isn't pulled back to its
+		// entry; one that missed it is, to its exit.
+		bool test_through_portal( ) {
+			using namespace recorded_partner;
+			recorded_partner::replay_demo_t demo = walking_run( );
+			for( demos::demo_moment_t& moment : demo.m_moments ) {
+				if( moment.m_tick > 650 )
+					moment.m_position.m_x += 950.0f;
+			}
+			hold_rig_t rig( demo );
+			Replay&    replay  = rig.m_replay;
+			const bool started = replay.start( 1000 );
+			const auto follow  = [ & ]( std::int32_t tick, float x ) {
+                player_state_t player{ };
+                player.m_known    = true;
+                player.m_position = { x, 0.0f, 0.0f };
+                return replay.follow( tick, player, 16, false );
+			};
+			bool walked = true;
+			for( std::int32_t tick = 1000; tick < 1050; ++tick )
+				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none;
+			// the run's 650 is still the entry; the player is out already.
+			const bool through = follow( 1050, 1001.0f ) == follow_t::none && replay.pull_backs( ) == 0;
+			// stuck at the entry once the run is out: back to the exit.
+			const bool missed = follow( 1051, 50.0f ) == follow_t::pulled_back && replay.pull_backs( ) == 1 && replay.pulled_by( ) > 900.0f;
+			if( !( started && walked && through && missed ) )
+				std::printf( "    through a portal: started %d walked %d through %d missed %d (%u, %.0f)\n", started, walked, through, missed, replay.pull_backs( ),
+				             static_cast< double >( replay.pulled_by( ) ) );
+			return started && walked && through && missed;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
@@ -622,6 +653,7 @@ namespace p2sr::tests {
 		    { "partner gates hold tick", test_hold_tick },
 		    { "partner gates replay holds", test_replay_holds },
 		    { "partner gates two gates and idle", test_two_gates_and_idle },
+		    { "partner gates through a portal", test_through_portal },
 		};
 	}
 

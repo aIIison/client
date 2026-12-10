@@ -102,7 +102,7 @@ namespace p2sr::recorded_partner {
 		} );
 		if( after == moments.begin( ) || after == moments.end( ) ) {
 			const demos::demo_moment_t& moment = after == moments.begin( ) ? moments.front( ) : moments.back( );
-			path                               = { moment.m_position, moment.m_velocity, moment.m_angles, false };
+			path                               = { moment.m_position, moment.m_velocity, moment.m_angles, false, {} };
 			return true;
 		}
 
@@ -113,7 +113,7 @@ namespace p2sr::recorded_partner {
 		const vector_t              step{ to.m_position.m_x - from.m_position.m_x, to.m_position.m_y - from.m_position.m_y, to.m_position.m_z - from.m_position.m_z };
 		const float                 per_second = ticks_per_second / ticks;
 		if( std::hypot( step.m_x, step.m_y, step.m_z ) * per_second >= fastest ) {
-			path = { from.m_position, from.m_velocity, from.m_angles, true };
+			path = { from.m_position, from.m_velocity, from.m_angles, true, to.m_position };
 			return true;
 		}
 
@@ -121,7 +121,8 @@ namespace p2sr::recorded_partner {
 		path             = { { from.m_position.m_x + step.m_x * part, from.m_position.m_y + step.m_y * part, from.m_position.m_z + step.m_z * part },
 		                     { step.m_x * per_second, step.m_y * per_second, step.m_z * per_second },
 		                     from.m_angles,
-		                     false };
+		                     false,
+		                     {} };
 		return true;
 	}
 
@@ -921,7 +922,9 @@ namespace p2sr::recorded_partner {
 			path.m_velocity = { };
 			path.m_portal   = false;
 		}
-		if( !drifted( player.m_position, path.m_position, reach ) ) {
+		// across a portal the player may be through it already: the run's
+		// packets come every few ticks, the player's moves every tick (#965).
+		if( !drifted( player.m_position, path.m_position, reach ) || ( path.m_portal && !drifted( player.m_position, path.m_through, reach ) ) ) {
 			if( !path.m_portal ) {
 				const vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );
 				if( m_sources.m_teleport( m_sources.m_context, m_slot, nullptr, nullptr, &velocity ) )
@@ -1136,7 +1139,12 @@ namespace p2sr::recorded_partner {
 		if( recorded->m_tick > replay.m_last_sync && syncs( recorded->m_command, before ) )
 			replay.sync( *recorded );
 		command_from( recorded->m_command, command );
-		command.m_angles = replay.idle_view( command.m_angles );
+		// a shot or use aims as in the run and ends the easing back (#965: a
+		// portal fired right after a wait landed elsewhere).
+		if( ( command.m_buttons & ( button_attack | button_attack2 | button_use ) ) != 0 )
+			replay.m_idle_easing = 0;
+		else
+			command.m_angles = replay.idle_view( command.m_angles );
 		return true;
 	}
 }

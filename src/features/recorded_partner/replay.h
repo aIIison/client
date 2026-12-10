@@ -68,13 +68,14 @@ namespace p2sr::recorded_partner {
 	// position in between and the velocity of that step (a guest's demo has a
 	// moment every 3 or 4 ticks); the angles of the moment before. across a
 	// portal (a step faster than a player can move) the moment before it,
-	// with m_portal. the first moment before the first, the last after the
-	// last; false without any.
+	// with m_portal and the moment after it in m_through. the first moment
+	// before the first, the last after the last; false without any.
 	struct path_t {
 		vector_t m_position;
 		vector_t m_velocity;
 		vector_t m_angles;
 		bool     m_portal;
+		vector_t m_through;  // across a portal: where the run came out
 	};
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
