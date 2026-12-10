@@ -474,8 +474,10 @@ namespace p2sr::crosshair {
 			self->m_dirty = true;
 		}
 		if( quickhud ) {
+			// hud_quickinfo 0: the game draws no brackets, so no side shows.
 			quickhud_state_t gun{ };
-			if( !self->m_sources.m_portal_gun( self->m_sources.m_context, gun ) )
+			const bool       quickinfo = !self->m_sources.m_quickinfo || self->m_sources.m_quickinfo( self->m_sources.m_context );
+			if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context, gun ) )
 				gun = { };
 			if( gun != self->m_state ) {
 				self->m_state = gun;

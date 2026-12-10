@@ -168,6 +168,7 @@ namespace p2sr::tests {
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
 			quickhud_state_t             m_gun{ };
 			bool                         m_game_draws{ true };
+			bool                         m_quickinfo{ true };
 			int                          m_gun_reads{ };
 			int                          m_brackets_changes{ };
 			float                        m_scale{ 1.0f };
@@ -190,6 +191,9 @@ namespace p2sr::tests {
 				};
 				sources.m_game_draws = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_game_draws;
+				};
+				sources.m_quickinfo = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_quickinfo;
 				};
 				sources.m_brackets_changed = []( void* context ) {
 					++static_cast< rig_t* >( context )->m_brackets_changes;
@@ -287,8 +291,10 @@ namespace p2sr::tests {
 			return ok && rig->m_preview.empty( ) && ui_image_count( ) < images && !rig->m_crosshair.installed( );
 		}
 
-		// where the game wouldn't draw its own crosshair (#957), neither draws,
-		// and the portal gun isn't read; they come back when it would.
+		// where the game wouldn't draw its own crosshair (#957: its check says
+		// no, as while an object is held, #1001; or the game is paused),
+		// neither draws, and the portal gun isn't read; they come back when
+		// it would. Without hud_quickinfo only the portal indicator goes.
 		bool test_game_draws( ) {
 			auto rig = std::make_unique< rig_t >( );
 			bool ok  = rig->install( );
@@ -319,7 +325,17 @@ namespace p2sr::tests {
 			// back with the centre dot: its rect and outline more.
 			rig->m_game_draws = true;
 			rig->frame( );
-			ok = ok && rig->m_draw->count( ) == drawn + 2;
+			const std::size_t dotted = rig->m_draw->count( );
+			ok                       = ok && dotted == drawn + 2;
+
+			// hud_quickinfo 0 (#1001): the game draws no brackets, so the
+			// portal indicator goes and the crosshair stays; back with it on.
+			rig->m_quickinfo = false;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 10;
+			rig->m_quickinfo = true;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == dotted;
 			rig->m_crosshair.remove( );
 			return ok;
 		}
