@@ -20,6 +20,9 @@ namespace p2sr::recorded_partner {
 		// faster than the game lets a player move (sv_maxvelocity on each
 		// axis): a portal, not a speed.
 		constexpr float fastest{ 6100.0f };
+		// across a portal the player is on its run this near either side, in
+		// units (#965).
+		constexpr std::int32_t portal_slack{ 64 };
 
 		// which robot's demo saw a gate change.
 		std::uint8_t seen_by( robot_t robot ) noexcept {
@@ -922,9 +925,11 @@ namespace p2sr::recorded_partner {
 			path.m_velocity = { };
 			path.m_portal   = false;
 		}
-		// across a portal the player may be through it already: the run's
-		// packets come every few ticks, the player's moves every tick (#965).
-		if( !drifted( player.m_position, path.m_position, reach ) || ( path.m_portal && !drifted( player.m_position, path.m_through, reach ) ) ) {
+		// across a portal the player may be through it already, or not quite
+		// at it: the run's packets come every few ticks, the player's moves
+		// every tick (#965). near either side it is left to go through.
+		const std::int32_t slack = path.m_portal && reach > 0 ? std::max( reach, portal_slack ) : reach;
+		if( !drifted( player.m_position, path.m_position, slack ) || ( path.m_portal && !drifted( player.m_position, path.m_through, slack ) ) ) {
 			if( !path.m_portal ) {
 				const vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );
 				if( m_sources.m_teleport( m_sources.m_context, m_slot, nullptr, nullptr, &velocity ) )
