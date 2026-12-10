@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The release demo signing key exists
+**Decision:** The maintainer made the release key pair for demo signatures and added its seed as
+the `P2SR_DEMO_SIGNING_KEY` repository secret.
+**Means:** `release_public_key` in `src/features/demos/demo_signature.cpp` holds its public half,
+so release builds sign demos that verify as "valid (release build)". A tag build checks that the
+secret matches this key before it packages anything.
+
 ### 2026-12-10 · maintainer · Demos carry the client's own signature
 **Decision:** A demo's CRC-32 can be worked out again by anyone who edits it, and SourceAutoRecord's
 signature can't be had while the client runs (the client blocks SAR), so the maintainer wants the
