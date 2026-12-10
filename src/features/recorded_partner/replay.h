@@ -80,6 +80,15 @@ namespace p2sr::recorded_partner {
 	};
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
+	// the run came out of a portal at most crossing_late ticks before tick
+	// (its first moment past it is at or before tick): where it went in, the
+	// moment before, in near_side. a player that many ticks behind the run is
+	// still to go through, not pulled back across the portal (#1009: Flings'
+	// orange at 931, Fling Crushers' at 960, Vertical Flings' blue at 765
+	// and 836, each a tick or two behind).
+	inline constexpr std::int32_t crossing_late{ 3 };
+	bool                          just_crossed( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, vector_t& near_side ) noexcept;
+
 	// a shot's hard sync puts the player on the run's path where it crossed
 	// a portal (path.m_portal) only while the player is still on the near
 	// side: one through it already, a tick ahead of the run, would be put

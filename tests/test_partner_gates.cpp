@@ -656,12 +656,19 @@ namespace p2sr::tests {
 				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none;
 			// the run's 650 is still the entry; the player is out already.
 			const bool through = follow( 1050, 1001.0f ) == follow_t::none && replay.pull_backs( ) == 0;
-			// stuck at the entry once the run is out: back to the exit.
-			const bool missed = follow( 1051, 50.0f ) == follow_t::pulled_back && replay.pull_backs( ) == 1 && replay.pulled_by( ) > 900.0f;
-			if( !( started && walked && through && missed ) )
-				std::printf( "    through a portal: started %d walked %d through %d missed %d (%u, %.0f)\n", started, walked, through, missed, replay.pull_backs( ),
-				             static_cast< double >( replay.pulled_by( ) ) );
-			return started && walked && through && missed;
+			// a tick or two behind the run out of it, the player is still to
+			// go through (#1009); the entry is the run's moment before.
+			vector_t   near_side{ };
+			const bool crossed = just_crossed( demo.m_moments, 651, near_side ) && near_side.m_x == 50.0f && just_crossed( demo.m_moments, 651 + crossing_late, near_side ) &&
+			                     !just_crossed( demo.m_moments, 650, near_side ) && !just_crossed( demo.m_moments, 652 + crossing_late, near_side ) &&
+			                     !just_crossed( walking_run( ).m_moments, 651, near_side );
+			const bool behind = follow( 1051, 50.0f ) == follow_t::none && follow( 1052, 51.0f ) == follow_t::none && replay.pull_backs( ) == 0;
+			// stuck at the entry once the run is well out: back to the exit.
+			const bool missed = follow( 1052 + crossing_late, 51.0f ) == follow_t::pulled_back && replay.pull_backs( ) == 1 && replay.pulled_by( ) > 900.0f;
+			if( !( started && walked && through && crossed && behind && missed ) )
+				std::printf( "    through a portal: started %d walked %d through %d crossed %d behind %d missed %d (%u, %.0f)\n", started, walked, through, crossed, behind,
+				             missed, replay.pull_backs( ), static_cast< double >( replay.pulled_by( ) ) );
+			return started && walked && through && crossed && behind && missed;
 		}
 
 		// #965: waiting, the partner never stands in the other player: with

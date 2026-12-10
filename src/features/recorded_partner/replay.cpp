@@ -130,6 +130,22 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool just_crossed( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, vector_t& near_side ) noexcept {
+		auto out = std::upper_bound( moments.begin( ), moments.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& moment ) {
+			return wanted < moment.m_tick;
+		} );
+		for( ; out - moments.begin( ) >= 2 && tick - ( out - 1 )->m_tick <= crossing_late; --out ) {
+			const demos::demo_moment_t& in    = *( out - 2 );
+			const demos::demo_moment_t& past  = *( out - 1 );
+			const float                 ticks = static_cast< float >( std::max( past.m_tick - in.m_tick, 1 ) );
+			if( apart( past.m_position, in.m_position ) * ticks_per_second >= fastest * ticks ) {
+				near_side = in.m_position;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool sync_side( const path_t& path, const vector_t& player ) noexcept {
 		return !path.m_portal || apart( player, path.m_position ) <= apart( player, path.m_through );
 	}
@@ -1222,11 +1238,15 @@ namespace p2sr::recorded_partner {
 		// at it: the run's packets come every few ticks, the player's moves
 		// every tick (#965). near either side it is left to go through.
 		// stepping clear of the other player and back it walks.
+		// a tick or two behind the run out of one, it is still to go through.
+		vector_t   near_side{ };
+		const bool behind = !path.m_portal && !m_aside && reach > 0 && just_crossed( m_demo.m_moments, at, near_side ) &&
+		                    !drifted( player.m_position, near_side, std::max( reach, portal_slack ) );
 		const std::int32_t slack = m_aside && reach > 0         ? static_cast< std::int32_t >( clear_back_reach + player_clearance )
 		                           : path.m_portal && reach > 0 ? std::max( reach, portal_slack )
 		                                                        : reach;
-		if( !drifted( player.m_position, path.m_position, slack ) || ( path.m_portal && !drifted( player.m_position, path.m_through, slack ) ) ) {
-			if( !path.m_portal ) {
+		if( behind || !drifted( player.m_position, path.m_position, slack ) || ( path.m_portal && !drifted( player.m_position, path.m_through, slack ) ) ) {
+			if( !path.m_portal && !behind ) {
 				vector_t velocity = steer_velocity( player.m_position, player.m_velocity, path, steered_up );
 				if( m_aside ) {
 					const float across = std::hypot( velocity.m_x, velocity.m_y );

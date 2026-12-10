@@ -17,6 +17,9 @@
 #
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
+# -Debug also keeps the game's portal events and inputs on portals
+# (p2sr_debug_events), and at the end lists the prop_portals, both players'
+# places and a picture of the player's view, copied to <Out>/<map>_<side>.bmp.
 param(
     # the folder with the twenty board demos; P2SR_TEST_DEMOS by default.
     [string]$Demos = $env:P2SR_TEST_DEMOS,
@@ -24,7 +27,8 @@ param(
     [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
     [string]$Out = '',
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    [switch]$Debug
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,6 +76,8 @@ foreach ($run in $runs) {
         # the driven player is the other robot, from its own half of the run.
         $driven = if ($side -eq 'orange') { "0 demo_cache/board_$($run.Blue).dem" } else { "1 demo_cache/board_$($run.Orange).dem" }
         $script = Join-Path $data 'partner_full_run.cfg'
+        $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
+        $portals = if ($Debug) { 'script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}' } else { '' }
         [IO.File]::WriteAllText($script, @"
 p2sr_wait 30
 engine_no_focus_sleep 0
@@ -82,7 +88,11 @@ p2sr_practice_partner $($run.Map)
 p2sr_wait_event map_loaded 180
 p2sr_wait_event level_start 60
 p2sr_feature ss_fullscreen_active 0
+$debugOn
 p2sr_wait_seconds $($run.Seconds)
+$portals
+$(if ($Debug) { "p2sr_debug_drive`np2sr_test_capture $label" })
+p2sr_wait 2
 p2sr_test_drive off
 p2sr_feature recorded_partner 0
 p2sr_pass
@@ -94,7 +104,7 @@ p2sr_pass
         & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | Out-Null
         $console = Join-Path $data 'logs/console.log'
         $lines = if (Test-Path -LiteralPath $console) { @(Get-Content -LiteralPath $console -Encoding UTF8) } else { @() }
-        $lines | Where-Object { $_ -match 'recorded_partner|test_drive|run finished|opened at server tick' } | Set-Content -LiteralPath (Join-Path $Out "$label.log") -Encoding UTF8
+        $lines | Where-Object { $_ -match 'recorded_partner|test_drive|run finished|opened at server tick|prop_portal|event portal_placed|p2sr_debug_drive' } | Set-Content -LiteralPath (Join-Path $Out "$label.log") -Encoding UTF8
 
         $plays = Get-All $lines "recorded_partner: \S+ plays \w+ from .+?'s demo .*?, its board time (\d+) ticks"
         $finish = Get-All $lines 'run finished: .+? ((?:\d+:)?\d+\.\d+),'
@@ -105,33 +115,38 @@ p2sr_pass
         $waited = Get-All $lines 'recorded_partner: goes on from run tick \d+ after waiting \d+ ticks there \((\d+) in all\)'
         $skips = Get-All $lines 'recorded_partner: the other player waits at .+? ahead: it skips'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
-        $drive = Get-All $lines "test_drive: player \d's run has ended at .*?\((\d+) pull-backs, (\d+) hard syncs"
+        $drivePulls = Get-All $lines 'test_drive: pulled back (\d+) units at run tick (\d+)'
+        $driveSyncs = Get-All $lines 'test_drive: put on its run for a shot or use at run tick'
 
         $wr = if ($plays.Count) { [int]$plays[-1].Groups[1].Value } else { -1 }
         $time = if ($finish.Count) { ConvertTo-Ticks $finish[-1].Groups[1].Value } else { -1 }
         $big = @($pulls | Where-Object { [int]$_.Groups[1].Value -ge 256 } | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" })
         $bigSyncs = @($syncs | Where-Object { [double]$_.Groups[2].Value -ge 256 } | ForEach-Object { "$([int][double]$_.Groups[2].Value)@$($_.Groups[1].Value)" })
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
+        # a run without outcomes reports none.
+        $none = if ($plays.Count) { '0' } else { '?' }
+        $driveBig = @($drivePulls | Where-Object { [int]$_.Groups[1].Value -ge 256 } | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" })
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
-            Outcomes  = if ($counts) { $counts.Groups[1].Value } else { '?' }
-            Landed    = if ($counts) { $counts.Groups[2].Value } else { '?' }
-            DoneForIt = if ($counts) { $counts.Groups[3].Value } else { '?' }
-            Missed    = if ($counts) { $counts.Groups[4].Value } else { '?' }
+            Outcomes  = if ($counts) { $counts.Groups[1].Value } else { $none }
+            Landed    = if ($counts) { $counts.Groups[2].Value } else { $none }
+            DoneForIt = if ($counts) { $counts.Groups[3].Value } else { $none }
+            Missed    = if ($counts) { $counts.Groups[4].Value } else { $none }
             PullBacks = "$($pulls.Count)" + $(if ($big.Count) { " (256+: $($big -join ', '))" } else { '' })
             HardSyncs = "$($syncs.Count)" + $(if ($bigSyncs.Count) { " (256+: $($bigSyncs -join ', '))" } else { '' })
             GaveUp    = if ($gaveUp.Count) { ($gaveUp | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', ' } else { '0' }
             Waited    = if ($waited.Count) { $waited[-1].Groups[1].Value } else { '0' }
             Skips     = "$($skips.Count)"
-            Player    = if ($drive.Count) { "$($drive[-1].Groups[1].Value) pull-backs, $($drive[-1].Groups[2].Value) syncs" } else { '-' }
+            Player    = "$($drivePulls.Count) pull-backs" + $(if ($driveBig.Count) { " (256+: $($driveBig -join ', '))" } else { '' }) + ", $($driveSyncs.Count) syncs"
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
         $rows += [pscustomobject]$row
         Write-Host (($row.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join '; ')
+        if ($Debug) { Copy-Item -Path (Join-Path $data 'logs/*.bmp') -Destination $Out -ErrorAction SilentlyContinue }
         Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
