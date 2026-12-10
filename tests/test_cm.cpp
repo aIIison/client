@@ -813,8 +813,10 @@ namespace p2sr::tests {
 			actions.m_leave = []( void* context ) {
 				return finish_action( context, "leave" );
 			};
-			actions.m_browser = []( void* context ) {
-				return finish_action( context, "browser" );
+			// the session's chamber list (#988), at the finished chamber.
+			actions.m_chamber_list = []( void* context, cm::chamber_list_t list, const char* map ) {
+				const char* name = list == cm::chamber_list_t::practice ? "practice " : "browser ";
+				return finish_action( context, ( std::string( name ) + ( map ? map : "none" ) ).c_str( ) );
 			};
 			actions.m_watch = []( void* context, const char* title ) {
 				return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
@@ -897,7 +899,38 @@ namespace p2sr::tests {
 			frame( );
 			const bool waits = log.m_log == "leave;";
 			frame( );
-			const bool browser = log.m_log == "leave;browser;" && events.listener_count( event_t::frame ) == 0;
+			const bool browser = log.m_log == "leave;browser sp_a1_intro3;" && events.listener_count( event_t::frame ) == 0;
+
+			// a session started from Practice goes back there (#988), through
+			// Next too; Watch demo's end goes there once, then the browser again.
+			screen.set_chamber_list( cm::chamber_list_t::practice );
+			copy_text( state.m_map, "sp_a1_intro3" );
+			log.m_log.clear( );
+			screen.open( view, true );
+			screen.key( ui_key::n );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			copy_text( state.m_map, "sp_a1_intro4" );
+			screen.open( view, true );
+			screen.key( ui_key::b );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			const bool practice = log.m_log == "leave;next sp_a1_intro4;leave;practice sp_a1_intro3;" && screen.chamber_list( ) == cm::chamber_list_t::practice &&
+			                      screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			copy_text( state.m_map, "sp_a1_intro3" );
+			screen.open( view, true );
+			screen.key( ui_key::w );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			const bool watch_back = screen.take_watch_list( ) == cm::chamber_list_t::practice && screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			screen.set_chamber_list( cm::chamber_list_t::browser );
+			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// a coop guest's host restarts and picks the next chamber.
 			input.m_map        = "mp_coop_doors";
@@ -913,7 +946,7 @@ namespace p2sr::tests {
 			const bool escaped = !screen.showing( ) && log.m_log.empty( );
 
 			screen.remove( );
-			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && guest && escaped && !screen.open( view, true );
+			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && practice && watch_back && guest && escaped && !screen.open( view, true );
 		}
 
 		// the game pauses behind the panel like behind the stock scoreboard

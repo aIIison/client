@@ -11,6 +11,7 @@
 // is finished, and shows what cm_finish builds. Restart, Next (named for
 // the next chamber), Chamber list and Watch demo each have a button and a
 // key (R, N, B, W); Esc closes it and leaves the player in the chamber.
+// Chamber list goes back to the screen the session started from (#988).
 // While it is open the game is paused, as behind the stock scoreboard,
 // until an action runs or it closes. Next, Chamber list and Watch demo
 // leave the map first and act at the menu. It closes by itself when the
@@ -27,13 +28,22 @@ namespace p2sr::cm {
 		count
 	};
 
+	// the chamber list a session goes back to (#988): the screen its first
+	// chamber was started from.
+	enum class chamber_list_t : std::uint8_t {
+		browser,   // the challenge mode browser
+		practice,  // the Practice screen
+	};
+
 	// what the panel asks of the client. any may be null; false (or null)
 	// shows a notice instead.
 	struct finish_actions_t {
 		bool ( *m_restart )( void* context );                // a new attempt, like the restart key
 		bool ( *m_next )( void* context, const char* map );  // start this chamber from the menu, like the browser's Play
-		bool ( *m_leave )( void* context );                  // leave the map; at the menu the panel starts the next chamber or opens the browser
-		bool ( *m_browser )( void* context );                // open the challenge mode browser
+		bool ( *m_leave )( void* context );                  // leave the map; at the menu the panel starts the next chamber or opens the list
+		// open the session's chamber list at this chamber (its file; null
+		// for a map the browser doesn't list).
+		bool ( *m_chamber_list )( void* context, chamber_list_t list, const char* map );
 		// play this attempt's demo, with the title the playback controls
 		// show; asked at the menu, after the panel left the map (#426).
 		bool ( *m_watch )( void* context, const char* title );
@@ -59,7 +69,7 @@ namespace p2sr::cm {
 
 		struct sources_t {
 			Ui*              m_ui;
-			Events*          m_events;  // may be null: it never closes by itself, and Back doesn't reach the browser
+			Events*          m_events;  // may be null: it never closes by itself, and Back doesn't reach the list
 			finish_actions_t m_actions;
 		};
 
@@ -102,6 +112,25 @@ namespace p2sr::cm {
 		// the button can act.
 		bool can( finish_action_t action ) const noexcept;
 
+		// where Chamber list goes: the screen the session started from, set
+		// at each start from a chamber list and kept through Next and
+		// Restart (#988).
+		void set_chamber_list( chamber_list_t list ) noexcept {
+			m_chamber_list = list;
+		}
+
+		chamber_list_t chamber_list( ) const noexcept {
+			return m_chamber_list;
+		}
+
+		// the list to show once the demo Watch demo played has ended, asked
+		// once: the session's when this panel played it, else the browser.
+		chamber_list_t take_watch_list( ) noexcept {
+			const chamber_list_t list = m_watch_list;
+			m_watch_list              = chamber_list_t::browser;
+			return list;
+		}
+
 	private:
 		void publish( );
 		void notice( const char* text );
@@ -109,8 +138,8 @@ namespace p2sr::cm {
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
 		// what leave( ) does at the menu instead of starting a chamber.
-		static constexpr std::int32_t browser_after_leave = -1;
-		static constexpr std::int32_t watch_after_leave   = -2;
+		static constexpr std::int32_t list_after_leave  = -1;
+		static constexpr std::int32_t watch_after_leave = -2;
 
 		void leave( std::int32_t next );
 
@@ -125,11 +154,13 @@ namespace p2sr::cm {
 		bool       m_pause_seen{ };  // m_paused said yes since
 
 		// Next chamber, Back or Watch demo: waiting for the menu, then a
-		// frame more so the browser opens above it (as boards::DemoWatch does).
-		bool         m_leaving{ };
-		bool         m_at_menu{ };                          // the last frame was at the menu
-		bool         m_left{ };                             // the map was left since
-		std::int32_t m_after_leave{ browser_after_leave };  // the chamber to start at the menu, or one of the two below
+		// frame more so the list opens above it (as boards::DemoWatch does).
+		bool           m_leaving{ };
+		bool           m_at_menu{ };                       // the last frame was at the menu
+		bool           m_left{ };                          // the map was left since
+		std::int32_t   m_after_leave{ list_after_leave };  // the chamber to start at the menu, or one of the two above
+		chamber_list_t m_chamber_list{ chamber_list_t::browser };
+		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this panel played
 
 		// bound values.
 		finish_view_t m_view{ };
