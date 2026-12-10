@@ -183,6 +183,12 @@ namespace p2sr::recorded_partner {
 		// false otherwise.
 		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
 
+		// the server ticks the partner in play waited for the player this
+		// level (#974); 0 without one.
+		std::int32_t waited( ) const noexcept {
+			return armed( ) ? m_replay.waited( ) : 0;
+		}
+
 		// pull-backs since the partner started.
 		std::uint32_t pull_backs( ) const noexcept {
 			return m_replay.pull_backs( );

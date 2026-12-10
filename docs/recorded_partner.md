@@ -690,8 +690,11 @@ the partner.
 
 - **The time waited** is in the partner's end line, as since #963: "The run is done. The
   recorded partner waited 12.00 for you and was moved back to its run 8 times". The run-finished
-  panel doesn't show it yet. It lives in `src/features/cm/`, outside this step's scope (see the
-  issue).
+  panel shows it too (#974): a "Recorded partner waited" row under Golds, in the shared time
+  format, only when the partner waited (`RecordedPartner::waited`, read when the panel opens).
+  Hidden game run (Windows, `tests/game/partner_finish_wait.cfg`): Laser Crusher with blue held
+  180 ticks at 400 into the run; the panel opened at 12.40 with "Recorded partner waited 3.00",
+  and the log's "run finished" line ends with it.
 - **Per-map gate lists** ship next to the trigger sets as
   `src/features/triggers/base/<map>.gates.json`. They are copied with the folder to
   `<core>/triggers/base/` and read once a map, when the partner's demo is taken (`map_gates.h`):

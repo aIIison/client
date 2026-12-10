@@ -23,8 +23,9 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleCmFinish::start( const std::string& state ) {
-		const bool guest = state == "guest";
-		copy_text( m_state.m_map, guest ? "mp_coop_doors" : "sp_a1_intro3" );
+		const bool guest   = state == "guest";
+		const bool partner = state == "partner";  // with a recorded partner that waited 12 s (#974)
+		copy_text( m_state.m_map, guest || partner ? "mp_coop_doors" : "sp_a1_intro3" );
 		m_state.m_challenge_mode = true;
 
 		// Portal Gun's splits (Doors' for a guest): the attempt's segments, the
@@ -41,7 +42,7 @@ namespace p2sr::sandbox {
 		};
 		constexpr sample_t portal_gun{ { 312, 486, 666 }, { 318, 471, 672 }, 1464, 1491, { 1346, 74 } };
 		constexpr sample_t doors{ { 120, 180, 189 }, { 126, 171, 192 }, 489, 504, { 374, 52 } };
-		const sample_t&    sample = guest ? doors : portal_gun;
+		const sample_t&    sample = guest || partner ? doors : portal_gun;
 
 		cm::finish_input_t input{ };
 		input.m_map         = m_state.m_map;
@@ -69,15 +70,16 @@ namespace p2sr::sandbox {
 			sum_of_best += splits[ index ].m_new_gold ? segment : sample.m_golds[ index ];
 		}
 
-		input.m_splits      = splits;
-		input.m_split_count = 3;
-		input.m_sum_of_best = sum_of_best;
-		input.m_check       = { false, true, false, 0 };
-		input.m_saved       = true;
-		input.m_guarded     = true;
-		input.m_board_known = state != "slower";
-		input.m_board       = sample.m_board;
-		input.m_coop_guest  = guest;
+		input.m_splits         = splits;
+		input.m_split_count    = 3;
+		input.m_sum_of_best    = sum_of_best;
+		input.m_check          = { false, true, false, 0 };
+		input.m_saved          = true;
+		input.m_guarded        = true;
+		input.m_board_known    = state != "slower";
+		input.m_board          = sample.m_board;
+		input.m_coop_guest     = guest;
+		input.m_partner_waited = partner ? 720 : 0;
 		if( state == "cheated" || state == "unguarded" ) {
 			input.m_saved             = false;
 			input.m_guarded           = state == "cheated";

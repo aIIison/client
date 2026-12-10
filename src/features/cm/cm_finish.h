@@ -53,7 +53,8 @@ namespace p2sr::cm {
 		bool                       m_guarded;      // the game's upload goes through the guard
 		bool                       m_board_known;  // the boards know the chamber: m_board holds it
 		board_entry_t              m_board;
-		bool                       m_coop_guest;  // a coop guest: the time is the host's, and the host starts the next chamber
+		bool                       m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
+		std::int32_t               m_partner_waited;  // the ticks a recorded partner waited for the player in it (#974); 0 for none
 	};
 
 	// one of the attempt's splits on the panel (#613): its time, its
@@ -100,6 +101,8 @@ namespace p2sr::cm {
 		char           m_next_name[ 48 ];   // its name; empty for none
 		char           m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
 		bool           m_coop_guest;
+		char           m_partner_wait[ 16 ];  // the recorded partner's time waited: "12.00"
+		bool           m_partner_waited;      // it waited: the row shows
 	};
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );

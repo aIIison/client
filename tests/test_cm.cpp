@@ -772,7 +772,14 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
 
-			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop;
+			// a recorded partner that waited for the player (#974): its row and
+			// time; none without a wait.
+			const bool no_wait     = !view.m_partner_waited && view.m_partner_wait[ 0 ] == '\0';
+			input.m_partner_waited = 720;
+			cm::build_finish( input, view );
+			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
+
+			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.

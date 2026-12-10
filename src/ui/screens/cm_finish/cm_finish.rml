@@ -9,7 +9,8 @@
 		Restart, 1 Next chamber, 2 Chamber list, 3 Watch demo. It
 		fades in with the screen fade; what it shows is set before it opens.
 		Nothing in it shows or hides with data-if: the eyebrow, the New PB
-		badge, the fix line, the host lines and the check fade (.swap), so
+		badge, the fix line, the host lines, the recorded partner's wait
+		(partner_waited, #974) and the check fade (.swap), so
 		a panel opened again over itself never jumps. The Saved tag, the
 		boards line and, for an attempt that isn't saved, what makes the
 		next one count sit together at the top right; the gaps and the rank
@@ -141,6 +142,7 @@
 		</div>
 
 		<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
+		<div class="stat-line swap" data-class-hidden="!partner_waited"><span>Recorded partner waited</span><span class="body-s text-3">{{ partner_wait }}</span></div>
 
 		<span class="caption text-5 host-note swap" data-class-hidden="!coop_guest">Your host restarts the chamber or picks the next one.</span>
 

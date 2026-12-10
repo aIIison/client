@@ -109,7 +109,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_console{ };
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
 		bool                                                 m_cm_finish{ };
-		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
+		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest|partner]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
 		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
