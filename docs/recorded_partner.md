@@ -976,9 +976,12 @@ placed for it.
 - **Vertical Flings, orange portal 2 at 751:** the hard sync at 748 put the partner 2.7 units
   from its run, with the run's own angles (the run's portal faces yaw 289.42, the command's
   -70.58), but the shot placed nothing. A trace along those angles from the partner's eye hits
-  the plane x = 64 at (64 28.7 -25.7), well short of the run's ceiling spot (160 -96 -2); blue
-  was 600 units away, so it isn't blue. The run's shot went on to that ceiling; in our game it
-  stops there. What is at that plane isn't known yet (see the hidden run below).
+  the plane x = 64 at (64 28.7 -25.7), short of the run's ceiling spot (160 -96 -2). Nothing
+  but the unplaced portals is within 64 units of that point, and blue was 600 units away, so it
+  is the world; VScript's `TraceLine` may stop at what a portal shot passes, so this doesn't
+  show the shot stopped there. Unhindered, the line meets the ceiling about 49 units from the
+  run's portal, which sits on the ceiling's `info_placement_helper` (160 -96 -3): the run's shot
+  was drawn to the helper, ours placed nothing. Why isn't known; the placement below covers it.
 
 **Placing it** (`Replay::place_portal`, `outcomes.cpp`). `outcome_late` (6) ticks after the
 run's moment, a portal that didn't land is moved there through `prop_portal`'s `NewLocation`
@@ -1009,8 +1012,33 @@ unplaced, missed), the console lines, the sync's side at a portal crossing (Door
 played replays: a portal landing 60 units off is moved, one never placed is found beside its
 pair, and one with no portal of the pair is missed with nothing run.
 
-Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats):
-RESULTS
+Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats), one
+game per map. "Before" is the partner's portals whose own shot didn't land (each was missed
+before #1007); "after" is what is still missed:
+
+| Map | Partner portals reached | Own shot landed | Placed for it | Before | After |
+|---|---|---|---|---|---|
+| Doors | 5 | 4 (564 now lands, at 563) | 545, at 551 (687 units from where its shot went) | 2 (#1004: 545, and 564 51 units off) | 0 |
+| Buttons | 5 | 4 | 986, at 992 (2201 units from ours) | 1 | 0 |
+| Lasers | 4 | 4 | | 0 | 0 |
+| Laser Crusher | 2 | 2 | | 0 | 0 |
+| Flings | 2 | 1 | 545, its first portal 2 (unplaced, beside portal 1) | 1 | 0 |
+| Infinifling | 3 | 3 | | 0 | 0 |
+| Vertical Flings | 5 | 4 | 751, at 757, its first portal 2 (unplaced) | 1 | 0 |
+| Fling Crushers | 3 | 3 | | 0 | 0 |
+| Bridge Testing | 2 (to run tick 1606) | 1 | | 1 | 1: 1343, the map's own portal 1 (124), not the gun's pair |
+| Wall Repulsion | 2 | 2 | | 0 | 0 |
+
+- Vertical Flings (`tests/game/partner_vertical_flings.cfg`): `NewLocation` reached orange's
+  `prop_portal` with the run's place and facing; blue, whose run flings through that portal,
+  was pulled back twice instead of 15 times (482 units at 765 before), and both robots reached
+  the exit door. Its prop_portals at the end: orange's 944 at (160 -96 -174) and 947 at
+  (160 -96 -2), as the run's.
+- Doors: the partner, through the floor portal already at 542, stayed there (the log's "through
+  the portal its run crosses"), and the exit door opened for the run.
+- `tests/game/partner_outcomes.cfg` (ten maps in one game) still doesn't get past Doors: the
+  next map's `level_start` doesn't reach the test's wait, and the ten maps don't fit the test
+  mode's 300 seconds for a whole test. The runs above used one script per map.
 
 ## Build-out steps
 
