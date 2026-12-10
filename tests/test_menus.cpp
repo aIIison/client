@@ -626,6 +626,59 @@ namespace p2sr::tests {
 			return opened && closed && next && started && coop && escaped && console && cm && kept && off;
 		}
 
+		// #988: a session started here comes back at its chamber: open_at
+		// selects the map (an unknown one keeps the last map started), at
+		// once or, after the client left the map, a frame after the menu
+		// showed; a map starting first drops the wait.
+		bool test_practice_return( ) {
+			Ui          ui;
+			Config      config;
+			Events      events;
+			std::string log;
+
+			practice::PracticeScreen            screen;
+			practice::PracticeScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = { &practice_start, &log };
+			if( !screen.install( sources ) )
+				return false;
+
+			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
+			const bool at = screen.open_at( "sp_a2_bts6" ) && screen.chapter( ) == 4 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
+			screen.close( );
+			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 0 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a1_intro3" ) );
+			screen.close( );
+
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a2_bts6" );
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+			const bool waiting = screen.open_after_leaving( "sp_a2_bts6" ) && events.listener_count( event_t::frame ) == 1;
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			const bool not_yet = !screen.showing( );
+			frame( );
+			const bool returned = screen.showing( ) && screen.chapter( ) == 4 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
+			screen.close( );
+
+			copy_text( state.m_map, "sp_a1_intro3" );
+			screen.open_after_leaving( "sp_a1_intro3" );
+			frame( );
+			state.m_loading = true;
+			frame( );
+			state.m_loading = false;
+			copy_text( state.m_map, "sp_a1_intro4" );
+			frame( );
+			const bool dropped = !screen.showing( ) && events.listener_count( event_t::frame ) == 0 && log.empty( );
+
+			screen.remove( );
+			return at && unknown && waiting && not_yet && returned && dropped;
+		}
+
 		// what the partner card asked: the maps, the robot set, a revision.
 		struct partner_card_t {
 			std::string                    m_log;
@@ -742,6 +795,7 @@ namespace p2sr::tests {
 		    { "fullgame screen play resets the run", test_fullgame_play_resets },
 		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },
 		    { "practice screen", test_practice_screen },
+		    { "practice screen return to its chamber", test_practice_return },
 		    { "practice screen partner card", test_practice_partner_card },
 		};
 	}

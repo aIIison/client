@@ -25,6 +25,47 @@ say binds to `features/chat`; the feature row `chat_takeover` (on, allowed) and 
 editor gained word jumps and a paste separator for it. `docs/re/chat.md` holds the notes; Linux
 keeps the game's chat until its port issue lands.
 
+### 2026-12-10 · maintainer · Either coop player can restart
+**Decision:** In coop the guest (orange) should be able to restart the chamber or the run as well,
+with the same outcome as when the host restarts: everything restarts for both players and the
+attempt counts as a reset on both sides.
+**Means:** #993: a guest's Restart in a chamber (or any map in Practice) sends the same
+`mp_restart_level` the host's does; the host's server takes it from either player, as from the
+stock pause menu (docs/re/restart.md, "A coop guest's restart"). A guest's fullgame run reset is
+asked of a P2SR host's client over the coop link (`p2sr_coop_restart`), which runs its own
+Restart unless it is in a menu or loading. The guest's run-finished panel offers Restart too, which
+takes the same path as the key. The guest sees a toast when nothing happens within
+about a second, or when a stock host can't reset a run. The wiki's Coop, Controls and menus pages say so.
+
+### 2026-12-10 · maintainer · The Run badge checks the whole command list
+**Decision:** The Run badge should check everything the rules' command list (and the rules' prose)
+limits that the client can see, `rate` and the other network rates included, rather than the
+subset #985 picked. A row the list marks "Banned" with a value next to it means the player may
+not change that setting, and the value shown is the one the game itself uses.
+**Means:** #992: `run_mode/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
+`cl_interp`, `cl_interp_ratio`, `cl_cmdrate`, `cl_updaterate`, `vm_debug`, `net_fake*`) and the
+tickrate. A banned setting is allowed at the list's value or, for `rate`, at the value the engine
+gave it from Steam's own setting as the game started (docs/re/rules.md). A setting outside the
+rules during an attempt keeps marking it once set back. docs/verification.md (R-cmd and R-misc)
+and the wiki's What-counts-as-a-legal-run page say so; the crosshair note is #995.
+
+### 2026-12-10 · maintainer · A Practice session goes back to Practice
+**Decision:** When a chamber was started from the Practice screen, every way back to a chamber
+list should lead to the Practice screen, not to the challenge mode browser; sessions started from
+the browser keep going back to the browser.
+**Means:** #988: the finish panel remembers which list the session started from (set at each start
+from Practice or the browser, kept through Next and Restart). Its Chamber list and the end of its
+Watch demo open that list, Practice at the finished chamber with its card options as they were.
+In such a session the pause menu's Select chamber reads "Back to the Practice screen" and leaves
+the map for it, except in an online coop session, where it keeps its in-session list so the
+partner isn't dropped. Leaving to the menu opens no list, so nothing changes there.
+
+### 2026-12-10 · maintainer · Skip ahead to me is on by default
+**Decision:** The recorded partner's Skip ahead to me setting (#967) should be on unless the
+player turns it off.
+**Means:** `recorded_partner_skip` defaults to on; `docs/recorded_partner.md` says so. A player
+who saved it off keeps it off.
+
 ### 2026-12-10 · maintainer · The release demo signing key exists
 **Decision:** The maintainer made the release key pair for demo signatures and added its seed as
 the `P2SR_DEMO_SIGNING_KEY` repository secret.

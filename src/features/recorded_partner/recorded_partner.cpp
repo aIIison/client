@@ -53,7 +53,7 @@ namespace p2sr::recorded_partner {
 		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
 		         "Works with Wait for me.",
 		         setting_type_t::toggle,
-		         0.0,
+		         1.0,
 		         0.0,
 		         1.0,
 		         nullptr };

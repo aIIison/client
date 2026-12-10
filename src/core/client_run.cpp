@@ -126,6 +126,13 @@ namespace p2sr {
 		};
 		restart_sources.m_mode         = member_callback< &Client::mode >;
 		restart_sources.m_mode_context = this;
+		// a coop guest's run reset is asked of the host's client (#993).
+		restart_sources.m_ask_host    = member_callback< &Client::m_coop_link, &coop::Link::request_restart >;
+		restart_sources.m_ask_context = this;
+		restart_sources.m_toast       = []( void* context, const char* text ) {
+            static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
+		};
+		restart_sources.m_toast_context = this;
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// Solo Co-op's Switch robot key (#401): the facts it asks about are
@@ -385,6 +392,19 @@ namespace p2sr {
 			m_fixes.coop_spawn( ).set_link( spawn );
 			m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &m_fixes.coop_spawn( ) );
 			m_coop_link.set_mode_listener( &Client::follow_host_mode, this );
+			// either player restarts (#993): the host runs its own Restart for
+			// a guest's request, unless it is in a menu or loading; the guest
+			// hears the answer.
+			m_coop_link.set_restart_listener(
+			    []( void* context ) {
+				    auto&               client = *static_cast< Client* >( context );
+				    const game_state_t& state  = client.m_game_state;
+				    if( !state.m_map[ 0 ] || state.m_loading || state.m_paused || client.m_pause.showing( ) )
+					    return coop::restart_answer_t::busy;
+				    return client.m_restart.request( ) ? coop::restart_answer_t::done : coop::restart_answer_t::refused;
+			    },
+			    this );
+			m_coop_link.set_restart_answer_listener( member_callback< &Client::m_restart, &restart::Restart::host_answered >, this );
 		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {

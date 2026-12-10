@@ -22,8 +22,8 @@
 // own (frontend/pause_takeover.h), over the paused game. Resume, Restart
 // (the chamber, or out of challenge mode the whole fullgame or chapter run,
 // as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
-// its list, #491), the Run/Practice switch with the run
-// badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
+// its list, #491; a session started from Practice goes back there, #988),
+// the Run/Practice switch with the run badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
 // Edit triggers (#877), Exit to menu and Quit to desktop. While a run's timer
 // goes, Restart, Exit, Quit and the switch to Practice ask for a second
 // press first (#877). The game pauses and unpauses the stock way: the
@@ -91,6 +91,11 @@ namespace p2sr::pause {
 		// open the trigger editor (Client::open_trigger_editor), which says
 		// itself why it can't; null: the entry says it isn't available.
 		bool ( *m_edit_triggers )( void* context ){ };
+		// the session started from the Practice screen (#988): Select
+		// chamber goes back to it (m_back_to_practice, which leaves the map)
+		// in place of this list. null or false: the list.
+		bool ( *m_practice_session )( void* context ){ };
+		bool ( *m_back_to_practice )( void* context ){ };
 	};
 
 	// the header: where the player is, and whether Restart and Select
@@ -210,6 +215,12 @@ namespace p2sr::pause {
 			return m_view;
 		}
 
+		// Select chamber goes back to the Practice screen the session
+		// started from (#988).
+		bool to_practice( ) const noexcept {
+			return m_to_practice;
+		}
+
 		run_mode_t mode( ) const noexcept {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
@@ -263,6 +274,7 @@ namespace p2sr::pause {
 		std::int32_t      m_focus{ };
 		std::int32_t      m_mode{ };
 		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
+		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen (#988)
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		screen_badge_t    m_badge;
 

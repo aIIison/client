@@ -27,8 +27,8 @@ namespace p2sr::cm {
 			return false;
 
 		finish_view_t& view  = m_view;
-		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_restart", &m_can_restart ) &&
-		             ui.bind_toggle( m_model, "can_next", &m_can_next ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
+		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_next", &m_can_next ) &&
+		             ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
 		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			bound = bound && ui.bind_text( m_model, name, buffer, size );
@@ -111,10 +111,10 @@ namespace p2sr::cm {
 
 	bool CmFinishScreen::can( finish_action_t action ) const noexcept {
 		switch( action ) {
-		case finish_action_t::restart:
-			return m_can_restart;
 		case finish_action_t::next:
 			return m_can_next;
+		// either coop player restarts (#993).
+		case finish_action_t::restart:
 		case finish_action_t::back:
 			return true;
 		case finish_action_t::watch:
@@ -128,14 +128,16 @@ namespace p2sr::cm {
 		if( !m_installed )
 			return false;
 
-		// a coop guest's host restarts and picks the next chamber.
+		// a finish means no demo this panel played is still on.
+		m_watch_list = chamber_list_t::browser;
+		// a coop guest's host picks the next chamber; either player
+		// restarts, the guest as its Restart key does (#993).
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
-		m_can_restart = !view.m_coop_guest;
 		m_can_next    = view.m_next >= 0 && !view.m_coop_guest;
 		m_can_watch   = can_watch;
-		m_focus       = static_cast< std::int32_t >( m_can_restart ? finish_action_t::restart : finish_action_t::back );
+		m_focus       = static_cast< std::int32_t >( finish_action_t::restart );
 		publish( );
 		if( m_open )
 			return true;
@@ -237,10 +239,6 @@ namespace p2sr::cm {
 		void* const             context = actions.m_context;
 		switch( action ) {
 		case finish_action_t::restart:
-			if( !m_can_restart ) {
-				notice( "Your host restarts the chamber" );
-				break;
-			}
 			close( );
 			if( !actions.m_restart || !actions.m_restart( context ) )
 				notice( "The chamber couldn't restart" );
@@ -253,7 +251,7 @@ namespace p2sr::cm {
 			leave( m_view.m_next );
 			break;
 		case finish_action_t::back:
-			leave( browser_after_leave );
+			leave( list_after_leave );
 			break;
 		case finish_action_t::watch:
 			if( !m_can_watch ) {
@@ -271,7 +269,7 @@ namespace p2sr::cm {
 	}
 
 	// Next chamber, Back and Watch demo leave the map first; the chamber
-	// starts, the browser opens or the demo plays once the game is at its menu.
+	// starts, the chamber list opens or the demo plays once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
 		// the pause ends with the map, and the GameUI it raised is the
@@ -319,7 +317,7 @@ namespace p2sr::cm {
 
 	// after Next chamber or Back: a frame after the game reached its menu,
 	// where the main menu opens on that first frame, the chamber starts or
-	// the browser opens; opened before it, the browser would end up under it
+	// the chamber list opens; opened before it, the list would end up under it
 	// (#277). a new map instead ends the wait.
 	void CmFinishScreen::on_leaving( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< CmFinishScreen* >( context );
@@ -344,10 +342,14 @@ namespace p2sr::cm {
 		} else if( next == watch_after_leave ) {
 			char title[ 128 ];
 			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name, screen->m_view.m_time );
-			if( !actions.m_watch || !actions.m_watch( actions.m_context, title ) )
+			if( actions.m_watch && actions.m_watch( actions.m_context, title ) )
+				screen->m_watch_list = screen->m_chamber_list;
+			else
 				screen->notice( "The demo couldn't play" );
-		} else if( actions.m_browser ) {
-			actions.m_browser( actions.m_context );
+		} else if( actions.m_chamber_list ) {
+			const std::int32_t index = screen->m_view.m_index;
+			const char*        map   = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? cm_maps[ index ].m_file : nullptr;
+			actions.m_chamber_list( actions.m_context, screen->m_chamber_list, map );
 		}
 	}
 }

@@ -111,6 +111,13 @@ namespace p2sr::practice {
 
 		// opens at the last map started here, when there is one.
 		bool open( );
+		// opens at the map, an official one, else as open( ) does: where a
+		// session started here comes back to its chamber list (#988).
+		bool open_at( const char* map );
+		// open_at once the game is at its menu, a frame after the main menu
+		// opened there so it sits above it (#277), for a client that is
+		// leaving the map; a map starting first drops it. false without events.
+		bool open_after_leaving( const char* map );
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -186,6 +193,7 @@ namespace p2sr::practice {
 		void publish( );
 
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_returning( void* context, const frame_event_t& event );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -195,6 +203,12 @@ namespace p2sr::practice {
 		setting_id_t m_challenge_setting{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
+
+		// open_after_leaving: waiting for the menu, then a frame more.
+		bool m_returning{ };
+		bool m_return_at_menu{ };  // the last frame was at the menu
+		bool m_return_left{ };     // the map was left since
+		char m_return_map[ 48 ]{ };
 
 		// bound values.
 		std::array< map_row_t, max_rows >                  m_rows{ };
