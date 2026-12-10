@@ -167,6 +167,7 @@ namespace p2sr::tests {
 			game_state_t                 m_state{ };
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
 			quickhud_state_t             m_gun{ };
+			bool                         m_game_draws{ true };
 			int                          m_gun_reads{ };
 			int                          m_brackets_changes{ };
 			float                        m_scale{ 1.0f };
@@ -186,6 +187,9 @@ namespace p2sr::tests {
 					out       = rig->m_gun;
 					++rig->m_gun_reads;
 					return true;
+				};
+				sources.m_game_draws = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_game_draws;
 				};
 				sources.m_brackets_changed = []( void* context ) {
 					++static_cast< rig_t* >( context )->m_brackets_changes;
@@ -281,6 +285,43 @@ namespace p2sr::tests {
 			const std::size_t images = ui_image_count( );
 			rig->m_crosshair.remove( );
 			return ok && rig->m_preview.empty( ) && ui_image_count( ) < images && !rig->m_crosshair.installed( );
+		}
+
+		// where the game wouldn't draw its own crosshair (#957), neither draws,
+		// and the portal gun isn't read; they come back when it would.
+		bool test_game_draws( ) {
+			auto rig = std::make_unique< rig_t >( );
+			bool ok  = rig->install( );
+			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
+			rig->m_gun.m_held          = true;
+			rig->m_gun.m_can_fire[ 0 ] = rig->m_gun.m_can_fire[ 1 ] = true;
+			rig->m_crosshair.set_enabled( true, true );
+			rig->frame( );
+			const std::size_t drawn = rig->m_draw->count( );
+			ok                      = ok && drawn >= 8;
+
+			rig->m_game_draws = false;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0;
+			// paused (the pause menu): hidden too, whatever the game's check says.
+			rig->m_game_draws     = true;
+			rig->m_state.m_paused = true;
+			rig->frame( );
+			ok                    = ok && rig->m_draw->count( ) == 0;
+			rig->m_state.m_paused = false;
+			rig->m_game_draws     = false;
+			// a change the game would show waits too.
+			rig->m_gun.m_placed[ 0 ] = true;
+			ok                       = ok && rig->m_config.set_toggle( rig->m_config.find( centre_dot_setting ), true );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0;
+
+			// back with the centre dot: its rect and outline more.
+			rig->m_game_draws = true;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == drawn + 2;
+			rig->m_crosshair.remove( );
+			return ok;
 		}
 
 		// a hidden portal indicator (#953): no shapes and no portal gun read
@@ -594,6 +635,7 @@ namespace p2sr::tests {
 		    { "crosshair_rasterize", test_rasterize },
 		    { "crosshair_options", test_crosshair_options },
 		    { "crosshair_feature", test_crosshair_feature },
+		    { "crosshair_game_draws", test_game_draws },
 		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
 		    { "crosshair_heading_image", test_heading_image },
 		    { "crosshair_png_decode", test_png_decode },

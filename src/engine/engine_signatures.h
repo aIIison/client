@@ -105,6 +105,12 @@ namespace p2sr::game {
 		const char*    client_hud_update{ };
 		std::ptrdiff_t xref_client_hud_update_globals{ };
 
+		// the stock crosshair's CHUDQuickInfo::ShouldDraw (#957,
+		// docs/re/crosshair.md), from its start: one vtable slot of the
+		// client module. null: not known on this OS, and the client's
+		// crosshair draws without asking.
+		const char* crosshair_should_draw{ };
+
 		// the game's own front end starts a single-player map, challenge mode
 		// runs included, through CUIGameData::InitiateSinglePlayerPlay( map,
 		// save, play type ). start_single_player is the call site in its

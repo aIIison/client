@@ -112,3 +112,47 @@ client classes (`recv_prop_offset`, no signature):
 The quickhud reads them for the controlled split-screen slot's player, or the local player.
 `observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
 logs each portal as it is placed.
+
+### When the game draws its crosshair (#957)
+
+The custom crosshair and portal indicator draw only where the stock crosshair would. The HUD asks
+each element every frame whether to draw it, and the engine bridge keeps the stock crosshair's
+answer (`EngineBridge::crosshair_drawn`).
+
+- **Binary:** Windows `client.dll`, SHA-256
+  `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` (the build at the time of
+  #957; the addresses above are from an older one).
+- **Function:** `CHUDQuickInfo::ShouldDraw`, `0x1028ba70`, `thiscall`, no arguments, returns
+  `bool`. Found from the constructor (`0x1028b880`, the only reference to the `HUDQuickInfo`
+  string), which stores the CHudElement part's vtable `0x107c081c` at the object's start; the
+  function is slot 11 of that table, the class's own override among the base's shared entries
+  (slot 14, `0x1012cb60`, is SetHiddenBits, which the constructor calls with `0x100`). It's
+  reached only through the vtable, so Ghidra hadn't made a function of it; read from its bytes.
+- **What it checks**, in order (from the disassembly):
+  1. the four bracket textures (`+0x1a4` to `+0x1b0`) are loaded;
+  2. the client mode's virtual at `+0x70` says yes (the getter at `0x1028a0a0` returns the client
+     mode);
+  3. `C_BasePlayer::GetLocalPlayer( -1 )` isn't null;
+  4. the `crosshair` cvar (`0x109e3d34`, its int value at `+0x30`) isn't 0;
+  5. the coop radial menu isn't open (`0x103bf030` looks up the `CRadialMenu` HUD element);
+  6. the player's observer mode (player virtual `+0x514`, for the active split-screen slot) is
+     2 (in eye), or it observes nobody, or itself;
+  7. `CHudElement::ShouldDraw` (the HUD's hide bits: dead, cutscenes, the `HIDEHUD` inputs);
+  8. the engine isn't drawing the loading picture (engine client virtual `+0x6c`).
+- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8`,
+  from the start, unique in the module (checked on the file); the bridge also requires exactly one
+  vtable slot, which it replaces with a call-through that keeps the answer.
+- **Linux:** not done: no Linux `client.so` was at hand. #968 ports it; until then the signature
+  is null there and the crosshair draws whenever a map is shown and the game isn't paused.
+- **Not covered by it:** the pause menu. Observed in game: the answer stays yes with the pause menu
+  open, so the feature also hides while `game_state_t::m_paused` is set. Whether Paint draws
+  nothing without a weapon wasn't settled from the code: Paint reads the active weapon at its
+  start (`0x1028bb40`, player virtual `+0x3c8`), and the quickhud already draws no side without
+  a portal gun.
+- **Observed in game** (`tests/game/crosshair_game_draws.cfg`, Windows): yes in
+  sp_a2_laser_intro with the gun, no while the player wakes up at the start of sp_a1_intro1
+  (after a moment of yes as the level starts), unchanged with the pause menu open.
+- **Confidence:** `observed` for the function, slot and the checks' order (bytes and pseudocode of
+  the callees); `inferred` for the names of the client mode and engine virtuals, from what the
+  public SDK's `hud_quickinfo.cpp` checks. Evidence bundle:
+  `research/rea/crosshair_should_draw_957.evidence.json` (gitignored).

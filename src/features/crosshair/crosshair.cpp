@@ -445,9 +445,19 @@ namespace p2sr::crosshair {
 			self->build_preview( );
 		}
 
+		// in a map, and where the game would draw its own crosshair (#957):
+		// its own check says yes, and the game isn't paused, as in the pause
+		// menu, where that check still says yes.
 		const game_state_t& state    = *event.m_state;
 		const bool          in_level = state.m_map[ 0 ] && !state.m_loading;
-		if( !in_level || ( !self->m_crosshair && !quickhud ) ) {
+		const bool          game_draws =
+		    !in_level || ( !state.m_paused && ( !self->m_sources.m_game_draws || self->m_sources.m_game_draws( self->m_sources.m_context ) ) );
+		if( game_draws != self->m_game_draws ) {
+			self->m_game_draws = game_draws;
+			// one line when it changes; the game tests read it.
+			console_print( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
+		}
+		if( !in_level || !game_draws || ( !self->m_crosshair && !quickhud ) ) {
 			if( self->m_shown ) {
 				self->m_sources.m_draw->clear( draw_layer_t::crosshair );
 				self->show_rows( 0 );

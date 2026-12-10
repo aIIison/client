@@ -30,6 +30,16 @@ before any of it is built.
 Laser Crusher demos, how the partner waits (a time shift per segment), the faster player,
 timing, failure cases and the ordered steps. Nothing is implemented until it is approved.
 
+### 2026-12-09 · maintainer · The crosshair shows only where the game shows its own
+**Decision:** The client's crosshair and portal indicator should be drawn only where the stock game
+would draw its own crosshair: not without the HUD's crosshair (before the portal gun, while
+dead, in cutscenes and camera views, during loading), and not in the pause menu.
+**Means:** #957: the engine bridge keeps the stock crosshair's own draw check's answer
+(`EngineBridge::crosshair_drawn`, docs/re/crosshair.md), and the crosshair feature also hides
+while the game is paused, which that check doesn't cover. Without the check (Linux until #968,
+or a build where it isn't found) the crosshair draws as before and `p2sr_status` says why. The
+wiki's crosshair section says so.
+
 ### 2026-12-09 · maintainer · The portal indicator can be turned off completely
 **Decision:** The player should be able to turn the portal indicator off altogether, so none of
 it is drawn and it costs nothing while off.

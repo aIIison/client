@@ -421,9 +421,12 @@ namespace p2sr {
 		const void*        player = client_entity( index );
 		if( !player )
 			return true;
-		const std::int32_t       weapon_index = handle_index( fields.m_active_weapon.of( player ) );
-		sdk::IClientNetworkable* networkable  = weapon_index > 0 ? m_entity_list->GetClientNetworkable( weapon_index ) : nullptr;
-		const void*              weapon       = networkable && networkable->GetClientClass( ) == fields.m_portalgun ? client_entity( weapon_index ) : nullptr;
+		const std::int32_t weapon_index = handle_index( fields.m_active_weapon.of( player ) );
+		// no weapon is the invalid handle, whose index is past every entity
+		// (#957: the entity list doesn't check, and a crash followed).
+		sdk::IClientNetworkable* networkable =
+		    weapon_index > 0 && weapon_index <= m_entity_list->GetHighestEntityIndex( ) ? m_entity_list->GetClientNetworkable( weapon_index ) : nullptr;
+		const void* weapon = networkable && networkable->GetClientClass( ) == fields.m_portalgun ? client_entity( weapon_index ) : nullptr;
 		if( !weapon )
 			return true;
 

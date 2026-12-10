@@ -465,6 +465,17 @@ namespace p2sr {
 		// false, out cleared, outside a map or when the fields weren't found.
 		bool portal_gun( portal_gun_t& out ) const noexcept;
 
+		// whether the game draws its own crosshair (#957, docs/re/crosshair.md):
+		// what the stock crosshair's ShouldDraw answered when the HUD last
+		// asked, as the HUD shows or hides it. It says no without a local
+		// player, while dead or observing someone else, with `crosshair 0`,
+		// while the coop radial menu is open, while the client mode hides
+		// it, while HUD hide bits hide it and while the loading picture is
+		// drawn. false, shown untouched, while it isn't known: the function
+		// wasn't found, or the HUD hasn't asked yet. no cost of its own: it
+		// reads what the game's own call returned.
+		bool crosshair_drawn( bool& shown ) const noexcept;
+
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
 		}
@@ -563,6 +574,7 @@ namespace p2sr {
 		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
 		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
+		using should_draw_fn_t           = bool( P2SR_THISCALL* )( void* self );
 
 		static EngineBridge* m_instance;
 
@@ -584,6 +596,7 @@ namespace p2sr {
 		static std::atomic< end_touch_fn_t >             m_original_end_touch;
 		static std::atomic< process_usercmds_fn_t >      m_original_process_usercmds;
 		static std::atomic< dispatch_user_message_fn_t > m_original_dispatch_user_message;
+		static std::atomic< should_draw_fn_t >           m_original_crosshair_should_draw;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
@@ -604,6 +617,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
+		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
@@ -816,6 +830,9 @@ namespace p2sr {
 		Detour  m_portal_placement;
 		Detour  m_process_usercmds;
 		VmtHook m_dispatch_user_message;
+		VmtHook m_crosshair_should_draw;
+		// what the stock crosshair's ShouldDraw last answered: -1 not yet, 0 or 1.
+		std::atomic< std::int8_t > m_crosshair_drawn{ -1 };
 
 		// which events have their hooks in; available( ) also needs the
 		// server for the server-only ones, or on a coop guest the guest's

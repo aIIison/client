@@ -77,6 +77,10 @@ namespace p2sr::crosshair {
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
+		// whether the game draws its own crosshair now (#957): both draw
+		// only then, as the stock one would. null: they draw whenever a map
+		// is shown.
+		bool ( *m_game_draws )( void* context );
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
@@ -205,8 +209,9 @@ namespace p2sr::crosshair {
 		bool                m_listening{ };
 		bool                m_crosshair{ };
 		bool                m_quickhud{ };
-		bool                m_shown{ };  // shapes are in the layer
-		bool                m_dirty{ };  // the shapes need building at the next frame
+		bool                m_shown{ };            // shapes are in the layer
+		bool                m_game_draws{ true };  // as last asked, for its log line
+		bool                m_dirty{ };            // the shapes need building at the next frame
 		float               m_scale{ 1.0f };
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
