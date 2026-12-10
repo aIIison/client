@@ -51,6 +51,7 @@ namespace p2sr::cm {
 		text( "fix", view.m_fix, sizeof( view.m_fix ) );
 		text( "boards", view.m_boards, sizeof( view.m_boards ) );
 		text( "next_label", view.m_next_label, sizeof( view.m_next_label ) );
+		text( "partner_wait", view.m_partner_wait, sizeof( view.m_partner_wait ) );
 		toggle( "has_delta", &view.m_has_delta );
 		toggle( "behind", &view.m_behind );
 		toggle( "board_known", &view.m_board_known );
@@ -60,6 +61,7 @@ namespace p2sr::cm {
 		toggle( "saved", &view.m_saved );
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
+		toggle( "partner_waited", &view.m_partner_waited );
 		const ui_field_t split_fields[]{
 		    { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },

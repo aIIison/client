@@ -637,6 +637,8 @@ namespace p2sr {
 		input.m_guarded     = m_leaderboard_guard.hooked( );
 		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
 		input.m_coop_guest  = m_timer.following( );
+		// the recorded partner's wait for the player (#974).
+		input.m_partner_waited = m_recorded_partner.waited( );
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );

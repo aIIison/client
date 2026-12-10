@@ -7,12 +7,13 @@
 
 #include <string>
 
-// ui_sandbox --cm-finish [pb|slower|cheated|unguarded|guest]: the run-finished
+// ui_sandbox --cm-finish [pb|slower|cheated|unguarded|guest|partner]: the run-finished
 // panel (#326) over a finished Portal Gun. pb (the default) is a new PB with
 // two new golds and the boards known; slower is behind the PB with the
 // boards unknown; cheated is a faster run that isn't saved; unguarded is the
 // same where the game's upload couldn't be blocked; guest is a coop guest's
-// Doors. Every button says what the game would do; a closed panel opens
+// Doors; partner is the host's Doors with a recorded partner that waited
+// 12 s (#974). Every button says what the game would do; a closed panel opens
 // again after a moment.
 namespace p2sr::sandbox {
 	class SampleCmFinish {
