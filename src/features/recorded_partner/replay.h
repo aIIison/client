@@ -483,6 +483,14 @@ namespace p2sr::recorded_partner {
 		std::uint32_t pull_backs( ) const noexcept {
 			return m_pull_backs;
 		}
+		// pull-backs since the run last started (start), and how far the
+		// last one moved the player, in units.
+		std::uint32_t run_pull_backs( ) const noexcept {
+			return m_run_pull_backs;
+		}
+		float pulled_by( ) const noexcept {
+			return m_pulled_by;
+		}
 		std::uint32_t hard_syncs( ) const noexcept {
 			return m_syncs;
 		}
@@ -530,6 +538,8 @@ namespace p2sr::recorded_partner {
 		vector_t                     m_player_at{ };        // where the player was at the last server tick
 		bool                         m_ended{ };
 		std::uint32_t                m_pull_backs{ };
+		std::uint32_t                m_run_pull_backs{ };
+		float                        m_pulled_by{ };
 		std::uint32_t                m_syncs{ };
 		std::uint32_t                m_placed{ };
 		std::vector< replay_hold_t > m_holds;             // by run tick

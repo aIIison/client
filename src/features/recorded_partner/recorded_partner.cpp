@@ -52,7 +52,7 @@ namespace p2sr::recorded_partner {
 		m_reach_setting      = find_or_add( { reach_setting, "client", "Practice", "Recorded partner pull-back",
 		                                      "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.",
 		                                      setting_type_t::integer, static_cast< double >( default_reach ), 0.0, 256.0, nullptr } );
-		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.",
+		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved a long way back to its run. Short moves are only counted, in the line at the run's end.",
 		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
@@ -274,7 +274,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		partner.m_session_started = true;
-		partner.m_waited_said     = false;
+		partner.m_end_said        = false;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_replay.start( event.m_tick ) ) {
@@ -304,25 +304,33 @@ namespace p2sr::recorded_partner {
 			partner.frame( *event.m_state, event.m_frame_time );
 	}
 
-	// the chamber is done: how long the partner waited for the player, when
-	// it did, if its run's end didn't say so already (the run's demo goes
-	// on a little past the finish).
+	// the chamber is done: how long the partner waited for the player and
+	// how often it was moved back to its run, when it was, if its run's end
+	// didn't say so already (the run's demo goes on a little past the
+	// finish).
 	void RecordedPartner::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_finished && !partner.m_waited_said && partner.m_replay.waited( ) > 0 )
-			partner.say_waited( "The run is done" );
+		if( partner.armed( ) && event.m_finished && !partner.m_end_said && ( partner.m_replay.waited( ) > 0 || partner.m_replay.run_pull_backs( ) > 0 ) )
+			partner.say_end( "The run is done" );
 	}
 
-	void RecordedPartner::say_waited( const char* first ) {
-		if( m_waited_said || m_replay.waited( ) <= 0 ) {
+	void RecordedPartner::say_end( const char* first ) {
+		const std::int32_t  waited = m_replay.waited( );
+		const std::uint32_t pulled = m_replay.run_pull_backs( );
+		if( m_end_said || ( waited <= 0 && pulled == 0 ) ) {
 			say( first );
 			return;
 		}
-		m_waited_said = true;
-		char waited[ 32 ];
-		char text[ 128 ];
-		display::format_time( m_replay.waited( ), waited, sizeof( waited ) );
-		std::snprintf( text, sizeof( text ), "%s. The recorded partner waited %s for you", first, waited );
+		m_end_said = true;
+		char        time[ 32 ];
+		char        text[ 160 ];
+		std::size_t at = static_cast< std::size_t >( std::snprintf( text, sizeof( text ), "%s. The recorded partner", first ) );
+		if( waited > 0 && at < sizeof( text ) ) {
+			display::format_time( waited, time, sizeof( time ) );
+			at += static_cast< std::size_t >( std::snprintf( text + at, sizeof( text ) - at, " waited %s for you%s", time, pulled > 0 ? " and" : "" ) );
+		}
+		if( pulled > 0 && at < sizeof( text ) )
+			std::snprintf( text + at, sizeof( text ) - at, " was moved back to its run %u time%s", pulled, pulled == 1 ? "" : "s" );
 		say( text );
 	}
 
@@ -340,7 +348,7 @@ namespace p2sr::recorded_partner {
 
 	// the menu ends a session once a level of it started (a start from a
 	// map passes the menu before its own load). once per server tick the
-	// partner follows its run: a pull-back is shown, at most every
+	// partner follows its run: a big pull-back is shown, at most every
 	// cue_ticks, and the run's end is said.
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
@@ -363,9 +371,10 @@ namespace p2sr::recorded_partner {
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		if( did == follow_t::ended ) {
-			say_waited( "The recorded partner's run has ended" );
+			say_end( "The recorded partner's run has ended" );
 			report_view( );
-		} else if( did == follow_t::pulled_back && m_sources.m_toast && config.toggle( m_cue_setting ) && ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
+		} else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
+		           ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
 			m_last_cue = state.m_tick;
 			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}

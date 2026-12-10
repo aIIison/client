@@ -57,6 +57,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t default_reach{ 16 };
 	// the fewest ticks between two notices of a pull-back.
 	inline constexpr std::int32_t cue_ticks{ 120 };
+	// a pull-back is shown on screen only when it moves the partner this far,
+	// in units (#965): the many short ones where a run hops are only counted
+	// and said at the end.
+	inline constexpr float big_pull_back{ 256.0f };
 
 	// the split-screen player a robot is: blue the first, orange the second.
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
@@ -217,7 +221,7 @@ namespace p2sr::recorded_partner {
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );
-		void         say_waited( const char* first );
+		void         say_end( const char* first );
 		setting_id_t find_or_add( const setting_info_t& info );
 
 		sources_t    m_sources{ };
@@ -241,8 +245,8 @@ namespace p2sr::recorded_partner {
 		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
 		std::int32_t m_demo_ticks{ };  // the run's time
 		std::int32_t m_last_cue{ };
-		bool         m_named{ };        // the scoreboard names the partner after its runner
-		bool         m_waited_said{ };  // the time it waited for the player was said this level
+		bool         m_named{ };     // the scoreboard names the partner after its runner
+		bool         m_end_said{ };  // the time it waited and its pull-backs were said this level
 		Replay       m_replay;
 
 		// test mode (#931): the partner's view on the server, on the client

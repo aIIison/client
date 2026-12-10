@@ -541,20 +541,21 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::start( std::int32_t level_tick ) {
-		m_start_tick   = level_tick;
-		m_last_tick    = -1;
-		m_last_sync    = -1;
-		m_command_tick = -1;
-		m_steered_up   = 0.0f;
-		m_view_tick    = -1;
-		m_signal_tick  = -1;
-		m_next_signal  = 0;
-		m_drop_tick    = -1;
-		m_next_drop    = 0;
-		m_shift        = 0;
-		m_clock_tick   = -1;
-		m_idling       = false;
-		m_idle_easing  = 0;
+		m_start_tick     = level_tick;
+		m_last_tick      = -1;
+		m_last_sync      = -1;
+		m_command_tick   = -1;
+		m_steered_up     = 0.0f;
+		m_view_tick      = -1;
+		m_signal_tick    = -1;
+		m_next_signal    = 0;
+		m_drop_tick      = -1;
+		m_next_drop      = 0;
+		m_shift          = 0;
+		m_clock_tick     = -1;
+		m_idling         = false;
+		m_idle_easing    = 0;
+		m_run_pull_backs = 0;
 		for( replay_hold_t& hold : m_holds ) {
 			hold.m_opened  = -1;
 			hold.m_waited  = 0;
@@ -769,7 +770,9 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 
 		++m_pull_backs;
-		console_print( "[p2sr] %s: pulled back at run tick %d, %u so far\n", m_name, at, m_pull_backs );
+		++m_run_pull_backs;
+		m_pulled_by = apart( player.m_position, path.m_position );
+		console_print( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
 		return follow_t::pulled_back;
 	}
 
