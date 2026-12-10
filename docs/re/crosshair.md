@@ -172,6 +172,11 @@ answer (`EngineBridge::crosshair_drawn`).
 - **Observed in game** (`tests/game/crosshair_game_draws.cfg`, Windows): yes in
   sp_a2_laser_intro with the gun, no while the player wakes up at the start of sp_a1_intro1
   (after a moment of yes as the level starts), unchanged with the pause menu open.
+- **Observed in game** (same script, Linux, a hidden copy under Xvfb, #968): the hook installs
+  and forwards both answers: yes for a moment as sp_a1_intro1 starts, then no. In
+  sp_a2_laser_intro this copy answered no throughout, also after `give weapon_portalgun`; a build
+  without the Linux signature (no hook) captured the same frame with no stock crosshair either,
+  so that's the game's own answer in this setup, not the hook's.
 - **Confidence:** `observed` for the function, slot and the checks' order (bytes and pseudocode of
   the callees); `inferred` for the names of the client mode and engine virtuals, from what the
   public SDK's `hud_quickinfo.cpp` checks. Evidence bundle:
