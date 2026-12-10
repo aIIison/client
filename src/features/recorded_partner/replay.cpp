@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <utility>
 
 namespace p2sr::recorded_partner {
@@ -342,6 +343,49 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held ) {
+		held.clear( );
+		for( const demos::carried_t& one : carried ) {
+			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), { } };
+			for( const demos::demo_moment_t& point : one.m_path ) {
+				if( point.m_tick <= one.m_held )
+					span.m_path.push_back( point );
+			}
+			if( !span.m_path.empty( ) )
+				held.push_back( std::move( span ) );
+		}
+	}
+
+	namespace {
+		struct view_basis_t {
+			vector_t m_forward;
+			vector_t m_left;
+			vector_t m_up;
+		};
+
+		// a view's axes from its pitch and yaw (no roll).
+		view_basis_t view_basis( const vector_t& angles ) noexcept {
+			constexpr float radians = 0.017453292519943295f;
+			const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
+			const float     cp = std::cos( pitch ), sp = std::sin( pitch ), cy = std::cos( yaw ), sy = std::sin( yaw );
+			return { { cp * cy, cp * sy, -sp }, { -sy, cy, 0.0f }, { sp * cy, sp * sy, cp } };
+		}
+
+		float dot( const vector_t& one, const vector_t& other ) noexcept {
+			return one.m_x * other.m_x + one.m_y * other.m_y + one.m_z * other.m_z;
+		}
+	}
+
+	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept {
+		const view_basis_t from = view_basis( then.m_angles );
+		const vector_t     offset{ object.m_x - then.m_position.m_x, object.m_y - then.m_position.m_y, object.m_z - then.m_position.m_z - eye_height };
+		const float        forward = dot( offset, from.m_forward ), left = dot( offset, from.m_left ), up = dot( offset, from.m_up );
+		const view_basis_t at      = view_basis( to.m_angles );
+		return { to.m_position.m_x + forward * at.m_forward.m_x + left * at.m_left.m_x + up * at.m_up.m_x,
+		         to.m_position.m_y + forward * at.m_forward.m_y + left * at.m_left.m_y + up * at.m_up.m_y,
+		         to.m_position.m_z + eye_height + forward * at.m_forward.m_z + left * at.m_left.m_z + up * at.m_up.m_z };
+	}
+
 	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context ) {
 		server_entity_t found{ };
 		if( !entity )
@@ -391,6 +435,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried, &demo.m_taken );
 		drops_from( carried, demo.m_drops );
+		held_from( carried, demo.m_held );
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
@@ -740,12 +785,15 @@ namespace p2sr::recorded_partner {
 		insert_hold( hold );
 	}
 
-	void Replay::hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after ) {
+	void Replay::hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after, const char* input, std::int32_t window ) {
 		replay_hold_t hold{ };
-		hold.m_tick  = tick;
-		hold.m_ticks = -1;
-		hold.m_after = std::max( after, 0 );
-		hold.m_gate  = gate;
+		hold.m_tick   = tick;
+		hold.m_ticks  = -1;
+		hold.m_after  = std::max( after, 0 );
+		hold.m_gate   = gate;
+		hold.m_window = std::max( window, 0 );
+		if( input )
+			copy_text( hold.m_input, sizeof( hold.m_input ), input );
 		insert_hold( hold );
 	}
 
@@ -759,7 +807,11 @@ namespace p2sr::recorded_partner {
 
 	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input ) )
+			if( hold.m_open || hold.m_ticks >= 0 || ( hold.m_opened >= 0 && hold.m_window == 0 ) )
+				continue;
+			const bool opened = hold.m_input[ 0 ] ? std::strcmp( target, hold.m_gate.m_name ) == 0 && std::strcmp( input, hold.m_input ) == 0
+			                                      : opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input );
+			if( !opened )
 				continue;
 			hold.m_opened = server_tick;
 			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
@@ -886,11 +938,25 @@ namespace p2sr::recorded_partner {
 				break;
 			if( hold.m_open || ( !hold.m_waiting && m_clock_tick > hold.m_tick ) )
 				continue;
+			// a windowed signal from too long ago doesn't count: the next does.
+			if( hold.m_window > 0 && hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_window ) {
+				console_print( "[p2sr] %s: %s's %s at server tick %d is more than %d ticks old at run tick %d, so it waits for the next\n", m_name, hold.m_gate.m_name,
+				               hold.m_input, hold.m_opened, hold.m_window, hold.m_tick );
+				hold.m_opened = -1;
+			}
 			const bool done = hold.m_ticks >= 0 ? hold.m_waited >= hold.m_ticks : hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_after;
 			if( done ) {
 				hold.m_open = true;
 				if( hold.m_waiting )
 					console_print( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
+				continue;
+			}
+			// the safety net: a gate that doesn't open in our game is given up on.
+			if( hold.m_ticks < 0 && hold.m_waited > hold.m_after + hold_give_up ) {
+				hold.m_open = true;
+				console_print( "[p2sr] %s: gives up waiting for %s %s at run tick %d: it didn't open in %d ticks (the run got there %d ticks after it opened); goes on (%d "
+				               "waited in all)\n",
+				               m_name, demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name, hold.m_tick, hold.m_waited, hold.m_after, m_shift );
 				continue;
 			}
 			if( !hold.m_waiting ) {
@@ -1127,7 +1193,36 @@ namespace p2sr::recorded_partner {
 		++m_run_pull_backs;
 		m_pulled_by = apart( player.m_position, path.m_position );
 		console_print( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
+		carry( at, player.m_position, path );
 		return follow_t::pulled_back;
+	}
+
+	// ours is found in front of where the player was, as the run held its
+	// own at its last packet in hand before the tick.
+	void Replay::carry( std::int32_t tick, const vector_t& was, const path_t& to ) {
+		if( !m_sources.m_entity || !m_sources.m_move )
+			return;
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( tick < held.m_from || tick > held.m_to )
+				continue;
+			const auto point = std::upper_bound( held.m_path.begin( ), held.m_path.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
+				return wanted < one.m_tick;
+			} );
+			path_t then{ };
+			if( point == held.m_path.begin( ) || !path_at( m_demo.m_moments, std::prev( point )->m_tick, then ) )
+				continue;
+			const vector_t& object = std::prev( point )->m_position;
+			path_t          ours_then{ then };
+			ours_then.m_position = was;
+			const std::int32_t ours = match_entity( held.m_entity, held_in_front( then, object, ours_then ), m_sources.m_entity, m_sources.m_context );
+			const vector_t     there = held_in_front( then, object, to );
+			if( ours < 0 || !m_sources.m_move( m_sources.m_context, ours, &there, nullptr, &to.m_velocity ) ) {
+				console_print( "[p2sr] %s: nothing of ours near what the run held at run tick %d (its entity %d), so it doesn't go along\n", m_name, tick, held.m_entity );
+				continue;
+			}
+			console_print( "[p2sr] %s: what it holds (ours %d, the run's %d) goes along to %.1f %.1f %.1f\n", m_name, ours, held.m_entity, static_cast< double >( there.m_x ),
+			               static_cast< double >( there.m_y ), static_cast< double >( there.m_z ) );
+		}
 	}
 
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {

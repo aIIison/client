@@ -312,6 +312,13 @@ namespace p2sr::recorded_partner {
 		run_holds( demo, holds );
 		apply_map_gates( m_map_gates, demo, holds );
 		for( const run_hold_t& hold : holds ) {
+			const map_gate_t* listed = map_gate( m_map_gates, hold.m_gate.m_name );
+			if( listed && !listed->m_input.empty( ) ) {
+				m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after, listed->m_input.c_str( ), listed->m_window );
+				console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run) for %s on %s, the player's half, one at most %d ticks old (0: any)\n",
+				               hold.m_tick, hold.m_tick - demo.m_run_start, listed->m_input.c_str( ), hold.m_gate.m_name, listed->m_window );
+				continue;
+			}
 			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
 			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
 			               hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,

@@ -208,6 +208,29 @@ namespace p2sr::recorded_partner {
 	// the first drop whose rest isn't checked by a tick; drops in order.
 	std::size_t first_drop( const std::vector< partner_drop_t >& drops, std::int32_t tick ) noexcept;
 
+	// an object the run's player held (#1000): from the first packet it is
+	// held in to the first it isn't (the demo's end when held to it), and
+	// where it was in each packet in hand. a pull-back takes ours along,
+	// in front of the player as the run held it: through a portal of its
+	// own that didn't land in our game the player is moved past the wall,
+	// and what it holds would stay behind it (Wall Repulsion's ball, which
+	// opens the first door once it is taken in by the laser's socket).
+	struct partner_held_t {
+		std::int32_t                        m_entity;  // the run's index
+		std::int32_t                        m_from;
+		std::int32_t                        m_to;
+		std::vector< demos::demo_moment_t > m_path;
+	};
+
+	// the spans the demo's player held something, in pickup order.
+	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
+
+	// how high a player's eye is above its feet, standing.
+	inline constexpr float eye_height{ 64.0f };
+	// where an object the run's player at then held at object is held by a
+	// player at to: the same distance in front of its eye, along its view.
+	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
+
 	// ---- one demo, one player ---------------------------------------------------------
 
 	// what a Replay plays, read from a demo: its commands and positions on
@@ -221,6 +244,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
+		std::vector< partner_held_t >        m_held;
 		std::vector< demos::taken_t >        m_taken;  // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
@@ -364,7 +388,19 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_waited;   // server ticks waited there
 		bool          m_open;     // done with: let go, or passed without waiting
 		bool          m_waiting;  // the run got there before it was done with
+		// a per-map gate's own signal (#1000): the input on the gate's
+		// entity that opens it instead of its kind's, and how long one counts
+		// in server ticks (0: for good). an older one, once the run is
+		// there, is forgotten and the next is waited for.
+		char         m_input[ 32 ];
+		std::int32_t m_window;
 	};
+
+	// a hold whose gate hasn't opened in our game lets go this long past the
+	// run's own lead there (m_after), in server ticks (60 s, #1000): the
+	// partner never stands still for good when its gate opens through
+	// something it doesn't hear of, or doesn't open in our game at all.
+	inline constexpr std::int32_t hold_give_up{ 3600 };
 
 	// ---- skipping ahead to the player (#967) ----------------------------------
 
@@ -504,10 +540,16 @@ namespace p2sr::recorded_partner {
 		// player stands still there with the run's view, its signals and
 		// drops wait too, and the run goes on later by the time waited.
 		// holds go with the demo; each level start waits at them again.
+		// a gate the player's signal opens (input, not null or empty) waits
+		// for that input on the gate's entity instead of its kind's, and with
+		// a window counts only one at most window server ticks old (a timed
+		// button's press runs out). a gate's hold that hasn't opened lets go
+		// hold_give_up past after.
 		void hold( std::int32_t tick, std::int32_t ticks );
-		void hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after = 0 );
+		void hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after = 0, const char* input = nullptr, std::int32_t window = 0 );
 		// an input in our game on the server's tick: the gates it opens
-		// (opens) are open.
+		// (opens, or their own input) are open; a windowed gate takes the
+		// newest.
 		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick );
 		// the other player, whom the partner looks at while it waits; set
 		// before each follow.
@@ -622,6 +664,9 @@ namespace p2sr::recorded_partner {
 		void signal( std::int32_t tick, bool on );
 		void place_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
+		// after a pull-back at the run's tick from was to to: what the run
+		// held then goes along (partner_held_t).
+		void carry( std::int32_t tick, const vector_t& was, const path_t& to );
 
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
