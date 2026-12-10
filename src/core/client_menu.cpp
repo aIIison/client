@@ -22,24 +22,32 @@ namespace p2sr {
 		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
-			// Continue starts the chamber in challenge mode.
-			actions.m_resume = member_callback< &Client::play_chamber >;
-			actions.m_open   = []( void* context, const char* screen ) {
-                auto& client = *static_cast< Client* >( context );
-                if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
-                    return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
-                if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
-                    return client.m_cm.open( );
-                if( std::strcmp( screen, fullgame::FullgameScreen::screen_id ) == 0 )
-                    return client.m_fullgame_menu.open( );
-                if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
-                    return client.m_practice.open( );
-                if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
-                    return client.m_demos_screen.open( );
-                if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
-                    return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( );
+			// Continue starts the chamber in challenge mode, a session whose
+			// chamber list is the browser's (#988).
+			actions.m_resume = []( void* context, const char* map ) {
+				auto& client = *static_cast< Client* >( context );
+				client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
+				return client.play_chamber( map );
+			};
+			// every screen but Practice starts sessions that go back to the browser.
+			actions.m_open = []( void* context, const char* screen ) {
+				auto& client = *static_cast< Client* >( context );
+				if( std::strcmp( screen, practice::PracticeScreen::screen_id ) != 0 )
+					client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
+				if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
+					return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+				if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
+					return client.m_cm.open( );
+				if( std::strcmp( screen, fullgame::FullgameScreen::screen_id ) == 0 )
+					return client.m_fullgame_menu.open( );
+				if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
+					return client.m_practice.open( );
+				if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
+					return client.m_demos_screen.open( );
+				if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
+					return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( );
 
-                return false;
+				return false;
 			};
 			actions.m_set_mode = member_callback< &Client::set_mode >;
 			actions.m_quit     = member_callback< &Client::quit_game >;
@@ -60,6 +68,7 @@ namespace p2sr {
 			actions.m_open_chamber = []( void* context, const char* map ) {
 				auto&              client = *static_cast< Client* >( context );
 				const std::int32_t index  = cm::map_index( map );
+				client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 				if( index < 0 || !client.m_cm.open( ) )
 					return false;
 
@@ -101,7 +110,24 @@ namespace p2sr {
 		if( !feature_available( feature_t::main_menu ) )
 			return;
 
-		m_cm_watch.install( { &m_events, member_callback< &Client::play_demo >, member_callback< &Client::m_cm, &cm::CmScreen::open >, this } );
+		// a session's chamber list (#988): the Practice screen at its chamber
+		// for one started there, else the browser.
+		static constexpr auto open_chamber_list = []( void* context, cm::chamber_list_t list, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			if( list == cm::chamber_list_t::practice && client.m_practice.open_at( map ) )
+				return true;
+
+			return client.m_cm.open( );
+		};
+		// back from a demo: the browser, or the list of the session whose
+		// finish panel played it.
+		m_cm_watch.install( { &m_events, member_callback< &Client::play_demo >,
+		                      []( void* context ) {
+			                      auto&              client = *static_cast< Client* >( context );
+			                      const std::int32_t index  = client.m_cm_finish.view( ).m_index;
+			                      open_chamber_list( context, client.m_cm_finish.take_watch_list( ), index >= 0 ? cm_maps[ index ].m_file : nullptr );
+		                      },
+		                      this } );
 		// the controls show over any demo.
 		boards::PlaybackControls::sources_t playback_sources{ };
 		playback_sources.m_ui      = &m_ui;
@@ -136,10 +162,16 @@ namespace p2sr {
 		};
 
 		cm::cm_actions_t cm_actions{ };
-		cm_actions.m_context  = this;
-		cm_actions.m_play     = member_callback< &Client::play_chamber >;
+		cm_actions.m_context = this;
+		// a chamber started here comes back here (#988).
+		cm_actions.m_play = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
+			return client.play_chamber( map );
+		};
 		cm_actions.m_practice = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
+			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			client.set_mode( run_mode_t::practice );
 			return client.play_chamber( map );
 		};
@@ -153,6 +185,7 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			if( !client.feature_active( feature_t::coop_lobby ) )
 				return false;
+			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			if( practice ) {
 				if( !client.m_coop_lobby.open( map ) )
 					return false;
@@ -228,6 +261,7 @@ namespace p2sr {
 
 			client.m_timer.set_comparison( timer::comparison_t::board_run );
 			console_print( "[p2sr] board: practice with the partner of row %d on %s\n", static_cast< int >( row ), map );
+			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			return start_partner( context, map );
 		};
 		cm_actions.m_partner_offered = partner_offered;
@@ -257,15 +291,22 @@ namespace p2sr {
 			return static_cast< Client* >( context )->request_restart( );
 		};
 		// Next chamber passes the menu, which ends a recorded-partner
-		// session; the next chamber carries it on (#854).
+		// session; the next chamber carries it on (#854). the session keeps
+		// its chamber list, though the browser's Play marks its own (#988).
 		finish_actions.m_next = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
-			return client.m_recorded_partner.left_to_menu( ) ? start_partner( context, map ) : client.m_cm.play_map( map );
+			if( client.m_recorded_partner.left_to_menu( ) )
+				return start_partner( context, map );
+
+			const cm::chamber_list_t list    = client.m_cm_finish.chamber_list( );
+			const bool               started = client.m_cm.play_map( map );
+			client.m_cm_finish.set_chamber_list( list );
+			return started;
 		};
-		finish_actions.m_leave   = member_callback< &Client::leave_map >;
-		finish_actions.m_browser = member_callback< &Client::m_cm, &cm::CmScreen::open >;
+		finish_actions.m_leave        = member_callback< &Client::leave_map >;
+		finish_actions.m_chamber_list = open_chamber_list;
 		// the attempt's demo, filed at the finish (#350), through the
-		// browser's watch flow, which opens the browser again at the end;
+		// browser's watch flow, which opens the session's list at the end;
 		// the panel asks from the menu, the map left (#426).
 		finish_actions.m_watch = []( void* context, const char* title ) {
 			auto&             client = *static_cast< Client* >( context );
@@ -388,8 +429,10 @@ namespace p2sr {
 		practice_sources.m_events = &m_events;
 		// a coop map outside a coop session starts as Solo Co-op (#770), in
 		// challenge mode when the screen's switch is on (#833).
+		// its sessions go back to it (#988).
 		static constexpr auto start_practice = []( void* context, const char* map, bool challenge ) {
 			auto& client = *static_cast< Client* >( context );
+			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
 			client.set_mode( run_mode_t::practice );
 			client.m_recorded_partner.stop( );
 			if( cm::practice_solo_coop( map, client.m_game_state.m_coop_role ) )
@@ -408,7 +451,10 @@ namespace p2sr {
 			return false;
 		};
 		// with a recorded partner, a session that follows its chamber changes (#854).
-		practice_sources.m_actions.m_start_partner   = start_partner;
+		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
+			static_cast< Client* >( context )->m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
+			return start_partner( context, map );
+		};
 		practice_sources.m_actions.m_partner_offered = partner_offered;
 		// the card shows the run the partner would play (#857): the Board
 		// tab's chosen run, else the WR, and its partner's demo.

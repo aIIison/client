@@ -15,6 +15,10 @@ if(P2SR_VERSION AND NOT P2SR_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Z
   message(FATAL_ERROR "P2SR_VERSION '${P2SR_VERSION}' isn't a version like 1.2.3 or 1.2.3-rc.1")
 endif()
 set(P2SR_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# the demo signing key: a release build's from the P2SR_DEMO_SIGNING_KEY
+# secret, compiled in masked as p2sr_demo_key.h; any other build signs with
+# the development key (#980, docs/releasing.md).
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/demo_key.cmake")
 
 if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   message(FATAL_ERROR "P2SR Client targets Portal 2 on Windows and Linux")
@@ -117,6 +121,8 @@ target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
 # PNG pictures (ui_png.cpp, #781): stb_image, PNG only.
 target_link_libraries(p2sr_core_lib PRIVATE stb_image)
+# the demo signature (demos/demo_signature.cpp, #980): Ed25519.
+target_link_libraries(p2sr_core_lib PRIVATE monocypher)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
@@ -196,6 +202,7 @@ add_executable(p2sr_tests
   tests/test_config.cpp
   tests/test_timer.cpp
   tests/test_demos.cpp
+  tests/test_partner_gates.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
   tests/test_practice.cpp
@@ -222,6 +229,7 @@ add_executable(p2sr_tests
   tests/test_loading.cpp
   tests/test_coop_lobby.cpp
   tests/test_console.cpp
+  tests/test_chat.cpp
   tests/test_modpacks.cpp
   tests/test_update_check.cpp
   tests/test_board_submit.cpp
@@ -288,3 +296,29 @@ endif()
 target_compile_definitions(p2sr_tests PRIVATE
   P2SR_LIVESPLIT_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:livesplit,P2SR_MOD_FOLDER>>"
 )
+
+# the first-party mods the build ships (#979), each by the SHA-256 of the
+# library it just made: only a mod whose library hashes to its entry is
+# first-party, wherever it sits. The list is compiled into the client
+# (src/mods/first_party_mods.h), so a development build's list holds its own
+# libraries and the demos' checksum of the client covers it.
+set(P2SR_FIRST_PARTY_MODS livesplit)
+if(p2sr_multi_config)
+  set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/$<CONFIG>/first_party_mods.cpp")
+else()
+  set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/first_party_mods.cpp")
+endif()
+set(p2sr_first_party_arguments)
+foreach(mod IN LISTS P2SR_FIRST_PARTY_MODS)
+  # the mod's folder is <output>/<id>.
+  get_target_property(mod_folder ${mod} P2SR_MOD_FOLDER)
+  get_filename_component(mod_id "${mod_folder}" NAME)
+  list(APPEND p2sr_first_party_arguments "${mod_id}" "$<TARGET_FILE:${mod}>")
+endforeach()
+add_custom_command(OUTPUT "${P2SR_FIRST_PARTY_SOURCE}"
+  COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${P2SR_FIRST_PARTY_SOURCE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake" ${p2sr_first_party_arguments}
+  DEPENDS ${P2SR_FIRST_PARTY_MODS} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake"
+  COMMENT "First-party mod hashes"
+  VERBATIM
+)
+target_sources(p2sr_core_lib PRIVATE "${P2SR_FIRST_PARTY_SOURCE}")

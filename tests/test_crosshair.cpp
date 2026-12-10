@@ -167,6 +167,10 @@ namespace p2sr::tests {
 			game_state_t                 m_state{ };
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
 			quickhud_state_t             m_gun{ };
+			bool                         m_game_draws{ true };
+			bool                         m_quickinfo{ true };
+			int                          m_gun_reads{ };
+			int                          m_brackets_changes{ };
 			float                        m_scale{ 1.0f };
 			std::string                  m_preview;
 			int                          m_previews{ };
@@ -180,8 +184,19 @@ namespace p2sr::tests {
 				sources.m_config     = &m_config;
 				sources.m_draw       = m_draw.get( );
 				sources.m_portal_gun = []( void* context, quickhud_state_t& out ) {
-					out = static_cast< rig_t* >( context )->m_gun;
+					auto* rig = static_cast< rig_t* >( context );
+					out       = rig->m_gun;
+					++rig->m_gun_reads;
 					return true;
+				};
+				sources.m_game_draws = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_game_draws;
+				};
+				sources.m_quickinfo = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_quickinfo;
+				};
+				sources.m_brackets_changed = []( void* context ) {
+					++static_cast< rig_t* >( context )->m_brackets_changes;
 				};
 				sources.m_scale = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_scale;
@@ -274,6 +289,106 @@ namespace p2sr::tests {
 			const std::size_t images = ui_image_count( );
 			rig->m_crosshair.remove( );
 			return ok && rig->m_preview.empty( ) && ui_image_count( ) < images && !rig->m_crosshair.installed( );
+		}
+
+		// where the game wouldn't draw its own crosshair (#957: its check says
+		// no, as while an object is held, #1001; or the game is paused),
+		// neither draws, and the portal gun isn't read; they come back when
+		// it would. Without hud_quickinfo only the portal indicator goes.
+		bool test_game_draws( ) {
+			auto rig = std::make_unique< rig_t >( );
+			bool ok  = rig->install( );
+			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
+			rig->m_gun.m_held          = true;
+			rig->m_gun.m_can_fire[ 0 ] = rig->m_gun.m_can_fire[ 1 ] = true;
+			rig->m_crosshair.set_enabled( true, true );
+			rig->frame( );
+			const std::size_t drawn = rig->m_draw->count( );
+			ok                      = ok && drawn >= 8;
+
+			rig->m_game_draws = false;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0;
+			// paused (the pause menu): hidden too, whatever the game's check says.
+			rig->m_game_draws     = true;
+			rig->m_state.m_paused = true;
+			rig->frame( );
+			ok                    = ok && rig->m_draw->count( ) == 0;
+			rig->m_state.m_paused = false;
+			rig->m_game_draws     = false;
+			// a change the game would show waits too.
+			rig->m_gun.m_placed[ 0 ] = true;
+			ok                       = ok && rig->m_config.set_toggle( rig->m_config.find( centre_dot_setting ), true );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0;
+
+			// back with the centre dot: its rect and outline more.
+			rig->m_game_draws = true;
+			rig->frame( );
+			const std::size_t dotted = rig->m_draw->count( );
+			ok                       = ok && dotted == drawn + 2;
+
+			// hud_quickinfo 0 (#1001): the game draws no brackets, so the
+			// portal indicator goes and the crosshair stays; back with it on.
+			rig->m_quickinfo = false;
+			rig->frame( );
+			ok               = ok && rig->m_draw->count( ) == 10;
+			rig->m_quickinfo = true;
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == dotted;
+			rig->m_crosshair.remove( );
+			return ok;
+		}
+
+		// a hidden portal indicator (#953): no shapes and no portal gun read
+		// per frame, the stock brackets hidden even with its row off, and
+		// whoever hides them told when that changes.
+		bool test_quickhud_hidden( ) {
+			quickhud_options_t options{ };
+			quickhud_state_t   state{ };
+			state.m_held          = true;
+			state.m_can_fire[ 0 ] = state.m_can_fire[ 1 ] = true;
+			rect_list_t rects{ };
+			quickhud_rects( options, state, 1.0f, rects );
+			bool ok          = rects.m_count != 0;
+			options.m_hidden = true;
+			quickhud_rects( options, state, 1.0f, rects );
+			ok = ok && rects.m_count == 0;
+
+			auto rig                  = std::make_unique< rig_t >( );
+			ok                        = ok && rig->install( ) && !quickhud_options( rig->m_config ).m_hidden;
+			Config&            config = rig->m_config;
+			const setting_id_t hidden = config.find( hidden_setting );
+			const auto*        info   = config.info( hidden );
+			ok                        = ok && info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, section ) == 0;
+
+			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
+			rig->m_gun = state;
+			rig->m_crosshair.set_enabled( false, true );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) != 0 && rig->m_gun_reads == 1 && rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 0;
+
+			// hidden: the shapes go, and then nothing is read or drawn.
+			ok = ok && config.set_toggle( hidden, true ) && quickhud_options( config ).m_hidden && rig->m_brackets_changes == 0;
+			rig->frame( );
+			const int reads = rig->m_gun_reads;
+			for( int frame = 0; frame < 5; ++frame )
+				rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 0 && rig->m_gun_reads == reads && !rig->m_crosshair.drawing_quickhud( ) && rig->m_crosshair.hiding_brackets( );
+
+			// the crosshair still draws; the gun stays unread.
+			rig->m_crosshair.set_enabled( true, true );
+			rig->frame( );
+			rig->frame( );
+			ok = ok && rig->m_draw->count( ) == 8 && rig->m_gun_reads == reads;
+
+			// with the portal indicator's row off, the brackets stay hidden;
+			// showing it again brings them back, and says so.
+			rig->m_crosshair.set_enabled( false, false );
+			ok = ok && rig->m_crosshair.hiding_brackets( ) && config.set_toggle( hidden, false ) && !rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 1;
+			ok = ok && config.set_toggle( hidden, true ) && rig->m_brackets_changes == 2;
+			rig->m_crosshair.remove( );
+			return ok && !rig->m_crosshair.hiding_brackets( );
 		}
 
 		// the Crosshair section's heading carries the preview's source.
@@ -446,6 +561,39 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a crosshair picture's layers (#952): the outline's eight black copies
+		// round it, then the picture in the crosshair's colour; the preview
+		// multiplies the picture by the tint.
+		bool test_picture_tint( ) {
+			crosshair_options_t options{ };
+			picture_layer_t     layers[ max_picture_layers ];
+			std::size_t         count = crosshair_picture_layers( 5, 5, options, 1.0f, layers );
+			bool                ok    = count == max_picture_layers && layers[ 8 ].m_tint == 0xFFFFFFFFu && layers[ 8 ].m_place.m_left == -2 && layers[ 0 ].m_tint == 0xFF000000u &&
+			          layers[ 0 ].m_place.m_left == -3 && layers[ 0 ].m_place.m_top == -3 && layers[ 7 ].m_place.m_left == -1 && layers[ 7 ].m_place.m_top == -1;
+			// scaled: the outline too.
+			count = crosshair_picture_layers( 5, 5, options, 2.0f, layers );
+			ok    = ok && count == max_picture_layers && layers[ 0 ].m_place.m_left == layers[ 8 ].m_place.m_left - 2;
+			// no outline, or an unseen crosshair: the picture alone, in the colour.
+			options.m_colour  = 0x8000FF00u;
+			options.m_outline = 0;
+			count             = crosshair_picture_layers( 5, 5, options, 1.0f, layers );
+			ok                = ok && count == 1 && layers[ 0 ].m_tint == 0x8000FF00u;
+			options.m_outline = 1;
+			options.m_colour  = 0x0000FF00u;
+			ok                = ok && crosshair_picture_layers( 5, 5, options, 1.0f, layers ) == 1;
+
+			// a white pixel tinted half-opaque green; a grey one takes half the colour.
+			const std::vector< std::uint8_t > white{ 255, 255, 255, 255 };
+			const std::vector< std::uint8_t > grey{ 128, 128, 128, 255 };
+			std::vector< std::uint8_t >       preview( 4 * 4 * 4, 0 );
+			draw_picture( white.data( ), 1, 1, { 0, 0, 1, 1 }, 4, preview.data( ), 0x8000FF00u );
+			const std::uint8_t* centre = &preview[ ( 2 * 4 + 2 ) * 4 ];
+			ok                         = ok && centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128;
+			draw_picture( grey.data( ), 1, 1, { -1, -1, 1, 1 }, 4, preview.data( ), 0xFFFF0000u );
+			const std::uint8_t* corner = &preview[ ( 1 * 4 + 1 ) * 4 ];
+			return ok && corner[ 0 ] == 128 && corner[ 1 ] == 0 && corner[ 3 ] == 255;
+		}
+
 		// the picture settings list the folder's files and sets after the
 		// shapes; without a drawing UI nothing is loaded and the shapes stay.
 		bool test_picture_settings( ) {
@@ -477,6 +625,18 @@ namespace p2sr::tests {
 			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
+			// the picture carries the crosshair's colour (#952): its outline's
+			// eight black copies, then the picture tinted.
+			const auto row_colour = [ & ]( std::size_t index ) {
+				return std::string( rig->m_crosshair.picture_rows( )[ index ].m_colour );
+			};
+			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && row_colour( 0 ) == "#000000FF" && row_colour( 8 ) == "#FFFFFFFF";
+			ok = ok && config.set_text( config.find( colour_setting ), "#00FF00" ) && config.set_integer( config.find( alpha_setting ), 128 );
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && row_colour( 0 ) == "#00000080" && row_colour( 8 ) == "#00FF0080";
+			ok = ok && config.set_integer( config.find( outline_setting ), 0 );
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == 1 && row_colour( 0 ) == "#00FF0080" && config.set_integer( config.find( outline_setting ), 1 );
 			ok = ok && config.set_text( config.find( picture_setting ), "broken" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 8;
@@ -491,11 +651,14 @@ namespace p2sr::tests {
 		    { "crosshair_rasterize", test_rasterize },
 		    { "crosshair_options", test_crosshair_options },
 		    { "crosshair_feature", test_crosshair_feature },
+		    { "crosshair_game_draws", test_game_draws },
+		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
 		    { "crosshair_heading_image", test_heading_image },
 		    { "crosshair_png_decode", test_png_decode },
 		    { "crosshair_picture_scan", test_picture_scan },
 		    { "crosshair_picture_load", test_picture_load },
 		    { "crosshair_picture_places", test_picture_places },
+		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
 		};
 	}

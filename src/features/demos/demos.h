@@ -118,8 +118,8 @@ namespace p2sr::demos {
 		bool ( *m_counts )( void* context ){ };
 		void* m_context{ };
 
-		// seals each finished recording with its checksum before it moves
-		// (#583); null: demos aren't sealed.
+		// seals each finished recording with its signature (#980) and
+		// checksum (#583) before it moves; null: demos aren't sealed.
 		const DemoStamps* m_stamps{ };
 	};
 

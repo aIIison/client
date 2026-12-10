@@ -401,8 +401,10 @@ namespace p2sr::settings {
 		build_pages( );
 		m_count         = 0;
 		m_section_count = 0;
-		if( m_page_count == 0 )
+		if( m_page_count == 0 ) {
+			blank_rows( );
 			return;
+		}
 
 		// every section of the page under its heading; on Mod settings each
 		// mod under its name, with its sections under theirs.
@@ -439,6 +441,18 @@ namespace p2sr::settings {
 		if( m_section_count > 0 )
 			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
 		mark_focus( );
+		blank_rows( );
+	}
+
+	void SettingsModel::blank_rows( ) {
+		for( std::size_t index = m_count; index < m_listed; ++index ) {
+			m_rows[ index ]          = { };
+			m_rows[ index ].m_id     = -1;
+			m_rows[ index ].m_index  = static_cast< std::int32_t >( index );
+			m_rows[ index ].m_anchor = -1;
+			m_rows[ index ].m_kind   = static_cast< std::int32_t >( row_kind_t::none );
+		}
+		m_listed = std::max( m_listed, m_count );
 	}
 
 	void SettingsModel::jump( std::int32_t section, std::int32_t row, bool instant ) {

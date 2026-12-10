@@ -737,6 +737,33 @@ namespace p2sr::tests {
 			return start && down && kept && mouse && other && section;
 		}
 
+		// the list keeps its rows across pages (#941): a shorter page blanks
+		// the rest (row_kind_t::none), a longer one lists more.
+		bool test_listed_rows( ) {
+			Config config;
+			config.add( { "pool_a", "client", "Timer", "A", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "pool_b", "client", "Timer", "B", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			SettingsModel model( config );
+			model.rebuild( );
+
+			const std::size_t timer = *model.row_count( );
+			const bool        first = timer > 0 && *model.listed_count( ) == timer;
+
+			// HUD has fewer rows: the list stays as long, the rest blank.
+			bool blank = model.select_page( 1 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
+			for( std::size_t index = *model.row_count( ); index < *model.listed_count( ); ++index ) {
+				const row_t& row = model.rows( )[ index ];
+				blank            = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 && row.m_index == static_cast< std::int32_t >( index );
+			}
+
+			// back on Timer, every listed row is one of its own again.
+			bool back = model.select_page( 0 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
+			for( std::size_t index = 0; index < timer; ++index )
+				back = back && model.rows( )[ index ].m_kind != static_cast< std::int32_t >( row_kind_t::none );
+			return first && blank && back;
+		}
+
 		// Reset shows only on a changed row, Reset section on a heading over
 		// one, and resets every unlocked row under it.
 		bool test_reset_when_changed( ) {
@@ -828,6 +855,7 @@ namespace p2sr::tests {
 			    { "console_height", "Console" },
 			    { "console_developer", "Console" },
 			    { "console_notify_lines", "Console" },
+			    { "chat_line_seconds", "Chat" },
 			    { "update_check", "Updates" },
 			    // a section the layout doesn't know yet, and settings kept off the list.
 			    { "brand_new", "Something new" },
@@ -871,7 +899,7 @@ namespace p2sr::tests {
 			                           "HUD & crosshair: HUD Crosshair Portal gun|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Performance fixes Fixes|"
-			                           "General: Menu Console Updates Something new|"
+			                           "General: Menu Console Chat Updates Something new|"
 			                           "Mod settings: zeta|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
@@ -946,6 +974,7 @@ namespace p2sr::tests {
 		    { "settings number row keys", test_number_row_keys },
 		    { "settings row right click", test_row_right_click },
 		    { "settings keyboard rows", test_keyboard_rows },
+		    { "settings listed rows", test_listed_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },
 		    { "settings regroup keeps every row", test_regroup_keeps_rows },

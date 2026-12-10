@@ -25,9 +25,6 @@
 // place every check_ticks, and each frame its view and its crouch. It exists
 // only under -p2sr_test, never for players.
 namespace p2sr::recorded_partner {
-	// how far apart the last commands of two demos of one coop run are at
-	// most, in ticks: a second.
-	inline constexpr std::int32_t same_run_ticks{ 60 };
 	// how often a drive prints where its player is against the run, in ticks.
 	inline constexpr std::int32_t check_ticks{ 300 };
 	// a view further from the run's than this, in degrees, is counted.
@@ -99,9 +96,6 @@ namespace p2sr::recorded_partner {
 	// the run's player was crouched within crouch_ticks of a tick.
 	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept;
 
-	// two demos' last commands (on their server clocks) are of one run.
-	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept;
-
 	struct test_drive_sources_t {
 		Events*          m_events;
 		replay_sources_t m_replay;  // its context is the drive's too
@@ -136,6 +130,11 @@ namespace p2sr::recorded_partner {
 		// start of its map; run_ticks is the run's time, 0 when not known.
 		// false, saying why, when slot isn't 0 or 1 or there is no such file.
 		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks );
+
+		// player slot's run waits ticks server ticks at into ticks into the
+		// run (#963): a player slower than the run, for the recorded
+		// partner to wait for. set before or after drive( ), for its demo.
+		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
 		// every drive stops, and the players get their own controls back.
 		void stop( );
@@ -179,12 +178,17 @@ namespace p2sr::recorded_partner {
 			std::int32_t                  m_checked{ -1 };  // the last check_ticks step printed
 			comparison_t                  m_compared{ };
 			std::int32_t                  m_last_compared{ -1 };  // the server tick last compared
+			std::int32_t                  m_hold_into{ -1 };      // hold( ): where into the run, -1 none
+			std::int32_t                  m_hold_ticks{ };
 		};
+
+		void apply_hold( drive_t& drive );
 
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_timer_start( void* context, const cm_timer_start_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_portal( void* context, const portal_placed_event_t& event );
+		static void on_input( void* context, const entity_input_event_t& event );
 
 		void take( drive_t& drive );
 		void begin( drive_t& drive, const level_start_event_t& event );

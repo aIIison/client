@@ -53,9 +53,9 @@ namespace p2sr {
 			char toast[ 160 ];
 			plugin_name( blocked.m_files[ 0 ], name, sizeof( name ) );
 			if( plugins + blocked.m_dropped == 1 )
-				std::snprintf( toast, sizeof( toast ), "The server plugin %s wasn't loaded: P2SR Client keeps plugins out", name );
+				std::snprintf( toast, sizeof( toast ), "Blocked the server plugin %s: P2SR Client doesn't load other plugins", name );
 			else
-				std::snprintf( toast, sizeof( toast ), "%u server plugins weren't loaded: P2SR Client keeps plugins out", static_cast< unsigned >( plugins + blocked.m_dropped ) );
+				std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins", static_cast< unsigned >( plugins + blocked.m_dropped ) );
 			client.m_ui.toast( toast, toast_t::warning );
 		}
 		// the modpacks' file system and material system slots (#230).
@@ -86,6 +86,20 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
+		// p2sr_partner_gates: the recorded partner's run's gates (#962), as
+		// read from both of its demos, for development and the game tests.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_partner_gates", "Print the recorded partner's run's gates (test mode only).", []( const sdk::CCommand& ) {
+				const recorded_partner::replay_demo_t& demo = g_client.m_recorded_partner.replay_demo( );
+				console_print( "[p2sr] partner gates: %zu on %s, the run from server tick %d\n", demo.m_gates.size( ), demo.m_map, demo.m_run_start );
+				for( const demos::gate_t& gate : demo.m_gates ) {
+					const std::int32_t open = gate.m_open - demo.m_run_start;
+					console_print( "[p2sr] partner gate: %s %s open %d (%d into the run, %.2f s) close %d at %.0f %.0f %.0f owner %d seen %s%s\n", demos::gate_kind_name( gate.m_kind ),
+					               gate.m_name, gate.m_open, open, static_cast< double >( open ) / 60.0, gate.m_close, static_cast< double >( gate.m_position.m_x ),
+					               static_cast< double >( gate.m_position.m_y ), static_cast< double >( gate.m_position.m_z ), gate.m_owner,
+					               ( gate.m_seen & demos::seen_by_blue ) ? "blue " : "", ( gate.m_seen & demos::seen_by_orange ) ? "orange" : "" );
+				}
+			} );
 		// p2sr_test_drive <player> <demo> [run ticks] | off: a player driven
 		// from a demo's inputs from the next level start of its map, as the
 		// recorded partner is (#915), for the showcase video and the game
@@ -106,6 +120,34 @@ namespace p2sr {
 				const std::filesystem::path given = std::filesystem::u8path( command.Arg( 2 ) );
 				g_client.m_test_drive.drive( slot, given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / given ).u8string( ), ticks );
 			} );
+		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
+		// player waits that long there, slower than its run, for the recorded
+		// partner to wait for (tests/game/partner_waits_laser_crusher.cfg,
+		// #963).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_drive_hold", "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
+			                             []( const sdk::CCommand& command ) {
+				                             std::int32_t slot{ }, into{ }, ticks{ };
+				                             if( command.ArgC( ) != 4 || !parse_whole( command.Arg( 1 ), slot ) || !parse_whole( command.Arg( 2 ), into ) ||
+				                                 !parse_whole( command.Arg( 3 ), ticks ) ) {
+					                             console_print( "[p2sr] usage: p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>\n" );
+					                             return;
+				                             }
+				                             g_client.m_test_drive.hold( slot, into, ticks );
+			                             } );
+		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
+		// partner waits that long there, behind the player, for it to skip
+		// ahead to them (tests/game/partner_skip_ahead.cfg, #967).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
+			                             []( const sdk::CCommand& command ) {
+				                             std::int32_t into{ }, ticks{ };
+				                             if( command.ArgC( ) != 3 || !parse_whole( command.Arg( 1 ), into ) || !parse_whole( command.Arg( 2 ), ticks ) ) {
+					                             console_print( "[p2sr] usage: p2sr_test_partner_hold <ticks into the run> <ticks>\n" );
+					                             return;
+				                             }
+				                             g_client.m_recorded_partner.test_hold( into, ticks );
+			                             } );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
 		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).
@@ -270,8 +312,9 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|stop|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
-				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
+				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift %.2f; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
 				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden", playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
+				               static_cast< double >( g_client.m_hud.registry( ).lift( ) ),
 				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
 				return;
 			}
@@ -669,6 +712,82 @@ namespace p2sr {
 			const std::string input    = console.input( );
 			const bool        selected = console.input_selection( start, end );
 			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
+		} );
+		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]:
+		// the client's chat's state after the action, for the game test
+		// (tests/game/chat.cfg). type puts the line's text, key types text at
+		// the caret as typing does, submit is Enter; open and open_team open
+		// the box as the say and say_team binds do. copy, cut and paste work
+		// as in p2sr_console: what reached the clipboard is printed and the
+		// clipboard gets back what it held.
+		client.m_engine.add_command( "p2sr_chat", "Show the client's chat's state, or act on it: p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
+			chat::Chat& chat   = g_client.m_chat;
+			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::string text;
+			for( int index = 2; index < command.ArgC( ); ++index )
+				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
+			if( std::strcmp( action, "open" ) == 0 || std::strcmp( action, "open_team" ) == 0 ) {
+				if( g_client.feature_active( feature_t::chat_takeover ) )
+					chat.open( action[ 4 ] == '_' );
+			} else if( std::strcmp( action, "close" ) == 0 )
+				chat.close( );
+			else if( std::strcmp( action, "type" ) == 0 )
+				chat.set_input( text.c_str( ) );
+			else if( std::strcmp( action, "key" ) == 0 ) {
+				chat.key( 0, false, false );
+				chat.text( text.c_str( ) );
+			} else if( std::strcmp( action, "submit" ) == 0 )
+				chat.submit( );
+			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
+				chat.select_history( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ), std::strtoul( command.Arg( 4 ), nullptr, 10 ),
+				                     std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
+			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
+				chat.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
+			else if( std::strcmp( action, "select_all" ) == 0 )
+				chat.key( ui_key::a, true, false );
+			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
+				std::string kept;
+				const bool  had_text = os::paste_text( kept );
+				const bool  paste    = std::strcmp( action, "paste" ) == 0;
+				if( paste )
+					os::copy_text( text.c_str( ) );
+				chat.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c
+				                                                 : ui_key::x,
+				          true, false );
+				chat.frame( );
+				std::string clipboard;
+				os::paste_text( clipboard );
+				if( !paste ) {
+					for( char& character : clipboard )
+						character = character == '\n' ? '|' : character;
+					console_print( "[p2sr] chat clipboard: %s\n", clipboard.c_str( ) );
+				}
+				os::copy_text( had_text ? kept.c_str( ) : "" );
+			}
+			chat.frame( );
+
+			console_print( "[p2sr] chat: box %s%s, takeover %s, %zu kept, %zu in the feed, %llu shown, %llu by the game's filters, %llu client renames, %llu SAR sync, %llu to the game's feed\n",
+			               chat.showing( ) ? "open" : "closed", chat.showing( ) && chat.team( ) ? " (team)" : "", g_client.m_chat_takeover.hooked( ) ? "hooked" : "not hooked",
+			               chat.history( ).size( ), chat.feed_count( ), static_cast< unsigned long long >( chat.judged( chat::verdict_t::shown ) ),
+			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::game_filter ) ), static_cast< unsigned long long >( chat.judged( chat::verdict_t::client_rename ) ),
+			               static_cast< unsigned long long >( chat.judged( chat::verdict_t::sar_sync ) ), static_cast< unsigned long long >( g_client.m_chat_takeover.stock_lines( ) ) );
+			// the three newest kept lines, oldest first, with who sent them.
+			const chat::History& history = chat.history( );
+			for( std::size_t index = history.size( ) > 3 ? history.size( ) - 3 : 0; index < history.size( ); ++index )
+				console_print( "[p2sr] chat line: player %d: %s\n", history.at( index ).m_player, history.at( index ).m_text );
+			// the newest line each reason kept out.
+			for( const chat::verdict_t verdict : { chat::verdict_t::game_filter, chat::verdict_t::client_rename, chat::verdict_t::sar_sync } ) {
+				if( chat.last_kept_out( verdict )[ 0 ] )
+					console_print( "[p2sr] chat kept out (%s): %s\n", chat::verdict_name( verdict ), chat.last_kept_out( verdict ) );
+			}
+			for( const std::string& line : chat.sent( ) )
+				console_print( "[p2sr] chat sent: %s\n", line.c_str( ) );
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = chat.input( );
+			const bool        selected = chat.input_selection( start, end );
+			console_print( "[p2sr] chat input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
 			               input.substr( end ).c_str( ) );
 		} );
 		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;

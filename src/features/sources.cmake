@@ -5,17 +5,22 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/attempts/attempts.cpp
   src/features/board_submit/board_submit.cpp
   src/features/board_submit/board_submitter.cpp
+  src/features/chat/chat.cpp
+  src/features/chat/chat_logic.cpp
   src/features/crosshair/crosshair.cpp
   src/features/crosshair/crosshair_shapes.cpp
   src/features/crosshair/crosshair_pictures.cpp
   src/features/demos/demo_carried.cpp
   src/features/demos/demo_commands.cpp
   src/features/demos/demo_entities.cpp
+  src/features/demos/demo_gates.cpp
   src/features/demos/demo_lag.cpp
   src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp
+  src/features/demos/demo_presses.cpp
   src/features/demos/demo_runner.cpp
   src/features/demos/demo_signals.cpp
+  src/features/demos/demo_signature.cpp
   src/features/demos/demo_stamps.cpp
   src/features/demos/demo_start.cpp
   src/features/demos/demo_timing.cpp
@@ -75,6 +80,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/cm/cm_screen.cpp
   src/features/fullgame_screen/fullgame_screen.cpp
   src/features/practice_screen/practice_screen.cpp
+  src/features/recorded_partner/map_gates.cpp
+  src/features/recorded_partner/outcomes.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/recorded_partner.cpp
   src/features/recorded_partner/replay.cpp
@@ -111,6 +118,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop_lobby/progress_reset.cpp
   src/features/coop/coop_link.cpp
   src/features/coop/host_swap.cpp
+  src/features/coop/remote_view.cpp
   src/features/coop/robot_switch.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp

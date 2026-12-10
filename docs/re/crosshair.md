@@ -72,8 +72,9 @@ scaled by the window height over N:
 - the bracket scale as a float.
 
 A change of the row rewrites the panels already seen (one per split-screen slot). The HUD is built
-before the slot is replaced, so the first non-zero value runs `hud_reloadscheme` once to bring the
-panels through. The dots stay 1 pixel each.
+before the slot is replaced, so while no panel has been seen, a non-zero row or hidden brackets run
+`hud_reloadscheme` to bring the panels through: on the change, and when the fix installs, for a
+value set before then (a saved setting at start-up, #1001). The dots stay 1 pixel each.
 
 ### The dots helper (#774)
 
@@ -112,3 +113,114 @@ client classes (`recv_prop_offset`, no signature):
 The quickhud reads them for the controlled split-screen slot's player, or the local player.
 `observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
 logs each portal as it is placed.
+
+### When the game draws its crosshair (#957)
+
+The custom crosshair and portal indicator draw only where the stock crosshair would. The HUD asks
+each element every frame whether to draw it, and the engine bridge keeps the stock crosshair's
+answer (`EngineBridge::crosshair_drawn`).
+
+- **Binary:** Windows `client.dll`, SHA-256
+  `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` (the build at the time of
+  #957; the addresses above are from an older one).
+- **Function:** `CHUDQuickInfo::ShouldDraw`, `0x1028ba70`, `thiscall`, no arguments, returns
+  `bool`. Found from the constructor (`0x1028b880`, the only reference to the `HUDQuickInfo`
+  string), which stores the CHudElement part's vtable `0x107c081c` at the object's start; the
+  function is slot 11 of that table, the class's own override among the base's shared entries
+  (slot 14, `0x1012cb60`, is SetHiddenBits, which the constructor calls with `0x100`). It's
+  reached only through the vtable, so Ghidra hadn't made a function of it; read from its bytes.
+- **What it checks**, in order (from the disassembly):
+  1. the four bracket textures (`+0x1a4` to `+0x1b0`) are loaded;
+  2. the client mode's virtual at `+0x70` says yes (the getter at `0x1028a0a0` returns the client
+     mode);
+  3. `C_BasePlayer::GetLocalPlayer( -1 )` isn't null;
+  4. the `crosshair` cvar (`0x109e3d34`, its int value at `+0x30`) isn't 0;
+  5. the coop radial menu isn't open (`0x103bf030` looks up the `CRadialMenu` HUD element);
+  6. the player's observer mode (player virtual `+0x514`, for the active split-screen slot) is
+     2 (in eye), or it observes nobody, or itself;
+  7. `CHudElement::ShouldDraw` (the HUD's hide bits: dead, cutscenes, the `HIDEHUD` inputs);
+  8. the engine isn't drawing the loading picture (engine client virtual `+0x6c`).
+- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8`,
+  from the start, unique in the module (checked on the file); the bridge also requires exactly one
+  vtable slot, which it replaces with a call-through that keeps the answer.
+- **Linux** (#968): `portal2/bin/linux32/client.so`, SHA-256
+  `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` (Portal 2 build 27196539,
+  the build the Windows file above is from), analysed in IDA 9 (headless idalib); the module is
+  stripped. The RTTI name `13CHUDQuickInfo` (`0x12e541c`) leads to its typeinfo (`0x12e542c`,
+  two bases: `11CHudElement` at offset 0, `N4vgui5PanelE` at `0x34`) and to the primary
+  vtable, CHudElement's part, whose functions start at `0x12e5838`. `CHUDQuickInfo::ShouldDraw`
+  is slot 12 there, `0x12e5868` -> `0xbc6e70`: the Windows slot 11 plus one, as the Itanium ABI
+  gives a class two destructor slots. It's cdecl (`this` on the stack). It checks the same
+  things in the same order:
+  1. the bracket textures at `+0x1a4`, `+0x19c`, `+0x1a8` and `+0x1a0`;
+  2. the client mode's virtual at `+0x74`, the Windows `+0x70` shifted by the same extra slot;
+  3. `GetLocalPlayer( -1 )`;
+  4. the `crosshair` cvar's int at `+0x30`;
+  5. the radial menu (`0xd486f0`);
+  6. the observer mode, through player virtual `+0x608` for the split-screen slot from engine
+     client virtual `+0x1fc`, and the observer target (`+0x16a0`);
+  7. `CHudElement::ShouldDraw` (`0xb1a010`);
+  8. engine client virtual `+0x6c`, negated.
+- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75`,
+  from the start through the client mode's call: one match in `client.so` (IDA's byte search),
+  and one vtable slot holds the function (`0x12e5868`). The field offsets, branch lengths and
+  call displacements are wildcarded.
+- **Not covered by it:** the pause menu. Observed in game: the answer stays yes with the pause menu
+  open, so the feature also hides while `game_state_t::m_paused` is set. Whether Paint draws
+  nothing without a weapon wasn't settled from the code: Paint reads the active weapon at its
+  start (`0x1028bb40`, player virtual `+0x3c8`), and the quickhud already draws no side without
+  a portal gun.
+- **Observed in game** (`tests/game/crosshair_game_draws.cfg`, Windows): yes in
+  sp_a2_laser_intro with the gun, no while the player wakes up at the start of sp_a1_intro1
+  (after a moment of yes as the level starts), unchanged with the pause menu open.
+- **Observed in game** (same script, Linux, a hidden copy under Xvfb, #968): the hook installs
+  and forwards both answers: yes for a moment as sp_a1_intro1 starts, then no. In
+  sp_a2_laser_intro this copy answered no throughout, also after `give weapon_portalgun`; a build
+  without the Linux signature (no hook) captured the same frame with no stock crosshair either,
+  so that's the game's own answer in this setup, not the hook's.
+- **Confidence:** `observed` for the function, slot and the checks' order (bytes and pseudocode of
+  the callees); `inferred` for the names of the client mode and engine virtuals, from what the
+  public SDK's `hud_quickinfo.cpp` checks. Evidence bundle:
+  `research/rea/crosshair_should_draw_957.evidence.json` (gitignored).
+
+### Everything that hides the crosshair (#1001)
+
+Read on the same Windows `client.dll` as #957 (SHA-256 `6435058…a8f`) with REA (Ghidra 12.1),
+from `CHUDQuickInfo::ShouldDraw` and Paint. No new signature or offset: the client reads only what
+the #957 hook already returns, and the `hud_quickinfo` console variable by name.
+
+- **Holding an object.** ShouldDraw's client mode check (step 2 above) is
+  `ClientModePortalNormal::ShouldDrawCrosshair`, `0x1028a260`, slot `+0x70` of the client mode
+  vtable `0x107bf404` (the objects at `0x10a08070`, one per split-screen slot, handed out by the
+  getter `0x1028a0a0`). It says no while `GetLocalPlayer( -1 )`'s byte at `+0x1fd4` is set, and
+  otherwise calls the base's, which always says yes (`0x1011d9e0`). The receive table built at
+  `0x10276f80` names that field: `C_Portal_Player::m_bIsHoldingSomething` (`push 0x1fd4` next to
+  its name). So the #957 hook already sees it.
+- **HUD hide bits.** `CHudElement::ShouldDraw` (`0x10130430`) asks `CHud::IsHidden`
+  (`0x1012d1a0`) with the element's bits, `0x100` (`HIDEHUD_CROSSHAIR`, set by the constructor).
+  The bits come from the player's `m_iHideHUD` (`+0x13e0`) or the `hidehud` variable; `0x4`
+  (`HIDEHUD_ALL`) hides every element. Cutscene cameras and map logic that hide the HUD go this
+  way. `HIDEHUD_PLAYERDEAD` (`0x10`) isn't among the element's bits.
+- **The rest of ShouldDraw** (the list above): the bracket textures, `crosshair 0`, the coop
+  radial menu (pings and gestures), the observer mode and target (spectating the partner) and the
+  loading picture.
+- **Paint** (`0x1028bb40`, Panel vtable `0x107c053c` slot 100, reached only through the table):
+  the dots are drawn whenever Paint runs and there's a local player, in white with alpha 255
+  minus the screen fade's (view effects `GetFadeParams`, vtable `0x1078de24` `+8`). Nothing in it
+  reads a held object, a zoom or a taunt. The brackets also need:
+  1. an active weapon (player virtual `+0x3c8`) that is a `CWeaponPortalgun` (RTTI cast);
+  2. `hud_quickinfo` (`0x10a0824c`, int at `+0x30`) not 0;
+  3. the gun able to fire at least one portal (`0x103de820`, `0x103de830`).
+  `hud_quickinfo_swap` (`0x10a082a4`) swaps which side is which colour.
+- **What the client does:** the crosshair and portal indicator draw only while the #957 hook says
+  yes and the game isn't paused; the portal indicator also needs the portal gun able to fire a side
+  (as before) and `hud_quickinfo` on, read through `crosshair_sources_t::m_quickinfo`, never set.
+  Neither function checks a zoom, so zooming keeps both (not checked in game).
+- **Observed in game** (Windows, hidden runs): `tests/game/crosshair_held_object.cfg` (a cube
+  picked up and dropped in sp_a1_intro2: the hook says no while it's held, the stock dots and the
+  custom crosshair are gone, both back after the drop); `tests/game/quickhud_hidden_start.cfg` (the
+  setting saved on: no stock brackets from the first frame, `hud_quickinfo` still 1).
+- **Confidence:** `observed` for the functions, the field name and the checks (disassembly, the
+  receive table); `inferred` for the names of the view effects call and the hide bits, from the
+  public SDK's `hud.cpp` and `shareddefs.h`. Evidence bundle:
+  `research/rea/crosshair_hide_rules_1001.evidence.json` (gitignored).

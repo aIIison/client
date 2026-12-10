@@ -248,10 +248,15 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
+		// reading a slot is development (#978); -1 stops in every mode.
 		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
-		if( std::strcmp( text, "-1" ) == 0 || std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 )
-			bridge->m_client_view_slot = text[ 0 ] == '-' ? -1 : text[ 0 ] - '0';
-		else if( command.ArgC( ) != 1 ) {
+		if( std::strcmp( text, "-1" ) == 0 )
+			bridge->m_client_view_slot = -1;
+		else if( std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 ) {
+			if( !bridge->development_allowed( "p2sr_debug_client_player" ) )
+				return;
+			bridge->m_client_view_slot = text[ 0 ] - '0';
+		} else if( command.ArgC( ) != 1 ) {
 			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
 			return;
 		}
@@ -421,9 +426,12 @@ namespace p2sr {
 		const void*        player = client_entity( index );
 		if( !player )
 			return true;
-		const std::int32_t       weapon_index = handle_index( fields.m_active_weapon.of( player ) );
-		sdk::IClientNetworkable* networkable  = weapon_index > 0 ? m_entity_list->GetClientNetworkable( weapon_index ) : nullptr;
-		const void*              weapon       = networkable && networkable->GetClientClass( ) == fields.m_portalgun ? client_entity( weapon_index ) : nullptr;
+		const std::int32_t weapon_index = handle_index( fields.m_active_weapon.of( player ) );
+		// no weapon is the invalid handle, whose index is past every entity
+		// (#957: the entity list doesn't check, and a crash followed).
+		sdk::IClientNetworkable* networkable =
+		    weapon_index > 0 && weapon_index <= m_entity_list->GetHighestEntityIndex( ) ? m_entity_list->GetClientNetworkable( weapon_index ) : nullptr;
+		const void* weapon = networkable && networkable->GetClientClass( ) == fields.m_portalgun ? client_entity( weapon_index ) : nullptr;
 		if( !weapon )
 			return true;
 

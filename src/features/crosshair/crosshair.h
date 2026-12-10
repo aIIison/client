@@ -23,13 +23,17 @@
 // settings in the Crosshair section, whose heading shows a live preview.
 // Either can be a picture instead (#781, crosshair_pictures.h): a PNG file
 // or a picture set from <user data>/crosshairs, drawn by a HUD document
-// (screens/crosshair/crosshair_pictures.rml) centred on the screen. The
+// (screens/crosshair/crosshair_pictures.rml) centred on the screen. A
+// crosshair picture takes the colour, opacity and outline (#952). The
 // lists are scanned at install, when the heading's Open folder button is
 // pressed and, while a row is on and Settings is open, once a second; a
 // picture is loaded only when its choice changes.
 // Shapes are built only when an option, the scale or the portals change:
 // per frame it reads the scale and, with the quickhud on, the portal gun,
-// and while both rows are off it does nothing but one branch. Game thread.
+// and while both rows are off it does nothing but one branch. The portal
+// indicator can be hidden altogether (#953, hidden_setting): nothing of it is
+// drawn, the stock brackets are hidden too, and the portal gun isn't read.
+// Game thread.
 namespace p2sr::crosshair {
 	// the options' settings.
 	inline constexpr const char* style_setting{ "crosshair_style" };
@@ -40,6 +44,7 @@ namespace p2sr::crosshair {
 	inline constexpr const char* colour_setting{ "crosshair_colour" };
 	inline constexpr const char* alpha_setting{ "crosshair_alpha" };
 	inline constexpr const char* centre_dot_setting{ "crosshair_centre_dot" };
+	inline constexpr const char* hidden_setting{ "quickhud_hidden" };
 	inline constexpr const char* quickhud_style_setting{ "quickhud_style" };
 	inline constexpr const char* blue_setting{ "quickhud_blue" };
 	inline constexpr const char* orange_setting{ "quickhud_orange" };
@@ -47,7 +52,7 @@ namespace p2sr::crosshair {
 	inline constexpr const char* quickhud_picture_setting{ "quickhud_picture" };
 
 	// how many option settings there are.
-	inline constexpr std::size_t option_count{ 13 };
+	inline constexpr std::size_t option_count{ 14 };
 
 	// the HUD element that draws the pictures, and its data model.
 	inline constexpr const char* pictures_element{ "crosshair_pictures" };
@@ -72,9 +77,19 @@ namespace p2sr::crosshair {
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
+		// whether the game draws its own crosshair now (#957): both draw
+		// only then, as the stock one would. null: they draw whenever a map
+		// is shown.
+		bool ( *m_game_draws )( void* context );
+		// whether the game's hud_quickinfo is on (#1001): without it the
+		// game draws no portal brackets, and the portal indicator draws
+		// nothing either. Read, never set. null: on.
+		bool ( *m_quickinfo )( void* context );
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
+		// hiding_brackets changed with a setting; null: nobody is told.
+		void ( *m_brackets_changed )( void* context );
 		void* m_context;
 
 		// draws the pictures and shows the toasts; null: no pictures, the
@@ -117,26 +132,44 @@ namespace p2sr::crosshair {
 			return m_folder;
 		}
 
-		// whether each draws: on and installed. the stock parts are hidden
-		// only then.
+		// whether each draws: on and installed, and the portal indicator not
+		// hidden. the stock dots are hidden only while the crosshair draws.
 		bool drawing_crosshair( ) const noexcept {
 			return m_installed && m_crosshair;
 		}
 		bool drawing_quickhud( ) const noexcept {
-			return m_installed && m_quickhud;
+			return m_installed && quickhud_drawn( );
+		}
+		// whether the stock brackets are hidden: the portal indicator draws in
+		// their place, or is hidden altogether.
+		bool hiding_brackets( ) const noexcept {
+			return m_installed && ( m_quickhud || m_quickhud_options.m_hidden );
 		}
 
 		// a picture as the HUD document draws it (a row of its list): its
-		// source and place in pixels from the screen's centre.
+		// source, its tint as #RRGGBBAA and its place in pixels from the
+		// screen's centre.
 		struct picture_row_view_t {
 			char         m_source[ 64 ];
+			char         m_colour[ 12 ];
 			std::int32_t m_left;
 			std::int32_t m_top;
 			std::int32_t m_width;
 			std::int32_t m_height;
 		};
 
+		// the rows the HUD document draws now, for the tests.
+		const picture_row_view_t* picture_rows( ) const noexcept {
+			return m_rows.data( );
+		}
+		std::size_t picture_row_count( ) const noexcept {
+			return m_row_count;
+		}
+
 	private:
+		// the rows: the crosshair picture's layers and the quickhud's sides.
+		using picture_rows_t = std::array< picture_row_view_t, max_picture_layers + 2 >;
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
 
@@ -168,6 +201,9 @@ namespace p2sr::crosshair {
 		bool crosshair_picture( ) const noexcept {
 			return m_picture.m_source[ 0 ] != '\0';
 		}
+		bool quickhud_drawn( ) const noexcept {
+			return m_quickhud && !m_quickhud_options.m_hidden;
+		}
 		bool quickhud_pictures( ) const noexcept {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}
@@ -177,8 +213,9 @@ namespace p2sr::crosshair {
 		bool                m_listening{ };
 		bool                m_crosshair{ };
 		bool                m_quickhud{ };
-		bool                m_shown{ };  // shapes are in the layer
-		bool                m_dirty{ };  // the shapes need building at the next frame
+		bool                m_shown{ };            // shapes are in the layer
+		bool                m_game_draws{ true };  // as last asked, for its log line
+		bool                m_dirty{ };            // the shapes need building at the next frame
 		float               m_scale{ 1.0f };
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
@@ -205,7 +242,7 @@ namespace p2sr::crosshair {
 		ui_model_t                                       m_model{ invalid_model };
 		bool                                             m_element{ };  // the HUD element is added
 		bool                                             m_element_shown{ };
-		std::array< picture_row_view_t, 3 >              m_rows{ };
+		picture_rows_t                                   m_rows{ };
 		std::size_t                                      m_row_count{ };
 		std::array< std::array< char, 32 >, 10 >         m_retired{ };  // pictures to remove once no row shows them
 		std::size_t                                      m_retired_count{ };

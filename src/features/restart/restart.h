@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "config.h"
+#include "coop/coop_link.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
@@ -22,7 +23,10 @@
 // starts it (a run save loads, or the first map starts; a coop host resets
 // both players' progress first, #399). Auto-restart (row auto_restart)
 // restarts the chamber once the attempt falls further behind PB pace than a
-// margin; it never resets a fullgame run.
+// margin; it never resets a fullgame run. A coop guest's Restart (#993) has
+// the host restart for both: a level through the host's server, which takes
+// mp_restart_level from either player, a run by asking a P2SR host's client
+// over the coop link. A guest is told when the restart didn't show.
 namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
@@ -45,7 +49,14 @@ namespace p2sr::restart {
 		start_map,    // end it, start the category's first map m_target
 		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
 		unavailable,  // nothing: m_why says why
+		// a coop guest (#993), whose restart is the host's:
+		host_level,  // the host's server restarts the level for both: m_target is the command it takes from either player
+		host_run,    // the host's client resets the run for both, asked over the coop link (a stock host can't be)
 	};
+
+	// how long a guest waits for its restart to show before it says the
+	// host didn't (#993): the level ending, or the host's answer.
+	inline constexpr float host_answer_seconds{ 1.5f };
 
 	struct reset_plan_t {
 		reset_kind_t m_kind;
@@ -54,11 +65,11 @@ namespace p2sr::restart {
 	};
 
 	// in a challenge mode chamber, or in practice in any map, the level
-	// restarts (a coop guest's doesn't: the host restarts both); anywhere
-	// else the fullgame
-	// category's run starts again from its start (start_plan), a coop
-	// category's only by the host of a coop game, and a Solo Co-op one not
-	// yet (#401). Without a fullgame timer (null category) only chambers
+	// restarts (a coop guest's through the host's server, which restarts
+	// both, #993); anywhere else the fullgame category's run starts again
+	// from its start (start_plan), a coop category's by the host of a coop
+	// game (its guest asks the host, #993), and a Solo Co-op one not yet
+	// (#401). Without a fullgame timer (null category) only chambers
 	// restart.
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
@@ -88,6 +99,15 @@ namespace p2sr::restart {
 		// the run mode: in practice any level restarts (#832); null is run mode.
 		run_mode_t ( *m_mode )( void* context ){ };
 		void* m_mode_context{ };
+		// a coop guest's run reset (#993): asks the host's client over the
+		// coop link; false when the host doesn't run P2SR Client or the
+		// request couldn't go out. null: the guest can't ask.
+		bool ( *m_ask_host )( void* context ){ };
+		void* m_ask_context{ };
+		// a short message for the player (a guest's restart the host didn't
+		// make); null prints it only.
+		void ( *m_toast )( void* context, const char* text ){ };
+		void* m_toast_context{ };
 	};
 
 	class Restart {
@@ -118,14 +138,28 @@ namespace p2sr::restart {
 			return m_auto_restarts;
 		}
 
+		// a coop guest's run reset (#993): the host's answer, from the coop link.
+		void host_answered( coop::restart_answer_t answer );
+
+		// a guest's restart still waits to show (#993).
+		bool waiting( ) const noexcept {
+			return m_waiting;
+		}
+
 	private:
 		static void on_start( void* context, const cm_timer_start_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
 
 		void say_once( const char* why );
 		void arm( );
 		bool restart_chamber( const char* command );
 		bool reset_run( const reset_plan_t& plan );
+
+		// a guest's restart: sent, then waited for; the toast when it doesn't show.
+		bool ask_host( const reset_plan_t& plan );
+		void tell( const char* text );
+		void wait( float frame_time );
 
 		restart_sources_t m_sources{ };
 		setting_id_t      m_margin_setting{ invalid_setting };
@@ -139,5 +173,10 @@ namespace p2sr::restart {
 		std::int32_t  m_margin{ };       // the margin in ticks
 		std::size_t   m_seen_splits{ };  // splits already checked
 		std::uint32_t m_auto_restarts{ };
+
+		// a guest's restart waiting to show (#993): its kind and the time it waited.
+		bool         m_waiting{ };
+		reset_kind_t m_wait_kind{ reset_kind_t::host_level };
+		float        m_waited{ };
 	};
 }

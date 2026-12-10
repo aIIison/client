@@ -290,7 +290,9 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
 - Durations are 0.12 s (hover, focus, select, show and hide) and 0.2 s (toasts, larger panels),
   always `quadratic-out`. Screens fade in and out the same 0.12 s: a closing screen fades out over
   the one behind it. Pages of one `screen-group` cross over in place, and a page whose rows change
-  with its sub-section has `.page-turn`. Only the top open screen takes the pointer: a screen under
+  with its sub-section has `.page-turn`. A document added as several screens tells them apart by
+  its body's `p2sr-screen` attribute, the screen's id (`body[p2sr-screen="..."]`), rather than by a
+  data binding all of them share (#941). Only the top open screen takes the pointer: a screen under
   it, a closing screen and the HUD take none, so a click beside a screen can't pull another one in
   front of it without a fade (#758).
 - Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an

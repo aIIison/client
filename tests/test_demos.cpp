@@ -1,11 +1,13 @@
 #include "boards/board_runs.h"
 #include "demos/demo_carried.h"
 #include "demos/demo_commands.h"
+#include "demos/demo_entities.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_reader.h"
 #include "demos/demo_runner.h"
 #include "demos/demo_signals.h"
+#include "demos/demo_signature.h"
 #include "demos/demo_timing.h"
 #include "demos/demo_usercmds.h"
 #include "demos/demo_values.h"
@@ -388,11 +390,11 @@ namespace p2sr::tests {
 		// (entity 5) and drops it: its server class's tables, the instance
 		// baseline that holds its cells, and packets of who holds what and
 		// where the cube is.
-		void add_carry_start( std::vector< std::uint8_t >& bytes ) {
+		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1 ) {
 			bit_writer_t info;
 			info.put( 8, 6 );
 			info.put( 0, 162 );
-			info.put( 1, 8 );  // slot 1: entity 2
+			info.put( slot, 8 );  // slot 1: entity 2, whose carrying the packets set
 			info.put( 2, 8 );
 			info.put_float( 1.0f / 60.0f );
 			info.put( 'w', 8 );
@@ -597,12 +599,27 @@ namespace p2sr::tests {
 			const bool second = read && carried[ 1 ].m_picked == 1130 && carried[ 1 ].m_dropped == -1 && carried[ 1 ].m_rest == 1140 && at( 1, 1140, 44.0f, 2.0f, 9.0f, 100.0f );
 			const bool cells  = demos::cell_coordinate( 455, 5, 31.8125f ) == -1792.1875f && demos::cell_coordinate( 512, 5, 0.0f ) == 0.0f;
 
+			// #965: the same carried by the other player (the recording one is
+			// player 1 now): what it took, and nothing of the recording one's.
+			std::vector< std::uint8_t > other = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( other, 0 );
+			add_carry_packet( other, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( other, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( other, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
+			add_carry_packet( other, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_frame( other, 7, 200 );
+			std::vector< demos::taken_t > taken;
+			const bool                    others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) && carried.empty( ) && taken.size( ) == 2 &&
+			                    taken[ 0 ].m_entity == 5 && taken[ 0 ].m_tick == 1110 && std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 && !taken[ 0 ].m_name[ 0 ] &&
+			                    taken[ 1 ].m_tick == 1130;
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d alone %d\n", read, carried.size( ), first, second, cells, alone );
-			return first && second && cells && alone;
+			if( !( first && second && cells && others && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d alone %d\n", read, carried.size( ), first, second, cells, others,
+				             alone );
+			return first && second && cells && others && alone;
 		}
 
 		bool test_names( ) {
@@ -1690,18 +1707,156 @@ namespace p2sr::tests {
 			                        text_is( summary.m_settings, "1 at the start \xC2\xB7 1 changes" ) && text_is( summary.m_files, "1 checked" ) &&
 			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pauses" );
 
-			// sealing a file on disk does the same.
+			// sealing a file on disk does the same, signed with the build's key.
 			const TempFolder            folder{ "stamps" };
 			const std::string           path = folder.file( "run.dem" );
 			std::vector< std::uint8_t > unsealed( bytes.begin( ), bytes.end( ) - stamp::checksum_frame_size );
 			stamp::report_t             sealed;
-			const bool                  file = write_file( path, std::string( unsealed.begin( ), unsealed.end( ) ) ) && stamp::seal_file( path, 0xc0ffee00u ) &&
-			                  stamp::read_file( path, sealed ) && sealed.m_checksum == stamp::checksum_t::valid && sealed.m_stored_crc == report.m_stored_crc;
+			const auto                  build_signed = demos::signature::build_key( ).m_kind == demos::signature::key_kind_t::release ? stamp::signed_t::release : stamp::signed_t::development;
+			const bool                  file         = write_file( path, std::string( unsealed.begin( ), unsealed.end( ) ) ) && stamp::seal_file( path, 0xc0ffee00u, { } ) &&
+			                  stamp::read_file( path, sealed ) && sealed.m_checksum == stamp::checksum_t::valid && sealed.m_client_crc == 0xc0ffee00u && sealed.m_signed == build_signed &&
+			                  sealed.m_entries.size( ) == report.m_entries.size( );
 
 			if( !( entries && valid && invalid && missing && summarized && file ) )
 				std::printf( "  entries=%d (%u) valid=%d invalid=%d missing=%d summarized=%d (%s | %s | %s | %s) file=%d\n", entries, static_cast< unsigned >( report.m_entries.size( ) ), valid,
 				             invalid, missing, summarized, summary.m_client, summary.m_settings, summary.m_files, summary.m_timer, file );
 			return entries && valid && invalid && missing && summarized && file;
+		}
+
+		// the CRC frame again after an edit, as someone who edits a demo would.
+		void recompute_checksum( std::vector< std::uint8_t >& bytes ) {
+			bytes.resize( bytes.size( ) - demos::stamp::checksum_frame_size );
+			add_checksum( bytes, 0xc0ffee00u );
+		}
+
+		bool test_stamp_signature( ) {
+			namespace stamp     = demos::stamp;
+			namespace signature = demos::signature;
+
+			// a stamped demo up to its stop, sealed in memory with a release
+			// key of the test's own, which these keys trust, or the
+			// development key.
+			std::vector< std::uint8_t > demo = stamped_demo( );
+			demo.resize( demo.size( ) - stamp::checksum_frame_size );
+			signature::seed_t release_seed{ };
+			for( std::size_t index = 0; index < release_seed.size( ); ++index )
+				release_seed[ index ] = static_cast< std::uint8_t >( index * 7 + 1 );
+			const signature::trusted_keys_t keys{ signature::public_key( release_seed ), true, signature::public_key( signature::development_seed( ) ) };
+			stamp::seal_fields_t            fields;
+			demos::badge_fields( run_mode::badge_level_t::unverified, 1u << static_cast< std::uint32_t >( run_mode::reason_t::mods ), fields );
+			fields.m_test_mode = "on";
+			const auto sealed  = [ & ]( const signature::signing_key_t& key ) {
+                std::vector< std::uint8_t >       bytes = demo;
+                const std::vector< std::uint8_t > tail  = stamp::seal( demo.data( ), demo.size( ), fields, key, 0xc0ffee00u );
+                bytes.insert( bytes.end( ), tail.begin( ), tail.end( ) );
+                return bytes;
+			};
+			const std::vector< std::uint8_t > release     = sealed( { release_seed, signature::key_kind_t::release } );
+			const std::vector< std::uint8_t > development = sealed( { signature::development_seed( ), signature::key_kind_t::development } );
+
+			// sign then verify: the fields read back, and the demo's own
+			// entries are what they were without the seal.
+			stamp::report_t report;
+			stamp::read( release.data( ), release.size( ), report, keys );
+			const auto field = [ & ]( std::size_t index, const char* name, const char* value ) {
+				return index < report.m_sealed.size( ) && report.m_sealed[ index ].m_name == name && report.m_sealed[ index ].m_value == value;
+			};
+			const bool verified = report.m_demo && report.m_signed == stamp::signed_t::release && report.m_checksum == stamp::checksum_t::valid && report.m_entries.size( ) == 9 &&
+			                      report.m_sealed.size( ) == 5 && field( 0, "p2sr_build", "release" ) && field( 1, "p2sr_badge", "unverified" ) &&
+			                      field( 2, "p2sr_badge_reasons", "Unverified mods loaded" ) && field( 3, "p2sr_test_mode", "on" ) && field( 4, "p2sr_native_mods", "unknown" );
+
+			// a development key's seal is a development build's, under the
+			// build's own keys too.
+			stamp::report_t developed, developed_here;
+			stamp::read( development.data( ), development.size( ), developed, keys );
+			stamp::read( development.data( ), development.size( ), developed_here );
+			const bool dev = developed.m_signed == stamp::signed_t::development && developed_here.m_signed == stamp::signed_t::development &&
+			                 developed.m_sealed.size( ) == 5 && developed.m_sealed[ 0 ].m_value == "development";
+
+			// one changed byte anywhere fails, header and seal included.
+			std::size_t passed = 0;
+			for( std::size_t at = 0; at < release.size( ); ++at ) {
+				std::vector< std::uint8_t > edited = release;
+				edited[ at ] ^= 0x20;
+				stamp::report_t changed;
+				stamp::read( edited.data( ), edited.size( ), changed, keys );
+				passed += changed.m_signed == stamp::signed_t::invalid ? 0 : 1;
+			}
+
+			// with the checksum made again after the edit, the signature
+			// still fails: a byte of the demo, and a stamp field.
+			std::vector< std::uint8_t > edited_demo = release;
+			edited_demo[ demos::header_size + 300 ] ^= 1;
+			recompute_checksum( edited_demo );
+			std::vector< std::uint8_t > edited_field = release;
+			const char*                 level        = "unverified";
+			const auto                  found        = std::search( edited_field.begin( ) + static_cast< std::ptrdiff_t >( demo.size( ) ), edited_field.end( ), level, level + std::strlen( level ) );
+			if( found != edited_field.end( ) )
+				std::memcpy( &*found, "legal\0\0\0\0\0", 10 );
+			recompute_checksum( edited_field );
+			// a game test run's "on" made into "no", to pass as a real run.
+			std::vector< std::uint8_t > edited_test = release;
+			const char*                 test_name   = "p2sr_test_mode";
+			const auto                  test_found  = std::search( edited_test.begin( ) + static_cast< std::ptrdiff_t >( demo.size( ) ), edited_test.end( ), test_name, test_name + std::strlen( test_name ) );
+			const char*                 on          = "on";
+			const auto                  on_found    = test_found == edited_test.end( ) ? edited_test.end( ) : std::search( test_found, edited_test.end( ), on, on + 2 );
+			if( on_found != edited_test.end( ) )
+				std::memcpy( &*on_found, "no", 2 );
+			recompute_checksum( edited_test );
+			stamp::report_t changed_demo, changed_field, changed_test;
+			stamp::read( edited_demo.data( ), edited_demo.size( ), changed_demo, keys );
+			stamp::read( edited_field.data( ), edited_field.size( ), changed_field, keys );
+			stamp::read( edited_test.data( ), edited_test.size( ), changed_test, keys );
+			const bool edits = changed_demo.m_checksum == stamp::checksum_t::valid && changed_demo.m_signed == stamp::signed_t::invalid && found != edited_field.end( ) &&
+			                   changed_field.m_checksum == stamp::checksum_t::valid && changed_field.m_signed == stamp::signed_t::invalid && changed_field.m_sealed.empty( ) &&
+			                   on_found != edited_test.end( ) && changed_test.m_checksum == stamp::checksum_t::valid && changed_test.m_signed == stamp::signed_t::invalid;
+
+			// a release seal under keys that don't trust its key isn't valid.
+			stamp::report_t untrusted;
+			stamp::read( release.data( ), release.size( ), untrusted, { { }, false, keys.m_development } );
+
+			// an old demo, with the CRC only, has no signature, and isn't
+			// called edited.
+			const std::vector< std::uint8_t > old = stamped_demo( );
+			stamp::report_t                   unsigned_report;
+			stamp::read( old.data( ), old.size( ), unsigned_report, keys );
+			const bool missing = untrusted.m_signed == stamp::signed_t::invalid && unsigned_report.m_signed == stamp::signed_t::missing &&
+			                     unsigned_report.m_checksum == stamp::checksum_t::valid;
+
+			// what the card and p2sr_demo_verify say.
+			demos::stamp_summary_t summary{ };
+			demos::summarize( developed, summary, 1.0f / 60.0f );
+			demos::stamp_summary_t release_summary{ };
+			demos::summarize( report, release_summary, 1.0f / 60.0f );
+			std::vector< std::string > lines;
+			demos::print_report(
+			    changed_demo,
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< std::string >* >( context )->push_back( line );
+			    },
+			    &lines );
+			const bool shown = text_is( summary.m_signature, "Development build" ) && summary.m_signed == 2 && text_is( release_summary.m_signature, "Valid (release build)" ) &&
+			                   release_summary.m_signed == 3 && lines.size( ) > 1 && lines[ 1 ] == "signature: invalid (edited after sealing)" &&
+			                   text_is( demos::signature_text( stamp::signed_t::missing ), "Missing" );
+
+			// the build's release key, when it has one, is the committed one.
+			// RFC 8032's second Ed25519 test: the keys openssl makes, which
+			// docs/releasing.md has the maintainer make, are the same.
+			signature::seed_t       rfc_seed{ };
+			signature::public_key_t rfc_public{ };
+			signature::signature_t  rfc_signature{ };
+			const std::uint8_t      rfc_message = 0x72;
+			const bool              rfc         = parse_hex( "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", 64, rfc_seed.data( ), 32 ) &&
+			                 parse_hex( "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", 64, rfc_public.data( ), 32 ) &&
+			                 parse_hex( "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00", 128,
+			                            rfc_signature.data( ), 64 ) &&
+			                 signature::public_key( rfc_seed ) == rfc_public && signature::sign( rfc_seed, &rfc_message, 1 ) == rfc_signature;
+			const bool matches = signature::release_key_matches( ) && rfc;
+
+			if( !( verified && dev && passed == 0 && edits && missing && shown && matches ) )
+				std::printf( "  verified=%d (%u sealed) dev=%d passed=%u edits=%d missing=%d shown=%d (%s) matches=%d (rfc %d)\n", verified, static_cast< unsigned >( report.m_sealed.size( ) ), dev,
+				             static_cast< unsigned >( passed ), edits, missing, shown, lines.size( ) > 1 ? lines[ 1 ].c_str( ) : "", matches, rfc );
+			return verified && dev && passed == 0 && edits && missing && shown && matches;
 		}
 
 		bool test_stamp_files( ) {
@@ -1761,6 +1916,7 @@ namespace p2sr::tests {
 		};
 
 		std::int64_t g_stamp_clock{ 1700000000000 };
+		bool         g_stamp_test_mode{ };
 
 		bool test_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -1779,8 +1935,17 @@ namespace p2sr::tests {
 			sources.m_state = []( void*, demos::stamp_state_t& state ) {
 				state.m_mode       = mode;
 				state.m_run_status = mode == run_mode_t::practice ? run_status_t::practice_only : run_status_t::allowed;
+				state.m_badge      = { mode == run_mode_t::practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
+                                  mode == run_mode_t::practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) : 0u };
 				for( std::size_t index = 0; index < feature_count; ++index )
 					state.m_features[ index ] = { feature_table[ index ].m_default, true, feature_table[ index ].m_default != 0 };
+			};
+			sources.m_native_mods = []( void*, std::vector< demos::stamp_mod_t >& mods ) {
+				mods.push_back( { "hud_value", std::string( 64, 'a' ) } );
+				mods.push_back( { "timer_extra", std::string( 64, 'b' ) } );
+			};
+			sources.m_test_mode = []( void* ) {
+				return g_stamp_test_mode;
 			};
 			const bool installed = stamps.install( sources );
 
@@ -1822,6 +1987,19 @@ namespace p2sr::tests {
 			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, 1.0f / 60.0f, 50.0 / 60.0 } );
 			const bool stopped = !stamps.stamping( ) && sink.m_writes == after_stop && !sink.m_listener;
 
+			// the seal keeps the worst badge of the recording, practice here,
+			// and says whether this is a game test run as the recording stops;
+			// without the sources every field is unknown_value.
+			g_stamp_test_mode                     = true;
+			const stamp::seal_fields_t fields     = stamps.seal_fields( );
+			g_stamp_test_mode                     = false;
+			const stamp::seal_fields_t not_tested = stamps.seal_fields( );
+			const stamp::seal_fields_t no_sources = demos::DemoStamps{ }.seal_fields( );
+			const bool                 sealed     = fields.m_badge == "practice" && fields.m_badge_reasons == run_mode::reason_text( run_mode::reason_t::practice ) && fields.m_test_mode == "on" &&
+			                    not_tested.m_test_mode == "off" && no_sources.m_test_mode == stamp::unknown_value && no_sources.m_badge == stamp::unknown_value &&
+			                    no_sources.m_mods == stamp::unknown_value && fields.m_mods == "hud_value " + std::string( 64, 'a' ) + ", timer_extra " + std::string( 64, 'b' ) &&
+			                    demos::mods_field( { } ) == "none";
+
 			// read back: every entry, the run's result and the summary.
 			add_frame( sink.m_bytes, 7, 60 );
 			add_checksum( sink.m_bytes, stamps.binaries_checksum( ) );
@@ -1847,11 +2025,11 @@ namespace p2sr::tests {
 			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 1 splits \xC2\xB7 1 pauses" ) && text_is( summary.m_settings, "2 at the start \xC2\xB7 3 changes" );
 
 			stamps.remove( );
-			if( !( installed && waited && other && snapshot && quiet && stopped && entries && summarized ) )
-				std::printf( "  installed=%d waited=%d other=%d snapshot=%d (%u) quiet=%d stopped=%d entries=%d (%u %u %u) summarized=%d (%s | %s | %s)\n", installed, waited, other,
-				             snapshot, static_cast< unsigned >( sink.m_writes ), quiet, stopped, entries, static_cast< unsigned >( timers ), static_cast< unsigned >( pauses ),
-				             static_cast< unsigned >( results ), summarized, summary.m_client, summary.m_timer, summary.m_settings );
-			return installed && waited && other && snapshot && quiet && stopped && entries && summarized;
+			if( !( installed && waited && other && snapshot && quiet && stopped && sealed && entries && summarized ) )
+				std::printf( "  installed=%d waited=%d other=%d snapshot=%d (%u) quiet=%d stopped=%d sealed=%d (%s) entries=%d (%u %u %u) summarized=%d (%s | %s | %s)\n", installed, waited,
+				             other, snapshot, static_cast< unsigned >( sink.m_writes ), quiet, stopped, sealed, fields.m_badge.c_str( ), entries, static_cast< unsigned >( timers ),
+				             static_cast< unsigned >( pauses ), static_cast< unsigned >( results ), summarized, summary.m_client, summary.m_timer, summary.m_settings );
+			return installed && waited && other && snapshot && quiet && stopped && sealed && entries && summarized;
 		}
 
 		// #717: what the recording player did, from the packets and the user
@@ -2063,6 +2241,7 @@ namespace p2sr::tests {
 		    { "demos command settings", test_command_settings },
 		    { "demos stamp messages", test_stamp_messages },
 		    { "demos stamp reading", test_stamp_reading },
+		    { "demos stamp signature", test_stamp_signature },
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
 		};

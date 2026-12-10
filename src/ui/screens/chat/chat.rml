@@ -1,0 +1,137 @@
+<rml>
+<head>
+	<title>Chat</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="chat.rcss"/>
+	<!--
+		The client's chat box (#989), in place of the game's, bound to the
+		'chat' data model from features/chat. It opens at the bottom left,
+		where the feed is, over the game, which keeps running. lines are the
+		recent chat lines, oldest first, each split around the selected part
+		(name_before, name_marked, name_after for the sender's name; before,
+		marked, after for the message). The line being typed is split the
+		same way (input_before, input_marked, input_after; the caret before
+		the marked part when input_caret_first, shown while focus_input).
+		team is true for say_team. The keys, the typed text and the wheel
+		come in through the body's events; a press and a drag on a line or
+		on the box's line select (ev.text_offset is where in its text the
+		mouse is, from the elements marked text-hit), a right press on a
+		line copies it and on the box's line pastes. Nothing here is a real
+		text field.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		/* the lines end where the feed's do (Chat::feed_x, feed_y: 2.5% in,
+		   26% up), so opening the box leaves them in place; the box's line
+		   opens just under them. */
+		.chat-history {
+			position: absolute;
+			left: 2.5%;
+			bottom: 26%;
+			width: 600dp;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			width: 100%;
+		}
+
+		.box-line {
+			margin-top: 4dp;
+			cursor: text;
+		}
+
+		.chat-empty {
+			color: #9BA1AB;
+		}
+
+		.newest {
+			margin-top: 6dp;
+			height: 28dp;
+			line-height: 26dp;
+			padding: 0dp 12dp;
+			border-radius: 14dp;
+			border: 1dp #5B9DFF59;
+			background-color: #15171BF2;
+			color: #ECEDEF;
+			font-size: 13dp;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.newest:hover {
+			background-color: #1D2026;
+		}
+
+		.chat-input {
+			position: absolute;
+			left: 2.5%;
+			top: 74%;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			width: 600dp;
+			height: 42dp;
+			margin-top: 8dp;
+			padding: 0dp 8dp 0dp 6dp;
+			box-sizing: border-box;
+			border-radius: 10dp;
+			border: 1dp #5B9DFF;
+			background-color: #15171BF2;
+			line-height: 40dp;
+			font-size: 15dp;
+			color: #ECEDEF;
+			cursor: text;
+		}
+
+		.chat-input.unfocused {
+			border-color: #FFFFFF14;
+		}
+
+		.chat-mode {
+			flex-shrink: 0;
+			height: 30dp;
+			line-height: 30dp;
+			padding: 0dp 10dp;
+			margin-right: 10dp;
+			border-radius: 7dp;
+			font-size: 13dp;
+		}
+
+		.chat-mode.team {
+			background-color: #FF9A4D24;
+			color: #FF9A4D;
+		}
+
+		/* the line's text: the part a press or a drag puts the caret in. */
+		.field-text {
+			display: block;
+			flex: 1 1 0dp;
+			white-space: pre;
+			overflow: hidden;
+		}
+
+		.placeholder {
+			color: #868C96;
+		}
+
+		.caret {
+			display: inline-block;
+			width: 2dp;
+			height: 20dp;
+			vertical-align: middle;
+			background-color: #5B9DFF;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="chat" data-event-keydown="key(ev.key_identifier, ev.ctrl_key, ev.shift_key)" data-event-textinput="text(ev.text)" data-event-mouseup="release()">
+	<div class="chat-history" data-event-mousescroll="scroll(ev.wheel_delta_y)">
+		<div class="chat-line box-line appear" text-hit="" data-for="row, index : lines" data-event-mousedown="line_press(index, ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="line_drag(index, ev.text_offset)"><span class="chat-name" data-class-orange="row.player == 2" data-class-server="row.player == 0"><span>{{ row.name_before }}</span><span class="marked">{{ row.name_marked }}</span><span>{{ row.name_after }}</span></span><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span></div>
+		<div class="chat-line chat-empty swap" data-class-hidden="lines.size > 0">No chat yet</div>
+		<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
+	</div>
+
+	<div class="chat-input" data-class-unfocused="!focus_input" data-event-mousedown="field_press(ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="field_drag(ev.text_offset)"><span class="tag chat-mode" data-class-team="team"><span data-if="!team">Say</span><span data-if="team">Team</span></span><div class="field-text" text-hit=""><span>{{ input_before }}</span><span class="caret" data-if="focus_input &amp;&amp; input_caret_first"/><span class="marked">{{ input_marked }}</span><span class="caret" data-if="focus_input &amp;&amp; !input_caret_first"/><span>{{ input_after }}</span></div></div>
+</body>
+</rml>

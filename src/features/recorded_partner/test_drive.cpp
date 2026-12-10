@@ -47,10 +47,6 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
-		return std::abs( last_command - other_last_command ) <= same_run_ticks;
-	}
-
 	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept {
 		for( std::int32_t near = tick - crouch_ticks; near <= tick + crouch_ticks; ++near ) {
 			const demos::runner_state_t* state = demos::runner_at( runner, near );
@@ -74,7 +70,8 @@ namespace p2sr::recorded_partner {
 			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
-		              events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this );
+		              events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
+		              events.add_listener< entity_input_event_t >( &on_input, this );
 		if( !m_installed )
 			remove( );
 		return m_installed;
@@ -111,6 +108,28 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool TestDrive::hold( std::int32_t slot, std::int32_t into, std::int32_t ticks ) {
+		if( !m_installed || ( slot != 0 && slot != 1 ) || into < 0 || ticks <= 0 ) {
+			console_print( "[p2sr] test_drive: player %d can't wait %d ticks at %d into its run\n", slot, ticks, into );
+			return false;
+		}
+		drive_t& drive     = m_drives[ slot ];
+		drive.m_hold_into  = into;
+		drive.m_hold_ticks = ticks;
+		if( drive.m_replay.ready( ) )
+			apply_hold( drive );
+		return true;
+	}
+
+	void TestDrive::apply_hold( drive_t& drive ) {
+		if( drive.m_hold_into < 0 )
+			return;
+		const std::int32_t tick = drive.m_replay.demo( ).m_run_start + drive.m_hold_into;
+		drive.m_replay.hold( tick, drive.m_hold_ticks );
+		console_print( "[p2sr] test_drive: player %d waits %d ticks at run tick %d (%d into the run)\n", drive.m_replay.slot( ), drive.m_hold_ticks, tick, drive.m_hold_into );
+		drive.m_hold_into = -1;
+	}
+
 	void TestDrive::stop( ) {
 		for( drive_t& drive : m_drives ) {
 			if( drive.m_replay.started( ) && !drive.m_compared.m_reported )
@@ -139,6 +158,7 @@ namespace p2sr::recorded_partner {
 		               slot, demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_map, robot, demo.m_commands.size( ), demo.m_run_start,
 		               demo.m_timer_start >= 0 ? "its timer's start" : "no timer in the demo", drive.m_replay.last_command( ), demo.m_lag > 0 ? demo.m_lag : 0,
 		               demo.m_signals.size( ), demo.m_drops.size( ) );
+		apply_hold( drive );
 	}
 
 	// a drive starts on its demo's map and lets go on any other. the
@@ -456,8 +476,15 @@ namespace p2sr::recorded_partner {
 	}
 
 	void TestDrive::on_portal( void* context, const portal_placed_event_t& event ) {
-		const auto& test_drive = *static_cast< const TestDrive* >( context );
-		for( const drive_t& drive : test_drive.m_drives )
+		auto& test_drive = *static_cast< TestDrive* >( context );
+		for( drive_t& drive : test_drive.m_drives )
 			drive.m_replay.portal( event );
+	}
+
+	// what a driven player's run did, heard in our game (#1004).
+	void TestDrive::on_input( void* context, const entity_input_event_t& event ) {
+		auto& test_drive = *static_cast< TestDrive* >( context );
+		for( drive_t& drive : test_drive.m_drives )
+			drive.m_replay.heard( event.m_target_name, event.m_input_name, event.m_parameter, event.m_tick );
 	}
 }

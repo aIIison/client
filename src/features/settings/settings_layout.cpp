@@ -16,6 +16,7 @@ namespace p2sr::settings {
 		    { "Custom splits", 0 },
 		    { "Challenge mode", 0 },
 		    { "Fullgame", 0 },
+		    { "Coop", 0 },
 		    { "Practice tools", 1 },
 		    { "Segment loops", 1 },
 		    { "EHM", 1 },
@@ -31,6 +32,7 @@ namespace p2sr::settings {
 		    { "Fixes", 4 },
 		    { "Menu", general_page },
 		    { "Console", general_page },
+		    { "Chat", general_page },
 		    { "Updates", general_page },
 		};
 
@@ -65,6 +67,8 @@ namespace p2sr::settings {
 		    { "recorded_partner_reach", "Recorded partner" },
 		    { "recorded_partner_cue", "Recorded partner" },
 		    { "recorded_partner_pings", "Recorded partner" },
+		    { "recorded_partner_wait", "Recorded partner" },
+		    { "recorded_partner_skip", "Recorded partner" },
 		};
 
 		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {

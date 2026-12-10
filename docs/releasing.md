@@ -55,9 +55,65 @@ skips pre-releases, so only published releases are announced. A development buil
 never asks, and *Settings > General > Updates > Check for updates* turns the check off. When releases move
 to a public endpoint, change `releases_url`; the answer needs `tag_name` and `html_url`.
 
+## The demo signing key
+
+Every demo the client records ends with a seal (#980, `src/features/demos/stamp_format.h`): the
+stamp fields (the build, the run badge's worst level and its reasons, test mode, the native
+mods), an Ed25519 signature over them and over the SHA-256 of the demo before them, then
+SourceAutoRecord's CRC-32 frame as before. A release build signs with the **release key**; any
+other build signs with a development key whose seed is the SHA-256 of public text
+(`demo_signature.cpp`), so its demos read "development build" and never count as signed.
+
+- The private key never goes in the repository. The release workflow reads it from the
+  repository secret `P2SR_DEMO_SIGNING_KEY` (the 32-byte Ed25519 seed as 64 hex digits) for tag
+  builds only, and `cmake/demo_key.cmake` compiles it in masked (each byte XORed with a mask
+  drawn at configure time) as the generated `p2sr_demo_key.h`. A dry run doesn't get it.
+- The public key is committed: `release_public_key` in `src/features/demos/demo_signature.cpp`.
+  Until it is set, no demo verifies as a release build's.
+- A tag build without the secret stops at *Check the demo signing key*. A tag build whose secret
+  doesn't match the committed public key fails the tests (`demos stamp signature`), so a release
+  can't ship signing with a key nobody can check.
+
+**Be honest about what this buys.** The key ships inside every release binary; masking only keeps
+it from being one plain run of bytes. Someone determined can dig it out and sign an edited demo.
+It stops casual editing (changing a byte, or re-computing the CRC after an edit), the same limit
+SourceAutoRecord's signature has.
+
+### Making the key (once, by a maintainer)
+
+On a machine you trust, in Git Bash (Git for Windows ships `openssl` and `xxd`) or any Linux
+shell, outside the repository:
+
+1. Make the key pair:
+   ```
+   openssl genpkey -algorithm ed25519 -out p2sr-demo-signing.pem
+   ```
+2. Print the private seed, the value of the secret (keep it out of shell history and chat):
+   ```
+   openssl pkey -in p2sr-demo-signing.pem -outform DER | tail -c 32 | xxd -p -c 64
+   ```
+3. Print the public key, 64 hex digits:
+   ```
+   openssl pkey -in p2sr-demo-signing.pem -pubout -outform DER | tail -c 32 | xxd -p -c 64
+   ```
+4. Add the secret: *Settings > Secrets and variables > Actions > New repository secret*, name
+   `P2SR_DEMO_SIGNING_KEY`, value the 64 digits from step 2. Or, from the shell, pipe step 2's
+   command into `gh secret set P2SR_DEMO_SIGNING_KEY --repo aIIison/client` so the value never
+   shows on screen.
+5. Commit the public key: set `release_public_key` in `src/features/demos/demo_signature.cpp`
+   to the 64 digits from step 3, in a PR of its own.
+6. Keep `p2sr-demo-signing.pem` offline (a password manager or an encrypted drive), never in the
+   repository or a shared folder. The next tag build signs with it; `p2sr_demo_verify` on a demo
+   from that release says "signature: valid (release build)".
+
+**Changing the key** (if it leaks): make a new pair, replace the secret and the committed public
+key. Demos signed with the old key then read "invalid"; keep a list of old public keys in
+`trusted_keys( )` first if they should still verify.
+
 ## Cutting a release
 
-1. Make sure `main` has what should ship and its CI passed.
+1. Make sure `main` has what should ship and its CI passed, and that the demo signing key is set
+   up (above).
 2. Optional dry run: *Actions > Release > Run workflow*, with the version to try. It builds and
    tests on both OSes, packages both and uploads the release's files and notes as the
    `release-dry-run-<version>` workflow artifact. Nothing is published.

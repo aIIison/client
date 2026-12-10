@@ -772,7 +772,14 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
 
-			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop;
+			// a recorded partner that waited for the player (#974): its row and
+			// time; none without a wait.
+			const bool no_wait     = !view.m_partner_waited && view.m_partner_wait[ 0 ] == '\0';
+			input.m_partner_waited = 720;
+			cm::build_finish( input, view );
+			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
+
+			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.
@@ -806,8 +813,10 @@ namespace p2sr::tests {
 			actions.m_leave = []( void* context ) {
 				return finish_action( context, "leave" );
 			};
-			actions.m_browser = []( void* context ) {
-				return finish_action( context, "browser" );
+			// the session's chamber list (#988), at the finished chamber.
+			actions.m_chamber_list = []( void* context, cm::chamber_list_t list, const char* map ) {
+				const char* name = list == cm::chamber_list_t::practice ? "practice " : "browser ";
+				return finish_action( context, ( std::string( name ) + ( map ? map : "none" ) ).c_str( ) );
 			};
 			actions.m_watch = []( void* context, const char* title ) {
 				return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
@@ -890,23 +899,58 @@ namespace p2sr::tests {
 			frame( );
 			const bool waits = log.m_log == "leave;";
 			frame( );
-			const bool browser = log.m_log == "leave;browser;" && events.listener_count( event_t::frame ) == 0;
+			const bool browser = log.m_log == "leave;browser sp_a1_intro3;" && events.listener_count( event_t::frame ) == 0;
 
-			// a coop guest's host restarts and picks the next chamber.
+			// a session started from Practice goes back there (#988), through
+			// Next too; Watch demo's end goes there once, then the browser again.
+			screen.set_chamber_list( cm::chamber_list_t::practice );
+			copy_text( state.m_map, "sp_a1_intro3" );
+			log.m_log.clear( );
+			screen.open( view, true );
+			screen.key( ui_key::n );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			copy_text( state.m_map, "sp_a1_intro4" );
+			screen.open( view, true );
+			screen.key( ui_key::b );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			const bool practice = log.m_log == "leave;next sp_a1_intro4;leave;practice sp_a1_intro3;" && screen.chamber_list( ) == cm::chamber_list_t::practice &&
+			                      screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			copy_text( state.m_map, "sp_a1_intro3" );
+			screen.open( view, true );
+			screen.key( ui_key::w );
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			const bool watch_back = screen.take_watch_list( ) == cm::chamber_list_t::practice && screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			screen.set_chamber_list( cm::chamber_list_t::browser );
+			copy_text( state.m_map, "sp_a1_intro3" );
+
+			// a coop guest's host picks the next chamber; the guest restarts
+			// as with its Restart key (#993).
 			input.m_map        = "mp_coop_doors";
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
 			copy_text( state.m_map, "mp_coop_doors" );
 			log.m_log.clear( );
 			screen.open( view, true );
-			screen.key( ui_key::r );
 			screen.key( ui_key::n );
-			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.focus( ) == cm::finish_action_t::back && !screen.can( cm::finish_action_t::restart );
+			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.focus( ) == cm::finish_action_t::restart && screen.can( cm::finish_action_t::restart ) &&
+			                   !screen.can( cm::finish_action_t::next );
+			screen.key( ui_key::r );
+			const bool restarted = !screen.showing( ) && log.m_log == "restart;";
+			screen.open( view, true );
 			screen.key( ui_key::escape );
-			const bool escaped = !screen.showing( ) && log.m_log.empty( );
+			const bool escaped = !screen.showing( ) && log.m_log == "restart;";
 
 			screen.remove( );
-			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && guest && escaped && !screen.open( view, true );
+			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && practice && watch_back && guest && restarted && escaped && !screen.open( view, true );
 		}
 
 		// the game pauses behind the panel like behind the stock scoreboard

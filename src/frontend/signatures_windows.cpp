@@ -37,6 +37,15 @@ namespace p2sr::game {
 			// moved bytes: push ebp; mov ebp, esp; sub esp, 0x38.
 			signatures.challenge_mode_cheat_session          = "55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 6A 00 8D 45 FC 6A 01 50 C7 45 FC 3B 00 00 00 C7 45 F8 0C 00 00 00";
 			signatures.challenge_mode_cheat_session_prologue = 6;
+
+			// the chat takeover (#989, docs/re/chat.md): client.dll's CHudChat
+			// vtable, by its RTTI name. slot 22 formats a line and prints it
+			// to the chat history (the SayText2 handler and the name-change
+			// event reach it); slot 23 opens the chat box for a mode, 1 say
+			// and 2 say_team (ClientModeShared::StartMessageMode calls it).
+			signatures.chat_type                    = ".?AVCHudChat@@";
+			signatures.chat_printf_slot             = 22;
+			signatures.chat_start_message_mode_slot = 23;
 			return signatures;
 		}
 

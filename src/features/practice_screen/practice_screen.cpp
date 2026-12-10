@@ -118,7 +118,9 @@ namespace p2sr::practice {
 		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) && ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
 		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
 		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) && ui.bind_integer( m_model, "with_partner", &m_with_partner ) &&
-		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) &&
+		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) && ui.bind_toggle( m_model, "partner_wait", &m_partner_wait ) &&
+		             ui.bind_toggle( m_model, "partner_wait_offered", &m_wait_offered ) && ui.bind_toggle( m_model, "partner_skip", &m_partner_skip ) &&
+		             ui.bind_toggle( m_model, "partner_skip_offered", &m_skip_offered ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
 		             ui.bind_list( m_model, "coop_chapters", tab_fields, 2, m_tabs.data( ) + m_single_player_count, sizeof( cm::chapter_tab_t ), &m_coop_count );
@@ -159,6 +161,14 @@ namespace p2sr::practice {
 			if( argument_number( arguments, count, orange ) )
 				static_cast< PracticeScreen* >( context )->set_player_robot( orange != 0 ? robot_t::orange : robot_t::blue );
 		} );
+		event( "toggle_wait", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< PracticeScreen* >( context );
+			screen->set_partner_toggle( recorded_partner::wait_setting, !screen->m_partner_wait );
+		} );
+		event( "toggle_skip", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< PracticeScreen* >( context );
+			screen->set_partner_toggle( recorded_partner::skip_setting, !screen->m_partner_skip );
+		} );
 		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< PracticeScreen* >( context );
 			screen->set_challenge( !screen->challenge( ) );
@@ -192,13 +202,18 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::open( ) {
+		return open_at( nullptr );
+	}
+
+	bool PracticeScreen::open_at( const char* map ) {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		// the last map started here, so the screen opens where the player was.
+		// else the last map started here, so the screen opens where the player was.
+		const char*  last = m_sources.m_config && m_last_map != invalid_setting ? m_sources.m_config->text( m_last_map ) : nullptr;
 		std::size_t  chapter{ };
 		std::int32_t index{ };
-		if( m_sources.m_config && m_last_map != invalid_setting && find_map( m_sources.m_config->text( m_last_map ), chapter, index ) ) {
+		if( ( map && find_map( map, chapter, index ) ) || ( last && find_map( last, chapter, index ) ) ) {
 			m_chapter  = chapter;
 			m_selected = index;
 		}
@@ -210,6 +225,20 @@ namespace p2sr::practice {
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
+	}
+
+	bool PracticeScreen::open_after_leaving( const char* map ) {
+		if( !m_installed || !m_sources.m_events )
+			return false;
+
+		copy_text( m_return_map, map ? map : "" );
+		m_return_at_menu = false;
+		m_return_left    = false;
+		if( !m_returning ) {
+			m_returning = true;
+			m_sources.m_events->add_listener< frame_event_t >( &on_returning, this );
+		}
+		return true;
 	}
 
 	void PracticeScreen::close( ) {
@@ -282,6 +311,12 @@ namespace p2sr::practice {
 		m_partner_usable = m_partner_run.m_demo != recorded_partner::demo_state_t::no_demo && m_partner_run.m_demo != recorded_partner::demo_state_t::failed;
 		if( !m_partner_usable )
 			m_with_partner = 0;
+		const setting_id_t wait = m_sources.m_config ? m_sources.m_config->find( recorded_partner::wait_setting ) : invalid_setting;
+		const setting_id_t skip = m_sources.m_config ? m_sources.m_config->find( recorded_partner::skip_setting ) : invalid_setting;
+		m_wait_offered          = wait != invalid_setting;
+		m_partner_wait          = m_wait_offered && m_sources.m_config->toggle( wait );
+		m_skip_offered          = skip != invalid_setting;
+		m_partner_skip          = m_skip_offered && m_sources.m_config->toggle( skip );
 	}
 
 	void PracticeScreen::publish( ) {
@@ -394,6 +429,19 @@ namespace p2sr::practice {
 		return true;
 	}
 
+	void PracticeScreen::set_partner_toggle( const char* name, bool on ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_partner == 0 )
+			return;
+		const setting_id_t setting = config->find( name );
+		if( setting == invalid_setting )
+			return;
+		config->set_toggle( setting, on );
+		config->save( );
+		build_partner( );
+		publish( );
+	}
+
 	void PracticeScreen::retry_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
 		if( m_partner == 0 || !actions.m_retry_partner )
@@ -458,5 +506,25 @@ namespace p2sr::practice {
 		}
 		if( changed )
 			screen->publish( );
+	}
+
+	// after open_after_leaving: a frame after the game reached its menu,
+	// where the main menu opens on that first frame; a new map instead ends
+	// the wait.
+	void PracticeScreen::on_returning( void* context, const frame_event_t& event ) {
+		auto*      screen        = static_cast< PracticeScreen* >( context );
+		const bool in_map        = map_started( event );
+		const bool at_menu       = !event.m_state->m_loading && event.m_state->m_map[ 0 ] == '\0';
+		const bool ready         = at_menu && screen->m_return_at_menu;
+		const bool new_map       = in_map && screen->m_return_left;
+		screen->m_return_at_menu = at_menu;
+		screen->m_return_left    = screen->m_return_left || !in_map;
+		if( !ready && !new_map )
+			return;
+
+		screen->m_returning = false;
+		screen->m_sources.m_events->remove_listener< frame_event_t >( &on_returning, context );
+		if( ready )
+			screen->open_at( screen->m_return_map );
 	}
 }

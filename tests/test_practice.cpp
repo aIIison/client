@@ -704,6 +704,20 @@ namespace p2sr::tests {
 			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
 			                   run_start_tick( { }, 60 ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
+			// #954: a guest's demo without the timer takes the start of the
+			// host's demo of the same run (Laser Crusher's WR: 384, its last
+			// packets at 965 and 969); never one of another run, never over
+			// its own timer.
+			replay_demo_t coop_guest{ };
+			coop_guest.m_run_start   = 412;
+			coop_guest.m_last_server = 969;
+			replay_demo_t timed      = coop_guest;
+			timed.m_timer_start      = 400;
+			timed.m_run_start        = 400;
+			replay_demo_t stranger   = coop_guest;
+			const bool    timer      = take_timer( 384, 965, coop_guest ) && coop_guest.m_run_start == 384 && coop_guest.m_timer_start == 384 && coop_guest.m_shared_timer &&
+			                   !take_timer( 384, 965, timed ) && timed.m_run_start == 400 && !take_timer( 384, 1100, stranger ) && !take_timer( -1, 965, stranger ) &&
+			                   stranger.m_run_start == 412 && !stranger.m_shared_timer;
 			// #853: the path in between moments, before and after them, and
 			// not across a portal.
 			path_t     path{ };
@@ -722,7 +736,7 @@ namespace p2sr::tests {
 			// player's own (#916) less what the last steer added (#919), each
 			// plus a quarter of the distance left each tick (60 a second);
 			// none on the path.
-			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false };
+			const path_t   ahead{ { 8.0f, -4.0f, 2.0f }, { 100.0f, 0.0f, 300.0f }, { }, false, {} };
 			const vector_t own{ 5.0f, 5.0f, -50.0f };
 			const vector_t steered = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 0.0f ), kept = steer_velocity( ahead.m_position, own, ahead, 0.0f );
 			const vector_t again = steer_velocity( { 0.0f, 0.0f, 0.0f }, own, ahead, 30.0f );
@@ -787,10 +801,10 @@ namespace p2sr::tests {
 			command_from( recorded, command );
 			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f && command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
 			                    robot_slot( robot_t::orange ) == 1;
-			if( !( start && ticks && found && drift && copied && clock && steer && sync ) )
-				std::printf( "    partner logic: start %d ticks %d found %d drift %d copied %d clock %d steer %d sync %d\n", start, ticks, found, drift, copied, clock, steer,
-				             sync );
-			return start && ticks && found && drift && copied && clock && steer && sync;
+			if( !( start && ticks && timer && found && drift && copied && clock && steer && sync ) )
+				std::printf( "    partner logic: start %d ticks %d timer %d found %d drift %d copied %d clock %d steer %d sync %d\n", start, ticks, timer, found, drift, copied,
+				             clock, steer, sync );
+			return start && ticks && timer && found && drift && copied && clock && steer && sync;
 		}
 
 		// a guest's demo of the partner: packets every 2 ticks from 10 to 100
@@ -926,6 +940,8 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
 			std::vector< std::string >     m_maps;                // the maps a demo was asked for
+			std::vector< robot_t >         m_robots;              // and the robots
+			std::string                    m_blue_path;           // blue's demo, when not the same file (#954)
 			std::string                    m_no_demo;             // a map whose run has no demo of the partner
 			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
@@ -934,13 +950,15 @@ namespace p2sr::tests {
 				recorded_partner::sources_t sources{ };
 				sources.m_events = &events;
 				sources.m_config = &config;
-				sources.m_demo   = []( void* context, const char* map, robot_t, char* path, std::size_t size, std::int32_t* ticks ) {
+				sources.m_demo   = []( void* context, const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
                     auto& rig = *static_cast< partner_rig_t* >( context );
                     rig.m_maps.emplace_back( map );
+                    rig.m_robots.push_back( robot );
                     if( rig.m_no_demo == map )
                         return recorded_partner::demo_state_t::no_demo;
-                    copy_text( path, size, rig.m_path.c_str( ) );
-                    *ticks = 60;
+                    copy_text( path, size, robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( ) : rig.m_path.c_str( ) );
+                    if( ticks )
+                        *ticks = 60;
                     return rig.m_state;
 				};
 				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
@@ -983,8 +1001,10 @@ namespace p2sr::tests {
 		bool test_recorded_partner( ) {
 			TempFolder    folder{ "recorded_partner" };
 			partner_rig_t rig;
-			rig.m_path = folder.file( "partner.dem" );
+			rig.m_path      = folder.file( "partner.dem" );
+			rig.m_blue_path = folder.file( "blue.dem" );
 			write_file( rig.m_path, partner_demo( ) );
+			write_file( rig.m_blue_path, partner_demo( ) );
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
@@ -1012,7 +1032,10 @@ namespace p2sr::tests {
 					break;
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
-			const bool orange = rig.m_player == 1 && rig.m_commands.empty( );
+			// #954: the other robot's demo is asked for too, for the run's
+			// timer; this one has none, so the run is still placed by its time.
+			const bool orange = rig.m_player == 1 && rig.m_commands.empty( ) && rig.m_robots.size( ) >= 2 && rig.m_robots[ 0 ] == robot_t::orange &&
+			                    rig.m_robots[ 1 ] == robot_t::blue;
 
 			// the run starts at the server's 540 (the last packet's 600 less
 			// its 60 ticks): our 1005 is the run's 545, the command made for it.
@@ -1092,6 +1115,62 @@ namespace p2sr::tests {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
 			return false;
+		}
+
+		// #966: the map's gate list adds a door the demo doesn't show; the
+		// partner waits before it, and after wait_cue_ticks of waiting a
+		// notice says what for, once. Wait for me turned off lets it go on at
+		// once.
+		bool test_recorded_partner_wait_cue( ) {
+			TempFolder    folder{ "recorded_partner_wait" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			write_file( folder.file( "mp_coop_doors.gates.json" ),
+			            R"({ "version": 1, "map": "mp_coop_doors", "gates": [ { "name": "test_door", "kind": "door", "position": [ 95, 0, 0 ], "label": "the test door" } ] })" );
+			Events                      events;
+			Config                      config;
+			recorded_partner::sources_t sources = rig.sources( events, config );
+			sources.m_gates_folder              = folder.path( );
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( sources ) )
+				return false;
+			partner.set_enabled( true );
+			// Skip ahead to me (#967) is there, on by default; this test
+			// checks plain waiting, so it turns it off.
+			const setting_id_t skip    = config.find( recorded_partner::skip_setting );
+			const bool         skip_on = skip != invalid_setting && config.toggle( skip );
+			if( skip_on )
+				config.set_toggle( skip, false );
+			const bool drives = skip_on && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+
+			// the run starts at the server's 540: it waits at 542, our 1002.
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_partner.m_known    = true;
+			state.m_partner.m_position = { 42.0f, 0.0f, 0.0f };
+			const frame_event_t frame{ 1, 0.016f, &state };
+			const auto          play = [ & ]( std::int32_t first, std::int32_t last ) {
+                for( state.m_tick = first; state.m_tick <= last; ++state.m_tick )
+                    events.dispatch( frame );
+			};
+			const auto forward = [ & ]( std::int32_t tick ) {
+				player_command_t command{ };
+				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
+			};
+			play( 1001, 1500 );
+			const bool waiting = forward( 1500 ) == 0.0f && rig.m_toasts.empty( );
+			play( 1501, 1700 );
+			const bool cued = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Partner waiting for the test door";
+
+			config.set_toggle( config.find( recorded_partner::wait_setting ), false );
+			play( 1701, 1702 );
+			const bool goes = forward( 1703 ) == 175.0f && rig.m_toasts.size( ) == 1;
+			partner.remove( );
+			if( !( drives && waiting && cued && goes ) )
+				std::printf( "    partner wait cue: drives %d waiting %d (%.0f) cued %d (%zu) goes %d\n", drives, waiting, static_cast< double >( forward( 1500 ) ), cued,
+				             rig.m_toasts.size( ), goes );
+			return drives && waiting && cued && goes;
 		}
 
 		// #856: the guest's taunt, its ping without a place and its countdown
@@ -1703,6 +1782,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
+		    { "practice recorded partner wait cue", test_recorded_partner_wait_cue },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },

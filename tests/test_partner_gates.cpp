@@ -1,0 +1,1383 @@
+#include "demos/demo_entities.h"
+#include "demos/demo_gates.h"
+#include "recorded_partner/map_gates.h"
+#include "recorded_partner/replay.h"
+#include "files.h"
+#include "test_demo_files.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+#include "user_data.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+// the run's gates read from its demos (#962, docs/recorded_partner_adaptive.md).
+namespace p2sr::tests {
+	namespace {
+		using demos::gate_change_t;
+		using demos::gate_kind_t;
+		using demos::gate_prop_t;
+		using demos::gate_t;
+
+		// feeds a GateTracker one entity's props, packet by packet.
+		struct feed_t {
+			demos::GateTracker           m_tracker;
+			std::vector< gate_change_t > m_changes;
+			std::uint8_t                 m_seen{ demos::seen_by_blue };
+
+			void prop( std::int32_t entity, const char* class_name, const char* name, std::uint32_t type, std::int64_t integer, float number = 0.0f, bool baseline = false ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = type;
+				prop.m_name = name;
+				demos::prop_value_t value{ };
+				value.m_integer = integer;
+				value.m_float   = number;
+				m_tracker.prop( entity, class_name, prop, value, baseline );
+			}
+			void text( std::int32_t entity, const char* class_name, const char* name, const char* text, bool baseline = false ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = demos::prop_string;
+				prop.m_name = name;
+				demos::prop_value_t value{ };
+				copy_text( value.m_text, text );
+				m_tracker.prop( entity, class_name, prop, value, baseline );
+			}
+			void origin( std::int32_t entity, const char* class_name, const vector_t& at ) {
+				demos::send_prop_t prop{ };
+				prop.m_type = demos::prop_vector;
+				prop.m_name = "m_vecOrigin";
+				demos::prop_value_t value{ };
+				value.m_vector = at;
+				m_tracker.prop( entity, class_name, prop, value, false );
+			}
+			void packet( std::int32_t tick ) {
+				m_tracker.packet( tick, m_seen, m_changes );
+			}
+		};
+
+		const gate_t* find_gate( const std::vector< gate_t >& gates, const char* name, std::size_t nth = 0 ) {
+			for( const gate_t& gate : gates ) {
+				if( std::strcmp( gate.m_name, name ) == 0 && nth-- == 0 )
+					return &gate;
+			}
+			return nullptr;
+		}
+
+		std::size_t count_gates( const std::vector< gate_t >& gates, const char* name ) {
+			std::size_t count{ };
+			for( const gate_t& gate : gates )
+				count += std::strcmp( gate.m_name, name ) == 0 ? 1 : 0;
+			return count;
+		}
+
+		bool near_tick( std::int32_t tick, std::int32_t expected, std::int32_t slack = 2 ) {
+			return tick >= expected - slack && tick <= expected + slack;
+		}
+
+		// a door's first value is no change; a later one is; the class
+		// baseline handed to it when it comes back into view is passed over
+		// (its stale name and sequence aren't a change); a float is rounded.
+		bool test_door_changes( ) {
+			feed_t      feed;
+			const char* door = "CDynamicProp";
+			feed.text( 30, door, "m_iName", "", true );  // its class's baseline first
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.text( 30, door, "m_iName", "airlock_1-door1-upper_panel_1" );
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 3 );
+			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.0f );
+			feed.origin( 30, door, { -704.0f, 32.0f, -448.0f } );
+			feed.packet( 100 );
+			const bool first = feed.m_changes.empty( );
+
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );
+			feed.packet( 110 );
+			feed.text( 30, door, "m_iName", "", true );  // back into view
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.packet( 150 );
+			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );  // a resend of the same value
+			feed.packet( 160 );
+			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.9f );
+			feed.packet( 170 );
+			const bool changed = feed.m_changes.size( ) == 2 && feed.m_changes[ 0 ].m_tick == 110 && feed.m_changes[ 0 ].m_prop == gate_prop_t::sequence &&
+			                     feed.m_changes[ 0 ].m_value == 1 && std::strcmp( feed.m_changes[ 0 ].m_name, "airlock_1-door1-upper_panel_1" ) == 0 &&
+			                     feed.m_changes[ 0 ].m_position.m_y == 32.0f && feed.m_changes[ 0 ].m_entity == 30 && feed.m_changes[ 0 ].m_kind == gate_kind_t::door &&
+			                     feed.m_changes[ 0 ].m_seen == demos::seen_by_blue && feed.m_changes[ 1 ].m_tick == 170 && feed.m_changes[ 1 ].m_prop == gate_prop_t::playback_rate &&
+			                     feed.m_changes[ 1 ].m_value == 1;
+
+			// another class in the same index starts afresh: its first value is no change.
+			feed.text( 30, "CBaseAnimating", "m_iName", "team_door-door" );
+			feed.prop( 30, "CBaseAnimating", "m_nSequence", demos::prop_int, 4 );
+			feed.packet( 180 );
+			const bool fresh = feed.m_changes.size( ) == 2;
+			if( !( first && changed && fresh ) )
+				std::printf( "    door changes: first %d changed %d (%zu) fresh %d\n", first, changed, feed.m_changes.size( ), fresh );
+			return first && changed && fresh;
+		}
+
+		// a named fizzler turned off and on; an unnamed one, or one whose
+		// class baseline alone names it, isn't a gate. a moving part's start
+		// and stop.
+		bool test_fizzler_and_mover( ) {
+			feed_t      feed;
+			const char* fizzler = "CTriggerPortalCleanser";
+			feed.text( 40, fizzler, "m_iName", "crusher_1_fizzler", true );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1, 0.0f, true );
+			feed.text( 40, fizzler, "m_iName", "" );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.text( 41, fizzler, "m_iName", "fizzler_2" );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.text( 42, "CFuncMoveLinear", "m_iName", "move_stairs1" );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.packet( 200 );
+			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.packet( 210 );
+			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 1 );
+			feed.packet( 220 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.packet( 250 );
+
+			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
+			const gate_t*               fizz   = find_gate( gates, "fizzler_2" );
+			const gate_t*               stairs = find_gate( gates, "move_stairs1" );
+			const bool                  ok     = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz && fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 &&
+			                fizz->m_close == 220 && stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 && stairs->m_close == 250 &&
+			                !find_gate( gates, "crusher_1_fizzler" ) && !find_gate( gates, "" );
+			if( !ok )
+				std::printf( "    fizzler and mover: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+			return ok;
+		}
+
+		// a portal placed, placed again elsewhere while up, and gone: each
+		// placement is a gate of whose portal it is, closed by the next.
+		bool test_portals( ) {
+			feed_t      feed;
+			const char* portal = "CProp_Portal";
+			const auto  handle = []( std::int64_t index ) {
+                return index | ( std::int64_t{ 5 } << 11 );
+			};
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.prop( 50, portal, "m_bIsPortal2", demos::prop_int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int, static_cast< std::int64_t >( demos::no_handle ) );
+			feed.packet( 300 );
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int, handle( 2 ) );
+			feed.origin( 50, portal, { 10.0f, 20.0f, 30.0f } );
+			feed.packet( 310 );
+			feed.origin( 50, portal, { 10.5f, 20.0f, 30.0f } );  // not moved: within a unit
+			feed.packet( 320 );
+			feed.origin( 50, portal, { 400.0f, 20.0f, 30.0f } );
+			feed.packet( 330 );
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.packet( 340 );
+
+			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
+			const gate_t*               first  = find_gate( gates, "orange portal 2" );
+			const gate_t*               second = find_gate( gates, "orange portal 2", 1 );
+			const bool                  ok     = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 && first->m_close == 330 &&
+			                first->m_owner == 2 && first->m_position.m_x == 10.0f && second && second->m_open == 330 && second->m_close == 340 &&
+			                second->m_position.m_x == 400.0f && second->m_kind == gate_kind_t::portal;
+			if( !ok )
+				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+			return ok;
+		}
+
+		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
+			gate_change_t made{ };
+			made.m_tick   = tick;
+			made.m_entity = entity;
+			made.m_kind   = gate_kind_t::door;
+			made.m_prop   = prop;
+			made.m_value  = value;
+			copy_text( made.m_name, name );
+			made.m_position = at;
+			made.m_seen     = seen;
+			return made;
+		}
+
+		// both demos' changes: the same one within gate_merge_ticks is one,
+		// at the earlier tick and seen by both; one demo's alone stays. a
+		// door's panels are one gate in their middle, opened by the first
+		// and closed by the first to close.
+		bool test_merge_and_doors( ) {
+			const std::uint8_t           blue = demos::seen_by_blue, orange = demos::seen_by_orange;
+			const gate_prop_t            sequence = gate_prop_t::sequence;
+			std::vector< gate_change_t > changes{
+			    change( 696, 265, "airlock_1-door1-upper_panel_1", sequence, 1, blue, { -704.0f, 32.0f, -448.0f } ),
+			    change( 702, 271, "airlock_1-door1-lower_panel_1", sequence, 1, blue, { -704.0f, -32.0f, -576.0f } ),
+			    change( 913, 265, "airlock_1-door1-upper_panel_1", sequence, 2, blue ),
+			    change( 919, 271, "airlock_1-door1-lower_panel_1", sequence, 2, blue ),
+			};
+			const std::vector< gate_change_t > other{
+			    change( 698, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange, { -704.0f, 32.0f, -448.0f } ),
+			    change( 885, 120, "@exit_door", gate_prop_t::playback_rate, 1, orange, { 1664.0f, -1216.0f, 0.0f } ),
+			    change( 1000, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange ),
+			};
+			demos::merge_changes( changes, other );
+			const bool merged = changes.size( ) == 6 && changes[ 0 ].m_tick == 696 && changes[ 0 ].m_seen == ( blue | orange ) && changes[ 2 ].m_tick == 885 &&
+			                    changes[ 2 ].m_seen == orange && changes.back( ).m_tick == 1000;
+
+			const std::vector< gate_t > gates = demos::gates_from( changes );
+			const gate_t*               door  = find_gate( gates, "airlock_1-door1" );
+			const gate_t*               again = find_gate( gates, "airlock_1-door1", 1 );
+			const gate_t*               exit  = find_gate( gates, "@exit_door" );
+			const bool                  doors = gates.size( ) == 3 && door && door->m_open == 696 && door->m_close == 913 && door->m_position.m_x == -704.0f &&
+			                   door->m_position.m_y == 0.0f && door->m_position.m_z == -512.0f && door->m_seen == ( blue | orange ) && again && again->m_open == 1000 &&
+			                   again->m_close == -1 && exit && exit->m_open == 885 && exit->m_kind == gate_kind_t::door && exit->m_seen == orange &&
+			                   std::strcmp( demos::gate_kind_name( gate_kind_t::fizzler ), "fizzler" ) == 0;
+			if( !( merged && doors ) )
+				std::printf( "    merge and doors: merged %d (%zu) doors %d (%zu)\n", merged, changes.size( ), doors, gates.size( ) );
+			return merged && doors;
+		}
+
+		// a coop demo without gate entities reads to its end with none; one
+		// whose packet can't be read is refused.
+		bool test_built_demo( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
+			add_coop_start( demo, 1 );
+			coop_packet_t packet{ };
+			packet.m_tick        = 100;
+			packet.m_server_tick = 1100;
+			packet.m_enters      = true;
+			packet.m_conditions  = 0;
+			add_coop_packet( demo, packet );
+			add_frame( demo, 7, 200 );
+			std::vector< gate_change_t > changes;
+			const bool                   read = demos::read_gate_changes( demo.data( ), demo.size( ), demos::seen_by_blue, changes ) && changes.empty( );
+
+			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 200 );
+			add_coop_start( broken, 1 );
+			add_frame( broken, 2, 100 );
+			add_int( broken, 1000 );  // a packet longer than the file
+			const bool refused = !demos::read_gate_changes( broken.data( ), broken.size( ), demos::seen_by_blue, changes );
+			if( !( read && refused ) )
+				std::printf( "    built demo: read %d refused %d\n", read, refused );
+			return read && refused;
+		}
+
+		// the board demos of the Lasers and Laser Crusher world records, from
+		// the client's board download (its demo cache, board_<id>.dem) in the
+		// folder P2SR_TEST_DEMOS names; skipped without it (CI has no board
+		// demos, and none are committed).
+		bool read_board_demo( const std::string& folder, const char* id, std::string& bytes ) {
+			return read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 );
+		}
+
+		bool replay_of( const std::string& folder, const char* id, const char* other, std::int32_t slot, recorded_partner::replay_demo_t& demo ) {
+			std::string bytes, other_bytes;
+			if( !read_board_demo( folder, id, bytes ) || !read_board_demo( folder, other, other_bytes ) ||
+			    !recorded_partner::read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, 0, demo ) )
+				return false;
+			const auto* other_data = reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) );
+			recorded_partner::share_timer( other_data, other_bytes.size( ), demo );
+			return recorded_partner::share_gates( other_data, other_bytes.size( ), demo ) && recorded_partner::share_outcomes( other_data, other_bytes.size( ), demo );
+		}
+
+		bool test_world_record_demos( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "67591", probe ) ) {
+				std::printf( "    world record gates: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+
+			// Lasers: RealCreative (blue, 67590) and unity (orange, 67591);
+			// the partner plays orange, whose demo has the timer.
+			recorded_partner::replay_demo_t lasers;
+			const bool                      lasers_read = replay_of( folder, "67591", "67590", 1, lasers );
+			const std::vector< gate_t >&    gates       = lasers.m_gates;
+			const gate_t*                   door1       = find_gate( gates, "airlock_1-door1" );
+			const gate_t*                   door2       = find_gate( gates, "airlock_1-door2" );
+			const gate_t*                   exit        = find_gate( gates, "@exit_door" );
+			const gate_t*                   stairs      = find_gate( gates, "move_stairs1" );
+			const gate_t*                   blue1       = find_gate( gates, "blue portal 1" );
+			const gate_t*                   blue2       = find_gate( gates, "blue portal 2" );
+			const gate_t*                   orange1     = find_gate( gates, "orange portal 1" );
+			const std::uint8_t              both        = demos::seen_by_blue | demos::seen_by_orange;
+			const bool                      lasers_ok =
+			    lasers_read && lasers.m_run_start == 321 && door1 && near_tick( door1->m_open, 680 ) && near_tick( door1->m_close, 897 ) && door1->m_seen == both && door2 &&
+			    near_tick( door2->m_open, 945 ) && door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) && exit->m_seen == both && stairs &&
+			    near_tick( stairs->m_open, 1291 ) && blue1 && near_tick( blue1->m_open, 554 ) && blue1->m_owner == 1 && blue2 && near_tick( blue2->m_open, 604 ) && orange1 &&
+			    near_tick( orange1->m_open, 520 ) && orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 && count_gates( gates, "@exit_door" ) == 1;
+			// #964: orange waits at each airlock door, the stairs and the exit
+			// door; at the first, long after it opened, and on the ground at
+			// 834 before it hops up to it at 841.
+			const auto hold = [ & ]( const gate_t* gate ) {
+				return gate ? recorded_partner::hold_tick( *gate, lasers.m_moments ) : -1;
+			};
+			const bool lasers_holds = hold( door1 ) == 834 && near_tick( hold( door2 ), 945 ) && near_tick( hold( stairs ), 1293 ) && near_tick( hold( exit ), 1373 );
+
+			// Laser Crusher: Nate (host, blue, 156180) and Lathil (guest,
+			// orange, 156179, without the timer); the partner plays orange.
+			recorded_partner::replay_demo_t crusher;
+			const bool                      crusher_read = replay_of( folder, "156179", "156180", 1, crusher );
+			const gate_t*                   crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
+			const bool                      crusher_ok   = crusher_read && crusher.m_run_start == 384 && crusher_exit && crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
+			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 && find_gate( crusher.m_gates, "orange portal 1" ) &&
+			                        !find_gate( crusher.m_gates, "blue portal 1" ) && recorded_partner::hold_tick( *crusher_exit, crusher.m_moments ) == 922;
+			if( !( lasers_ok && crusher_ok ) ) {
+				for( const recorded_partner::replay_demo_t* demo : { &lasers, &crusher } ) {
+					std::printf( "    %s gates (run start %d):\n", demo->m_map, demo->m_run_start );
+					for( const gate_t& gate : demo->m_gates )
+						std::printf( "      %s %s open %d close %d at %.0f %.0f %.0f owner %d seen %d\n", demos::gate_kind_name( gate.m_kind ), gate.m_name, gate.m_open, gate.m_close,
+						             static_cast< double >( gate.m_position.m_x ), static_cast< double >( gate.m_position.m_y ), static_cast< double >( gate.m_position.m_z ),
+						             gate.m_owner, gate.m_seen );
+				}
+			}
+			// #965: orange went through blue's second and third pairs of
+			// portals (at 790 and 1218), not its first; before its shots at
+			// 651, 1165 and 1288 it waits for blue's portal 2 (603), portal 1
+			// (1141) and blue taking turret 2 (1253).
+			std::vector< recorded_partner::run_hold_t > holds;
+			recorded_partner::run_holds( lasers, holds );
+			const auto has = [ & ]( const char* name, std::int32_t open, bool step ) {
+				return std::any_of( holds.begin( ), holds.end( ), [ & ]( const recorded_partner::run_hold_t& one ) {
+					return std::strcmp( one.m_gate.m_name, name ) == 0 && near_tick( one.m_gate.m_open, open ) && one.m_step == step;
+				} );
+			};
+			const auto portal_holds   = std::count_if( holds.begin( ), holds.end( ), []( const recorded_partner::run_hold_t& one ) {
+                return one.m_gate.m_kind == gate_kind_t::portal && !one.m_step;
+            } );
+			const bool lasers_portals = portal_holds == 4 && has( "blue portal 1", 750, false ) && has( "blue portal 2", 777, false ) && has( "blue portal 2", 1175, false ) &&
+			                            has( "blue portal 1", 1141, false ) && !has( "blue portal 1", 554, false ) && !has( "blue portal 2", 603, false ) &&
+			                            has( "blue portal 2", 603, true ) && has( "blue portal 1", 1141, true ) && has( "turret_2", 1253, true ) && holds.size( ) == 11;
+			if( !lasers_portals ) {
+				for( const recorded_partner::run_hold_t& one : holds )
+					std::printf( "      hold %d %s %s open %d after %d%s\n", one.m_tick, demos::gate_kind_name( one.m_gate.m_kind ), one.m_gate.m_name, one.m_gate.m_open,
+					             one.m_after, one.m_step ? " (step)" : "" );
+			}
+			if( !lasers_holds )
+				std::printf( "    lasers holds: %d %d %d %d\n", hold( door1 ), hold( door2 ), hold( stairs ), hold( exit ) );
+			return lasers_ok && lasers_holds && lasers_portals && crusher_ok;
+		}
+
+		// #963: where the partner waits for a gate: the last tick before its
+		// path comes within gate_reach after the gate opened, never before
+		// hold_after_open ticks after it; not at all when the path doesn't
+		// go there or the gate's place isn't known.
+		// a gate by name and kind, for a hold.
+		gate_t named( const char* name, gate_kind_t kind ) {
+			gate_t gate{ };
+			copy_text( gate.m_name, name );
+			gate.m_kind  = kind;
+			gate.m_close = -1;
+			return gate;
+		}
+
+		bool test_hold_tick( ) {
+			using namespace recorded_partner;
+			std::vector< demos::demo_moment_t > moments;
+			for( std::int32_t tick = 0; tick <= 100; ++tick ) {
+				demos::demo_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_position = { -200.0f + 5.0f * static_cast< float >( tick ), 0.0f, 0.0f };
+				moments.push_back( moment );
+			}
+			gate_t door{ };
+			copy_text( door.m_name, "@exit_door" );
+			door.m_kind     = gate_kind_t::door;
+			door.m_open     = 50;
+			door.m_position = { 100.0f, 0.0f, 0.0f };
+			// already within reach when it opens: 2 ticks after.
+			const bool waiting = hold_tick( door, moments ) == 52;
+			// coming within reach of it at 55 (x 75), after it opened at 10.
+			door.m_position     = { 200.0f, 0.0f, 0.0f };
+			door.m_open         = 10;
+			const bool reaching = hold_tick( door, moments ) == 54;
+			door.m_position     = { 2000.0f, 0.0f, 0.0f };
+			const bool away     = hold_tick( door, moments ) == -1;
+			door.m_position     = { };
+			const bool unknown  = hold_tick( door, moments ) == -1;
+			// #964: hopping (up or down from 40) to within reach at 55: the
+			// last moment on the ground, 46; none since the opening: as before.
+			door.m_position = { 200.0f, 0.0f, 0.0f };
+			for( demos::demo_moment_t& moment : moments )
+				moment.m_velocity.m_z = moment.m_tick >= 40 && moment.m_tick != 46 ? 200.0f : 0.0f;
+			const bool hopping   = hold_tick( door, moments ) == 46;
+			door.m_open          = 50;
+			const bool no_ground = hold_tick( door, moments ) == 54;
+			door.m_open          = 10;
+			for( demos::demo_moment_t& moment : moments )
+				moment.m_velocity.m_z = 0.0f;
+			// #965: the player's portal opens a portal gate: the same one of
+			// the pair, near the run's; the partner's own doesn't; nor does a
+			// portal a pickup or another kind.
+			gate_t portal     = door;
+			portal.m_kind     = gate_kind_t::portal;
+			portal.m_portal   = 2;
+			portal.m_position = { 100.0f, 0.0f, 0.0f };
+			portal_placed_event_t placed{ };
+			placed.m_player      = 0;
+			placed.m_portal      = 1;
+			placed.m_position    = { 130.0f, 20.0f, 0.0f };
+			const bool player    = opens( portal, placed, 1 );
+			placed.m_portal      = 0;
+			const bool other_one = opens( portal, placed, 1 );
+			placed.m_portal      = 1;
+			placed.m_player      = 1;
+			const bool own       = opens( portal, placed, 1 );
+			placed.m_player      = 0;
+			placed.m_position    = { 171.0f, 0.0f, 0.0f };
+			const bool far       = opens( portal, placed, 1 );
+			const bool kinds     = player && !other_one && !own && !far && !opens( door, placed, 1 ) &&
+			                   opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Use" ) &&
+			                   !opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Disable" ) &&
+			                   !opens( "turret_2", gate_kind_t::pickup, "turret_3", "npc_portal_turret_floor", "Use" ) &&
+			                   !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Use" );
+			// #964: what opens each kind in our game. #1000: in any case (the
+			// game's string pool keeps the first spelling), and a prop exit
+			// door's SetAnimation open.
+			const gate_kind_t door_kind = gate_kind_t::door, mover = gate_kind_t::mover;
+			const char*       airlock = "airlock_1-door1";
+			const bool        doors   = opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Open" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "LockOpen" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Close" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "open" ) &&
+			                   opens( "@exit_door", door_kind, "@Exit_Door", "prop_testchamber_door", "OPEN" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetAnimation", "open" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetAnimation", "close" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door-frame", "prop_dynamic", "SetAnimation", "open" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetDefaultAnimation", "open_idle" ) &&
+			                   opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Enable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door1-push_door", "trigger_push", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door2-airlock_player_block", "func_brush", "Disable" ) &&
+			                   !opens( airlock, door_kind, "airlock_1-door10-airlock_player_block", "func_brush", "Disable" );
+			const bool others = opens( "fizzler", gate_kind_t::fizzler, "fizzler", "trigger_portal_cleanser", "Disable" ) &&
+			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler", "trigger_portal_cleanser", "Enable" ) &&
+			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler-brush", "func_brush", "Disable" ) &&
+			                    opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Close" ) && opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Open" ) &&
+			                    opens( "move_stairs1", mover, "move_stairs1", "func_door", "open" ) &&
+			                    !opens( "move_stairs1", mover, "move_stairs10", "func_movelinear", "Close" ) &&
+			                    !opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "SetSpeed" ) &&
+			                    !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Open" );
+			if( !( waiting && reaching && away && unknown && hopping && no_ground && kinds && doors && others ) )
+				std::printf( "    hold tick: waiting %d reaching %d (%d) away %d unknown %d hopping %d no ground %d kinds %d doors %d others %d\n", waiting, reaching, hold_tick( door, moments ), away, unknown,
+				             hopping, no_ground, kinds, doors, others );
+			return waiting && reaching && away && unknown && hopping && no_ground && kinds && doors && others;
+		}
+
+		// a run 100 ticks long from the server's 600: it walks a unit a tick
+		// along x, its view's yaw the ticks into the run, crouched from 615.
+		recorded_partner::replay_demo_t walking_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				const float      into = static_cast< float >( tick - 600 );
+				demos::usercmd_t command{ };
+				command.m_angles  = { 0.0f, into, 0.0f };
+				command.m_forward = 1.0f;
+				command.m_buttons = tick >= 615 ? button_duck | button_jump : 0u;
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+			return demo;
+		}
+
+		struct hold_rig_t {
+			recorded_partner::Replay   m_replay;
+			command_source_fn_t        m_source{ };
+			void*                      m_source_context{ };
+			std::vector< std::string > m_signals;
+			bool                       m_moved{ };  // the last teleport moved it
+			vector_t                   m_moved_to{ };
+			vector_t                   m_velocity{ };  // the last teleport's
+
+			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
+				recorded_partner::replay_sources_t sources{ };
+				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
+					auto& rig            = *static_cast< hold_rig_t* >( context );
+					rig.m_source         = source;
+					rig.m_source_context = source_context;
+					return true;
+				};
+				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* velocity ) {
+					auto& rig   = *static_cast< hold_rig_t* >( context );
+					rig.m_moved = position != nullptr;
+					if( position )
+						rig.m_moved_to = *position;
+					if( velocity )
+						rig.m_velocity = *velocity;
+					return true;
+				};
+				sources.m_run = []( void* context, const char* command ) {
+					static_cast< hold_rig_t* >( context )->m_signals.emplace_back( command );
+					return true;
+				};
+				sources.m_context = this;
+				m_replay.set_sources( sources, "test" );
+				recorded_partner::partner_signal_t ping{ };
+				ping.m_tick    = 630;
+				ping.m_command = "ping";
+				demo.m_signals.push_back( ping );
+				m_replay.use( demo, 0 );
+			}
+			player_command_t command( std::int32_t tick ) {
+				player_command_t made{ };
+				m_source( m_source_context, tick, made );
+				return made;
+			}
+			// the server's ticks from first to last followed, the player on
+			// its run.
+			void follow( std::int32_t first, std::int32_t last ) {
+				for( std::int32_t tick = first; tick <= last; ++tick ) {
+					player_state_t player{ };
+					player.m_known    = true;
+					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					m_replay.follow( tick, player, 16, true );
+				}
+			}
+		};
+
+		// #963: the run waits at a hold until its gate opens in our game:
+		// still there, with the run's view and crouch, its signals waiting
+		// too; then on from there, later by the time waited. a gate open
+		// before the run gets there isn't waited for; each start waits again;
+		// a hold by ticks lets go by itself.
+		bool test_replay_holds( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 620, named( "@exit_door", gate_kind_t::door ) );
+			replay.hold( 640, 3 );
+			const bool started = replay.start( 1000 ) && rig.m_source;
+
+			// our 1020 is the run's 620: it waits there, five ticks.
+			rig.follow( 1000, 1025 );
+			const player_command_t still   = rig.command( 1026 );
+			const bool             waiting = replay.waited( ) == 5 && replay.player_tick( 1025 ) == 620 && still.m_forward == 0.0f && still.m_angles.m_y == 20.0f &&
+			                     still.m_buttons == button_duck && replay.holds( )[ 0 ].m_waiting && replay.holds( )[ 0 ].m_waited == 5;
+			replay.gate_opened( "@other_door", "prop_testchamber_door", "Open", 1025 );
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Close", 1025 );
+			const bool other = !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1025 );
+			// on from 621 at our 1026, the ping at the run's 630 at our 1035.
+			rig.follow( 1026, 1034 );
+			const bool no_ping = rig.m_signals.empty( );
+			rig.follow( 1035, 1035 );
+			const player_command_t going  = rig.command( 1036 );
+			const bool             opened = other && replay.holds( )[ 0 ].m_open && going.m_forward == 1.0f && going.m_angles.m_y == 31.0f && no_ping &&
+			                    rig.m_signals.size( ) == 1 && replay.waited( ) == 5;
+			// the run's 640 at our 1045: three ticks there by themselves.
+			rig.follow( 1036, 1049 );
+			const bool timed = replay.waited( ) == 8 && replay.holds( )[ 1 ].m_open && replay.player_tick( 1049 ) == 641;
+
+			// a restart waits again; a gate opened before it gets there isn't waited for.
+			const bool again = replay.start( 2000 ) && replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_opened == -1;
+			replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 2000 );
+			rig.follow( 2000, 2030 );
+			const bool open_before = replay.waited( ) == 0 && !replay.holds( )[ 0 ].m_waiting && replay.player_tick( 2030 ) == 630;
+
+			// the run got to its hold 10 ticks after the door opened: a door
+			// opened 8 ticks before the run gets there is waited for 2 more,
+			// so the run's next tick is 11 after it opened, as in the run.
+			hold_rig_t later;
+			later.m_replay.hold( 620, named( "@exit_door", gate_kind_t::door ), 10 );
+			later.m_replay.start( 1000 );
+			later.follow( 1000, 1011 );
+			later.m_replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1012 );
+			later.follow( 1012, 1023 );
+			const bool after = later.m_replay.waited( ) == 2 && later.m_replay.player_tick( 1023 ) == 621 && later.m_replay.holds( )[ 0 ].m_open;
+			if( !( started && waiting && opened && timed && again && open_before && after ) )
+				std::printf( "    replay holds: started %d waiting %d (%d, %.0f %.0f %u) opened %d (%.0f %.0f, %zu signals) timed %d (%d) again %d open before %d (%d) after %d (%d)\n",
+				             started, waiting, replay.waited( ), static_cast< double >( still.m_forward ), static_cast< double >( still.m_angles.m_y ), still.m_buttons, opened,
+				             static_cast< double >( going.m_forward ), static_cast< double >( going.m_angles.m_y ), rig.m_signals.size( ), timed, replay.waited( ), again,
+				             open_before, replay.player_tick( 2030 ), after, later.m_replay.waited( ) );
+			return started && waiting && opened && timed && again && open_before && after;
+		}
+
+		// #964: two gates at one hold: it goes on once both are open. waiting,
+		// it turns toward the other player near it, a little each tick, and
+		// eases back to the run's view once it goes on.
+		bool test_two_gates_and_idle( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 620, named( "airlock_1-door1", gate_kind_t::door ) );
+			replay.hold( 620, named( "fizzler", gate_kind_t::fizzler ) );
+			player_state_t other{ };
+			other.m_known    = true;
+			other.m_position = { 20.0f, 100.0f, 0.0f };
+			replay.watch( other );
+			const bool started = replay.start( 1000 ) && rig.m_source;
+
+			// our 1020 is the run's 620; the run looks at yaw 20 there, the
+			// other player is at yaw 90.
+			rig.follow( 1000, 1030 );
+			const float turning = rig.command( 1031 ).m_angles.m_y;
+			replay.gate_opened( "airlock_1-door1-airlock_player_block", "func_brush", "Disable", 1030 );
+			rig.follow( 1031, 1100 );
+			const player_command_t watching = rig.command( 1101 );
+			const bool             one_open = replay.holds( )[ 0 ].m_open && !replay.holds( )[ 1 ].m_open && replay.player_tick( 1100 ) == 620;
+			const bool             turned   = turning > 20.0f && turning <= 20.0f + idle_turn * 12.0f && std::fabs( watching.m_angles.m_y - 90.0f ) < 0.01f && watching.m_forward == 0.0f;
+			replay.gate_opened( "fizzler", "trigger_portal_cleanser", "Disable", 1100 );
+			rig.follow( 1101, 1103 );
+			const float easing = rig.command( 1104 ).m_angles.m_y;
+			const float run    = static_cast< float >( replay.player_tick( 1103 ) - 600 );
+			rig.follow( 1104, 1130 );
+			const player_command_t back  = rig.command( 1131 );
+			const bool             going = replay.holds( )[ 1 ].m_open && easing > run && easing < 90.0f && back.m_forward == 1.0f &&
+			                   back.m_angles.m_y == static_cast< float >( replay.player_tick( 1131 ) - 600 );
+			if( !( started && one_open && turned && going ) )
+				std::printf( "    two gates and idle: started %d one open %d (%d) turned %d (%.1f %.1f) going %d (%.1f against %.1f, %.1f)\n", started, one_open,
+				             replay.player_tick( 1100 ), turned, static_cast< double >( turning ), static_cast< double >( watching.m_angles.m_y ), going,
+				             static_cast< double >( easing ), static_cast< double >( run ), static_cast< double >( back.m_angles.m_y ) );
+			return started && one_open && turned && going;
+		}
+
+		// #965: where the run went through a portal, a player already through
+		// it (the run's packets come every few ticks) isn't pulled back to its
+		// entry; one that missed it is, to its exit.
+		bool test_through_portal( ) {
+			using namespace recorded_partner;
+			recorded_partner::replay_demo_t demo = walking_run( );
+			for( demos::demo_moment_t& moment : demo.m_moments ) {
+				if( moment.m_tick > 650 )
+					moment.m_position.m_x += 950.0f;
+			}
+			hold_rig_t rig( demo );
+			Replay&    replay  = rig.m_replay;
+			const bool started = replay.start( 1000 );
+			const auto follow  = [ & ]( std::int32_t tick, float x ) {
+                player_state_t player{ };
+                player.m_known    = true;
+                player.m_position = { x, 0.0f, 0.0f };
+                return replay.follow( tick, player, 16, false );
+			};
+			bool walked = true;
+			for( std::int32_t tick = 1000; tick < 1050; ++tick )
+				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none;
+			// the run's 650 is still the entry; the player is out already.
+			const bool through = follow( 1050, 1001.0f ) == follow_t::none && replay.pull_backs( ) == 0;
+			// stuck at the entry once the run is out: back to the exit.
+			const bool missed = follow( 1051, 50.0f ) == follow_t::pulled_back && replay.pull_backs( ) == 1 && replay.pulled_by( ) > 900.0f;
+			if( !( started && walked && through && missed ) )
+				std::printf( "    through a portal: started %d walked %d through %d missed %d (%u, %.0f)\n", started, walked, through, missed, replay.pull_backs( ),
+				             static_cast< double >( replay.pulled_by( ) ) );
+			return started && walked && through && missed;
+		}
+
+		// #965: waiting, the partner never stands in the other player: with
+		// them in its spot it waits back along its run where it is clear of
+		// them (put there at once if it is in them), and once they are well
+		// away it walks to its spot again, no faster than clear_speed and
+		// never pulled back. not back through a portal, nor to a spot in the air.
+		bool test_wait_clear_of_player( ) {
+			using namespace recorded_partner;
+			const replay_demo_t walk = walking_run( );
+			vector_t            spot{ };
+			const bool          found = clear_spot( walk.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot ) && spot.m_x == 1.0f;
+			const bool          clear = clear_spot( walk.m_moments, 640, { 200.0f, 0.0f, 0.0f }, spot ) && spot.m_x == 40.0f;
+			// in the air above its path, or on a floor below it.
+			const bool    above  = clear_spot( walk.m_moments, 640, { 60.0f, 10.0f, 30.0f }, spot ) && spot.m_x == 21.0f;
+			const bool    below  = clear_spot( walk.m_moments, 640, { 40.0f, 0.0f, -80.0f }, spot ) && spot.m_x == 40.0f;
+			replay_demo_t portal = walk;
+			for( demos::demo_moment_t& moment : portal.m_moments ) {
+				if( moment.m_tick > 620 )
+					moment.m_position.m_x += 950.0f;
+			}
+			const bool    no_portal = !clear_spot( portal.m_moments, 640, { 990.0f, 10.0f, 0.0f }, spot );
+			replay_demo_t jumping   = walk;
+			for( demos::demo_moment_t& moment : jumping.m_moments ) {
+				if( moment.m_tick <= 610 )
+					moment.m_velocity.m_z = 50.0f;
+			}
+			const bool no_air = !clear_spot( jumping.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot );
+
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 640, named( "@exit_door", gate_kind_t::door ) );
+			const bool started = replay.start( 1000 ) && rig.m_source;
+			rig.follow( 1000, 1045 );
+			const auto at = [ & ]( std::int32_t tick, float x ) {
+				player_state_t partner{ };
+				partner.m_known    = true;
+				partner.m_position = { x, 0.0f, 0.0f };
+				return replay.follow( tick, partner, 16, true );
+			};
+			player_state_t other{ };
+			other.m_known    = true;
+			other.m_position = { 40.0f, 10.0f, 0.0f };
+			replay.watch( other );
+			// in them already: put clear at once, not a pull-back.
+			const bool back  = at( 1046, 40.0f ) == follow_t::none && rig.m_moved && rig.m_moved_to.m_x == 1.0f && rig.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
+			const bool stays = at( 1047, 1.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x ) < 0.01f;
+			// a little away, still near: it stays clear.
+			other.m_position = { 70.0f, 10.0f, 0.0f };
+			replay.watch( other );
+			const bool near  = at( 1048, 1.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x ) < 0.01f;
+			other.m_position = { 200.0f, 0.0f, 0.0f };
+			replay.watch( other );
+			const bool again = at( 1049, 1.0f ) == follow_t::none && !rig.m_moved && std::fabs( rig.m_velocity.m_x - clear_speed ) < 0.01f && replay.pull_backs( ) == 0;
+			if( !( found && clear && above && below && no_portal && no_air && started && back && stays && near && again ) )
+				std::printf( "    wait clear: found %d (%.0f) clear %d above %d below %d portal %d air %d started %d back %d (%.0f, %u) stays %d near %d again %d\n", found,
+				             static_cast< double >( spot.m_x ), clear, above, below, no_portal, no_air, started, back, static_cast< double >( rig.m_velocity.m_x ), replay.pull_backs( ),
+				             stays, near, again );
+			return found && clear && above && below && no_portal && no_air && started && back && stays && near && again;
+		}
+
+		// a run 800 ticks long from the server's 600: 4 units a tick along x,
+		// on the ground, its view's yaw the ticks into the run.
+		recorded_partner::replay_demo_t long_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 1400; ++tick ) {
+				const float      into = static_cast< float >( tick - 600 );
+				demos::usercmd_t command{ };
+				command.m_angles  = { 0.0f, into, 0.0f };
+				command.m_forward = 1.0f;
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( { tick, { 4.0f * into, 0.0f, 0.0f }, { 240.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+			return demo;
+		}
+
+		demos::gate_t door_at( const char* name, float x ) {
+			demos::gate_t gate = named( name, gate_kind_t::door );
+			gate.m_position    = { x, 0.0f, 0.0f };
+			return gate;
+		}
+
+		// #967: where a skip ahead goes. the hold the player waits at, only
+		// past open gates; it lands on the ground, short of the partner's own
+		// shots and uses and of a gate no hold waits for, and not for less
+		// than skip_least.
+		bool test_skip_landing( ) {
+			using namespace recorded_partner;
+			const replay_demo_t run = long_run( );
+			// door A at the run's 700 (x 400), the exit door at 1300 (x 2800).
+			std::vector< replay_hold_t > holds( 2 );
+			holds[ 0 ].m_tick   = 700;
+			holds[ 0 ].m_ticks  = -1;
+			holds[ 0 ].m_gate   = door_at( "door_a", 420.0f );
+			holds[ 0 ].m_opened = -1;
+			holds[ 1 ].m_tick   = 1300;
+			holds[ 1 ].m_ticks  = -1;
+			holds[ 1 ].m_gate   = door_at( "@exit_door", 2820.0f );
+			holds[ 1 ].m_opened = -1;
+			const vector_t at_exit{ 2900.0f, 0.0f, 0.0f };
+			const bool     closed = skip_hold( holds, run.m_moments, 650, at_exit ) == nullptr;
+			holds[ 0 ].m_opened   = 1000;
+			const bool open       = skip_hold( holds, run.m_moments, 650, at_exit ) == &holds[ 1 ];
+			// near the partner's spot there, not the door's middle; nowhere near.
+			const bool spot    = skip_hold( holds, run.m_moments, 650, { 2600.0f, 0.0f, 0.0f } ) == &holds[ 1 ];
+			const bool nowhere = skip_hold( holds, run.m_moments, 650, { 2000.0f, 0.0f, 0.0f } ) == nullptr;
+			// at door A, still ahead; past it, the exit door.
+			const bool first = skip_hold( holds, run.m_moments, 650, { 420.0f, 0.0f, 0.0f } ) == &holds[ 0 ] &&
+			                   skip_hold( holds, run.m_moments, 700, at_exit ) == &holds[ 1 ];
+			// a hold by ticks (the test's slow drive) is no gate to wait at, and closed.
+			std::vector< replay_hold_t > timed = holds;
+			timed[ 0 ].m_ticks                 = 30;
+			const bool by_ticks                = skip_hold( timed, run.m_moments, 650, at_exit ) == nullptr;
+
+			const bool    straight                         = skip_landing( run, holds, 831, 1300 ) == 1300;
+			replay_demo_t pressing                         = run;
+			pressing.m_commands[ 400 ].m_command.m_buttons = button_use;  // the run's 1000
+			const bool    use                              = skip_landing( pressing, holds, 831, 1300 ) == 1000 - skip_lead;
+			replay_demo_t opening                          = run;
+			opening.m_gates.push_back( door_at( "@other_door", 3000.0f ) );
+			opening.m_gates.back( ).m_open = 1100;
+			opening.m_gates.push_back( door_at( "@exit_door", 2820.0f ) );
+			opening.m_gates.back( ).m_open = 1050;
+			const bool    gate             = skip_landing( opening, holds, 831, 1300 ) == 1100 - skip_lead;
+			replay_demo_t hopping          = run;
+			for( demos::demo_moment_t& moment : hopping.m_moments ) {
+				if( moment.m_tick >= 1250 )
+					moment.m_velocity.m_z = 50.0f;
+			}
+			const bool ground    = skip_landing( hopping, holds, 831, 1300 ) == 1249;
+			const bool too_short = skip_landing( run, holds, 1250, 1300 ) == -1 && skip_landing( pressing, holds, 950, 1300 ) == -1;
+			if( !( closed && open && spot && nowhere && first && by_ticks && straight && use && gate && ground && too_short ) )
+				std::printf( "    skip landing: closed %d open %d spot %d nowhere %d first %d by ticks %d straight %d (%d) use %d (%d) gate %d (%d) ground %d (%d) short %d\n", closed, open,
+				             spot, nowhere, first, by_ticks, straight, skip_landing( run, holds, 831, 1300 ), use, skip_landing( pressing, holds, 831, 1300 ), gate,
+				             skip_landing( opening, holds, 831, 1300 ), ground, skip_landing( hopping, holds, 831, 1300 ), too_short );
+			return closed && open && spot && nowhere && first && by_ticks && straight && use && gate && ground && too_short;
+		}
+
+		// #967: Skip ahead to me in a replay. off, nothing changes; on, the
+		// other player waiting at the exit door while door A before it is
+		// closed changes nothing either: the partner waits at door A, never
+		// past it. their wait counts meanwhile, so once door A opens the
+		// partner is put at its spot before the exit door, still, and waits
+		// there: not a pull-back, and the time waited stays what it was.
+		bool test_skip_ahead( ) {
+			using namespace recorded_partner;
+			// the skips, the last one's server tick, and where it put the partner and how fast.
+			struct skips_t {
+				std::int32_t m_count{ };
+				std::int32_t m_at{ -1 };
+				bool         m_moved{ };
+				vector_t     m_to{ };
+				vector_t     m_velocity{ };
+			};
+			const auto run_skip = [ & ]( bool skip, skips_t& skips, hold_rig_t& rig ) {
+				Replay& replay = rig.m_replay;
+				replay.hold( 700, door_at( "door_a", 420.0f ) );
+				replay.hold( 1300, door_at( "@exit_door", 2820.0f ) );
+				replay.set_skip( skip );
+				player_state_t other{ };
+				other.m_known    = true;
+				other.m_position = { 2900.0f, 0.0f, 0.0f };
+				replay.watch( other );
+				replay.start( 1000 );
+				for( std::int32_t tick = 1000; tick <= 1600; ++tick ) {
+					if( tick == 1300 )
+						replay.gate_opened( "door_a", "prop_testchamber_door", "Open", tick );
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { 4.0f * static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					if( replay.follow( tick, partner, 16, true ) == follow_t::skipped )
+						skips = { skips.m_count + 1, tick, rig.m_moved, rig.m_moved_to, rig.m_velocity };
+				}
+			};
+			hold_rig_t off_rig( long_run( ) );
+			skips_t    off_skips;
+			run_skip( false, off_skips, off_rig );
+			// door A at our 1100 to 1300; then on, the run's 900 at our 1500.
+			const bool off = off_skips.m_count == 0 && off_rig.m_replay.skipped( ) == 0 && off_rig.m_replay.waited( ) == 200 && off_rig.m_replay.player_tick( 1600 ) == 1000;
+
+			hold_rig_t on_rig( long_run( ) );
+			skips_t    skips;
+			run_skip( true, skips, on_rig );
+			const std::int32_t at     = skips.m_at;
+			const Replay&      replay = on_rig.m_replay;
+			// the partner waits at door A from our 1100, the run's 700, and the
+			// player at the exit door all along; door A opens at our 1300, and
+			// at 1301, the run's 701, it skips to 1300.
+			const bool skipped = skips.m_count == 1 && at == 1301 && replay.skipped( ) == 1300 - 701 && skips.m_moved && skips.m_to.m_x == 2800.0f &&
+			                     skips.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
+			const bool waits = replay.holds( )[ 0 ].m_open && replay.holds( )[ 1 ].m_waiting && replay.player_tick( 1600 ) == 1300 && replay.waited( ) == 200 + 1600 - at;
+			if( !( off && skipped && waits ) )
+				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f %.0f, %u) waits %d (%d, %d)\n", off, off_skips.m_count, off_rig.m_replay.waited( ),
+				             off_rig.m_replay.player_tick( 1600 ), skipped, skips.m_count, at, replay.skipped( ), static_cast< double >( skips.m_to.m_x ),
+				             static_cast< double >( skips.m_velocity.m_x ), replay.pull_backs( ),
+				             waits, replay.player_tick( 1600 ), replay.waited( ) );
+			return off && skipped && waits;
+		}
+
+		// #966: a map's gate list: labels, skips and gates of its own; a
+		// gate of its own needs a kind and a position.
+		bool test_map_gates( ) {
+			using namespace recorded_partner;
+			std::vector< map_gate_t > list;
+			std::string               error;
+			const bool                read = read_map_gates( R"({ "version": 1, "map": "x", "gates": [
+				{ "name": "move_stairs1", "label": "the stairs" },
+				{ "name": "skipped", "skip": true },
+				{ "name": "door_far", "kind": "door", "position": [ 60, 0, 0 ] } ] })",
+			                                                 list, error ) &&
+			                  list.size( ) == 3 && list[ 0 ].m_label == "the stairs" && !list[ 0 ].m_add && list[ 1 ].m_skip && list[ 2 ].m_add &&
+			                  list[ 2 ].m_kind == gate_kind_t::door && list[ 2 ].m_position.m_x == 60.0f;
+			std::vector< map_gate_t > bad;
+			const bool                refused = !read_map_gates( R"({ "version": 2, "gates": [ ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "name": "a", "kind": "door" } ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "name": "a", "kind": "window", "position": [ 1, 2, 3 ] } ] })", bad, error ) &&
+			                     !read_map_gates( R"({ "version": 1, "gates": [ { "label": "no name" } ] })", bad, error ) && !read_map_gates( "[", bad, error );
+
+			// the walk goes x 0 to 99 from the run's 600: the skipped gate's
+			// hold goes, the added door is waited for before the path comes
+			// within gate_reach, from the run's start on.
+			const replay_demo_t       walk = walking_run( );
+			std::vector< run_hold_t > holds{ { 650, named( "skipped", gate_kind_t::door ), 0, false }, { 640, named( "move_stairs1", gate_kind_t::mover ), 2, false } };
+			apply_map_gates( list, walk, holds );
+			const bool applied = holds.size( ) == 2 && holds[ 0 ].m_tick == 602 && std::strcmp( holds[ 0 ].m_gate.m_name, "door_far" ) == 0 &&
+			                     holds[ 0 ].m_gate.m_open == 600 && holds[ 1 ].m_tick == 640;
+
+			char       text[ 128 ];
+			const auto cue = [ & ]( const char* name, gate_kind_t kind, const char* expected ) {
+				wait_cue( named( name, kind ), list, text, sizeof( text ) );
+				return std::strcmp( text, expected ) == 0;
+			};
+			const bool cues = cue( "move_stairs1", gate_kind_t::mover, "Partner waiting for the stairs" ) && cue( "@exit_door", gate_kind_t::door, "Partner waiting for the exit door" ) &&
+			                  cue( "airlock_1-door2", gate_kind_t::door, "Partner waiting for airlock door 2" ) &&
+			                  cue( "airlock_1-door2-x", gate_kind_t::door, "Partner waiting for a door" ) &&
+			                  cue( "blue portal 1", gate_kind_t::portal, "Partner waiting for your portal" ) &&
+			                  cue( "turret_2", gate_kind_t::pickup, "Partner waiting for you to pick up something" ) &&
+			                  cue( "fizzler_1", gate_kind_t::fizzler, "Partner waiting for a fizzler" );
+			if( !( read && refused && applied && cues ) )
+				std::printf( "    map gates: read %d (%s) refused %d applied %d (%zu) cues %d (%s)\n", read, error.c_str( ), refused, applied, holds.size( ), cues, text );
+			return read && refused && applied && cues;
+		}
+
+		// #1000: a hold whose gate never opens in our game lets go
+		// hold_give_up ticks past the run's own lead there, and the run goes
+		// on; one that opens in time doesn't.
+		bool test_hold_gives_up( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			Replay&    replay = rig.m_replay;
+			replay.hold( 620, named( "@exit_door", gate_kind_t::door ), 10 );
+			const bool started = replay.start( 1000 );
+			// our 1020 is the run's 620: it waits there, 10 + hold_give_up ticks.
+			const std::int32_t last = 1020 + 10 + hold_give_up;
+			rig.follow( 1000, last );
+			const bool waiting = !replay.holds( )[ 0 ].m_open && replay.holds( )[ 0 ].m_waiting && replay.player_tick( last ) == 620;
+			rig.follow( last + 1, last + 5 );
+			const bool gave_up = replay.holds( )[ 0 ].m_open && replay.waited( ) == 10 + hold_give_up + 1 && replay.player_tick( last + 5 ) == 624;
+
+			hold_rig_t opened;
+			opened.m_replay.hold( 620, named( "@exit_door", gate_kind_t::door ), 10 );
+			opened.m_replay.start( 1000 );
+			opened.follow( 1000, 1100 );
+			opened.m_replay.gate_opened( "@exit_door", "prop_testchamber_door", "Open", 1100 );
+			opened.follow( 1101, 1120 );
+			const bool in_time = opened.m_replay.holds( )[ 0 ].m_open && opened.m_replay.waited( ) == 90;
+			if( !( started && waiting && gave_up && in_time ) )
+				std::printf( "    hold gives up: started %d waiting %d gave up %d (%d, %d) in time %d (%d)\n", started, waiting, gave_up, replay.waited( ),
+				             replay.player_tick( last + 5 ), in_time, opened.m_replay.waited( ) );
+			return started && waiting && gave_up && in_time;
+		}
+
+		// #1004: the console lines that set up an outcome's relay and do it
+		// for the player, and the relay's parameter read back.
+		bool test_outcome_commands( ) {
+			using namespace recorded_partner;
+			partner_outcome_t press{ };
+			press.m_tick     = 682;
+			press.m_kind     = outcome_kind_t::press;
+			press.m_entity   = 110;
+			press.m_position = { 4040.0f, -470.5f, 160.0f };
+			copy_text( press.m_name, sizeof( press.m_name ), "button_fling_1" );
+			partner_outcome_t pickup = press;
+			pickup.m_kind            = outcome_kind_t::pickup;
+			pickup.m_entity          = 49;
+			pickup.m_name[ 0 ]       = '\0';
+			partner_outcome_t portal = press;
+			portal.m_kind            = outcome_kind_t::portal;
+			portal.m_entity          = -1;
+			const vector_t at{ 1.0f, 2.0f, 3.0f };
+			const auto     has = []( const std::string& text, const char* part ) {
+                return text.find( part ) != std::string::npos;
+			};
+
+			std::string relay, ball, none, quoted, line;
+			const bool  relays = relay_command( press, 1, nullptr, at, relay ) && has( relay, R"(FindByNameNearest("button_fling_1",Vector(4040.00,-470.50,160.00),64))" ) &&
+			                    has( relay, "OnPressed p2sr_outcome:FireUser4:p2sr 1 110 1:0:-1" ) && has( relay, "OnUnPressed p2sr_outcome:FireUser4:p2sr 1 110 0:0:-1" ) &&
+			                    relay_command( pickup, 0, "prop_weighted_cube", at, ball ) &&
+			                    has( ball, R"(FindByClassnameNearest("prop_weighted_cube",Vector(1.00,2.00,3.00),32))" ) &&
+			                    has( ball, "OnPhysGunPickup p2sr_outcome:FireUser4:p2sr 0 49 1:0:-1" ) && has( ball, "OnPhysGunDrop" ) &&
+			                    !relay_command( portal, 1, nullptr, at, none ) && !relay_command( press, 2, nullptr, at, none ) &&
+			                    !relay_command( pickup, 0, nullptr, at, none );
+			partner_outcome_t bad = press;
+			copy_text( bad.m_name, sizeof( bad.m_name ), "a\"b" );
+			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) && !deliver_command( bad, 1, nullptr, at, quoted );
+
+			const auto delivers = [ & ]( outcome_kind_t kind, const char* part ) {
+				partner_outcome_t one = kind == outcome_kind_t::pickup || kind == outcome_kind_t::drop ? pickup : press;
+				one.m_kind            = kind;
+				return deliver_command( one, 1, "prop_weighted_cube", at, line ) && has( line, part ) && has( line, player_script( 1 ) );
+			};
+			const bool delivered = delivers( outcome_kind_t::press, R"("PressIn","",0,)" ) && delivers( outcome_kind_t::release, R"("PressOut","",0,)" ) &&
+			                       delivers( outcome_kind_t::use, R"("Use","",0,)" ) && delivers( outcome_kind_t::pickup, R"("Use","",0,)" ) &&
+			                       delivers( outcome_kind_t::drop, R"("ForceDropPhysObjects")" ) && !deliver_command( portal, 1, nullptr, at, line );
+
+			std::int32_t slot{ -1 }, entity{ -1 };
+			bool         down{ };
+			const bool   heard = relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1", slot, entity, down ) && slot == 1 && entity == 110 && down &&
+			                   relay_heard( "P2SR_OUTCOME", "fireuser4", "p2sr 0 49 0", slot, entity, down ) && slot == 0 && entity == 49 && !down &&
+			                   !relay_heard( "other", "FireUser4", "p2sr 1 110 1", slot, entity, down ) &&
+			                   !relay_heard( "p2sr_outcome", "FireUser1", "p2sr 1 110 1", slot, entity, down ) &&
+			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 2 110 1", slot, entity, down ) &&
+			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1 2", slot, entity, down ) &&
+			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110", slot, entity, down ) &&
+			                   !relay_heard( "p2sr_outcome", "FireUser4", nullptr, slot, entity, down );
+			if( !( relays && refused && delivered && heard ) )
+				std::printf( "    outcome commands: relays %d (%s) refused %d delivered %d (%s) heard %d\n", relays, relay.c_str( ), refused, delivered, line.c_str( ), heard );
+			return relays && refused && delivered && heard;
+		}
+
+		// #1004, the ten coop world records with board demos
+		// (P2SR_TEST_DEMOS): each partner's outcomes read, every one of them
+		// after the run's start and in tick order, none of a button the
+		// other robot pressed: a floor button's release follows its press.
+		bool test_world_record_outcomes( ) {
+			using namespace recorded_partner;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "184544", probe ) ) {
+				std::printf( "    world record outcomes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			struct pair_t {
+				const char* m_map;
+				const char* m_partner;  // orange's
+				const char* m_other;
+			};
+			constexpr pair_t pairs[]{ { "Doors", "184544", "184545" }, { "Buttons", "111780", "111781" }, { "Lasers", "67591", "67590" }, { "Laser Crusher", "156179", "156180" }, { "Flings", "131850", "131849" }, { "Infinifling", "160257", "160256" }, { "Vertical Flings", "95164", "95163" }, { "Fling Crushers", "124194", "124195" }, { "Bridge Testing", "129453", "129454" }, { "Wall Repulsion", "85067", "85066" } };
+			bool             all = true;
+			for( const pair_t& pair : pairs ) {
+				replay_demo_t               demo;
+				const bool                  read    = replay_of( folder, pair.m_partner, pair.m_other, 1, demo );
+				bool                        ordered = read && !demo.m_outcomes.empty( );
+				std::int32_t                last{ demo.m_run_start };
+				std::vector< std::int32_t > down;
+				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+					ordered = ordered && outcome.m_tick > demo.m_run_start && outcome.m_tick >= last;
+					last    = outcome.m_tick;
+					if( outcome.m_kind == outcome_kind_t::press )
+						down.push_back( outcome.m_entity );
+					else if( outcome.m_kind == outcome_kind_t::release ) {
+						const auto pressed = std::find( down.begin( ), down.end( ), outcome.m_entity );
+						ordered            = ordered && pressed != down.end( );
+						if( pressed != down.end( ) )
+							down.erase( pressed );
+					}
+				}
+				if( !ordered ) {
+					std::printf( "    world record outcomes: %s read %d, %zu outcomes\n", pair.m_map, read, demo.m_outcomes.size( ) );
+					all = false;
+				}
+			}
+			return all;
+		}
+
+		// a replay's world for its outcomes: the console lines it runs.
+		struct outcome_world_t {
+			std::vector< std::string > m_lines;
+		};
+
+		recorded_partner::replay_sources_t outcome_sources( outcome_world_t& world ) {
+			recorded_partner::replay_sources_t sources{ };
+			sources.m_set_source = []( void*, std::int32_t, command_source_fn_t, void* ) {
+				return true;
+			};
+			sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+				return true;
+			};
+			sources.m_run = []( void* context, const char* line ) {
+				static_cast< outcome_world_t* >( context )->m_lines.emplace_back( line );
+				return true;
+			};
+			sources.m_context = &world;
+			return sources;
+		}
+
+		// #1004, Fling Crushers (P2SR_TEST_DEMOS): the start door opens on
+		// two presses of its two wall buttons within 2 s (a counter, each
+		// press taken off again 2 s later). The WR's orange made both, on
+		// button_fling_1: it slid down the wall past the button, which went
+		// down at 682, up at 685 and down again at 688; the door opened at
+		// 687. Played back, the partner's path between the guest demo's
+		// packets (3 or 4 ticks apart) is smoothed, and it touches the
+		// button once. The outcomes name both presses, and none of blue's
+		// button_fling_2; the second is done for the partner when our game
+		// doesn't make it: the button let go of (PressOut) and pressed again
+		// (PressIn), with the partner as the activator, and let go of as it
+		// leaves.
+		bool test_fling_crushers_outcomes( ) {
+			using namespace recorded_partner;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "124194", probe ) ) {
+				std::printf( "    fling crushers outcomes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			// hero (orange, 124194) and Rex (blue, host, 124195); the partner plays orange.
+			replay_demo_t                           demo;
+			const bool                              read = replay_of( folder, "124194", "124195", 1, demo );
+			const gate_t*                           door = find_gate( demo.m_gates, "transition_exit_doorway_1" );
+			std::vector< const partner_outcome_t* > presses;
+			bool                                    blue{ };
+			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+				if( std::strcmp( outcome.m_name, "button_fling_1" ) == 0 && outcome.m_tick < 700 )
+					presses.push_back( &outcome );
+				blue = blue || std::strcmp( outcome.m_name, "button_fling_2" ) == 0;
+			}
+			const auto is = [ & ]( std::size_t index, outcome_kind_t kind, std::int32_t tick ) {
+				return index < presses.size( ) && presses[ index ]->m_kind == kind && presses[ index ]->m_tick == tick;
+			};
+			const bool listed = read && door && door->m_open == 687 && presses.size( ) == 4 && is( 0, outcome_kind_t::press, 682 ) &&
+			                    is( 1, outcome_kind_t::release, 685 ) && is( 2, outcome_kind_t::press, 688 ) && is( 3, outcome_kind_t::release, 691 ) && !blue;
+			if( !listed ) {
+				std::printf( "    fling crushers outcomes: read %d door %d, %zu of button_fling_1, blue's %d:\n", read, door ? door->m_open : -1, presses.size( ), blue );
+				for( const partner_outcome_t& outcome : demo.m_outcomes )
+					std::printf( "      %d %s %s %d\n", outcome.m_tick, outcome_kind_name( outcome.m_kind ), outcome.m_name, outcome.m_entity );
+				return false;
+			}
+
+			// played: our game makes the first press and nothing more.
+			outcome_world_t        world;
+			Replay                 replay;
+			constexpr std::int32_t start     = 1000;
+			const std::int32_t     run_start = demo.m_run_start;
+			const auto             server    = [ & ]( std::int32_t tick ) {
+                return start + tick - run_start;
+			};
+			replay.set_sources( outcome_sources( world ), "test" );
+			replay.use( demo, 1 );
+			replay.start( start );
+			char first[ 48 ];
+			std::snprintf( first, sizeof( first ), "p2sr 1 %d 1", presses[ 0 ]->m_entity );
+			for( std::int32_t tick = start; tick <= server( 700 ); ++tick ) {
+				if( tick == server( 683 ) )
+					replay.heard( "p2sr_outcome", "FireUser4", first, tick );
+				player_state_t partner{ };
+				partner.m_known = true;
+				path_t at{ };
+				path_at( replay.demo( ).m_moments, replay.player_tick( tick ), at );
+				partner.m_position = at.m_position;
+				replay.follow( tick, partner, 0, false );
+			}
+			std::vector< std::string > done;
+			bool                       armed{ };
+			for( const std::string& line : world.m_lines ) {
+				if( line.find( "button_fling_1" ) == std::string::npos )
+					continue;
+				if( line.find( "AddOutput" ) != std::string::npos )
+					armed = true;
+				else if( line.find( "PressIn" ) != std::string::npos )
+					done.emplace_back( "in" );
+				else if( line.find( "PressOut" ) != std::string::npos )
+					done.emplace_back( "out" );
+			}
+			const bool played = armed && presses[ 0 ]->m_landed == server( 683 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
+			                    presses[ 1 ]->m_delivered == server( 685 + outcome_late ) && presses[ 2 ]->m_delivered == server( 688 + outcome_late ) &&
+			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1;
+			if( !played )
+				std::printf( "    fling crushers outcomes: armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", armed,
+				             presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
+				             replay.outcomes_delivered( ), replay.outcomes_missed( ) );
+			return played;
+		}
+
+		// #1000, Wall Repulsion (mp_coop_paint_walljumps, P2SR_TEST_DEMOS):
+		// the partner waits at airlock 1's second door (two func_doors,
+		// run tick 865) and at the exit door (1307). In our game the doors'
+		// Open arrives as open: the map writes open in lower case first (the
+		// exit door's SetAnimation parameter), and the game's string pool
+		// keeps that spelling for every Open. The exit door is a prop that
+		// opens with SetAnimation open. Neither counted, and the partner
+		// waited at the airlock for good.
+		bool test_wall_repulsion_doors( ) {
+			using namespace recorded_partner;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "85067", probe ) ) {
+				std::printf( "    wall repulsion doors: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			// Zyntex (orange, 85067) and RealCreative (blue, host, 85066).
+			replay_demo_t             demo;
+			const bool                read = replay_of( folder, "85067", "85066", 1, demo );
+			std::vector< run_hold_t > holds;
+			run_holds( demo, holds );
+			std::vector< const run_hold_t* > doors;
+			for( const run_hold_t& hold : holds ) {
+				if( hold.m_gate.m_kind != gate_kind_t::portal )
+					doors.push_back( &hold );
+			}
+			const auto held = [ & ]( std::size_t index, std::int32_t tick, const char* name ) {
+				return index < doors.size( ) && doors[ index ]->m_tick == tick && std::strcmp( doors[ index ]->m_gate.m_name, name ) == 0;
+			};
+			const bool run = read && demo.m_run_start == 303 && doors.size( ) == 3 && held( 0, 865, "airlock_1-door2-door_lower" ) &&
+			                 held( 1, 865, "airlock_1-door2-door_upper" ) && held( 2, 1307, "@exit_door" );
+			if( !run ) {
+				std::printf( "    wall repulsion doors: run %d (%d, %zu holds)\n", read, demo.m_run_start, doors.size( ) );
+				return false;
+			}
+
+			// played with the inputs our game sends, each at the run's own
+			// opening: the partner goes through without waiting.
+			hold_rig_t rig( demo );
+			Replay&    replay = rig.m_replay;
+			for( const run_hold_t* hold : doors )
+				replay.hold( hold->m_tick, hold->m_gate, hold->m_after );
+			constexpr std::int32_t start  = 1000;
+			const auto             server = [ & ]( std::int32_t tick ) {
+                return start + tick - demo.m_run_start;
+			};
+			const std::int32_t airlock = server( doors[ 0 ]->m_gate.m_open ), exit = server( doors[ 2 ]->m_gate.m_open );
+			replay.start( start );
+			std::int32_t last{ };
+			for( std::int32_t tick = start; tick <= server( 1383 ); ++tick ) {
+				if( tick == airlock ) {
+					replay.gate_opened( "airlock_1-door2-door_lower", "func_door", "open", tick );
+					replay.gate_opened( "airlock_1-door2-door_upper", "func_door", "open", tick );
+				}
+				if( tick == exit )
+					replay.gate_opened( "@exit_door", "prop_dynamic", "SetAnimation", tick, "open" );
+				player_state_t partner{ };
+				partner.m_known = true;
+				path_t at{ };
+				path_at( demo.m_moments, replay.player_tick( tick ), at );
+				partner.m_position = at.m_position;
+				replay.follow( tick, partner, 0, false );
+				last = replay.player_tick( tick );
+			}
+			bool opened = true;
+			for( const replay_hold_t& hold : replay.holds( ) )
+				opened = opened && hold.m_open;
+			const bool through = opened && replay.waited( ) == 0 && last >= 1383;
+			if( !through )
+				std::printf( "    wall repulsion doors: opened %d, waited %d, at run tick %d\n", opened, replay.waited( ), last );
+			return through;
+		}
+
+		// #1000, Bridge Testing (P2SR_TEST_DEMOS): the first door
+		// (camera_door_7) opens once the laser's socket takes in the ball:
+		// the WR's orange carried it through its own portals, the ball's
+		// last packet in hand 1528, its end 1531, the door's opening 1535.
+		// In our game the first portal of the pair can miss (the conveyor's
+		// walls move on their own clock), and the partner is pulled back
+		// across the wall at 1530; the ball it held stayed behind, never
+		// reached the socket, and the partner waited at 1553 for good. #1004:
+		// the held sync puts the ball left behind back in its hands, as the
+		// run held it, on the socket's side of the wall. Here the game is a
+		// stand-in: our ball where our partner holds it, a portal of its own
+		// that doesn't exist, and the door that opens once the ball is at
+		// the socket.
+		bool test_bridge_testing_ball( ) {
+			using namespace recorded_partner;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "129453", probe ) ) {
+				std::printf( "    bridge testing ball: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			// RealCreative (orange, 129453) and Bexc (blue, host, 129454).
+			replay_demo_t demo;
+			const bool    read = replay_of( folder, "129453", "129454", 1, demo );
+			const gate_t* door = find_gate( demo.m_gates, "camera_door_7-security_3_door_right" );
+			const auto    ball = std::find_if( demo.m_held.begin( ), demo.m_held.end( ), []( const partner_held_t& one ) {
+                return one.m_from >= 1500 && one.m_from <= 1510;
+            } );
+			const bool    run  = read && door && door->m_open == 1535 && ball != demo.m_held.end( ) && ball->m_to == 1531 && !ball->m_path.empty( ) &&
+			                 ball->m_path.back( ).m_tick == 1528 && door->m_open - ball->m_to <= 4;
+			if( !run ) {
+				std::printf( "    bridge testing ball: run %d (%d, %d)\n", run, door ? door->m_open : -1, ball != demo.m_held.end( ) ? ball->m_to : -1 );
+				return false;
+			}
+
+			// the game: our ball, entity 32, and our partner.
+			struct world_t {
+				vector_t     m_ball{ };
+				vector_t     m_partner{ };
+				std::int32_t m_teleports{ };  // moved by a pull-back
+				std::int32_t m_moves{ };      // the ball moved
+			} world;
+			const vector_t   socket{ -1936.0f, -1481.0f, -224.0f };
+			replay_sources_t sources{ };
+			sources.m_set_source = []( void*, std::int32_t, command_source_fn_t, void* ) {
+				return true;
+			};
+			sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* ) {
+				auto& game = *static_cast< world_t* >( context );
+				if( position ) {
+					game.m_partner = *position;
+					++game.m_teleports;
+				}
+				return true;
+			};
+			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+				if( index != 32 )
+					return false;
+				entity            = { };
+				entity.m_class    = "prop_weighted_cube";
+				entity.m_position = static_cast< world_t* >( context )->m_ball;
+				return true;
+			};
+			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*, const vector_t* ) {
+				auto& game = *static_cast< world_t* >( context );
+				if( index != 32 || !position )
+					return false;
+				game.m_ball = *position;
+				++game.m_moves;
+				return true;
+			};
+			sources.m_context = &world;
+			std::vector< run_hold_t > holds;
+			run_holds( demo, holds );
+			const partner_held_t held = *ball;
+			Replay               replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 1 );
+			const std::vector< demos::demo_moment_t >& moments   = replay.demo( ).m_moments;
+			const std::int32_t                         run_start = replay.demo( ).m_run_start;
+			for( const run_hold_t& hold : holds )
+				replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
+			const std::int32_t start = 1000;
+			replay.start( start );
+
+			// our partner follows its run up to its portal, our ball in its
+			// hands where the run's was; at the run's jump through the portal
+			// it stays at the wall, the ball with it, until it is pulled back;
+			// from there it walks its run.
+			const auto distance = []( const vector_t& one, const vector_t& other ) {
+				return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
+			};
+			const auto ticks = [ & ]( std::int32_t tick ) {
+				return start + tick - run_start;
+			};
+			float        before{ -1.0f };
+			bool         door_open{ };
+			std::int32_t went_on{ -1 };
+			for( std::int32_t tick = ticks( 1500 ); tick <= ticks( 1700 ); ++tick ) {
+				path_t at{ };
+				path_at( moments, replay.player_tick( tick ), at );
+				if( world.m_teleports > 0 )
+					world.m_partner = at.m_position;
+				else if( replay.player_tick( tick ) <= 1528 ) {
+					world.m_partner = at.m_position;
+					for( const demos::demo_moment_t& point : held.m_path ) {
+						if( point.m_tick <= replay.player_tick( tick ) )
+							world.m_ball = point.m_position;
+					}
+					before = distance( world.m_ball, socket );
+				}
+				player_state_t partner{ };
+				partner.m_known    = true;
+				partner.m_position = world.m_partner;
+				replay.follow( tick, partner, 64, false );
+				if( !door_open && distance( world.m_ball, socket ) < 128.0f ) {
+					door_open = true;
+					replay.gate_opened( "camera_door_7-security_3_door_right", "func_door", "Open", tick );
+					replay.gate_opened( "camera_door_7-security_3_door_left", "func_door", "Open", tick );
+					replay.gate_opened( "camera_door_7-trigger_hurt_door", "trigger_portal_cleanser", "Disable", tick );
+				}
+				if( went_on < 0 && replay.player_tick( tick ) > 1565 )
+					went_on = tick;
+			}
+			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves == 1 && door_open && went_on > 0 && went_on - ticks( 1565 ) < 120;
+			if( !carried )
+				std::printf( "    bridge testing ball: %.0f before, %d teleports, %d moves, the ball %.0f from the socket, door %d, went on %d\n", static_cast< double >( before ),
+				             world.m_teleports, world.m_moves, static_cast< double >( distance( world.m_ball, socket ) ), door_open, went_on );
+			return carried;
+		}
+
+		constexpr test_t tests[]{
+		    { "partner gates door changes", test_door_changes },
+		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
+		    { "partner gates portals", test_portals },
+		    { "partner gates merge and doors", test_merge_and_doors },
+		    { "partner gates built demo", test_built_demo },
+		    { "partner gates world record demos", test_world_record_demos },
+		    { "partner gates hold tick", test_hold_tick },
+		    { "partner gates replay holds", test_replay_holds },
+		    { "partner gates two gates and idle", test_two_gates_and_idle },
+		    { "partner gates through a portal", test_through_portal },
+		    { "partner gates wait clear of the player", test_wait_clear_of_player },
+		    { "partner gates skip landing", test_skip_landing },
+		    { "partner gates skip ahead", test_skip_ahead },
+		    { "partner gates per-map list", test_map_gates },
+		    { "partner gates hold gives up", test_hold_gives_up },
+		    { "partner gates outcome commands", test_outcome_commands },
+		    { "partner gates world record outcomes", test_world_record_outcomes },
+		    { "partner gates fling crushers outcomes", test_fling_crushers_outcomes },
+		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
+		    { "partner gates bridge testing ball", test_bridge_testing_ball },
+		};
+	}
+
+	// partner gate tests go here, in this file only.
+	test_table_t partner_gates_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

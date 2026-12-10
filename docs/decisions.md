@@ -33,6 +33,248 @@ hand-back. No test ever submits to the real boards or uses a real key.
 client opens the key page and pastes on one press; `docs/board_submit.md` describes the feature
 and the proposal. `os/http.h` needs a POST for the boards' form endpoints: contract #939 (approved, entry above).
 
+### 2026-12-10 · maintainer · The recorded partner reproduces its run's effects on every map
+**Decision:** Playback should reproduce what the run did to the world exactly, on any coop map,
+through one general mechanism rather than map-by-map workarounds. Every button the partner's
+run pressed, every object it picked up or dropped and every portal it placed is read from the
+demos; when the player's game doesn't get the same effect within a few ticks of the run's
+moment, the client applies it to that entity directly. Inputs and positions are replayed as
+before, with the effects on top.
+**Means:** reverses the Fling Crushers part of the #1000 entry below: the per-map `input` and
+`window` gates and `mp_coop_fling_crushers.gates.json` are gone, as is the pull-back carry
+(`Replay::carry`), replaced by the held sync; `src/features/recorded_partner/outcomes.cpp`,
+`src/features/demos/demo_presses.h`; docs/recorded_partner.md, "The run's outcomes" (#1004).
+
+### 2026-12-10 · agent (#1000) · A partner's hold gives up after a minute; Fling Crushers waits for the player's button
+**Decision:** The issue asked for a safety net under the partner's waits. A wait whose gate never
+opens in the player's game now ends 60 s past the run's own wait there, with a log line naming
+the gate, and the partner goes on with its run. On Fling Crushers the partner waits before its
+first wall button until the player has pressed theirs, at most a second before, because the start
+door needs both presses within 2 s.
+**Means:** `hold_give_up` in `src/features/recorded_partner/replay.h`; `input` and `window` in the
+per-map gate lists, used by `mp_coop_fling_crushers.gates.json`; docs/recorded_partner.md (#1000).
+
+### 2026-12-10 · maintainer · The crosshair hides by the game's own rules
+**Decision:** The custom crosshair and portal indicator show only when the game would show its
+own crosshair: not while an object is held, nor wherever the game's own check hides it. The
+portal indicator also follows the player's `hud_quickinfo`, which the client reads but never
+changes. "Hide the portal indicator" hides the game's brackets from the moment the game starts.
+**Means:** #1001: `features/crosshair` reads `hud_quickinfo` through a source, and
+`fixes/crosshair_scale` hands a saved setting to the HUD when the fixes install;
+docs/re/crosshair.md lists the game's rules.
+
+### 2026-12-10 · maintainer · The chat box keeps the lines in place, without key hints
+**Decision:** The chat box's row of key hints added nothing, and opening the box shouldn't push the
+chat lines up: they stay where the feed shows them and the box's line opens under them.
+**Means:** `src/ui/screens/chat/chat.rml` drops the hints; its lines end where the feed's do and
+the box's line sits just below.
+
+### 2026-12-10 · maintainer · The client draws its own chat
+**Decision:** Coop chat moves into the client the way the console and the pause menu did: its own
+chat feed on the HUD and its own chat box, which select, copy and paste like the console. Lines
+the client itself causes, such as the recorded partner taking the runner's name, and lines only
+mods read, such as SourceAutoRecord's sync messages, are kept out of it.
+**Means:** #989: `frontend/chat_takeover` hooks the game's chat HUD and hands its lines and the
+say binds to `features/chat`; the feature row `chat_takeover` (on, allowed) and the Settings rows
+"Client chat" and "Seconds a chat line stays" (General, Chat) control it. The console's line
+editor gained word jumps and a paste separator for it. `docs/re/chat.md` holds the notes; Linux
+keeps the game's chat until its port issue lands.
+
+### 2026-12-10 · maintainer · Either coop player can restart
+**Decision:** In coop the guest (orange) should be able to restart the chamber or the run as well,
+with the same outcome as when the host restarts: everything restarts for both players and the
+attempt counts as a reset on both sides.
+**Means:** #993: a guest's Restart in a chamber (or any map in Practice) sends the same
+`mp_restart_level` the host's does; the host's server takes it from either player, as from the
+stock pause menu (docs/re/restart.md, "A coop guest's restart"). A guest's fullgame run reset is
+asked of a P2SR host's client over the coop link (`p2sr_coop_restart`), which runs its own
+Restart unless it is in a menu or loading. The guest's run-finished panel offers Restart too, which
+takes the same path as the key. The guest sees a toast when nothing happens within
+about a second, or when a stock host can't reset a run. The wiki's Coop, Controls and menus pages say so.
+
+### 2026-12-10 · maintainer · The Run badge checks the whole command list
+**Decision:** The Run badge should check everything the rules' command list (and the rules' prose)
+limits that the client can see, `rate` and the other network rates included, rather than the
+subset #985 picked. A row the list marks "Banned" with a value next to it means the player may
+not change that setting, and the value shown is the one the game itself uses.
+**Means:** #992: `run_mode/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
+`cl_interp`, `cl_interp_ratio`, `cl_cmdrate`, `cl_updaterate`, `vm_debug`, `net_fake*`) and the
+tickrate. A banned setting is allowed at the list's value or, for `rate`, at the value the engine
+gave it from Steam's own setting as the game started (docs/re/rules.md). A setting outside the
+rules during an attempt keeps marking it once set back. docs/verification.md (R-cmd and R-misc)
+and the wiki's What-counts-as-a-legal-run page say so; the crosshair note is #995.
+
+### 2026-12-10 · maintainer · A Practice session goes back to Practice
+**Decision:** When a chamber was started from the Practice screen, every way back to a chamber
+list should lead to the Practice screen, not to the challenge mode browser; sessions started from
+the browser keep going back to the browser.
+**Means:** #988: the finish panel remembers which list the session started from (set at each start
+from Practice or the browser, kept through Next and Restart). Its Chamber list and the end of its
+Watch demo open that list, Practice at the finished chamber with its card options as they were.
+In such a session the pause menu's Select chamber reads "Back to the Practice screen" and leaves
+the map for it, except in an online coop session, where it keeps its in-session list so the
+partner isn't dropped. Leaving to the menu opens no list, so nothing changes there.
+
+### 2026-12-10 · maintainer · Skip ahead to me is on by default
+**Decision:** The recorded partner's Skip ahead to me setting (#967) should be on unless the
+player turns it off.
+**Means:** `recorded_partner_skip` defaults to on; `docs/recorded_partner.md` says so. A player
+who saved it off keeps it off.
+
+### 2026-12-10 · maintainer · The release demo signing key exists
+**Decision:** The maintainer made the release key pair for demo signatures and added its seed as
+the `P2SR_DEMO_SIGNING_KEY` repository secret.
+**Means:** `release_public_key` in `src/features/demos/demo_signature.cpp` holds its public half,
+so release builds sign demos that verify as "valid (release build)". A tag build checks that the
+secret matches this key before it packages anything.
+
+### 2026-12-10 · maintainer · Demos carry the client's own signature
+**Decision:** A demo's CRC-32 can be worked out again by anyone who edits it, and SourceAutoRecord's
+signature can't be had while the client runs (the client blocks SAR), so the maintainer wants the
+client to sign its demos itself.
+**Means:** #980: the seal at a demo's end gains Ed25519 (Monocypher, vendored) over the demo's
+SHA-256 and the stamp fields (badge and reasons, test mode, native mods), ahead of the CRC frame,
+which stays for SAR's tools. Release builds sign with a key from the `P2SR_DEMO_SIGNING_KEY`
+secret; other builds sign as "development build". The Demos screen and `p2sr_demo_verify` show the
+signature; docs/releasing.md has the key setup and docs/verification.md the states. The native
+mods come from #979's loader; test mode is filled in by #984 once #978 lands.
+
+### 2026-12-10 · maintainer · The Run badge stops calling unchecked setups legal
+**Decision:** The Run mode badge must not say a setup is legal while something it doesn't look at
+is going on. Three gaps were named: a session started in test mode, development commands that
+still worked in Run mode, and console settings outside the limits of the rules' command list.
+**Means:** #978: test mode is a "not legal" reason for the whole session (attempts still save
+locally, since test runs never reach the boards), and `RunMode::test_mode( )` lets the demo stamp
+record it. Development commands that change something (`p2sr_debug_draw`, `_drive`, `_teleport`,
+`_client_player`, `p2sr_coop_spawn_test`) are refused in Run mode, and a refused one, or one still
+on when Run mode begins, makes the attempt not legal; the print-only ones keep working. The game
+settings the rules limit (`run_mode/rules.h`, from p2sr/rules `commands.csv` at `3cb8816`) are
+read when Run mode starts and when one changes, and one outside its limits is a reason with a
+one-click fix in the pre-run check. `docs/verification.md` (R-cmd) and the wiki's Run mode page
+say so.
+
+### 2026-12-10 · maintainer · Step 6 of the adaptive partner goes ahead
+**Decision:** The maintainer approved the optional sixth step of the adaptive partner plan: a
+setting that lets the recorded partner skip ahead along its run when the player is faster and
+waits for it at a gate.
+**Means:** #967 is unblocked and built: "Skip ahead to me", off by default, on the Practice
+screen and in Settings > Practice > Recorded partner (`docs/recorded_partner.md`, "Skipping
+ahead to the player (#967)").
+
+### 2026-12-10 · maintainer · First-party mods are recognised by hash
+**Decision:** Being in the client's own `mods` folder shouldn't make a native mod first-party,
+since a native mod can run any code. A mod counts as first-party only when the hash of its
+library matches the list the build made of the mods it ships; every other native mod is
+unverified, wherever it was found.
+**Means:** #979: the build compiles each first-party mod's id and SHA-256 into the client
+(`cmake/first_party_mods.cmake`), the loader hashes each native library once at start, the Mods
+page labels the rest **Unverified** and the badge reads "Run · unverified mods". The loader lists
+each loaded native mod's id and hash for the demo stamp (#980). `docs/modding.md` says so.
+
+### 2026-12-10 · maintainer · The adaptive partner plan is approved
+**Decision:** The maintainer approved the plan in `docs/recorded_partner_adaptive.md` for a
+recorded partner that waits for the player at doors and the like, and asked for work to start
+with its first step: reading the run's gates from the demos.
+**Means:** the plan's steps become issues in the order the doc gives, each blocked until the one
+before it merges. Step 1 starts now.
+
+### 2026-12-10 · maintainer · Plan first for a partner that adapts to the player
+**Decision:** The recorded partner should eventually play along with the live player: wait at a
+door, airlock or button it depends on until the player has opened it, then carry on from there,
+instead of passing through on its run's clock. The maintainer wants a written plan to approve
+before any of it is built.
+**Means:** #955: `docs/recorded_partner_adaptive.md` covers the gates found in the Lasers and
+Laser Crusher demos, how the partner waits (a time shift per segment), the faster player,
+timing, failure cases and the ordered steps. Nothing is implemented until it is approved.
+
+### 2026-12-09 · maintainer · The crosshair shows only where the game shows its own
+**Decision:** The client's crosshair and portal indicator should be drawn only where the stock game
+would draw its own crosshair: not without the HUD's crosshair (before the portal gun, while
+dead, in cutscenes and camera views, during loading), and not in the pause menu.
+**Means:** #957: the engine bridge keeps the stock crosshair's own draw check's answer
+(`EngineBridge::crosshair_drawn`, docs/re/crosshair.md), and the crosshair feature also hides
+while the game is paused, which that check doesn't cover. Without the check (a build where it
+isn't found) the crosshair draws as before and `p2sr_status` says why. The
+wiki's crosshair section says so.
+
+### 2026-12-09 · maintainer · The portal indicator can be turned off completely
+**Decision:** The player should be able to turn the portal indicator off altogether, so none of
+it is drawn and it costs nothing while off.
+**Means:** #953: a "Hide the portal indicator" toggle in the Crosshair section, ahead of the
+indicator's pictures and style. While it is on, neither the game's brackets nor the custom ones
+are drawn, whether the "Custom portal indicator" row is on or off, and the portal gun isn't read
+per frame. It is a toggle rather than a style choice so it can be bound to a key. It hides HUD
+only, so it is allowed in runs like the custom indicator. The wiki's crosshair section says so.
+
+### 2026-12-09 · maintainer · The crosshair colour tints picture crosshairs
+**Decision:** A picture crosshair should take the crosshair colour, not only the drawn shapes: the
+picture is multiplied by the colour, so a white or grey picture comes out in it. The opacity and
+outline settings act on a picture the same way they act on the shapes.
+**Means:** #952: the picture document multiplies each picture by an `image-color` the feature
+sets (tweened), and an outline is eight black copies of the picture around it. There is no extra
+row to keep a picture's own colours: the colour's default, white, already does that, and the
+Colour row's help says so. The Settings preview tints the same way. The wiki's crosshair page
+says so.
+
+### 2026-12-10 · maintainer · Laser Crusher's recorded partner runs ahead of its run
+**Decision:** On Laser Crusher, the recorded partner touched the ground at about 1.8 s and the run
+finished about half a second under the WR it came from. A partner replaying its own run can't beat
+it like that, so it's a bug. The partner should land when its demo did, and a driven run should
+time within a tick or two of the WR, with Lasers unchanged.
+**Means:** #954: when the partner's demo has no timer of its own (a guest's that began recording
+after the timer started), the run's start comes from the other robot's demo of the same run.
+`Boards::partner_demo` keeps one download per robot. There is a new game test,
+`tests/game/test_drive_laser_crusher.cfg`, and `docs/recorded_partner.md` has the numbers.
+
+### 2026-12-09 · maintainer · A Settings page's first visit must not freeze the menu
+**Decision:** the first time a session opens Video, Audio or Controls the menu stalls for a few
+hundred milliseconds while the page loads. The menu should never freeze. Loading pages ahead is
+fine, but it must not hitch the menu where it happens either.
+**Means:** #946 loads Settings and its pages ahead once the main menu shows, one document at a
+time while nothing on screen changes, and a hidden document makes its rows a few each frame
+(`third_party/rmlui/P2SR_PATCHES.md`).
+
+### 2026-12-09 · maintainer · A hidden playback bar leaves nothing behind
+**Decision:** When the player hides the demo playback bar, nothing should stay in its place: no
+pill or hint saying how to bring it back. The key that shows it still works and stays listed
+with the other binds. The HUD's elements near the bottom, which the client moves up so the bar
+doesn't cover them, should sit higher only while the bar shows, going back to their own places
+when it is hidden and up again when it returns, tweened both ways.
+**Means:** #948: the "Show the bar" pill from #878 is gone. `PlaybackControls` tells
+`HudRegistry::set_lifted` whether the bar shows, and the registry tweens the bottom-edge
+elements over 0.12 s, quadratic-out. `p2sr_playback state` prints the lift. The wiki's demo
+viewer page says so.
+
+### 2026-12-09 · maintainer · Toasts fit their text and keep clear of footers
+**Decision:** On the main menu, a toast whose text wraps to two lines (the blocked-plugin notice)
+had its top line cut off, and the toast stack covered the screen's key hints at the bottom and
+the backdrop's caption. Toasts should grow to fit one, two or three lines, the stack should stay
+clear of every screen's footer and the screen edges, the movement should stay tweened, and the
+plugin notice should be worded more tightly.
+**Means:** #945: each toast's slot follows the toast's laid-out height (and the UI reads the
+screen size before applying queued toasts), and the stack rises above any open screen's
+`.footer`, `.hints` and `.backdrop-caption` (the playback bar's `toast-clear` id became
+`.footer`). The notice now reads "Blocked the server plugin <name>: P2SR Client doesn't load
+other plugins". ui_sandbox has `--toasts one|long|stack`.
+
+### 2026-12-09 · maintainer · Switching Settings categories must feel instant
+**Decision:** picking another category in Settings visibly hitched. A switch should take about
+one frame, with the usual fade, and the worst one well under a 60 Hz frame.
+**Means:** #941 measures every switch and removes the costs (UI restyling, layout, re-reading the
+display's modes and data updates on every page turn); `tests/game/settings_switch.cfg` tours the
+categories in the game with the frames traced.
+
+### 2026-12-09 · maintainer · A setting keeps co-op's partner view open
+**Decision:** Players keep co-op's remote view (the partner's picture) open with a bind that adds
+`+remote_view` after another command, which works only because the engine never sends that
+second command's release. The client should offer a proper on/off setting instead: off by
+default, kept through level changes, restarts and respawns, working alongside the player's own
+Remote view key, and allowed in Run mode since it shows the stock view and changes nothing in play.
+**Means:** #935: Settings › Timer & splits › Coop › **Always show partner's view**
+(`coop_remote_view`, `coop/remote_view.h`). The client holds `+remote_view -1`, a key place of
+its own, in coop maps (not during demo playback) and lets go with `-remote_view -1`.
+`docs/re/coop.md` ("`+remote_view`") has the evidence; the wiki's Settings and Coop pages say so.
+
 ### 2026-12-09 · maintainer · Other server plugins are kept out, not only detected
 **Decision:** The client should stop other server plugins, SourceAutoRecord among them, from
 loading at all, instead of only noticing them. Since Valve took out `plugin_load`, plugins load
@@ -1281,7 +1523,6 @@ the run again and invites the partner again. Alone it resets in a splitscreen ga
 stock partner is reset by the host's game too, but can't confirm it, and the lobby says so. The
 player's own progress isn't restored afterwards. In-game tests of it reset the coop progress of
 the account the game runs on, so they are run only on an account that may lose it.
-
 
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our

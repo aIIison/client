@@ -4,6 +4,8 @@
 #include "cm/cm_finish_screen.h"
 #include "cm/cm_screen.h"
 #include "config.h"
+#include "chat/chat.h"
+#include "chat_takeover.h"
 #include "console/console.h"
 #include "console_takeover.h"
 #include "demos/demo_commands.h"
@@ -72,6 +74,7 @@
 #include "match_lobby.h"
 #include "coop/coop_link.h"
 #include "coop/host_swap.h"
+#include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
@@ -351,6 +354,7 @@ namespace p2sr {
 		// the pre-run check (#611), which every run badge opens, after run mode.
 		void install_preflight( );
 		void install_console( );
+		void install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.
@@ -359,10 +363,12 @@ namespace p2sr {
 
 		// a key that runs several commands lets go of all of them (#710).
 		static void held_keys_frame( void* client, const frame_event_t& event );
+		static void preload_frame( void* client, const frame_event_t& event );
 
 		// Settings > About, after every other page, and the update check that
 		// fills its line (#385).
 		void install_about_page( );
+		void install_preload( );
 
 		// client_run.cpp: submitting runs to the boards (#937): its setting,
 		// the account's button on its Settings section, and each finished
@@ -544,6 +550,8 @@ namespace p2sr {
 		coop::HostSwap m_host_swap;
 		// Solo Co-op's Switch robot key (#401).
 		coop::RobotSwitch m_robot_switch;
+		// co-op's partner view kept open (#935).
+		coop::RemoteView m_remote_view;
 		// practising a coop map with a recorded partner (#797).
 		recorded_partner::RecordedPartner m_recorded_partner;
 		// a player driven from a demo's inputs, test mode only (#915).
@@ -554,6 +562,9 @@ namespace p2sr {
 		// the client's console, and the takeover of the game's own panel (#276).
 		console::Console m_console;
 		ConsoleTakeover  m_console_takeover;
+		// the client's chat feed and chat box, and the takeover of the game's (#989).
+		chat::Chat   m_chat;
+		ChatTakeover m_chat_takeover;
 		// other server plugins (addons/*.vdf), kept out from the engine's
 		// start (#933); what it kept out is told once the game is up.
 		PluginBlock m_plugin_block;

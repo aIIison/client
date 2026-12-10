@@ -190,6 +190,27 @@ namespace p2sr {
 		// variable isn't there. game thread, from the first frame event on.
 		const con_var_t* find_variable( const char* name ) const;
 
+		// one listener for every console variable set on the game thread
+		// from now on (the run badge's rules, #978), through the console's
+		// global change callback; null stops. game thread, from the first
+		// frame event on.
+		using variable_fn_t = void ( * )( void* context, const con_var_t* variable );
+		void set_variable_listener( variable_fn_t listener, void* context );
+
+		// development commands (#978): every p2sr_debug_* command that
+		// changes something asks this first, with its name, and does
+		// nothing when it answers false. null: they always act.
+		using development_gate_fn_t = bool ( * )( void* context, const char* command );
+		void set_development_gate( development_gate_fn_t gate, void* context ) noexcept {
+			m_development_gate         = gate;
+			m_development_gate_context = context;
+		}
+		// a development command's effect is on: the debug drawing, a debug
+		// drive or the client player's view.
+		bool development_on( ) const noexcept {
+			return m_debug_draw || m_debug_drive.m_player >= 0 || m_client_view_slot >= 0;
+		}
+
 		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats
 		// going on sets (and connect and disconnect clear): while it is 1 the
 		// match session's cheat mark comes back every frame (#849,
@@ -465,6 +486,17 @@ namespace p2sr {
 		// false, out cleared, outside a map or when the fields weren't found.
 		bool portal_gun( portal_gun_t& out ) const noexcept;
 
+		// whether the game draws its own crosshair (#957, docs/re/crosshair.md):
+		// what the stock crosshair's ShouldDraw answered when the HUD last
+		// asked, as the HUD shows or hides it. It says no without a local
+		// player, while dead or observing someone else, with `crosshair 0`,
+		// while the coop radial menu is open, while the client mode hides
+		// it, while HUD hide bits hide it and while the loading picture is
+		// drawn. false, shown untouched, while it isn't known: the function
+		// wasn't found, or the HUD hasn't asked yet. no cost of its own: it
+		// reads what the game's own call returned.
+		bool crosshair_drawn( bool& shown ) const noexcept;
+
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
 		}
@@ -563,6 +595,7 @@ namespace p2sr {
 		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
 		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
+		using should_draw_fn_t           = bool( P2SR_THISCALL* )( void* self );
 
 		static EngineBridge* m_instance;
 
@@ -584,6 +617,7 @@ namespace p2sr {
 		static std::atomic< end_touch_fn_t >             m_original_end_touch;
 		static std::atomic< process_usercmds_fn_t >      m_original_process_usercmds;
 		static std::atomic< dispatch_user_message_fn_t > m_original_dispatch_user_message;
+		static std::atomic< should_draw_fn_t >           m_original_crosshair_should_draw;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
@@ -604,6 +638,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
 		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
+		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
@@ -613,6 +648,9 @@ namespace p2sr {
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
+		// asks the development gate; false: the command doesn't act.
+		bool                   development_allowed( const char* command ) const;
+		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
 		// scene_depth.h's projection: this frame's shapes for the first 3D view.
 		static screen_frame_t* SceneFrame( void* context );
 		void                   add_debug_commands( );
@@ -766,8 +804,14 @@ namespace p2sr {
 		ConsoleCapture                      m_console_capture;
 		EngineModConsole                    m_mod_console{ m_commands };
 		WorldDraw                           m_world_draw;
-		bool                                m_debug_draw{ };    // p2sr_debug_draw
-		ScreenLines*                        m_screen_lines{ };  // after m_commands: it removes its commands first
+		bool                                m_debug_draw{ };  // p2sr_debug_draw
+		development_gate_fn_t               m_development_gate{ };
+		void*                               m_development_gate_context{ };
+		variable_fn_t                       m_variable_listener{ };
+		void*                               m_variable_context{ };
+		std::uint32_t                       m_variable_thread{ };    // the game thread: the only one the listener hears
+		bool                                m_variable_callback{ };  // VariableChanged is installed
+		ScreenLines*                        m_screen_lines{ };       // after m_commands: it removes its commands first
 		SceneDepth                          m_scene_depth;
 		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
 		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
@@ -816,6 +860,9 @@ namespace p2sr {
 		Detour  m_portal_placement;
 		Detour  m_process_usercmds;
 		VmtHook m_dispatch_user_message;
+		VmtHook m_crosshair_should_draw;
+		// what the stock crosshair's ShouldDraw last answered: -1 not yet, 0 or 1.
+		std::atomic< std::int8_t > m_crosshair_drawn{ -1 };
 
 		// which events have their hooks in; available( ) also needs the
 		// server for the server-only ones, or on a coop guest the guest's

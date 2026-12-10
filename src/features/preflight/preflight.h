@@ -3,6 +3,7 @@
 #include "feature_table.h"
 #include "run_mode/run_mode.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -21,6 +22,7 @@ namespace p2sr::preflight {
 		feature_off,   // switch the line's feature row off
 		mods_off,      // switch the unverified native mods off, from the next start
 		modpacks_off,  // switch every modpack off
+		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
 	};
 
 	// what the check reads: the badge, and what the badge's fixes and the
@@ -32,6 +34,10 @@ namespace p2sr::preflight {
 		feature_flags_t   m_available;
 		bool              m_mods_next_off;     // every unverified mod is switched off: gone from the next start
 		bool              m_modpacks_leaving;  // modpacks are mounted, none switched on: out when the map ends
+		// the value of each run_mode::rules[] entry, for those the badge's
+		// m_rules names, and its value as the game started it (NaN: unknown).
+		std::array< float, run_mode::rule_count > m_rule_values;
+		std::array< float, run_mode::rule_count > m_rule_starts;
 	};
 
 	// one line: bound to the screen's lists as they are.
@@ -39,17 +45,20 @@ namespace p2sr::preflight {
 		std::int32_t m_index;    // its place among all lines, for the focus
 		std::int32_t m_fix;      // fix_t
 		std::int32_t m_feature;  // the row feature_off switches; -1 for the others
+		std::int32_t m_rule;     // the run_mode::rules[] entry rule_value sets; -1 for the others
+		float        m_value;    // the value rule_value sets
 		char         m_title[ 48 ];
 		char         m_note[ 192 ];
 		char         m_button[ 32 ];
 		char         m_when[ 24 ];  // in place of the button: when it clears ("Next start"); empty with a button
 		bool         m_counts;      // keeps an attempt from counting; else it only shows as not verified
 		bool         m_can_fix;     // its button can act now
+		bool         m_holds;       // a start waits at the check for it (#934); test mode's line doesn't
 	};
 
-	// more than the badge can give: eight counting reasons, the pending rows
-	// and the modpacks.
-	constexpr std::size_t max_lines = 24;
+	// more than the badge can give: the counting reasons, the pending rows,
+	// the modpacks and every rule broken at once, now or earlier.
+	constexpr std::size_t max_lines = 48;
 
 	// the lines for this setup, the counting ones first, in the order of the
 	// badge's reasons; how many were written. none: the setup is Run · legal.
@@ -58,7 +67,8 @@ namespace p2sr::preflight {
 	// ---- the check before a start (#934) --------------------------------------
 
 	// the set of problems these lines name, as one number: the same lines
-	// give the same key, none gives 0.
+	// give the same key, none gives 0. lines that don't hold a start are
+	// left out.
 	std::uint64_t problem_key( const line_t* lines, std::size_t count ) noexcept;
 
 	// whether a start that could be submitted stops at the check first. only

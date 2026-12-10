@@ -80,6 +80,25 @@ namespace p2sr::demos {
 		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( feature_info( which ).m_run_status ) );
 	}
 
+	void badge_fields( run_mode::badge_level_t level, std::uint32_t reasons, stamp::seal_fields_t& fields ) {
+		fields.m_badge = run_mode::level_class( level );
+		fields.m_badge_reasons.clear( );
+		for( std::uint32_t reason = 0; reason < static_cast< std::uint32_t >( run_mode::reason_t::count ); ++reason ) {
+			if( reasons >> reason & 1u )
+				fields.m_badge_reasons += std::string{ fields.m_badge_reasons.empty( ) ? "" : "; " } + run_mode::reason_text( static_cast< run_mode::reason_t >( reason ) );
+		}
+		if( fields.m_badge_reasons.empty( ) )
+			fields.m_badge_reasons = "none";
+	}
+
+	std::string mods_field( const std::vector< stamp_mod_t >& mods ) {
+		std::string field;
+		for( const stamp_mod_t& mod : mods )
+			field += ( field.empty( ) ? "" : ", " ) + mod.m_id + " " + mod.m_sha256;
+
+		return field.empty( ) ? "none" : field;
+	}
+
 	// ---- DemoStamps ---------------------------------------------------------------
 
 	DemoStamps::~DemoStamps( ) {
@@ -173,8 +192,23 @@ namespace p2sr::demos {
 		m_files_ready.store( true, std::memory_order_release );
 	}
 
-	bool DemoStamps::seal( const std::string& path ) const {
-		return stamp::seal_file( path, binaries_checksum( ) );
+	stamp::seal_fields_t DemoStamps::seal_fields( ) const {
+		stamp::seal_fields_t fields;
+		if( m_badge_seen )
+			badge_fields( m_badge_level, m_badge_reasons, fields );
+		if( m_sources.m_native_mods ) {
+			std::vector< stamp_mod_t > mods;
+			m_sources.m_native_mods( m_sources.m_context, mods );
+			fields.m_mods = mods_field( mods );
+		}
+		if( m_sources.m_test_mode )
+			fields.m_test_mode = m_sources.m_test_mode( m_sources.m_context ) ? "on" : "off";
+
+		return fields;
+	}
+
+	bool DemoStamps::seal( const std::string& path, const stamp::seal_fields_t& fields ) const {
+		return stamp::seal_file( path, binaries_checksum( ), fields );
 	}
 
 	void DemoStamps::write( const stamp::MessageWriter& message ) {
@@ -191,6 +225,11 @@ namespace p2sr::demos {
 	void DemoStamps::write_state( bool all ) {
 		stamp_state_t state{ };
 		m_sources.m_state( m_sources.m_context, state );
+		// the seal keeps the worst badge of the recording and every reason it gave.
+		if( !m_badge_seen || state.m_badge.m_level > m_badge_level )
+			m_badge_level = state.m_badge.m_level;
+		m_badge_reasons = ( m_badge_seen ? m_badge_reasons : 0u ) | state.m_badge.m_reasons;
+		m_badge_seen    = true;
 		if( all || state.m_mode != m_state.m_mode )
 			write_variable( stamp::mode_entry, run_mode_name( state.m_mode ) );
 		if( all || state.m_run_status != m_state.m_run_status )
@@ -256,9 +295,10 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::on_demo_start( void* context, const demo_start_event_t& event ) {
-		auto*      stamps  = static_cast< DemoStamps* >( context );
-		StampSink& sink    = *stamps->m_sources.m_sink;
-		stamps->m_stamping = stamps->m_enabled.load( std::memory_order_relaxed ) && sink.ours( event.m_name ) && sink.ready( );
+		auto*      stamps    = static_cast< DemoStamps* >( context );
+		StampSink& sink      = *stamps->m_sources.m_sink;
+		stamps->m_badge_seen = false;
+		stamps->m_stamping   = stamps->m_enabled.load( std::memory_order_relaxed ) && sink.ours( event.m_name ) && sink.ready( );
 		if( !stamps->m_stamping )
 			return;
 

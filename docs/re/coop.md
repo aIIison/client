@@ -595,7 +595,7 @@ yes|no` for the current session.
 
 ## Windows: client.dll
 
-REA timed out on `client.dll` (see the header), so these two facts come from a capstone
+REA timed out on `client.dll` at the time (see the header), so the first two facts come from a capstone
 disassembly of the copied file (`research/rea/coop_client_dll_script.txt`): weaker evidence than
 the REA records above, and worth re-checking in REA once it can load the module.
 
@@ -626,6 +626,42 @@ other entities are *drawn* (standard Source: by about `cl_interp_ratio / cl_upda
 feature that reads the partner's position from the drawn client entity sees it that much later
 than the snapshot; reading networked values (statistics, `m_nSkin`) isn't affected. Not traced
 in REA.
+
+### `+remote_view`: the partner's view held by the client (#935)
+
+- **Module:** `client.dll` (Windows, SHA-256 `643505815f0d…`).
+- **Commands:** `+remote_view` (callback `0x101573c0`) and `-remote_view` (`0x10157370`),
+  registered at `0x106f1f51` and `0x106f1f81` (`push callback; push name`). Each hands its first
+  argument, or an empty string without one, to the key press routine `0x10155710` or the key
+  release routine `0x101557a0` (the one [demo_playback.md](demo_playback.md) names) on the button
+  at `0x109e68f0`. `+remote_view` first runs `toggle puzzlemaker_show` while the Puzzle Maker is
+  up (a check through the interface at `0x1094dae8`, slot `+100`), and otherwise fires the
+  `remote_view_activated` game event once after each `-remote_view` armed it (`0x1092e79c`).
+- **The button:** one entry of 12 bytes per split-screen slot (the slot from
+  `IVEngineClient::GetActiveSplitScreenPlayerSlot`, `+0x1fc`): two key places and a state. The
+  press takes the key number from the argument with `atoi`, or -1 without one; a number already
+  in a place is ignored, otherwise it takes the first free place and sets the down bits. The
+  release with a number frees only the place holding that number, and the button goes up only
+  once both places are free. A release without a number clears both places and the state.
+- **What it means:** `+remote_view -1` holds the view in a place of its own. The player's key,
+  whose bind sends its key number, takes and frees the other place, so the view stays open;
+  `-remote_view -1` frees only the client's place and leaves the view open while the player's
+  key is still down. The held-button release (`-remote_view` without a number: demo stop #334,
+  Switch robot #401, savestate load #801)
+  clears the client's place too, so the client holds it again afterwards.
+- **In the user command:** `CInput::GetButtonBits` (`0x10155ac0`) sets `0x10000000` (bit 28)
+  while the button is down (the read of `0x109e68f8` at `0x10156236`). The server's copy of the
+  player's last command (`m_LastCmd`, the bridge's `m_buttons`) carries it, which is how
+  `p2sr_status` and `tests/game/coop_remote_view.cfg` see the view held.
+- **Signatures:** none; console commands only.
+- **Evidence:** `search_strings` ev_d64ffe8e84f9 (the names), `xrefs` ev_8b7b7e4e0290 and
+  ev_3850e7d5925a (the registrations), `read_bytes` ev_f02d77385bce (the pushes),
+  `procedure_pseudo_code` ev_65d6a4648925 (`+`), ev_dc557d388c09 (`-`), ev_cb0aab4d8b3f (press),
+  ev_9007c981c037 (release), `procedure_assembly` ev_fac844119093 (`GetButtonBits`).
+- **Confidence:** observed statically, and in game: in Solo Co-op the bit is in the controlled
+  robot's commands while the client holds it, stays through a restart and the player's own press
+  and release, and goes once both the client and the player's key let go
+  (`tests/game/coop_remote_view.cfg`, #935).
 
 ---
 
@@ -1749,6 +1785,36 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   keeps them and hands an entering entity its baseline's props first. A baseline added later in
   the demo (an update string table message) isn't read; an object whose cells were never sent
   then has no path, and the partner leaves its drop alone.
+- **Coming back into view (#962):** an entity that left the recording player's view and comes
+  back is sent as entering again, but its props are the ones that differ from the last state the
+  client kept of it, not from the class baseline. Lasers' `@exit_door` (entity 258, blue's demo)
+  entered at 709 with its name and sequence 1. It came back at 805 with no props of its own, so
+  its class baseline's empty name and sequence 2 were stale. `DemoEntities::from_baseline()`
+  marks the baseline's props while they are handed over. `demos::read_gate_changes` passes them
+  over for an entity seen before, and then finds the door's opening at 1347. On a first entry the
+  baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
+  come with the class baseline's name `crusher_1_fizzler` and then an empty one.
+  **Confidence:** observed (both demos of both runs agree on every change once this is done).
+- **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
+  merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
+  both demos.
+
+  | Run | Gate | Opens | Closes |
+  |---|---|---|---|
+  | Lasers (67590 blue, 67591 orange), run start 321 | `airlock_1-door1` (four panels) | 678 | 895 |
+  | | `airlock_1-door2` | 943 | |
+  | | `move_stairs1` | 1291 | 1318 (stopped) |
+  | | `@exit_door` | 1347 | |
+  | | blue portal 1 | 554, again 750 and 1141 | |
+  | | blue portal 2 | 603, again 777 and 1175 | |
+  | | orange portal 1 / 2 | 519, 1167 / 670, 1289 | |
+  | Laser Crusher (156180 blue, 156179 orange), run start 384 (the host's timer) | `@exit_door` (two halves) | 885, 501 ticks into the run | |
+  | | orange portal 1 / 2 | 640 / 876 | |
+
+  All four portals in Lasers go at 1008 to 1024 (the fizzler before the stairs). The airlock's
+  panels change 6 ticks apart in turn: the gate opens with the first one. Laser Crusher has no
+  blue portal and no fizzler gate. Its exit door's opening is in both demos once a re-entering
+  entity's stale class baseline is passed over (above).
 - **The run's two drops on Lasers:** held to the packet at 638, the first one without it 641; the
   cube fell 10 units straight down from where it was let go, no further along the carry, and
   slept at 686 at (-1792.2, -190.3, -557.5). The second: held to 1121, dropped by 1124, asleep at

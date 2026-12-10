@@ -21,6 +21,9 @@ namespace p2sr::cm {
 		    "an unverified mod was loaded",
 		    "unverified fixes were on",
 		    "modpacks aren't verified yet",
+		    "the game was started for a test",
+		    "a development command was used",
+		    "a setting was outside the rules",
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
 
@@ -37,6 +40,9 @@ namespace p2sr::cm {
 		    "Turn off unverified mods",
 		    "Turn off unverified fixes",
 		    "Turn off modpacks",
+		    "Start the game without -p2sr_test",
+		    "Leave development commands to Practice mode",
+		    "Set it back inside the rules",
 		};
 		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a fix" );
 
@@ -105,6 +111,10 @@ namespace p2sr::cm {
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
 		view.m_next       = next_chamber( view.m_index );
 		view.m_coop_guest = input.m_coop_guest;
+		// a recorded partner that waited for the player (#974).
+		view.m_partner_waited = input.m_partner_waited > 0;
+		if( view.m_partner_waited )
+			display::format_time( input.m_partner_waited, view.m_partner_wait, sizeof( view.m_partner_wait ) );
 		if( view.m_index >= 0 ) {
 			format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
 			copy_text( view.m_name, cm_maps[ view.m_index ].m_name );

@@ -315,9 +315,9 @@ namespace p2sr::demos {
 		const std::string target = m_sources.m_folder + "/" + name;
 		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
 		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
-		post( [ source, target, stamps = m_sources.m_stamps ] {
+		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
 			if( stamps )
-				stamps->seal( source );
+				stamps->seal( source, fields );
 			move_file( source, target );
 		} );
 
@@ -349,9 +349,9 @@ namespace p2sr::demos {
 
 		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
 		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
-		post( [ source, target, stamps = m_sources.m_stamps ] {
+		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
 			if( stamps )
-				stamps->seal( source );
+				stamps->seal( source, fields );
 			move_file( source, target );
 		} );
 	}

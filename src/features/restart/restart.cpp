@@ -36,13 +36,16 @@ namespace p2sr::restart {
 			if( !level )
 				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: only in challenge mode, or any map in practice" };
 			// the host's restart restarts both players, as the stock one does.
+			// the host's server takes the same command from its guest, as from
+			// the stock pause menu's Restart (#993, docs/re/restart.md).
 			if( guest )
-				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: in coop only the host can restart" };
+				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
 			return { reset_kind_t::chamber, state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level", nullptr };
 		}
 
+		// a run is reset by the host's client for both (#993).
 		if( guest )
-			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" };
+			return { reset_kind_t::host_run, nullptr, nullptr };
 		if( category->m_session == fullgame::session_t::splitscreen )
 			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: Solo Co-op runs can't start from the client yet" };
 
@@ -83,8 +86,9 @@ namespace p2sr::restart {
 		}
 
 		Events&    events = *sources.m_events;
-		const bool ok     = m_margin_setting != invalid_setting && events.add_listener< cm_timer_start_event_t >( &on_start, this ) && events.add_listener< frame_event_t >( &on_frame, this );
-		m_installed       = true;
+		const bool ok     = m_margin_setting != invalid_setting && events.add_listener< cm_timer_start_event_t >( &on_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
+		                events.add_listener< level_end_event_t >( &on_level_end, this );
+		m_installed = true;
 		if( !ok )
 			remove( );
 		return ok;
@@ -96,6 +100,7 @@ namespace p2sr::restart {
 		m_sources.m_events->remove_listeners( this );
 		m_installed = false;
 		m_armed     = false;
+		m_waiting   = false;
 	}
 
 	void Restart::say_once( const char* why ) {
@@ -122,9 +127,64 @@ namespace p2sr::restart {
 		case reset_kind_t::unavailable:
 			say_once( plan.m_why );
 			return false;
+		case reset_kind_t::host_level:
+		case reset_kind_t::host_run:
+			return ask_host( plan );
 		default:
 			return reset_run( plan );
 		}
+	}
+
+	// a guest's restart is the host's (#993): a level through the host's
+	// server, a run through the host's client. either shows within about a
+	// second, or the guest is told.
+	bool Restart::ask_host( const reset_plan_t& plan ) {
+		m_said = nullptr;
+		if( plan.m_kind == reset_kind_t::host_level ) {
+			if( !m_sources.m_run( m_sources.m_run_context, plan.m_target ) )
+				return false;
+		} else if( !m_sources.m_ask_host || !m_sources.m_ask_host( m_sources.m_ask_context ) ) {
+			// a stock host has no way to hear it (docs/re/restart.md).
+			say_once( "[p2sr] restart: only the host can reset a coop run here: their game doesn't run P2SR Client" );
+			tell( "Only the host can restart this run: their game doesn't run P2SR Client" );
+			return false;
+		}
+
+		m_waiting   = true;
+		m_wait_kind = plan.m_kind;
+		m_waited    = 0.0f;
+		return true;
+	}
+
+	void Restart::tell( const char* text ) {
+		if( m_sources.m_toast )
+			m_sources.m_toast( m_sources.m_toast_context, text );
+	}
+
+	void Restart::host_answered( coop::restart_answer_t answer ) {
+		if( !m_waiting || m_wait_kind != reset_kind_t::host_run )
+			return;
+
+		m_waiting = false;
+		if( answer == coop::restart_answer_t::busy )
+			tell( "The host is in a menu or loading, so the run didn't restart" );
+		else if( answer == coop::restart_answer_t::refused )
+			tell( "The host's game can't restart the run here" );
+	}
+
+	void Restart::wait( float frame_time ) {
+		if( std::isfinite( frame_time ) && frame_time > 0.0f )
+			m_waited += frame_time;
+		if( m_waited < host_answer_seconds )
+			return;
+
+		m_waiting = false;
+		tell( m_wait_kind == reset_kind_t::host_run ? "The host didn't answer, so the run didn't restart" : "The host's game didn't restart the level" );
+	}
+
+	// the level ends: a guest's restart showed.
+	void Restart::on_level_end( void* context, const level_end_event_t& ) {
+		static_cast< Restart* >( context )->m_waiting = false;
 	}
 
 	bool Restart::restart_chamber( const char* command ) {
@@ -181,9 +241,12 @@ namespace p2sr::restart {
 		m_armed    = true;
 	}
 
-	// off: one branch. on: one comparison a frame, plus the new split when one came.
-	void Restart::on_frame( void* context, const frame_event_t& ) {
+	// off and not waiting on the host: two branches. on: one comparison a
+	// frame, plus the new split when one came.
+	void Restart::on_frame( void* context, const frame_event_t& event ) {
 		auto* restart = static_cast< Restart* >( context );
+		if( restart->m_waiting )
+			restart->wait( event.m_frame_time );
 		if( !restart->m_auto.load( std::memory_order_relaxed ) || !restart->m_armed )
 			return;
 

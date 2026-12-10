@@ -50,12 +50,31 @@ namespace p2sr::demos {
 		}
 	}
 
+	const char* signature_text( stamp::signed_t signed_state ) noexcept {
+		switch( signed_state ) {
+		case stamp::signed_t::development:
+			return "Development build";
+		case stamp::signed_t::release:
+			return "Valid (release build)";
+		case stamp::signed_t::invalid:
+			return "Invalid (edited after sealing)";
+		case stamp::signed_t::missing:
+			break;
+		}
+
+		return "Missing";
+	}
+
 	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick ) {
 		summary = { };
-		if( !report.m_demo && report.m_checksum == stamp::checksum_t::missing ) {
+		if( !report.m_demo && report.m_checksum == stamp::checksum_t::missing && report.m_signed == stamp::signed_t::missing ) {
 			copy_text( summary.m_checksum, "Not a demo the client can read" );
+			copy_text( summary.m_signature, display::missing_text );
 			return;
 		}
+
+		summary.m_signed = static_cast< std::int32_t >( report.m_signed ) + 1;
+		copy_text( summary.m_signature, signature_text( report.m_signed ) );
 
 		switch( report.m_checksum ) {
 		case stamp::checksum_t::valid:
@@ -144,6 +163,12 @@ namespace p2sr::demos {
 			break;
 		}
 		print( context, line );
+		// "signature: valid (release build)", and so on, in lowercase.
+		std::snprintf( line, sizeof( line ), "signature: %s", signature_text( report.m_signed ) );
+		line[ 11 ] = lowercase( line[ 11 ] );
+		print( context, line );
+		for( const stamp::entry_t& entry : report.m_sealed )
+			print_line( print, context, "signed: %s = %s", entry.m_name.c_str( ), entry.m_value.c_str( ) );
 		if( !report.m_demo )
 			print( context, "the demo's frames couldn't be read to the end" );
 

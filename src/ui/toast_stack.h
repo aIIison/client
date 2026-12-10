@@ -6,9 +6,9 @@
 #include <cstddef>
 
 // the toasts in the bottom-right corner (ui_backend.cpp shows them): how long
-// each kind stays, how many show at once, and how high the stack sits, so it
-// clears the HUD's elements in that corner and a screen's bottom bar (an
-// element with the id toast-clear, such as the demo playback bar).
+// each kind stays, how many show at once, how tall each one's slot is and how
+// high the stack sits, so it clears the HUD's elements in that corner and a
+// screen's .footer, .hints and backdrop caption.
 namespace p2sr::toast_stack {
 	constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
 	constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
@@ -22,6 +22,13 @@ namespace p2sr::toast_stack {
 	constexpr double seconds( toast_t kind ) noexcept {
 		return kind == toast_t::error ? 8.0 : kind == toast_t::warning ? 6.0
 		                                                               : 4.0;
+	}
+
+	// a slot's height follows its toast's, which changes when the text wraps
+	// differently or the dp changes with the screen's size: refit when they
+	// differ by half a pixel or more.
+	constexpr bool refit( float slot, float toast ) noexcept {
+		return slot - toast >= 0.5f || toast - slot >= 0.5f;
 	}
 
 	// a box on the screen, in pixels from the top left.

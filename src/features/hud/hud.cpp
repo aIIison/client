@@ -4,7 +4,6 @@
 #include "cm_maps.h"
 #include "coop/coop_link.h"
 #include "display_format.h"
-#include "screen_fade.h"
 #include "text.h"
 
 #include <algorithm>
@@ -404,7 +403,7 @@ namespace p2sr::hud {
 		const char* id = m_elements[ index ].m_element.m_id.c_str( );
 		const float x  = anchor_x( layout.m_anchor );
 		const float y  = anchor_y( layout.m_anchor );
-		const float up = m_lifted && y == 1.0f ? playback_lift : 0.0f;
+		const float up = y == 1.0f ? playback_lift * m_lift_share : 0.0f;
 		m_ui->set_hud_element_anchor( id, x, y );
 		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ), std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
@@ -472,6 +471,28 @@ namespace p2sr::hud {
 	void HudRegistry::tick( double now ) {
 		if( m_switching && now >= m_switch_at )
 			apply( );
+		if( m_lifting )
+			step_lift( now );
+	}
+
+	// the lift's next step: only the elements at the bottom edge move, and
+	// nothing once it arrived.
+	void HudRegistry::step_lift( double now ) {
+		if( !m_lift_started ) {
+			m_lift_started = true;
+			m_lift.tween( m_lifted ? 1.0f : 0.0f, now );
+		}
+		m_lift_share = m_lift.opacity( now );
+		m_lifting    = !m_lift.done( now );
+		if( !m_ui || m_switching )
+			return;
+
+		const layout_id_t layout = m_layout;
+		for( entry_t& entry : m_elements ) {
+			const layout_t& place = entry.m_places[ static_cast< std::size_t >( layout ) ].m_layout;
+			if( anchor_y( place.m_anchor ) == 1.0f )
+				apply( entry );
+		}
 	}
 
 	const hud_element_t* HudRegistry::element( std::size_t index ) const noexcept {
@@ -614,9 +635,9 @@ namespace p2sr::hud {
 		if( lifted == m_lifted )
 			return;
 
-		m_lifted = lifted;
-		if( m_ui )
-			apply( );
+		m_lifted       = lifted;
+		m_lifting      = true;
+		m_lift_started = false;
 	}
 
 	void HudRegistry::hold( const char* id, bool held ) {
@@ -1567,7 +1588,7 @@ namespace p2sr::hud {
 		// a layout switch's second half, and a new map's challenge mode flag
 		// (set before it loads) picking the layout; the editor's preview too.
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
-		if( m_registry.switching( ) )
+		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
 		// a watched challenge mode demo (#530) shows the challenge mode HUD
 		// as the live run did.
@@ -1591,7 +1612,6 @@ namespace p2sr::hud {
 			m_sources.m_ui->set_hud_visible( visible );
 		}
 		if( !visible ) {
-			m_registry.set_lifted( state.m_demo_playback );
 			m_first            = false;
 			m_performance_live = false;
 			m_movement_live    = false;

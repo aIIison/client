@@ -3,9 +3,11 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "text.h"
 #include "ui_backend.h"
 #include "version.h"
 
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -168,6 +170,28 @@ namespace p2sr {
 		}
 	}
 
+	// Settings and its pages load ahead once the main menu shows (#946): the
+	// first visit to a page would otherwise wait for its document, up to
+	// 450 ms in the game. The UI loads them while the menu sits still.
+	void Client::install_preload( ) {
+		if( feature_available( feature_t::settings_screen ) )
+			require( m_events.add_listener< frame_event_t >( &preload_frame, this ), "Settings' pages load when first opened: no room for their frame listener" );
+	}
+
+	void Client::preload_frame( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		if( client.feature_available( feature_t::main_menu ) && !client.m_menu.showing( ) )
+			return;
+
+		client.m_events.remove_listener< frame_event_t >( &preload_frame, context );
+		// the game's values are there by now: the game options pages make
+		// their rows as they load, not when one first opens.
+		client.m_game_options.fill( );
+		UiBackend::instance( ).preload( settings::SettingsScreen::screen_id );
+		for( std::size_t index = 0; index < client.m_settings.page_count( ); ++index )
+			UiBackend::instance( ).preload( client.m_settings.pages( )[ index ].m_screen );
+	}
+
 	void Client::install_about_page( ) {
 		if( feature_available( feature_t::settings_screen ) )
 			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
@@ -245,6 +269,21 @@ namespace p2sr {
 				return client.m_mode == run_mode_t::run && client.timer_running( );
 			};
 			actions.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
+			// a session started from the Practice screen picks its next
+			// chamber there (#988), at the one the player is in; not an online
+			// coop one, which leaving would end for the partner too.
+			actions.m_practice_session = []( void* context ) {
+				const auto&         client = *static_cast< const Client* >( context );
+				const game_state_t& state  = client.m_game_state;
+				return client.m_cm_finish.chamber_list( ) == cm::chamber_list_t::practice && client.m_mode == run_mode_t::practice &&
+				       ( state.m_coop_role == coop_role_t::none || state.m_splitscreen );
+			};
+			actions.m_back_to_practice = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				char  map[ max_map_name ];
+				copy_text( map, client.m_game_state.m_map );
+				return client.leave_map( ) && client.m_practice.open_after_leaving( map );
+			};
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;
@@ -317,6 +356,16 @@ namespace p2sr {
             for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) )
                 packs_on = packs_on || pack.m_enabled;
             setup.m_modpacks_leaving = client.m_modpacks.mounted( ) && ( !packs_on || !client.m_modpacks.enabled( ) );
+            for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+                setup.m_rule_values[ index ] = client.m_run_mode.rule_value( index );
+                setup.m_rule_starts[ index ] = client.m_run_mode.rule_start( index );
+            }
+		};
+		// a setting outside the rules (#978): set as the console would.
+		actions.m_set_variable = []( void* context, const char* name, float value ) {
+			char command[ 64 ];
+			std::snprintf( command, sizeof( command ), "%s %g", name, static_cast< double >( value ) );
+			return static_cast< Client* >( context )->run_command( command );
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t feature ) {
 			auto& client = *static_cast< Client* >( context );
@@ -545,6 +594,55 @@ namespace p2sr {
 				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
 			};
 			return client.m_console_takeover.install( takeover );
+		} );
+	}
+
+	// the client's chat (#989): its own feed on the HUD and its own chat box,
+	// in place of the game's. the takeover hands it every line the game's
+	// chat HUD prints and the say and say_team binds. its feed is a HUD
+	// element, so with the HUD row off the game's own chat stays. where the
+	// takeover can't hook (Linux, until its slots are found, #998) the chat
+	// never starts, its row stays unavailable and the game's chat stays, as
+	// with the pause menu; p2sr_status says why.
+	void Client::install_chat( ) {
+		if( !ChatTakeover::supported( ) )
+			return;
+
+		require_ui( feature_t::chat_takeover, chat::Chat::document, []( Client& client ) {
+			chat::chat_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_config  = &client.m_config;
+			sources.m_context = &client;
+			sources.m_run     = []( void* context, const char* line ) {
+                static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_filter_flags = []( void* context ) {
+				const char*  value = static_cast< Client* >( context )->m_engine.console_variable( "cl_chatfilters" );
+				std::int32_t flags{ };
+				return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
+			};
+			sources.m_hud = []( void* context ) {
+				return static_cast< Client* >( context )->feature_active( feature_t::hud );
+			};
+			if( !client.m_chat.install( sources ) )
+				return false;
+
+			ChatTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::chat_takeover ) && client.m_chat.receive( player, filter, text, source );
+			};
+			takeover.m_open = []( void* context, bool team ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.feature_active( feature_t::chat_takeover ) && client.m_chat.open( team );
+			};
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );
+			};
+			return client.m_chat_takeover.install( takeover );
 		} );
 	}
 

@@ -119,18 +119,18 @@ namespace p2sr::demos {
 
 		// the multiplayer coordinate: 11 integer bits in the world's middle, else 14.
 		float read_coord_mp( bool integral, bool low ) noexcept {
-			const bool near  = bit( );
-			const bool whole = bit( );
+			const bool middle = bit( );
+			const bool whole  = bit( );
 			bool       negative{ };
 			float      value{ };
 			if( integral ) {
 				if( whole ) {
 					negative = bit( );
-					value    = static_cast< float >( read( near ? 11 : 14 ) + 1 );
+					value    = static_cast< float >( read( middle ? 11 : 14 ) + 1 );
 				}
 			} else {
 				negative             = bit( );
-				const float integer  = whole ? static_cast< float >( read( near ? 11 : 14 ) + 1 ) : 0.0f;
+				const float integer  = whole ? static_cast< float >( read( middle ? 11 : 14 ) + 1 ) : 0.0f;
 				const float fraction = static_cast< float >( read( low ? 3 : 5 ) ) / ( low ? 8.0f : 32.0f );
 				value                = integer + fraction;
 			}

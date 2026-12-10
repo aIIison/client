@@ -70,7 +70,17 @@ namespace p2sr::tests {
 			pause::apply_restart_plan( state, { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" }, view );
 			ok = ok && !view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "The host resets the run for both of you" );
 
+			// a coop guest's (#993): the host restarts the run, or the level.
+			state.m_coop_role = coop_role_t::guest;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::host_run, nullptr, nullptr }, view );
+			ok                     = ok && view.m_can_restart && view.m_restart_run;
 			state.m_challenge_mode = true;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::host_level, "mp_restart_level", nullptr }, view );
+			ok                = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			state.m_coop_role = coop_role_t::none;
+
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
 			ok = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
@@ -93,6 +103,8 @@ namespace p2sr::tests {
 			coop::swap_view_t m_swap{ };
 			// a run's timer is going in Run mode (#877).
 			bool m_run{ };
+			// the session started from the Practice screen (#988).
+			bool m_practice{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -149,6 +161,12 @@ namespace p2sr::tests {
 				};
 				actions.m_edit_triggers = []( void* context ) {
 					return log_action( context, "triggers" );
+				};
+				actions.m_practice_session = []( void* context ) {
+					return static_cast< const log_t* >( context )->m_practice;
+				};
+				actions.m_back_to_practice = []( void* context ) {
+					return log_action( context, "practice" );
 				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -378,6 +396,30 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			return focused && listed && stepped && refused && back && chapter && loaded;
+		}
+
+		// #988: in a session started from the Practice screen, Select
+		// chamber says so and goes back there in place of the list; without
+		// it, or false, the list as before.
+		bool test_screen_select_practice( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			rig.m_log.m_practice       = true;
+			screen.open( );
+			const bool noted = screen.to_practice( ) && text_is( screen.view( ).m_select_note, "Back to the Practice screen" );
+			screen.activate( pause::entry_t::select_chamber );
+			const bool back = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "practice;";
+
+			rig.m_log.m_practice = false;
+			screen.open( );
+			screen.activate( pause::entry_t::select_chamber );
+			const bool listed = !screen.to_practice( ) && screen.picking( ) && rig.m_log.m_log == "practice;";
+
+			screen.remove( );
+			return noted && back && listed;
 		}
 
 		// coop: the host's list holds the coop courses only, and the pick
@@ -623,6 +665,7 @@ namespace p2sr::tests {
 		    { "pause screen entries", &test_screen_entries },
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
+		    { "pause select chamber in a practice session", &test_screen_select_practice },
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause select chamber panel keys", &test_screen_select_panel_keys },

@@ -8,7 +8,9 @@
 #include "text.h"
 #include "ui.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace p2sr::tests {
@@ -24,12 +26,21 @@ namespace p2sr::tests {
 		// a run mode setup with every row installed, at its default. no row is
 		// pending approval since #769 but the modpacks, which have their own
 		// reason, so the fixes reason gives the line for what it can't name.
+		// the rules reason comes with fps_max at 1000 (#978).
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
-			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons };
-			setup.m_mode   = run_mode_t::run;
-			setup.m_values = default_features( );
+			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
+			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons, rules ? 1u : 0u, 0u };
+			setup.m_mode             = run_mode_t::run;
+			setup.m_values           = default_features( );
 			setup.m_available.fill( true );
+			setup.m_rule_starts.fill( std::nanf( "" ) );
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+				const run_mode::rule_t& rule = run_mode::rules[ index ];
+				setup.m_rule_values[ index ] = rule.m_kind == run_mode::rule_kind_t::range ? rule.m_min : rule.m_value;
+			}
+			if( rules )
+				setup.m_rule_values[ 0 ] = 1000.0f;
 			return setup;
 		}
 
@@ -63,7 +74,84 @@ namespace p2sr::tests {
 			};
 			return ok && fix_of( reason_t::practice ) == fix_t::run_mode && fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none && fix_of( reason_t::mods ) == fix_t::mods_off &&
-			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off;
+			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off && fix_of( reason_t::test_mode ) == fix_t::none &&
+			       fix_of( reason_t::development ) == fix_t::none && fix_of( reason_t::rules ) == fix_t::rule_value;
+		}
+
+		// each setting outside the rules is a line of its own whose button
+		// sets the nearest allowed value; test mode's line is there but never
+		// holds a start (#978).
+		bool test_rule_lines( ) {
+			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f, "fps_max, then cl_fov" );
+			preflight::setup_t setup = stock_setup( bit( reason_t::rules ) );
+			setup.m_badge.m_rules    = 3u;
+			setup.m_rule_values[ 1 ] = 150.0f;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count = lines_for( setup, lines );
+			const bool        rules = count == 2 && text_is( lines[ 0 ].m_title, "fps_max is outside the rules" ) &&
+			                   text_is( lines[ 0 ].m_note, "The rules allow 30\xE2\x80\x93"
+			                                               "999, so no attempt counts." ) &&
+			                   text_is( lines[ 0 ].m_button, "Set to 999" ) &&
+			                   lines[ 0 ].m_rule == 0 && lines[ 0 ].m_value == 999.0f && lines[ 0 ].m_counts && lines[ 0 ].m_can_fix && text_is( lines[ 1 ].m_title, "cl_fov is outside the rules" ) &&
+			                   text_is( lines[ 1 ].m_button, "Set to 140" ) && lines[ 1 ].m_value == 140.0f;
+
+			// test mode alone holds no start; beside practice, the key is practice's.
+			line_t            tested[ preflight::max_lines ]{ };
+			line_t            practice[ preflight::max_lines ]{ };
+			const std::size_t alone     = lines_for( stock_setup( bit( reason_t::test_mode ) ), tested );
+			const bool        no_hold   = alone == 1 && !tested[ 0 ].m_holds && !tested[ 0 ].m_can_fix && preflight::problem_key( tested, alone ) == 0;
+			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ), tested );
+			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
+			const bool        same_key  = both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) && preflight::problem_key( practice, practices ) != 0;
+
+			return rules && no_hold && same_key;
+		}
+
+		// the index of a rules[] entry by name.
+		std::size_t rule_named( const char* name ) {
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+				if( std::strcmp( run_mode::rules[ index ].m_name, name ) == 0 )
+					return index;
+			}
+			return run_mode::rule_count;
+		}
+
+		// a setting the rules ban changing goes back to the game's own value
+		// (rate to its start value), one that isn't a number to the game's
+		// default; the tickrate and a setting outside earlier in the run
+		// have no button, only when they clear (#992).
+		bool test_rule_kinds( ) {
+			const std::size_t  rate       = rule_named( "rate" );
+			const std::size_t  sense      = rule_named( "sensitivity" );
+			const std::size_t  tick       = run_mode::tickrate_rule( );
+			const std::size_t  interp     = rule_named( "cl_interp" );
+			preflight::setup_t setup      = stock_setup( bit( reason_t::rules ) );
+			setup.m_badge.m_rules         = ( 1u << rate ) | ( 1u << sense ) | ( 1u << tick );
+			setup.m_badge.m_rules_earlier = 1u << interp;
+			setup.m_rule_values[ rate ]   = 50000.0f;
+			setup.m_rule_starts[ rate ]   = 30000.0f;
+			setup.m_rule_values[ sense ]  = std::nanf( "" );
+			setup.m_rule_values[ tick ]   = 100.0f;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count = lines_for( setup, lines );
+			if( count != 4 )
+				return false;
+
+			const line_t& sensitivity = lines[ 0 ];
+			const line_t& earlier     = lines[ 1 ];
+			const line_t& rates       = lines[ 2 ];
+			const line_t& ticks       = lines[ 3 ];
+			const bool    ok          = text_is( sensitivity.m_title, "sensitivity isn't a number" ) && text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
+			                text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix && text_is( earlier.m_when, "Next attempt" ) && earlier.m_counts &&
+			                text_is( rates.m_title, "rate was changed" ) && text_is( rates.m_note, "The rules ban changing it from the game's 30000, so no attempt counts." ) &&
+			                text_is( rates.m_button, "Set to 30000" ) && rates.m_value == 30000.0f && static_cast< fix_t >( rates.m_fix ) == fix_t::rule_value &&
+			                text_is( ticks.m_title, "Tickrate changed" ) && !ticks.m_can_fix && text_is( ticks.m_when, "Next start" ) &&
+			                text_is( ticks.m_note, "The game runs at 100 ticks a second; the rules keep it at 60. Start the game without -tickrate." );
+			if( !ok )
+				std::printf( "  [%s|%s] [%s] [%s|%s|%s] [%s|%s]\n", sensitivity.m_title, sensitivity.m_button, earlier.m_title, rates.m_title, rates.m_note, rates.m_button, ticks.m_title,
+				             ticks.m_note );
+
+			return ok;
 		}
 
 		// a legal setup has no lines; the counting reasons come first, in the
@@ -153,6 +241,14 @@ namespace p2sr::tests {
 				actions.m_paused = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_paused;
 				};
+				// a setting set back inside the rules clears its line.
+				actions.m_set_variable = []( void* context, const char* name, float value ) {
+					auto& log = *static_cast< log_t* >( context );
+					log.m_log += std::string{ name } + " " + std::to_string( static_cast< int >( value ) ) + ";";
+					log.m_setup.m_badge.m_reasons &= ~bit( reason_t::rules );
+					log.m_setup.m_badge.m_rules = 0;
+					return true;
+				};
 				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
 			}
 
@@ -197,6 +293,21 @@ namespace p2sr::tests {
 			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 0;
 			screen.remove( );
 			return opened && lines && run && stays && fixed && none && legal && closed && !screen.open( );
+		}
+
+		// a setting outside the rules: its fix sets the nearest allowed
+		// value through the client, and the line goes (#978).
+		bool test_screen_rule_fix( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
+			preflight::PreflightScreen& screen = rig.m_screen;
+			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
+			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
+			screen.remove( );
+			return opened && fixed;
 		}
 
 		// from the menus a map starting closes it; over the pause menu the
@@ -420,7 +531,10 @@ namespace p2sr::tests {
 		    { "preflight legal setup and line order", &test_legal_and_order },
 		    { "preflight unverified fixes split", &test_fixes_split },
 		    { "preflight fixes that wait", &test_waiting },
+		    { "preflight rules and test mode lines", &test_rule_lines },
+		    { "preflight rule kinds", &test_rule_kinds },
 		    { "preflight screen fixes lines", &test_screen_fixes },
+		    { "preflight screen sets a rule back", &test_screen_rule_fix },
 		    { "preflight screen closes with the game", &test_screen_closes },
 		    { "preflight repeat rule", &test_repeat_rule },
 		    { "preflight holds a run start with problems", &test_start_held },

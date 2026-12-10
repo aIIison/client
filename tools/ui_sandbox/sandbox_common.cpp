@@ -36,7 +36,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "clean" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
@@ -125,6 +125,11 @@ namespace p2sr::sandbox {
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" )
 					options.m_console_state = arguments[ ++index ];
+			} else if( argument == "--chat" ) {
+				options.m_chat          = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "feed" || state == "box" || state == "select" || state == "fade" )
+					options.m_chat_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
 			else if( argument == "--preflight" ) {
@@ -142,7 +147,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "slower" || state == "cheated" || state == "unguarded" || state == "guest" )
+				if( state == "pb" || state == "slower" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;
@@ -175,9 +180,12 @@ namespace p2sr::sandbox {
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
-			else if( argument == "--toasts" )
-				options.m_toasts = true;
-			else if( argument == "--badge" && index + 1 < count )
+			else if( argument == "--toasts" ) {
+				options.m_toasts        = "stack";
+				const std::string which = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( which == "one" || which == "long" || which == "stack" )
+					options.m_toasts = arguments[ ++index ];
+			} else if( argument == "--badge" && index + 1 < count )
 				options.m_badge = arguments[ ++index ];
 			else if( argument == "--compare" && index + 1 < count )
 				options.m_compare = arguments[ ++index ];
@@ -227,7 +235,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -340,6 +348,9 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_console ) {
 			if( !m_console.start( m_options.m_console_state ) )
 				std::printf( "the console couldn't start\n" );
+		} else if( m_options.m_chat ) {
+			if( !m_chat.start( m_options.m_chat_state.empty( ) ? "feed" : m_options.m_chat_state ) )
+				std::printf( "the chat couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			// every page the game adds to the navigation; the list shows.
 			// the feature rows first, as the client adds them, so each
@@ -386,6 +397,10 @@ namespace p2sr::sandbox {
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
+			// the pages load ahead as in the client (Client::preload_frame, #946).
+			m_game_options.fill( );
+			for( std::size_t index = 0; index < m_settings.page_count( ); ++index )
+				UiBackend::instance( ).preload( m_settings.pages( )[ index ].m_screen );
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
@@ -398,10 +413,17 @@ namespace p2sr::sandbox {
 		}
 		if( !m_options.m_stylesheet.empty( ) )
 			m_ui.add_stylesheet( "sandbox", m_options.m_stylesheet.c_str( ) );
-		// --toasts: a full stack, one of each kind but success.
-		if( m_options.m_toasts ) {
+		// --toasts: a full stack, one of each kind but success, its middle one
+		// two lines long; one: a single line; long: the two-line one alone,
+		// the plugin block's (#945).
+		constexpr const char* long_toast = "Blocked the server plugin sar: P2SR Client doesn't load other plugins";
+		if( m_options.m_toasts == "one" )
 			m_ui.toast( "Demo saved as portal_carousel_212.dem", toast_t::info );
-			m_ui.toast( "Board offline, showing cached times", toast_t::warning );
+		else if( m_options.m_toasts == "long" )
+			m_ui.toast( long_toast, toast_t::warning );
+		else if( m_options.m_toasts == "stack" ) {
+			m_ui.toast( "Demo saved as portal_carousel_212.dem", toast_t::info );
+			m_ui.toast( long_toast, toast_t::warning );
 			m_ui.toast( "Couldn't load the mod \"fancy_hud\"", toast_t::error );
 		}
 
@@ -558,7 +580,7 @@ namespace p2sr::sandbox {
 		// edges, so the blurred backdrop behind the pause menu (#246), the
 		// chamber behind the run-finished panel (#326) and the
 		// game below the console's bar (#311) can be seen.
-		if( m_options.m_pause || m_options.m_console || m_options.m_cm_finish )
+		if( m_options.m_pause || m_options.m_console || m_options.m_cm_finish || m_options.m_chat )
 			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		// --hud and --pause: the frame (the update and the UI's draw) is timed.
 		const auto drawn_from = std::chrono::steady_clock::now( );
@@ -582,6 +604,8 @@ namespace p2sr::sandbox {
 			m_coop_lobby.frame( );
 		if( m_options.m_console )
 			m_console.frame( );
+		if( m_options.m_chat )
+			m_chat.frame( );
 		if( m_options.m_modpacks || m_options.m_settings )
 			m_modpacks.frame( );
 		if( m_options.m_menu )

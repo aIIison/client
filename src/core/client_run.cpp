@@ -127,6 +127,13 @@ namespace p2sr {
 		};
 		restart_sources.m_mode         = member_callback< &Client::mode >;
 		restart_sources.m_mode_context = this;
+		// a coop guest's run reset is asked of the host's client (#993).
+		restart_sources.m_ask_host    = member_callback< &Client::m_coop_link, &coop::Link::request_restart >;
+		restart_sources.m_ask_context = this;
+		restart_sources.m_toast       = []( void* context, const char* text ) {
+            static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
+		};
+		restart_sources.m_toast_context = this;
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// Solo Co-op's Switch robot key (#401): the facts it asks about are
@@ -150,10 +157,24 @@ namespace p2sr {
 			return cheats && cheats->value_integer( ) != 0;
 		};
 		robot_sources.m_release = []( void* context ) {
-			static_cast< Client* >( context )->m_engine.release_buttons( );
+			auto& client = *static_cast< Client* >( context );
+			client.m_engine.release_buttons( );
+			client.m_remote_view.reapply( );
 		};
 		robot_sources.m_print = &console_print_line;
 		require( m_robot_switch.install( robot_sources ), "the Switch robot key couldn't start: no room for its event listener" );
+
+		// co-op's partner view kept open (#935): held through the console,
+		// let go of during demo playback.
+		coop::remote_view_sources_t view_sources{ };
+		view_sources.m_events  = &m_events;
+		view_sources.m_config  = &m_config;
+		view_sources.m_run     = member_callback< &Client::run_command >;
+		view_sources.m_context = this;
+		view_sources.m_demo    = []( void* context ) {
+            return static_cast< const Client* >( context )->m_game_state.m_demo_playback;
+		};
+		require( m_remote_view.install( view_sources ), "the Always show partner's view row couldn't start: its setting or listeners couldn't be added" );
 
 		// a recorded partner for a coop map (#797): the boards' demo of the
 		// partner's side, the engine's command source and teleport for it.
@@ -185,8 +206,11 @@ namespace p2sr {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
 		// an orange partner's runner on the coop scoreboard (#855).
+		// the chat keeps the name-change lines this causes out of its feed (#989).
 		partner_sources.m_name = []( void* context, const char* name ) {
-			return static_cast< Client* >( context )->m_engine.name_second_player( name );
+			auto& client = *static_cast< Client* >( context );
+			client.m_chat.client_renamed( name );
+			return client.m_engine.name_second_player( name );
 		};
 		// what the partner drops goes where the run's went (#914).
 		partner_sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
@@ -205,6 +229,9 @@ namespace p2sr {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
 		}
+		// the per-map gate lists ship with the trigger sets (#966).
+		const std::string gates_folder = core_folder( ) + "/triggers/base";
+		partner_sources.m_gates_folder = gates_folder.c_str( );
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the
@@ -275,6 +302,8 @@ namespace p2sr {
 				owner.m_fixes.hold_render_threading( false );
 				if( loaded && result.m_ok )
 					owner.m_fixes.invalidate_render_caches( );
+				// the load let go of every held button, the partner view's too.
+				owner.m_remote_view.savestate_done( loaded, result.m_ok );
 				practice::Practice::instant_done( &owner.m_practice_tools, practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok, result.m_ms, result.m_bytes, result.m_error } );
 			};
 			if( slot < 1 || !self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, done, client ) )
@@ -364,6 +393,19 @@ namespace p2sr {
 			m_fixes.coop_spawn( ).set_link( spawn );
 			m_coop_link.set_spawn_listener( &CoopSpawn::line_listener, &m_fixes.coop_spawn( ) );
 			m_coop_link.set_mode_listener( &Client::follow_host_mode, this );
+			// either player restarts (#993): the host runs its own Restart for
+			// a guest's request, unless it is in a menu or loading; the guest
+			// hears the answer.
+			m_coop_link.set_restart_listener(
+			    []( void* context ) {
+				    auto&               client = *static_cast< Client* >( context );
+				    const game_state_t& state  = client.m_game_state;
+				    if( !state.m_map[ 0 ] || state.m_loading || state.m_paused || client.m_pause.showing( ) )
+					    return coop::restart_answer_t::busy;
+				    return client.m_restart.request( ) ? coop::restart_answer_t::done : coop::restart_answer_t::refused;
+			    },
+			    this );
+			m_coop_link.set_restart_answer_listener( member_callback< &Client::m_restart, &restart::Restart::host_answered >, this );
 		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
@@ -482,6 +524,21 @@ namespace p2sr {
 			    return client.solo_coop_run( );
 		    },
 		    this );
+		// a game test run is never legal; its demos say so too (#978).
+		m_run_mode.set_test_mode( m_test_mode );
+		// development commands (#978): refused in Run mode, and one left on
+		// from practice marks the run.
+		m_run_mode.set_development_source(
+		    []( void* context ) {
+			    auto& client = *static_cast< Client* >( context );
+			    return client.m_engine.development_on( ) || client.m_fixes.coop_spawn( ).test( );
+		    },
+		    this );
+		m_engine.set_development_gate(
+		    []( void* context, const char* command ) {
+			    return static_cast< Client* >( context )->m_run_mode.allow_development( command, &console_print_line, nullptr );
+		    },
+		    this );
 	}
 
 	// the trigger editor and the trigger view: zones drawn in the world
@@ -568,6 +625,18 @@ namespace p2sr {
 				return 1.0f;
 			return crosshair_scale_for( lines, static_cast< int >( height ) );
 		};
+		sources.m_game_draws = []( void* context ) {
+			bool shown = true;
+			static_cast< Client* >( context )->m_engine.crosshair_drawn( shown );
+			return shown;
+		};
+		// the player's hud_quickinfo, only read; found once.
+		sources.m_quickinfo = []( void* context ) {
+			static const con_var_t* quickinfo{ };
+			if( !quickinfo )
+				quickinfo = static_cast< const Client* >( context )->m_engine.find_variable( "hud_quickinfo" );
+			return !quickinfo || quickinfo->value_integer( ) != 0;
+		};
 		sources.m_set_preview = []( void* context, const char* source ) {
 			static_cast< Client* >( context )->m_settings.set_heading_image( crosshair::section, source );
 		};
@@ -575,6 +644,11 @@ namespace p2sr {
 		// HUD document; the folder is listed again while Settings is open.
 		sources.m_settings_open = []( void* context ) {
 			return static_cast< Client* >( context )->m_ui.showing( settings::SettingsScreen::screen_id );
+		};
+		// hiding the portal indicator (#953) hides the stock brackets too.
+		sources.m_brackets_changed = []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
 		};
 		sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
 		sources.m_user_data = m_user_data.c_str( );
@@ -609,12 +683,14 @@ namespace p2sr {
 		input.m_guarded     = m_leaderboard_guard.hooked( );
 		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
 		input.m_coop_guest  = m_timer.following( );
+		// the recorded partner's wait for the player (#974).
+		input.m_partner_waited = m_recorded_partner.waited( );
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );
 		// the attempt's demo was filed at the game's finish, just before this (#350).
 		const bool can_watch = !m_demos.finished_demo( ).empty( );
-		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
+		console_print( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 		m_cm_finish.open( view, can_watch );
 	}
 

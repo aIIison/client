@@ -20,6 +20,7 @@
 #include "sample_coop_lobby.h"
 #include "settings/about_page.h"
 #include "settings/feature_settings.h"
+#include "sample_chat.h"
 #include "sample_console.h"
 #include "settings/settings_screen.h"
 #include "timeline.h"
@@ -108,10 +109,12 @@ namespace p2sr::sandbox {
 		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool                                                 m_console{ };
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
+		bool                                                 m_chat{ };
+		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
 		bool                                                 m_cm_finish{ };
-		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
+		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest|partner]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
-		bool                                                 m_toasts{ };        // --toasts: three toasts at the start; --mid toast then adds a fourth
+		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
 		// --record <folder>: --frames pictures at --fps in one run, each
 		// frame a fixed step on from the last (the UI's clock too), saved as
@@ -261,6 +264,8 @@ namespace p2sr::sandbox {
 		SampleCoopLobby m_coop_lobby;
 		// --console: the client's console over made-up game output.
 		SampleConsole m_console;
+		// --chat: the client's chat feed and box (#989).
+		SampleChat m_chat;
 		// --cm-finish: the run-finished panel over a finished chamber.
 		SampleCmFinish m_cm_finish;
 

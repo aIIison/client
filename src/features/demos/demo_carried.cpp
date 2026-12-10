@@ -17,25 +17,15 @@ namespace p2sr::demos {
 		constexpr std::size_t max_entities{ 2048 };
 		// players are the entities after the world: 1 and 2 in coop.
 		constexpr std::int32_t players{ 2 };
-		// what of a cell-coded origin a packet has sent: its cell bits, the
-		// three cells and the offset in them.
-		constexpr std::uint8_t known_bits{ 1u << 0 };
-		constexpr std::uint8_t known_cells{ 7u << 1 };
-		constexpr std::uint8_t known_offset{ 1u << 4 };
-		constexpr std::uint8_t known_cell_origin{ known_bits | known_cells | known_offset };
-
 		// the networked values of one entity this reader needs.
 		struct entity_state_t {
-			std::int64_t m_cell_bits;
-			std::int64_t m_cells[ 3 ];
-			vector_t     m_origin;  // the offset in its cell when cell-coded
-			vector_t     m_angles;
-			std::uint8_t m_known;
-			bool         m_cell_coded;
-			bool         m_moved;   // in this packet
-			bool         m_asleep;  // went to sleep in this packet
-			std::int64_t m_attached;
-			bool         m_attached_changed;
+			entity_origin_t m_origin;
+			vector_t        m_angles;
+			bool            m_moved;   // in this packet
+			bool            m_asleep;  // went to sleep in this packet
+			std::int64_t    m_attached;
+			bool            m_attached_changed;
+			char            m_name[ 64 ];  // m_iName
 		};
 
 		struct reading_t {
@@ -45,6 +35,7 @@ namespace p2sr::demos {
 			std::int32_t                               m_tick{ -1 };
 			bool                                       m_failed{ };
 			std::vector< carried_t >*                  m_carried{ };
+			std::vector< taken_t >*                    m_others{ };
 			std::int32_t                               m_held{ -1 };  // the carried object in hand
 			std::vector< std::size_t >                 m_settling;    // dropped, still moving
 		};
@@ -64,24 +55,16 @@ namespace p2sr::demos {
 				return;
 			}
 
-			if( std::strcmp( name, "m_vecOrigin" ) == 0 ) {
-				state.m_origin     = value.m_vector;
-				state.m_cell_coded = cell_coded( prop );
-				state.m_known |= known_offset;
-				state.m_moved = true;
+			if( state.m_origin.take( prop, value ) ) {
+				// the cell bits alone don't move it.
+				state.m_moved = state.m_moved || std::strcmp( name, "m_cellbits" ) != 0;
 			} else if( std::strcmp( name, "m_angRotation" ) == 0 ) {
 				state.m_angles = value.m_vector;
 				state.m_moved  = true;
-			} else if( std::strcmp( name, "m_cellbits" ) == 0 ) {
-				state.m_cell_bits = value.m_integer;
-				state.m_known |= known_bits;
-			} else if( std::strncmp( name, "m_cell", 6 ) == 0 && name[ 6 ] >= 'X' && name[ 6 ] <= 'Z' && name[ 7 ] == '\0' ) {
-				const int axis        = name[ 6 ] - 'X';
-				state.m_cells[ axis ] = value.m_integer;
-				state.m_known |= static_cast< std::uint8_t >( 1u << ( 1 + axis ) );
-				state.m_moved = true;
 			} else if( std::strcmp( name, "m_bAwake" ) == 0 )
 				state.m_asleep = value.m_integer == 0;
+			else if( std::strcmp( name, "m_iName" ) == 0 )
+				copy_text( state.m_name, sizeof( state.m_name ), value.m_text );
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {
@@ -106,25 +89,11 @@ namespace p2sr::demos {
 			return true;
 		}
 
-		// where an entity is, when every part of its origin has been sent.
-		bool position_of( const entity_state_t& state, vector_t& position ) noexcept {
-			if( !state.m_cell_coded ) {
-				position = state.m_origin;
-				return ( state.m_known & known_offset ) != 0;
-			}
-			if( ( state.m_known & known_cell_origin ) != known_cell_origin )
-				return false;
-
-			position = { cell_coordinate( state.m_cells[ 0 ], state.m_cell_bits, state.m_origin.m_x ), cell_coordinate( state.m_cells[ 1 ], state.m_cell_bits, state.m_origin.m_y ),
-			             cell_coordinate( state.m_cells[ 2 ], state.m_cell_bits, state.m_origin.m_z ) };
-			return true;
-		}
-
 		// a point of the carried object's path at this packet; one per tick.
 		void add_point( reading_t& reading, carried_t& carried ) {
 			const entity_state_t& state = reading.m_states[ static_cast< std::size_t >( carried.m_entity ) ];
 			demo_moment_t         point{ };
-			if( !position_of( state, point.m_position ) )
+			if( !state.m_origin.position( point.m_position ) )
 				return;
 			point.m_tick         = reading.m_tick;
 			point.m_command_tick = reading.m_tick;
@@ -163,8 +132,18 @@ namespace p2sr::demos {
 				const std::int32_t entity =
 				    static_cast< std::uint64_t >( state.m_attached ) == no_handle ? -1 : static_cast< std::int32_t >( static_cast< std::uint64_t >( state.m_attached ) & handle_index_mask );
 				if( player != reading.m_player ) {
-					if( entity > players )
+					if( entity > players && static_cast< std::size_t >( entity ) < max_entities ) {
 						taken( reading, entity );
+						if( reading.m_others ) {
+							taken_t     other{ };
+							const char* class_name = reading.m_entities.entity_class( entity );
+							other.m_entity         = entity;
+							other.m_tick           = reading.m_tick;
+							copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
+							copy_text( other.m_name, sizeof( other.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
+							reading.m_others->push_back( other );
+						}
+					}
 					continue;
 				}
 
@@ -216,14 +195,13 @@ namespace p2sr::demos {
 		}
 	}
 
-	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept {
-		return static_cast< float >( cell * ( std::int64_t{ 1 } << ( cell_bits & 31 ) ) ) - cell_origin + offset;
-	}
-
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried ) {
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others ) {
 		carried.clear( );
+		if( others )
+			others->clear( );
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_carried = &carried;
+		reading->m_others  = others;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		for( entity_state_t& state : reading->m_states )
 			state.m_attached = static_cast< std::int64_t >( no_handle );
@@ -245,6 +223,8 @@ namespace p2sr::demos {
                             } );
 		if( !walked || reading->m_failed || reading->m_player < 0 ) {
 			carried.clear( );
+			if( others )
+				others->clear( );
 			return false;
 		}
 

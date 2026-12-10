@@ -1370,9 +1370,10 @@
    Toast: a short message in the corner. The dot says the kind: .info,
    .success, .warning or .error. .toasts stacks them bottom right, each in
    a .toast-slot whose height the UI tweens: it grows as a toast fades in
-   and folds away as it fades out (.leaving), so the others slide. The UI
-   raises the stack above the HUD's corner elements and an element with
-   the id toast-clear (a screen's bottom bar).
+   and folds away as it fades out (.leaving), so the others slide, and
+   follows the toast's height when it wraps anew. The UI raises the stack
+   above the HUD's corner elements and a screen's .footer, .hints and
+   .backdrop-caption.
    --------------------------------------------------------------------- */
 @keyframes toast-in {
 	from {

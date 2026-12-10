@@ -26,6 +26,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace p2sr {
@@ -545,6 +546,29 @@ namespace p2sr {
 		if( !frame.owns_lock( ) || !m_context )
 			return false;
 
+		// the back buffer can change without a Reset we saw (a video mode set
+		// before the hook went in), so the real size is read whenever there is
+		// something to draw; the arguments are only the fallback. it is read
+		// before the commands apply, so a toast or screen they add is laid out
+		// at the real size and dp, not the context's first 1280x720 (#945).
+		{
+			com_ptr< IDirect3DSurface9 > back_buffer;
+			D3DSURFACE_DESC              description{ };
+			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
+				width  = static_cast< std::int32_t >( description.Width );
+				height = static_cast< std::int32_t >( description.Height );
+			}
+		}
+
+		const bool resized = width != m_width || height != m_height;
+		if( resized ) {
+			m_width  = width;
+			m_height = height;
+			m_context->SetDimensions( { width, height } );
+			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
+			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
+		}
+
 		if( has_commands ) {
 			std::vector< ui_command_t > commands;
 			{
@@ -571,30 +595,10 @@ namespace p2sr {
 				apply( command );
 		}
 
-		// the back buffer can change without a Reset we saw (a video mode set
-		// before the hook went in), so the real size is read whenever there is
-		// something to draw; the arguments are only the fallback.
-		{
-			com_ptr< IDirect3DSurface9 > back_buffer;
-			D3DSURFACE_DESC              description{ };
-			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
-				width  = static_cast< std::int32_t >( description.Width );
-				height = static_cast< std::int32_t >( description.Height );
-			}
-		}
-
-		const bool resized = width != m_width || height != m_height;
-		if( resized ) {
-			m_width  = width;
-			m_height = height;
-			m_context->SetDimensions( { width, height } );
-			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
-			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
-		}
-
 		const bool input  = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
 		const bool toasts = !m_toasts.empty( );
 		apply_input( );
+		preload_next( has_commands || input, Rml::GetSystemInterface( )->GetElapsedTime( ) );
 		const bool dirty = apply_dirty( );
 		expire_toasts( );
 		// the world drawing shows even with every document hidden: drawn
@@ -802,12 +806,16 @@ namespace p2sr {
 	// drawn and taking the keys. a closing screen takes none either.
 	void UiBackend::route_pointer( ) {
 		const screen_t* top = top_screen( );
+		// pointer-events is inherited: setting it, even to the value it has,
+		// restyles every element of the document, and a hidden one updates
+		// in full on its next frame (#941). Only a change is made.
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_document )
 				continue;
-			if( &screen == top )
+			const bool blocked = screen.m_document->GetLocalProperty( Rml::PropertyId::PointerEvents ) != nullptr;
+			if( &screen == top && blocked )
 				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-			else
+			else if( &screen != top && !blocked )
 				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 		}
 	}
@@ -1675,6 +1683,9 @@ namespace p2sr {
 			erase_screen( m_screens, command.m_name, [ this ]( screen_t& old ) { drop_screen( old ); } );
 			route_pointer( );
 			break;
+		case kind_t::preload:
+			m_preload.push_back( command.m_name );
+			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_id != command.m_name )
@@ -1902,8 +1913,42 @@ namespace p2sr {
 			return;
 
 		screen.m_document = m_context->LoadDocument( screen.m_path );
-		screen.m_style    = adopt( screen.m_document );
+		// its screen's id, so a document added as several screens (the game
+		// options pages) can style each one: body[p2sr-screen=...] (#941).
+		if( screen.m_document )
+			screen.m_document->SetAttribute( "p2sr-screen", screen.m_id );
+		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
+	}
+
+	void UiBackend::preload( const char* screen ) {
+		ui_command_t command{ };
+		command.m_kind = ui_command_t::kind_t::preload;
+		command.m_name = screen ? screen : "";
+		queue( std::move( command ) );
+	}
+
+	// one queued document at a time, only while open screens sit still: no
+	// command, input or fade this frame or in the quarter second before, so
+	// a load never lands on a frame the player is watching change. The next
+	// waits until the last one's rows are made (a few each frame). With
+	// nothing open the UI doesn't draw at all, and a level is never slowed.
+	void UiBackend::preload_next( bool busy, double now ) {
+		if( busy || m_fading > 0 )
+			m_busy_at = now;
+		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 || now - m_busy_at < 0.25 || Rml::HiddenRowsPending( ) )
+			return;
+
+		while( !m_preload.empty( ) ) {
+			const std::string id = std::move( m_preload.front( ) );
+			m_preload.erase( m_preload.begin( ) );
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_id == id && !screen.m_document ) {
+					load( screen );
+					return;
+				}
+			}
+		}
 	}
 
 	UiBackend::style_t UiBackend::adopt( Rml::ElementDocument* document ) const {
@@ -1979,8 +2024,9 @@ namespace p2sr {
 		label->AppendChild( m_toast_document->CreateTextNode( text ) );
 		m_toast_document->UpdateDocument( );
 		const Rml::Property empty( 0.0f, Rml::Unit::PX );
-		slot->Animate( Rml::PropertyId::Height, Rml::Property( toast->GetBox( ).GetSize( Rml::BoxArea::Margin ).y, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false, 0.0f, &empty );
-		m_toasts.push_back( { slot, toast, now + toast_stack::seconds( static_cast< p2sr::toast_t >( index ) ) } );
+		const float         grown = toast->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
+		slot->Animate( Rml::PropertyId::Height, Rml::Property( grown, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false, 0.0f, &empty );
+		m_toasts.push_back( { slot, toast, now + toast_stack::seconds( static_cast< p2sr::toast_t >( index ) ), grown, false } );
 		// the first toast of a stack starts where it belongs, without moving there.
 		place_toasts( first );
 	}
@@ -2016,13 +2062,44 @@ namespace p2sr {
 		}
 	}
 
-	// while toasts show: the stack rises above the HUD's elements in the
-	// bottom-right corner and a screen's bottom bar (id toast-clear), and
-	// slides there when they change. at once when jump.
+	namespace {
+		// calls clear for element and each shown element under it that the toast
+		// stack keeps above: a screen's .footer and .hints (its key hints), and
+		// the backdrop's caption. no allocation: it walks the tree in place,
+		// and the class names are made once.
+		const Rml::String clear_classes[]{ "footer", "hints", "backdrop-caption" };
+
+		template < typename clear_t >
+		void clear_marked( Rml::Element* element, const clear_t& clear ) {
+			if( !element->IsVisible( ) )
+				return;
+			if( std::any_of( std::begin( clear_classes ), std::end( clear_classes ), [ & ]( const Rml::String& name ) { return element->IsClassSet( name ); } ) ) {
+				clear( element, element->GetBox( ).GetSize( Rml::BoxArea::Border ) );
+				return;
+			}
+			for( int index = 0, count = element->GetNumChildren( ); index < count; ++index )
+				clear_marked( element->GetChild( index ), clear );
+		}
+	}
+
+	// while toasts show: each slot keeps its toast's height (#945), and the
+	// stack rises above the HUD's elements in the bottom-right corner and
+	// what clear_marked finds on the open screens, and slides there when they
+	// change. at once when jump.
 	void UiBackend::place_toasts( bool jump ) {
 		Rml::Element* container = m_toast_document ? m_toast_document->GetElementById( "toasts" ) : nullptr;
 		if( !container || m_toasts.empty( ) )
 			return;
+
+		// a toast laid out again at a new size or dp: its slot tweens to fit,
+		// so the toast is never clipped.
+		for( toast_t& toast : m_toasts ) {
+			const float fitted = static_cast< Rml::Element* >( toast.m_toast )->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
+			if( toast.m_leaving || !toast_stack::refit( toast.m_height, fitted ) )
+				continue;
+			toast.m_height = fitted;
+			static_cast< Rml::Element* >( toast.m_element )->Animate( Rml::PropertyId::Height, Rml::Property( fitted, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false );
+		}
 
 		const float dp     = m_context->GetDensityIndependentPixelRatio( );
 		const float width  = static_cast< float >( m_width );
@@ -2039,9 +2116,8 @@ namespace p2sr {
 			}
 		}
 		for( const screen_t& screen : m_screens ) {
-			Rml::Element* bar = screen.m_open && screen.m_document ? screen.m_document->GetElementById( "toast-clear" ) : nullptr;
-			if( bar && bar->IsVisible( true ) )
-				clear( bar, bar->GetBox( ).GetSize( Rml::BoxArea::Border ) );
+			if( screen.m_open && screen.m_document )
+				clear_marked( screen.m_document, clear );
 		}
 
 		if( !jump && std::abs( bottom - m_toast_bottom ) < 0.5f )

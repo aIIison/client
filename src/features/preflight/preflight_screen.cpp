@@ -209,7 +209,9 @@ namespace p2sr::preflight {
 		const line_t&              line    = m_lines[ index ];
 		const preflight_actions_t& actions = m_sources.m_actions;
 		const feature_t            feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : feature_t::count;
-		const bool                 fixed   = actions.m_fix && actions.m_fix( actions.m_context, static_cast< fix_t >( line.m_fix ), feature );
+		const bool                 rule    = static_cast< fix_t >( line.m_fix ) == fix_t::rule_value && line.m_rule >= 0 && static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
+		const bool                 fixed   = rule ? actions.m_set_variable && actions.m_set_variable( actions.m_context, run_mode::rules[ line.m_rule ].m_name, line.m_value )
+		                                          : actions.m_fix && actions.m_fix( actions.m_context, static_cast< fix_t >( line.m_fix ), feature );
 		if( !fixed && m_sources.m_ui )
 			m_sources.m_ui->toast( "That couldn't be fixed from here", toast_t::warning );
 

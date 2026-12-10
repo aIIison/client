@@ -1,4 +1,5 @@
 #include "clock.h"
+#include "recorded_partner/map_gates.h"
 #include "config.h"
 #include "share/share_code.h"
 #include "share/share_panel.h"
@@ -575,6 +576,16 @@ namespace p2sr::tests {
 				const std::string map  = name.substr( 0, name.find( '.' ) );
 				if( name == upstream_file )
 					continue;
+				// the recorded partner's per-map gate lists ship beside the sets (#966).
+				if( name == map + recorded_partner::map_gates_extension ) {
+					std::vector< recorded_partner::map_gate_t > gates;
+					std::string                                 error;
+					if( !recorded_partner::read_map_gates( read_text( entry.path( ).u8string( ) ), gates, error ) || gates.empty( ) ) {
+						std::printf( "  %s: %s\n", name.c_str( ), error.empty( ) ? "no gates" : error.c_str( ) );
+						return false;
+					}
+					continue;
+				}
 				const std::string text = read_text( entry.path( ).u8string( ) );
 				trigger_set_t     set;
 				std::string       error;

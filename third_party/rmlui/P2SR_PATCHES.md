@@ -30,6 +30,39 @@ search changed the results of every loaded one, and each hidden document was lai
 every key (about 5 ms each in ui_sandbox). Nothing reads the layout of a hidden document: the UI
 only places, measures and draws documents that show.
 
+## What isn't displayed isn't updated (#941)
+
+`Source/Core/Element.cpp`, `Element::Update`: an element whose `display` is `none` updates its own
+style and stops there; the elements in it aren't updated.
+
+Why: a document that shows restyles every element in it whenever an inherited property or a
+class above them changes, including the many that don't show: the rows a `data-if` hides, the
+other pages' rows in the game options documents, closed menus. On a Settings page switch that
+restyling was most of the style time (switching from Controls to Mods went from 9 to 4.8 ms).
+Nothing in an element that isn't displayed is laid out or drawn, so nothing reads its style.
+
+The elements in it keep their pending changes, which RmlUi marks on each element, so the frame
+the element is displayed again they are updated before it's laid out and drawn.
+
+## Hidden documents make their lists a few rows a frame (#946)
+
+`Source/Core/DataViewDefault.cpp`, `DataViewFor::Update`: in a document that isn't visible, a
+`data-for` makes its new rows only while the frame's time for them lasts (1.5 ms, and at least one
+row a frame across all documents), and says it has more to make (`DataView::IsPending`).
+`Source/Core/DataView.cpp`, `DataViews::Update`: a view with rows still to make is updated again on
+every update until it has made them all. `Source/Core/Context.cpp`, `Context::Update`: each update
+starts the frame's time. `Include/RmlUi/Core/Core.h`, `HiddenRowsPending`: whether the last update
+left rows for later.
+
+Why: the client loads the Settings pages ahead, while the main menu sits still, so the first visit
+to a page doesn't wait for its document (Video took 450 ms in the game, Audio and Controls about
+200 ms). Each game options document makes about 80 rows, about 145 ms in the game, so made at once
+the menu would freeze instead. The client loads the next document only once the last one's rows
+are made.
+
+A document that shows makes all its rows at once, so it never draws a list half made: a page opened
+before its rows are all made finishes them on the frame it opens.
+
 ## A text that keeps its width keeps its layout (#760)
 
 `Source/Core/ElementText.cpp`, `ElementText::SetText`: when a text that is one line, with no

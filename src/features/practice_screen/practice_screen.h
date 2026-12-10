@@ -111,6 +111,13 @@ namespace p2sr::practice {
 
 		// opens at the last map started here, when there is one.
 		bool open( );
+		// opens at the map, an official one, else as open( ) does: where a
+		// session started here comes back to its chamber list (#988).
+		bool open_at( const char* map );
+		// open_at once the game is at its menu, a frame after the main menu
+		// opened there so it sits above it (#277), for a client that is
+		// leaving the map; a map starting first drops it. false without events.
+		bool open_after_leaving( const char* map );
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -145,6 +152,9 @@ namespace p2sr::practice {
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
+		// Wait for me (#966) and Skip ahead to me (#967): the partner's
+		// toggle setting of that name, while the partner has it.
+		void set_partner_toggle( const char* setting, bool on );
 
 		const partner_run_t& partner_run( ) const noexcept {
 			return m_partner_run;
@@ -183,6 +193,7 @@ namespace p2sr::practice {
 		void publish( );
 
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_returning( void* context, const frame_event_t& event );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -192,6 +203,12 @@ namespace p2sr::practice {
 		setting_id_t m_challenge_setting{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
+
+		// open_after_leaving: waiting for the menu, then a frame more.
+		bool m_returning{ };
+		bool m_return_at_menu{ };  // the last frame was at the menu
+		bool m_return_left{ };     // the map was left since
+		char m_return_map[ 48 ]{ };
 
 		// bound values.
 		std::array< map_row_t, max_rows >                  m_rows{ };
@@ -211,6 +228,10 @@ namespace p2sr::practice {
 		std::int32_t                                       m_partner_state{ };   // m_partner_run.m_demo, bound
 		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
 		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
+		bool                                               m_wait_offered{ };    // the partner's Wait for me setting is there
+		bool                                               m_partner_wait{ };    // and on
+		bool                                               m_skip_offered{ };    // its Skip ahead to me setting is there
+		bool                                               m_partner_skip{ };    // and on
 		char                                               m_partner_time[ 16 ]{ };
 		char                                               m_partner_demo[ 64 ]{ };
 		bool                                               m_challenge{ };  // the Challenge mode switch

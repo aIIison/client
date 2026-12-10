@@ -273,6 +273,7 @@ namespace p2sr {
 		install_pause( );
 		install_coop_lobby( );
 		install_console( );
+		install_chat( );
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
 		install_preflight( );
@@ -280,6 +281,7 @@ namespace p2sr {
 		install_crosshair( );
 		install_about_page( );
 		install_board_submit( );
+		install_preload( );
 		m_feature_settings.rows_added( );
 	}
 
@@ -423,6 +425,9 @@ namespace p2sr {
 		m_pause.remove( );
 		// the takeover opens the console, so its hooks go first; the console's
 		// key reaches it through the UI backend, which stops calling it here.
+		// the chat's takeover hands lines and binds to the chat, so it goes first.
+		m_chat_takeover.remove( );
+		m_chat.remove( );
 		m_console_takeover.remove( );
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
@@ -431,9 +436,12 @@ namespace p2sr {
 		// stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
 		m_events.remove_listener< frame_event_t >( &held_keys_frame, this );
+		m_events.remove_listener< frame_event_t >( &preload_frame, this );
 		m_coop_link.set_swap_listener( nullptr, nullptr );
 		m_coop_link.set_spawn_listener( nullptr, nullptr );
 		m_coop_link.set_mode_listener( nullptr, nullptr );
+		m_coop_link.set_restart_listener( nullptr, nullptr );
+		m_coop_link.set_restart_answer_listener( nullptr, nullptr );
 		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.
@@ -476,6 +484,8 @@ namespace p2sr {
 		// they hand the players' controls back before the bridge goes.
 		m_test_drive.remove( );
 		m_recorded_partner.remove( );
+		// the partner view's setting listener goes before the config does.
+		m_remote_view.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
@@ -601,7 +611,7 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
 		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.drawing_quickhud( ) );
+		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
@@ -611,6 +621,8 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
+		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
+		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );

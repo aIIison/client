@@ -44,22 +44,27 @@ namespace p2sr::tests {
 			Restart                    m_restart;
 			game_state_t               m_state{ };
 			std::vector< std::string > m_commands;
+			std::vector< std::string > m_toasts;
 
 			bool install( const char* folder ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
 				copy_text( m_state.m_map, "sp_a1_intro3" );
-				const restart_sources_t sources{ &m_events,
-				                                 &m_config,
-				                                 &m_timer,
-				                                 &m_state,
-				                                 []( void* context, const char* command ) {
-					                                 static_cast< rig_t* >( context )->m_commands.emplace_back( command );
-					                                 return true;
-				                                 },
-				                                 this,
-				                                 nullptr,
-				                                 nullptr };
+				restart_sources_t sources{ &m_events,
+				                           &m_config,
+				                           &m_timer,
+				                           &m_state,
+				                           []( void* context, const char* command ) {
+					                           static_cast< rig_t* >( context )->m_commands.emplace_back( command );
+					                           return true;
+				                           },
+				                           this,
+				                           nullptr,
+				                           nullptr };
+				sources.m_toast = []( void* context, const char* text ) {
+					static_cast< rig_t* >( context )->m_toasts.emplace_back( text );
+				};
+				sources.m_toast_context = this;
 				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
 				       m_restart.install( sources );
 			}
@@ -95,9 +100,15 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::host;
 			if( !rig.m_restart.request( ) || rig.m_commands.back( ) != "mp_restart_level" )
 				return false;
+			// a guest (#993): the host's server takes the same command, and
+			// the guest waits for the level to end.
 			rig.m_state.m_coop_role = coop_role_t::guest;
-			if( rig.m_restart.request( ) || rig.m_commands.size( ) != 2 )
+			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 || rig.m_commands.back( ) != "mp_restart_level" || !rig.m_restart.waiting( ) )
 				return false;
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 1 } );
+			if( rig.m_restart.waiting( ) || !rig.m_toasts.empty( ) )
+				return false;
+			rig.m_commands.pop_back( );
 			rig.m_state.m_coop_role      = coop_role_t::none;
 			rig.m_state.m_challenge_mode = false;
 			if( rig.m_restart.request( ) || rig.m_commands.size( ) != 2 )
@@ -150,8 +161,10 @@ namespace p2sr::tests {
 			bool ok                  = is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "restart_level" ) && is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" );
 			chamber.m_coop_role      = coop_role_t::host;
 			ok                       = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
-			chamber.m_coop_role      = coop_role_t::guest;
-			ok                       = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::unavailable, nullptr );
+			// a guest asks the host's server (#993).
+			chamber.m_coop_role = coop_role_t::guest;
+			ok                  = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::host_level, "mp_restart_level" ) &&
+			     is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::host_level, "mp_restart_level" );
 
 			game_state_t level{ };
 			copy_text( level.m_map, "sp_a2_laser_stairs" );
@@ -165,25 +178,27 @@ namespace p2sr::tests {
 			const game_state_t menu{ };
 			ok = ok && is( plan_reset( menu, chapter, fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 
-			// coop: the host restarts both, a guest is told, alone it can't.
+			// coop: the host restarts both, a guest asks the host (#993), alone it can't.
 			game_state_t coop{ };
 			copy_text( coop.m_map, "mp_coop_doors" );
-			ok                       = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::unavailable, nullptr );
-			coop.m_coop_role         = coop_role_t::host;
-			ok                       = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::coop_map, fullgame::start_plan( *amc, *fresh ).m_map );
-			ok                       = ok && is( plan_reset( coop, solo, fresh ), reset_kind_t::unavailable, nullptr );
-			coop.m_coop_role         = coop_role_t::guest;
-			const reset_plan_t guest = plan_reset( coop, amc, fresh );
-			ok                       = ok && is( guest, reset_kind_t::unavailable, nullptr ) && guest.m_why && std::strstr( guest.m_why, "host" );
+			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::unavailable, nullptr );
+			coop.m_coop_role = coop_role_t::host;
+			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::coop_map, fullgame::start_plan( *amc, *fresh ).m_map );
+			ok               = ok && is( plan_reset( coop, solo, fresh ), reset_kind_t::unavailable, nullptr );
+			coop.m_coop_role = coop_role_t::guest;
+			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::host_run, nullptr ) && is( plan_reset( coop, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
 
 			// #832: in practice any map restarts as a level, out of challenge
 			// mode too, with or without a fullgame timer; a coop host for
-			// both, a guest leaves it to the host; the menu has nothing.
+			// both, a guest through the host's server (#993); the menu has
+			// nothing.
 			ok = ok && is( plan_reset( level, full, fresh, true ), reset_kind_t::chamber, "restart_level" ) &&
 			     is( plan_reset( level, nullptr, nullptr, true ), reset_kind_t::chamber, "restart_level" ) &&
-			     is( plan_reset( chamber, full, fresh, true ), reset_kind_t::unavailable, nullptr );
+			     is( plan_reset( chamber, full, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::host;
 			ok               = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::chamber, "mp_restart_level" );
+			coop.m_coop_role = coop_role_t::guest;
+			ok               = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::none;
 			ok               = ok && is( plan_reset( coop, solo, fresh, true ), reset_kind_t::chamber, "restart_level" );
 			return ok && is( plan_reset( menu, chapter, fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
@@ -201,7 +216,10 @@ namespace p2sr::tests {
 			std::vector< std::string > m_commands;
 			std::vector< std::string > m_started;
 			std::vector< std::string > m_loaded;
+			std::vector< std::string > m_toasts;
 			bool                       m_save_there{ true };
+			bool                       m_p2sr_host{ };  // a guest's host runs the client (#993)
+			std::uint32_t              m_asked{ };
 			std::uint32_t              m_resets{ };
 
 			bool install( const char* folder ) {
@@ -230,6 +248,16 @@ namespace p2sr::tests {
                                         return true;
                                     },
 				                       this };
+				sources.m_ask_host = []( void* context ) {
+					auto& rig = *static_cast< reset_rig_t* >( context );
+					rig.m_asked += rig.m_p2sr_host ? 1 : 0;
+					return rig.m_p2sr_host;
+				};
+				sources.m_ask_context = this;
+				sources.m_toast       = []( void* context, const char* text ) {
+                    static_cast< reset_rig_t* >( context )->m_toasts.emplace_back( text );
+				};
+				sources.m_toast_context = this;
 				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
 				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) && m_restart.install( sources ) &&
 				       m_events.add_listener< timer_reset_event_t >(
@@ -243,7 +271,7 @@ namespace p2sr::tests {
 
 		// #400: the key out of challenge mode ends the fullgame run as a
 		// reset and starts the category again; a coop host resets progress
-		// first; a missing run save starts nothing; a guest does nothing.
+		// first; a missing run save starts nothing; a guest asks the host.
 		bool test_fullgame_reset( ) {
 			const TempFolder folder{ "restart_fullgame" };
 			reset_rig_t      rig;
@@ -278,10 +306,29 @@ namespace p2sr::tests {
 				reset_commands.emplace_back( command );
 			const bool host = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_started.back( ) == "mp_coop_doors";
 
-			// a guest does nothing.
+			// a guest (#993) never resets on its own. with a stock host it
+			// is told only the host can; a P2SR host is asked, and the guest
+			// is told when it answers busy or not at all.
 			rig.m_state.m_coop_role  = coop_role_t::guest;
 			const std::size_t before = rig.m_started.size( );
-			const bool        guest  = !rig.m_restart.request( ) && rig.m_started.size( ) == before && rig.m_commands.size( ) == reset_commands.size( );
+			const bool        stock  = !rig.m_restart.request( ) && rig.m_asked == 0 && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "host" ) != std::string::npos;
+			rig.m_p2sr_host          = true;
+			const bool asked         = rig.m_restart.request( ) && rig.m_asked == 1 && rig.m_restart.waiting( );
+			rig.m_restart.host_answered( coop::restart_answer_t::busy );
+			const bool busy = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "menu" ) != std::string::npos;
+			rig.m_restart.host_answered( coop::restart_answer_t::refused );
+			const bool once = rig.m_toasts.size( ) == 2;
+			// no answer for about a second: told once.
+			rig.m_restart.request( );
+			for( std::int32_t frame = 0; frame < 120; ++frame )
+				rig.m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &rig.m_state } );
+			const bool silent = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3 && rig.m_toasts[ 2 ].find( "didn't answer" ) != std::string::npos;
+			// done: nothing to say.
+			rig.m_restart.request( );
+			rig.m_restart.host_answered( coop::restart_answer_t::done );
+			const bool done  = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3;
+			const bool guest = stock && asked && busy && once && silent && done && rig.m_started.size( ) == before && rig.m_commands.size( ) == reset_commands.size( ) &&
+			                   rig.m_fullgame.state( ) == timer::timer_state_t::idle;
 			return chapter && vault && missing && host && guest;
 		}
 

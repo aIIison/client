@@ -10,6 +10,7 @@
 #include "hud_options.h"
 #include "hud_performance.h"
 #include "hud_readouts.h"
+#include "screen_fade.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -100,7 +101,7 @@ namespace p2sr::hud {
 	// Settings leaves to the editor) and applied when the selected layout
 	// or a setting changes. Mods add elements the same way as the client
 	// does (an RML document and bound values). Nothing here runs per frame
-	// but tick( ), and that only during a switch.
+	// but tick( ), and that only during a switch or while the lift moves.
 	class HudRegistry {
 	public:
 		HudRegistry( ) = default;
@@ -143,7 +144,13 @@ namespace p2sr::hud {
 			return m_switching;
 		}
 
-		// while switching( ): ends the switch once its time came.
+		// the lift (set_lifted) is on its way.
+		bool lifting( ) const noexcept {
+			return m_lifting;
+		}
+
+		// while switching( ): ends the switch once its time came. while
+		// lifting( ): the elements at the bottom edge move one step on.
 		void tick( double now );
 
 		// the HUD layout editor's view of the selected layout, by index in
@@ -199,9 +206,20 @@ namespace p2sr::hud {
 			return m_away;
 		}
 
-		// the elements at the bottom edge moved up, clear of the playback bar,
-		// or back in their places; at once, so only while the HUD is hidden.
+		// the elements at the bottom edge move up, clear of the demo
+		// playback bar while it shows, or back in their places once it is
+		// hidden (#948). the move starts at the next tick( ) and tweens over
+		// screen_fade_seconds, eased out, from wherever they are.
 		void set_lifted( bool lifted );
+
+		bool lifted( ) const noexcept {
+			return m_lifted;
+		}
+
+		// how far up they are now: 0 in their places, 1 clear of the bar.
+		float lift( ) const noexcept {
+			return m_lift_share;
+		}
 
 		// an element kept hidden whatever the layout says, while its owner
 		// has nothing to show (the fullgame timer while it is off).
@@ -229,6 +247,7 @@ namespace p2sr::hud {
 		}
 
 		void        apply( entry_t& entry );
+		void        step_lift( double now );
 		void        style( entry_t& entry );
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
 		static bool allowed( const entry_t& entry, layout_id_t layout ) noexcept;
@@ -244,6 +263,10 @@ namespace p2sr::hud {
 		bool                   m_switching{ };
 		bool                   m_away{ };
 		bool                   m_lifted{ };
+		bool                   m_lifting{ };
+		bool                   m_lift_started{ };
+		screen_fade_t          m_lift{ };
+		float                  m_lift_share{ };
 		double                 m_switch_at{ };
 		std::vector< entry_t > m_elements;
 	};

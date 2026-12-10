@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "map": "mp_coop_laser_2",
+  "gates": [
+    { "name": "move_stairs1", "label": "the stairs" },
+    { "name": "turret_2", "label": "the turret" }
+  ]
+}

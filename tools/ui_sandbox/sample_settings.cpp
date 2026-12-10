@@ -1,5 +1,7 @@
 #include "sample_settings.h"
 
+#include "recorded_partner/recorded_partner.h"
+
 #include <iterator>
 
 namespace p2sr::sandbox {
@@ -65,17 +67,20 @@ namespace p2sr::sandbox {
 		    number( "recorded_partner_reach", "Practice", "Recorded partner pull-back", "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.", setting_type_t::integer, 64.0, 0.0, 256.0 ),
 		    toggle( "recorded_partner_cue", "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.", true ),
 		    toggle( "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "The recorded partner pings, counts down and taunts where its runner did in the run.", true ),
+		    recorded_partner::wait_setting_info( ),
+		    recorded_partner::skip_setting_info( ),
 		    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).", false ),
 		    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets", "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.", true ),
-		    choice( "crosshair_picture", "Crosshair", "Crosshair picture", "A PNG picture from the crosshairs folder in place of the shapes, drawn at its own size. Open folder shows the folder.", "shapes", pictures, std::size( pictures ) ),
+		    choice( "crosshair_picture", "Crosshair", "Crosshair picture", "A PNG picture from the crosshairs folder in place of the shapes, drawn at its own size in the colour, opacity and outline below. Open folder shows the folder.", "shapes", pictures, std::size( pictures ) ),
 		    choice( "crosshair_style", "Crosshair", "Crosshair style", "Four arms round a gap, the same without the top arm, or a dot.", "classic", styles, std::size( styles ) ),
 		    number( "crosshair_size", "Crosshair", "Arm length", "How long each arm of the crosshair is, in pixels.", setting_type_t::integer, 6.0, 0.0, 64.0 ),
 		    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::integer, 3.0, 0.0, 64.0 ),
 		    number( "crosshair_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::integer, 2.0, 1.0, 16.0 ),
 		    number( "crosshair_outline", "Crosshair", "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none.", setting_type_t::integer, 1.0, 0.0, 4.0 ),
-		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, for example #00FF00 for green.", "#00FF00" ),
+		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, for example #00FF00 for green. It tints a picture too; white keeps the picture's own colours.", "#00FF00" ),
 		    number( "crosshair_alpha", "Crosshair", "Opacity", "How opaque the crosshair is, from 0 (unseen) to 255 (solid).", setting_type_t::integer, 255.0, 0.0, 255.0 ),
 		    toggle( "crosshair_centre_dot", "client", "Crosshair", "Centre dot", "A dot on the centre as well as the arms.", false ),
+		    toggle( "quickhud_hidden", "client", "Crosshair", "Hide the portal indicator", "No portal indicator at all: neither the game's brackets nor your own.", false ),
 		    choice( "quickhud_style", "Crosshair", "Portal indicator style", "How the portal indicator shows each portal: brackets like the game's, bars or squares. Filled while the portal is placed.", "brackets", indicators, std::size( indicators ) ),
 		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB.", "#40A0FF" ),
 		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB.", "#FFA020" ),

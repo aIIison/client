@@ -3,7 +3,7 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | clean] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | nobar | clean] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // --hidden never shows the window; --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or
@@ -19,8 +19,10 @@
 // X Y, closes Settings, opens one of its sections or presses keys (LIST:
 // up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space,f2,s,m) about
 // 0.05 s before --screenshot, so the picture shows the transition on its way
-// (#331). --toasts shows a stack of three toasts from the start, over any
-// screen or HUD, which --mid toast pushes a fourth onto.
+// (#331). --toasts [one | long | stack] shows toasts from the start, over any
+// screen or HUD: a one-line one, a two-line one, or (the default) a stack of
+// three with the two-line one in the middle, which --mid toast pushes a
+// fourth onto.
 //
 // --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]
 // renders N frames (600) in one run, each 1/F s (1/60) on from the last for

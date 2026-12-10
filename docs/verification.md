@@ -19,16 +19,80 @@ Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit
 | Ref | Section (rules.portal2.sr) | What this pass relies on |
 |---|---|---|
 | R-ext | General rules: External modifications | SAR is the only allowed modification; others need a moderator's exception |
-| R-cmd | General rules: Commands, and its command list (`commands.csv`) | allowed values per command, e.g. `fps_max` 30 to 999, `cl_fov` 45 to 140, `sar_hud_precision` 0 to 2, `sar_ent_slot_serial` banned |
+| R-cmd | General rules: Commands, and its command list (`commands.csv`) | allowed values per command, e.g. `fps_max` 30 to 999, `cl_fov` 45 to 140, `sar_hud_precision` 0 to 2, `sar_ent_slot_serial` banned. Checked by the Run badge since #978 and #992 (below) |
 | R-hud | General rules: Commands, HUDs | a HUD is allowed when the game or SAR has an allowed equivalent |
 | R-gfx | General rules: Commands, Graphics | graphics commands are allowed unless they hide parts of the world or change default behavior majorly |
 | R-script | General rules: Scripting | automation only of non-functional commands during a run |
 | R-pre | General rules: Pre-run setup | no setup of a glitch before the run (e.g. EHM) |
 | R-asset | General rules: Asset modifications | no edited game binaries; modpacks only as curated by moderators |
 | R-coop | General rules: Cooperative play | no packet loss or fake lag that benefits the players |
-| R-misc | General rules: Miscellaneous | tickrate unchanged, FPS at most 1000, EHM banned, `sar_prevent_ehm` recommended |
+| R-misc | General rules: Miscellaneous | tickrate unchanged, FPS at most 1000, EHM banned, `sar_prevent_ehm` recommended. The tickrate and `fps_max` are checked by the Run badge since #992 (below) |
 | R-time | Timing | demo time; Challenge Mode uses the game's own timer |
 | R-proof | Proof standards | demos for every segment |
+
+**R-cmd and R-misc on the Run badge (#978, #992).** The badge checks every setting the command
+list limits that the client can read, and what the rules' prose adds. The table is
+`src/features/run_mode/rules.h`, written by hand from p2sr/rules at `3cb8816` (`commands.csv`,
+`01_commands.md`, `08_miscellaneous.md`). Each row is one of four kinds:
+
+- **A range:** `fps_max` 30 to 999 (so FPS stays at most 1000; `fps_max 0` is outside),
+  `cl_fov` 45 to 140, `cl_forwardspeed`, `cl_backspeed` and `cl_sidespeed` 0 to 175,
+  `cl_mouselook`, `cl_showpos`, `developer` and `mat_fullbright` 0 or 1.
+- **A number:** the list's "Non-NaN related values" (`sensitivity`, `cl_yawspeed`,
+  `cl_pitchspeed`) and the other settings that scale input into view and movement (`m_yaw`,
+  `m_pitch`, `m_forward`, `m_side`, `zoom_sensitivity_ratio`, `cl_anglespeedkey`): any value but
+  NaN or an infinity, the commands page's ban on movement settings that make the engine produce
+  NaN or infinite movement.
+- **Banned, left at the game's own value.** The list writes some banned rows with a value
+  (`cl_interp_ratio,Banned,2.0`, `cl_interp,Banned,0.1`, `rate,Banned,10000`, all added in
+  p2sr/rules `88ba8e5`). The client reads them as: the player may not change the setting, and
+  the value shown is the game's own. The same goes for the banned rows without a value
+  (`vm_debug`, `net_fakelag`, `net_fakejitter`, `net_fakeloss`, all 0) and for the network rates
+  the rules imply, `cl_cmdrate` (the game's 30) and `cl_updaterate` (20), which the list doesn't
+  name. A value counts as the game's own when it is the list's (the game's default), or, for
+  `rate`, the value the game started it at.
+- **The tickrate:** the miscellaneous rules ban changing it. The client reads the game's tick
+  interval as each map comes in; anything but 60 ticks a second (`-tickrate`, or anything else
+  that changes the interval) is outside.
+
+**What sets `rate` to 30000.** The engine itself, as it starts: its client start-up reads Steam's
+own `Rate` value (`HKEY_CURRENT_USER\Software\Valve\Steam`, Steam's connection setting),
+clamps it to 1000..30000 and sets `rate` to it; without the value it stays at its default,
+10000. `rate` isn't archived, so `config.cfg` never holds it. Neither the client nor p2boost's
+fixes set it. Evidence: docs/re/rules.md (REA on `engine.dll`, and a hidden game run printing
+`"rate" = "30000" ( def. "10000" )`). Verifiers can confirm it with `rate` in the console of a
+game started without the client: it shows Steam's value, capped at 30000. So the badge takes
+`rate` at 10000, or at the value it had when the client first read the console (the first
+frame), when that lies in 1000..30000. Anything else, such as `rate 50000`, reads as changed.
+What it can't tell: a `rate` an `autoexec.cfg` sets within 1000..30000 before the first frame
+reads as the game's own.
+
+A value outside makes the badge "Run · not legal" with one line per setting ("rate was changed
+from the game's 30000 (the rules ban changing it)", "fps_max is outside the rules (allowed
+30–999)"), and the pre-run check sets it back with one click: the nearest allowed value for a
+range, the game's own for the rest. The tickrate has no button: the line says to start the game
+without `-tickrate`. A setting outside the rules while an attempt or run is played keeps marking
+it after it is set back, like `sv_cheats` (#911), until the next attempt. The values are read when
+Run mode starts and when one is set (the console's change callback, which every `ConVar` change
+goes through), the tickrate as a map comes in; nothing is read per frame.
+
+Banned commands: every banned game row on the list is a console variable (`vm_debug` is a client
+cheat ConVar, the `net_fake*` rows cheat ConVars, per the game's own help), so setting one is the
+change the badge sees; there is no banned game command to watch. The client's own counterparts
+of banned SAR commands (teleports, savestates, noclip, debug drawing) are `practice_only` rows or
+development commands refused in Run mode (#978).
+
+The list's SAR rows aren't checked: the client keeps SAR out (R-ext). Where a client feature
+mirrors one:
+
+| SAR row | Allowed | The client's equivalent |
+|---|---|---|
+| `sar_hud_precision`, `sar_hud_velocity_precision` | 0 to 2 | HUD readouts show at most 2 decimals in Run mode, whatever the layout says (#596, `hud_readouts.h`); the timer shows hundredths |
+| `sar_force_fov` | 45 to 140 | the held FOV is `cl_fov` itself (`hold_fov`), checked above; the Video page's field stops at 45 and 140 |
+| `sar_force_viewmodel_fov` | any | `cl_viewmodelfov`, held by `hold_viewmodel_fov` |
+| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_scale`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
+| `ghost_type` 0, 1 or 4; `ghost_prop_model` banned | | the client's ghost (`pb_ghost`) is always the player model or its figure; there is no type or model to choose |
+| `sar_hud_*` (allowed HUDs) | as the game's | the HUD rows above (R-hud) |
 
 ## Measurements
 
@@ -99,6 +163,26 @@ has no age.
 matches, and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
 practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
 "60 active". So the stamps record what is in effect, not only the setting.
+
+**Demo signature** (#980). The CRC-32 at a demo's end only shows that nothing changed by accident:
+anyone can edit a demo and compute it again. So every demo the client records is also signed
+(Ed25519, `src/features/demos/demo_signature.h`): after the stop come the stamp fields
+`p2sr_build`, `p2sr_badge` (the run badge's worst level in the recording), `p2sr_badge_reasons`,
+`p2sr_test_mode` (`on` in a game test run under `-p2sr_test`, else `off`) and `p2sr_native_mods` (each loaded native mod's id and
+library SHA-256, from the mod loader), then
+`p2sr_signature`, then the CRC frame. The signature covers the SHA-256 of the demo before the
+fields, the fields byte for byte and the client binaries' checksum; the CRC frame must be the
+one the seal wrote. The Demos screen's Signature row and `p2sr_demo_verify` say one of:
+
+| Says | Means |
+|---|---|
+| valid (release build) | signed with the release key, unchanged since |
+| development build | signed with the development key (a local or PR build): never counts as signed |
+| missing | no signature: recorded before #980, or not by the client |
+| invalid (edited after sealing) | the demo, a stamp field or the checksum changed after the seal |
+
+The release key ships inside the binary, so this stops casual editing, not a determined attacker
+who digs the key out: the same limit SourceAutoRecord's signature has (docs/releasing.md).
 
 ## Verifier notes on p2boost's fixes
 

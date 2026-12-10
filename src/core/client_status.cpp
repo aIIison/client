@@ -140,6 +140,10 @@ namespace p2sr {
 		print( context, line );
 		m_coop_link.print_status( print, context );
 		m_host_swap.print_status( print, context );
+		char remote_view[ 120 ];
+		m_remote_view.status( m_game_state.m_player.m_buttons, m_game_state.m_partner.m_buttons, remote_view, sizeof( remote_view ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   coop partner view: %s", remote_view );
+		print( context, line );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );
@@ -148,6 +152,12 @@ namespace p2sr {
 		char cursor[ 160 ];
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
+		print( context, line );
+		// the client's chat (#989); a hook it couldn't find is among the problems below.
+		std::snprintf( line, sizeof( line ), "[p2sr]   chat: %s",
+		               m_chat_takeover.hooked( )     ? "the client's feed and chat box"
+		               : !ChatTakeover::supported( ) ? "the game's own, the client's chat isn't known on this OS yet"
+		                                             : "the game's own until the client's chat HUD is hooked" );
 		print( context, line );
 		// the load hooks go in at the first frame.
 		if( m_load_hooks.problem( ) )
