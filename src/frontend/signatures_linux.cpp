@@ -48,7 +48,7 @@ namespace p2sr::game {
 			// the chat takeover (#989): CHudChat's slots on Linux aren't
 			// known yet (its SayText2 handler sits at 35, not Windows' 28,
 			// so the others don't follow by an offset). until the port
-			// issue finds them, chat_type stays null and the game's own chat stays.
+			// issue (#998) finds them, chat_type stays null and the game's own chat stays.
 			return signatures;
 		}
 

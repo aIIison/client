@@ -285,6 +285,8 @@ namespace p2sr::chat {
 			m_pending.clear( );
 			++m_state_revision;
 		}
+		// the feed hides while the box shows the same lines.
+		m_feed_dirty = true;
 		frame( );
 		return true;
 	}
