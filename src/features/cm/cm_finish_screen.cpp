@@ -27,8 +27,8 @@ namespace p2sr::cm {
 			return false;
 
 		finish_view_t& view  = m_view;
-		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_restart", &m_can_restart ) &&
-		             ui.bind_toggle( m_model, "can_next", &m_can_next ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
+		bool           bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "can_next", &m_can_next ) &&
+		             ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
 		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			bound = bound && ui.bind_text( m_model, name, buffer, size );
@@ -111,10 +111,10 @@ namespace p2sr::cm {
 
 	bool CmFinishScreen::can( finish_action_t action ) const noexcept {
 		switch( action ) {
-		case finish_action_t::restart:
-			return m_can_restart;
 		case finish_action_t::next:
 			return m_can_next;
+		// either coop player restarts (#993).
+		case finish_action_t::restart:
 		case finish_action_t::back:
 			return true;
 		case finish_action_t::watch:
@@ -130,14 +130,14 @@ namespace p2sr::cm {
 
 		// a finish means no demo this panel played is still on.
 		m_watch_list = chamber_list_t::browser;
-		// a coop guest's host restarts and picks the next chamber.
+		// a coop guest's host picks the next chamber; either player
+		// restarts, the guest as its Restart key does (#993).
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
-		m_can_restart = !view.m_coop_guest;
 		m_can_next    = view.m_next >= 0 && !view.m_coop_guest;
 		m_can_watch   = can_watch;
-		m_focus       = static_cast< std::int32_t >( m_can_restart ? finish_action_t::restart : finish_action_t::back );
+		m_focus       = static_cast< std::int32_t >( finish_action_t::restart );
 		publish( );
 		if( m_open )
 			return true;
@@ -239,10 +239,6 @@ namespace p2sr::cm {
 		void* const             context = actions.m_context;
 		switch( action ) {
 		case finish_action_t::restart:
-			if( !m_can_restart ) {
-				notice( "Your host restarts the chamber" );
-				break;
-			}
 			close( );
 			if( !actions.m_restart || !actions.m_restart( context ) )
 				notice( "The chamber couldn't restart" );

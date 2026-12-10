@@ -165,7 +165,6 @@ namespace p2sr::cm {
 		// bound values.
 		finish_view_t m_view{ };
 		std::int32_t  m_focus{ };
-		bool          m_can_restart{ };
 		bool          m_can_next{ };
 		bool          m_can_watch{ };
 		bool          m_has_eyebrow{ };

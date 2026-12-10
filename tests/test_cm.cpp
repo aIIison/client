@@ -932,21 +932,25 @@ namespace p2sr::tests {
 			screen.set_chamber_list( cm::chamber_list_t::browser );
 			copy_text( state.m_map, "sp_a1_intro3" );
 
-			// a coop guest's host restarts and picks the next chamber.
+			// a coop guest's host picks the next chamber; the guest restarts
+			// as with its Restart key (#993).
 			input.m_map        = "mp_coop_doors";
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
 			copy_text( state.m_map, "mp_coop_doors" );
 			log.m_log.clear( );
 			screen.open( view, true );
-			screen.key( ui_key::r );
 			screen.key( ui_key::n );
-			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.focus( ) == cm::finish_action_t::back && !screen.can( cm::finish_action_t::restart );
+			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.focus( ) == cm::finish_action_t::restart && screen.can( cm::finish_action_t::restart ) &&
+			                   !screen.can( cm::finish_action_t::next );
+			screen.key( ui_key::r );
+			const bool restarted = !screen.showing( ) && log.m_log == "restart;";
+			screen.open( view, true );
 			screen.key( ui_key::escape );
-			const bool escaped = !screen.showing( ) && log.m_log.empty( );
+			const bool escaped = !screen.showing( ) && log.m_log == "restart;";
 
 			screen.remove( );
-			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && practice && watch_back && guest && escaped && !screen.open( view, true );
+			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && practice && watch_back && guest && restarted && escaped && !screen.open( view, true );
 		}
 
 		// the game pauses behind the panel like behind the stock scoreboard
