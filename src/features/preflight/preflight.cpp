@@ -77,22 +77,53 @@ namespace p2sr::preflight {
 				writer.add( fix_t::none, false, "Unverified fixes on", "Something verifiers haven't approved yet is on. Times still count.", "" );
 		}
 
-		// one line per setting outside the rules (#978), its button setting
-		// the nearest value they allow.
+		// one line per setting outside the rules (#978, #992): its button sets
+		// the nearest value they allow, or the game's own for a setting they
+		// ban changing. the tickrate is a launch option, and a setting
+		// outside earlier in the run keeps marking it: those wait.
 		void add_rules( const setup_t& setup, writer_t& writer ) {
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
-				if( !( setup.m_badge.m_rules >> index & 1u ) )
+				const bool now     = ( setup.m_badge.m_rules >> index & 1u ) != 0;
+				const bool earlier = ( setup.m_badge.m_rules_earlier >> index & 1u ) != 0;
+				if( !now && !earlier )
 					continue;
 
-				const run_mode::rule_t& rule = run_mode::rules[ index ];
-				const float             to   = run_mode::nearest_allowed( rule, setup.m_rule_values[ index ] );
+				const run_mode::rule_t& rule  = run_mode::rules[ index ];
+				const float             start = setup.m_rule_starts[ index ];
+				const float             to    = run_mode::nearest_allowed( rule, setup.m_rule_values[ index ], start );
 				char                    allowed[ 32 ];
 				char                    title[ 48 ];
-				char                    note[ 96 ];
+				char                    note[ 160 ];
 				char                    button[ 32 ];
-				run_mode::allowed_text( rule, allowed, sizeof( allowed ) );
-				std::snprintf( title, sizeof( title ), "%s is outside the rules", rule.m_name );
-				std::snprintf( note, sizeof( note ), "The rules allow %s, so no attempt counts.", allowed );
+				run_mode::allowed_text( rule, start, allowed, sizeof( allowed ) );
+				if( earlier ) {
+					std::snprintf( title, sizeof( title ), "%s changed in this run", rule.m_name );
+					wait( writer.add( fix_t::none, true, title, "", "" ), "It was outside the rules during this run, so the run doesn't count even with it back now. Start a new attempt.",
+					      next_attempt );
+					continue;
+				}
+				if( !run_mode::fixable( rule ) ) {
+					std::snprintf( note, sizeof( note ), "The game runs at %g ticks a second; the rules keep it at %s. Start the game without -tickrate.",
+					               static_cast< double >( setup.m_rule_values[ index ] ), allowed );
+					wait( writer.add( fix_t::none, true, "Tickrate changed", "", "" ), note, next_start );
+					continue;
+				}
+
+				switch( rule.m_kind ) {
+				case run_mode::rule_kind_t::finite:
+					std::snprintf( title, sizeof( title ), "%s isn't a number", rule.m_name );
+					std::snprintf( note, sizeof( note ), "The rules ban NaN and infinite values, so no attempt counts." );
+					break;
+				case run_mode::rule_kind_t::game:
+					std::snprintf( title, sizeof( title ), "%s was changed", rule.m_name );
+					std::snprintf( note, sizeof( note ), "The rules ban changing it from the game's %s, so no attempt counts.", allowed );
+					break;
+				case run_mode::rule_kind_t::range:
+				case run_mode::rule_kind_t::tickrate:
+					std::snprintf( title, sizeof( title ), "%s is outside the rules", rule.m_name );
+					std::snprintf( note, sizeof( note ), "The rules allow %s, so no attempt counts.", allowed );
+					break;
+				}
 				std::snprintf( button, sizeof( button ), "Set to %g", static_cast< double >( to ) );
 				if( line_t* line = writer.add( fix_t::rule_value, true, title, note, button ) ) {
 					line->m_rule  = static_cast< std::int32_t >( index );

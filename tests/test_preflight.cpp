@@ -8,7 +8,9 @@
 #include "text.h"
 #include "ui.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace p2sr::tests {
@@ -28,12 +30,15 @@ namespace p2sr::tests {
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
-			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons, rules ? 1u : 0u };
+			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons, rules ? 1u : 0u, 0u };
 			setup.m_mode             = run_mode_t::run;
 			setup.m_values           = default_features( );
 			setup.m_available.fill( true );
-			for( std::size_t index = 0; index < run_mode::rule_count; ++index )
-				setup.m_rule_values[ index ] = run_mode::rules[ index ].m_min;
+			setup.m_rule_starts.fill( std::nanf( "" ) );
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+				const run_mode::rule_t& rule = run_mode::rules[ index ];
+				setup.m_rule_values[ index ] = rule.m_kind == run_mode::rule_kind_t::range ? rule.m_min : rule.m_value;
+			}
 			if( rules )
 				setup.m_rule_values[ 0 ] = 1000.0f;
 			return setup;
@@ -100,6 +105,53 @@ namespace p2sr::tests {
 			const bool        same_key  = both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) && preflight::problem_key( practice, practices ) != 0;
 
 			return rules && no_hold && same_key;
+		}
+
+		// the index of a rules[] entry by name.
+		std::size_t rule_named( const char* name ) {
+			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+				if( std::strcmp( run_mode::rules[ index ].m_name, name ) == 0 )
+					return index;
+			}
+			return run_mode::rule_count;
+		}
+
+		// a setting the rules ban changing goes back to the game's own value
+		// (rate to its start value), one that isn't a number to the game's
+		// default; the tickrate and a setting outside earlier in the run
+		// have no button, only when they clear (#992).
+		bool test_rule_kinds( ) {
+			const std::size_t  rate       = rule_named( "rate" );
+			const std::size_t  sense      = rule_named( "sensitivity" );
+			const std::size_t  tick       = run_mode::tickrate_rule( );
+			const std::size_t  interp     = rule_named( "cl_interp" );
+			preflight::setup_t setup      = stock_setup( bit( reason_t::rules ) );
+			setup.m_badge.m_rules         = ( 1u << rate ) | ( 1u << sense ) | ( 1u << tick );
+			setup.m_badge.m_rules_earlier = 1u << interp;
+			setup.m_rule_values[ rate ]   = 50000.0f;
+			setup.m_rule_starts[ rate ]   = 30000.0f;
+			setup.m_rule_values[ sense ]  = std::nanf( "" );
+			setup.m_rule_values[ tick ]   = 100.0f;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count = lines_for( setup, lines );
+			if( count != 4 )
+				return false;
+
+			const line_t& sensitivity = lines[ 0 ];
+			const line_t& earlier     = lines[ 1 ];
+			const line_t& rates       = lines[ 2 ];
+			const line_t& ticks       = lines[ 3 ];
+			const bool    ok          = text_is( sensitivity.m_title, "sensitivity isn't a number" ) && text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
+			                text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix && text_is( earlier.m_when, "Next attempt" ) && earlier.m_counts &&
+			                text_is( rates.m_title, "rate was changed" ) && text_is( rates.m_note, "The rules ban changing it from the game's 30000, so no attempt counts." ) &&
+			                text_is( rates.m_button, "Set to 30000" ) && rates.m_value == 30000.0f && static_cast< fix_t >( rates.m_fix ) == fix_t::rule_value &&
+			                text_is( ticks.m_title, "Tickrate changed" ) && !ticks.m_can_fix && text_is( ticks.m_when, "Next start" ) &&
+			                text_is( ticks.m_note, "The game runs at 100 ticks a second; the rules keep it at 60. Start the game without -tickrate." );
+			if( !ok )
+				std::printf( "  [%s|%s] [%s] [%s|%s|%s] [%s|%s]\n", sensitivity.m_title, sensitivity.m_button, earlier.m_title, rates.m_title, rates.m_note, rates.m_button, ticks.m_title,
+				             ticks.m_note );
+
+			return ok;
 		}
 
 		// a legal setup has no lines; the counting reasons come first, in the
@@ -480,6 +532,7 @@ namespace p2sr::tests {
 		    { "preflight unverified fixes split", &test_fixes_split },
 		    { "preflight fixes that wait", &test_waiting },
 		    { "preflight rules and test mode lines", &test_rule_lines },
+		    { "preflight rule kinds", &test_rule_kinds },
 		    { "preflight screen fixes lines", &test_screen_fixes },
 		    { "preflight screen sets a rule back", &test_screen_rule_fix },
 		    { "preflight screen closes with the game", &test_screen_closes },
