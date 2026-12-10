@@ -69,7 +69,8 @@ namespace p2sr::tests {
 			Sha256      pieces;
 			std::size_t done{ };
 			for( std::size_t size = 1; done < million.size( ); size = size * 3 + 1 ) {
-				const std::size_t take = ( std::min )( size, million.size( ) - done );
+				const std::size_t left = million.size( ) - done;
+				const std::size_t take = size < left ? size : left;
 				pieces.update( million.data( ) + done, take );
 				done += take;
 			}
