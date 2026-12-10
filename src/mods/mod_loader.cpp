@@ -5,6 +5,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
 #include "os.h"
+#include "sha256.h"
 #include "text.h"
 #include "timer/timer.h"
 #include "version.h"
@@ -922,8 +923,8 @@ namespace p2sr::mods {
 			std::sort( names.begin( ), names.end( ) );
 			return names;
 		};
-		m_first_party = folders( services.m_client_folder );
-		for( const std::string& folder : m_first_party )
+		m_client_mods = folders( services.m_client_folder );
+		for( const std::string& folder : m_client_mods )
 			load( services.m_client_folder, folder, true );
 		for( const std::string& folder : folders( services.m_user_data ) )
 			load( services.m_user_data, folder, false );
@@ -931,12 +932,12 @@ namespace p2sr::mods {
 		return true;
 	}
 
-	void ModLoader::load( const std::string& root, const std::string& folder_name, bool first_party ) {
+	void ModLoader::load( const std::string& root, const std::string& folder_name, bool client_folder ) {
 		mod_status_t failed{ };
 		failed.m_id               = folder_name;
 		const std::string folder  = root + "/mods/" + folder_name;
 		failed.m_enabled_at_start = true;
-		failed.m_first_party      = first_party;
+		failed.m_first_party      = client_folder;
 		// an error, or a reason it stays off (error false); either way it is listed.
 		const auto fail = [ & ]( const std::string& reason, bool error = true ) {
 			( error ? failed.m_error : failed.m_off ) = reason;
@@ -966,7 +967,7 @@ namespace p2sr::mods {
 		if( client_id( manifest.m_id ) )
 			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
 		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
-		if( !first_party && std::find( m_first_party.begin( ), m_first_party.end( ), manifest.m_id ) != m_first_party.end( ) )
+		if( !client_folder && std::find( m_client_mods.begin( ), m_client_mods.end( ), manifest.m_id ) != m_client_mods.end( ) )
 			return fail( "a mod with the id \"" + manifest.m_id + "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
 
 		// the Mods screen's switch; read once, so a change waits for the next start.
@@ -980,13 +981,22 @@ namespace p2sr::mods {
 			             std::to_string( P2SR_API_VERSION_MAJOR ) + "." + std::to_string( P2SR_API_VERSION_MINOR ) );
 		if( !supports_platform( manifest ) )
 			return fail( std::string( "not made for " ) + current_platform( ) );
+
+		// a native mod is first-party only when its library hashes to the
+		// build's entry for it, wherever it sits (#979): the one hash it gets,
+		// taken before the switch so a switched-off one still shows as built in.
+		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+		if( manifest.native( ) ) {
+			const first_party_mod_t* list = m_services.m_first_party_mods ? m_services.m_first_party_mods : build_first_party_mods( );
+			file_sha256( library_path, failed.m_sha256 );
+			failed.m_first_party = !failed.m_sha256.empty( ) && first_party( list, manifest.m_id, failed.m_sha256 );
+		}
 		if( m_services.m_safe_mode )
 			return fail( "safe mode (-p2sr_safe) loads no mods", false );
 		if( !failed.m_enabled_at_start )
 			return fail( "switched off on the Mods page", false );
 
-		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
-		std::error_code   missing;
+		std::error_code missing;
 		if( manifest.native( ) && !fs::exists( fs::u8path( library_path ), missing ) )
 			return fail( "the library " + native_library( manifest ) + " is missing" );
 		for( const std::vector< std::string >* files : { &manifest.m_stylesheets, &manifest.m_fonts } ) {
@@ -1121,7 +1131,7 @@ namespace p2sr::mods {
 			unload( **it );
 		m_mods.clear( );
 		m_failed.clear( );
-		m_first_party.clear( );
+		m_client_mods.clear( );
 		if( m_started ) {
 			m_services.m_events->remove_listeners( this );
 			if( m_services.m_config )
@@ -1151,11 +1161,22 @@ namespace p2sr::mods {
 
 	bool ModLoader::unverified_loaded( ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			// a first-party mod ships and is verified with the client itself.
+			// a first-party mod's library is the one the build shipped (#979).
 			if( instance->m_status.m_loaded && instance->m_manifest.native( ) && !instance->m_status.m_first_party )
 				return true;
 		}
 		return false;
+	}
+
+	std::vector< native_mod_t > ModLoader::native_mods( ) const {
+		std::vector< native_mod_t > native;
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			const mod_status_t& status = instance->m_status;
+			if( status.m_loaded && status.m_native )
+				native.push_back( { status.m_id, status.m_sha256, status.m_first_party } );
+		}
+
+		return native;
 	}
 
 	bool ModLoader::value_text( const char* mod, const char* name, std::string& text ) const {
@@ -1210,6 +1231,14 @@ namespace p2sr::mods {
 			               switch_pending( mod ) ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" ) : "" );
 			print( context, line );
 		}
+	}
+
+	bool first_party( const first_party_mod_t* list, const std::string& id, const std::string& sha256 ) noexcept {
+		for( ; list && list->m_id; ++list ) {
+			if( id == list->m_id && sha256 == list->m_sha256 )
+				return true;
+		}
+		return false;
 	}
 
 	mod_state_t mod_state( const mod_status_t& status ) noexcept {

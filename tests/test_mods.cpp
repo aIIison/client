@@ -10,6 +10,7 @@
 #include "screen_input.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "sha256.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -273,6 +274,11 @@ namespace p2sr::tests {
 				return m_root.u8string( );
 			}
 		};
+
+		// the test mod's library as install_test_mod put it in a folder.
+		std::string test_mod_library( const mod_folder_t& folder ) {
+			return folder.path( ) + "/mods/test_mod/" + fs::u8path( P2SR_TEST_MOD_LIBRARY ).filename( ).u8string( );
+		}
 
 		std::string manifest( const char* id, const char* extra ) {
 			return std::string( R"({ "id": ")" ) + id + R"(", "name": "x", "version": "1.0.0", "author": "a", "api_version": "1.0", "platforms": ["windows", "linux"], "run_status": "allowed")" + extra + " }";
@@ -694,16 +700,23 @@ namespace p2sr::tests {
 			loader.stop( );
 
 			// a native first-party mod ships with the client: it doesn't turn
-			// the run badge to "unverified mods"; the same mod as a user's does.
+			// the run badge to "unverified mods"; the same mod as a user's
+			// does once it is off the list (test_first_party_hash).
 			mod_folder_t native;
 			if( !native.install_test_mod( ) )
 				return false;
-			const std::string    native_path = native.path( );
-			FakeConsole          console;
-			mods::mod_services_t bare{ };
-			bare.m_events        = &events;
-			bare.m_console       = &console;
-			bare.m_client_folder = native_path.c_str( );
+			const std::string native_path = native.path( );
+			std::string       hash;
+			if( !file_sha256( test_mod_library( native ), hash ) )
+				return false;
+			const mods::first_party_mod_t list[]{ { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
+			const mods::first_party_mod_t none[]{ { nullptr, nullptr } };
+			FakeConsole                   console;
+			mods::mod_services_t          bare{ };
+			bare.m_events           = &events;
+			bare.m_console          = &console;
+			bare.m_client_folder    = native_path.c_str( );
+			bare.m_first_party_mods = list;
 			loader.start( bare );
 			const bool         no_data = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
 			const mod_folder_t empty_user;
@@ -712,13 +725,113 @@ namespace p2sr::tests {
 			loader.start( bare );
 			const bool verified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_first_party && !loader.unverified_loaded( );
 			loader.stop( );
-			bare.m_client_folder = nullptr;
-			bare.m_user_data     = native_path.c_str( );
+			bare.m_client_folder    = nullptr;
+			bare.m_user_data        = native_path.c_str( );
+			bare.m_first_party_mods = none;
 			loader.start( bare );
 			const bool unverified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.unverified_loaded( );
 			loader.stop( );
 
 			return loaded && refused && switchable && shown && only_user && no_data && verified && unverified;
+		}
+
+		// first-party by hash (#979): a native mod is first-party only when
+		// its library hashes to the list's entry for its id, wherever it
+		// sits; one changed byte, or a mod the list doesn't name, makes the
+		// run "unverified mods" even from the client's own folder. The loader
+		// lists each loaded native mod with its hash for the demo stamp.
+		bool test_first_party_hash( ) {
+			mod_folder_t       client;
+			const mod_folder_t user;
+			if( !client.install_test_mod( ) )
+				return false;
+			const std::string library = test_mod_library( client );
+			std::string       hash;
+			if( !file_sha256( library, hash ) || hash.size( ) != 64 )
+				return false;
+			const mods::first_party_mod_t list[]{ { "livesplit", "00" }, { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
+			const mods::first_party_mod_t others[]{ { "livesplit", hash.c_str( ) }, { nullptr, nullptr } };
+
+			Events               events;
+			FakeConsole          console;
+			const std::string    client_path = client.path( ), user_path = user.path( );
+			mods::mod_services_t services{ };
+			services.m_events           = &events;
+			services.m_console          = &console;
+			services.m_user_data        = user_path.c_str( );
+			services.m_client_folder    = client_path.c_str( );
+			services.m_first_party_mods = list;
+
+			mods::ModLoader loader;
+			const auto      only = [ & ]( bool first_party ) {
+                const std::vector< mods::mod_status_t > all    = loader.status( );
+                const std::vector< mods::native_mod_t > native = loader.native_mods( );
+                mods::mod_row_t                         row{ };
+                if( all.size( ) == 1 )
+                    mods::mod_row( all[ 0 ], row );
+                return all.size( ) == 1 && all[ 0 ].m_loaded && all[ 0 ].m_first_party == first_party && loader.unverified_loaded( ) != first_party &&
+                       row.m_unverified != first_party && row.m_first_party == first_party && native.size( ) == 1 && native[ 0 ].m_id == "test_mod" &&
+                       native[ 0 ].m_sha256 == all[ 0 ].m_sha256 && native[ 0 ].m_first_party == first_party;
+			};
+
+			// the matching hash: first-party, and listed with it.
+			loader.start( services );
+			const bool matched = only( true ) && loader.native_mods( )[ 0 ].m_sha256 == hash;
+			loader.stop( );
+
+			// the same file with its last byte changed (padding, so it still loads).
+			std::string bytes;
+			if( !read_file( library, bytes ) || bytes.empty( ) )
+				return false;
+			bytes.back( ) = static_cast< char >( bytes.back( ) ^ 1 );
+			if( !write_file( library, bytes ) )
+				return false;
+			loader.start( services );
+			const bool changed = only( false ) && loader.native_mods( )[ 0 ].m_sha256 != hash;
+			loader.stop( );
+			bytes.back( ) = static_cast< char >( bytes.back( ) ^ 1 );
+			if( !write_file( library, bytes ) )
+				return false;
+
+			// in the client's folder, the hash right, but the list doesn't name it.
+			services.m_first_party_mods = others;
+			loader.start( services );
+			const bool unlisted = only( false );
+			loader.stop( );
+
+			// a content mod has no library: no hash, never unverified.
+			mod_folder_t content;
+			content.write( "theme", "mod.json", manifest( "theme", "" ) );
+			const std::string content_path = content.path( );
+			services.m_client_folder       = content_path.c_str( );
+			loader.start( services );
+			const std::vector< mods::mod_status_t > themes = loader.status( );
+			const bool                              plain  = themes.size( ) == 1 && themes[ 0 ].m_loaded && themes[ 0 ].m_sha256.empty( ) && loader.native_mods( ).empty( ) && !loader.unverified_loaded( );
+			loader.stop( );
+
+			return matched && changed && unlisted && plain;
+		}
+
+		// the build's own list (cmake/first_party_mods.cmake) names the
+		// LiveSplit bridge with the hash of the library this build made.
+		bool test_build_first_party_list( ) {
+			const fs::path       folder = fs::u8path( P2SR_LIVESPLIT_FOLDER );
+			std::string          text;
+			mods::mod_manifest_t manifest;
+			std::string          error;
+			if( !read_file( ( folder / "mod.json" ).u8string( ), text ) || !mods::parse_manifest( text.data( ), text.size( ), manifest, error ) )
+				return false;
+			std::string hash;
+			if( !file_sha256( ( folder / fs::u8path( mods::native_library( manifest ) ) ).u8string( ), hash ) )
+				return false;
+
+			const mods::first_party_mod_t* list = mods::build_first_party_mods( );
+			std::size_t                    count{ };
+			for( const mods::first_party_mod_t* entry = list; entry->m_id; ++entry )
+				++count;
+
+			return count >= 1 && mods::first_party( list, "livesplit", hash ) && !mods::first_party( list, "livesplit", std::string( 64, '0' ) ) &&
+			       !mods::first_party( list, "test_mod", hash ) && !mods::first_party( nullptr, "livesplit", hash );
 		}
 
 		std::vector< mods::mod_status_t > sample_status( Config& config ) {
@@ -884,6 +997,8 @@ namespace p2sr::tests {
 		    { "mod examples", test_examples },
 		    { "mod switch", test_switch },
 		    { "mod first party", test_first_party },
+		    { "mod first party by hash", test_first_party_hash },
+		    { "mod build first party list", test_build_first_party_list },
 		    { "mods screen", test_mods_screen },
 		    { "mods page keys, search and quit", test_mods_page_keys },
 		};
