@@ -634,6 +634,17 @@ Two fixes came with it. Both are in `Replay`:
   back from the idle look. A portal fired right after a wait would otherwise land where the eased
   view pointed.
 
+**Never in the player while waiting.** If the player is in the spot where the partner waits, the
+partner waits back along its run instead. That means within `player_clearance` (40 units) across
+and `player_height` (72) up or down, so a player standing over the spot counts too. It uses the
+latest moment of its run that is on the ground and clear of the player (`clear_spot`). It never
+goes back through a portal or more than `clear_back_reach` (256 units). It walks there at
+`clear_speed` (150 units a second), and walks back once the player is twice as far away. If it is
+already inside the player, it is put at the clear spot at once, because it can't walk out. None of
+this counts as a pull-back. Without it, in the Lasers run with blue held at 780, orange waited at
+1164 inside blue, which the test drive held in the air over orange's spot, and the server logged
+it as stuck. Now it waits 78 units back and the time is unchanged (1336).
+
 **Pull-back notices.** On Lasers a run showed 9 to 12 "Partner moved back to its run" notices.
 Now one shows only for a pull-back of `big_pull_back` (256 units) or more. Every pull-back still
 counts, and the end-of-run line says how many: "The recorded partner waited 5.00 for you and was
