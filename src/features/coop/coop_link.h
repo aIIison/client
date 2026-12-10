@@ -52,6 +52,33 @@ namespace p2sr::coop {
 	// frames between two tries when the host's mode line couldn't go out.
 	inline constexpr std::uint32_t mode_retry_frames{ 60 };
 
+	// a guest's restart request (#993), for what the host's server can't
+	// restart by itself: a coop fullgame run, which the host's client
+	// resets (a chamber needs none: the server takes mp_restart_level
+	// from either player, docs/re/restart.md). the guest sets its
+	// restart_setting to "<session>.<request>", its own session and a
+	// count, one setting per request; the host reads it every
+	// restart_poll_frames frames while its guest runs P2SR, acts on a new
+	// value once and answers "restart <session>.<request> <answer>". a
+	// value the host finds when the guest becomes known is an older
+	// connection's and is only noted. like the mode line it rides on the
+	// link whether or not the link's own row is on; a client without the
+	// kind refuses the answer and never asks.
+	inline constexpr const char*   restart_setting{ "p2sr_coop_restart" };
+	inline constexpr const char*   restart_line_kind{ "restart" };
+	inline constexpr std::uint32_t restart_poll_frames{ 6 };
+
+	// the host's answer to a restart request.
+	enum class restart_answer_t : std::uint8_t {
+		done,     // the host restarted, as its own Restart key does
+		busy,     // the host is in a menu or loading, so it ignored it
+		refused,  // the host's Restart can't act here (its p2sr_restart says why)
+	};
+
+	// the answer's word in the line, and back; false for an unknown word.
+	const char* restart_answer_name( restart_answer_t answer ) noexcept;
+	bool        parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept;
+
 	// ---- sync lines ----------------------------------------------------------
 
 	// a host line, after "p2sr_coop_sync ":
@@ -265,6 +292,31 @@ namespace p2sr::coop {
 			m_mode_context  = context;
 		}
 
+		// a guest's restart (#993). the guest's half: asks its P2SR host to
+		// restart; false unless the host runs P2SR and the setting went
+		// out. each call is a new request.
+		bool request_restart( );
+
+		// the host's half: the restart a new request runs, on the host's
+		// frame. null answers every request with refused.
+		using restart_fn_t = restart_answer_t ( * )( void* context );
+		void set_restart_listener( restart_fn_t listener, void* context ) noexcept {
+			m_restart_listener = listener;
+			m_restart_context  = context;
+		}
+
+		// the guest's half: the answer to its latest request, once. null stops.
+		using restart_answer_fn_t = void ( * )( void* context, restart_answer_t answer );
+		void set_restart_answer_listener( restart_answer_fn_t listener, void* context ) noexcept {
+			m_restart_answer_listener = listener;
+			m_restart_answer_context  = context;
+		}
+
+		// requests the host acted on (host), or asked (guest).
+		std::uint32_t restarts( ) const noexcept {
+			return m_restarts;
+		}
+
 		// the partner's PB for the chamber running, and its time at the
 		// shared attempt's split index; no_time when unknown. the partner's
 		// delta at a split is the attempt's time there minus that.
@@ -306,6 +358,11 @@ namespace p2sr::coop {
 		void mode_follow_role( );
 		void host_send_mode( );
 		bool guest_take_mode( std::int32_t count, const char* const* arguments );
+
+		// the guest's restart request (#993): the host reads it on its frames,
+		// the guest takes the answer line.
+		void host_poll_restart( );
+		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 
 		// the partner runs the client and the link is on, as role.
 		bool linked( coop_role_t role ) const;
@@ -349,6 +406,23 @@ namespace p2sr::coop {
 		void*            m_spawn_context{ };
 		mode_fn_t        m_mode_listener{ };
 		void*            m_mode_context{ };
+
+		// the guest's restart request (#993). the host: whether it has the
+		// setting itself for this guest (the engine reads only such names),
+		// whether it noted the value the guest came with, the guest's value
+		// last seen, and frames to the next read. the guest: its request
+		// count and the id it waits an answer for.
+		restart_fn_t        m_restart_listener{ };
+		void*               m_restart_context{ };
+		restart_answer_fn_t m_restart_answer_listener{ };
+		void*               m_restart_answer_context{ };
+		bool                m_restart_ready{ };
+		bool                m_restart_known{ };
+		char                m_restart_seen[ 32 ]{ };
+		std::uint32_t       m_restart_wait{ };
+		std::uint32_t       m_restart_request{ };
+		char                m_restart_pending[ 32 ]{ };
+		std::uint32_t       m_restarts{ };
 
 		// the host's mode line: the session's role it belongs to, whether
 		// the guest has the mode sent, and the frames to wait before trying

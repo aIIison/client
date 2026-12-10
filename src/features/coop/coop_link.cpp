@@ -330,6 +330,29 @@ namespace p2sr::coop {
 		return true;
 	}
 
+	// ---- the restart request ---------------------------------------------------
+
+	const char* restart_answer_name( restart_answer_t answer ) noexcept {
+		switch( answer ) {
+		case restart_answer_t::done:
+			return "done";
+		case restart_answer_t::busy:
+			return "busy";
+		default:
+			return "refused";
+		}
+	}
+
+	bool parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept {
+		for( const restart_answer_t candidate : { restart_answer_t::done, restart_answer_t::busy, restart_answer_t::refused } ) {
+			if( text && std::strcmp( text, restart_answer_name( candidate ) ) == 0 ) {
+				answer = candidate;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// ---- Link ------------------------------------------------------------------
 
 	Link::~Link( ) {
@@ -353,7 +376,7 @@ namespace p2sr::coop {
 		                   events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< coop_level_resume_event_t >( &on_coop_resume, this ) &&
 		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) && events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
 		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
-		                   ( !m_sources.m_mode || events.add_listener< frame_event_t >( &on_frame, this ) );
+		                   events.add_listener< frame_event_t >( &on_frame, this );
 		if( !added )
 			remove( );
 
@@ -378,6 +401,13 @@ namespace p2sr::coop {
 		m_mode_wait      = 0;
 		m_host_mode      = false;
 		m_mode_pending   = false;
+		// the restart request (#993).
+		m_restart_ready        = false;
+		m_restart_known        = false;
+		m_restart_wait         = 0;
+		m_restarts             = 0;
+		m_restart_seen[ 0 ]    = '\0';
+		m_restart_pending[ 0 ] = '\0';
 		clear_partner_pb( );
 	}
 
@@ -497,6 +527,13 @@ namespace p2sr::coop {
 		// the host's mode line, the link on or not (#844).
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], mode_line_kind ) == 0 ) {
 			if( !guest_take_mode( count - 1, arguments + 1 ) )
+				return false;
+			++m_lines;
+			return true;
+		}
+		// the host's answer to a restart request, the link on or not (#993).
+		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], restart_line_kind ) == 0 ) {
+			if( !guest_take_restart( count - 1, arguments + 1 ) )
 				return false;
 			++m_lines;
 			return true;
@@ -951,13 +988,95 @@ namespace p2sr::coop {
 
 	void Link::on_frame( void* context, const frame_event_t& ) {
 		auto* link = static_cast< Link* >( context );
+		if( !link->m_sources.m_mode ) {
+			link->host_poll_restart( );
+			return;
+		}
 		link->mode_follow_role( );
 		if( link->m_mode_role == coop_role_t::host )
 			link->host_send_mode( );
+		link->host_poll_restart( );
 		if( link->m_mode_pending && link->host_leads_mode( ) && link->m_mode_listener ) {
 			link->m_mode_pending = false;
 			link->m_mode_listener( link->m_mode_context, link->m_pending_mode );
 		}
+	}
+
+	// ---- the guest's restart request ----------------------------------------------
+
+	bool Link::request_restart( ) {
+		if( !m_sources.m_events || !connected( coop_role_t::guest ) )
+			return false;
+
+		char id[ sizeof( m_restart_pending ) ];
+		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ), static_cast< unsigned >( m_restart_request + 1 ) );
+		if( !m_sources.m_set_setting( m_sources.m_context, restart_setting, id ) )
+			return false;
+
+		++m_restart_request;
+		++m_restarts;
+		copy_text( m_restart_pending, id );
+		return true;
+	}
+
+	void Link::host_poll_restart( ) {
+		// a guest that left is set up again when one comes back.
+		if( !connected( coop_role_t::host ) ) {
+			m_restart_ready = false;
+			return;
+		}
+		if( m_restart_wait > 0 ) {
+			--m_restart_wait;
+			return;
+		}
+		m_restart_wait = restart_poll_frames;
+
+		// the host sets the same setting first: the engine only reads a
+		// guest's setting of a name the host has itself, once its queued
+		// setinfo ran. what the guest has at the next read is an older
+		// connection's request, never acted on.
+		if( !m_restart_ready ) {
+			m_restart_ready = m_sources.m_set_setting( m_sources.m_context, restart_setting, "0" );
+			m_restart_known = false;
+			return;
+		}
+
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
+		if( !m_restart_known ) {
+			m_restart_known = true;
+			copy_text( m_restart_seen, value ? value : "" );
+			return;
+		}
+		if( !value || !value[ 0 ] || std::strcmp( value, m_restart_seen ) == 0 )
+			return;
+
+		// each request is acted on once, whatever the answer.
+		copy_text( m_restart_seen, value );
+		const char* dot = std::strchr( value, '.' );
+		if( !dot || dot == value || !dot[ 1 ] || std::strspn( value, "0123456789." ) != std::strlen( value ) || std::strchr( dot + 1, '.' ) )
+			return;
+
+		const restart_answer_t answer = m_restart_listener ? m_restart_listener( m_restart_context ) : restart_answer_t::refused;
+		if( answer == restart_answer_t::done )
+			++m_restarts;
+		char      text[ 64 ];
+		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", restart_line_kind, value, restart_answer_name( answer ) );
+		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) && m_sources.m_send( m_sources.m_context, text ) )
+			++m_lines;
+	}
+
+	bool Link::guest_take_restart( std::int32_t count, const char* const* arguments ) {
+		restart_answer_t answer{ };
+		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) || !parse_restart_answer( arguments[ 1 ], answer ) )
+			return false;
+		// only the latest request's answer counts, and only once.
+		if( !m_restart_pending[ 0 ] || std::strcmp( arguments[ 0 ], m_restart_pending ) != 0 )
+			return false;
+
+		m_restart_pending[ 0 ] = '\0';
+		if( m_restart_answer_listener )
+			m_restart_answer_listener( m_restart_answer_context, answer );
+		return true;
 	}
 
 	// ---- the coop spawn fix --------------------------------------------------------
@@ -1151,6 +1270,18 @@ namespace p2sr::coop {
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: guest, following the host's attempt %u and fullgame run %u, %u lines taken, %u stale, partner PB %s",
 			               static_cast< unsigned >( m_guest.m_attempt ), static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
 			               static_cast< unsigned >( m_dropped ), m_partner_pb == no_time ? "unknown" : "known" );
+		print( context, line );
+
+		// who restarts what (#993): either player restarts a chamber through
+		// the host's server; a run only through the host's client.
+		if( role == coop_role_t::host && partner == coop_partner_t::p2sr )
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: the guest's Restart asks this client, %u taken", static_cast< unsigned >( m_restarts ) );
+		else if( role == coop_role_t::guest && partner == coop_partner_t::p2sr )
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: a chamber through the host's server, a run asked of the host's client, %u asked", static_cast< unsigned >( m_restarts ) );
+		else if( role == coop_role_t::guest )
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: a chamber through the host's server; only the host resets a run, their game doesn't run P2SR Client" );
+		else
+			return;
 		print( context, line );
 	}
 }
