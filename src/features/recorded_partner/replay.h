@@ -213,7 +213,7 @@ namespace p2sr::recorded_partner {
 	// where it was in each packet in hand. a pull-back takes ours along,
 	// in front of the player as the run held it: through a portal of its
 	// own that didn't land in our game the player is moved past the wall,
-	// and what it holds would stay behind it (Wall Repulsion's ball, which
+	// and what it holds would stay behind it (Bridge Testing's ball, which
 	// opens the first door once it is taken in by the laser's socket).
 	struct partner_held_t {
 		std::int32_t                        m_entity;  // the run's index
@@ -317,10 +317,16 @@ namespace p2sr::recorded_partner {
 
 	// an input in our game (the entity_input event's) that opens the gate
 	// named gate of kind: Open on a door or one of its entities (named
-	// gate-...), or Disable on its player block (an airlock's func_brush);
-	// Disable on a fizzler; Open, Close or SetPosition on a mover; Use on an
-	// object picked up (#965).
-	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept;
+	// gate-...), or Disable on its player block (an airlock's func_brush),
+	// or SetAnimation open (a prop exit door); Disable on a fizzler; Open,
+	// Close or SetPosition on a mover; Use on an object picked up (#965).
+	// names, inputs and the parameter match in any case, as the game's do:
+	// its string pool keeps the first spelling it saw, so Open arrives as
+	// open on a map that wrote open before (#1000).
+	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input, const char* parameter = "" ) noexcept;
+	// two names, inputs or parameters the game takes as the same: equal in
+	// any case.
+	bool same_name( const char* one, const char* other ) noexcept;
 	// a portal placed in our game by the player (not the partner) that
 	// opens a portal gate: the same one of the pair, within portal_reach of
 	// the run's (#965).
@@ -547,10 +553,10 @@ namespace p2sr::recorded_partner {
 		// hold_give_up past after.
 		void hold( std::int32_t tick, std::int32_t ticks );
 		void hold( std::int32_t tick, const demos::gate_t& gate, std::int32_t after = 0, const char* input = nullptr, std::int32_t window = 0 );
-		// an input in our game on the server's tick: the gates it opens
-		// (opens, or their own input) are open; a windowed gate takes the
-		// newest.
-		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick );
+		// an input in our game on the server's tick, with its parameter: the
+		// gates it opens (opens, or their own input) are open; a windowed
+		// gate takes the newest.
+		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick, const char* parameter = "" );
 		// the other player, whom the partner looks at while it waits; set
 		// before each follow.
 		void watch( const player_state_t& other ) noexcept {

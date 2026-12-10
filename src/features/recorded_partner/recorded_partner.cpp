@@ -428,7 +428,7 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
 		if( partner.armed( ) && event.m_target_name && event.m_class_name && event.m_input_name )
-			partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick );
+			partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, event.m_parameter ? event.m_parameter : "" );
 	}
 
 	// where the partner's portals land, to compare with the run's; the

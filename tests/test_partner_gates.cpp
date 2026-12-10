@@ -429,13 +429,20 @@ namespace p2sr::tests {
 			                   !opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Disable" ) &&
 			                   !opens( "turret_2", gate_kind_t::pickup, "turret_3", "npc_portal_turret_floor", "Use" ) &&
 			                   !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Use" );
-			// #964: what opens each kind in our game.
+			// #964: what opens each kind in our game. #1000: in any case (the
+			// game's string pool keeps the first spelling), and a prop exit
+			// door's SetAnimation open.
 			const gate_kind_t door_kind = gate_kind_t::door, mover = gate_kind_t::mover;
 			const char*       airlock = "airlock_1-door1";
 			const bool        doors   = opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Open" ) &&
 			                   opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "LockOpen" ) &&
 			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "Close" ) &&
-			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "open" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_testchamber_door", "open" ) &&
+			                   opens( "@exit_door", door_kind, "@Exit_Door", "prop_testchamber_door", "OPEN" ) &&
+			                   opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetAnimation", "open" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetAnimation", "close" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door-frame", "prop_dynamic", "SetAnimation", "open" ) &&
+			                   !opens( "@exit_door", door_kind, "@exit_door", "prop_dynamic", "SetDefaultAnimation", "open_idle" ) &&
 			                   opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Disable" ) &&
 			                   !opens( airlock, door_kind, "airlock_1-door1-airlock_player_block", "func_brush", "Enable" ) &&
 			                   !opens( airlock, door_kind, "airlock_1-door1-push_door", "trigger_push", "Disable" ) &&
@@ -445,6 +452,7 @@ namespace p2sr::tests {
 			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler", "trigger_portal_cleanser", "Enable" ) &&
 			                    !opens( "fizzler", gate_kind_t::fizzler, "fizzler-brush", "func_brush", "Disable" ) &&
 			                    opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Close" ) && opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "Open" ) &&
+			                    opens( "move_stairs1", mover, "move_stairs1", "func_door", "open" ) &&
 			                    !opens( "move_stairs1", mover, "move_stairs10", "func_movelinear", "Close" ) &&
 			                    !opens( "move_stairs1", mover, "move_stairs1", "func_movelinear", "SetSpeed" ) &&
 			                    !opens( "blue portal 1", gate_kind_t::portal, "blue portal 1", "prop_portal", "Open" );
@@ -1001,13 +1009,13 @@ namespace p2sr::tests {
 
 			std::vector< map_gate_t > list;
 			std::string               error;
-			const bool listed = read_map_gates( read_text( fixture_path( "../src/features/triggers/base/mp_coop_fling_crushers.gates.json" ) ), list, error ) &&
+			const bool                listed = read_map_gates( read_text( fixture_path( "../src/features/triggers/base/mp_coop_fling_crushers.gates.json" ) ), list, error ) &&
 			                    list.size( ) == 1 && list[ 0 ].m_input == "Press" && list[ 0 ].m_window > 0;
 			if( !( run && listed ) ) {
 				std::printf( "    fling crushers buttons: run %d (%d, %d) listed %d (%s)\n", run, demo.m_run_start, door ? door->m_open : -1, listed, error.c_str( ) );
 				return false;
 			}
-			const map_gate_t& entry = list[ 0 ];
+			const map_gate_t&         entry = list[ 0 ];
 			std::vector< run_hold_t > holds;
 			run_holds( demo, holds );
 			apply_map_gates( list, demo, holds );
@@ -1051,7 +1059,80 @@ namespace p2sr::tests {
 			return waits && played;
 		}
 
-		// #1000, Wall Repulsion (P2SR_TEST_DEMOS): the first door
+		// #1000, Wall Repulsion (mp_coop_paint_walljumps, P2SR_TEST_DEMOS):
+		// the partner waits at airlock 1's second door (two func_doors,
+		// run tick 865) and at the exit door (1307). In our game the doors'
+		// Open arrives as open: the map writes open in lower case first (the
+		// exit door's SetAnimation parameter), and the game's string pool
+		// keeps that spelling for every Open. The exit door is a prop that
+		// opens with SetAnimation open. Neither counted, and the partner
+		// waited at the airlock for good.
+		bool test_wall_repulsion_doors( ) {
+			using namespace recorded_partner;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "85067", probe ) ) {
+				std::printf( "    wall repulsion doors: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			// Zyntex (orange, 85067) and RealCreative (blue, host, 85066).
+			replay_demo_t             demo;
+			const bool                read = replay_of( folder, "85067", "85066", 1, demo );
+			std::vector< run_hold_t > holds;
+			run_holds( demo, holds );
+			std::vector< const run_hold_t* > doors;
+			for( const run_hold_t& hold : holds ) {
+				if( hold.m_gate.m_kind != gate_kind_t::portal )
+					doors.push_back( &hold );
+			}
+			const auto held = [ & ]( std::size_t index, std::int32_t tick, const char* name ) {
+				return index < doors.size( ) && doors[ index ]->m_tick == tick && std::strcmp( doors[ index ]->m_gate.m_name, name ) == 0;
+			};
+			const bool run = read && demo.m_run_start == 303 && doors.size( ) == 3 && held( 0, 865, "airlock_1-door2-door_lower" ) &&
+			                 held( 1, 865, "airlock_1-door2-door_upper" ) && held( 2, 1307, "@exit_door" );
+			if( !run ) {
+				std::printf( "    wall repulsion doors: run %d (%d, %zu holds)\n", read, demo.m_run_start, doors.size( ) );
+				return false;
+			}
+
+			// played with the inputs our game sends, each at the run's own
+			// opening: the partner goes through without waiting.
+			hold_rig_t rig( demo );
+			Replay&    replay = rig.m_replay;
+			for( const run_hold_t* hold : doors )
+				replay.hold( hold->m_tick, hold->m_gate, hold->m_after );
+			constexpr std::int32_t start  = 1000;
+			const auto             server = [ & ]( std::int32_t tick ) {
+                return start + tick - demo.m_run_start;
+			};
+			const std::int32_t airlock = server( doors[ 0 ]->m_gate.m_open ), exit = server( doors[ 2 ]->m_gate.m_open );
+			replay.start( start );
+			std::int32_t last{ };
+			for( std::int32_t tick = start; tick <= server( 1383 ); ++tick ) {
+				if( tick == airlock ) {
+					replay.gate_opened( "airlock_1-door2-door_lower", "func_door", "open", tick );
+					replay.gate_opened( "airlock_1-door2-door_upper", "func_door", "open", tick );
+				}
+				if( tick == exit )
+					replay.gate_opened( "@exit_door", "prop_dynamic", "SetAnimation", tick, "open" );
+				player_state_t partner{ };
+				partner.m_known = true;
+				path_t at{ };
+				path_at( demo.m_moments, replay.player_tick( tick ), at );
+				partner.m_position = at.m_position;
+				replay.follow( tick, partner, 0, false );
+				last = replay.player_tick( tick );
+			}
+			bool opened = true;
+			for( const replay_hold_t& hold : replay.holds( ) )
+				opened = opened && hold.m_open;
+			const bool through = opened && replay.waited( ) == 0 && last >= 1383;
+			if( !through )
+				std::printf( "    wall repulsion doors: opened %d, waited %d, at run tick %d\n", opened, replay.waited( ), last );
+			return through;
+		}
+
+		// #1000, Bridge Testing (P2SR_TEST_DEMOS): the first door
 		// (camera_door_7) opens once the laser's socket takes in the ball:
 		// the WR's orange carried it through its own portals, the ball's
 		// last packet in hand 1528, its end 1531, the door's opening 1535.
@@ -1064,12 +1145,12 @@ namespace p2sr::tests {
 		// our ball where our partner holds it, a portal of its own that
 		// doesn't exist, and the door that opens once the ball is at the
 		// socket.
-		bool test_wall_repulsion_ball( ) {
+		bool test_bridge_testing_ball( ) {
 			using namespace recorded_partner;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
 			if( folder.empty( ) || !read_board_demo( folder, "129453", probe ) ) {
-				std::printf( "    wall repulsion ball: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				std::printf( "    bridge testing ball: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
 			}
 			// RealCreative (orange, 129453) and Bexc (blue, host, 129454).
@@ -1082,7 +1163,7 @@ namespace p2sr::tests {
 			const bool    run  = read && door && door->m_open == 1535 && ball != demo.m_held.end( ) && ball->m_to == 1531 && !ball->m_path.empty( ) &&
 			                 ball->m_path.back( ).m_tick == 1528 && door->m_open - ball->m_to <= 4;
 			if( !run ) {
-				std::printf( "    wall repulsion ball: run %d (%d, %d)\n", run, door ? door->m_open : -1, ball != demo.m_held.end( ) ? ball->m_to : -1 );
+				std::printf( "    bridge testing ball: run %d (%d, %d)\n", run, door ? door->m_open : -1, ball != demo.m_held.end( ) ? ball->m_to : -1 );
 				return false;
 			}
 
@@ -1093,7 +1174,7 @@ namespace p2sr::tests {
 				std::int32_t m_teleports{ };  // moved by a pull-back
 				std::int32_t m_moves{ };      // the ball moved
 			} world;
-			const vector_t socket{ -1936.0f, -1481.0f, -224.0f };
+			const vector_t   socket{ -1936.0f, -1481.0f, -224.0f };
 			replay_sources_t sources{ };
 			sources.m_set_source = []( void*, std::int32_t, command_source_fn_t, void* ) {
 				return true;
@@ -1129,7 +1210,7 @@ namespace p2sr::tests {
 			Replay               replay;
 			replay.set_sources( sources, "test" );
 			replay.use( demo, 1 );
-			const std::vector< demos::demo_moment_t >& moments = replay.demo( ).m_moments;
+			const std::vector< demos::demo_moment_t >& moments   = replay.demo( ).m_moments;
 			const std::int32_t                         run_start = replay.demo( ).m_run_start;
 			for( const run_hold_t& hold : holds )
 				replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
@@ -1177,7 +1258,7 @@ namespace p2sr::tests {
 			}
 			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves == 1 && door_open && went_on > 0 && went_on - ticks( 1565 ) < 120;
 			if( !carried )
-				std::printf( "    wall repulsion ball: %.0f before, %d teleports, %d moves, the ball %.0f from the socket, door %d, went on %d\n", static_cast< double >( before ),
+				std::printf( "    bridge testing ball: %.0f before, %d teleports, %d moves, the ball %.0f from the socket, door %d, went on %d\n", static_cast< double >( before ),
 				             world.m_teleports, world.m_moves, static_cast< double >( distance( world.m_ball, socket ) ), door_open, went_on );
 			return carried;
 		}
@@ -1200,7 +1281,8 @@ namespace p2sr::tests {
 		    { "partner gates hold gives up", test_hold_gives_up },
 		    { "partner gates signal hold", test_signal_hold },
 		    { "partner gates fling crushers buttons", test_fling_crushers_buttons },
-		    { "partner gates wall repulsion ball", test_wall_repulsion_ball },
+		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
+		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		};
 	}
 

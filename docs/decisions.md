@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · agent (#1000) · A partner's hold gives up after a minute; Fling Crushers waits for the player's button
+**Decision:** The issue asked for a safety net under the partner's waits. A wait whose gate never
+opens in the player's game now ends 60 s past the run's own wait there, with a log line naming
+the gate, and the partner goes on with its run. On Fling Crushers the partner waits before its
+first wall button until the player has pressed theirs, at most a second before, because the start
+door needs both presses within 2 s.
+**Means:** `hold_give_up` in `src/features/recorded_partner/replay.h`; `input` and `window` in the
+per-map gate lists, used by `mp_coop_fling_crushers.gates.json`; docs/recorded_partner.md (#1000).
+
 ### 2026-12-10 · maintainer · The crosshair hides by the game's own rules
 **Decision:** The custom crosshair and portal indicator show only when the game would show its
 own crosshair: not while an object is held, nor wherever the game's own check hides it. The

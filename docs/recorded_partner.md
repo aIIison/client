@@ -495,8 +495,9 @@ In the game (Windows):
   named objects the player took before its shots (below). An unnamed cube the player moves isn't
   waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand; only from the
-  drop to their rest are they put on the run's path (#914). An object the run's partner never
-  carried is never moved, nor one of ours more than 96 units from the run's when it is let go.
+  drop to their rest are they put on the run's path (#914), and on a pull-back they go along in
+  front of it (#1000). An object the run's partner never carried is never moved, nor one of ours
+  more than 96 units from where the run's was.
 - **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
   portals or a moving surface changed what it hits, it lands where it lands, until the portals
   can be read from the demo.
@@ -703,13 +704,17 @@ the partner.
   { "version": 1, "map": "mp_coop_laser_2", "gates": [
       { "name": "move_stairs1", "label": "the stairs" },
       { "name": "<a gate the demos show>", "skip": true },
-      { "name": "<an entity>", "kind": "door", "position": [ 0, 0, 0 ] } ] }
+      { "name": "<an entity>", "kind": "door", "position": [ 0, 0, 0 ] },
+      { "name": "<an entity>", "input": "Press", "window": 60, "position": [ 0, 0, 0 ] } ] }
   ```
 
   A `label` names the gate in the cue. `skip` drops the demos' gate of that name, so there is no
   wait there. A gate with a `kind` and a `position` is one the demos don't show. The partner
   waits for it before its path first comes within `gate_reach`, from the run's start on, until
-  the entity gets its kind's opening input. Lasers' list names the stairs and the turret. Its
+  the entity gets its kind's opening input. A gate with an `input` instead (a door's hold unless
+  a `kind` is given) waits for that input on that entity: the player's half of something both
+  robots do (#1000, below). With a `window` (server ticks, up to `hold_give_up`) only an input
+  that recent when the partner gets there counts. Lasers' list names the stairs and the turret. Its
   stairs order case needs no entry, because #965's hold before orange's shot covers it. The
   shipped-sets test checks that every list reads. `scripts/triggers_base.ps1` keeps them when it
   rebuilds the sets.
@@ -760,6 +765,88 @@ into the run, by airlock 1's second door, and the partner held 400 at 390, after
 shot. Once the partner went on: "the other player waits at airlock_1-door2 ahead: it skips from
 run tick 712 to 945 (233 ticks)", the notice, no pull-back for it, and door 2 opened about a second
 later with both robots inside; the partner waited 63 ticks there and went on.
+
+## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
+
+Two holds the maintainer found waiting for good, a third found while checking the other maps,
+and the safety net under every hold.
+
+- **Wall Repulsion's first door** (`mp_coop_paint_walljumps`): the partner holds at run tick 865
+  for airlock 1's second door, two `func_door`s (`airlock_1-door2-door_lower` and `_upper`), and
+  at 1307 for the exit door. The airlock door opened in our game when both robots were inside,
+  but its input arrived as `open`, not `Open`. The game keeps one spelling of each string in a
+  pool that ignores case, the first one it saw. This map writes `open` in lower case first, as the
+  exit door's `SetAnimation` parameter, so every `Open` arrives as `open`. `opens()` compared
+  exactly, so the hold never opened. The exit door there is a `prop_dynamic` that opens with
+  `SetAnimation open`, which `opens()` didn't take either. Now names, inputs and the parameter
+  match in any case (`same_name`, as the game's own input lookup does), and a door's entity
+  opens with `SetAnimation open` too. Scanned for other spellings of the opening inputs (open,
+  close, disable and the rest), 18 of the 55 coop maps' entities have one: all 8 of course 5,
+  Gel Maze, Crazier Box, Triple Axis, Bridge Testing, Turret Walls, Turret Assassin, Funnel Maze
+  and the hub maps. Seven of course 5 (all but Vault Entrance) open their exit door with
+  `SetAnimation`.
+- **Fling Crushers' first double button.** The start door opens when `counter_startdoor` reaches
+  2: each press of the two wall buttons (`button_fling_1`, `button_fling_2`) adds 1 and takes it
+  off again 2 s later, so two presses within 2 s open it, from either button. The WR's orange
+  made both, on `button_fling_1`, 6 ticks apart (pressed at 681 and 687; the door opened at 687).
+  A replay lands one of them (a guest's positions come every 3 or 4 ticks, and the slide down the
+  wall doesn't repeat), so the counter stays at 1. The player's half, `button_fling_2`, only
+  counts within 2 s of the partner's press, which comes at the run's moment with nothing waiting
+  for it. With Wait for me on, then, the partner waited at the door's hold (737) for good. The
+  map's gate list (`mp_coop_fling_crushers.gates.json`) now has the partner wait on the ledge
+  before its button (run tick 645, 36 ticks before its press) until the player's half: `Press` on
+  `button_timer_2`, which `button_fling_2` presses. Only a press at most 60 ticks old when the
+  partner gets there counts, so the partner's own press always lands inside the player's 2 s
+  (`Replay::hold` with an input and a window). An older one is forgotten, and the cue says
+  "Partner waiting for your button". No other coop map has this counter (a scan of the 55 coop
+  maps' entities for buttons that take their press back after a delay). Four maps have buttons
+  both robots must hold at once (a `logic_coop_manager`): Doors, Vertical Flings
+  (`mp_coop_fling_1`), Flings (`mp_coop_fling_3`) and Infinifling. Their WR demos show no press of
+  the named ones (`race_button_*`, `button_fling_wall_timer_*`), and only the exit door holds on
+  Doors, whose pair are floor buttons that stay down while stood on.
+- **Bridge Testing's first door** (`mp_coop_wall_5`, `camera_door_7`) opens when the laser's
+  socket takes in the ball. The ball goes into a trigger by the socket, which puts a ball of its
+  own in the laser's way, and the unpowered catcher opens the door. The WR's orange carries the
+  ball through its own pair of portals, and the trigger takes it as it comes out: the ball's last
+  packet in hand is 1528, it is gone at 1531, and the door opened at 1535. In our game the first
+  portal of the pair (run tick 1341) can miss, because the conveyor's walls in the room move on
+  their own clock, not the run's. The partner is then pulled back across the wall at 1530 (673
+  units), still holding the ball. Our physics can't pull the ball through the wall, so it stayed
+  behind and never reached the socket. The door never opened, and the partner waited at 1553 for
+  good. A pull-back now takes what the partner holds along (`Replay::carry`, `partner_held_t`
+  from `demos::read_carried`). Our object, found in front of where the partner was as the run
+  held its own, is moved to the same place in front of the partner at the run's spot, through
+  the engine's teleport.
+- **The safety net.** A hold whose gate hasn't opened in our game lets go `hold_give_up` (3600
+  ticks, 60 s) past the run's own lead there (`m_after`). The log names it: "gives up waiting for
+  door transition_exit_doorway_1 at run tick 737: it didn't open in 3640 ticks". The partner then
+  goes on with its run; past a door still closed, the pull-back moves it through.
+- **The other maps.** For the 10 coop maps with WR demos at hand (Doors, Buttons, Lasers, Laser
+  Crusher, Flings, Infinifling, Vertical Flings, Fling Crushers, Bridge Testing, Wall Repulsion),
+  every door, fizzler and mover hold's entity gets an input that `opens()` now takes from the
+  map's own outputs. So the live opening arrives whenever the gate opens in our game. The only
+  gate opened by something the partner carried and that vanished in its hands is Bridge Testing's
+  ball.
+
+Unit tests (`tests/test_partner_gates.cpp`): `test_hold_gives_up`, `test_signal_hold` (only the
+input on that entity counts, an old one is forgotten, the newest counts), `opens()` in any case
+and with `SetAnimation open` in `test_hold_tick`, the list's `input` and `window` in
+`test_map_gates`, and, from the WR demos (`P2SR_TEST_DEMOS`, skipped without them),
+`test_wall_repulsion_doors`, `test_fling_crushers_buttons` and `test_bridge_testing_ball`. All
+three fail without the fix.
+
+Hidden game runs (Windows, all with Wait for me on, blue replaying the WR's host half):
+- `tests/game/partner_wall_repulsion.cfg`: airlock 1's second door opened at server tick 666
+  (`open`), and the exit door at 1110 (`SetAnimation open`). The partner waited 0 ticks at both
+  and finished the run. Without the fix it stood in the airlock with the door open.
+- `tests/game/partner_fling_crushers.cfg`: the WR's host half never presses its button, so the
+  test fires `button_fling_2`'s `PressIn` 8 s in. The partner waited 204 ticks at 645. 39 ticks
+  after the player's press its own landed (`button_timer_1` Press), the counter opened
+  `transition_exit_doorway_1`, and the partner went on through it.
+- `tests/game/partner_bridge_testing.cfg`: the partner's first portal missed and it was pulled
+  back 673 units at 1530. Its ball went along ("what it holds (ours 32, the run's 49) goes
+  along"), the trigger took it, the laser went off, and `camera_door_7` opened. The partner
+  waited 8 ticks at 1553 and went on through the door.
 
 ## Build-out steps
 

@@ -6,6 +6,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -346,7 +347,7 @@ namespace p2sr::recorded_partner {
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held ) {
 		held.clear( );
 		for( const demos::carried_t& one : carried ) {
-			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), { } };
+			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
 					span.m_path.push_back( point );
@@ -380,7 +381,7 @@ namespace p2sr::recorded_partner {
 		const view_basis_t from = view_basis( then.m_angles );
 		const vector_t     offset{ object.m_x - then.m_position.m_x, object.m_y - then.m_position.m_y, object.m_z - then.m_position.m_z - eye_height };
 		const float        forward = dot( offset, from.m_forward ), left = dot( offset, from.m_left ), up = dot( offset, from.m_up );
-		const view_basis_t at      = view_basis( to.m_angles );
+		const view_basis_t at = view_basis( to.m_angles );
 		return { to.m_position.m_x + forward * at.m_forward.m_x + left * at.m_left.m_x + up * at.m_up.m_x,
 		         to.m_position.m_y + forward * at.m_forward.m_y + left * at.m_left.m_y + up * at.m_up.m_y,
 		         to.m_position.m_z + eye_height + forward * at.m_forward.m_z + left * at.m_left.m_z + up * at.m_up.m_z };
@@ -479,17 +480,36 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input ) noexcept {
-		const auto is = []( const char* one, const char* other ) {
-			return std::strcmp( one, other ) == 0;
-		};
+	namespace {
+		char lower( char c ) noexcept {
+			return static_cast< char >( std::tolower( static_cast< unsigned char >( c ) ) );
+		}
+
+		// one starts with the first length characters of other, in any case.
+		bool starts_as( const char* one, const char* other, std::size_t length ) noexcept {
+			for( std::size_t index = 0; index < length; ++index ) {
+				if( !one[ index ] || lower( one[ index ] ) != lower( other[ index ] ) )
+					return false;
+			}
+			return true;
+		}
+	}
+
+	bool same_name( const char* one, const char* other ) noexcept {
+		const std::size_t length = std::strlen( other );
+		return starts_as( one, other, length ) && !one[ length ];
+	}
+
+	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input, const char* parameter ) noexcept {
+		const auto        is     = same_name;
 		const std::size_t length = std::strlen( gate );
 		const bool        whole  = is( target, gate );
 		switch( kind ) {
 		case demos::gate_kind_t::door:
-			if( !whole && ( std::strncmp( target, gate, length ) != 0 || target[ length ] != '-' ) )
+			if( !whole && ( !starts_as( target, gate, length ) || target[ length ] != '-' ) )
 				return false;
-			return is( input, "Open" ) || is( input, "LockOpen" ) || ( is( input, "Disable" ) && is( class_name, "func_brush" ) );
+			return is( input, "Open" ) || is( input, "LockOpen" ) || ( is( input, "Disable" ) && is( class_name, "func_brush" ) ) ||
+			       ( whole && is( input, "SetAnimation" ) && is( parameter, "open" ) );
 		case demos::gate_kind_t::fizzler:
 			return whole && is( input, "Disable" );
 		case demos::gate_kind_t::mover:
@@ -805,12 +825,12 @@ namespace p2sr::recorded_partner {
 		m_holds.insert( at, hold );
 	}
 
-	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick ) {
+	void Replay::gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick, const char* parameter ) {
 		for( replay_hold_t& hold : m_holds ) {
 			if( hold.m_open || hold.m_ticks >= 0 || ( hold.m_opened >= 0 && hold.m_window == 0 ) )
 				continue;
-			const bool opened = hold.m_input[ 0 ] ? std::strcmp( target, hold.m_gate.m_name ) == 0 && std::strcmp( input, hold.m_input ) == 0
-			                                      : opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input );
+			const bool opened = hold.m_input[ 0 ] ? same_name( target, hold.m_gate.m_name ) && same_name( input, hold.m_input )
+			                                      : opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter );
 			if( !opened )
 				continue;
 			hold.m_opened = server_tick;
@@ -1208,13 +1228,13 @@ namespace p2sr::recorded_partner {
 			const auto point = std::upper_bound( held.m_path.begin( ), held.m_path.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
 				return wanted < one.m_tick;
 			} );
-			path_t then{ };
+			path_t     then{ };
 			if( point == held.m_path.begin( ) || !path_at( m_demo.m_moments, std::prev( point )->m_tick, then ) )
 				continue;
 			const vector_t& object = std::prev( point )->m_position;
 			path_t          ours_then{ then };
-			ours_then.m_position = was;
-			const std::int32_t ours = match_entity( held.m_entity, held_in_front( then, object, ours_then ), m_sources.m_entity, m_sources.m_context );
+			ours_then.m_position     = was;
+			const std::int32_t ours  = match_entity( held.m_entity, held_in_front( then, object, ours_then ), m_sources.m_entity, m_sources.m_context );
 			const vector_t     there = held_in_front( then, object, to );
 			if( ours < 0 || !m_sources.m_move( m_sources.m_context, ours, &there, nullptr, &to.m_velocity ) ) {
 				console_print( "[p2sr] %s: nothing of ours near what the run held at run tick %d (its entity %d), so it doesn't go along\n", m_name, tick, held.m_entity );
