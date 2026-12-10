@@ -42,6 +42,7 @@ int main( ) {
 	    loading_tests,
 	    coop_lobby_tests,
 	    console_tests,
+	    chat_tests,
 	    modpacks_tests,
 	    update_check_tests,
 	    settings_tests,

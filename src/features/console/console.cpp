@@ -409,6 +409,11 @@ namespace p2sr::console {
 				m_paste = true;
 			else if( key == ui_key::f )
 				m_field = field_t::filter;
+			// by words, as the chat box does (#989).
+			else if( key == ui_key::left )
+				field.word_left( shift );
+			else if( key == ui_key::right )
+				field.word_right( shift );
 			++m_state_revision;
 			return;
 		}

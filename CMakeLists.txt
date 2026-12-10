@@ -229,6 +229,7 @@ add_executable(p2sr_tests
   tests/test_loading.cpp
   tests/test_coop_lobby.cpp
   tests/test_console.cpp
+  tests/test_chat.cpp
   tests/test_modpacks.cpp
   tests/test_update_check.cpp
   tests/test_settings.cpp

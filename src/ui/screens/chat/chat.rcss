@@ -1,0 +1,72 @@
+/* the client's chat (#989): the lines of the feed (chat_feed.rml, a HUD
+   element) and of the chat box (chat.rml) look the same, so the box
+   opening over the feed reads as the same lines staying where they are.
+   A line is a dark pill, the sender's name in their robot's colour (blue
+   Atlas, orange P-body, grey for the game's own lines) and the message in
+   the text colour. */
+.chat-line {
+	display: block;
+	max-width: 560dp;
+	padding: 5dp 10dp;
+	box-sizing: border-box;
+	border-radius: 8dp;
+	background-color: #0C0D0FCC;
+	font-size: 15dp;
+	line-height: 20dp;
+	color: #ECEDEF;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.chat-name {
+	color: #5B9DFF;
+	font-weight: 600;
+}
+
+.chat-name.orange {
+	color: #FF9A4D;
+}
+
+.chat-name.server {
+	color: #9BA1AB;
+}
+
+/* a line comes in: it fades in and opens its room, so the lines above
+   slide up instead of jumping. a height tweens only between lengths, so the
+   room opens to more than two wrapped lines' height. */
+@keyframes chat-line-in {
+	from {
+		opacity: 0;
+		max-height: 0dp;
+		margin-top: 0dp;
+		padding-top: 0dp;
+		padding-bottom: 0dp;
+	}
+	to {
+		opacity: 1;
+		max-height: 120dp;
+		margin-top: 4dp;
+		padding-top: 5dp;
+		padding-bottom: 5dp;
+	}
+}
+
+.feed-line {
+	margin-top: 4dp;
+	max-height: 120dp;
+	overflow: hidden;
+	animation: 0.2s quadratic-out chat-line-in;
+	transition: opacity 0.2s quadratic-out;
+}
+
+/* a line that has stayed its time fades where it is; the client takes the
+   rows away only once every one has faded. */
+.feed-line.faded {
+	opacity: 0;
+}
+
+/* the selected part of a line or of the box's line. */
+.marked {
+	background-color: #5B9DFF66;
+	color: #FFFFFF;
+}

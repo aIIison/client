@@ -62,6 +62,16 @@ namespace p2sr::game {
 		// p2sr_status says so.
 		const char* challenge_mode_cheat_session{ };
 		std::size_t challenge_mode_cheat_session_prologue{ };
+
+		// the chat takeover (#989, docs/re/chat.md): the client's CHudChat,
+		// found by its RTTI name, and two slots of its vtable:
+		// ChatPrintf( player, filter, format, ... ), a cdecl varargs method
+		// every chat line goes through, and StartMessageMode( mode ), which
+		// the say and say_team binds reach. null or 0: the game's own chat
+		// stays, and p2sr_status says so.
+		const char* chat_type{ };
+		std::size_t chat_printf_slot{ };
+		std::size_t chat_start_message_mode_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

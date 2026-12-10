@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "text.h"
 #include "ui_backend.h"
 #include "version.h"
 
@@ -576,6 +577,56 @@ namespace p2sr {
 				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
 			};
 			return client.m_console_takeover.install( takeover );
+		} );
+	}
+
+	// the client's chat (#989): its own feed on the HUD and its own chat box,
+	// in place of the game's. the takeover hands it every line the game's
+	// chat HUD prints and the say and say_team binds. its feed is a HUD
+	// element, so with the HUD row off the game's own chat stays. where the
+	// takeover can't hook (Linux, until its slots are found) the chat never
+	// starts and the game's chat stays (p2sr_status says why).
+	void Client::install_chat( ) {
+		if( !ChatTakeover::supported( ) ) {
+			require( feature_t::chat_takeover, false, "chat_takeover unavailable: the game's chat HUD isn't known on this OS yet; the game's own chat stays" );
+			return;
+		}
+
+		require_ui( feature_t::chat_takeover, chat::Chat::document, []( Client& client ) {
+			chat::chat_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_config  = &client.m_config;
+			sources.m_context = &client;
+			sources.m_run     = []( void* context, const char* line ) {
+                static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_filter_flags = []( void* context ) {
+				const char*  value = static_cast< Client* >( context )->m_engine.console_variable( "cl_chatfilters" );
+				std::int32_t flags{ };
+				return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
+			};
+			sources.m_hud = []( void* context ) {
+				return static_cast< Client* >( context )->feature_active( feature_t::hud );
+			};
+			if( !client.m_chat.install( sources ) )
+				return false;
+
+			ChatTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::chat_takeover ) && client.m_chat.receive( player, filter, text, source );
+			};
+			takeover.m_open = []( void* context, bool team ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.feature_active( feature_t::chat_takeover ) && client.m_chat.open( team );
+			};
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );
+			};
+			return client.m_chat_takeover.install( takeover );
 		} );
 	}
 

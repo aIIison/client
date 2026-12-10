@@ -143,6 +143,24 @@ namespace p2sr::console {
 		return moved( step_right( ), extend );
 	}
 
+	bool LineEditor::word_left( bool extend ) noexcept {
+		const std::size_t from = m_caret;
+		while( m_caret > 0 && m_text[ m_caret - 1 ] == ' ' )
+			--m_caret;
+		while( m_caret > 0 && m_text[ m_caret - 1 ] != ' ' )
+			--m_caret;
+		return moved( m_caret != from, extend );
+	}
+
+	bool LineEditor::word_right( bool extend ) noexcept {
+		const std::size_t from = m_caret;
+		while( m_caret < m_length && m_text[ m_caret ] != ' ' )
+			++m_caret;
+		while( m_caret < m_length && m_text[ m_caret ] == ' ' )
+			++m_caret;
+		return moved( m_caret != from, extend );
+	}
+
 	bool LineEditor::home( bool extend ) noexcept {
 		const bool at_start = m_caret == 0;
 		m_caret             = 0;
@@ -195,7 +213,7 @@ namespace p2sr::console {
 
 	// ---- paste ----------------------------------------------------------------------
 
-	std::string paste_line( const char* text ) {
+	std::string paste_line( const char* text, const char* separator ) {
 		if( !text )
 			return { };
 
@@ -219,7 +237,7 @@ namespace p2sr::console {
 				continue;
 			single = joined.empty( ) ? &line : nullptr;
 			if( !joined.empty( ) )
-				joined += "; ";
+				joined += separator ? separator : "; ";
 			joined += trimmed;
 		}
 

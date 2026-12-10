@@ -44,6 +44,11 @@ namespace p2sr::game {
 			// push esi; push ebx; sub esp, 0x44.
 			signatures.challenge_mode_cheat_session          = "56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00";
 			signatures.challenge_mode_cheat_session_prologue = 5;
+
+			// the chat takeover (#989): CHudChat's slots on Linux aren't
+			// known yet (its SayText2 handler sits at 35, not Windows' 28,
+			// so the others don't follow by an offset). until the port
+			// issue finds them, chat_type stays null and the game's own chat stays.
 			return signatures;
 		}
 

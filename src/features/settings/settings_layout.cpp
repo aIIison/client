@@ -31,6 +31,7 @@ namespace p2sr::settings {
 		    { "Fixes", 4 },
 		    { "Menu", general_page },
 		    { "Console", general_page },
+		    { "Chat", general_page },
 		    { "Updates", general_page },
 		};
 
