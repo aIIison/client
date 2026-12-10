@@ -344,7 +344,8 @@ namespace p2sr::coop {
 	}
 
 	bool parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept {
-		for( const restart_answer_t candidate : { restart_answer_t::done, restart_answer_t::busy, restart_answer_t::refused } ) {
+		constexpr restart_answer_t answers[]{ restart_answer_t::done, restart_answer_t::busy, restart_answer_t::refused };
+		for( const restart_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, restart_answer_name( candidate ) ) == 0 ) {
 				answer = candidate;
 				return true;
