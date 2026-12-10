@@ -70,15 +70,15 @@ namespace p2sr::sandbox {
 			sum_of_best += splits[ index ].m_new_gold ? segment : sample.m_golds[ index ];
 		}
 
-		input.m_splits      = splits;
-		input.m_split_count = 3;
-		input.m_sum_of_best = sum_of_best;
-		input.m_check       = { false, true, false, 0 };
-		input.m_saved       = true;
-		input.m_guarded     = true;
-		input.m_board_known = state != "slower";
-		input.m_board       = sample.m_board;
-		input.m_coop_guest  = guest;
+		input.m_splits         = splits;
+		input.m_split_count    = 3;
+		input.m_sum_of_best    = sum_of_best;
+		input.m_check          = { false, true, false, 0 };
+		input.m_saved          = true;
+		input.m_guarded        = true;
+		input.m_board_known    = state != "slower";
+		input.m_board          = sample.m_board;
+		input.m_coop_guest     = guest;
 		input.m_partner_waited = partner ? 720 : 0;
 		if( state == "cheated" || state == "unguarded" ) {
 			input.m_saved             = false;

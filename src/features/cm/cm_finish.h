@@ -53,7 +53,7 @@ namespace p2sr::cm {
 		bool                       m_guarded;      // the game's upload goes through the guard
 		bool                       m_board_known;  // the boards know the chamber: m_board holds it
 		board_entry_t              m_board;
-		bool                       m_coop_guest;  // a coop guest: the time is the host's, and the host starts the next chamber
+		bool                       m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
 		std::int32_t               m_partner_waited;  // the ticks a recorded partner waited for the player in it (#974); 0 for none
 	};
 
