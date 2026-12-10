@@ -592,7 +592,7 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
 		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.drawing_quickhud( ) );
+		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );

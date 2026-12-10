@@ -93,9 +93,31 @@ namespace p2sr::crosshair {
 	// centred up and down.
 	picture_place_t side_place( int side, std::int32_t width, std::int32_t height, float scale ) noexcept;
 
-	// a picture (straight-alpha RGBA, width by height) drawn over rgba
-	// (side by side pixels, straight alpha) at place, the centre pixel at
-	// side / 2 each way, nearest pixel when scaled; what falls outside is
-	// cut. The preview's counterpart of rasterize.
-	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height, const picture_place_t& place, std::int32_t side, std::uint8_t* rgba ) noexcept;
+	// a crosshair picture's layer: where it goes and the colour it is
+	// multiplied by, 0xAARRGGBB.
+	struct picture_layer_t {
+		picture_place_t m_place;
+		std::uint32_t   m_tint;
+	};
+
+	// the most layers a crosshair picture has: eight for the outline, one
+	// for the picture.
+	inline constexpr std::size_t max_picture_layers{ 9 };
+
+	// a crosshair picture width by height at scale as the options draw it
+	// (#952), into out (max_picture_layers of them), in drawing order: with
+	// an outline, eight black copies, as opaque as the crosshair, moved the
+	// outline's width each way, as the shapes' outline; then the picture,
+	// centred and tinted by the crosshair's colour and opacity, so a white
+	// picture takes the colour and a white colour keeps the picture's own.
+	// How many layers there are.
+	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options, float scale, picture_layer_t* out ) noexcept;
+
+	// a picture (straight-alpha RGBA, width by height) multiplied by tint
+	// (0xAARRGGBB) and drawn over rgba (side by side pixels, straight alpha)
+	// at place, the centre pixel at side / 2 each way, nearest pixel when
+	// scaled; what falls outside is cut. The preview's counterpart of
+	// rasterize.
+	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height, const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
+	                   std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
 }
