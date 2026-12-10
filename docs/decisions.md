@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · Skip ahead to me is on by default
+**Decision:** The recorded partner's Skip ahead to me setting (#967) should be on unless the
+player turns it off.
+**Means:** `recorded_partner_skip` defaults to on; `docs/recorded_partner.md` says so. A player
+who saved it off keeps it off.
+
 ### 2026-12-10 · maintainer · The release demo signing key exists
 **Decision:** The maintainer made the release key pair for demo signatures and added its seed as
 the `P2SR_DEMO_SIGNING_KEY` repository secret.
