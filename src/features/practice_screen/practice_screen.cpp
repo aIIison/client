@@ -202,13 +202,18 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::open( ) {
+		return open_at( nullptr );
+	}
+
+	bool PracticeScreen::open_at( const char* map ) {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		// the last map started here, so the screen opens where the player was.
+		// else the last map started here, so the screen opens where the player was.
+		const char*  last = m_sources.m_config && m_last_map != invalid_setting ? m_sources.m_config->text( m_last_map ) : nullptr;
 		std::size_t  chapter{ };
 		std::int32_t index{ };
-		if( m_sources.m_config && m_last_map != invalid_setting && find_map( m_sources.m_config->text( m_last_map ), chapter, index ) ) {
+		if( ( map && find_map( map, chapter, index ) ) || ( last && find_map( last, chapter, index ) ) ) {
 			m_chapter  = chapter;
 			m_selected = index;
 		}
@@ -220,6 +225,20 @@ namespace p2sr::practice {
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
+	}
+
+	bool PracticeScreen::open_after_leaving( const char* map ) {
+		if( !m_installed || !m_sources.m_events )
+			return false;
+
+		copy_text( m_return_map, map ? map : "" );
+		m_return_at_menu = false;
+		m_return_left    = false;
+		if( !m_returning ) {
+			m_returning = true;
+			m_sources.m_events->add_listener< frame_event_t >( &on_returning, this );
+		}
+		return true;
 	}
 
 	void PracticeScreen::close( ) {
@@ -487,5 +506,25 @@ namespace p2sr::practice {
 		}
 		if( changed )
 			screen->publish( );
+	}
+
+	// after open_after_leaving: a frame after the game reached its menu,
+	// where the main menu opens on that first frame; a new map instead ends
+	// the wait.
+	void PracticeScreen::on_returning( void* context, const frame_event_t& event ) {
+		auto*      screen        = static_cast< PracticeScreen* >( context );
+		const bool in_map        = map_started( event );
+		const bool at_menu       = !event.m_state->m_loading && event.m_state->m_map[ 0 ] == '\0';
+		const bool ready         = at_menu && screen->m_return_at_menu;
+		const bool new_map       = in_map && screen->m_return_left;
+		screen->m_return_at_menu = at_menu;
+		screen->m_return_left    = screen->m_return_left || !in_map;
+		if( !ready && !new_map )
+			return;
+
+		screen->m_returning = false;
+		screen->m_sources.m_events->remove_listener< frame_event_t >( &on_returning, context );
+		if( ready )
+			screen->open_at( screen->m_return_map );
 	}
 }

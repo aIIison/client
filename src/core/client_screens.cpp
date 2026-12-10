@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "text.h"
 #include "ui_backend.h"
 #include "version.h"
 
@@ -268,6 +269,21 @@ namespace p2sr {
 				return client.m_mode == run_mode_t::run && client.timer_running( );
 			};
 			actions.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
+			// a session started from the Practice screen picks its next
+			// chamber there (#988), at the one the player is in; not an online
+			// coop one, which leaving would end for the partner too.
+			actions.m_practice_session = []( void* context ) {
+				const auto&         client = *static_cast< const Client* >( context );
+				const game_state_t& state  = client.m_game_state;
+				return client.m_cm_finish.chamber_list( ) == cm::chamber_list_t::practice && client.m_mode == run_mode_t::practice &&
+				       ( state.m_coop_role == coop_role_t::none || state.m_splitscreen );
+			};
+			actions.m_back_to_practice = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				char  map[ max_map_name ];
+				copy_text( map, client.m_game_state.m_map );
+				return client.leave_map( ) && client.m_practice.open_after_leaving( map );
+			};
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;

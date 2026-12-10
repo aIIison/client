@@ -128,6 +128,8 @@ namespace p2sr::cm {
 		if( !m_installed )
 			return false;
 
+		// a finish means no demo this panel played is still on.
+		m_watch_list = chamber_list_t::browser;
 		// a coop guest's host restarts and picks the next chamber.
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
@@ -253,7 +255,7 @@ namespace p2sr::cm {
 			leave( m_view.m_next );
 			break;
 		case finish_action_t::back:
-			leave( browser_after_leave );
+			leave( list_after_leave );
 			break;
 		case finish_action_t::watch:
 			if( !m_can_watch ) {
@@ -271,7 +273,7 @@ namespace p2sr::cm {
 	}
 
 	// Next chamber, Back and Watch demo leave the map first; the chamber
-	// starts, the browser opens or the demo plays once the game is at its menu.
+	// starts, the chamber list opens or the demo plays once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
 		// the pause ends with the map, and the GameUI it raised is the
@@ -319,7 +321,7 @@ namespace p2sr::cm {
 
 	// after Next chamber or Back: a frame after the game reached its menu,
 	// where the main menu opens on that first frame, the chamber starts or
-	// the browser opens; opened before it, the browser would end up under it
+	// the chamber list opens; opened before it, the list would end up under it
 	// (#277). a new map instead ends the wait.
 	void CmFinishScreen::on_leaving( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< CmFinishScreen* >( context );
@@ -344,10 +346,14 @@ namespace p2sr::cm {
 		} else if( next == watch_after_leave ) {
 			char title[ 128 ];
 			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name, screen->m_view.m_time );
-			if( !actions.m_watch || !actions.m_watch( actions.m_context, title ) )
+			if( actions.m_watch && actions.m_watch( actions.m_context, title ) )
+				screen->m_watch_list = screen->m_chamber_list;
+			else
 				screen->notice( "The demo couldn't play" );
-		} else if( actions.m_browser ) {
-			actions.m_browser( actions.m_context );
+		} else if( actions.m_chamber_list ) {
+			const std::int32_t index = screen->m_view.m_index;
+			const char*        map   = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? cm_maps[ index ].m_file : nullptr;
+			actions.m_chamber_list( actions.m_context, screen->m_chamber_list, map );
 		}
 	}
 }

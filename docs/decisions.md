@@ -26,6 +26,23 @@ gave it from Steam's own setting as the game started (docs/re/rules.md). A setti
 rules during an attempt keeps marking it once set back. docs/verification.md (R-cmd and R-misc)
 and the wiki's What-counts-as-a-legal-run page say so; the crosshair note is #995.
 
+### 2026-12-10 · maintainer · A Practice session goes back to Practice
+**Decision:** When a chamber was started from the Practice screen, every way back to a chamber
+list should lead to the Practice screen, not to the challenge mode browser; sessions started from
+the browser keep going back to the browser.
+**Means:** #988: the finish panel remembers which list the session started from (set at each start
+from Practice or the browser, kept through Next and Restart). Its Chamber list and the end of its
+Watch demo open that list, Practice at the finished chamber with its card options as they were.
+In such a session the pause menu's Select chamber reads "Back to the Practice screen" and leaves
+the map for it, except in an online coop session, where it keeps its in-session list so the
+partner isn't dropped. Leaving to the menu opens no list, so nothing changes there.
+
+### 2026-12-10 · maintainer · Skip ahead to me is on by default
+**Decision:** The recorded partner's Skip ahead to me setting (#967) should be on unless the
+player turns it off.
+**Means:** `recorded_partner_skip` defaults to on; `docs/recorded_partner.md` says so. A player
+who saved it off keeps it off.
+
 ### 2026-12-10 · maintainer · The release demo signing key exists
 **Decision:** The maintainer made the release key pair for demo signatures and added its seed as
 the `P2SR_DEMO_SIGNING_KEY` repository secret.
