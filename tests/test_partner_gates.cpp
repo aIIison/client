@@ -1148,6 +1148,154 @@ namespace p2sr::tests {
 			return played;
 		}
 
+		// #1007: a portal of the run's that the player's own shot landed within
+		// portal_reach of counts as landed; one that landed elsewhere or not
+		// at all is placed for it once outcome_late is past: its own portal
+		// of that pair, where our game last placed it, moved to the run's
+		// place and facing with NewLocation, and counted as done for it.
+		// without a portal of that pair in our game yet it is missed.
+		bool test_portal_fallback( ) {
+			using namespace recorded_partner;
+			partner_outcome_t first{ };
+			first.m_tick     = 620;
+			first.m_kind     = outcome_kind_t::portal;
+			first.m_entity   = -1;
+			first.m_portal   = 1;
+			first.m_position = { 100.0f, 0.0f, 0.0f };
+			first.m_angles   = { 0.0f, 90.0f, 0.0f };
+			copy_text( first.m_name, sizeof( first.m_name ), "orange portal 1" );
+			partner_outcome_t second = first;
+			second.m_tick            = 640;
+			second.m_portal          = 2;
+			second.m_position        = { 200.0f, 0.0f, 64.0f };
+			second.m_angles          = { -90.0f, 0.0f, 0.0f };
+			copy_text( second.m_name, sizeof( second.m_name ), "orange portal 2" );
+
+			// the decision on its own.
+			const own_portal_t none{ };
+			const own_portal_t known{ { 260.0f, 0.0f, 64.0f }, true };
+			partner_outcome_t  landed = first;
+			landed.m_landed           = 1020;
+			const bool decided        = portal_lands( first, 0, { 120.0f, 0.0f, 0.0f }, 620 ) && portal_lands( first, 0, { 100.0f, 0.0f, 0.0f }, 620 - outcome_early ) &&
+			                     !portal_lands( first, 1, { 100.0f, 0.0f, 0.0f }, 620 ) && !portal_lands( first, 0, { 100.0f, 51.0f, 0.0f }, 620 ) &&
+			                     !portal_lands( first, 0, { 100.0f, 0.0f, 0.0f }, 620 + outcome_late + 1 ) && portal_fallback( landed, known, none ) == portal_fallback_t::landed &&
+			                     portal_fallback( second, known, none ) == portal_fallback_t::place && portal_fallback( second, none, none ) == portal_fallback_t::no_portal;
+			std::string       line, refused;
+			partner_outcome_t press = first;
+			press.m_kind            = outcome_kind_t::press;
+			const bool commanded    = place_portal_command( second, portal_fallback_t::place, known, none, line ) &&
+			                       line.find( R"(FindByClassnameNearest("prop_portal",Vector(260.00,0.00,64.00),8))" ) != std::string::npos &&
+			                       line.find( R"("NewLocation","200.000 0.000 64.000 -90.000 0.000 0.000",0,null,null)" ) != std::string::npos &&
+			                       line.find( "p2sr_f" ) == std::string::npos && !place_portal_command( press, portal_fallback_t::place, known, none, refused ) &&
+			                       !place_portal_command( second, portal_fallback_t::no_portal, known, none, refused );
+
+			// never placed in our game (Vertical Flings' orange portal 2 at
+			// 751): found beside the other of its pair, the gun's two being 3
+			// apart in the run; not when the run's two weren't (one of the
+			// map's own, Bridge Testing's 124 and 1093).
+			const own_portal_t placed_first{ { 100.0f, 0.0f, 0.0f }, true };
+			partner_outcome_t  gun_made  = second;
+			gun_made.m_pair_step         = -portal_pair_step;
+			partner_outcome_t first_made = first;
+			first_made.m_pair_step       = portal_pair_step;
+			partner_outcome_t mapped     = second;
+			mapped.m_pair_step           = 124 - 1093;
+			std::string beside, before;
+			const bool  unplaced = portal_fallback( gun_made, none, placed_first ) == portal_fallback_t::unplaced &&
+			                      portal_fallback( first_made, none, known ) == portal_fallback_t::unplaced &&
+			                      portal_fallback( mapped, none, placed_first ) == portal_fallback_t::no_portal &&
+			                      portal_fallback( gun_made, none, none ) == portal_fallback_t::no_portal &&
+			                      place_portal_command( gun_made, portal_fallback_t::unplaced, none, placed_first, beside ) &&
+			                      beside.find( R"(FindByClassnameNearest("prop_portal",Vector(100.00,0.00,0.00),8))" ) != std::string::npos &&
+			                      beside.find( R"(p2sr_f(Entities.FindByClassname(null,"prop_portal"),p2sr_o.entindex()+3))" ) != std::string::npos &&
+			                      beside.find( R"(if(p2sr_o&&p2sr_o.GetOrigin().Length()>1)::p2sr_o=null)" ) != std::string::npos &&
+			                      beside.find( R"("NewLocation","200.000 0.000 64.000 -90.000 0.000 0.000")" ) != std::string::npos &&
+			                      place_portal_command( first_made, portal_fallback_t::unplaced, none, known, before ) &&
+			                      before.find( "p2sr_o.entindex()-3)" ) != std::string::npos;
+
+			// a shot's sync across a portal: the player already through it is
+			// left there (Doors' orange at 542: put back into the floor
+			// portal it had come out of, its shot hit nothing).
+			path_t crossing{ };
+			crossing.m_position = { -9792.9f, -981.0f, -35.0f };
+			crossing.m_through  = { -9778.7f, -671.0f, 359.8f };
+			crossing.m_portal   = true;
+			path_t straight     = crossing;
+			straight.m_portal   = false;
+			const bool sides    = !sync_side( crossing, { -9780.0f, -682.3f, 348.9f } ) && sync_side( crossing, { -9790.0f, -990.0f, -20.0f } ) &&
+			                   sync_side( straight, { -9780.0f, -682.3f, 348.9f } );
+
+			// played: the first lands by its own shot, the second lands 60
+			// units off and is placed for it.
+			replay_demo_t demo = walking_run( );
+			demo.m_outcomes    = { first, second };
+			outcome_world_t world;
+			Replay          replay;
+			replay.set_sources( outcome_sources( world ), "test" );
+			replay.use( demo, 1 );
+			constexpr std::int32_t start = 1000;
+			replay.start( start );
+			const auto follow = [ & ]( Replay& played, std::int32_t from, std::int32_t to ) {
+				for( std::int32_t tick = from; tick <= to; ++tick ) {
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { static_cast< float >( played.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					played.follow( tick, partner, 0, false );
+				}
+			};
+			follow( replay, start, start + 20 );
+			replay.portal( { 1, 0, { 101.0f, 0.0f, 0.0f }, start + 20 } );
+			follow( replay, start + 21, start + 41 );
+			replay.portal( { 1, 1, { 260.0f, 0.0f, 64.0f }, start + 41 } );
+			// the other player's portal is never taken for its own.
+			replay.portal( { 0, 1, { 300.0f, 0.0f, 64.0f }, start + 42 } );
+			follow( replay, start + 42, start + 60 );
+			const partner_outcome_t& one   = replay.demo( ).m_outcomes[ 0 ];
+			const partner_outcome_t& two   = replay.demo( ).m_outcomes[ 1 ];
+			std::size_t              moves = 0;
+			std::string              moved;
+			for( const std::string& made : world.m_lines ) {
+				if( made.find( "NewLocation" ) == std::string::npos )
+					continue;
+				++moves;
+				moved = made;
+			}
+			const bool played = one.m_landed == start + 20 && two.m_landed < 0 && two.m_delivered == start + 40 + outcome_late && moves == 1 &&
+			                    moved.find( "Vector(260.00,0.00,64.00)" ) != std::string::npos && replay.outcomes_landed( ) == 1 && replay.outcomes_delivered( ) == 1 &&
+			                    replay.outcomes_missed( ) == 0;
+
+			// none of that pair in our game: missed, nothing run.
+			replay_demo_t lone = walking_run( );
+			lone.m_outcomes    = { second };
+			outcome_world_t empty;
+			Replay          alone;
+			alone.set_sources( outcome_sources( empty ), "test" );
+			alone.use( lone, 1 );
+			alone.start( start );
+			follow( alone, start, start + 60 );
+			const bool missed = alone.outcomes_missed( ) == 1 && alone.outcomes_delivered( ) == 0 && empty.m_lines.empty( );
+
+			// its first portal placed in our game, the second never: placed
+			// beside the first.
+			replay_demo_t first_only = walking_run( );
+			first_only.m_outcomes    = { gun_made };
+			outcome_world_t beside_world;
+			Replay          pair;
+			pair.set_sources( outcome_sources( beside_world ), "test" );
+			pair.use( first_only, 1 );
+			pair.start( start );
+			follow( pair, start, start + 20 );
+			pair.portal( { 1, 0, { 101.0f, 0.0f, 0.0f }, start + 20 } );
+			follow( pair, start + 21, start + 60 );
+			const bool found_beside = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 && beside_world.m_lines.size( ) == 1 &&
+			                          beside_world.m_lines[ 0 ].find( "Vector(101.00,0.00,0.00)" ) != std::string::npos &&
+			                          beside_world.m_lines[ 0 ].find( "entindex()+3" ) != std::string::npos;
+			if( !( decided && commanded && unplaced && sides && played && missed && found_beside ) )
+				std::printf( "    portal fallback: decided %d commanded %d (%s) unplaced %d (%s) sides %d played %d (landed %d delivered %d, %zu moves) missed %d beside %d\n",
+				             decided, commanded, line.c_str( ), unplaced, beside.c_str( ), sides, played, one.m_landed, two.m_delivered, moves, missed, found_beside );
+			return decided && commanded && unplaced && sides && played && missed && found_beside;
+		}
+
 		// #1000, Wall Repulsion (mp_coop_paint_walljumps, P2SR_TEST_DEMOS):
 		// the partner waits at airlock 1's second door (two func_doors,
 		// run tick 865) and at the exit door (1307). In our game the doors'
@@ -1371,6 +1519,7 @@ namespace p2sr::tests {
 		    { "partner gates outcome commands", test_outcome_commands },
 		    { "partner gates world record outcomes", test_world_record_outcomes },
 		    { "partner gates fling crushers outcomes", test_fling_crushers_outcomes },
+		    { "partner gates portal fallback", test_portal_fallback },
 		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		};

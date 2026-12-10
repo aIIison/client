@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-10 · maintainer · The recorded partner's portals land where the run's did
+**Decision:** Every portal the partner's run placed should end up where the run had it. Where the
+partner's own shot still lands elsewhere, or not at all, the client puts the partner's portal of
+that pair at the run's place and facing through the game itself, and counts it as done for the
+partner rather than missed.
+**Means:** #1007: `Replay::place_portal` in `src/features/recorded_partner/outcomes.cpp` uses
+the portal's `NewLocation` input (docs/re/portal_placement.md); the demo reader keeps each
+portal's facing (`demos::gate_t::m_angles`); docs/recorded_partner.md, "The run's portals".
+
 ### 2026-12-10 · maintainer · The recorded partner reproduces its run's effects on every map
 **Decision:** Playback should reproduce what the run did to the world exactly, on any coop map,
 through one general mechanism rather than map-by-map workarounds. Every button the partner's

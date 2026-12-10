@@ -51,6 +51,7 @@ namespace p2sr::demos {
 		std::int64_t m_value;       // a float prop's rounded to a whole number
 		char         m_name[ 96 ];  // its targetname; empty for a portal
 		vector_t     m_position;    // where it was then; zero when not sent
+		vector_t     m_angles;      // a portal's facing then (m_angRotation); zero when not sent
 		std::int32_t m_owner;       // a portal's: the player who fired it, 1 (blue) or 2 (orange); 0 when not known
 		std::int32_t m_portal;      // a portal's: 1 or 2 (m_bIsPortal2)
 		std::uint8_t m_seen;        // seen_by_blue, seen_by_orange
@@ -93,6 +94,7 @@ namespace p2sr::demos {
 			std::uint8_t    m_sent{ };      // which of them this packet sent
 			bool            m_touched{ };   // by this packet
 			bool            m_seen{ };      // in an earlier packet
+			vector_t        m_angles{ };    // its m_angRotation, a portal's facing
 			vector_t        m_position{ };  // where it was after the last packet
 			bool            m_placed{ };    // and that was known
 		};
@@ -120,9 +122,11 @@ namespace p2sr::demos {
 		std::int32_t m_open;      // the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
 		std::int32_t m_close;     // and closed again; -1 when it stayed open
 		vector_t     m_position;  // its middle at the opening: its entities' origins'
+		vector_t     m_angles;    // a portal's facing at the opening (#1007); zero for the rest
 		std::int32_t m_owner;     // a portal's: who fired it, 1 (blue) or 2 (orange); 0 for the rest
 		std::int32_t m_portal;    // a portal's: 1 or 2 (m_bIsPortal2); 0 for the rest
 		std::uint8_t m_seen;      // seen_by_blue, seen_by_orange: whose demos had its opening
+		std::int32_t m_entity;    // a portal's entity index in the run (#1007); -1 for the rest
 	};
 
 	// the gates in a run's changes (merged or one demo's), in opening order.

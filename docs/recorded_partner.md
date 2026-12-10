@@ -500,7 +500,8 @@ In the game (Windows):
   carried is never moved, nor one of ours more than 96 units from where the run's was.
 - **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
   portals or a moving surface changed what it hits, it lands where it lands. A portal of the
-  run's that doesn't land in our game is logged as missed (#1004), not placed for it.
+  run's that doesn't land in our game is placed for it at the run's place (#1007, "The run's
+  portals", below); it stays missed only when the partner has no portal of that pair to move.
 - **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
 
 ## Waiting at the exit door (#963)
@@ -897,8 +898,8 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   button's press, `PressOut` for its release, `Use` for a use button and for a pickup, the
   partner's `ForceDropPhysObjects` for a drop. A pickup or drop already the case in our game (the
   object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
-  portal can't be placed for it and is logged as missed, with the run's place. One passed over by
-  a skip or a savestate jump is missed; going back in time, the outcomes come again.
+  portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
+  a savestate jump is missed; going back in time, the outcomes come again.
 - **The held sync** replaces #1000's pull-back carry: while the run holds an object, ours is
   where the run's was, as seen from the partner (`held_in_front`). Away more than 128 units
   (`held_reach`) for 4 ticks in a row (`held_grace`: a guest's packets are 3 or 4 ticks apart, and
@@ -954,6 +955,90 @@ player pressing nothing):
   dropper cube's pickup and drop and 2 portals; Infinifling 3 portals; Vertical Flings 5 portals;
   Fling Crushers its 2 presses and releases, a use of `button_timer` and 3 portals; Bridge Testing
   two pickups and drops (the ball, then a dropper cube) and 8 portals; Wall Repulsion 2 portals.
+
+## The run's portals (#1007)
+
+Every portal of the partner's run lands where the run's did: its own shot when it lands within
+`portal_reach` (48 units) of the run's, the same one of the pair, else the run's portal is
+placed for it.
+
+**Why shots missed, even with the hard sync.**
+- **Doors, orange portal 1 at 545:** its `+attack` at 543 had the hard sync put the partner
+  where its run was at 542. The run crossed the floor portal there (a step faster than a player
+  moves), and the path at 542 is the near side, inside the floor portal (-9792.9 -981.0 -35.0).
+  Our partner was already through, at the ceiling's exit 487 units away, so the sync put it back
+  into the portal it had come out of, the shot hit nothing and the next frame pulled it back 474
+  units. The 564 shot then landed 51 units off: orange's first portal wasn't where the run's
+  was, so the second was fitted elsewhere on the same ceiling. A hard sync on a path that crosses
+  a portal now leaves the partner where it is when it is nearer the far side (`sync_side`), and
+  logs "through the portal its run crosses at run tick N already, so it is left there for the
+  shot or use".
+- **Vertical Flings, orange portal 2 at 751:** the hard sync at 748 put the partner 2.7 units
+  from its run, with the run's own angles (the run's portal faces yaw 289.42, the command's
+  -70.58), but the shot placed nothing. A trace along those angles from the partner's eye hits
+  the plane x = 64 at (64 28.7 -25.7), short of the run's ceiling spot (160 -96 -2). Nothing
+  but the unplaced portals is within 64 units of that point, and blue was 600 units away, so it
+  is the world; VScript's `TraceLine` may stop at what a portal shot passes, so this doesn't
+  show the shot stopped there. Unhindered, the line meets the ceiling about 49 units from the
+  run's portal, which sits on the ceiling's `info_placement_helper` (160 -96 -3): the run's shot
+  was drawn to the helper, ours placed nothing. Why isn't known; the placement below covers it.
+
+**Placing it** (`Replay::place_portal`, `outcomes.cpp`). `outcome_late` (6) ticks after the
+run's moment, a portal that didn't land is moved there through `prop_portal`'s `NewLocation`
+input, with the run's origin and facing (`m_vecOrigin` and `m_angRotation` from the demo's
+entity updates, `demos::gate_t::m_angles`). That input is the last step of a shot's placement
+without the shot: the portal opens and links to the other of its pair, but no `portal_placed`
+event, placement count or map output comes (`docs/re/portal_placement.md`). The line runs through
+the console's `script`, as the outcomes' other lines, with no hook (`place_portal_command`):
+- the partner's own portal of that pair is the `prop_portal` where our game last placed it (the
+  `portal_placed` event's position, `Replay::portal`), found with `FindByClassnameNearest`
+  within 8 units (`portal_find_reach`);
+- one our game never placed yet is found beside the other of its pair: a portal gun's two
+  `prop_portal`s exist from the level's start at the world's origin, 3 indices apart
+  (`portal_pair_step`). It is taken only when the run's own two were 3 apart too
+  (`partner_outcome_t::m_pair_step`, from the demo's entity indices) and it is still at the
+  origin;
+- with neither of the pair placed in our game, or a pair the gun didn't make (Bridge Testing's
+  orange 124 and 1093, one the map's own), it is missed and logged ("... didn't land in our
+  game, and it has no portal of that pair in our game to place").
+
+A placed portal counts as done for it in the outcome counts, and the log names it ("its orange
+portal 2 at run tick 751 didn't land in our game by run tick 757, so it is placed for it at 160.0
+-96.0 -2.0 (90.0 289.4 0.0), its first of that pair in our game"). Nothing runs when the partner
+is off; practice only, as the partner is.
+
+Unit tests (`tests/test_partner_gates.cpp`): `test_portal_fallback`: the decision (landed, place,
+unplaced, missed), the console lines, the sync's side at a portal crossing (Doors' 542), and
+played replays: a portal landing 60 units off is moved, one never placed is found beside its
+pair, and one with no portal of the pair is missed with nothing run.
+
+Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats), one
+game per map. "Before" is the partner's portals whose own shot didn't land (each was missed
+before #1007); "after" is what is still missed:
+
+| Map | Partner portals reached | Own shot landed | Placed for it | Before | After |
+|---|---|---|---|---|---|
+| Doors | 5 | 4 (564 now lands, at 563) | 545, at 551 (687 units from where its shot went) | 2 (#1004: 545, and 564 51 units off) | 0 |
+| Buttons | 5 | 4 | 986, at 992 (2201 units from ours) | 1 | 0 |
+| Lasers | 4 | 4 | | 0 | 0 |
+| Laser Crusher | 2 | 2 | | 0 | 0 |
+| Flings | 2 | 1 | 545, its first portal 2 (unplaced, beside portal 1) | 1 | 0 |
+| Infinifling | 3 | 3 | | 0 | 0 |
+| Vertical Flings | 5 | 4 | 751, at 757, its first portal 2 (unplaced) | 1 | 0 |
+| Fling Crushers | 3 | 3 | | 0 | 0 |
+| Bridge Testing | 2 (to run tick 1606) | 1 | | 1 | 1: 1343, the map's own portal 1 (124), not the gun's pair |
+| Wall Repulsion | 2 | 2 | | 0 | 0 |
+
+- Vertical Flings (`tests/game/partner_vertical_flings.cfg`): `NewLocation` reached orange's
+  `prop_portal` with the run's place and facing; blue, whose run flings through that portal,
+  was pulled back twice instead of 15 times (482 units at 765 before), and both robots reached
+  the exit door. Its prop_portals at the end: orange's 944 at (160 -96 -174) and 947 at
+  (160 -96 -2), as the run's.
+- Doors: the partner, through the floor portal already at 542, stayed there (the log's "through
+  the portal its run crosses"), and the exit door opened for the run.
+- `tests/game/partner_outcomes.cfg` (ten maps in one game) still doesn't get past Doors: the
+  next map's `level_start` doesn't reach the test's wait, and the ten maps don't fit the test
+  mode's 300 seconds for a whole test. The runs above used one script per map.
 
 ## Build-out steps
 

@@ -130,6 +130,10 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool sync_side( const path_t& path, const vector_t& player ) noexcept {
+		return !path.m_portal || apart( player, path.m_position ) <= apart( player, path.m_through );
+	}
+
 	bool drifted( const vector_t& position, const vector_t& recorded, std::int32_t reach ) noexcept {
 		if( reach <= 0 )
 			return true;
@@ -803,7 +807,8 @@ namespace p2sr::recorded_partner {
 		m_next_outcome = 0;
 		m_outcome_tick = -1;
 		m_relayed.clear( );
-		m_heard_tick      = -1;
+		m_own_portals[ 0 ] = m_own_portals[ 1 ] = { };
+		m_heard_tick                            = -1;
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
@@ -1105,7 +1110,8 @@ namespace p2sr::recorded_partner {
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
 		m_relayed.clear( );
-		m_heard_tick      = -1;
+		m_own_portals[ 0 ] = m_own_portals[ 1 ] = { };
+		m_heard_tick                            = -1;
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
@@ -1282,12 +1288,13 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = run_tick( event.m_tick );
 		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
 		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ), tick );
+		if( event.m_portal == 0 || event.m_portal == 1 )
+			m_own_portals[ event.m_portal ] = { event.m_position, true };
 		// the run's portal it is (#1004): the same one, near its place, near its time.
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick; ++index ) {
 			partner_outcome_t& outcome = list[ index ];
-			if( outcome.m_kind == outcome_kind_t::portal && outcome.m_landed < 0 && !outcome.m_missed && tick <= outcome.m_tick + outcome_late &&
-			    outcome.m_portal == event.m_portal + 1 && apart( event.m_position, outcome.m_position ) <= portal_reach ) {
+			if( outcome.m_landed < 0 && outcome.m_delivered < 0 && !outcome.m_missed && portal_lands( outcome, event.m_portal, event.m_position, tick ) ) {
 				land( outcome, event.m_tick, "" );
 				return;
 			}
@@ -1387,8 +1394,13 @@ namespace p2sr::recorded_partner {
 	void Replay::sync( const demos::demo_usercmd_t& recorded ) {
 		m_last_sync = recorded.m_tick;
 		path_t path{ };
-		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach ||
-		    !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
+		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach )
+			return;
+		if( !sync_side( path, m_player_at ) ) {
+			console_print( "[p2sr] %s: through the portal its run crosses at run tick %d already, so it is left there for the shot or use\n", m_name, recorded.m_tick );
+			return;
+		}
+		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
 			return;
 		m_steered_up = 0.0f;
 
