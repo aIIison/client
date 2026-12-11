@@ -200,8 +200,12 @@ A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered throu
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
 the file name (for a first-party binary its path in the game folder, with `/`), then the file's
 32-byte BLAKE3. The record lists the client's core library as `P2SR`, each loaded native mod's
-library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every server
-plugin and every module loaded from the game's own folder. A native mod's own messages go under
+library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every other
+library loaded from the client's folder under no name and by its path there (the bundled DXVK
+`newer_dxvk` loads, `dxvk/dxvk_d3d9.dll`, and any helper library; #1017), every server plugin and
+every module loaded from the game's own folder. Overlays, graphics drivers (the Vulkan loader and
+GPU driver libraries DXVK pulls in), Steam's own libraries and the operating system's are left
+out, even when a listed library loads them. A native mod's own messages go under
 its name, with its format version; a name binds to one library for the session.
 
 *Files.* A recording that goes through level changes is one file per level: the engine closes

@@ -93,6 +93,9 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
 $log = Join-Path $data 'logs/console.log'
 Test-Check 'the script ran to its quit' ((Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch "pdd_quitting $leaf" -Quiet)) ''
 
+# a build has the bundled DXVK once scripts/lib/dxvk.ps1 copied it in.
+$dxvk = if ($onWindows) { 'dxvk/dxvk_d3d9.dll' } else { 'dxvk/libdxvk_d3d9.so' }
+if (-not (Test-Path -LiteralPath (Join-Path $Build $dxvk))) { Write-Host "no $dxvk in the build: its check is skipped"; $dxvk = $null }
 $demos = @(
     (Join-Path $copied 'pdd_level.dem'),
     (Join-Path $copied 'pdd_level_2.dem'),
@@ -109,6 +112,11 @@ foreach ($demo in $demos) {
     Test-Check "$name passes the validator" $passed $detail
     Test-Check "$name lists the client, the engine and test_mod as TestMod" (@($report -match '^  library: registered P2SR ').Count -eq 1 -and @($report -match '^  library: first-party bin/engine\.(dll|so) ').Count -eq 1 -and @($report -match '^  library: registered TestMod test_mod\.(dll|so) ').Count -eq 1) $detail
     Test-Check "$name carries test_mod's own data" (@($report -match 'data from TestMod').Count -eq 1) $detail
+    # the bundled DXVK the client loads from its folder (newer_dxvk, on by
+    # default) is listed as the client's, by its path there (#1017).
+    if ($dxvk) {
+        Test-Check "$name lists the bundled DXVK from the client folder" (@($report -match "^  library: registered $([regex]::Escape($dxvk)) [0-9a-f]{64}$").Count -eq 1) $detail
+    }
 }
 
 # without --allow-development the validator refuses the development key, as

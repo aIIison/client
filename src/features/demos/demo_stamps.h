@@ -147,9 +147,10 @@ namespace p2sr::demos {
 	// where a library at path belongs in the record (paths with either
 	// separator, compared without case): a server plugin by its file name;
 	// the client's library under client_name; a native mod's library, under
-	// its registered name; anything in the game's folder, by its path in
-	// there; else nothing (Steam's, the system's, drivers, overlays). false
-	// for nothing.
+	// its registered name; anything else in the client's folder (the
+	// bundled DXVK, helpers) under no name and anything in the game's
+	// folder, each by its path in that folder; else nothing (Steam's, the
+	// system's, drivers, the Vulkan loader, overlays). false for nothing.
 	bool classify( const classify_t& where, const char* path, bool server_plugin, stamp_module_t& out );
 
 	// a path folded for comparing: '/' separators, lower case.

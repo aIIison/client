@@ -104,6 +104,18 @@ namespace p2sr::demos {
 		return folded;
 	}
 
+	namespace {
+		// path's part below folder (both folded), with '/': false when path
+		// isn't inside folder.
+		bool inside( const std::string& folded, const std::string& folder, const char* path, std::string& below ) {
+			if( folder.empty( ) || folded.size( ) <= folder.size( ) + 1 || folded.compare( 0, folder.size( ), folder ) != 0 || folded[ folder.size( ) ] != '/' )
+				return false;
+			below = std::string( path ).substr( folder.size( ) + 1 );
+			std::replace( below.begin( ), below.end( ), '\\', '/' );
+			return true;
+		}
+	}
+
 	bool classify( const classify_t& where, const char* path, bool server_plugin, stamp_module_t& out ) {
 		if( !path || !path[ 0 ] )
 			return false;
@@ -126,14 +138,20 @@ namespace p2sr::demos {
 			return true;
 		}
 
+		// anything else the client loads from its own folder (the bundled
+		// DXVK, helper libraries): part of the client, under no name, by its
+		// path in that folder (#1017).
+		const std::size_t client_slash = where.m_client_library.rfind( '/' );
+		if( client_slash != std::string::npos && inside( folded, where.m_client_library.substr( 0, client_slash ), path, out.m_file ) ) {
+			out.m_kind = stamp::kind_registered;
+			return true;
+		}
+
 		// the game's own binaries, by their path in its folder: a demo never
 		// carries where the player installed the game.
-		const std::string& root = where.m_game_root;
-		if( root.empty( ) || folded.size( ) <= root.size( ) + 1 || folded.compare( 0, root.size( ), root ) != 0 || folded[ root.size( ) ] != '/' )
+		if( !inside( folded, where.m_game_root, path, out.m_file ) )
 			return false;
 		out.m_kind = stamp::kind_first_party;
-		out.m_file = std::string( path ).substr( root.size( ) + 1 );
-		std::replace( out.m_file.begin( ), out.m_file.end( ), '\\', '/' );
 		return true;
 	}
 
