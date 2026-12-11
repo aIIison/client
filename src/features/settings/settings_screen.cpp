@@ -112,17 +112,19 @@ namespace p2sr::settings {
 		return page ? m_page_model : m_model;
 	}
 
-	bool SettingsScreen::show_page_rows( const char* id, std::int32_t first_section ) {
+	bool SettingsScreen::show_page_rows( const char* id, std::int32_t first_section, bool joined ) {
 		m_page_rows = -1;
 		for( std::size_t index = 0; id && index < m_page_count; ++index ) {
 			if( std::strcmp( m_pages[ index ].m_id, id ) == 0 )
 				m_page_rows = static_cast< std::int32_t >( index );
 		}
 		m_page_first_section = first_section;
+		m_page_joined        = joined ? 1 : 0;
 		const bool shown     = m_page_model.show_page( id );
 		if( m_handle != invalid_model ) {
 			m_ui.dirty( m_handle, "page_rows" );
 			m_ui.dirty( m_handle, "page_first_section" );
+			m_ui.dirty( m_handle, "page_joined" );
 		}
 		return shown;
 	}
@@ -811,7 +813,7 @@ namespace p2sr::settings {
 
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.listed_count( ) ) &&
 		             m_ui.bind_list( m_handle, "page_rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_page_model.rows( ), sizeof( row_t ), m_page_model.listed_count( ) ) &&
-		             m_ui.bind_integer( m_handle, "page_first_section", &m_page_first_section ) &&
+		             m_ui.bind_integer( m_handle, "page_first_section", &m_page_first_section ) && m_ui.bind_integer( m_handle, "page_joined", &m_page_joined ) &&
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_integer( m_handle, "list_page", &m_list_page ) &&

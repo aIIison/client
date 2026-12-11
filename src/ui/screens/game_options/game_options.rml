@@ -45,7 +45,9 @@
 		and show nothing; the rows themselves are Settings' (page_rows), in the
 		settings model and the list's own row markup (settings_row.rml), with
 		its menu, binds, dropdown and value bar. Their headings' spy sections
-		count on from the page's own (page_first_section).
+		count on from the page's own (page_first_section); a first section
+		that joins the page's last own one (page_joined: Video's Portal gun,
+		the game's row first) shows that one's heading only.
 	-->
 	<style>
 		/* each page's document shows only its own page: its body names its
@@ -306,7 +308,7 @@
 						</div>
 					</div>
 				</div>
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + page_first_section"><template src="p2sr-settings-row"/></div>
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="page_joined == 1 &amp;&amp; row.anchor == 0" data-attr-spy-section="row.anchor &lt; 0 || ( page_joined == 1 &amp;&amp; row.anchor == 0 ) ? -1 : row.anchor + page_first_section"><template src="p2sr-settings-row"/></div>
 			</div>
 			<div class="hints settings-hints">
 				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>

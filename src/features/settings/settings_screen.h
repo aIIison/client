@@ -226,9 +226,12 @@ namespace p2sr::settings {
 		// page_row_key); a press on a row goes to its page_press.
 		//
 		// show_page_rows shows a page's rows, by its add_page id, as it
-		// opens; false when it has none. page_entries lists them for the
+		// opens; false when it has none. joined: its first section is the
+		// page's own last one (Video's Portal gun), whose heading the page
+		// shows, so that section's own heading is left out. page_entries
+		// lists them for the
 		// page's own search and focus order (SettingsModel::search_entries).
-		bool show_page_rows( const char* id, std::int32_t first_section );
+		bool show_page_rows( const char* id, std::int32_t first_section, bool joined );
 		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );
@@ -354,9 +357,11 @@ namespace p2sr::settings {
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 
 		// the game page whose rows show (its place in m_pages; -1 for none),
-		// where its headings' spy sections start, and its press.
+		// where its headings' spy sections start, whether the first is
+		// joined to the page's own (1), and its press.
 		std::int32_t    m_page_rows{ -1 };
 		std::int32_t    m_page_first_section{ };
+		std::int32_t    m_page_joined{ };
 		page_press_fn_t m_page_press{ };
 		void*           m_page_press_context{ };
 

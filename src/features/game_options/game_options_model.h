@@ -217,6 +217,16 @@ namespace p2sr::game_options {
 			return m_own_sections[ static_cast< std::size_t >( page ) ];
 		}
 
+		// the sub-section the page's first client section is: the page's
+		// last own one when it has the same name (joined: Video's Portal
+		// gun, the game's rows first), else the one after its own.
+		bool joined( page_t page ) const noexcept {
+			return m_joined[ static_cast< std::size_t >( page ) ];
+		}
+		std::int32_t first_client_section( page_t page ) const noexcept {
+			return own_sections( page ) - ( joined( page ) ? 1 : 0 );
+		}
+
 		// reads every value again and rebuilds the rows; an option whose
 		// variable the game doesn't have is left out.
 		void refresh( );
@@ -507,6 +517,7 @@ namespace p2sr::game_options {
 		std::array< client_row_t, max_client_rows >                 m_client_rows{ };
 		std::size_t                                                 m_client_row_count{ };
 		std::array< std::int32_t, page_count >                      m_own_sections{ };
+		std::array< bool, page_count >                              m_joined{ };
 		std::size_t                                                 m_capturing{ no_option };
 		std::array< char, 96 >                                      m_last_note{ };  // why the last key couldn't be added
 		std::size_t                                                 m_last_option{ no_option };

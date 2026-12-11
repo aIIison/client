@@ -90,6 +90,7 @@ namespace p2sr::game_options {
 		      false, nullptr, 0 },
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, 10.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
@@ -98,8 +99,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Portal visibility optimization", "Draws through portals only what their visibility sets say can be seen. Off by default; the client keeps it through every load.", "r_portal_use_pvs_optimization", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Screenshots with saves", "Takes a screenshot with every save. Off by default, which makes saving faster; the client keeps it through every load.", "save_screenshot", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Portal gun", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    // audio
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
@@ -682,8 +682,25 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::build_client_rows( std::int32_t ( &page_sections )[ page_count ] ) {
-		for( std::size_t page = 0; page < page_count; ++page )
+		for( std::size_t page = 0; page < page_count; ++page ) {
 			m_own_sections[ page ] = page_sections[ page ];
+			m_joined[ page ]       = false;
+		}
+
+		// a page's first client section joins its last own one of the same
+		// name (Video's Portal gun): the game's rows of it first, then the
+		// client's, under the one heading.
+		for( std::size_t index = 0; index < m_client_row_count; ++index ) {
+			const client_row_t& client = m_client_rows[ index ];
+			const auto          page   = static_cast< std::size_t >( client.m_page );
+			if( client.m_section != 0 || m_joined[ page ] || m_own_sections[ page ] == 0 )
+				continue;
+			for( std::size_t section = 0; section < m_section_count; ++section ) {
+				const option_section_t& own = m_sections[ section ];
+				if( own.m_page == static_cast< std::int32_t >( page ) && own.m_index == m_own_sections[ page ] - 1 && std::strcmp( own.m_label, client.m_section_label ) == 0 )
+					m_joined[ page ] = true;
+			}
+		}
 
 		// each row under its section's heading; the page shows the rows,
 		// these keep their places (option_row_t::m_client).
@@ -692,10 +709,13 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
 			const client_row_t& client  = m_client_rows[ index ];
 			const auto          page    = static_cast< std::size_t >( client.m_page );
-			const std::int32_t  section = m_own_sections[ page ] + client.m_section;
-			if( client.m_page != last_page || section != last_section ) {
-				last_page    = client.m_page;
-				last_section = section;
+			const std::int32_t  section = first_client_section( client.m_page ) + client.m_section;
+			// a new section, unless it is joined to the page's own (its
+			// section and heading are the page's).
+			const bool new_section = client.m_page != last_page || section != last_section;
+			last_page              = client.m_page;
+			last_section           = section;
+			if( new_section && section >= m_own_sections[ page ] ) {
 				page_sections[ page ]++;
 				if( m_section_count < max_sections ) {
 					option_section_t& entry = m_sections[ m_section_count++ ];

@@ -321,7 +321,8 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::show_client_rows( ) {
-		m_settings->show_page_rows( page_ids[ static_cast< std::size_t >( m_page ) ], m_model.own_sections( static_cast< page_t >( m_page ) ) );
+		const auto page = static_cast< page_t >( m_page );
+		m_settings->show_page_rows( page_ids[ static_cast< std::size_t >( m_page ) ], m_model.first_client_section( page ), m_model.joined( page ) );
 	}
 
 	void GameOptionsScreen::remove( ) {

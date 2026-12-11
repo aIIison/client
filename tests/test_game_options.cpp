@@ -136,6 +136,15 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
+		// the row of an option id; null for none.
+		const option_row_t* row_with( const GameOptionsModel& model, std::int32_t id ) {
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( model.rows( )[ index ].m_id == id )
+					return &model.rows( )[ index ];
+			}
+			return nullptr;
+		}
+
 		bool value_is( const GameOptionsModel& model, const char* label, const char* value ) {
 			const option_row_t* row = row_of( model, label );
 			if( !row || std::strcmp( row->m_value, value ) != 0 ) {
@@ -257,7 +266,7 @@ namespace p2sr::tests {
 					text += std::string( index > 0 ? ", " : "" ) + listed( page, index );
 				return text;
 			};
-			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
+			const bool navigation = names( page_t::video ) == "Display, Quality, Portal gun" && names( page_t::audio ) == "Volume, Voice, Menus" &&
 			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds, Custom actions" && count == 18;
 
 			// each option's row once, in a listed sub-section, after its heading.
@@ -1212,10 +1221,13 @@ namespace p2sr::tests {
 			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == vsync;
 
 			// #902: the page is one list, so Down goes on past Display's last
-			// row into Quality, and Home and End reach the page's ends.
+			// row (Field of view) into Quality, and Home and End reach the
+			// page's ends.
 			const auto antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
 			screen.key( ui_key::down, false, false );
-			const bool onward = screen.focus( ) == antialias;
+			const bool fov = screen.focus( ) == static_cast< std::int32_t >( model.find( "cl_fov" ) );
+			screen.key( ui_key::down, false, false );
+			const bool onward = fov && screen.focus( ) == antialias;
 			screen.key( ui_key::end, false, false );
 			const bool end = screen.focus( ) != antialias && screen.focus( ) >= 0;
 			screen.key( ui_key::home, false, false );
@@ -1355,6 +1367,7 @@ namespace p2sr::tests {
 			settings.set_row_menu( &settings::FeatureSettings::row_menu, &rows, menu );
 
 			fake_game_t game                           = sample_game( );
+			game.m_variables[ "cl_viewmodelfov" ]      = 50.0f;
 			game.m_binds[ settings::key_named( "g" ) ] = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !screen.open( page_t::video ) )
 				return false;
@@ -1372,9 +1385,12 @@ namespace p2sr::tests {
 			const bool             loaded     = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on && std::strcmp( shadow_row->m_tag, "Coop" ) == 0 && rows.condition( shadow ) == settings::only_in::coop &&
 			                    model.find( settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" ).c_str( ) ) >= GameOptionsModel::setting_bind_base;
 
-			// Video's last sub-section, after its own; off the list.
-			const std::int32_t section = model.find_section( page_t::video, "Portal gun" );
-			const bool         placed  = section >= 1 && section == model.own_sections( page_t::video ) && model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
+			// Video's own Portal gun section, after the game's portal gun
+			// field of view; off the list.
+			const std::int32_t  section = model.find_section( page_t::video, "Portal gun" );
+			const option_row_t* fov     = row_of( model, "Portal gun field of view" );
+			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 && model.joined( page_t::video ) && fov && fov->m_section == section &&
+			                    fov < row_with( model, model.client_option( static_cast< std::int32_t >( sway ) ) ) && model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
 			                    model.client_setting( model.client_option( static_cast< std::int32_t >( amount ) ) ) == static_cast< std::int32_t >( amount ) &&
 			                    *settings.page_model( ).section_count( ) == 1 && std::strcmp( settings.page_model( ).sections( )[ 0 ].m_label, "Portal gun" ) == 0 && !settings.model( ).reveal( sway );
 
