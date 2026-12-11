@@ -84,10 +84,10 @@ namespace p2sr {
 		// when nothing records.
 		std::string file_path( ) const;
 
-		// a recording runs and takes custom data now.
-		bool ready( ) const noexcept {
-			return m_ready;
-		}
+		// a recording runs and takes custom data now: its file is open and
+		// its tick isn't below 0, as it is while a level change winds the
+		// file down before the next level's sign-on closes it.
+		bool ready( ) const;
 
 		// one custom data message at the recording's current tick: callback
 		// 0's 8 cursor bytes, then data. false when not ready or too long.

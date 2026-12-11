@@ -370,6 +370,35 @@ the entry point and the callbacks need C linkage and `P2SR_CALL`.
 - **Use your folders.** `m_folder` is where your files are (treat it as read-only), `m_data_folder`
   is yours to write. Never write into the game install.
 
+### Demo data
+
+A native mod can put its own data into every demo the game records, in the speedrun moderators'
+**Plugin Demo Data** format (API 1.2, #1018; the format: docs/verification.md). The client writes
+and signs the demo; your mod only adds messages under its own name:
+
+```c
+static void P2SR_CALL on_demo_start( void* context ) {
+    // a new demo file started: write the state a verifier needs to read the rest.
+    api->write_demo_data( mod, "start", 5 );
+}
+
+// in p2sr_mod_init:
+api->register_demo_data( mod, "MyMod", 1 );          // the name verifiers see, your format version
+api->set_demo_data_callback( mod, on_demo_start, NULL );
+```
+
+- **One name.** 1 to 16 printable ASCII characters, unique, not `SAR` or `P2SR`. A name stays
+  with your library until the client closes; it appears in every demo's loaded-plugin record
+  with your library's file name and BLAKE3 hash.
+- **Write while recording.** `write_demo_data` returns `P2SR_FALSE` when no demo is recording,
+  when Run mode keeps your mod off, or past `P2SR_DEMO_DATA_MAX` bytes. A demo that changes
+  level is a new file: your callback runs again at each file's start, so don't count on state
+  you wrote in an earlier one.
+- **Bump the version byte** when you change what your messages mean, so tools that read your
+  data can tell old demos from new.
+- Never write your own signature or anything under another name: the client signs the whole file
+  as it closes, and any byte changed after that fails the signature.
+
 ## Versioning
 
 The API version is `major.minor`, `P2SR_API_VERSION_MAJOR` and `P2SR_API_VERSION_MINOR` in the
@@ -392,6 +421,7 @@ What each minor version added:
 |---|---|
 | 1.0 | The first API |
 | 1.1 | The client's own timers for challenge mode and fullgame: `TIMER_START`, `TIMER_SPLIT` (trigger splits flagged), `TIMER_RESET` and `TIMER_FINISH` events, `timer_ticks` (the live time, loads excluded) and `set_status` (a line next to the mod on the Mods page and in `p2sr_status`) (#169) |
+| 1.2 | Demo data: `register_demo_data`, `write_demo_data`, `set_demo_data_callback`, `demo_recording` and `P2SR_DEMO_DATA_MAX` (#1018, below) |
 
 `p2sr_setting_info_t::m_per_profile` is ignored: the client has no setting profiles any more, so
 every setting keeps one value in every game mode (#337). The field stays so the struct keeps its

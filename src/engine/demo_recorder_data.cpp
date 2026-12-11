@@ -127,6 +127,10 @@ namespace p2sr {
 		return std::string( m_game_directory ) + "/" + name;
 	}
 
+	bool DemoRecorderData::ready( ) const {
+		return m_ready && static_cast< sdk::CDemoRecorder* >( m_recorder )->GetRecordingTick( ) >= 0;
+	}
+
 	bool DemoRecorderData::write( const void* data, std::size_t size ) {
 		const record_custom_data_fn_t original = m_original.load( std::memory_order_acquire );
 		if( !m_ready || !original || !data || size == 0 || size > max_data )

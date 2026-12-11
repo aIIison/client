@@ -38,7 +38,7 @@ namespace {
 		std::istringstream lines{ text };
 		std::string        line;
 		while( std::getline( lines, line ) ) {
-			const std::size_t comment = line.find( '#' );
+			const std::size_t  comment = line.find( '#' );
 			std::istringstream fields{ line.substr( 0, comment ) };
 			approved_t         entry;
 			if( !( fields >> entry.m_hash ) )
@@ -111,8 +111,8 @@ namespace {
 }
 
 int main( int count, char** arguments ) {
-	std::vector< approved_t > approved;
-	bool                      use_approved{ }, allow_development{ };
+	std::vector< approved_t >  approved;
+	bool                       use_approved{ }, allow_development{ };
 	std::vector< const char* > demos;
 	for( int index = 1; index < count; ++index ) {
 		if( std::strcmp( arguments[ index ], "--approved" ) == 0 && index + 1 < count ) {

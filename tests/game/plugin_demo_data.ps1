@@ -32,7 +32,7 @@ Copy-Item -Path (Join-Path $repo 'examples/mods/test_mod/*') -Exclude '*.c' -Des
 Copy-Item -LiteralPath $library -Destination $mod
 [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmods.test_mod = 1`n")
 $script = Join-Path $data 'plugin_demo_data.cfg'
-$text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg') -Raw).Replace('{DATA}', ($data -replace '\\', '/')).Replace('{LEAF}', $leaf)
+$text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg') -Raw).Replace('{LEAF}', $leaf)
 [IO.File]::WriteAllText($script, $text)
 
 $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 480 }
@@ -44,23 +44,40 @@ $run = Start-Job -ScriptBlock {
     "game test exit $LASTEXITCODE"
 } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
 
-# "record pdd_level" writes into the game folder: the test profile's, which
-# goes when the game closes. at the cfg's marker, copy its files out.
-$copied = Join-Path $data 'level'
+# "record" writes into the game folder: the test profile's, which goes when
+# the game closes. the profile is the one whose console.log names this run;
+# at each of the cfg's markers its demos are copied out, and pdd_quit,
+# signed as the game quits, as long as the profile is there.
+$copied = Join-Path $data 'recorded'
+New-Item -ItemType Directory -Force -Path $copied | Out-Null
 $deadline = (Get-Date).AddSeconds(470)
 $profiles = Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test'
-while ((Get-Date) -lt $deadline -and $run.State -eq 'Running' -and -not (Test-Path -LiteralPath $copied)) {
-    Start-Sleep -Seconds 1
-    if (-not (Test-Path -LiteralPath $profiles)) { continue }
-    foreach ($folder in Get-ChildItem -LiteralPath $profiles -Directory) {
-        $console = Join-Path $folder.FullName 'portal2/console.log'
-        if (-not (Test-Path -LiteralPath $console)) { continue }
-        if (-not (Select-String -LiteralPath $console -SimpleMatch "pdd_copy_now $leaf" -Quiet)) { continue }
-        New-Item -ItemType Directory -Force -Path $copied | Out-Null
-        Get-ChildItem -LiteralPath (Join-Path $folder.FullName 'portal2') -Filter 'pdd_level*.dem' | Copy-Item -Destination $copied
-        Write-Host "copied $(@(Get-ChildItem -LiteralPath $copied).Count) pdd_level demos out of the test profile"
-        break
+$profile = $null
+$quitLength = -1
+while ((Get-Date) -lt $deadline -and $run.State -eq 'Running') {
+    Start-Sleep -Milliseconds 100
+    if (-not $profile) {
+        if (-not (Test-Path -LiteralPath $profiles)) { continue }
+        foreach ($folder in Get-ChildItem -LiteralPath $profiles -Directory -ErrorAction SilentlyContinue) {
+            $console = Join-Path $folder.FullName 'portal2/console.log'
+            if ((Test-Path -LiteralPath $console) -and (Select-String -LiteralPath $console -SimpleMatch $leaf -Quiet -ErrorAction SilentlyContinue)) { $profile = Join-Path $folder.FullName 'portal2'; break }
+        }
+        continue
     }
+    $console = Join-Path $profile 'console.log'
+    foreach ($marker in @{ Name = 'pdd_copy_level'; Files = 'pdd_level*.dem' }, @{ Name = 'pdd_copy_stop'; Files = 'pdd_stop.dem' }) {
+        $done = Join-Path $copied ($marker.Name + '.done')
+        if ((Test-Path -LiteralPath $done) -or -not (Select-String -LiteralPath $console -SimpleMatch "$($marker.Name) $leaf" -Quiet -ErrorAction SilentlyContinue)) { continue }
+        Get-ChildItem -LiteralPath $profile -Filter $marker.Files | Copy-Item -Destination $copied
+        New-Item -ItemType File -Path $done | Out-Null
+    }
+    # the game writes the file to its end, then the client appends the
+    # signature as it quits: keep the newest whole copy.
+    $quit = Join-Path $profile 'pdd_quit.dem'
+    try {
+        $length = (Get-Item -LiteralPath $quit -ErrorAction Stop).Length
+        if ($length -ne $quitLength) { Copy-Item -LiteralPath $quit -Destination $copied -ErrorAction Stop; $quitLength = $length }
+    } catch { }
 }
 
 $output = Receive-Job -Job $run -Wait
@@ -71,13 +88,16 @@ $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
-Test-Check 'the game test passed' (($output | Select-Object -Last 1) -eq 'game test exit 0') ''
+# the cfg ends with "quit" rather than p2sr_pass, so the run reports no PASS:
+# its console.log shows it got there.
+$log = Join-Path $data 'logs/console.log'
+Test-Check 'the script ran to its quit' ((Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch "pdd_quitting $leaf" -Quiet)) ''
 
 $demos = @(
     (Join-Path $copied 'pdd_level.dem'),
     (Join-Path $copied 'pdd_level_2.dem'),
-    (Join-Path $data 'pdd_stop.dem'),
-    (Join-Path $data 'pdd_quit.dem')
+    (Join-Path $copied 'pdd_stop.dem'),
+    (Join-Path $copied 'pdd_quit.dem')
 )
 foreach ($demo in $demos) {
     $name = Split-Path -Leaf $demo

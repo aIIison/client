@@ -1692,6 +1692,12 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes  = demo_bytes( "sp_a1_intro3", 60 );
 			const stamp::segment_t      segs[] = { { "Door", 30 }, { "finish", 20 } };
 			add_packet( bytes, 2, 1, { }, 4 );
+			// the engine's own table of callback names, on callback -1.
+			const char callbacks[] = "\x01\0\0\0RadialMenuMouseCallback";
+			add_frame( bytes, 8, 0 );
+			add_int( bytes, -1 );
+			add_int( bytes, static_cast< std::int32_t >( sizeof( callbacks ) ) );
+			bytes.insert( bytes.end( ), callbacks, callbacks + sizeof( callbacks ) );
 			for( const stamp::MessageWriter& message : stamp::record( test_record( ) ) )
 				add_message( bytes, 5, message );
 			add_message( bytes, 5, stamp::timestamp( 1700000000 ) );
@@ -1974,7 +1980,7 @@ namespace p2sr::tests {
 		class FakeSink final : public demos::StampSink {
 		public:
 			bool ready( ) override {
-				return true;
+				return m_takes;
 			}
 
 			bool write( const void* data, std::size_t size ) override {
@@ -2012,6 +2018,7 @@ namespace p2sr::tests {
 
 			std::vector< std::uint8_t > m_bytes;
 			std::int32_t                m_tick{ };
+			bool                        m_takes{ true };  // false: a level change winds the file down
 			std::size_t                 m_writes{ };
 			variable_fn_t               m_listener{ };
 			void*                       m_context{ };
@@ -2107,17 +2114,20 @@ namespace p2sr::tests {
 			state.m_paused = false;
 			events.dispatch( frame_event_t{ 4, 0.016f, &state } );
 
-			// a level change: the engine closes this file and it is signed;
-			// what comes before the next one takes data waits for it.
+			// a level change: the old file stops taking data (its tick below
+			// 0), the engine closes it and it is signed; what comes before
+			// the next one takes data waits for it.
 			const TempFolder  folder{ "stamped" };
-			const std::string first  = folder.file( "demo.dem" );
-			const std::string second = folder.file( "demo_2.dem" );
-			sink.m_tick              = 40;
-			sink.close( first, true );
+			const std::string first         = folder.file( "demo.dem" );
+			const std::string second        = folder.file( "demo_2.dem" );
+			sink.m_tick                     = 40;
+			sink.m_takes                    = false;
 			const std::size_t closed_writes = sink.m_writes;
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Hall", 1, 40, 10, true } );
+			sink.close( first, true );
 			const bool queued = !stamps.stamping( ) && stamps.recording( ) && stamps.write( library, "between", 7 ) && sink.m_writes == closed_writes;
 			sink.m_tick       = 2;
+			sink.m_takes      = true;
 			sink.open( );
 			sink.m_tick = 10;
 			events.dispatch( cm_timer_stop_event_t{ 150, 50, true } );
@@ -2163,7 +2173,7 @@ namespace p2sr::tests {
 				std::printf( "  installed=%d named=%d waited=%d snapshot=%d (%u) quiet=%d queued=%d stopped=%d entries=%d (%d %d, %u %u %u%s) summarized=%d (%s | %s | %s) removed=%d\n",
 				             installed, named, waited, snapshot, static_cast< unsigned >( sink.m_writes ), quiet, queued, stopped, entries, stamp::valid( first_report ),
 				             stamp::valid( second_report ), static_cast< unsigned >( timers ), static_cast< unsigned >( pauses ), static_cast< unsigned >( results ),
-				             first_report.m_problems.empty( ) ? "" : ( ", " + first_report.m_problems[ 0 ] ).c_str( ), summarized, summary.m_client, summary.m_plugins, summary.m_settings,
+				             first_report.m_problems.empty( ) ? ( second_report.m_problems.empty( ) ? "" : ( ", " + second_report.m_problems[ 0 ] ).c_str( ) ) : ( ", " + first_report.m_problems[ 0 ] ).c_str( ), summarized, summary.m_client, summary.m_plugins, summary.m_settings,
 				             removed );
 			return installed && named && waited && snapshot && quiet && queued && stopped && entries && summarized && removed;
 		}

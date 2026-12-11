@@ -97,10 +97,10 @@ above): the release workflow's *Sign the checksums* step writes `SHA256SUMS.txt.
 checks the signature against the committed public key before the release is drafted. Nothing more
 is needed for that than the secret below.
 
-Every demo the client records ends with a seal (#980, `src/features/demos/stamp_format.h`): the
-stamp fields (the build, the run badge's worst level and its reasons, test mode, the native
-mods), an Ed25519 signature over them and over the SHA-256 of the demo before them, then
-SourceAutoRecord's CRC-32 frame as before. A release build signs with the **release key**; any
+Every demo the game records ends with one PLUGIN_SIGNATURE block in the moderators' Plugin Demo
+Data format (#980, #1018, `src/features/demos/stamp_format.h`, docs/verification.md): the
+libraries the file saw with their BLAKE3, the client binaries' CRC-32 and an Ed25519 signature
+over every byte of the file before it. A release build signs with the **release key**; any
 other build signs with a development key whose seed is the SHA-256 of public text
 (`demo_signature.cpp`), so its demos read "development build" and never count as signed.
 
@@ -111,7 +111,7 @@ other build signs with a development key whose seed is the SHA-256 of public tex
 - The public key is committed: `release_public_key` in `src/features/demos/demo_signature.cpp`.
   Until it is set, no demo verifies as a release build's.
 - A tag build without the secret stops at *Check the demo signing key*. A tag build whose secret
-  doesn't match the committed public key fails the tests (`demos stamp signature`), so a release
+  doesn't match the committed public key fails the tests (`demos stamp signature keys`), so a release
   can't ship signing with a key nobody can check.
 
 **Be honest about what this buys.** The key ships inside every release binary; masking only keeps

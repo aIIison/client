@@ -368,13 +368,15 @@ namespace p2sr::demos {
 	void DemoStamps::write( const stamp::MessageWriter& message ) {
 		if( !m_recording || !message.ok( ) )
 			return;
-		if( m_stamping ) {
+		if( m_stamping && m_sources.m_sink->ready( ) ) {
 			write_now( message );
 			return;
 		}
 
 		// the demo doesn't take data between a level's sign-on and its full
-		// update: it waits, the oldest going first when there's no room.
+		// update, nor while a level change winds the old file down (its tick
+		// below 0): it waits for the next file's start, the oldest going
+		// first when there's no room.
 		if( m_queued_count == max_queued ) {
 			std::move( m_queued.begin( ) + 1, m_queued.end( ), m_queued.begin( ) );
 			--m_queued_count;

@@ -547,6 +547,9 @@ namespace p2sr::demos::stamp {
 		bool         started{ };
 		std::int32_t first_tick{ };
 		for( const frame_t& frame : data ) {
+			// -1 is the engine's own table of callback names, at the start.
+			if( frame.m_number == -1 )
+				continue;
 			if( frame.m_number != 0 ) {
 				problem( report, frame.m_tick, "custom data on callback " + std::to_string( frame.m_number ) + "; the format uses callback 0 only" );
 				continue;

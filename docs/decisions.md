@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · Demos follow the moderators' Plugin Demo Data format
+**Decision:** The client's demo data moves to the speedrun moderators' Plugin Demo Data format,
+with the client as the one writer and signer that format gives SourceAutoRecord: it writes the
+loaded-plugin record and the single signature block, and native mods write their own data
+through it. The maintainer approved an append to the mod API for this (1.2).
+**Means:** #1018: SAR's older layout and the CRC/stamp-field seal are gone; every demo file the
+game records is signed when it closes. `sdk/p2sr_mod.h` 1.2 (docs/contracts.md,
+docs/modding.md), the layout in docs/verification.md, the validator in `tools/demo_validator`.
+
 ### 2026-12-11 · maintainer · The client's console pauses like the stock console, always
 **Decision:** At the speedrun moderators' request, which the maintainer approved, opening the
 client's console in a level pauses the game exactly as the stock console does, with the same
@@ -221,7 +230,7 @@ replaced decision appears only in its current form.
 - The adaptive partner plan is approved, Skip ahead to me on by default; fixes go on until ten maps play clean. [12-11](decisions-archive.md#2026-12-11--maintainer--the-recorded-partner-gets-fixed-until-it-works-perfectly) (also 12-10)
 
 ### Demos
-- Demos carry SAR-layout verification data and the client's own signature. [12-10](decisions-archive.md#2026-12-10--maintainer--demos-carry-the-clients-own-signature) (also 12-02)
+- Demos carry the client's data in the moderators' Plugin Demo Data format, every file signed by the client. [12-11](#2026-12-11--maintainer--demos-follow-the-moderators-plugin-demo-data-format) (also 12-10, 12-02)
 - A demo's setup-changing commands are blocked; SP demos start tick-aligned; CM demos show the CM timer, nothing saved. [12-02](decisions-archive.md#2026-12-02--maintainer--demos-cant-change-the-players-setup-as-they-play) (also 12-02)
 - Leaving a demo leaves no button held and menus usable; rewinding keeps the bar; names have no dot. [12-01](decisions-archive.md#2026-12-01--maintainer--rewinding-keeps-the-playback-bar-watch-demo-has-to-really-work) (also 12-01)
 
