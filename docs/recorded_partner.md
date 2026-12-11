@@ -991,21 +991,21 @@ entity updates, `demos::gate_t::m_angles`). That input is the last step of a sho
 without the shot: the portal opens and links to the other of its pair, but no `portal_placed`
 event, placement count or map output comes (`docs/re/portal_placement.md`). The line runs through
 the console's `script`, as the outcomes' other lines, with no hook (`place_portal_command`):
-- the partner's own portal of that pair is the `prop_portal` where our game last placed it (the
+- the partner's own portal of that pair is the `prop_portal` of its portal gun's linkage group
+  with that number (#1026, `linked_portal`): the player's active weapon, that
+  `weapon_portalgun`'s `m_iPortalLinkageGroupID`, and the first `prop_portal` with that
+  `m_iLinkageGroupID` and `m_bIsPortal2`, read through `EngineBridge::server_entity`
+  (`docs/re/portal_placement.md`). It is found whether or not our game placed it yet, and also
+  when it is one of the map's own (Bridge Testing's orange portal 1);
+- where the game doesn't say, it is the `prop_portal` where our game last placed it (the
   `portal_placed` event's position, `Replay::portal`), found with `FindByClassnameNearest`
   within 8 units (`portal_find_reach`);
-- one our game never placed yet is found beside the other of its pair: a portal gun's two
-  `prop_portal`s exist from the level's start at the world's origin, 3 indices apart
-  (`portal_pair_step`). It is taken only when the run's own two were 3 apart too
-  (`partner_outcome_t::m_pair_step`, from the demo's entity indices) and it is still at the
-  origin;
-- with neither of the pair placed in our game, or a pair whose two weren't 3 apart in the run
-  (Bridge Testing's orange 124 and 1093), it is missed and logged ("... didn't land in our
-  game, and it has no portal of that pair in our game to place").
+- with neither, it is missed and logged ("... didn't land in our game, and it has no portal of
+  that pair in our game to place").
 
 A placed portal counts as done for it in the outcome counts, and the log names it ("its orange
 portal 2 at run tick 751 didn't land in our game by run tick 757, so it is placed for it at 160.0
--96.0 -2.0 (90.0 289.4 0.0), its first of that pair in our game"). Nothing runs when the partner
+-96.0 -2.0 (90.0 289.4 0.0), its prop_portal 947 (its portal gun's pair)"). Nothing runs when the partner
 is off; practice only, as the partner is.
 
 Unit tests (`tests/test_partner_gates.cpp`): `test_portal_fallback`: the decision (landed, place,
