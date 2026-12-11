@@ -171,6 +171,10 @@ namespace p2sr {
 	class CoopPartnerTracker {
 	public:
 		static constexpr float stock_after_seconds{ 10.0f };
+		// the host reads a guest's setting this many times at most, unless
+		// it says P2SR: each read of a setting a stock guest never sent
+		// prints, so after that the guest stays stock until it comes back.
+		static constexpr std::uint32_t host_setting_reads{ 30 };
 
 		// once per frame. present: the host sees its guest's player, the
 		// guest is in the game itself. now: seconds from any fixed start.
@@ -192,6 +196,11 @@ namespace p2sr {
 			return m_partner == coop_partner_t::p2sr ? m_protocol : 0;
 		}
 
+		// the host may read its guest's setting now.
+		bool host_reads_setting( ) const noexcept {
+			return m_partner == coop_partner_t::p2sr || m_setting_reads < host_setting_reads;
+		}
+
 		// a host may read its guest's link settings: the guest set them all
 		// before it connected, so no read makes the engine print.
 		bool host_reads_settings( ) const noexcept {
@@ -206,6 +215,7 @@ namespace p2sr {
 		bool           m_present{ };
 		float          m_present_since{ };
 		bool           m_hello_sent{ };
+		std::uint32_t  m_setting_reads{ };
 	};
 
 	// a coop guest's own buttons (#428): the server's user commands aren't

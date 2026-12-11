@@ -225,11 +225,12 @@ namespace p2sr {
 
 	void CoopPartnerTracker::frame( coop_role_t role, bool splitscreen, bool present, float now ) noexcept {
 		if( role != m_role || splitscreen != m_splitscreen ) {
-			m_role        = role;
-			m_splitscreen = splitscreen;
-			m_protocol    = 0;
-			m_present     = false;
-			m_hello_sent  = false;
+			m_role          = role;
+			m_splitscreen   = splitscreen;
+			m_protocol      = 0;
+			m_present       = false;
+			m_hello_sent    = false;
+			m_setting_reads = 0;
 			if( role == coop_role_t::none )
 				m_partner = coop_partner_t::none;
 			else
@@ -243,9 +244,10 @@ namespace p2sr {
 		if( !present ) {
 			m_present = false;
 			if( m_role == coop_role_t::host ) {
-				m_partner    = coop_partner_t::unknown;
-				m_protocol   = 0;
-				m_hello_sent = false;
+				m_partner       = coop_partner_t::unknown;
+				m_protocol      = 0;
+				m_hello_sent    = false;
+				m_setting_reads = 0;
 			}
 			return;
 		}
@@ -259,9 +261,10 @@ namespace p2sr {
 	}
 
 	bool CoopPartnerTracker::host_setting( const char* value ) noexcept {
-		if( m_role != coop_role_t::host || m_splitscreen || !m_present )
+		if( m_role != coop_role_t::host || m_splitscreen || !m_present || !host_reads_setting( ) )
 			return false;
 
+		++m_setting_reads;
 		std::int32_t protocol{ };
 		if( !parse_coop_protocol( value, protocol ) ) {
 			// a guest that cleared its setting runs stock from now on.

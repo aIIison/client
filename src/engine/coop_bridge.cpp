@@ -486,7 +486,7 @@ namespace p2sr {
 		}
 
 		m_host_poll = host_poll_ticks;
-		if( !player_entity( 1 ) )
+		if( !m_coop.host_reads_setting( ) || !player_entity( 1 ) )
 			return;
 
 		const char* value = m_engine_server->GetClientConVarValue( guest_client, coop_setting );
