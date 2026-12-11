@@ -95,6 +95,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/update_check/semver.cpp
   src/features/update_check/update_check.cpp
   src/features/update_check/update_package.cpp
+  src/features/game_options/cvar_rows.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
   src/features/game_options/held_keys.cpp

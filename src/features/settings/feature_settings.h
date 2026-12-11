@@ -98,7 +98,14 @@ namespace p2sr::settings {
 		// where the player is (possible_conditions): each row whose
 		// effective value changes with it is applied again. Called at map
 		// loads, level starts and ends, and mode changes; never per frame.
-		void set_context( condition_t possible );
+		// gameplay_free (gameplay_conditions_free): the rows that affect
+		// gameplay (gameplay_row) follow it too; else they keep what the
+		// last free place gave them, so a load in a run changes none of them.
+		void set_context( condition_t possible, bool gameplay_free = true );
+
+		// the plain rows whose condition may not act on its own in a run
+		// (#1059): slow walk and its speed.
+		static bool gameplay_row( const char* setting ) noexcept;
 
 		// the features and mods added their settings: their rows' saved
 		// conditions count from here.
@@ -162,10 +169,11 @@ namespace p2sr::settings {
 		feature_t   feature_of( setting_id_t setting ) const noexcept;
 		int         value( std::size_t index ) const noexcept;
 		int         effective( std::size_t index ) const noexcept;
-		void        apply( std::size_t index, bool chosen );  // the effective value to the client
-		void        reapply( std::size_t index );             // the same, only when it changed
-		void        read_conditions( );                       // from the hidden setting
-		bool        plain_row( setting_id_t setting ) const;  // a row that isn't a feature's and can be limited
+		void        apply( std::size_t index, bool chosen );                      // the effective value to the client
+		void        reapply( std::size_t index );                                 // the same, only when it changed
+		void        read_conditions( );                                           // from the hidden setting
+		bool        plain_row( setting_id_t setting ) const;                      // a row that isn't a feature's and can be limited
+		condition_t plain_possible( const setting_info_t& info ) const noexcept;  // where a plain row's condition looks
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
 		void        apply_plain_rows( );
@@ -179,6 +187,7 @@ namespace p2sr::settings {
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
 		std::vector< plain_hold_t >               m_plain_holds;
 		condition_t                               m_possible{ only_in::every };
+		condition_t                               m_gameplay_possible{ only_in::every };  // what the gameplay rows' conditions see
 		setting_id_t                              m_performance{ invalid_setting };
 		setting_id_t                              m_conditions_id{ invalid_setting };
 		bool                                      m_installed{ };

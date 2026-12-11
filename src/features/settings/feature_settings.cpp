@@ -1,5 +1,6 @@
 #include "feature_settings.h"
 
+#include "game_options/cvar_rows.h"
 #include "settings_model.h"
 #include "text.h"
 
@@ -53,6 +54,7 @@ namespace p2sr::settings {
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
 		    { feature_t::recorded_partner, "Practice", "Recorded partner" },
 		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
+		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. Switching it off changes how you play, so a run keeps it on: only Practice mode switches it off." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
@@ -103,6 +105,19 @@ namespace p2sr::settings {
 		bool keeps_files( const char* setting ) noexcept {
 			return std::strcmp( setting, "demos_keep" ) == 0 || std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
 		}
+
+		// a row that only acts while another is on: its setting, the row it
+		// follows and what the first says while the second is off.
+		struct dependent_t {
+			const char* m_setting;
+			const char* m_parent;
+			const char* m_note;
+		};
+
+		constexpr dependent_t dependents[]{
+		    { game_options::CvarRows::slow_speed_setting, game_options::CvarRows::slow_walk_setting, "Turn Slow walk on to set its speed" },
+		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting, "Turn Fullbright on to set its brightness" },
+		};
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
@@ -332,6 +347,14 @@ namespace p2sr::settings {
 		return hold_t::none;
 	}
 
+	bool FeatureSettings::gameplay_row( const char* setting ) noexcept {
+		return setting && ( std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0 || std::strcmp( setting, game_options::CvarRows::slow_speed_setting ) == 0 );
+	}
+
+	condition_t FeatureSettings::plain_possible( const setting_info_t& info ) const noexcept {
+		return gameplay_row( info.m_name ) ? m_gameplay_possible : m_possible;
+	}
+
 	void FeatureSettings::apply_plain( setting_id_t setting ) {
 		if( !plain_row( setting ) )
 			return;
@@ -340,7 +363,7 @@ namespace p2sr::settings {
 		const hold_t          hold = plain_hold( setting );
 		if( hold != hold_t::none )
 			m_config->set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
-		else if( !condition_holds( condition( setting ), m_possible ) )
+		else if( !condition_holds( condition( setting ), plain_possible( info ) ) )
 			m_config->set_override( setting, info.m_type == setting_type_t::toggle ? 0.0 : info.m_default );
 		else
 			m_config->clear_override( setting );
@@ -356,11 +379,16 @@ namespace p2sr::settings {
 			apply_plain_rows( );
 	}
 
-	void FeatureSettings::set_context( condition_t possible ) {
-		if( !m_installed || possible == m_possible )
+	void FeatureSettings::set_context( condition_t possible, bool gameplay_free ) {
+		if( !m_installed )
 			return;
 
-		m_possible = possible;
+		const condition_t gameplay = gameplay_free ? possible : m_gameplay_possible;
+		if( possible == m_possible && gameplay == m_gameplay_possible )
+			return;
+
+		m_possible          = possible;
+		m_gameplay_possible = gameplay;
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			if( m_conditions[ index ] != only_in::anywhere )
 				reapply( index );
@@ -563,8 +591,9 @@ namespace p2sr::settings {
 
 		// where its condition doesn't hold (#609), the row says it is off here.
 		const auto elsewhere = [ & ]( bool toggle ) {
-			const condition_t condition = self.condition( setting );
-			if( condition_holds( condition, self.m_possible ) )
+			const condition_t     condition = self.condition( setting );
+			const setting_info_t* named     = self.m_config->info( setting );
+			if( condition_holds( condition, named ? self.plain_possible( *named ) : self.m_possible ) )
 				return false;
 
 			char tag[ 96 ]{ };
@@ -584,6 +613,14 @@ namespace p2sr::settings {
 			if( section_locked( ) )
 				return true;
 			const setting_info_t* info = self.m_config->info( setting );
+			// a row that follows another says so while that one is off.
+			for( const dependent_t& dependent : dependents ) {
+				const setting_id_t parent = self.m_config->find( dependent.m_parent );
+				if( info && std::strcmp( info->m_name, dependent.m_setting ) == 0 && parent != invalid_setting && !self.m_config->toggle( parent ) ) {
+					copy_text( note, size, dependent.m_note );
+					return true;
+				}
+			}
 			elsewhere( info && info->m_type == setting_type_t::toggle );
 			return false;
 		}

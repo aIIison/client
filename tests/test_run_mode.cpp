@@ -114,8 +114,9 @@ namespace p2sr::tests {
 			}
 
 			// modpacks left these rows for runs (#415); custom EHM joined them
-			// (#547), the recorded partner (#797).
-			return rows == 9 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
+			// (#547), the recorded partner (#797), the funnel into portals
+			// (#1059).
+			return rows == 10 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, false, { } ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
