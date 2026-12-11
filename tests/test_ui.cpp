@@ -1051,10 +1051,10 @@ namespace p2sr::tests {
 
 			bool column = false, line = false;
 			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
-				const std::string     sheet    = fixture_path( "../src/ui/screens/hud/readout.rcss" );
+				const std::string     sheet    = read_text( fixture_path( "../src/ui/screens/hud/readout.rcss" ) );  // inline: no path to resolve on either OS
 				Rml::Context*         context  = Rml::CreateContext( "hud_hidden_space", { 1280, 720 } );
-				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><link type=\"text/rcss\" href=\"" + sheet +
-				                                                                            "\"/><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; display: flex; "
+				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>" + sheet +
+				                                                                            "</style><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; display: flex; "
 				                                                                            "align-items: flex-start; } #hud-content { display: flex; flex-direction: column; } .readout-label { display: block; }</style></head>"
 				                                                                            "<body><div id=\"hud-content\"><div class=\"readout-axes\"><div class=\"readout-axis\">"
 				                                                                            "<span class=\"readout-label\">Pitch</span><span class=\"readout-value\">12.48</span>"
