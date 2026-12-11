@@ -504,8 +504,14 @@ yes|no` for the current session.
     `0x3e8`); later ones are dropped silently.
   - The engine's `IVEngineServer::GetClientConVarValue( client, name )` (`0x10140da0`) reads a
     stored value back through `IClient` slot 20 (`+0x50`, `GetUserSetting` `0x100649c0`). An
-    unset name returns `""`; only if the server itself has no cvar of that name does it print
-    `GetUserSetting: cvar '%s' unknown.`, and only as a developer message.
+    unset name returns `""`, and when the client's own settings key-values have no key of that
+    name (the client never sent it) it also prints `GetUserSetting: cvar '%s' unknown.` through
+    tier0, on every read. Rechecked for #1035 in the `a9c3aa41…` `engine.dll`: the function at
+    `0x10064770` reads `[this+0xa4]`'s `GetString( name, "" )`; on `""` (and `[this+0xc]` clear)
+    it looks the key up (`0x1027dc90`) and prints the line at `0x103517bc` when it is missing.
+    Whether the host itself has a cvar of that name plays no part (REA `ev_f99b327601009b8f`).
+    So a P2SR client sets every link setting to `"0"` before it connects (protocol 3), and a host
+    reads them only from such a guest.
   - `cl_updaterate` is registered with flags `0x280` (`FCVAR_USERINFO | FCVAR_ARCHIVE`, the
     public SDK values) and default `"20"` (`push 0x280` at `0x103343c8`). So `0x200` is the
     userinfo flag here, and a client cvar with it is what goes out in `NET_SetConVar`.
