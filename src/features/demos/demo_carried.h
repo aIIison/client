@@ -38,7 +38,7 @@ namespace p2sr::demos {
 		// catch_window ticks before the pickup, while it kept moving up to it
 		// (a ball flung across the room on the world's clock, Bridge
 		// Testing's at 1724, #1026). empty for one at rest.
-		std::vector< demo_moment_t > m_coming;
+		std::vector< demo_moment_t > m_coming{ };
 	};
 
 	// what the other player picked up, as the recording player's demo saw it

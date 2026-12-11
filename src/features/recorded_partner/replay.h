@@ -273,7 +273,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_ours{ -2 };   // our index; -1 none, -2 not looked for yet
 		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
 		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
-		std::vector< demos::demo_moment_t > m_coming;       // caught in flight: its places before the pickup (carried_t::m_coming)
+		std::vector< demos::demo_moment_t > m_coming{ };    // caught in flight: its places before the pickup (carried_t::m_coming)
 	};
 
 	// the spans the demo's player held something, in pickup order.
