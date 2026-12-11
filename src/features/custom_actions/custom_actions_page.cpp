@@ -357,7 +357,7 @@ namespace p2sr::custom_actions {
 				view.m_kind             = static_cast< std::int32_t >( value_kind_t::key_remap );
 				view.m_missing          = !key;
 				copy_text( view.m_label, std::string{ key ? key : step.m_row.c_str( ) } + " does " + ( shown ? shown->m_label : step.m_value ) );
-				copy_text( view.m_where, "Key remap: the key does this instead of its own bind while the action is on" );
+				copy_text( view.m_where, "Key remap while the action is on" );
 				++m_step_count;
 				continue;
 			}

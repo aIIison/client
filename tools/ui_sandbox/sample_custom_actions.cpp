@@ -87,7 +87,11 @@ namespace p2sr::sandbox {
 		// the "Key does..." step: waiting for its key on the scrolling action,
 		// then the search of what the key does, after Mouse wheel up.
 		if( state == "remap_key" || state == "remap" ) {
-			m_page.edit( 3 );
+			// the other actions out of the way, so the editor fits the picture.
+			for( std::uint32_t id = 1; id <= 3; ++id )
+				m_actions.erase( id );
+			m_page.refresh( );
+			m_page.edit( 0 );
 			m_page.open_picker( );
 			m_page.search( "key" );
 			if( m_page.pick_count( ) == 0 || !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
