@@ -35,7 +35,7 @@ namespace p2sr::update_check {
 		    { prereleases_setting, "client", "Updates", "Include pre-releases",
 		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { install_setting, "client", "Updates", "Install updates automatically",
-		      "Download a newer version in the background and install it the next time you start the game. Off, you're only told it is out.", setting_type_t::toggle, 1.0,
+		      "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", setting_type_t::toggle, 1.0,
 		      0.0, 1.0, nullptr },
 		};
 		setting_id_t ids[ 3 ]{ };

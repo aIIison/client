@@ -376,6 +376,14 @@ namespace p2sr::tests {
 			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ), bare.size( ) );
 			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
 
+			// the release workflow's openssl signs the same bytes: its
+			// signature with the test seed 0x40..0x5f over these checksums
+			// (Ed25519 is deterministic, so the two must match).
+			const auto openssl_seed = test_seed( 0x40 );
+			ok                      = ok && sign_sums( sums, openssl_seed ) == "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b420377486423a65dfac322e9ade24480e\n" &&
+			     sums_signed( sums, "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b420377486423a65dfac322e9ade24480e\n",
+			                  demos::signature::public_key( openssl_seed ).data( ) );
+
 			// checksums in sha256sum's text and binary forms.
 			std::string hex;
 			ok = ok && find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) && hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
