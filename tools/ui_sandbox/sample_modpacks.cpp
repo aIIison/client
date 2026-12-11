@@ -1,5 +1,7 @@
 #include "sample_modpacks.h"
 
+#include "sha256.h"
+
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -43,6 +45,16 @@ namespace p2sr::sandbox {
 		if( !written )
 			return false;
 
+		// HD portal gun is approved for Run mode, as written above (#1013).
+		const char* const approved_files[ 3 ][ 2 ]{ { "materials/models/weapons/v_portalgun.vmt", "\"VertexLitGeneric\" {}" },
+		                                            { "materials/models/weapons/v_portalgun.vtf", "texture" },
+		                                            { "models/weapons/v_portalgun.mdl", "model" } };
+		for( std::size_t index = 0; index < 3; ++index ) {
+			m_hashes[ index ]         = sha256_hex( approved_files[ index ][ 1 ], std::char_traits< char >::length( approved_files[ index ][ 1 ] ) );
+			m_approved_files[ index ] = { approved_files[ index ][ 0 ], m_hashes[ index ].c_str( ) };
+		}
+		m_approved[ 0 ] = { "HD portal gun", m_approved_files, 3 };
+
 		// the order Modpacks reads at install: three on, the last one off.
 		const setting_id_t order = m_config.add( { modpacks::Modpacks::order_setting, "client", "Modpacks", "Modpacks", "The modpacks in their order, first wins, and which are on.",
 		                                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
@@ -52,15 +64,19 @@ namespace p2sr::sandbox {
 		sources.m_config    = &m_config;
 		sources.m_events    = &m_events;
 		sources.m_user_data = user_data( ).c_str( );
-		sources.m_mounts    = []( void* ) -> AssetMounts* {
-            return nullptr;
+		sources.m_mounts    = []( void* context ) -> AssetMounts* {
+            return &static_cast< SampleModpacks* >( context )->m_mounts;
 		};
+		sources.m_context = this;
 		sources.m_changed = []( void* context ) {
 			static_cast< SampleModpacks* >( context )->m_page.refresh( );
 		};
 		sources.m_changed_context = this;
+		sources.m_approved_list   = m_approved;
 		if( !m_modpacks.install( sources ) )
 			return false;
+		m_modpacks.set_approved_only( true );
+		m_modpacks.set_enabled( true );
 
 		modpacks::page_sources_t page{ };
 		page.m_ui         = &m_ui;

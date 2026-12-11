@@ -238,7 +238,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
-| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1` | badge says "modpacks not verified" | pending |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg` | any in Practice; in Run mode only those on the moderators' approved list, by content (#1013); one that isn't approved still mounted makes the run not legal | approved list only |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |
@@ -292,10 +292,10 @@ asked.
 | `vgui_shadow_skip` | R-gfx | a screen's shadow missing | shadow test | 21144 skips in the hub; restricted to `mp_coop_lobby_2` and `mp_coop_lobby_3` in every mode | allowed (maintainer, 2026-12-03) |
 | `shadow_depth_reuse` | R-gfx | none; the same map, same frame | shadow and physics tests | reuse within one frame only | allowed (maintainer, 2026-12-03) |
 | `shadow_cull` | R-gfx | a shadow lost through a portal | shadow test | 0 culls in the hub and `sp_a1_intro3`; p2boost's +0.6% is within noise | removed |
-| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop) | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120 | allowed (maintainer, 2026-12-03) |
+| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop); `run_minimum` unit test | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120; Run mode: 1 to 29 count as off (#1011) | allowed (maintainer, 2026-12-03) |
 | `shadow_depth_fps` | R-gfx | a moving shadow up to 1/N s old | shadow test; stamp test; `run_minimum` unit test | Run mode: 1 to 29 count as off (stamp "10 off"); 30 and up act | allowed (maintainer, 2026-12-03) |
 | `vgui_screen_fps` | R-gfx | changed colors; screen content at N FPS | p2boost's comparison | already unavailable in the client | removed |
-| `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead | allowed (maintainer, 2026-12-03) |
+| `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_progress_fps` | R-cmd | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | allowed (maintainer, 2026-12-03) |

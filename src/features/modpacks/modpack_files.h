@@ -36,7 +36,10 @@ namespace p2sr::modpacks {
 		// while a map is loaded. a modpack's own VPKs and the VPK the client
 		// builds from its loose sounds; not the one of its loose materials
 		// and models (read whole, or reloaded in the same frame).
-		bool                        m_streams{ };
+		bool m_streams{ };
+		// its modpack was on the approved list when the scan that made it
+		// read it (#1013): what Run mode's badge checks of what is mounted.
+		bool                        m_approved{ };
 		std::vector< file_state_t > m_files;  // sorted by path
 	};
 
@@ -53,6 +56,25 @@ namespace p2sr::modpacks {
 	// the same order: they stay mounted. mounts go to the head of the list,
 	// so everything in front of them comes out and goes back in.
 	std::size_t kept_tail( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept;
+
+	// whether after is before with some mounts taken out and the rest in the
+	// same order (#1013): those come out alone, and nothing goes back in.
+	bool removal_only( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept;
+
+	// the indices of before that come out when after follows it: those
+	// taken out, for a removal_only( ) change; else every one in front of
+	// the kept_tail( ).
+	std::vector< std::size_t > leaving( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
+
+	// what can change now in a loaded map of a removal_only( ) change: before
+	// with the mounts that come out and can't stream taken out, the ones
+	// that may stream left for no map (#1013). before when it isn't
+	// removal_only( ).
+	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
+
+	// the mounts of approved modpacks only (mount_t::m_approved): what Run
+	// mode keeps (#1013).
+	std::vector< mount_t > approved_mounts( const std::vector< mount_t >& mounts );
 
 	// every path whose file the game would read from somewhere else, or
 	// changed, when before (in priority order, first wins) becomes after:
@@ -99,7 +121,7 @@ namespace p2sr::modpacks {
 	// reload, and only as the level shuts down. a change that has to wait
 	// stays queued until it can apply.
 	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
-	                   bool models_reload ) noexcept;
+	                   bool models_reload );
 
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
 	// renderer's, e.g. .dx90.vtx) or .ani. never a .phy: a modpack holding

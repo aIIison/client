@@ -156,6 +156,17 @@ namespace p2sr::preflight {
 			if( setup.m_mods_next_off )
 				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
+		// a modpack the moderators haven't approved: the run won't count (#1013).
+		if( badge.has( reason_t::modpacks ) ) {
+			char note[ 192 ];
+			std::snprintf( note, sizeof( note ), "%s isn't approved for runs, so this run won't count.", setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack" );
+			line_t* line = writer.add( fix_t::modpacks_off, true, "Modpack not approved", note, "Turn it off" );
+			if( setup.m_modpacks_leaving ) {
+				std::snprintf( note, sizeof( note ), "%s isn't approved for runs, so this run won't count. Its sounds come out when you leave the map.",
+				               setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack" );
+				wait( line, note, "Leaving the map" );
+			}
+		}
 		if( badge.has( reason_t::development ) )
 			wait( writer.add( fix_t::none, true, "Development command used", "", "" ),
 			      "A development command was used in Run mode, or was still on when it began, so this run doesn't count. Start a new attempt.", next_attempt );
@@ -170,11 +181,6 @@ namespace p2sr::preflight {
 		}
 		if( badge.has( reason_t::fixes ) )
 			add_fixes( setup, writer );
-		if( badge.has( reason_t::modpacks ) ) {
-			line_t* line = writer.add( fix_t::modpacks_off, false, "Modpacks loaded", "Verifiers haven't approved modpacks yet. Times still count.", "Turn them off" );
-			if( setup.m_modpacks_leaving )
-				wait( line, "Switched off: they come out when you leave the map.", "Leaving the map" );
-		}
 
 		return writer.count( );
 	}

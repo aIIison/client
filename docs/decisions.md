@@ -33,6 +33,30 @@ the server's Steam connection failing and through Steam answering too late.
 guest; reason 3 drops as in the game. `docs/re/server_fixes.md` and the wiki's Settings and
 What-counts-as-a-legal-run pages say so.
 
+### 2026-12-11 · maintainer · Only approved modpacks load in Run mode
+**Decision:** The maintainer approved working on the speedrun moderators' modpack request: any
+modpack keeps loading in Practice mode, but Run mode loads only modpacks the moderators
+approved, identified by the exact content of their files. Switching to Run mode takes the
+others out; whatever is mounted is checked anyway, and an unapproved one makes the run not
+legal and keeps the attempt from counting.
+**Means:** #1013: an approved list of modpack manifests compiled into the client (empty for
+now), Run mode unmounting and refusing the rest, the badge, the pre-run check and
+`counting_reasons` treating a mounted unapproved modpack as not legal; this replaces the earlier
+rule that modpacks only mark a run as not verified while loaded. Recording modpacks in demos
+waits for #1018. `docs/re/modpacks.md` and `docs/verification.md` updated.
+
+### 2026-12-11 · maintainer · The speedrun moderators' Settings requests are done
+**Decision:** The maintainer approved working on the speedrun moderators' feedback issues. Their
+first asks the client to let players switch off the Steam logon fix and the frame time uncap, to
+allow the partner view rate in Run mode only at 0 or from 30 up, and to make one frame in
+flight the render queue's default until more tests are in; it also suggests clearer wording
+for the frame limiter.
+**Means:** #1011: `keep_steam_logon` and `frametime_uncap` get rows under Fixes (still on by
+default), replacing the earlier rule that fixes which only correct the game have no row for
+these two; `partner_view_fps` gets a Run mode minimum of 30 and `frame_queue_depth` defaults
+to 1 (both approved feature-table changes, `docs/contracts.md` updated); the frame limiter's
+description says it never adds catch-up frames.
+
 ### 2026-12-11 · maintainer · No coop setting spam; less console output from the client
 **Decision:** The maintainer saw a coop host's console fill with thousands of the engine's
 "unknown user setting" lines and wants that fixed. More broadly, the client should print less to
@@ -118,7 +142,7 @@ replaced decision appears only in its current form.
 - The pre-run check opens by itself before a start that could count. [12-09](decisions-archive.md#2026-12-09--maintainer--the-pre-run-check-comes-up-by-itself-before-a-run-that-could-count)
 - In Run mode HUD readouts show at most 2 decimals. [12-03](decisions-archive.md#2026-12-03--maintainer--hud-readouts-show-at-most-2-decimals-in-run-mode)
 - In coop the host's Run or Practice mode applies to both. [12-07](decisions-archive.md#2026-12-07--maintainer--in-coop-the-hosts-run--practice-mode-is-both-players)
-- Fixes that only correct the game have no Settings row; the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
+- Fixes that only correct the game have no Settings row, except the Steam logon fix and the frame time uncap ([12-11](#2026-12-11--maintainer--the-speedrun-moderators-settings-requests-are-done)); the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
 
 ### Performance and loading
 - Performance fixes and Newer DXVK stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
@@ -189,7 +213,7 @@ replaced decision appears only in its current form.
 
 ### Modpacks, mods and fixes
 - Hot-reloadable modpacks from user data, as VPKs at the head of the list; a loose VPK counts. [12-01](decisions-archive.md#2026-12-01--maintainer--modpacks-start-now-practice-only) (also 11-30, 12-07)
-- Modpacks load in runs, mark a run only while loaded, and may never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
+- Modpacks: any in Practice, only approved ones (by content) in Run mode, where an unapproved one makes the run not legal ([12-11](#2026-12-11--maintainer--only-approved-modpacks-load-in-run-mode)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
 - Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)

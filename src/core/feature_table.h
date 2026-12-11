@@ -174,9 +174,9 @@ namespace p2sr {
 	    { "occlusion_skip", 1, 1, "skip the occlusion pass on maps without occluders", run_status_t::allowed, feature_group_t::performance },
 	    { "vgui_shadow_skip", 1, 1, "keep in-world VGUI screens out of shadow-depth maps", run_status_t::allowed, feature_group_t::performance },
 	    { "shadow_depth_reuse", 1, 1, "reuse depth maps another view rendered this frame", run_status_t::allowed, feature_group_t::performance },
-	    { "partner_view_fps", 120, 1000, "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = every frame)", run_status_t::allowed, feature_group_t::performance },
+	    { "partner_view_fps", 120, 1000, "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = every frame; Run mode needs 0 or 30 and more)", run_status_t::allowed, feature_group_t::performance, 30 },
 	    { "shadow_depth_fps", 120, 1000, "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or more)", run_status_t::allowed, feature_group_t::performance, 30 },
-	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::allowed, feature_group_t::performance },
+	    { "frame_queue_depth", 1, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::allowed, feature_group_t::performance },
 
 	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },
 
@@ -196,7 +196,7 @@ namespace p2sr {
 	    { "load_uncap", 1, 1, "lift the frame cap (fps_max) while a level loads and put your value back when it's over", run_status_t::allowed, feature_group_t::performance },
 	    { "ugc_download_guard", 1, 1, "workshop maps are paused while the client runs: the game's background sync of your subscribed maps downloads nothing", run_status_t::allowed, feature_group_t::client },
 	    { "newer_dxvk", 1, 1, "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older DXVK, from the next start; the game's own file stays as it is", run_status_t::allowed, feature_group_t::client },
-	    { "modpacks", 1, 1, "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed without a restart; in runs too, not yet approved by verifiers", run_status_t::pending_approval, feature_group_t::client },
+	    { "modpacks", 1, 1, "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved", run_status_t::pending_approval, feature_group_t::client },
 	    { "stock_cm_timer", 0, 1, "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to the client's", run_status_t::allowed, feature_group_t::client },
 	    { "no_weapon_sway", 0, 1, "keep the portal gun fixed in view instead of trailing behind as you turn", run_status_t::allowed, feature_group_t::client },
 	    { "no_viewmodel_shadow", 0, 1, "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer fall on it", run_status_t::allowed, feature_group_t::client },
