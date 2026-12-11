@@ -2036,11 +2036,13 @@ namespace p2sr::tests {
 			demos::DemoStamps stamps;
 			static run_mode_t mode;
 			mode = run_mode_t::run;
-			// a library the test process has loaded stands in for a native mod's.
+			// a library the test process has loaded stands in for a native mod's:
+			// one with a file to hash (not Linux's vDSO).
 			g_stamp_mod_library.clear( );
 			os::for_each_module(
 			    []( const os::module_info_t& module, void* ) {
-				    if( demos::fold_path( module.m_path ) != demos::fold_path( os::executable_path( ) ) )
+				    std::error_code error;
+				    if( demos::fold_path( module.m_path ) != demos::fold_path( os::executable_path( ) ) && std::filesystem::is_regular_file( std::filesystem::u8path( module.m_path ), error ) )
 					    g_stamp_mod_library = module.m_path;
 				    return g_stamp_mod_library.empty( );
 			    },
