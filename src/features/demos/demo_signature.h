@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ed25519.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,9 +14,9 @@
 // inside the binary: this stops casual editing, not someone who digs the key
 // out, the same limit SourceAutoRecord's signature has (docs/verification.md).
 namespace p2sr::demos::signature {
-	using seed_t       = std::array< std::uint8_t, 32 >;
-	using public_key_t = std::array< std::uint8_t, 32 >;
-	using signature_t  = std::array< std::uint8_t, 64 >;
+	using seed_t       = ed25519::seed_t;
+	using public_key_t = ed25519::public_key_t;
+	using signature_t  = ed25519::signature_t;
 
 	// which key made, or checks out, a signature.
 	enum class key_kind_t : std::uint8_t {

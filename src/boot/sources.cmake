@@ -8,7 +8,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_log_linux.cpp
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp
-  src/core/files.cpp
+  src/util/files.cpp
   src/features/update_check/semver.cpp
   src/os/os_windows.cpp
   src/os/os_linux.cpp

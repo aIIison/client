@@ -1,11 +1,9 @@
 #include "demo_signature.h"
 
+#include "ed25519.h"
 #include "p2sr_demo_key.h"
 #include "sha256.h"
 #include "text.h"
-
-#include <monocypher-ed25519.h>
-#include <monocypher.h>
 
 namespace p2sr::demos::signature {
 	namespace {
@@ -67,34 +65,19 @@ namespace p2sr::demos::signature {
 	}
 
 	public_key_t public_key( const seed_t& seed ) noexcept {
-		// the key pair wipes the seed it is handed: a copy.
-		seed_t       copy = seed;
-		std::uint8_t secret[ 64 ];
-		public_key_t key{ };
-		crypto_ed25519_key_pair( secret, key.data( ), copy.data( ) );
-		crypto_wipe( secret, sizeof( secret ) );
-
-		return key;
+		return ed25519::public_key( seed );
 	}
 
 	signature_t sign( const seed_t& seed, const std::uint8_t* message, std::size_t size ) noexcept {
-		seed_t       copy = seed;
-		std::uint8_t secret[ 64 ];
-		public_key_t key{ };
-		signature_t  signature{ };
-		crypto_ed25519_key_pair( secret, key.data( ), copy.data( ) );
-		crypto_ed25519_sign( signature.data( ), secret, message, size );
-		crypto_wipe( secret, sizeof( secret ) );
-
-		return signature;
+		return ed25519::sign( seed, message, size );
 	}
 
 	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size, key_kind_t& kind ) noexcept {
-		if( keys.m_has_release && crypto_ed25519_check( signature.data( ), keys.m_release.data( ), message, size ) == 0 ) {
+		if( keys.m_has_release && ed25519::check( signature, keys.m_release, message, size ) ) {
 			kind = key_kind_t::release;
 			return true;
 		}
-		if( crypto_ed25519_check( signature.data( ), keys.m_development.data( ), message, size ) == 0 ) {
+		if( ed25519::check( signature, keys.m_development, message, size ) ) {
 			kind = key_kind_t::development;
 			return true;
 		}
