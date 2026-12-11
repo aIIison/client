@@ -112,6 +112,11 @@ namespace p2sr::demos {
 		// from, as the packets send only the props that differ from it.
 		// false when the frame can't be read.
 		bool read_string_tables( const std::uint8_t* body, std::size_t size );
+		// a string table's creation or update in a packet or sign-on (#1009):
+		// a class whose first entity comes during the run (a dropper's cube)
+		// has its baseline added to the instancebaseline table then, after
+		// the string tables frame. other tables' are passed by.
+		void take_string_table( const net_message_t& message );
 
 		// a packet entities message; false when it can't be read (the
 		// entities after it then can't be either). an entering entity of a
@@ -144,7 +149,11 @@ namespace p2sr::demos {
 		std::vector< std::vector< const send_prop_t* > > m_flat;
 		std::vector< bool >                              m_flat_built;
 		std::vector< std::int32_t >                      m_entity_classes;
-		std::unordered_map< std::uint32_t, std::string > m_baselines;  // each class's baseline props
+		std::unordered_map< std::uint32_t, std::string > m_baselines;             // each class's baseline props
+		std::vector< std::string >                       m_baseline_keys;         // the instancebaseline table's, by entry
+		std::int32_t                                     m_string_tables{ };      // created so far
+		std::int32_t                                     m_baseline_table{ -1 };  // the instancebaseline table's place among them
+		std::uint32_t                                    m_baseline_entry_bits{ };
 		std::int32_t                                     m_followed{ -1 };
 		prop_visit_fn_t                                  m_visit{ };
 		void*                                            m_context{ };

@@ -11,11 +11,13 @@
 // engine.dll's readers. for the files in this folder only.
 namespace p2sr::demos {
 	enum net_message_type_t : std::uint32_t {
-		net_tick            = 4,
-		net_server_info     = 8,
-		net_print           = 16,
-		net_user_message    = 23,
-		net_packet_entities = 26,
+		net_tick                = 4,
+		net_server_info         = 8,
+		net_print               = 16,
+		net_create_string_table = 12,
+		net_update_string_table = 13,
+		net_user_message        = 23,
+		net_packet_entities     = 26,
 	};
 
 	// what a message holds that a reader needs; the rest is skipped.
@@ -34,7 +36,14 @@ namespace p2sr::demos {
 		std::uint32_t m_max_entries;
 		std::uint32_t m_updated;
 		bool          m_delta;
-		// a user message's or the changed entities' bits.
+		// a string table's: a created one's name, its most entries (in
+		// m_max_entries) and whether its entries' data has a fixed size; an
+		// update's table, by creation order, and its changed entries (in
+		// m_updated).
+		char          m_table_name[ 32 ];
+		std::uint32_t m_table;
+		bool          m_fixed_size;
+		// a user message's, the changed entities' or a string table's entries' bits.
 		message_bits_t m_data;
 	};
 

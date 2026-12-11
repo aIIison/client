@@ -65,24 +65,6 @@ namespace p2sr::demos {
 				}
 				return true;
 			}
-			case 12: {  // create string table
-				bits.skip_string( );
-				const std::uint32_t most = bits.read( 16 );
-				bits.skip( floor_log2( most ) + 1 );
-				const std::uint32_t length = bits.read( 20 );
-				if( bits.bit( ) )
-					bits.skip( 12 + 4 );
-				bits.skip( 2 );
-				bits.skip( length );
-				return true;
-			}
-			case 13: {  // update string table: table, changed, bits
-				bits.skip( 5 );
-				if( bits.bit( ) )
-					bits.skip( 16 );
-				bits.skip( bits.read( 20 ) );
-				return true;
-			}
 			case 14:  // voice init: codec, quality
 				bits.skip_string( );
 				bits.skip( 8 );
@@ -197,6 +179,23 @@ namespace p2sr::demos {
 				message.m_data      = data_bits( bits, bits.read( 12 ) );
 				break;
 			}
+			case net_create_string_table: {  // name, most, entries, bits, fixed data size, two flags
+				bits.read_string( message.m_table_name, sizeof( message.m_table_name ) );
+				message.m_max_entries     = bits.read( 16 );
+				message.m_updated         = bits.read( floor_log2( message.m_max_entries ) + 1 );
+				const std::uint32_t count = bits.read( 20 );
+				message.m_fixed_size      = bits.bit( );
+				if( message.m_fixed_size )
+					bits.skip( 12 + 4 );
+				bits.skip( 2 );
+				message.m_data = data_bits( bits, count );
+				break;
+			}
+			case net_update_string_table:  // table, changed, bits
+				message.m_table   = bits.read( 5 );
+				message.m_updated = bits.bit( ) ? bits.read( 16 ) : 1;
+				message.m_data    = data_bits( bits, bits.read( 20 ) );
+				break;
 			case net_packet_entities: {
 				message.m_max_entries = bits.read( 11 );
 				message.m_delta       = bits.bit( );

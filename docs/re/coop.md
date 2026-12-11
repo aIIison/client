@@ -1642,8 +1642,8 @@ message. The client reads every type to skip the ones it doesn't use
 | 9 | SendTable | 1, 16 length, data |
 | 10 | ClassInfo | 16 count, 1 create; without create, per class log2(count)+1 id and 2 strings |
 | 11 | SetPause | 1 |
-| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 (then 12 + 4), 1, 1, data (`0x101cf6b0`) |
-| 13 | UpdateStringTable | 5 id, 1 (then 16 changed), 20 length, data (`0x101cf160`) |
+| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 fixed data size (then 12 + 4), 1, 1, data (`0x101cf6b0`); read since #1009 |
+| 13 | UpdateStringTable | 5 id, 1 (then 16 changed, else 1), 20 length, data (`0x101cf160`); its entries below (#1009) |
 | 14, 15 | VoiceInit, VoiceData | string + 8; 8, 8, 16 length, 2, data |
 | 17 | Sounds | 1 reliable: then 8 length; else 8 count and 16 length; data |
 | 18, 19, 20 | SetView, FixAngle, CrosshairAngle | 11; 1 + 48; 48 |
@@ -1813,9 +1813,25 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   with a bit for data and then a 16-bit length and the bytes, and a bit for the client's strings
   (the same layout). `instancebaseline`'s strings are the server class indices in decimal; each
   one's data is a prop list as an entity update writes it. `DemoEntities::read_string_tables`
-  keeps them and hands an entering entity its baseline's props first. A baseline added later in
-  the demo (an update string table message) isn't read; an object whose cells were never sent
-  then has no path, and the partner leaves its drop alone.
+  keeps them and hands an entering entity its baseline's props first. A class whose first entity
+  comes during the run (a dropper's cube) gets its baseline in a later `UpdateStringTable`
+  message instead, read since #1009 (next item).
+- **A string table's update (#1009):** engine.dll's `CNetworkStringTable::ParseUpdate`
+  (`0x101d4f60` in the copy at `research/rea/bin431/engine.dll`, found from its message "CNetworkStringTable::ParseUpdate:
+  NULL pEntry"; evidence `ev_8ee76c7f`) reads the `UpdateStringTable` data: one bit for keys from
+  a dictionary, then per changed entry a bit for "the entry after the last" (else an index of
+  log2(most entries) bits, 10 for `instancebaseline`'s 1024), a bit for a key, then a bit for "the
+  start of an earlier key" (5 bits: which of this update's last 32 keys, 5 bits: how many
+  letters) and the rest as a string, then a bit for data: a 14-bit byte count and the bytes. An
+  entry without a key keeps its own, and it goes into the 32 keys all the same. The table is
+  told by its place among the `CreateStringTable` messages of the sign-on (`instancebaseline`'s
+  most entries come in its own). `DemoEntities::take_string_table` keeps an added or changed
+  baseline; an update with dictionary keys is passed by (none seen for this table). Before it,
+  the WR demos' dropper cubes had no places in hand: Buttons' (entity 1120), Flings' (1093) and
+  Vertical Flings' ball (69). Their cells came only as they changed (Buttons' `m_cellX` at 1129,
+  `m_cellY` 1149, `m_cellZ` 1174), and `m_cellbits` never. With it all three have their paths
+  in hand and to their rest. **Confidence:** observed (the pseudocode, and the paths read from
+  both demos of each run).
 - **Coming back into view (#962):** an entity that left the recording player's view and comes
   back is sent as entering again, but its props are the ones that differ from the last state the
   client kept of it, not from the class baseline. Lasers' `@exit_door` (entity 258, blue's demo)

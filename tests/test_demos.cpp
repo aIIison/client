@@ -390,7 +390,10 @@ namespace p2sr::tests {
 		// (entity 5) and drops it: its server class's tables, the instance
 		// baseline that holds its cells, and packets of who holds what and
 		// where the cube is.
-		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1 ) {
+		// #1009: baseline_in_packet leaves the instance baseline table empty
+		// at the start, as for a class whose first entity comes during the
+		// run (a dropper's cube); a packet's update of the table adds it.
+		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1, bool baseline_in_packet = false ) {
 			bit_writer_t info;
 			info.put( 8, 6 );
 			info.put( 0, 162 );
@@ -401,6 +404,19 @@ namespace p2sr::tests {
 			for( int text = 0; text < 4; ++text )
 				info.put_string( "" );
 			add_message_frame( bytes, 1, -1, { }, info );
+			if( baseline_in_packet ) {  // the two tables' creation: no entries yet
+				bit_writer_t created;
+				for( const char* name : { "downloadables", "instancebaseline" } ) {
+					created.put( 12, 6 );
+					created.put_string( name );
+					created.put( 1024, 16 );
+					created.put( 0, 11 );
+					created.put( 0, 20 );
+					created.put( 0, 1 );
+					created.put( 0, 2 );
+				}
+				add_message_frame( bytes, 1, -1, { }, created );
+			}
 
 			bit_writer_t tables;
 			const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
@@ -459,16 +475,49 @@ namespace p2sr::tests {
 			strings.put( 0, 16 );
 			strings.put( 0, 1 );
 			strings.put_string( "instancebaseline" );
-			strings.put( 1, 16 );
-			strings.put_string( "2" );
-			strings.put( 1, 1 );
-			strings.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 16 );
-			for( const std::uint8_t byte : baseline.m_bytes )
-				strings.put( byte, 8 );
+			strings.put( baseline_in_packet ? 0u : 1u, 16 );
+			if( !baseline_in_packet ) {
+				strings.put_string( "2" );
+				strings.put( 1, 1 );
+				strings.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 16 );
+				for( const std::uint8_t byte : baseline.m_bytes )
+					strings.put( byte, 8 );
+			}
 			strings.put( 0, 1 );
 			add_frame( bytes, 9, 0 );
 			add_int( bytes, static_cast< std::int32_t >( strings.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), strings.m_bytes.begin( ), strings.m_bytes.end( ) );
+			if( !baseline_in_packet )
+				return;
+
+			// the update: no dictionary; entry 0 keyed "21" with no data,
+			// then entry 1 keyed by the first letter of entry 0's key ("2")
+			// with the cube class's baseline.
+			bit_writer_t entries;
+			entries.put( 0, 1 );
+			entries.put( 1, 1 );
+			entries.put( 1, 1 );
+			entries.put( 0, 1 );
+			entries.put_string( "21" );
+			entries.put( 0, 1 );
+			entries.put( 1, 1 );
+			entries.put( 1, 1 );
+			entries.put( 1, 1 );
+			entries.put( 0, 5 );
+			entries.put( 1, 5 );
+			entries.put_string( "" );
+			entries.put( 1, 1 );
+			entries.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 14 );
+			for( const std::uint8_t byte : baseline.m_bytes )
+				entries.put( byte, 8 );
+			bit_writer_t update;
+			update.put( 13, 6 );
+			update.put( 1, 5 );
+			update.put( 1, 1 );
+			update.put( 2, 16 );
+			update.put( static_cast< std::uint32_t >( entries.m_bits ), 20 );
+			update.append( entries );
+			add_message_frame( bytes, 2, 50, { }, update );
 		}
 
 		struct carry_packet_t {
@@ -613,13 +662,25 @@ namespace p2sr::tests {
 			                    taken[ 0 ].m_entity == 5 && taken[ 0 ].m_tick == 1110 && std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 && !taken[ 0 ].m_name[ 0 ] &&
 			                    taken[ 1 ].m_tick == 1130;
 
+			// #1009: the cube's class baseline comes in a packet's update of
+			// the table, as a dropper's cube's does: its places are read all
+			// the same.
+			std::vector< std::uint8_t > later = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( later, 1, true );
+			add_carry_packet( later, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( later, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( later, { 1116, -1, false, -1, { 8.0f, 2.0f, 3.0f }, 100.0f, -1 } );
+			add_frame( later, 7, 200 );
+			const bool updated = demos::read_carried( later.data( ), later.size( ), carried ) && carried.size( ) == 1 && at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) &&
+			                     at( 0, 1116, 8.0f, 2.0f, 3.0f, 100.0f );
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && others && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d alone %d\n", read, carried.size( ), first, second, cells, others,
-				             alone );
-			return first && second && cells && others && alone;
+			if( !( first && second && cells && others && updated && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d alone %d\n", read, carried.size( ), first, second, cells,
+				             others, updated, alone );
+			return first && second && cells && others && updated && alone;
 		}
 
 		bool test_names( ) {
