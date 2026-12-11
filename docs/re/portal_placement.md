@@ -62,10 +62,10 @@ signature.
 - **The run's place and facing** are its `prop_portal`'s `m_vecOrigin` and `m_angRotation`
   in the demo's entity updates when it was placed (`demos::gate_t::m_angles`).
 - **The line** (`place_portal_command`):
-  `script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(x,y,z),8)} {if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","x y z pitch yaw roll",0,null,null)}`;
+  `cmd1 script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(x,y,z),8)} {if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","x y z pitch yaw roll",0,null,null)}`;
   for one never placed, between the two, a function that walks the `prop_portal`s to the
   index 3 from the other's and a check that it is at the origin. `script` runs on the server
-  without cheats, as the outcomes' other lines (#1004). The console splits a line at
+  without cheats, as the outcomes' other lines (#1004), as player 1 through `cmd1` (coop.md, #1009). The console splits a line at
   semicolons, so each statement is its own `{ }` block.
 
 ## Evidence

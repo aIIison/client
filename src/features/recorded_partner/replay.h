@@ -80,6 +80,15 @@ namespace p2sr::recorded_partner {
 	};
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept;
 
+	// the run came out of a portal at most crossing_late ticks before tick
+	// (its first moment past it is at or before tick): where it went in, the
+	// moment before, in near_side. a player that many ticks behind the run is
+	// still to go through, not pulled back across the portal (#1009: Flings'
+	// orange at 931, Fling Crushers' at 960, Vertical Flings' blue at 765
+	// and 836, each a tick or two behind).
+	inline constexpr std::int32_t crossing_late{ 3 };
+	bool                          just_crossed( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, vector_t& near_side ) noexcept;
+
 	// a shot's hard sync puts the player on the run's path where it crossed
 	// a portal (path.m_portal) only while the player is still on the near
 	// side: one through it already, a tick ahead of the run, would be put
@@ -190,6 +199,11 @@ namespace p2sr::recorded_partner {
 	// how far our object may be from the run's to be taken for it, in units:
 	// a hold in our game ends some way from the run's.
 	inline constexpr float match_reach{ 96.0f };
+	// how far our object in the run's own index may be: an object made
+	// during the run (a dropper's cube) comes some ticks later in our game
+	// than in the run, still falling when the run took it (Buttons' 225
+	// units above, #1009).
+	inline constexpr float own_reach{ 512.0f };
 	// the edicts looked through for it.
 	inline constexpr std::int32_t max_entity_index{ 2048 };
 	// how long after its rest a dropped object's place is compared with the
@@ -210,8 +224,9 @@ namespace p2sr::recorded_partner {
 
 	// our entity for the run's object at a tick where the run had it at
 	// position: the one in the run's own index when it can be carried and is
-	// within match_reach, else the nearest such within it; -1 for none.
-	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context );
+	// within reach or own_reach, else the nearest such within reach; -1 for
+	// none.
+	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context, float reach = match_reach );
 
 	// the first drop whose rest isn't checked by a tick; drops in order.
 	std::size_t first_drop( const std::vector< partner_drop_t >& drops, std::int32_t tick ) noexcept;
@@ -280,6 +295,7 @@ namespace p2sr::recorded_partner {
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
+		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -288,6 +304,12 @@ namespace p2sr::recorded_partner {
 	// ticks) before its packet.
 	inline constexpr std::int32_t outcome_early{ 6 };
 	inline constexpr std::int32_t outcome_late{ 6 };
+	// a portal our shot put more than portal_reach from the run's place in
+	// its turn is placed for the player on the run's tick, not outcome_late
+	// after it (#1009: Doors' orange portal 1 at 545, shot from inside the
+	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
+	// of it after orange's next shot had moved the pair).
+	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
 	// the run's ticks before an outcome its entity is set up to say when it
 	// happens in our game (Replay's relay).
 	inline constexpr std::int32_t outcome_arm{ 30 };
@@ -298,6 +320,12 @@ namespace p2sr::recorded_partner {
 	// near it, in units, within use_lead ticks after the use.
 	inline constexpr float        use_reach{ 192.0f };
 	inline constexpr std::int32_t use_lead{ 12 };
+	// how far a use reaches from the eye to what it uses at a run tick:
+	// straight, or through a pair of portals open then (the run's gates),
+	// from the eye to one and from the other to it. a use goes through
+	// portals: Buttons' two lower race_buttons are used through the
+	// floor portals beside them (#1009).
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept;
 
 	// an object the run held is put back in the player's hands (Replay's
 	// held sync) once ours has been this far from there, in units, for
@@ -445,8 +473,8 @@ namespace p2sr::recorded_partner {
 	// robot's portals: each floor button that went down within touch_reach
 	// of the player's middle and nearer it than the other player (other's
 	// moments; null: no check), and its coming up again; for each use, the
-	// nearest button that went down within use_reach of its eye up to
-	// use_lead ticks after it; each object it picked up and dropped; each
+	// nearest button that went down within use_reach of its eye
+	// (use_distance) up to use_lead ticks after it; each object it picked up and dropped; each
 	// portal of its own it placed.
 	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other, std::vector< partner_outcome_t >& outcomes );
 	// the other robot's demo of the same run tells which buttons it pressed
@@ -494,6 +522,13 @@ namespace p2sr::recorded_partner {
 	// opens a portal gate: the same one of the pair, within portal_reach of
 	// the run's (#965).
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
+
+	// a portal moved to a portal gate's place, within portal_reach, by its
+	// NewLocation input ("x y z pitch yaw roll"): the client places a portal
+	// of a run that way when its shot didn't land (#1007), with no
+	// portal_placed event, so a driven player's placed portal opens the
+	// partner's hold as its shot would have (#1009).
+	bool moved_to( const demos::gate_t& gate, const char* class_name, const char* input, const char* parameter );
 
 	// a run's moment is on the ground when it goes up or down no faster
 	// than this, in units a second.

@@ -497,7 +497,8 @@ In the game (Windows):
 - **Cubes and other props** the partner carries follow the inputs while in hand, and one left
   behind (by a pull-back, or a pickup that didn't take) is put back in its hands (#1004); from
   the drop to their rest they are put on the run's path (#914). An object the run's partner never
-  carried is never moved, nor one of ours more than 96 units from where the run's was.
+  carried is never moved, nor one of ours more than 96 units from where the run's was (512 for
+  ours in the run's own index, a dropper's cube that comes later, #1009).
 - **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
   portals or a moving surface changed what it hits, it lands where it lands. A portal of the
   run's that doesn't land in our game is placed for it at the run's place (#1007, "The run's
@@ -942,7 +943,7 @@ player pressing nothing):
   1553 and went on. The ball's drop (1531) found no object near the run's last place in hand,
   behind the portal; a drop is now done without one (the held object is the one the held sync
   keeps, else whatever the partner holds).
-- `tests/game/partner_outcomes.cfg`, the ten maps in one game: Doors finished in 6.23 (the WR's
+- The ten maps in one game (a script since replaced by #1009's runner): Doors finished in 6.23 (the WR's
   time). Of its five portals three landed, one landed 51 units from the run's (beyond
   `portal_reach`, the same wall) and one (545) didn't come at all, after a put-on-run of 487
   units. The next map's load came in the same frame as the command, before the test's
@@ -998,8 +999,8 @@ the console's `script`, as the outcomes' other lines, with no hook (`place_porta
   (`portal_pair_step`). It is taken only when the run's own two were 3 apart too
   (`partner_outcome_t::m_pair_step`, from the demo's entity indices) and it is still at the
   origin;
-- with neither of the pair placed in our game, or a pair the gun didn't make (Bridge Testing's
-  orange 124 and 1093, one the map's own), it is missed and logged ("... didn't land in our
+- with neither of the pair placed in our game, or a pair whose two weren't 3 apart in the run
+  (Bridge Testing's orange 124 and 1093), it is missed and logged ("... didn't land in our
   game, and it has no portal of that pair in our game to place").
 
 A placed portal counts as done for it in the outcome counts, and the log names it ("its orange
@@ -1026,7 +1027,7 @@ before #1007); "after" is what is still missed:
 | Infinifling | 3 | 3 | | 0 | 0 |
 | Vertical Flings | 5 | 4 | 751, at 757, its first portal 2 (unplaced) | 1 | 0 |
 | Fling Crushers | 3 | 3 | | 0 | 0 |
-| Bridge Testing | 2 (to run tick 1606) | 1 | | 1 | 1: 1343, the map's own portal 1 (124), not the gun's pair |
+| Bridge Testing | 2 (to run tick 1606) | 1 | | 1 | 1: 1343, its first of the pair, the run's two not 3 apart |
 | Wall Repulsion | 2 | 2 | | 0 | 0 |
 
 - Vertical Flings (`tests/game/partner_vertical_flings.cfg`): `NewLocation` reached orange's
@@ -1036,9 +1037,128 @@ before #1007); "after" is what is still missed:
   (160 -96 -2), as the run's.
 - Doors: the partner, through the floor portal already at 542, stayed there (the log's "through
   the portal its run crosses"), and the exit door opened for the run.
-- `tests/game/partner_outcomes.cfg` (ten maps in one game) still doesn't get past Doors: the
-  next map's `level_start` doesn't reach the test's wait, and the ten maps don't fit the test
-  mode's 300 seconds for a whole test. The runs above used one script per map.
+- The ten maps in one game didn't get past Doors (the next map's `level_start` didn't reach the
+  test's wait, and ten maps don't fit the test mode's 300 seconds), so the runs above used one
+  script per map; #1009's `tests/game/partner_full_runs.ps1` plays one game per map and side.
+
+## Full runs on the ten maps (#1009)
+
+Each of the ten maps of the world record coop runs, played whole in a hidden game twice: the
+partner as orange (blue driven by the test drive from the host's demo) and the partner as blue
+(orange driven from the guest's demo, the robots switched), with Wait for me and Skip ahead on.
+`tests/game/partner_full_runs.ps1` plays them, one game per map and side, and writes the table
+below from each game's log (`-Maps` and `-Sides` pick rows; `-Debug` adds the map's events,
+the portals and portal guns at the start and the end, the drive's log and a picture).
+
+**What was wrong, and the fix for each:**
+1. **A portal placed for the driven player didn't open the partner's hold for it.** A portal
+   placed through `NewLocation` (#1007) raises no `portal_placed` event, so a hold for the other
+   robot's portal stayed shut. A `prop_portal`'s `NewLocation` within `portal_reach` of a portal
+   gate's place now opens it (`moved_to`).
+2. **A tick or two behind the run out of a portal, the partner was pulled back across it**
+   (Flings 931, Fling Crushers 960, Vertical Flings 765 and 836, Wall Repulsion 629, Bridge
+   Testing 1455 and 1530). Within `crossing_late` (3) ticks of the run's crossing, while ours is
+   still at the near side, there is no pull-back or steering: it goes through. The held sync's
+   window grows by as much.
+3. **No VScript line ran with the partner as blue.** With the controls on the second robot the
+   console's lines are player 2's, and the server's `script` did nothing for them: no outcome
+   relay, no fallback, no portal moved. Every line now runs as `cmd1 script`, player 1's,
+   whichever robot is controlled (docs/re/coop.md).
+4. **A portal its own shot put elsewhere was placed late.** Doors' orange shot at 542 from inside
+   the floor portal landed 687 units off; placed 8 ticks late, blue came out of it after orange's
+   next shot had moved the pair (a 620-unit pull-back at 567). A shot of its own that lands more
+   than `portal_reach` from the run's place in the outcome's turn now has the portal placed on
+   the run's tick (`partner_outcome_t::m_misplaced`).
+5. **A use through a pair of portals wasn't an outcome.** Buttons' two lower `race_buttons` are
+   used through the floor portals beside them, so neither robot's use of them was found and our
+   half never pressed one: `timer_1` was never set and the dropper's cube never dropped. A use
+   now reaches its target straight or through a pair of portals open then (`use_distance`).
+6. **Objects made during the run had no places.** A class whose first entity comes during the
+   run (a dropper's cube) gets its instance baseline in an `UpdateStringTable` message, which
+   the demo readers skipped: Buttons', Flings' and Vertical Flings' cubes had no held or drop
+   paths, their pickups were guessed and their drops weren't put on the run's path (Flings' cube
+   fell off `button_ball-button`, the exit doors shut and the chamber never finished).
+   `CreateStringTable` and `UpdateStringTable` are read now
+   (`demos::DemoEntities::take_string_table`, docs/re/coop.md).
+7. **A pickup of an object that comes later in our game.** Buttons' dropper cube drops some
+   ticks later than in the run and was still 225 units above where the run took it, so its
+   pickup missed and orange waited 54 ticks at the exit door. Our object in the run's own index
+   is taken within `own_reach` (512 units), and one far from the run's pickup is put there before
+   it is picked up for the partner.
+
+**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11). Ticks are
+the run's; "driven" is the other robot, played by the test drive from its own demo. Waits are
+server ticks the partner waited at holds for the driven player.
+
+| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs (256+) | Hard syncs (256+) | Holds given up | Waited | Driven pull-backs (256+) | Clean? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 2 (606@567) | no: 567, below |
+| Doors | blue | yes | 375 (374) | none in its run | 3 (618@567) | 0 | 0 | 1 | 3 | no: 567, below |
+| Buttons | orange | yes | 1054 (1054) | 7 / 2 / 0 | 3 | 10 | 0 | 2 | 0 | yes |
+| Buttons | blue | yes | 1060 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 7 | 3 | yes |
+| Lasers | orange | yes | 1096 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 4 | yes |
+| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 7 | 3 | 0 | 3 | 3 | yes |
+| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 6 | 2 | 0 | 0 | 0 | yes |
+| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 6 | yes |
+| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 | yes |
+| Flings | blue | yes | 787 (779) | 4 / 0 / 0 | 0 | 0 | 0 | 9 | 8 | yes |
+| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 3 (501@759) | no: 759, below |
+| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 3 (501@759) | 0 | 0 | 0 | 7 | no: 759, below |
+| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 | yes |
+| Vertical Flings | blue | yes | 823 (823) | 2 / 2 / 1 (pickup 1103) | 0 | 2 | 0 | 12 | 0 | no: 1103, below |
+| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 (2460@963) | 0 | 0 | 1 | no: 963, below |
+| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 4 | yes |
+| Bridge Testing | orange | no | (1988) | 3 / 0 / 1 (portal 1343), to 1553 | 65 (632@1459, 675@1534) | 2 | 0 | stuck at 1553 | 52 (6 of 256+) | no: 1343, below |
+| Bridge Testing | blue | no | (1988) | 0 / 0 / 0, to 1537 | 0 | 1 | 0 | stuck at 1537 | 95 (6 of 256+) | no: 1343, below |
+| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 12 | 3 | 0 | 0 | 2 | yes |
+| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 12 | yes |
+
+The waits of 1 to 12 ticks are the partner holding for a portal or press of the driven player
+that came a few ticks later in our game than in the run (Wait for me doing its job); the run
+times stay within 8 ticks of the WR. No hold gave up in any row.
+
+**What isn't clean, and why** (not fixed in #1009; each a follow-up):
+- **Doors 567 and Infinifling 759: a one-tick race at a portal.** The other robot falls into a
+  portal of the partner's pair (Doors: orange's floor portal 2 at 562 to 563; Infinifling:
+  orange's floor portal 2 at 758 to 759), and the partner's next shot moves one end of that pair
+  a tick or two later in the run (564, 761). In our game the shot lands one tick earlier (563,
+  760), the pair is gone before the other robot goes through, and it is pulled back about 500 to
+  600 units. A guest's demo gets the server's state every few ticks, so the run's tick for the
+  portal can be up to two ticks late, and its commands' lag (3 ticks) is one figure for the whole
+  run. The same happens with either robot as the partner. A fix would hold the partner's shot
+  while the other player is going into its pair.
+- **Vertical Flings blue 1103: a skip ahead outran a falling cube.** The driven orange stands at
+  the exit door from about run tick 1008, as it did in the run, and Skip ahead (on in these
+  runs) moved the partner from 1008 to 1072. Its second race button press at 957 made the
+  dropper's cube; 64 ticks of the world's time were skipped, so at 1103 our cube was still
+  788 units up in the dropper and the pickup missed. Its drop (1173) and the ball button's press
+  (1175) were done for it, and the chamber finished on the WR's time. With Skip ahead off it
+  wouldn't skip.
+- **Fling Crushers orange 963: a hard sync across a portal.** The run jumps into blue's wall
+  portal between 958 and 960 while pressing use; our partner, hard synced to its run at 951, 954
+  and 958 for those presses (each 1 to 2 units), stays at the near side, and the sync for the
+  use at 963 puts it through: 2460 units. Its use of `button_timer` (968) was done for it, and
+  the chamber finished on the WR's time.
+- **Bridge Testing 1343: neither portal of orange's pair placed yet.** Orange's first shot
+  (1343) places nothing in our game. Most likely the walls there, which move on the map's own
+  clock (the conveyors' `func_tanktrain`s), aren't where they were in the run at that tick: our
+  game's challenge mode timer stops after 22 ticks and starts again (`cm_timer_stop` with 22
+  ticks), so the run's clock and the map's differ from the run's by some ticks; not confirmed.
+  With no portal of the pair placed yet there is nothing to move: the gun's
+  two `prop_portal`s are both at the origin, the run's two weren't 3 apart (124 and 1093), so
+  which is portal 1 isn't known. Without it the ball (1507) can't reach its socket, `camera_door_7`
+  never opens and the partner waits at 1553 (1537 as blue); its pull-backs at 1459 and 1534 are
+  most likely the run's crossings of that missing portal. The driven robot's later portals and
+  pickup then fail too, with pull-backs up to 10467 units. Placing the first portal of a pair
+  would need each `prop_portal`'s pair and number, which VScript doesn't give; that is an engine
+  getter (out of this issue's scope).
+
+Unit tests (`tests/test_partner_gates.cpp`, `tests/test_demos.cpp`, `tests/test_practice.cpp`):
+`test_portal_moved_opens` (1), the through-a-portal test's `just_crossed` and a player a tick
+behind (2), the `cmd1 script` prefix in the portal and taunt line tests (3),
+`test_portal_fallback`'s misplaced shot (4),
+`test_use_through_portals` with Buttons' demos (5), `test_partner_carried`'s baseline sent in an
+update (6), `test_pickup_comes_later` and `match_entity`'s own index farther away (7).
 
 ## Build-out steps
 

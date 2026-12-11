@@ -1451,6 +1451,37 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
 - **Risks:** an update that changes the flags. A cheat flag the client doesn't expect only makes
   the console refuse the command, and the key says so.
 
+### `cmd1` (engine command): the server's `script` while the second player has the controls (#1009)
+
+- **Module:** `engine.dll` (Windows).
+- **Function:** the `cmd1`..`cmd4` console commands (help text "sets userinfo string for split
+  screen player in slot N", which undersells them). `cmd1` is registered in a static initializer
+  at `0x10334827` (`push 0; push 0x40000000; push <help>; push 0x10167e40; push "cmd1"`), callback
+  `0x10167e40`: with fewer than one split-screen slot it only prints `ignore: 0 '<text>'` as a
+  developer message; otherwise it adds the rest of the line (`ArgS`) to slot 0's command buffer
+  (`FUN_10158a40( 0, text, 0 )`).
+- **Why:** with the controls on the second robot (`in_forceuser 1`, the partner playing blue),
+  console lines run as split-screen player 2, and the server's `script` does nothing for them: no
+  output, no error. The recorded partner's VScript lines (its outcomes' relays and fallbacks,
+  portals moved with `NewLocation`, ping points) went nowhere whenever the partner played blue.
+  `cmd1 script ...` runs them as player 1, the listen server's host, with either robot in control.
+- **Used by:** every `script` line of `src/features/recorded_partner/` (`outcomes.cpp`,
+  `replay.cpp`), and `tests/game/partner_full_runs.ps1`'s portal list.
+- **Signature:** n/a (a command by name).
+- **How found:** the strings `cmd1`..`cmd4` in `engine.dll` (copy of build 431), the help
+  string's one reference (`ev_18ff5f03`), the bytes there (`ev_0c762f8f`) and the callback's
+  pseudocode (`ev_10001782`), in REA.
+- **Evidence in game:** Doors with the partner blue (`tests/game/partner_full_runs.ps1 -Maps
+  mp_coop_doors -Sides blue -Debug`): before, neither the driven orange's `NewLocation` (no
+  `entity_input ... class=prop_portal`) nor the end's `prop_portal` list printed anything, and the
+  partner waited at 547 to the end; with `cmd1`, `entity_input target= class=prop_portal
+  input=NewLocation parameter=-10242.619 -544.031 56.029 0.000 270.000 0.000` came, the list
+  printed four `prop_portal`s and the run finished.
+- **Confidence:** observed. **Status:** verified in game (Windows). Linux: not checked; the
+  command is the engine's own, by name.
+- **Risks:** none known; a game without split-screen slots ignores the line, and the partner
+  is only ever in a split-screen game.
+
 ## Real coop between two copies on one computer (#782)
 
 How `scripts/coop_test.ps1` ([testing-coop.md](../testing-coop.md)) gets a guest copy into a host
@@ -1611,8 +1642,8 @@ message. The client reads every type to skip the ones it doesn't use
 | 9 | SendTable | 1, 16 length, data |
 | 10 | ClassInfo | 16 count, 1 create; without create, per class log2(count)+1 id and 2 strings |
 | 11 | SetPause | 1 |
-| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 (then 12 + 4), 1, 1, data (`0x101cf6b0`) |
-| 13 | UpdateStringTable | 5 id, 1 (then 16 changed), 20 length, data (`0x101cf160`) |
+| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 fixed data size (then 12 + 4), 1, 1, data (`0x101cf6b0`); read since #1009 |
+| 13 | UpdateStringTable | 5 id, 1 (then 16 changed, else 1), 20 length, data (`0x101cf160`); its entries below (#1009) |
 | 14, 15 | VoiceInit, VoiceData | string + 8; 8, 8, 16 length, 2, data |
 | 17 | Sounds | 1 reliable: then 8 length; else 8 count and 16 length; data |
 | 18, 19, 20 | SetView, FixAngle, CrosshairAngle | 11; 1 + 48; 48 |
@@ -1782,9 +1813,25 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   with a bit for data and then a 16-bit length and the bytes, and a bit for the client's strings
   (the same layout). `instancebaseline`'s strings are the server class indices in decimal; each
   one's data is a prop list as an entity update writes it. `DemoEntities::read_string_tables`
-  keeps them and hands an entering entity its baseline's props first. A baseline added later in
-  the demo (an update string table message) isn't read; an object whose cells were never sent
-  then has no path, and the partner leaves its drop alone.
+  keeps them and hands an entering entity its baseline's props first. A class whose first entity
+  comes during the run (a dropper's cube) gets its baseline in a later `UpdateStringTable`
+  message instead, read since #1009 (next item).
+- **A string table's update (#1009):** engine.dll's `CNetworkStringTable::ParseUpdate`
+  (`0x101d4f60` in the copy at `research/rea/bin431/engine.dll`, found from its message "CNetworkStringTable::ParseUpdate:
+  NULL pEntry"; evidence `ev_8ee76c7f`) reads the `UpdateStringTable` data: one bit for keys from
+  a dictionary, then per changed entry a bit for "the entry after the last" (else an index of
+  log2(most entries) bits, 10 for `instancebaseline`'s 1024), a bit for a key, then a bit for "the
+  start of an earlier key" (5 bits: which of this update's last 32 keys, 5 bits: how many
+  letters) and the rest as a string, then a bit for data: a 14-bit byte count and the bytes. An
+  entry without a key keeps its own, and it goes into the 32 keys all the same. The table is
+  told by its place among the `CreateStringTable` messages of the sign-on (`instancebaseline`'s
+  most entries come in its own). `DemoEntities::take_string_table` keeps an added or changed
+  baseline; an update with dictionary keys is passed by (none seen for this table). Before it,
+  the WR demos' dropper cubes had no places in hand: Buttons' (entity 1120), Flings' (1093) and
+  Vertical Flings' ball (69). Their cells came only as they changed (Buttons' `m_cellX` at 1129,
+  `m_cellY` 1149, `m_cellZ` 1174), and `m_cellbits` never. With it all three have their paths
+  in hand and to their rest. **Confidence:** observed (the pseudocode, and the paths read from
+  both demos of each run).
 - **Coming back into view (#962):** an entity that left the recording player's view and comes
   back is sent as entering again, but its props are the ones that differ from the last state the
   client kept of it, not from the class baseline. Lasers' `@exit_door` (entity 258, blue's demo)

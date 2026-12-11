@@ -77,6 +77,10 @@ namespace p2sr::demos {
 				if( message.m_players == 2 && message.m_slot < 2 )
 					reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
 				break;
+			case net_create_string_table:
+			case net_update_string_table:
+				reading.m_entities.take_string_table( message );
+				break;
 			case net_packet_entities:
 				if( reading.m_player > 0 && reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;

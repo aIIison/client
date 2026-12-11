@@ -79,6 +79,10 @@ namespace p2sr::demos {
 				if( message.m_user_type == add_locator_message && reading.m_player > 0 && reading.m_tick >= 0 )
 					read_locator( reading, message.m_data );
 				break;
+			case net_create_string_table:
+			case net_update_string_table:
+				reading.m_entities.take_string_table( message );
+				break;
 			case net_packet_entities:
 				if( reading.m_player > 0 && reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;

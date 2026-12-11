@@ -397,6 +397,7 @@ namespace p2sr::demos {
 
 	bool DemoEntities::read_string_tables( const std::uint8_t* body, std::size_t size ) {
 		m_baselines.clear( );
+		m_baseline_keys.clear( );
 		message_bits_t      bits{ body, size * 8, 0 };
 		const std::uint32_t tables = bits.read( 8 );
 		for( std::uint32_t table = 0; table < tables && !bits.over( ); ++table ) {
@@ -411,6 +412,8 @@ namespace p2sr::demos {
 				for( std::uint32_t string = 0; string < strings && !bits.over( ); ++string ) {
 					char key[ 256 ];
 					bits.read_string( key, sizeof( key ) );
+					if( baselines && side == 0 )
+						m_baseline_keys.emplace_back( key );
 					if( !bits.bit( ) )
 						continue;
 					const std::uint32_t length = bits.read( 16 );
@@ -429,6 +432,62 @@ namespace p2sr::demos {
 		}
 
 		return !bits.over( );
+	}
+
+	void DemoEntities::take_string_table( const net_message_t& message ) {
+		if( message.m_type == net_create_string_table ) {
+			if( std::strcmp( message.m_table_name, "instancebaseline" ) == 0 && !message.m_fixed_size ) {
+				m_baseline_table      = m_string_tables;
+				m_baseline_entry_bits = floor_log2( message.m_max_entries );
+			}
+			++m_string_tables;
+			return;
+		}
+		if( message.m_type != net_update_string_table || static_cast< std::int32_t >( message.m_table ) != m_baseline_table )
+			return;
+
+		// engine.dll's update reader (docs/re/coop.md, "A string table's
+		// update"): a dictionary bit, then each changed entry: the next
+		// index or its own, its key (new, or the start of one of the last 32
+		// keys of the update and the rest), and its data's bytes.
+		message_bits_t bits = message.m_data;
+		if( bits.bit( ) )  // keys from a dictionary: not used for this table
+			return;
+		std::vector< std::string > history;
+		std::int32_t               entry{ -1 };
+		for( std::uint32_t changed = 0; changed < message.m_updated && !bits.over( ); ++changed ) {
+			entry = bits.bit( ) ? entry + 1 : static_cast< std::int32_t >( bits.read( m_baseline_entry_bits ) );
+			if( entry < 0 || static_cast< std::size_t >( entry ) >= max_entities )
+				return;
+			const auto at = static_cast< std::size_t >( entry );
+			if( at >= m_baseline_keys.size( ) )
+				m_baseline_keys.resize( at + 1 );
+			if( bits.bit( ) ) {
+				std::string key;
+				if( bits.bit( ) ) {
+					const std::uint32_t earlier = bits.read( 5 );
+					const std::uint32_t length  = bits.read( 5 );
+					if( earlier < history.size( ) )
+						key = history[ earlier ].substr( 0, length );
+				}
+				char rest[ 256 ];
+				bits.read_string( rest, sizeof( rest ) );
+				m_baseline_keys[ at ] = key + rest;
+			}
+			if( bits.bit( ) ) {
+				std::string data( bits.read( 14 ), '\0' );
+				for( char& byte : data )
+					byte = static_cast< char >( bits.read( 8 ) );
+				char*               end{ };
+				const char*         key          = m_baseline_keys[ at ].c_str( );
+				const unsigned long server_class = std::strtoul( key, &end, 10 );
+				if( end != key && *end == '\0' )
+					m_baselines[ static_cast< std::uint32_t >( server_class ) ] = std::move( data );
+			}
+			history.push_back( m_baseline_keys[ at ].substr( 0, 31 ) );
+			if( history.size( ) > 32 )
+				history.erase( history.begin( ) );
+		}
 	}
 
 	bool DemoEntities::read_entities( const net_message_t& message ) {
@@ -481,6 +540,8 @@ namespace p2sr::demos {
 			auto& walking = *static_cast< walking_t* >( context );
 			if( message.m_type == net_tick )
 				walking.m_tick = static_cast< std::int32_t >( message.m_tick );
+			else if( message.m_type == net_create_string_table || message.m_type == net_update_string_table )
+				walking.m_entities.take_string_table( message );
 			else if( message.m_type == net_packet_entities && walking.m_entities.has_tables( ) && !walking.m_entities.read_entities( message ) ) {
 				walking.m_failed = true;
 				return false;

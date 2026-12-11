@@ -254,12 +254,12 @@ namespace p2sr::recorded_partner {
 
 		const replay_demo_t& demo = m_replay.demo( );
 		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
-		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops\n",
+		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
 		               m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
 		               demo.m_shared_timer ? "the timer's start in the other robot's demo" : demo.m_timer_start >= 0 ? "its timer's start"
 		                                                                                                             : "placed by the run's time",
 		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
-		               demo.m_drops.size( ) );
+		               demo.m_drops.size( ), m_demo_ticks );
 		read_map_gates( );
 		hold_at_gates( );
 		name_partner( );

@@ -918,7 +918,8 @@ namespace p2sr::tests {
 			};
 			const bool own     = match_entity( 104, { 60.0f, 0.0f, 30.0f }, lookup, &world ) == 104;
 			const bool nearest = match_entity( 7, { 0.0f, 0.0f, 0.0f }, lookup, &world ) == 52 && match_entity( 7, { 390.0f, 0.0f, 0.0f }, lookup, &world ) == 50;
-			const bool far     = match_entity( 104, { 0.0f, 0.0f, 500.0f }, lookup, &world ) == -1 && match_entity( 104, { }, nullptr, nullptr ) == -1;
+			const bool far     = match_entity( 104, { 0.0f, 0.0f, 700.0f }, lookup, &world ) == -1 && match_entity( 104, { }, nullptr, nullptr ) == -1 &&
+			                 match_entity( 104, { 0.0f, 0.0f, 400.0f }, lookup, &world ) == 104;  // its own index farther (#1009)
 			const bool carries = carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) && carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
 			                     !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr );
 			const bool matching = own && nearest && far && carries;
@@ -1207,7 +1208,7 @@ namespace p2sr::tests {
 			play( 1001, 1019 );
 			const bool early = rig.m_commands.empty( );
 			play( 1020, 1045 );
-			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "script ", 0 ) == 0 &&
+			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "cmd1 script ", 0 ) == 0 &&
 			                    rig.m_commands[ 1 ].find( R"("Command","signify look -1 0 ")" ) != std::string::npos &&
 			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
 
