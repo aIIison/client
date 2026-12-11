@@ -50,6 +50,7 @@ namespace p2sr::sandbox {
 		feature_values_t           m_values{ };
 		bool                       m_cheats{ true };
 		bool                       m_plugins{ true };
+		bool                       m_development_build{ };
 		bool                       m_mods{ true };
 		bool                       m_mods_off{ };
 		bool                       m_modpacks{ true };

@@ -24,6 +24,7 @@ namespace p2sr::run_mode {
 		    "Test mode: started with -p2sr_test, whose commands move and drive players",
 		    "A development command was used in Run mode, or was on when it began",
 		    "A setting is outside the rules, or was in this run",
+		    "Development build: its demos carry the development key, which verifiers don't accept",
 		};
 		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );
 
@@ -35,7 +36,7 @@ namespace p2sr::run_mode {
 		// on now or earlier in the run, a test run, development commands,
 		// settings outside the rules and a modpack that isn't approved (#1013).
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
-		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::modpacks );
+		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::modpacks ) | bit( reason_t::development_build );
 
 		// the feature values with the modpacks row left out: whether modpacks
 		// count depends on what is mounted, not on the row (#464).
@@ -83,7 +84,8 @@ namespace p2sr::run_mode {
 		                        ( game.m_timescale_seen && !game.m_timescale ? bit( reason_t::timescale_earlier ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
 		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
 		                        ( unapproved_modpack ? bit( reason_t::modpacks ) : 0u ) | ( game.m_test_mode ? bit( reason_t::test_mode ) : 0u ) |
-		                        ( game.m_development ? bit( reason_t::development ) : 0u ) | ( game.m_rules || rules_earlier ? bit( reason_t::rules ) : 0u );
+		                        ( game.m_development ? bit( reason_t::development ) : 0u ) | ( game.m_rules || rules_earlier ? bit( reason_t::rules ) : 0u ) |
+		                        ( game.m_development_build ? bit( reason_t::development_build ) : 0u );
 
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules, rules_earlier };
 		if( mode == run_mode_t::practice ) {
@@ -298,6 +300,11 @@ namespace p2sr::run_mode {
 
 	void RunMode::set_test_mode( bool test_mode ) {
 		m_game.m_test_mode = test_mode;
+		refresh( );
+	}
+
+	void RunMode::set_development_build( bool development_build ) {
+		m_game.m_development_build = development_build;
 		refresh( );
 	}
 

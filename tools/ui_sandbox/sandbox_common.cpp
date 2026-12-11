@@ -236,8 +236,9 @@ namespace p2sr::sandbox {
 			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 
 		run_mode::game_setup_t game{ };
-		game.m_plugins = state == "plugins";
-		game.m_cheats  = state == "cheats";
+		game.m_plugins           = state == "plugins";
+		game.m_cheats            = state == "cheats";
+		game.m_development_build = state == "devbuild";
 		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
 	}
 

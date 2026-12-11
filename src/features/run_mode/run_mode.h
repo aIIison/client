@@ -50,10 +50,11 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,     // a modpack the moderators haven't approved is mounted (#464, #1013)
-		test_mode,    // started with -p2sr_test, whose commands move and drive players (#978)
-		development,  // a development command was refused in this run, or on when it began (#978)
-		rules,        // a setting is outside the rules, now or earlier in the run going on (#978, #992)
+		modpacks,           // a modpack the moderators haven't approved is mounted (#464, #1013)
+		test_mode,          // started with -p2sr_test, whose commands move and drive players (#978)
+		development,        // a development command was refused in this run, or on when it began (#978)
+		rules,              // a setting is outside the rules, now or earlier in the run going on (#978, #992)
+		development_build,  // the client itself is a development build, whose demos carry the development key (#1055)
 		count
 	};
 
@@ -69,9 +70,10 @@ namespace p2sr::run_mode {
 		bool m_cheats_seen{ };
 		bool m_timescale_seen{ };
 
-		bool          m_test_mode{ };    // -p2sr_test: for the whole session
-		bool          m_development{ };  // a development command was refused, or was on when Run mode began
-		std::uint32_t m_rules{ };        // one bit per entry of rules[] whose value is outside it
+		bool          m_test_mode{ };          // -p2sr_test: for the whole session
+		bool          m_development_build{ };  // the client is a development build: for the whole session (#1055)
+		bool          m_development{ };        // a development command was refused, or was on when Run mode began
+		std::uint32_t m_rules{ };              // one bit per entry of rules[] whose value is outside it
 		// one bit per entry of rules[] that was outside it at some point while
 		// a map was played in the attempt or run going on (#992).
 		std::uint32_t m_rules_seen{ };
@@ -104,10 +106,13 @@ namespace p2sr::run_mode {
 	// unverified fixes only show on the badge: they are part of the client,
 	// whose approval is a separate matter (#415). test mode only shows too:
 	// its attempts never reach the boards anyway (cm::may_upload), and the
-	// game tests keep saving theirs in their own user data. a modpack that
+	// game tests keep saving theirs in their own user data. a development
+	// build only shows too: its attempts keep saving for whoever builds it
+	// (#1055). a modpack that
 	// isn't approved counts (#1013).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) );
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
@@ -243,6 +248,10 @@ namespace p2sr::run_mode {
 		bool test_mode( ) const noexcept {
 			return m_game.m_test_mode;
 		}
+
+		// the client is a development build (update_check::is_dev_build): not
+		// legal for the whole session, since its demos can't be verified (#1055).
+		void set_development_build( bool development_build );
 
 		// whether a development command's effect is on right now (the
 		// debug drawing, coop_spawn_fix's test); asked when Run mode begins
