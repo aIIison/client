@@ -216,7 +216,8 @@ each of their options (`crosshair_style`, `_size`, `_gap`, `_thickness`, `_outli
 `_alpha`, `_centre_dot`, `quickhud_hidden`, `quickhud_style`, `_blue`, `_orange`,
 `crosshair_picture`, `quickhud_picture`) at its start and each change at its tick, as the client
 applies it; a picture crosshair's file, or each of a picture set's four files, goes in with its
-BLAKE3. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, `crosshair_scale`)
+BLAKE3, read as the file starts. Since #1012 they can't change while a map is loaded, so within a
+demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, `crosshair_scale`)
 are feature rows (`0x23`). The rules' other limits on settings fall on console variables (`0x02`)
 or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
 the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
