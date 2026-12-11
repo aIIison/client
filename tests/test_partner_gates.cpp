@@ -1755,14 +1755,23 @@ namespace p2sr::tests {
 			const bool     judged = going_into( falling, floor ) && !going_into( rising, floor ) && !going_into( far, floor ) && going_into( doors, doors_portal ) &&
 			                    !going_into( player_state_t{ }, floor );
 
-			// a run with orange's portal 2 shot at its 650 (a tick's press).
-			const auto shot_run = [] {
+			// a run with orange's portal 2 shot at its 650 (a tick's press),
+			// the run's portal landing at landing (-1 none heard).
+			const auto shot_run = []( std::int32_t landing ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_commands[ 50 ].m_command.m_buttons |= button_attack2;
+				if( landing >= 0 ) {
+					partner_outcome_t portal{ };
+					portal.m_tick   = landing;
+					portal.m_kind   = outcome_kind_t::portal;
+					portal.m_entity = -1;
+					portal.m_portal = 2;
+					demo.m_outcomes.push_back( portal );
+				}
 				return demo;
 			};
-			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired ) {
-				hold_rig_t rig( shot_run( ) );
+			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1 ) {
+				hold_rig_t rig( shot_run( landing ) );
 				rig.m_replay.start( 1000 );
 				if( placed )
 					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
@@ -1780,20 +1789,26 @@ namespace p2sr::tests {
 						fired.push_back( tick );
 				}
 			};
-			// going into the portal that stays (portal 1): out of the new one.
+			// going into the portal that stays (portal 1): out of the new one,
+			// which lands no earlier than the run's (Infinifling's 761), and
+			// fires at once when the run's lands on the next tick (Lasers').
 			player_state_t staying = falling;
 			staying.m_position     = { 500.0f, 0.0f, 40.0f };
-			std::vector< std::int32_t > through, capped, clear, unplaced, stays;
+			std::vector< std::int32_t > through, capped, clear, unplaced, stays, lands, next;
 			played( falling, true, 1052, through );
 			played( falling, true, 1100, capped );
 			played( far, true, 1100, clear );
 			played( falling, false, 1100, unplaced );
 			played( staying, true, 1100, stays );
+			played( staying, true, 1100, lands, 653 );
+			played( staying, true, 1100, next, 651 );
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
-			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 };
+			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 } &&
+			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 };
 			if( !( judged && waited ) )
-				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
-				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ] );
+				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
+				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
+				             next.empty( ) ? -1 : next[ 0 ] );
 			return judged && waited;
 		}
 

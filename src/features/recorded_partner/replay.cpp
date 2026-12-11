@@ -1532,34 +1532,48 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// the other player is going into the portal the shot moves, both of the
-	// pair placed in our game: the shot would take it from under them (Doors'
-	// blue falling into orange's floor portal 2 at 562). one going into the
-	// portal that stays comes out of the new one, as on Lasers at 776, where
-	// orange's run goes through blue's portal 2 shot just before.
-	bool Replay::shot_waits( std::uint32_t buttons ) const noexcept {
+	// how long a shot of the run's tick waits, both of the pair placed in our
+	// game: the last run's tick it may be fired on, -1 not at all. one with
+	// the other player going into the portal it moves would take it from
+	// under them (Doors' blue falling into orange's floor portal 2 at 562):
+	// until they are through, shot_wait_most at most. one going into the
+	// portal that stays comes out of the new one, and the run had the shot
+	// land first or after: it isn't fired to land before the run's portal
+	// (Infinifling's blue comes out of orange's new portal 1 at 761, a tick
+	// early if it lands at 760; on Lasers at 776 orange goes in after blue's
+	// portal 2 lands at 777, so nothing waits).
+	std::int32_t Replay::shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept {
 		const own_portal_t& one = m_own_portals[ 0 ];
 		const own_portal_t& two = m_own_portals[ 1 ];
-		if( !one.m_known || !two.m_known )
-			return false;
-		return ( ( buttons & button_attack ) != 0 && going_into( m_watched, one.m_position ) ) || ( ( buttons & button_attack2 ) != 0 && going_into( m_watched, two.m_position ) );
+		if( !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
+			return -1;
+		const std::int32_t moved = ( buttons & button_attack ) != 0 ? 0 : 1;
+		if( going_into( m_watched, m_own_portals[ moved ].m_position ) )
+			return tick + shot_wait_most;
+		if( !going_into( m_watched, m_own_portals[ 1 - moved ].m_position ) )
+			return -1;
+		for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {
+			if( outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == moved + 1 && outcome.m_tick >= tick && outcome.m_tick <= tick + outcome_late )
+				return outcome.m_tick - 1 > tick ? outcome.m_tick - 1 : -1;
+		}
+		return -1;
 	}
 
 	// a new shot with the other player going into its pair waits (off the
-	// command's shot buttons) until they are through, or shot_wait_most
-	// ticks; then it is fired with its own view.
+	// command's shot buttons) as shot_until has it; then it is fired with
+	// its own view.
 	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command ) {
 		constexpr std::uint32_t shot = button_attack | button_attack2;
 		if( tick > m_shot_decided ) {
 			m_shot_decided = tick;
 			if( m_shot_from < 0 ) {
 				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
-				if( pressed != 0 && shot_waits( pressed ) ) {
+				if( pressed != 0 && shot_until( pressed, tick ) > tick ) {
 					m_shot_from = tick;
 					m_shot      = command;
 					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits for them to be through\n", m_name, tick );
 				}
-			} else if( m_shot_fire < 0 && ( tick - m_shot_from >= shot_wait_most || !shot_waits( m_shot.m_buttons & shot ) ) ) {
+			} else if( const std::int32_t until = shot_until( m_shot.m_buttons & shot, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
 				console_print( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
 			}

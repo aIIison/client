@@ -1014,7 +1014,7 @@ namespace p2sr::recorded_partner {
 		player_command_t m_shot{ };
 		std::int32_t     m_shot_fire{ -1 };
 		std::int32_t     m_shot_decided{ -1 };
-		bool             shot_waits( std::uint32_t buttons ) const noexcept;
+		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
 		bool             coming( const vector_t& place ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
 
