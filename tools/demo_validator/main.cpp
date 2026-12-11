@@ -1,5 +1,6 @@
 #include "blake3.h"
 #include "demos/stamp_format.h"
+#include "demos/stamp_summary.h"
 #include "files.h"
 
 #include <algorithm>
@@ -9,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// demo_validator [--approved <file>] [--allow-development] <demo>...:
+// demo_validator [--approved <file>] [--allow-development] [--report] <demo>...:
 // checks demos against the speedrun moderators' Plugin Demo Data format the
 // way their verifier does (docs/verification.md, "Checking a demo"): exactly
 // one PLUGIN_SIGNATURE after the stop whose signature holds under the
@@ -19,8 +20,9 @@
 // messages. With --approved, every library the summary lists must also be
 // on the list: one "<blake3 hex> <file name>" per line, '#' starts a
 // comment. A development build's signature passes only with
-// --allow-development. Exit 0 when every demo passes, 1 when one fails, 2
-// for a usage error.
+// --allow-development. --report also prints every client message with its
+// tick (what p2sr_demo_verify prints). Exit 0 when every demo passes, 1 when
+// one fails, 2 for a usage error.
 namespace {
 	using namespace p2sr;
 	namespace stamp = demos::stamp;
@@ -67,7 +69,7 @@ namespace {
 		return "missing";
 	}
 
-	bool validate( const char* path, const std::vector< approved_t >* approved, bool allow_development ) {
+	bool validate( const char* path, const std::vector< approved_t >* approved, bool allow_development, bool report_all ) {
 		stamp::report_t report;
 		if( !stamp::read_file( path, report ) ) {
 			std::printf( "%s: FAIL\n  not a demo whose frames read to their stop\n", path );
@@ -105,6 +107,13 @@ namespace {
 		std::printf( "\n" );
 		for( const std::string& problem : problems )
 			std::printf( "  problem: %s\n", problem.c_str( ) );
+		if( report_all )
+			demos::print_report(
+			    report,
+			    []( void*, const char* line ) {
+				    std::printf( "  report: %s\n", line );
+			    },
+			    nullptr );
 
 		return passed;
 	}
@@ -112,7 +121,7 @@ namespace {
 
 int main( int count, char** arguments ) {
 	std::vector< approved_t >  approved;
-	bool                       use_approved{ }, allow_development{ };
+	bool                       use_approved{ }, allow_development{ }, report_all{ };
 	std::vector< const char* > demos;
 	for( int index = 1; index < count; ++index ) {
 		if( std::strcmp( arguments[ index ], "--approved" ) == 0 && index + 1 < count ) {
@@ -123,6 +132,8 @@ int main( int count, char** arguments ) {
 			use_approved = true;
 		} else if( std::strcmp( arguments[ index ], "--allow-development" ) == 0 )
 			allow_development = true;
+		else if( std::strcmp( arguments[ index ], "--report" ) == 0 )
+			report_all = true;
 		else if( arguments[ index ][ 0 ] == '-' && arguments[ index ][ 1 ] == '-' ) {
 			demos.clear( );
 			break;
@@ -130,13 +141,13 @@ int main( int count, char** arguments ) {
 			demos.push_back( arguments[ index ] );
 	}
 	if( demos.empty( ) ) {
-		std::fprintf( stderr, "usage: demo_validator [--approved <file>] [--allow-development] <demo>...\n" );
+		std::fprintf( stderr, "usage: demo_validator [--approved <file>] [--allow-development] [--report] <demo>...\n" );
 		return 2;
 	}
 
 	bool all = true;
 	for( const char* demo : demos )
-		all = validate( demo, use_approved ? &approved : nullptr, allow_development ) && all;
+		all = validate( demo, use_approved ? &approved : nullptr, allow_development, report_all ) && all;
 
 	return all ? 0 : 1;
 }

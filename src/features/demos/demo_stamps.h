@@ -6,6 +6,7 @@
 #include "job_queue.h"
 #include "plugin_data_host.h"
 #include "run_mode/run_mode.h"
+#include "setting_stamps.h"
 #include "stamp_format.h"
 
 #include <array>
@@ -110,6 +111,10 @@ namespace p2sr::demos {
 		// whether the session is a game test run (-p2sr_test, the run
 		// badge's), with m_context. null: "off".
 		bool ( *m_test_mode )( void* context ){ };
+
+		// the client settings outside the console the demos record (#1020);
+		// without a Config, none.
+		recorded_settings_t m_settings{ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -182,6 +187,11 @@ namespace p2sr::demos {
 			return m_stamping;
 		}
 
+		// the client settings a demo starting now records (p2sr_demo_settings).
+		void print_settings( print_fn_t print, void* context ) const {
+			demos::print_settings( m_sources.m_settings, print, context );
+		}
+
 		// the checksum of the client's binaries; 0 until the worker has it.
 		std::uint32_t binaries_checksum( ) const noexcept {
 			return m_binaries_crc.load( std::memory_order_acquire );
@@ -225,6 +235,7 @@ namespace p2sr::demos {
 		void write_now( const stamp::MessageWriter& message );
 		void write_state( bool all );
 		void write_files( );
+		void write_settings( );
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );
@@ -249,6 +260,7 @@ namespace p2sr::demos {
 		static void on_timer_finish( void* context, const timer_finish_event_t& event );
 		static void on_cm_timer_stop( void* context, const cm_timer_stop_event_t& event );
 		static void on_variable( void* context, const char* name, const char* value );
+		static void on_setting( void* context, setting_id_t setting );
 
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };

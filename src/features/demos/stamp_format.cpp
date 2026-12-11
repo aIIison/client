@@ -160,7 +160,16 @@ namespace p2sr::demos::stamp {
 			case message_variable:
 			case message_feature:
 			case message_badge:
+			case message_setting:
 				return reader.text( entry.m_name ) && reader.text( entry.m_value );
+			case message_picture: {
+				std::string     file;
+				blake3_digest_t digest{ };
+				if( !reader.text( entry.m_name ) || !reader.text( file ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+					return false;
+				entry.m_value = file + " " + ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
+				return true;
+			}
 			case message_mode:
 			case message_run_status:
 			case message_timer:
@@ -348,6 +357,18 @@ namespace p2sr::demos::stamp {
 
 	MessageWriter variable( const char* name, const char* value ) noexcept {
 		return pair_message( message_variable, name, value );
+	}
+
+	MessageWriter setting( const char* name, const char* value ) noexcept {
+		return pair_message( message_setting, name, value );
+	}
+
+	MessageWriter picture( const char* setting, const char* file, const blake3_digest_t& digest ) noexcept {
+		MessageWriter out = message( message_picture );
+		out.text( setting );
+		out.text( file );
+		out.bytes( digest.data( ), digest.size( ) );
+		return out;
 	}
 
 	MessageWriter client( std::uint32_t binaries_crc, const char* build, const char* version ) noexcept {

@@ -195,6 +195,8 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x24` timer | `<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>` (start, split, pause, resume, finish, reset) | as they happen; a run's start before the recording waits for it |
 | `0x25` badge | the run badge's level class, its reasons (`; ` between them, or `none`) | at the start; each change |
 | `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
+| `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |
+| `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -207,6 +209,19 @@ every module loaded from the game's own folder. Overlays, graphics drivers (the 
 GPU driver libraries DXVK pulls in), Steam's own libraries and the operating system's are left
 out, even when a listed library loads them. A native mod's own messages go under
 its name, with its format version; a name binds to one library for the session.
+
+*Client settings outside the console* (#1020). The crosshair and portal indicator are set in
+the client's Settings, so the demo's console variables don't show them. Every file records
+each of their options (`crosshair_style`, `_size`, `_gap`, `_thickness`, `_outline`, `_colour`,
+`_alpha`, `_centre_dot`, `quickhud_hidden`, `quickhud_style`, `_blue`, `_orange`,
+`crosshair_picture`, `quickhud_picture`) at its start and each change at its tick, as the client
+applies it; a picture crosshair's file, or each of a picture set's four files, goes in with its
+BLAKE3, read as the file starts. Since #1012 they can't change while a map is loaded, so within a
+demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, `crosshair_scale`)
+are feature rows (`0x23`). The rules' other limits on settings fall on console variables (`0x02`)
+or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
+the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
+now would record, with each picture's hash (`demos/setting_stamps.*`).
 
 *Files.* A recording that goes through level changes is one file per level: the engine closes
 `<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update
@@ -227,7 +242,8 @@ exactly one PLUGIN_SIGNATURE follows and nothing else; its signature holds under
 (`--allow-development` accepts the development key); with `--approved <list>` every summary hash is
 on the list; every record's entries are in the summary; every PLUGIN_DATA comes from a name the
 record in effect lists as registered; nothing on another callback (the engine's own table of
-callback names, on -1, aside), at a negative tick or in SAR's older layout. The Demos screen's Signature and Plugins rows and `p2sr_demo_verify` show the same
+callback names, on -1, aside), at a negative tick or in SAR's older layout. `--report` also prints every client message with its tick, as `p2sr_demo_verify`
+does. The Demos screen's Signature and Plugins rows and `p2sr_demo_verify` show the same
 result. The Signature row says one of:
 
 | Says | Means |

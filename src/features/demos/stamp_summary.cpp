@@ -113,6 +113,12 @@ namespace p2sr::demos {
 				else
 					++snapshot;
 				break;
+			// the client's own settings are all written at the start: only
+			// their changes count.
+			case stamp::message_setting:
+			case stamp::message_picture:
+				changes += entry.m_change ? 1 : 0;
+				break;
 			case stamp::message_mode:
 			case stamp::message_run_status:
 			case stamp::message_feature:
@@ -180,7 +186,11 @@ namespace p2sr::demos {
 			switch( entry.m_type ) {
 			case stamp::message_variable:
 			case stamp::message_feature:
+			case stamp::message_setting:
 				print_line( print, context, "%s: %s", where.c_str( ), ( entry.m_name + " = " + entry.m_value ).c_str( ) );
+				break;
+			case stamp::message_picture:
+				print_line( print, context, "%s: picture %s", where.c_str( ), ( entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
 			case stamp::message_file:
 				print_line( print, context, "%s: file %s", where.c_str( ), ( entry.m_value + " " + entry.m_name ).c_str( ) );

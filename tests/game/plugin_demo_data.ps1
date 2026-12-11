@@ -30,7 +30,11 @@ $data = (Resolve-Path -LiteralPath $data).Path
 $leaf = Split-Path -Leaf $data
 Copy-Item -Path (Join-Path $repo 'examples/mods/test_mod/*') -Exclude '*.c' -Destination $mod
 Copy-Item -LiteralPath $library -Destination $mod
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmods.test_mod = 1`n")
+# a picture crosshair, drawn (#1020): a 1x1 PNG the demos record with its hash.
+$pictures = Join-Path $data 'crosshairs'
+New-Item -ItemType Directory -Force -Path $pictures | Out-Null
+[IO.File]::WriteAllBytes((Join-Path $pictures 'ring.png'), [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmods.test_mod = 1`nfeature_custom_crosshair = 1`ncrosshair_picture = `"ring`"`n")
 $script = Join-Path $data 'plugin_demo_data.cfg'
 $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg') -Raw).Replace('{LEAF}', $leaf)
 [IO.File]::WriteAllText($script, $text)
@@ -117,6 +121,39 @@ foreach ($demo in $demos) {
     if ($dxvk) {
         Test-Check "$name lists the bundled DXVK from the client folder" (@($report -match "^  library: registered $([regex]::Escape($dxvk)) [0-9a-f]{64}$").Count -eq 1) $detail
     }
+}
+
+# the crosshair's settings (#1020) in pdd_stop.dem: every one at the start,
+# the picture with the hash p2sr_demo_settings printed, the two changes made
+# while it recorded at their ticks; one recorded value edited fails it.
+$stop = Join-Path $copied 'pdd_stop.dem'
+if (Test-Path -LiteralPath $stop) {
+    $report = @(& $validator --allow-development --report $stop)
+    $detail = (@($report -match 'crosshair|quickhud') | Select-Object -First 8) -join ' | '
+    $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_thickness', 'crosshair_outline', 'crosshair_colour', 'crosshair_alpha', 'crosshair_centre_dot',
+        'quickhud_hidden', 'quickhud_style', 'quickhud_blue', 'quickhud_orange', 'crosshair_picture', 'quickhud_picture'
+    $missing = @($names | Where-Object { @($report -match "^  report: start, tick \d+: $_ = ").Count -ne 1 })
+    Test-Check 'pdd_stop.dem has every crosshair and portal indicator setting at the start' ($missing.Count -eq 0) ("missing: " + ($missing -join ', ') + " | $detail")
+    Test-Check 'pdd_stop.dem has the custom_crosshair row at the start' (@($report -match '^  report: start, tick \d+: custom_crosshair = 1 ').Count -eq 1) $detail
+    $log = Get-Content -LiteralPath (Join-Path $data 'logs/console.log')
+    $printed = @($log | ForEach-Object { [regex]::Match($_, '^\[p2sr\] demo setting: picture crosshair_picture = ring\.png ([0-9a-f]{64})$') } | Where-Object Success | Select-Object -First 1)
+    $hash = if ($printed.Count) { $printed[0].Groups[1].Value } else { 'none printed' }
+    Test-Check 'pdd_stop.dem records the picture with the hash p2sr_demo_settings prints' (@($report -match "^  report: start, tick \d+: picture crosshair_picture = ring\.png $hash$").Count -eq 1) "printed $hash | $detail"
+    Test-Check 'pdd_stop.dem records the changes made while recording, at their ticks' (@($report -match '^  report: change at tick \d+: crosshair_centre_dot = 1$').Count -eq 1 -and @($report -match '^  report: change at tick \d+: crosshair_size = 9$').Count -eq 1) $detail
+
+    # one recorded value edited ("crosshair_size\0" "9" to "8").
+    $bytes = [IO.File]::ReadAllBytes($stop)
+    $pattern = [Text.Encoding]::ASCII.GetBytes("crosshair_size`09")
+    $at = -1
+    for ($index = 0; $index -le $bytes.Length - $pattern.Length -and $at -lt 0; $index++) {
+        $match = $true
+        for ($offset = 0; $offset -lt $pattern.Length -and $match; $offset++) { $match = $bytes[$index + $offset] -eq $pattern[$offset] }
+        if ($match) { $at = $index }
+    }
+    $edited = Join-Path $copied 'pdd_stop_edited.dem'
+    if ($at -ge 0) { $bytes[$at + $pattern.Length - 1] = [byte][char]'8'; [IO.File]::WriteAllBytes($edited, $bytes) }
+    $result = if ($at -ge 0) { @(& $validator --allow-development $edited) } else { @() }
+    Test-Check 'editing a recorded setting fails the signature' ($at -ge 0 -and @($result -match '^  signature: invalid').Count -eq 1) (($result | Select-Object -First 3) -join ' | ')
 }
 
 # without --allow-development the validator refuses the development key, as
