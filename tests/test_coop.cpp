@@ -279,6 +279,38 @@ namespace p2sr::tests {
 			return formatted && round_trip && strict && cut;
 		}
 
+		// a guest of protocol 3 set every link setting before it connected,
+		// so its host reads them without the engine's "unknown" line; an
+		// older guest's or a stock one's are never read (#1035).
+		bool test_coop_settings_known( ) {
+			for( const char* name : { coop::pb_setting, coop::reset_setting, coop::spawn_setting, coop::restart_setting, coop::swap_setting } ) {
+				if( std::none_of( coop_link_settings.begin( ), coop_link_settings.end( ), [ name ]( const char* known ) { return std::strcmp( known, name ) == 0; } ) )
+					return false;
+			}
+
+			CoopPartnerTracker coop;
+			coop.frame( coop_role_t::host, false, true, 0.0f );
+			const bool unknown = !coop.host_reads_settings( );
+			coop.host_setting( "2" );
+			const bool older = !coop.host_reads_settings( );
+			coop.host_setting( "3" );
+			const bool current = coop.host_reads_settings( );
+			coop.frame( coop_role_t::host, false, true, 1.0f );
+			coop.host_setting( "" );
+			const bool cleared = !coop.host_reads_settings( );
+			coop.frame( coop_role_t::guest, false, true, 2.0f );
+			coop.guest_hello( coop_protocol );
+			const bool guest = !coop.host_reads_settings( );
+
+			// "0" is none to every reader: no PB, no swap message.
+			std::int32_t         pb{ };
+			std::int32_t         times[ 1 ]{ };
+			std::size_t          count{ };
+			coop::swap_message_t message{ };
+			const bool           none = !coop::parse_pb_setting( coop_setting_none, coop_map, pb, times, 1, count ) && !coop::parse_swap_setting( coop_setting_none, message );
+			return coop_protocol >= coop_settings_protocol && unknown && older && current && cleared && guest && none;
+		}
+
 		// the PB setting carries the map and the times, and is only taken
 		// for the chamber it names.
 		bool test_coop_pb_setting( ) {
@@ -1830,6 +1862,7 @@ namespace p2sr::tests {
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
 		    { "coop pb setting", test_coop_pb_setting },
+		    { "coop settings known", test_coop_settings_known },
 		    { "coop link run", test_coop_link_run },
 		    { "coop link reorder", test_coop_link_reorder },
 		    { "coop link late", test_coop_link_late },

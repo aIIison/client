@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · No coop setting spam; less console output from the client
+**Decision:** The maintainer saw a coop host's console fill with thousands of the engine's
+"unknown user setting" lines and wants that fixed. More broadly, the client should print less to
+the console, or put its output behind a toggle.
+**Means:** #1035: from coop protocol 3 every client sets each link setting to its "none" value
+before it connects, and a host reads them only from such a guest. #1036 tracks reducing the
+client's own console output or making it switchable.
+
 ### 2026-12-11 · maintainer · A short decisions index, an archive on demand, short reports
 **Decision:** The maintainer wants agents to use fewer tokens without doing worse work. The
 decisions log had grown too large for every agent to read in full before each task, so it is
