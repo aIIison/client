@@ -79,7 +79,7 @@ foreach ($run in $runs) {
         $driven = if ($side -eq 'orange') { "0 demo_cache/board_$($run.Blue).dem" } else { "1 demo_cache/board_$($run.Orange).dem" }
         $script = Join-Path $data 'partner_full_run.cfg'
         $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
-        $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}' } else { '' }
+        $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}'+"`n"+'cmd1 script {::p2sr_g<-function(p){if(p)printl("[p2sr] test: weapon_portalgun "+p.entindex()+" owner "+p.GetOwner()+" parent "+p.GetMoveParent())||::p2sr_g(Entities.FindByClassname(p,"weapon_portalgun"))}} {p2sr_g(Entities.FindByClassname(null,"weapon_portalgun"))}' } else { '' }
         [IO.File]::WriteAllText($script, @"
 p2sr_wait 30
 engine_no_focus_sleep 0

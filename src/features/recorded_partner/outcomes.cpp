@@ -111,6 +111,22 @@ namespace p2sr::recorded_partner {
 		return kind != outcome_kind_t::release && kind != outcome_kind_t::drop;
 	}
 
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept {
+		const auto open = [ tick ]( const demos::gate_t& gate ) {
+			return gate.m_kind == demos::gate_kind_t::portal && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick );
+		};
+		float best = apart( eye, target );
+		for( const demos::gate_t& near : gates ) {
+			if( !open( near ) )
+				continue;
+			for( const demos::gate_t& far : gates ) {
+				if( open( far ) && far.m_owner == near.m_owner && far.m_portal != near.m_portal )
+					best = std::min( best, apart( eye, near.m_position ) + apart( far.m_position, target ) );
+			}
+		}
+		return best;
+	}
+
 	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other, std::vector< partner_outcome_t >& outcomes ) {
 		outcomes.clear( );
 		const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
@@ -152,7 +168,7 @@ namespace p2sr::recorded_partner {
 			const std::int32_t use = use_tick( demo.m_commands, change.m_tick - use_lead, change.m_tick );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
-			const float away = apart( raised( at.m_position, eye_height ), change.m_position );
+			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );
 			if( away > use_reach )
 				continue;
 			const auto              same    = std::find_if( used.begin( ), used.end( ), [ use ]( const used_t& one ) {

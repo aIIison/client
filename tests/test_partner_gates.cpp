@@ -1046,6 +1046,53 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// #1009: a use reaches through a pair of portals open then; Buttons'
+		// lower race_buttons are used through the floor portals beside them.
+		bool test_use_through_portals( ) {
+			using namespace recorded_partner;
+			const auto portal = []( std::int32_t owner, std::int32_t number, float x, std::int32_t open ) {
+				gate_t gate     = named( "portal", gate_kind_t::portal );
+				gate.m_owner    = owner;
+				gate.m_portal   = number;
+				gate.m_position = { x, 0.0f, 0.0f };
+				gate.m_open     = open;
+				return gate;
+			};
+			const std::vector< gate_t > gates{ portal( 1, 1, 0.0f, 10 ), portal( 1, 2, 1000.0f, 10 ), portal( 2, 1, 2000.0f, 10 ) };
+			const vector_t              eye{ 30.0f, 0.0f, 0.0f };
+			const auto                  near = []( float value, float wanted ) {
+                return std::fabs( value - wanted ) < 0.01f;
+			};
+			bool good = near( use_distance( gates, 20, eye, { 1060.0f, 0.0f, 0.0f } ), 90.0f ) &&    // through blue's pair
+			            near( use_distance( gates, 5, eye, { 1060.0f, 0.0f, 0.0f } ), 1030.0f ) &&   // not placed yet
+			            near( use_distance( gates, 20, eye, { 2050.0f, 0.0f, 0.0f } ), 1080.0f ) &&  // blue's 1 and orange's 1 aren't a pair
+			            near( use_distance( gates, 20, eye, { 40.0f, 0.0f, 0.0f } ), 10.0f );        // straight
+			if( !good )
+				std::printf( "    use through portals: distances\n" );
+
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "111780", probe ) ) {
+				std::printf( "    use through portals: Buttons skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return good;
+			}
+			// the WR's orange uses race_buttons 44 (64 -544 -56) through its
+			// floor portal at 1040 and 43 at 1118; blue 50 (64 -224 -56) at
+			// 1024 and 59 at 1104.
+			const auto used = []( const replay_demo_t& demo, std::int32_t entity ) {
+				return std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ entity ]( const partner_outcome_t& outcome ) {
+					return outcome.m_kind == outcome_kind_t::use && outcome.m_entity == entity;
+				} );
+			};
+			replay_demo_t orange, blue;
+			const bool    read = replay_of( folder, "111780", "111781", 1, orange ) && replay_of( folder, "111781", "111780", 0, blue );
+			if( !read || !used( orange, 44 ) || !used( orange, 43 ) || used( orange, 50 ) || !used( blue, 50 ) || !used( blue, 59 ) || used( blue, 44 ) ) {
+				std::printf( "    use through portals: Buttons read %d, orange 44 %d 43 %d, blue 50 %d 59 %d\n", read, used( orange, 44 ), used( orange, 43 ), used( blue, 50 ), used( blue, 59 ) );
+				good = false;
+			}
+			return good;
+		}
+
 		// a replay's world for its outcomes: the console lines it runs.
 		struct outcome_world_t {
 			std::vector< std::string > m_lines;
@@ -1563,6 +1610,7 @@ namespace p2sr::tests {
 		    { "partner gates hold gives up", test_hold_gives_up },
 		    { "partner gates outcome commands", test_outcome_commands },
 		    { "partner gates world record outcomes", test_world_record_outcomes },
+		    { "partner gates use through portals", test_use_through_portals },
 		    { "partner gates fling crushers outcomes", test_fling_crushers_outcomes },
 		    { "partner gates portal fallback", test_portal_fallback },
 		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },

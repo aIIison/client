@@ -314,6 +314,12 @@ namespace p2sr::recorded_partner {
 	// near it, in units, within use_lead ticks after the use.
 	inline constexpr float        use_reach{ 192.0f };
 	inline constexpr std::int32_t use_lead{ 12 };
+	// how far a use reaches from the eye to what it uses at a run tick:
+	// straight, or through a pair of portals open then (the run's gates),
+	// from the eye to one and from the other to it. a use goes through
+	// portals: Buttons' two lower race_buttons are used through the
+	// floor portals beside them (#1009).
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept;
 
 	// an object the run held is put back in the player's hands (Replay's
 	// held sync) once ours has been this far from there, in units, for
@@ -461,8 +467,8 @@ namespace p2sr::recorded_partner {
 	// robot's portals: each floor button that went down within touch_reach
 	// of the player's middle and nearer it than the other player (other's
 	// moments; null: no check), and its coming up again; for each use, the
-	// nearest button that went down within use_reach of its eye up to
-	// use_lead ticks after it; each object it picked up and dropped; each
+	// nearest button that went down within use_reach of its eye
+	// (use_distance) up to use_lead ticks after it; each object it picked up and dropped; each
 	// portal of its own it placed.
 	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other, std::vector< partner_outcome_t >& outcomes );
 	// the other robot's demo of the same run tells which buttons it pressed
