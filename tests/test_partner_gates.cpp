@@ -1780,16 +1780,20 @@ namespace p2sr::tests {
 						fired.push_back( tick );
 				}
 			};
-			std::vector< std::int32_t > through, capped, clear, unplaced;
+			// going into the portal that stays (portal 1): out of the new one.
+			player_state_t staying = falling;
+			staying.m_position     = { 500.0f, 0.0f, 40.0f };
+			std::vector< std::int32_t > through, capped, clear, unplaced, stays;
 			played( falling, true, 1052, through );
 			played( falling, true, 1100, capped );
 			played( far, true, 1100, clear );
 			played( falling, false, 1100, unplaced );
+			played( staying, true, 1100, stays );
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
-			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 };
+			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 };
 			if( !( judged && waited ) )
-				std::printf( "    shot waits: judged %d, fired at %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
-				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ] );
+				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
+				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ] );
 			return judged && waited;
 		}
 

@@ -1532,12 +1532,17 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// the other player is going into the pair, both of its portals placed
-	// in our game.
-	bool Replay::shot_waits( ) const noexcept {
+	// the other player is going into the portal the shot moves, both of the
+	// pair placed in our game: the shot would take it from under them (Doors'
+	// blue falling into orange's floor portal 2 at 562). one going into the
+	// portal that stays comes out of the new one, as on Lasers at 776, where
+	// orange's run goes through blue's portal 2 shot just before.
+	bool Replay::shot_waits( std::uint32_t buttons ) const noexcept {
 		const own_portal_t& one = m_own_portals[ 0 ];
 		const own_portal_t& two = m_own_portals[ 1 ];
-		return one.m_known && two.m_known && ( going_into( m_watched, one.m_position ) || going_into( m_watched, two.m_position ) );
+		if( !one.m_known || !two.m_known )
+			return false;
+		return ( ( buttons & button_attack ) != 0 && going_into( m_watched, one.m_position ) ) || ( ( buttons & button_attack2 ) != 0 && going_into( m_watched, two.m_position ) );
 	}
 
 	// a new shot with the other player going into its pair waits (off the
@@ -1549,12 +1554,12 @@ namespace p2sr::recorded_partner {
 			m_shot_decided = tick;
 			if( m_shot_from < 0 ) {
 				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
-				if( pressed != 0 && shot_waits( ) ) {
+				if( pressed != 0 && shot_waits( pressed ) ) {
 					m_shot_from = tick;
 					m_shot      = command;
 					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits for them to be through\n", m_name, tick );
 				}
-			} else if( m_shot_fire < 0 && ( tick - m_shot_from >= shot_wait_most || !shot_waits( ) ) ) {
+			} else if( m_shot_fire < 0 && ( tick - m_shot_from >= shot_wait_most || !shot_waits( m_shot.m_buttons & shot ) ) ) {
 				m_shot_fire = tick;
 				console_print( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
 			}
