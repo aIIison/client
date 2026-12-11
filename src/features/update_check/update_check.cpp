@@ -1,8 +1,10 @@
 #include "update_check.h"
 
+#include "boot_update.h"
 #include "events.h"
 #include "leaderboard.h"
 #include "settings/about_page.h"
+#include "settings/settings_screen.h"
 #include "text.h"
 #include "ui.h"
 #include "version.h"
@@ -11,6 +13,13 @@
 #include <cstring>
 
 namespace p2sr::update_check {
+	namespace {
+		// the Updates heading's button.
+		bool pressed( void* context ) {
+			return static_cast< UpdateCheck* >( context )->press_install( );
+		}
+	}
+
 	UpdateCheck::~UpdateCheck( ) {
 		remove( );
 	}
@@ -23,6 +32,13 @@ namespace p2sr::update_check {
 		m_done      = false;
 		m_shown     = { };
 		m_ready.store( false, std::memory_order_relaxed );
+		m_has_offers = false;
+		m_offers     = { };
+		m_step       = dev_install_t::idle;
+		m_choice.clear( );
+		m_staged.clear( );
+		m_dev_problem.clear( );
+		m_apply_problem.clear( );
 
 		Config* config = sources.m_config;
 		if( !config )
@@ -86,17 +102,18 @@ namespace p2sr::update_check {
 		if( !m_enabled || is_dev_build( m_version.c_str( ) ) ) {
 			m_done = true;
 			show_about( );
-			return true;
+			// a development build with the check on reads what it could
+			// install instead (#1054): once, nothing cached or staged.
+			if( !m_enabled || !sources.m_settings || m_client_folder.empty( ) || !sources.m_package )
+				return true;
+			m_prereleases_id = ids[ 1 ];
+			m_offer_pre      = m_prereleases;
+			m_watching       = config->add_listener( &on_setting, this );
+			return queue( job_t::offers );
 		}
 
-		if( !sources.m_leaderboard || !sources.m_events || !sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
+		if( !queue( job_t::check ) )
 			return false;
-		m_listening = true;
-		if( !sources.m_leaderboard->run_task( &work, this ) ) {
-			sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-			m_listening = false;
-			return false;
-		}
 		show_about( );
 
 		return true;
@@ -106,6 +123,28 @@ namespace p2sr::update_check {
 		if( m_listening && m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 		m_listening = false;
+		if( m_watching && m_sources.m_config )
+			m_sources.m_config->remove_listener( &on_setting, this );
+		m_watching = false;
+		if( m_button && m_sources.m_settings )
+			m_sources.m_settings->set_heading_button( section, "", nullptr, nullptr );
+		m_button = false;
+	}
+
+	// the frame listener lives while the job runs; the worker takes it.
+	bool UpdateCheck::queue( job_t job ) {
+		if( m_listening || !m_sources.m_leaderboard || !m_sources.m_events || !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
+			return false;
+		m_listening = true;
+		m_job       = job;
+		m_ready.store( false, std::memory_order_relaxed );
+		if( !m_sources.m_leaderboard->run_task( &work, this ) ) {
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			m_listening = false;
+			return false;
+		}
+
+		return true;
 	}
 
 	std::string UpdateCheck::about_line( const check_result_t& result, bool enabled ) {
@@ -132,37 +171,197 @@ namespace p2sr::update_check {
 		}
 	}
 
+	std::string UpdateCheck::dev_line( const std::string& staged, const std::string& problem, const std::string& apply_problem ) {
+		if( !apply_problem.empty( ) )
+			return "Version " + staged + " couldn't be installed: " + apply_problem + ". It tries again the next time you start.";
+		if( !problem.empty( ) )
+			return problem + ".";
+		if( !staged.empty( ) )
+			return "Version " + staged + " is downloaded: it replaces this development build the next time you start.";
+
+		return "A development build doesn't check for updates.";
+	}
+
+	std::string UpdateCheck::install_label( dev_install_t step, const std::string& version ) {
+		if( version.empty( ) )
+			return { };
+
+		switch( step ) {
+		case dev_install_t::idle:
+			return "Install " + version;
+		case dev_install_t::confirming:
+			return "Confirm install " + version;
+		case dev_install_t::installing:
+			return "Downloading " + version;
+		default:
+			return { };
+		}
+	}
+
+	bool UpdateCheck::press_install( ) {
+		const release_t* release = m_has_offers ? offer( m_offers, m_offer_pre ) : nullptr;
+		if( !release || m_step == dev_install_t::installing || release->m_version == m_staged )
+			return false;
+
+		if( m_step == dev_install_t::idle ) {
+			m_step   = dev_install_t::confirming;
+			m_choice = release->m_version;
+			show_button( );
+			if( m_sources.m_ui ) {
+				const std::string toast = "Version " + m_choice + " replaces this development build the next time you start. Press Confirm to download it.";
+				m_sources.m_ui->toast( toast.c_str( ), toast_t::info );
+			}
+			return true;
+		}
+
+		// confirmed: downloaded and checked like any update, on the worker.
+		m_chosen = *release;
+		m_dev_problem.clear( );
+		if( !queue( job_t::install ) )
+			return false;
+		m_step = dev_install_t::installing;
+		show_button( );
+		show_about( );
+
+		return true;
+	}
+
+	void UpdateCheck::on_setting( void* context, setting_id_t setting ) {
+		auto& self = *static_cast< UpdateCheck* >( context );
+		if( setting != self.m_prereleases_id || !self.m_sources.m_config )
+			return;
+
+		// another offer: a pending confirm doesn't carry over to it.
+		self.m_offer_pre = self.m_sources.m_config->toggle( setting );
+		if( self.m_step == dev_install_t::confirming )
+			self.m_step = dev_install_t::idle;
+		self.show_button( );
+	}
+
+	void UpdateCheck::show_button( ) {
+		if( !m_sources.m_settings )
+			return;
+
+		const release_t*  release = m_has_offers ? offer( m_offers, m_offer_pre ) : nullptr;
+		const std::string version = m_step != dev_install_t::idle ? m_choice : release && release->m_version != m_staged ? release->m_version
+		                                                                                                                 : std::string{ };
+		const std::string label   = install_label( m_step, version );
+		if( label.empty( ) && !m_button )
+			return;
+
+		m_button = !label.empty( );
+		m_sources.m_settings->set_heading_button( section, label.c_str( ), m_button ? &pressed : nullptr, this );
+	}
+
+	check_options_t UpdateCheck::options( const std::atomic_bool& cancel ) const {
+		check_options_t options;
+		options.m_url           = m_url.c_str( );
+		options.m_user_agent    = user_agent( );
+		options.m_current       = m_version.c_str( );
+		options.m_now           = m_sources.m_now;
+		options.m_fetch         = m_sources.m_fetch;
+		options.m_fetch_context = m_sources.m_fetch_context;
+		options.m_cancel        = &cancel;
+		options.m_prereleases   = m_prereleases;
+		options.m_install       = m_install;
+		options.m_client_folder = m_client_folder.c_str( );
+		options.m_package       = m_sources.m_package;
+		options.m_test_origin   = m_test_origin.c_str( );
+		options.m_test_key      = m_has_test_key ? m_test_key.data( ) : nullptr;
+
+		return options;
+	}
+
 	// the leaderboard's worker.
 	void UpdateCheck::work( void* context, const std::atomic_bool& cancel ) {
-		auto&           self = *static_cast< UpdateCheck* >( context );
-		check_options_t options;
-		options.m_url           = self.m_url.c_str( );
-		options.m_user_agent    = user_agent( );
-		options.m_current       = self.m_version.c_str( );
-		options.m_now           = self.m_sources.m_now;
-		options.m_fetch         = self.m_sources.m_fetch;
-		options.m_fetch_context = self.m_sources.m_fetch_context;
-		options.m_cancel        = &cancel;
-		options.m_prereleases   = self.m_prereleases;
-		options.m_install       = self.m_install;
-		options.m_client_folder = self.m_client_folder.c_str( );
-		options.m_package       = self.m_sources.m_package;
-		options.m_test_origin   = self.m_test_origin.c_str( );
-		options.m_test_key      = self.m_has_test_key ? self.m_test_key.data( ) : nullptr;
-		check_result_t result;
-		if( !check( self.m_user_data.c_str( ), options, result ) && result.m_problem.empty( ) )
-			result.m_problem = "update_check.json can't be written";
-		{
+		auto&           self    = *static_cast< UpdateCheck* >( context );
+		check_options_t options = self.options( cancel );
+		if( self.m_job == job_t::check ) {
+			check_result_t result;
+			if( !check( self.m_user_data.c_str( ), options, result ) && result.m_problem.empty( ) )
+				result.m_problem = "update_check.json can't be written";
 			const std::lock_guard lock{ self.m_mutex };
 			self.m_result = std::move( result );
+		} else {
+			// a development build: what it can install, and what the boot
+			// made of a chosen one at this start; or the chosen one staged.
+			dev_result_t      result;
+			const std::string folder = self.m_client_folder;
+			if( self.m_job == job_t::offers ) {
+				std::string problem;
+				result.m_read = read_offers( options, result.m_offers, problem );
+				boot::update_result_t last;
+				if( boot::take_update_result( folder, last ) && !last.m_applied )
+					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" } : last.m_problem;
+				if( !boot::staged_version( folder, result.m_staged ) || !boot::staged_chosen( folder ) ) {
+					result.m_staged.clear( );
+					result.m_apply_problem.clear( );
+				}
+			} else {
+				options.m_chosen      = true;
+				bool        cancelled = false;
+				std::string problem;
+				if( stage_release( options, self.m_chosen, problem, cancelled ) )
+					result.m_staged = self.m_chosen.m_version;
+				else
+					result.m_problem = "Version " + self.m_chosen.m_version + " couldn't be installed: " + ( cancelled ? std::string{ "the download stopped" } : problem );
+			}
+			const std::lock_guard lock{ self.m_mutex };
+			self.m_dev = std::move( result );
 		}
 		self.m_ready.store( true, std::memory_order_release );
 	}
 
 	void UpdateCheck::on_frame( void* context, const frame_event_t& ) {
 		auto& self = *static_cast< UpdateCheck* >( context );
-		if( self.m_ready.load( std::memory_order_acquire ) )
+		if( !self.m_ready.load( std::memory_order_acquire ) )
+			return;
+
+		if( self.m_job == job_t::check )
 			self.deliver( );
+		else
+			self.deliver_dev( );
+	}
+
+	// a development build's answer: the offers on the heading, or how the
+	// chosen install went.
+	void UpdateCheck::deliver_dev( ) {
+		dev_result_t result;
+		{
+			const std::lock_guard lock{ m_mutex };
+			result = std::move( m_dev );
+		}
+		m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_listening = false;
+
+		const bool installed = m_job == job_t::install;
+		if( installed ) {
+			m_step        = dev_install_t::idle;
+			m_dev_problem = result.m_problem;
+			if( !result.m_staged.empty( ) ) {
+				m_staged = result.m_staged;
+				m_apply_problem.clear( );
+			}
+		} else {
+			m_has_offers    = result.m_read;
+			m_offers        = std::move( result.m_offers );
+			m_staged        = result.m_staged;
+			m_apply_problem = result.m_apply_problem;
+		}
+		show_button( );
+		show_about( );
+
+		const std::string line = "[p2sr] update check: " + dev_line( m_staged, m_dev_problem, m_apply_problem );
+		if( m_sources.m_log )
+			m_sources.m_log( nullptr, line.c_str( ) );
+		if( !installed || !m_sources.m_ui )
+			return;
+		if( m_dev_problem.empty( ) ) {
+			const std::string toast = "Version " + m_staged + " downloaded: it replaces this development build the next time you start.";
+			m_sources.m_ui->toast( toast.c_str( ), toast_t::success );
+		} else {
+			m_sources.m_ui->toast( ( m_dev_problem + "." ).c_str( ), toast_t::warning );
+		}
 	}
 
 	void UpdateCheck::deliver( ) {
@@ -172,7 +371,8 @@ namespace p2sr::update_check {
 		}
 		m_done = true;
 		// the answer is in: nothing of the check runs per frame any more.
-		remove( );
+		m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_listening = false;
 		show_about( );
 
 		char line[ 384 ];
@@ -207,7 +407,10 @@ namespace p2sr::update_check {
 			return;
 
 		// a development build is done at once with m_shown's dev state.
-		const std::string line = m_enabled && !m_done ? std::string{ "Checking for updates." } : about_line( m_shown, m_enabled );
+		const bool        dev  = m_enabled && m_shown.m_state == update_state_t::dev;
+		const std::string line = m_enabled && !m_done ? std::string{ "Checking for updates." }
+		                         : dev                ? dev_line( m_staged, m_dev_problem, m_apply_problem )
+		                                              : about_line( m_shown, m_enabled );
 		m_sources.m_about->set_update( line.c_str( ), m_done && m_shown.m_state == update_state_t::newer ? m_shown.m_page.c_str( ) : "" );
 	}
 }

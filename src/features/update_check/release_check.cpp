@@ -260,9 +260,38 @@ namespace p2sr::update_check {
 			return false;
 		}
 		fs::rename( unpack.m_root, fs::u8path( boot::staged_folder( folder ) ), error );
-		if( error || !boot::mark_staged( folder, release.m_version ) ) {
+		if( error || !boot::mark_staged( folder, release.m_version, options.m_chosen ) ) {
 			problem = "the client's folder can't be written";
 			boot::discard_staged( folder );
+			return false;
+		}
+
+		return true;
+	}
+
+	bool parse_offers( const std::string& body, const package_kind_t* package, offers_t& out ) {
+		out                  = { };
+		out.m_has_release    = parse_releases( body, false, package, out.m_release );
+		out.m_has_prerelease = parse_releases( body, true, package, out.m_prerelease );
+
+		return out.m_has_prerelease;
+	}
+
+	const release_t* offer( const offers_t& offers, bool prereleases ) noexcept {
+		if( prereleases )
+			return offers.m_has_prerelease ? &offers.m_prerelease : nullptr;
+
+		return offers.m_has_release ? &offers.m_release : nullptr;
+	}
+
+	bool read_offers( const check_options_t& options, offers_t& out, std::string& problem ) {
+		out = { };
+		problem.clear( );
+		std::string body;
+		if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, problem ) )
+			return false;
+		if( !parse_offers( body, options.m_package, out ) ) {
+			problem = "the releases answer has no version";
 			return false;
 		}
 

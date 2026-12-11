@@ -6,6 +6,7 @@
 #include "frame_recorder.h"
 #include "graph_element.h"
 #include "keep_in_view.h"
+#include "label_tween.h"
 #include "os.h"
 #include "screen_input.h"
 #include "scroll_spy.h"
@@ -407,6 +408,7 @@ namespace p2sr {
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_graph_element( );
 			register_keep_in_view_element( );
+			register_label_tween_element( );
 			register_scroll_spy_element( );
 			register_focus_field_element( );
 
