@@ -917,6 +917,32 @@ namespace p2sr::tests {
 			return tested && rig.m_run_mode.badge( ).has( reason_t::test_mode );
 		}
 
+		// a development build is never legal in Run mode and says why; a
+		// release build and practice mode are unchanged (#1055).
+		bool test_development_build( ) {
+			feature_values_t values{ };
+			feature_flags_t  available{ };
+			available.fill( true );
+			game_setup_t release{ };
+			game_setup_t development{ };
+			development.m_development_build = true;
+
+			const badge_t on_release  = make_badge( run_mode_t::run, values, available, false, false, release );
+			const badge_t on_dev      = make_badge( run_mode_t::run, values, available, false, false, development );
+			const badge_t in_practice = make_badge( run_mode_t::practice, values, available, false, false, development );
+			const bool    pure        = shows( on_release, badge_level_t::legal, "Run \xC2\xB7 legal" ) && !on_release.has( reason_t::development_build ) &&
+			                  shows( on_dev, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && on_dev.has( reason_t::development_build ) &&
+			                  in_practice.m_level == badge_level_t::practice;
+
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+			rig.m_run_mode.set_development_build( true );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && status.find( "Development build" ) != std::string::npos;
+		}
+
 		// a development command in Run mode prints its line, does nothing
 		// and marks the attempt; in practice it acts. one left on from
 		// practice marks Run mode as it begins.
@@ -979,7 +1005,8 @@ namespace p2sr::tests {
 
 			std::string status;
 			client.print_status( &collect_line, &status );
-			const bool legal = status.find( "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
+			// the test binary is a development build, which is never legal (#1055).
+			const bool legal = status.find( "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build" ) != std::string::npos;
 
 			// an attempt that switches to practice and back finishes fast but
 			// isn't stored. no frame yet: run mode hasn't looked for the game's
@@ -1047,7 +1074,7 @@ namespace p2sr::tests {
 			client.print_status( &collect_line, &status );
 			client.shutdown( );
 
-			return status.find( "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n" ) != std::string::npos;
+			return status.find( "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - Development build" ) != std::string::npos;
 		}
 
 		constexpr test_t tests[]{
@@ -1072,6 +1099,7 @@ namespace p2sr::tests {
 		    { "run_mode_rules_remembered", &test_rules_remembered },
 		    { "run_mode_rules_on_change", &test_rules_on_change },
 		    { "run_mode_test_mode", &test_test_mode },
+		    { "run_mode_development_build", &test_development_build },
 		    { "run_mode_development_refused", &test_development_refused },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
