@@ -21,7 +21,7 @@ namespace p2sr::preflight {
 		timescale,     // host_timescale 1
 		feature_off,   // switch the line's feature row off
 		mods_off,      // switch the unverified native mods off, from the next start
-		modpacks_off,  // switch every modpack off
+		modpacks_off,  // switch every modpack off that isn't approved
 		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
 	};
 
@@ -33,7 +33,8 @@ namespace p2sr::preflight {
 		feature_values_t  m_values;
 		feature_flags_t   m_available;
 		bool              m_mods_next_off;     // every unverified mod is switched off: gone from the next start
-		bool              m_modpacks_leaving;  // modpacks are mounted, none switched on: out when the map ends
+		bool              m_modpacks_leaving;  // the modpack that isn't approved is on its way out: gone when the map ends
+		char              m_modpack[ 64 ]{ };  // the first mounted modpack that isn't approved (#1013)
 		// the value of each run_mode::rules[] entry, for those the badge's
 		// m_rules names, and its value as the game started it (NaN: unknown).
 		std::array< float, run_mode::rule_count > m_rule_values;

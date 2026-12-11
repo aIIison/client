@@ -10,12 +10,14 @@
 #include "interfaces/filesystem.h"
 #include "interfaces/materials.h"
 #include "modpacks/level_reload.h"
+#include "modpacks/modpack_approval.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpack_watch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/vpk.h"
 #include "module.h"
+#include "sha256.h"
 #include "sound_reload.h"
 #include "text.h"
 #include "vmt.h"
@@ -668,13 +670,15 @@ namespace p2sr::tests {
 			std::vector< std::string > m_commands;
 			std::size_t                m_restarts{ };
 			bool                       m_run_going{ };
+			const approved_pack_t*     m_approved_list{ };
 
 			bool install( const char* folder ) {
 				modpacks_sources_t sources{ };
-				sources.m_config    = &m_config;
-				sources.m_events    = &m_events;
-				sources.m_user_data = folder;
-				sources.m_mounts    = []( void* context ) {
+				sources.m_approved_list = m_approved_list;
+				sources.m_config        = &m_config;
+				sources.m_events        = &m_events;
+				sources.m_user_data     = folder;
+				sources.m_mounts        = []( void* context ) {
                     return &static_cast< reload_rig_t* >( context )->m_mounts;
 				};
 				sources.m_context = this;
@@ -718,6 +722,156 @@ namespace p2sr::tests {
 				return false;
 			}
 		};
+
+		// #1013: a modpack is approved by its content: every file's path and
+		// hash exactly as on the list, whatever its name. the reason names
+		// the first file that differs from an approved one of its name.
+		bool test_approval( ) {
+			const manifest_t      manifest{ { "materials/a.vmt", "11" }, { "materials/b.vtf", "22" } };
+			const approved_file_t files[]{ { "materials/a.vmt", "11" }, { "materials/b.vtf", "22" } };
+			const approved_pack_t list[]{ { "textures", files, 2 }, { nullptr, nullptr, 0 } };
+			const approved_pack_t empty[]{ { nullptr, nullptr, 0 } };
+			std::string           why;
+			const bool            same    = approved( list, "renamed", manifest, why ) && why.empty( );
+			const bool            unknown = !approved( empty, "textures", manifest, why ) && why == "it isn't on the approved list";
+			manifest_t            changed = manifest;
+			changed[ 1 ].m_sha256         = "33";
+			const bool edited             = !approved( list, "textures", changed, why ) && why == "materials/b.vtf differs from the approved version" &&
+			                    !approved( list, "other", changed, why ) && why == "it isn't on the approved list";
+			manifest_t added = manifest;
+			added.push_back( { "readme.txt", "44" } );
+			const bool more    = !approved( list, "textures", added, why ) && why == "readme.txt isn't in the approved version";
+			const bool missing = !approved( list, "textures", { manifest[ 1 ] }, why ) && why == "materials/a.vmt is missing from the approved version";
+			manifest_t unread  = manifest;
+			unread[ 0 ].m_sha256.clear( );
+			const bool unreadable = !approved( list, "textures", unread, why ) && why == "materials/a.vmt couldn't be read";
+
+			// the hash names the content; the list entry pastes back.
+			const std::string lines  = "materials/a.vmt 11\nmaterials/b.vtf 22\n";
+			const bool        hashed = manifest_hash( manifest ) == sha256_hex( lines.data( ), lines.size( ) ) &&
+			                    manifest_hash( manifest ) != manifest_hash( changed );
+			const std::vector< std::string > entry  = approved_entry( "My pack", manifest );
+			const bool                       pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" && entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
+			                    entry[ 6 ] == "{ \"My pack\", pack_my_pack_files, std::size( pack_my_pack_files ) },";
+			// the client's own list is a valid, ended list.
+			const bool shipped = approved_modpacks( ) != nullptr && !approved( approved_modpacks( ), "textures", manifest, why );
+			return same && unknown && edited && more && missing && unreadable && hashed && pasted && shipped;
+		}
+
+		// #1013: a change that only takes mounts out takes just those out, in
+		// a map at once for those that don't stream; Run mode keeps the
+		// approved ones.
+		bool test_removal( ) {
+			mount_t one     = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
+			mount_t two     = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
+			mount_t three   = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
+			three.m_streams = true;
+			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
+			one.m_approved  = true;
+			four.m_approved = true;
+			const std::vector< mount_t > all{ one, two, three, four };
+
+			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) && removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
+			                  !removal_only( { one }, { one, two } );
+			const bool out = leaving( all, { one, four } ) == std::vector< std::size_t >{ 1, 2 } && leaving( all, all ).empty( ) &&
+			                 leaving( { one, two }, { four, two } ) == std::vector< std::size_t >{ 0 };
+			// a middle mount comes out alone: the one in front stays.
+			const changes_t some{ };
+			const bool      middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
+			                    apply_wait( all, { one, four }, some, false, true, false ) == wait_t::streaming;
+			const std::vector< mount_t > now     = removal_now( all, { one, four } );
+			const bool                   partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) && same_mount( now[ 2 ], four ) &&
+			                     removal_now( { one }, { two } ).size( ) == 1;
+			const std::vector< mount_t > kept = approved_mounts( all );
+			return only && out && middle && partial && kept.size( ) == 2 && same_mount( kept[ 0 ], one ) && same_mount( kept[ 1 ], four );
+		}
+
+		// #1013: a mounted modpack's manifest is every file in its folder
+		// with its hash, read again only when a file changed; it is approved
+		// only while it is exactly as on the list.
+		bool test_scan_approval( ) {
+			const TempFolder folder{ "modpacks_approval" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
+			          write_in( folder, "modpacks/beta/materials/b.vmt", "beta" );
+			const std::string     vmt_hash = sha256_hex( "\"UnlitGeneric\" {}", 17 );
+			const std::string     readme   = sha256_hex( "hello", 5 );
+			const approved_file_t files[]{ { "materials/a.vmt", vmt_hash.c_str( ) }, { "readme.txt", readme.c_str( ) } };
+			const approved_pack_t list[]{ { "alpha", files, 2 }, { nullptr, nullptr, 0 } };
+
+			scan_job_t job;
+			job.m_packs_folder        = folder.file( "modpacks" );
+			job.m_cache_folder        = folder.file( "cache" );
+			job.m_order               = parse_order( "alpha:1,beta:1" );
+			job.m_approved_list       = list;
+			const scan_result_t first = scan( job );
+			ok                        = ok && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_approved && first.m_packs[ 0 ].m_manifest.size( ) == 2 &&
+			     first.m_packs[ 0 ].m_manifest_hash == manifest_hash( first.m_packs[ 0 ].m_manifest ) && !first.m_packs[ 1 ].m_approved &&
+			     first.m_packs[ 1 ].m_approval == "it isn't on the approved list" && first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_approved && !first.m_mounts[ 1 ].m_approved &&
+			     first.m_hashes.size( ) == 3;
+
+			// a pack that is off isn't read, nor approved.
+			job.m_order                  = parse_order( "alpha:1,beta:0" );
+			job.m_hashes                 = first.m_hashes;
+			const scan_result_t switched = scan( job );
+			ok                           = ok && switched.m_packs[ 0 ].m_approved && switched.m_packs[ 1 ].m_manifest.empty( ) && !switched.m_packs[ 1 ].m_approved && switched.m_hashes.size( ) == 2;
+
+			// the readme changed: no longer the approved modpack.
+			ok                         = ok && write_in( folder, "modpacks/alpha/readme.txt", "hello again" );
+			job.m_hashes               = switched.m_hashes;
+			const scan_result_t edited = scan( job );
+			return ok && !edited.m_packs[ 0 ].m_approved && edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" && !edited.m_mounts[ 0 ].m_approved;
+		}
+
+		// #1013, the whole path: Practice mounts every modpack; Run mode takes
+		// out the one that isn't approved at once, in a map with a restart,
+		// its sounds once no map is loaded, lists it as refused, and Practice
+		// mounts it again.
+		bool test_run_mode_modpacks( ) {
+			const TempFolder folder{ "modpacks_run_mode" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
+			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" );
+			const std::string     hash = sha256_hex( "\"UnlitGeneric\" {}", 17 );
+			const approved_file_t files[]{ { "materials/a.vmt", hash.c_str( ) } };
+			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
+			reload_rig_t          rig;
+			rig.m_approved_list = list;
+			ok                  = ok && rig.install( folder.path( ) );
+			if( !ok )
+				return false;
+
+			// Practice, in a map: both on and mounted, beta not approved.
+			rig.m_modpacks.set_enabled( true );
+			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) &&
+			     rig.m_modpacks.unapproved_mounted( ) == "beta" && rig.reloads( ) == 2;
+
+			// Run mode: beta's materials out at once with a restart, its sounds wait.
+			rig.m_modpacks.set_approved_only( true );
+			for( int frame = 0; frame < 10; ++frame )
+				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+			const bool now = ok && rig.reloads( ) == 3 && rig.m_modpacks.busy( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" &&
+			                 rig.m_modpacks.state_text( ).find( "Applies when you leave the map" ) != std::string::npos;
+			const auto beta = [ &rig ]( ) {
+				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
+					if( pack.m_name == "beta" )
+						return pack;
+				return pack_info_t{ };
+			};
+			const bool refused = beta( ).m_run_refusal == "Not loaded in Run mode: it isn't on the approved list. It loads in Practice mode.";
+
+			// the menu: the sounds come out; only alpha is left.
+			rig.m_state     = { };
+			const bool menu = now && refused && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( ) && rig.m_modpacks.mounted( );
+
+			// a reload in Run mode keeps beta out.
+			const bool kept = menu && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( );
+
+			// Practice again: beta is back, no longer refused.
+			rig.m_modpacks.set_approved_only( false );
+			ok = kept && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" && beta( ).m_run_refusal.empty( );
+			rig.m_modpacks.remove( );
+			return ok;
+		}
 
 		// one apply that changes several files restarts the level once, in a
 		// map only; an apply that changed nothing restarts nothing.
@@ -827,6 +981,10 @@ namespace p2sr::tests {
 		    { "modpacks level reload rule", &test_level_reload },
 		    { "modpacks apply reloads the level once", &test_apply_reloads_level },
 		    { "modpacks watch waits for the next load in a run", &test_watch_waits_for_load },
+		    { "modpacks approval", &test_approval },
+		    { "modpacks removal", &test_removal },
+		    { "modpacks scan approval", &test_scan_approval },
+		    { "modpacks run mode", &test_run_mode_modpacks },
 		};
 	}
 

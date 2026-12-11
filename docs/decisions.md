@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · Only approved modpacks load in Run mode
+**Decision:** The maintainer approved working on the speedrun moderators' modpack request: any
+modpack keeps loading in Practice mode, but Run mode loads only modpacks the moderators
+approved, identified by the exact content of their files. Switching to Run mode takes the
+others out; whatever is mounted is checked anyway, and an unapproved one makes the run not
+legal and keeps the attempt from counting.
+**Means:** #1013: an approved list of modpack manifests compiled into the client (empty for
+now), Run mode unmounting and refusing the rest, the badge, the pre-run check and
+`counting_reasons` treating a mounted unapproved modpack as not legal; this replaces the earlier
+rule that modpacks only mark a run as not verified while loaded. Recording modpacks in demos
+waits for #1018. `docs/re/modpacks.md` and `docs/verification.md` updated.
+
 ### 2026-12-11 · maintainer · A short decisions index, an archive on demand, short reports
 **Decision:** The maintainer wants agents to use fewer tokens without doing worse work. The
 decisions log had grown too large for every agent to read in full before each task, so it is
@@ -172,7 +184,7 @@ replaced decision appears only in its current form.
 
 ### Modpacks, mods and fixes
 - Hot-reloadable modpacks from user data, as VPKs at the head of the list; a loose VPK counts. [12-01](decisions-archive.md#2026-12-01--maintainer--modpacks-start-now-practice-only) (also 11-30, 12-07)
-- Modpacks load in runs, mark a run only while loaded, and may never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
+- Modpacks: any in Practice, only approved ones (by content) in Run mode, where an unapproved one makes the run not legal ([12-11](#2026-12-11--maintainer--only-approved-modpacks-load-in-run-mode)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
 - Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)
