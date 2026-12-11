@@ -372,6 +372,7 @@ namespace p2sr::recorded_partner {
 			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
 			span.m_moved  = one.m_moved;
 			span.m_coming = one.m_coming;
+			copy_text( span.m_name, sizeof( span.m_name ), one.m_name );
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
 					span.m_path.push_back( point );
@@ -682,6 +683,14 @@ namespace p2sr::recorded_partner {
 			add_hold( holds, tick, gate, tick - gate.m_open, false );
 		}
 
+		// before a press the run made after the other player's (#1032).
+		std::vector< press_pair_t > pairs;
+		press_pairs( demo, pairs );
+		for( const press_pair_t& pair : pairs ) {
+			if( pair.m_theirs && pair.m_other.m_open <= pair.m_use )
+				add_hold( holds, standing_tick( moments, pair.m_use - depends_window, pair.m_use - 1 ), pair.m_other, pair.m_use - pair.m_other.m_open, true );
+		}
+
 		const std::int32_t own   = portal_owner( demo.m_robot );
 		const std::int32_t other = own == 1 ? 2 : own == 2 ? 1
 		                                                   : 0;
@@ -798,6 +807,7 @@ namespace p2sr::recorded_partner {
 		m_holds.clear( );
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
+		press_pairs( m_demo, m_pairs );
 		for( const partner_held_t& held : m_demo.m_held ) {
 			replay_hold_t wait{ };
 			if( !catch_hold( m_demo, held, wait.m_tick, wait.m_gate.m_position ) )
@@ -846,6 +856,12 @@ namespace p2sr::recorded_partner {
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
+		}
+		for( press_pair_t& pair : m_pairs ) {
+			pair.m_own_mover   = { };
+			pair.m_other_mover = { };
+			pair.m_pressed_from = pair.m_pressed_at = -1;
+			pair.m_presses                          = 0;
 		}
 		report_outcomes( );
 		reset_outcomes( 0 );
@@ -1225,6 +1241,8 @@ namespace p2sr::recorded_partner {
 			return follow_t::skipped;
 		signal( tick, signals );
 		place_drops( tick );
+		fly( tick );
+		press_together( tick, server_tick );
 		outcomes( tick, server_tick );
 		hold_objects( tick, player );
 

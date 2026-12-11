@@ -82,6 +82,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/map_gates.cpp
   src/features/recorded_partner/outcomes.cpp
   src/features/recorded_partner/partner_run.cpp
+  src/features/recorded_partner/presses.cpp
   src/features/recorded_partner/recorded_partner.cpp
   src/features/recorded_partner/replay.cpp
   src/features/recorded_partner/test_drive.cpp

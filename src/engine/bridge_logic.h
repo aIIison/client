@@ -265,6 +265,7 @@ namespace p2sr {
 		bool         m_second{ };      // prop_portal m_bIsPortal2
 		bool         m_placed{ };      // prop_portal m_bActivated
 		std::int32_t m_weapon{ -1 };   // a player's m_hActiveWeapon, as an entity index
+		const char*  m_name{ };        // m_iName; null or empty when it has none (#1032)
 	};
 
 	// ---- game options (#154) ----------------------------------------------------

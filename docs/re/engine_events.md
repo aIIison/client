@@ -1040,7 +1040,9 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
   `setpos` does. `EngineBridge::move_entity( index, ... )` (#914) calls the same slot on any
   server entity, by its edict, with `server_entity( index, ... )` reading its class name, origin,
   angles and velocity from the fields already noted (`entity_class_name`, `entity_abs_origin`,
-  `entity_abs_angles`, `entity_abs_velocity`): the recorded partner moves what it drops. The slot
+  `entity_abs_angles`, `entity_abs_velocity`), and its target name from `entity_target_name` (#1032:
+  the partner finds Bridge Testing's `ball_fake` by name to put it on the run's flight): the
+  recorded partner moves what it drops. No new signature or offset. The slot
   is `CBaseEntity`'s, so a physics prop (`prop_weighted_cube`) answers through it too, as
   `ent_teleport` on a cube does.
 - **Status:** verified in the game on Windows (`tests/game/teleport.cfg`):

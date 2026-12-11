@@ -1820,6 +1820,282 @@ namespace p2sr::tests {
 		// on; an object at rest, one moved a little, or one near the player
 		// (pushed by it) is no catch. the wait stays when the player's holds
 		// are cleared.
+		// #1032: Bridge Testing's ball comes on a cycle of the map's own, so
+		// ours of its name is put on the run's flight where the run's kept
+		// flight starts; nothing is moved when ours is there already.
+		bool test_ball_flight( ) {
+			using namespace recorded_partner;
+			// the ball it catches at 690 flies from 630, 10 units a tick
+			// (600 a second) along -y, a packet every 3 ticks.
+			partner_held_t ball{ 109, 690, 695, { }, -2, 0, 688, { } };
+			for( std::int32_t tick = 630; tick <= 688; tick += 3 ) {
+				demos::demo_moment_t place{ };
+				place.m_tick     = tick;
+				place.m_position = { 95.0f, 600.0f - static_cast< float >( tick - 630 ) * 10.0f, 40.0f };
+				ball.m_coming.push_back( place );
+			}
+			demos::demo_moment_t in_hand{ };
+			in_hand.m_tick     = 690;
+			in_hand.m_position = { 95.0f, 0.0f, 40.0f };
+			ball.m_path.push_back( in_hand );
+			copy_text( ball.m_name, sizeof( ball.m_name ), "ball_fake" );
+			replay_demo_t demo = walking_run( );
+			demo.m_held        = { ball };
+
+			demos::demo_moment_t start{ };
+			vector_t             velocity{ };
+			const bool           started = flight_start( demo, ball, start, velocity ) && start.m_tick == 630 && std::fabs( velocity.m_x ) < 0.5f &&
+			                     std::fabs( velocity.m_y + 600.0f ) < 0.5f && std::fabs( velocity.m_z ) < 0.5f;
+			partner_held_t unnamed = ball;
+			unnamed.m_name[ 0 ]    = '\0';
+			const bool needs_name  = !flight_start( demo, unnamed, start, velocity );
+
+			// the game: ours, entity 50, waits at the pit's edge or already
+			// flies in step.
+			struct flight_world_t {
+				vector_t     m_ball{ };
+				std::int32_t m_moves{ };
+				std::int32_t m_moved_at{ -1 };
+				vector_t     m_velocity{ };
+			};
+			const auto play = [ & ]( const vector_t& ours, flight_world_t& world ) {
+				world.m_ball = ours;
+				replay_sources_t sources{ };
+				sources.m_context    = &world;
+				sources.m_set_source = []( void*, std::int32_t, command_source_fn_t, void* ) {
+					return true;
+				};
+				sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+					return true;
+				};
+				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+					if( index != 50 )
+						return false;
+					entity            = { };
+					entity.m_class    = "prop_weighted_cube";
+					entity.m_name     = "Ball_Fake";
+					entity.m_position = static_cast< flight_world_t* >( context )->m_ball;
+					return true;
+				};
+				sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*, const vector_t* moved ) {
+					auto& game = *static_cast< flight_world_t* >( context );
+					if( index != 50 || !position || !moved )
+						return false;
+					game.m_ball     = *position;
+					game.m_velocity = *moved;
+					++game.m_moves;
+					return true;
+				};
+				Replay replay;
+				replay.set_sources( sources, "test" );
+				replay.use( demo, 0 );
+				replay.clear_holds( );
+				replay.start( 1000 );
+				for( std::int32_t at = 1000; at <= 1000 + 120; ++at ) {
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
+					const std::int32_t moves = world.m_moves;
+					replay.follow( at, partner, 0, false );
+					if( world.m_moves != moves && world.m_moved_at < 0 )
+						world.m_moved_at = replay.player_tick( at );
+				}
+			};
+			flight_world_t waiting;
+			play( { -768.0f, -181.0f, 37.0f }, waiting );
+			const bool flown = waiting.m_moves == 1 && waiting.m_moved_at == 630 && std::fabs( waiting.m_ball.m_y - 600.0f ) < 0.5f &&
+			                   std::fabs( waiting.m_velocity.m_y + 600.0f ) < 0.5f;
+			flight_world_t in_step;
+			play( { 95.0f, 610.0f, 40.0f }, in_step );
+			const bool left_alone = in_step.m_moves == 0;
+
+			// the WR runs (P2SR_TEST_DEMOS): Bridge Testing's ball_fake,
+			// caught by orange at 1724, has a named flight to put ours on.
+			bool              runs   = true;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
+				replay_demo_t run;
+				runs = replay_of( folder, "129453", "129454", 1, run );
+				const auto caught = std::find_if( run.m_held.begin( ), run.m_held.end( ), []( const partner_held_t& one ) {
+					return one.m_from >= 1715 && one.m_from <= 1730;
+				} );
+				runs = runs && caught != run.m_held.end( ) && std::strcmp( caught->m_name, "ball_fake" ) == 0 && flight_start( run, *caught, start, velocity ) &&
+				       start.m_tick < caught->m_from;
+				if( runs )
+					std::printf( "    ball flight: ball_fake caught at %d flies from run tick %d at %.0f %.0f %.0f\n", caught->m_from, start.m_tick,
+					             static_cast< double >( start.m_position.m_x ), static_cast< double >( start.m_position.m_y ),
+					             static_cast< double >( start.m_position.m_z ) );
+			} else
+				std::printf( "    ball flight: the WR run skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+
+			const bool all = started && needs_name && flown && left_alone && runs;
+			if( !all )
+				std::printf( "    ball flight: started %d named %d flown %d (%d moves at %d) left alone %d runs %d\n", started, needs_name, flown, waiting.m_moves,
+				             waiting.m_moved_at, left_alone, runs );
+			return all;
+		}
+
+		// #1032: presses made together with the other player's. a lever this
+		// player pressed (its use at 640, it swung at 643 and back by 700)
+		// pairs with the other's that swung at 650; the played replay
+		// presses again when its own doesn't move, and again when the
+		// other's moves too late.
+		bool test_press_together( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo = walking_run( );
+			for( demos::demo_usercmd_t& command : demo.m_commands ) {
+				if( command.m_tick == 640 )
+					command.m_command.m_buttons |= button_use;
+			}
+			demos::gate_t own{ };
+			copy_text( own.m_name, sizeof( own.m_name ), "lever_a-knob" );
+			own.m_kind     = demos::gate_kind_t::mover;
+			own.m_open     = 643;
+			own.m_close    = 700;
+			own.m_position = { 60.0f, 0.0f, 60.0f };
+			demos::gate_t other = own;
+			copy_text( other.m_name, sizeof( other.m_name ), "lever_b-knob" );
+			other.m_open     = 650;
+			other.m_close    = 705;
+			other.m_position = { 900.0f, 0.0f, 60.0f };
+			demos::gate_t door = other;
+			copy_text( door.m_name, sizeof( door.m_name ), "exit_door" );
+			door.m_open  = 655;
+			door.m_close = -1;
+			demo.m_gates = { own, other, door };
+			std::vector< press_pair_t > pairs;
+			press_pairs( demo, pairs );
+			const bool paired = pairs.size( ) == 1 && std::strcmp( pairs[ 0 ].m_own.m_name, "lever_a-knob" ) == 0 && std::strcmp( pairs[ 0 ].m_other.m_name, "lever_b-knob" ) == 0 &&
+			                    pairs[ 0 ].m_use == 640 && pairs[ 0 ].m_theirs;
+			std::string command;
+			const bool  line = press_command( "lever_a-knob", command ) && command == R"(cmd1 script {EntFire("lever_a-knob","Open","",0,null)})" && !press_command( "a\"b", command );
+			// the other's first: a step hold before its use, for the other's.
+			replay_demo_t first = demo;
+			first.m_gates[ 1 ].m_open = 636;
+			first.m_gates[ 1 ].m_close = 691;
+			std::vector< run_hold_t > holds;
+			run_holds( first, holds );
+			const bool waits = std::any_of( holds.begin( ), holds.end( ), []( const run_hold_t& hold ) {
+				return hold.m_step && std::strcmp( hold.m_gate.m_name, "lever_b-knob" ) == 0 && hold.m_tick < 640 && hold.m_after == 4;
+			} );
+
+			// the game: our levers 70 and 71; a press (Open) swings ours.
+			struct lever_world_t {
+				float                      m_own{ };    // its pitch
+				float                      m_other{ };  // the other's
+				std::int32_t               m_other_at{ -1 };  // the run tick the other's swings at
+				std::int32_t               m_now{ };
+				std::vector< std::int32_t > m_presses;  // run ticks
+			};
+			const auto play = [ & ]( std::int32_t other_at, bool own_moves, lever_world_t& world ) {
+				world.m_other_at = other_at;
+				replay_sources_t sources{ };
+				sources.m_context    = &world;
+				sources.m_set_source = []( void*, std::int32_t, command_source_fn_t, void* ) {
+					return true;
+				};
+				sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+					return true;
+				};
+				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+					auto& game = *static_cast< lever_world_t* >( context );
+					if( index != 70 && index != 71 )
+						return false;
+					entity         = { };
+					entity.m_class = "func_door_rotating";
+					entity.m_name  = index == 70 ? "lever_a-knob" : "LEVER_B-knob";
+					entity.m_angles = { index == 70 ? game.m_own : game.m_other, 180.0f, 0.0f };
+					return true;
+				};
+				sources.m_run = []( void* context, const char* text ) {
+					auto& game = *static_cast< lever_world_t* >( context );
+					if( std::strstr( text, "\"lever_a-knob\",\"Open\"" ) ) {
+						game.m_presses.push_back( game.m_now );
+						game.m_own = 20.0f;
+					}
+					return true;
+				};
+				Replay replay;
+				replay_demo_t played = demo;
+				replay.set_sources( sources, "test" );
+				replay.use( played, 0 );
+				replay.clear_holds( );
+				replay.start( 1000 );
+				for( std::int32_t at = 1000; at <= 1000 + 99; ++at ) {
+					world.m_now = replay.player_tick( at );
+					if( own_moves && world.m_now == 643 )
+						world.m_own = 20.0f;
+					if( world.m_now == world.m_other_at )
+						world.m_other = 20.0f;
+					// both swing back 30 ticks after.
+					if( world.m_now == 676 && world.m_presses.empty( ) )
+						world.m_own = 0.0f;
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { static_cast< float >( world.m_now - 600 ), 0.0f, 0.0f };
+					replay.follow( at, partner, 0, false );
+				}
+			};
+			lever_world_t in_step;
+			play( 650, true, in_step );
+			lever_world_t stuck;
+			play( 650, false, stuck );
+			lever_world_t late;
+			play( 680, true, late );
+			const bool played = in_step.m_presses.empty( ) && stuck.m_presses.size( ) == 1 && stuck.m_presses[ 0 ] == 647 && late.m_presses.size( ) == 1 &&
+			                    late.m_presses[ 0 ] >= 680 && late.m_presses[ 0 ] <= 682;
+
+			// the WR runs (P2SR_TEST_DEMOS): Bridge Testing's two end levers
+			// pair up in orange's demo, and nothing else does.
+			bool              runs   = true;
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
+				struct run_t {
+					const char*  m_one;
+					const char*  m_other;
+					std::int32_t m_slot;
+				};
+				constexpr run_t runs_of[]{ { "184544", "184545", 1 }, { "184545", "184544", 0 }, { "111780", "111781", 1 }, { "111781", "111780", 0 }, { "67591", "67590", 1 },
+					                       { "67590", "67591", 0 },   { "156179", "156180", 1 }, { "156180", "156179", 0 }, { "131850", "131849", 1 }, { "131849", "131850", 0 },
+					                       { "160257", "160256", 1 }, { "160256", "160257", 0 }, { "95164", "95163", 1 },   { "95163", "95164", 0 },   { "124194", "124195", 1 },
+					                       { "124195", "124194", 0 }, { "129453", "129454", 1 }, { "129454", "129453", 0 }, { "85067", "85066", 1 },   { "85066", "85067", 0 } };
+				for( const run_t& one : runs_of ) {
+					replay_demo_t run;
+					if( !replay_of( folder, one.m_one, one.m_other, one.m_slot, run ) ) {
+						std::printf( "    press together: %s not read\n", one.m_one );
+						runs = false;
+						continue;
+					}
+					press_pairs( run, pairs );
+					// orange presses both levers, 2b at 1992 and 2a at 2002;
+					// blue never uses anything.
+					const bool orange = std::strcmp( one.m_one, "129453" ) == 0;
+					const bool right  = orange ? pairs.size( ) == 2 && std::strcmp( pairs[ 0 ].m_own.m_name, "lever_2b-push_button_knob" ) == 0 &&
+					                                 std::strcmp( pairs[ 0 ].m_other.m_name, "lever_2a-push_button_knob" ) == 0 && pairs[ 0 ].m_use == 1992 &&
+					                                 !pairs[ 0 ].m_theirs && std::strcmp( pairs[ 1 ].m_own.m_name, "lever_2a-push_button_knob" ) == 0 &&
+					                                 pairs[ 1 ].m_use == 2002 && !pairs[ 1 ].m_theirs
+					                               : pairs.empty( );
+					for( const press_pair_t& pair : pairs )
+						std::printf( "    press together: %s presses %s at %d (open %d to %d) with %s (open %d to %d)\n", one.m_one, pair.m_own.m_name, pair.m_use,
+						             pair.m_own.m_open, pair.m_own.m_close, pair.m_other.m_name, pair.m_other.m_open, pair.m_other.m_close );
+					if( !right ) {
+						std::printf( "    press together: %s has %zu pairs\n", one.m_one, pairs.size( ) );
+						runs = false;
+					}
+				}
+			} else
+				std::printf( "    press together: the WR runs skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+
+			const bool all = paired && line && waits && played && runs;
+			if( !all )
+				std::printf( "    press together: paired %d line %d waits %d played %d (%zu, %zu at %d, %zu at %d) runs %d\n", paired, line, waits, played,
+				             in_step.m_presses.size( ), stuck.m_presses.size( ), stuck.m_presses.empty( ) ? -1 : stuck.m_presses[ 0 ], late.m_presses.size( ),
+				             late.m_presses.empty( ) ? -1 : late.m_presses[ 0 ], runs );
+			return all;
+		}
+
 		bool test_catch_waits( ) {
 			using namespace recorded_partner;
 			const auto flight = []( std::int32_t from, std::int32_t to, const vector_t& start, const vector_t& end ) {
@@ -1965,6 +2241,8 @@ namespace p2sr::tests {
 		    { "partner gates portal moved opens", test_portal_moved_opens },
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner gates catch waits", test_catch_waits },
+		    { "partner gates ball flight", test_ball_flight },
+		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
 		    { "partner gates skip keeps world time", test_skip_keeps_world_time },
 		};

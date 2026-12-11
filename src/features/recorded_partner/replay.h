@@ -274,6 +274,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
 		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
 		std::vector< demos::demo_moment_t > m_coming{ };    // caught in flight: its places before the pickup (carried_t::m_coming)
+		char                                m_name[ 64 ]{ };  // its m_iName (carried_t::m_name)
+		bool                                m_flown{ };       // ours was put on its flight this level (Replay::fly)
 	};
 
 	// the spans the demo's player held something, in pickup order.
@@ -651,6 +653,77 @@ namespace p2sr::recorded_partner {
 	// object was then; false when held isn't a catch.
 	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick, vector_t& place ) noexcept;
 
+	// the world's clock of an object it catches (#1032): Bridge Testing's
+	// ball_fake comes on a cycle of the map's own (made, it falls into a pit
+	// and is made again, about every 300 ticks) that started at the map's
+	// load, not at the run's start, and the demo never sees it made: the
+	// player first sees it in flight. so the cycle can't be lined up from
+	// the demo; the flight is. where the run's object was at the start of
+	// its kept flight (carried_t::m_coming), ours of the same name is put
+	// there with the run's speed: it flies on as the run's did, and the
+	// catch's wait (catch_hold) ends at once. ours already within
+	// catch_reach is left alone (a dropper's cube that falls in step).
+	// false when held isn't a catch, has no name, or its flight is one
+	// place.
+	bool flight_start( const replay_demo_t& demo, const partner_held_t& held, demos::demo_moment_t& start, vector_t& velocity ) noexcept;
+
+	// presses made together (#1032): two movers of one make (twins: their
+	// moves as long, within twin_slack ticks; Bridge Testing's two end
+	// levers, which hold their state only while they swing) opened within
+	// pair_window ticks of each other, at least one by this player's use
+	// (own_press: a use up to use_lead ticks before it opened, its eye
+	// within use_reach and nearer it than any other mover that started
+	// then). the presses must come as close together as in the run, the
+	// other player's or its own (Bridge Testing's orange presses both, 10
+	// ticks apart):
+	// - the other player's first in the run: its press waits for the
+	//   other's to move in our game (run_holds, a step hold);
+	// - its own didn't move press_late ticks after the run's did, or its
+	//   twin moved later than the run's lead and pair_slack allow: its
+	//   own is pressed again with Open, press_most times at most,
+	//   press_gap ticks apart (Replay::press_together).
+	// in our game a mover's start is seen by watching it (a use isn't an
+	// input; its first input may come when it is fully open): moved_least
+	// units or degrees from where it was first seen, pair_watch ticks before
+	// the press, until pair_give_up ticks after it opened in the run.
+	inline constexpr std::int32_t twin_slack{ 4 };
+	inline constexpr std::int32_t pair_window{ 30 };
+	inline constexpr std::int32_t pair_watch{ 120 };
+	inline constexpr std::int32_t pair_give_up{ 600 };
+	inline constexpr std::int32_t press_late{ 4 };
+	inline constexpr std::int32_t pair_slack{ 10 };
+	inline constexpr std::int32_t press_most{ 3 };
+	inline constexpr std::int32_t press_gap{ 10 };
+	inline constexpr float        moved_least{ 1.0f };
+	// one of our movers watched; m_index -2 before it is looked up, -1 for
+	// none of that name.
+	struct watched_t {
+		std::int32_t m_index{ -2 };
+		vector_t     m_rest{ };
+		vector_t     m_rest_angle{ };
+		bool         m_moving{ };
+		std::int32_t m_moved{ -1 };  // our server tick it last started moving
+	};
+	struct press_pair_t {
+		demos::gate_t m_own{ };
+		demos::gate_t m_other{ };
+		std::int32_t  m_use{ };  // the run's tick of its use
+		bool          m_theirs{ };  // the other player pressed its twin
+		// in our game:
+		watched_t    m_own_mover{ };
+		watched_t    m_other_mover{ };
+		std::int32_t m_pressed_from{ -1 };  // the server tick it got to its use
+		std::int32_t m_pressed_at{ -1 };    // and last pressed again
+		std::int32_t m_presses{ };
+	};
+	// the run's tick of the use that opened gate, a mover; -1 when this
+	// player didn't.
+	std::int32_t own_press( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept;
+	void         press_pairs( const replay_demo_t& demo, std::vector< press_pair_t >& pairs );
+	// the console line that opens our mover named name; false for a name the
+	// line can't hold.
+	bool press_command( const char* name, std::string& command );
+
 	// ---- skipping ahead to the player (#967) ----------------------------------
 
 	// the player waits at a gate ahead of the partner while they stay this
@@ -951,6 +1024,14 @@ namespace p2sr::recorded_partner {
 		// our object is near the player's eye: in its hands.
 		bool in_hands( const server_entity_t& object ) const noexcept;
 		void hold_objects( std::int32_t tick, const player_state_t& player );
+		// ours of an object the run catches put on the run's flight on its
+		// tick (flight_start); passed over by a jump ahead.
+		void fly( std::int32_t tick );
+		// presses made together with the other player's (press_pairs).
+		void press_together( std::int32_t tick, std::int32_t server_tick );
+		void watch( watched_t& watched, const char* name, std::int32_t server_tick );
+		// holds for the mover named name: it started moving (watch).
+		void gate_moved( const char* name, std::int32_t server_tick );
 		void reset_outcomes( std::size_t from );
 
 		replay_sources_t m_sources{ };
@@ -977,6 +1058,7 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                m_syncs{ };
 		std::uint32_t                m_placed{ };
 		std::vector< replay_hold_t > m_holds;             // by run tick
+		std::vector< press_pair_t >  m_pairs;
 		std::int32_t                 m_shift{ };          // the server ticks waited
 		std::int32_t                 m_clock_tick{ -1 };  // the run's tick follow last played
 		player_state_t               m_watched{ };        // the other player (watch)

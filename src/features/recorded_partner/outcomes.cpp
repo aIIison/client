@@ -19,6 +19,9 @@ namespace p2sr::recorded_partner {
 	namespace {
 		// a player's middle is this far above its feet, standing.
 		constexpr float middle_height{ 36.0f };
+		constexpr float flight_ticks_per_second{ 60.0f };
+		// a flight's speed is taken over this many ticks of its packets.
+		constexpr std::int32_t flight_speed_ticks{ 6 };
 		// our object is looked for this near where we saw it, in units: it
 		// moves on before the console line runs.
 		constexpr float object_reach{ 32.0f };
@@ -356,6 +359,73 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool flight_start( const replay_demo_t& demo, const partner_held_t& held, demos::demo_moment_t& start, vector_t& velocity ) noexcept {
+		std::int32_t tick{ };
+		vector_t     place{ };
+		if( !held.m_name[ 0 ] || held.m_coming.size( ) < 2 || !catch_hold( demo, held, tick, place ) )
+			return false;
+		// its speed over the first packets of the flight: a guest's come every
+		// 3 or 4 ticks, each place rounded.
+		start                            = held.m_coming.front( );
+		const demos::demo_moment_t* next = &held.m_coming[ 1 ];
+		for( const demos::demo_moment_t& one : held.m_coming ) {
+			next = &one;
+			if( one.m_tick - start.m_tick >= flight_speed_ticks )
+				break;
+		}
+		const float ticks = static_cast< float >( next->m_tick - start.m_tick );
+		if( ticks <= 0.0f )
+			return false;
+		const float per_second = flight_ticks_per_second / ticks;
+		velocity = { ( next->m_position.m_x - start.m_position.m_x ) * per_second, ( next->m_position.m_y - start.m_position.m_y ) * per_second,
+		             ( next->m_position.m_z - start.m_position.m_z ) * per_second };
+		return true;
+	}
+
+	// on the tick its kept flight starts, ours of the run's object's name,
+	// the nearest to the run's, is put where the run's was with its speed,
+	// unless it is there already. back in time (a savestate) it comes
+	// again; one passed over by a jump ahead (a skip) is left.
+	void Replay::fly( std::int32_t tick ) {
+		if( !m_sources.m_entity || !m_sources.m_move )
+			return;
+		for( partner_held_t& held : m_demo.m_held ) {
+			demos::demo_moment_t start{ };
+			vector_t             velocity{ };
+			if( held.m_flown || held.m_coming.empty( ) || tick < held.m_coming.front( ).m_tick || !flight_start( m_demo, held, start, velocity ) )
+				continue;
+			held.m_flown = true;
+			if( tick - start.m_tick > outcome_late )
+				continue;
+			std::int32_t    nearest{ -1 };
+			float           best{ };
+			server_entity_t found{ };
+			for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+				if( !m_sources.m_entity( m_sources.m_context, index, found ) || !carriable( found.m_class ) || !found.m_name ||
+				    !equal_without_case( found.m_name, held.m_name ) )
+					continue;
+				const float away = apart( found.m_position, start.m_position );
+				if( nearest < 0 || away < best ) {
+					nearest = index;
+					best    = away;
+				}
+			}
+			if( nearest < 0 ) {
+				console_detail( "[p2sr] %s: nothing of ours is named %s, the run's object it catches at run tick %d, to put on the run's flight\n", m_name, held.m_name,
+				                held.m_from );
+				continue;
+			}
+			if( best <= catch_reach )
+				continue;
+			if( m_sources.m_move( m_sources.m_context, nearest, &start.m_position, nullptr, &velocity ) )
+				console_detail( "[p2sr] %s: ours of %s (%d), the run's object it catches at run tick %d, was %.0f units from the run's at run tick %d; it is put on the run's "
+				                "flight there (%.1f %.1f %.1f, %.0f units a second)\n",
+				                m_name, held.m_name, nearest, held.m_from, static_cast< double >( best ), start.m_tick, static_cast< double >( start.m_position.m_x ),
+				                static_cast< double >( start.m_position.m_y ), static_cast< double >( start.m_position.m_z ),
+				                static_cast< double >( std::hypot( velocity.m_x, velocity.m_y, velocity.m_z ) ) );
+		}
+	}
+
 	bool Replay::ours( std::int32_t entity, const vector_t& position, std::int32_t& index, server_entity_t& found ) const {
 		if( !m_sources.m_entity )
 			return false;
@@ -390,8 +460,9 @@ namespace p2sr::recorded_partner {
 			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
-			held.m_ours = -2;
-			held.m_off  = 0;
+			held.m_ours  = -2;
+			held.m_off   = 0;
+			held.m_flown = false;
 		}
 	}
 

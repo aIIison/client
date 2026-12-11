@@ -314,7 +314,7 @@ namespace p2sr::recorded_partner {
 		for( const run_hold_t& hold : holds ) {
 			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
 			console_detail( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
-			                hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
+			                hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot or press" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
 			                hold.m_gate.m_open );
 		}
 	}

@@ -39,6 +39,8 @@ namespace p2sr::demos {
 		// (a ball flung across the room on the world's clock, Bridge
 		// Testing's at 1724, #1026). empty for one at rest.
 		std::vector< demo_moment_t > m_coming{ };
+		// its m_iName; empty when it has none (#1032).
+		char m_name[ 64 ]{ };
 	};
 
 	// what the other player picked up, as the recording player's demo saw it
