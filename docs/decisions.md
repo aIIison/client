@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · A HUD element keeps no room for a part an option hides
+**Decision:** when an option hides a label, a row, a column or another part of a HUD element, the
+element's natural size, and so the smallest size the editor allows, shrinks to what is still shown.
+Changing the option still tweens the element to its new size.
+**Means:** #1066: the readouts (angles, velocity, position, jump stats, coop connection and the
+performance overlay) drop their values' reserved width and the line layout's room for a label when
+"Axis labels" is off; the speed panel is 320dp wide only with its meter; the timer's width floor
+applies only while the pace or the splits show. A test checks it (`hud hidden parts free space`).
+
 ### 2026-12-11 Â· maintainer Â· The client's chat is the only chat, with no switch
 **Decision:** the client's chat feed and chat box always replace the game's; there is no
 Client chat row and no way back to the game's own chat. Where the client can't hook the game's

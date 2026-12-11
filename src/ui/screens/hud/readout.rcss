@@ -3,7 +3,6 @@
    labels and the layout: a column, or one line (.line). The values keep a
    fixed width at least, so a sign or another digit doesn't shift the panel. */
 #hud-content {
-	min-width: 200dp;
 	padding: 14dp 18dp;
 	gap: 8dp;
 }
@@ -11,7 +10,6 @@
 #hud-content.line {
 	flex-direction: row;
 	align-items: center;
-	min-width: 0dp;
 	gap: 16dp;
 }
 
@@ -32,6 +30,14 @@
 	justify-content: space-between;
 	align-items: baseline;
 	gap: 12dp;
+}
+
+/* with the axis labels off (.no-labels) the values are all the panel holds:
+   it gives back the room the labels took, and the values their reserved
+   width, so it is as wide as its values and title need. */
+.no-labels .readout-value,
+.no-labels.line .readout-axis {
+	min-width: 0dp;
 }
 
 .readout-label {
