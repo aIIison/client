@@ -8,6 +8,7 @@
 #include "game_options/old_keys.h"
 #include "shell.h"
 #include "text.h"
+#include "update_check/semver.h"
 #include "version.h"
 
 #include <cstdio>
@@ -550,6 +551,8 @@ namespace p2sr {
 		    this );
 		// a game test run is never legal; its demos say so too (#978).
 		m_run_mode.set_test_mode( m_test_mode );
+		// a development build is never legal either (#1055).
+		m_run_mode.set_development_build( update_check::is_dev_build( version( ) ) );
 		// development commands (#978): refused in Run mode, and one left on
 		// from practice marks the run.
 		m_run_mode.set_development_source(

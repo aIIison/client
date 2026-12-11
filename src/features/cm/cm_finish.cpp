@@ -24,6 +24,7 @@ namespace p2sr::cm {
 		    "the game was started for a test",
 		    "a development command was used",
 		    "a setting was outside the rules",
+		    "this is a development build",
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
 
@@ -43,6 +44,7 @@ namespace p2sr::cm {
 		    "Start the game without -p2sr_test",
 		    "Leave development commands to Practice mode",
 		    "Set it back inside the rules",
+		    "Use a release build",
 		};
 		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a fix" );
 

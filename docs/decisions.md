@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · A development build's run badge is never legal
+**Decision:** a development build signs its demos with the development key, which verifiers don't
+accept, so a run on one can't be legal. Its run badge never says legal; practice mode and release
+builds stay as they are.
+**Means:** #1055: `reason_t::development_build` (set once at start from `update_check::is_dev_build`
+on the client's own version) makes the badge "Run · not legal". Like test mode it only shows: it
+doesn't stop attempts saving or hold a run start. The pre-run check lists it, and the wiki's
+What-counts-as-a-legal-run page names it.
+
 ### 2026-12-11 · maintainer · Every release comes with a short changelog
 **Decision:** each new release should tell players what changed, in a simple list. The maintainer
 also had 0.1.0-beta.2 published straight away instead of stopping at the draft.
