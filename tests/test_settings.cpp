@@ -831,6 +831,7 @@ namespace p2sr::tests {
 			    { "bookmark_slot", "Practice" },
 			    { "savestate_slot", "Practice" },
 			    { "practice_timescale", "Practice" },
+			    { "guest_bookmarks", "Practice" },
 			    { "split_loop_start", "Practice" },
 			    { "split_loop_end", "Practice" },
 			    { "ehm_slot", "Practice" },

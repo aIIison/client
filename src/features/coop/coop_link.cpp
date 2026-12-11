@@ -4,6 +4,7 @@
 #include "host_swap.h"
 #include "text.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -354,6 +355,85 @@ namespace p2sr::coop {
 		return false;
 	}
 
+	// ---- the guest's bookmark -------------------------------------------------
+
+	const char* teleport_answer_name( coop_teleport_answer_t answer ) noexcept {
+		switch( answer ) {
+		case coop_teleport_answer_t::done:
+			return "done";
+		case coop_teleport_answer_t::refused:
+			return "refused";
+		case coop_teleport_answer_t::run_mode:
+			return "run";
+		case coop_teleport_answer_t::busy:
+			return "busy";
+		case coop_teleport_answer_t::failed:
+			return "failed";
+		default:
+			return "off";
+		}
+	}
+
+	bool parse_teleport_answer( const char* text, coop_teleport_answer_t& answer ) noexcept {
+		constexpr coop_teleport_answer_t answers[]{ coop_teleport_answer_t::done, coop_teleport_answer_t::refused, coop_teleport_answer_t::run_mode,
+		                                            coop_teleport_answer_t::off, coop_teleport_answer_t::busy, coop_teleport_answer_t::failed };
+		for( const coop_teleport_answer_t candidate : answers ) {
+			if( text && std::strcmp( text, teleport_answer_name( candidate ) ) == 0 ) {
+				answer = candidate;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	std::size_t format_teleport_setting( const char* id, const teleport_request_t& request, char* buffer, std::size_t size ) noexcept {
+		const vector_t& position = request.m_position;
+		const vector_t& angles   = request.m_angles;
+		const vector_t& velocity = request.m_velocity;
+		const int       written  = std::snprintf( buffer, size, "%s %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f", id ? id : "", static_cast< double >( position.m_x ),
+		                                          static_cast< double >( position.m_y ), static_cast< double >( position.m_z ), static_cast< double >( angles.m_x ),
+		                                          static_cast< double >( angles.m_y ), static_cast< double >( angles.m_z ), static_cast< double >( velocity.m_x ),
+		                                          static_cast< double >( velocity.m_y ), static_cast< double >( velocity.m_z ) );
+		if( !id || written <= 0 || static_cast< std::size_t >( written ) >= size || static_cast< std::size_t >( written ) > max_coop_line ) {
+			if( size > 0 )
+				buffer[ 0 ] = '\0';
+			return 0;
+		}
+		return static_cast< std::size_t >( written );
+	}
+
+	bool parse_teleport_setting( const char* value, char* id, std::size_t id_size, teleport_request_t& request ) noexcept {
+		if( !value || !id || id_size == 0 )
+			return false;
+
+		// the id: digits, one dot, digits.
+		const char* space = std::strchr( value, ' ' );
+		const char* dot   = std::strchr( value, '.' );
+		if( !space || !dot || dot > space || dot == value || dot + 1 == space || std::strspn( value, "0123456789" ) != static_cast< std::size_t >( dot - value ) ||
+		    std::strspn( dot + 1, "0123456789" ) != static_cast< std::size_t >( space - dot - 1 ) || static_cast< std::size_t >( space - value ) >= id_size )
+			return false;
+
+		float       numbers[ 9 ]{ };
+		const char* at = space;
+		for( float& number : numbers ) {
+			// one space, then the number itself (strtof would skip more spaces).
+			if( *at != ' ' || !at[ 1 ] || !std::strchr( "+-.0123456789", at[ 1 ] ) )
+				return false;
+			char* end{ };
+			number = std::strtof( ++at, &end );
+			if( end == at || !std::isfinite( number ) || std::fabs( number ) > max_teleport_value )
+				return false;
+			at = end;
+		}
+		if( *at )
+			return false;
+
+		std::memcpy( id, value, static_cast< std::size_t >( space - value ) );
+		id[ space - value ] = '\0';
+		request             = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] }, { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] }, { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
+		return true;
+	}
+
 	// ---- Link ------------------------------------------------------------------
 
 	Link::~Link( ) {
@@ -409,6 +489,13 @@ namespace p2sr::coop {
 		m_restarts             = 0;
 		m_restart_seen[ 0 ]    = '\0';
 		m_restart_pending[ 0 ] = '\0';
+		// the guest's bookmark (#1040).
+		m_teleport_known        = false;
+		m_teleport_wait         = 0;
+		m_teleport_role         = coop_role_t::none;
+		m_teleports             = 0;
+		m_teleport_seen[ 0 ]    = '\0';
+		m_teleport_pending[ 0 ] = '\0';
 		clear_partner_pb( );
 	}
 
@@ -535,6 +622,13 @@ namespace p2sr::coop {
 		// the host's answer to a restart request, the link on or not (#993).
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], restart_line_kind ) == 0 ) {
 			if( !guest_take_restart( count - 1, arguments + 1 ) )
+				return false;
+			++m_lines;
+			return true;
+		}
+		// the host's answer to a bookmark load, the link on or not (#1040).
+		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], teleport_line_kind ) == 0 ) {
+			if( !guest_take_teleport( count - 1, arguments + 1 ) )
 				return false;
 			++m_lines;
 			return true;
@@ -989,6 +1083,8 @@ namespace p2sr::coop {
 
 	void Link::on_frame( void* context, const frame_event_t& ) {
 		auto* link = static_cast< Link* >( context );
+		link->teleport_follow_role( );
+		link->host_poll_teleport( );
 		if( !link->m_sources.m_mode ) {
 			link->host_poll_restart( );
 			return;
@@ -1077,6 +1173,109 @@ namespace p2sr::coop {
 		m_restart_pending[ 0 ] = '\0';
 		if( m_restart_answer_listener )
 			m_restart_answer_listener( m_restart_answer_context, answer );
+		return true;
+	}
+
+	// ---- the guest's bookmark ------------------------------------------------------
+
+	std::int32_t Link::partner_protocol( ) const {
+		return m_sources.m_protocol ? m_sources.m_protocol( m_sources.m_context ) : 0;
+	}
+
+	void Link::teleport_follow_role( ) {
+		const coop_role_t role = m_sources.m_role( m_sources.m_context );
+		if( role == m_teleport_role )
+			return;
+
+		// a new connection has its own userinfo budget and no answer to wait for.
+		m_teleport_role         = role;
+		m_teleports             = 0;
+		m_teleport_known        = false;
+		m_teleport_pending[ 0 ] = '\0';
+	}
+
+	const char* Link::teleport_problem( ) const {
+		if( !m_sources.m_events || !connected( coop_role_t::guest ) )
+			return "your host doesn't run P2SR, and only the host's game can move a player";
+		if( partner_protocol( ) < coop_teleport_protocol )
+			return "your host's P2SR is older; both players need this version";
+		if( m_teleports >= max_teleport_requests )
+			return "this connection used its bookmark loads; reconnect for more";
+		return nullptr;
+	}
+
+	bool Link::request_teleport( const teleport_request_t& request ) {
+		if( !m_sources.m_events )
+			return false;
+
+		teleport_follow_role( );
+		if( teleport_problem( ) )
+			return false;
+
+		char id[ sizeof( m_teleport_pending ) ];
+		char value[ max_coop_line + 1 ];
+		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ), static_cast< unsigned >( m_teleport_request + 1 ) );
+		if( !format_teleport_setting( id, request, value, sizeof( value ) ) || !m_sources.m_set_setting( m_sources.m_context, teleport_setting, value ) )
+			return false;
+
+		++m_teleport_request;
+		++m_teleports;
+		copy_text( m_teleport_pending, id );
+		return true;
+	}
+
+	void Link::host_poll_teleport( ) {
+		// only a guest that set the setting before it connected is read, so
+		// the engine never prints its "unknown" line (#1035).
+		if( !connected( coop_role_t::host ) || partner_protocol( ) < coop_teleport_protocol ) {
+			m_teleport_known = false;
+			return;
+		}
+		if( m_teleport_wait > 0 ) {
+			--m_teleport_wait;
+			return;
+		}
+		m_teleport_wait = restart_poll_frames;
+
+		// what the guest has at the first read is an older connection's
+		// request, never acted on.
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, teleport_setting );
+		if( !m_teleport_known ) {
+			m_teleport_known = true;
+			copy_text( m_teleport_seen, value ? value : "" );
+			return;
+		}
+		if( !value || !value[ 0 ] || std::strcmp( value, m_teleport_seen ) == 0 )
+			return;
+
+		// each request is acted on once, whatever the answer.
+		copy_text( m_teleport_seen, value );
+		char               id[ sizeof( m_teleport_pending ) ];
+		teleport_request_t request{ };
+		if( !parse_teleport_setting( value, id, sizeof( id ), request ) )
+			return;
+
+		const coop_teleport_answer_t answer = m_teleport_listener ? m_teleport_listener( m_teleport_context, request ) : coop_teleport_answer_t::off;
+		if( answer == coop_teleport_answer_t::done )
+			++m_teleports;
+		char      text[ 64 ];
+		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", teleport_line_kind, id, teleport_answer_name( answer ) );
+		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) && m_sources.m_send( m_sources.m_context, text ) )
+			++m_lines;
+	}
+
+	bool Link::guest_take_teleport( std::int32_t count, const char* const* arguments ) {
+		coop_teleport_answer_t answer{ };
+		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) || !parse_teleport_answer( arguments[ 1 ], answer ) )
+			return false;
+		// only the latest request's answer counts, and only once.
+		teleport_follow_role( );
+		if( !m_teleport_pending[ 0 ] || std::strcmp( arguments[ 0 ], m_teleport_pending ) != 0 )
+			return false;
+
+		m_teleport_pending[ 0 ] = '\0';
+		if( m_teleport_answer_listener )
+			m_teleport_answer_listener( m_teleport_answer_context, answer );
 		return true;
 	}
 

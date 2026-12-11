@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "config.h"
+#include "coop_logic.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -15,11 +16,14 @@
 // and segment loops, each behind its practice_only row (teleports,
 // savestates, noclip, timescale, segment_loops). Every tool checks run mode
 // first (run_mode::require_practice) and is unavailable on a coop guest,
-// where the server isn't in this process, except noclip: the game sends a
-// guest's noclip to the host's server, which runs it while the host has
-// sv_cheats on, as it has in practice mode (#844; a P2SR host's mode is
-// its guest's). as host a tool moves the host's own player and changes the
-// partner's game too, which practice mode allows.
+// where the server isn't in this process, except noclip and bookmarks.
+// the game sends a guest's noclip to the host's server, which runs it while
+// the host has sv_cheats on, as it has in practice mode (#844; a P2SR host's
+// mode is its guest's). a guest keeps its bookmarks here and loads one
+// through its P2SR host, whose server moves the guest's player when the host
+// is in practice mode too and its Guest bookmarks row allows it (#1040). as
+// host a tool moves the host's own player and changes the partner's game
+// too, which practice mode allows.
 // Savestates are the game's own save and load; the engine keeps their files
 // in <user data>/savestates (#208). They are kept in memory instead (#619,
 // always since #769) when that could start: a load takes a moment, shows no loading
@@ -42,6 +46,8 @@ namespace p2sr::practice {
 	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
+	// #1040: whether a coop guest may load its bookmarks on this host's game.
+	inline constexpr const char* guest_bookmarks_setting{ "guest_bookmarks" };
 
 	// #844: how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
@@ -97,6 +103,17 @@ namespace p2sr::practice {
 		timer::Timer*      m_timer;
 		triggers::Matcher* m_triggers;
 		void*              m_context;
+
+		// a coop guest's bookmarks (#1040). the guest's half: m_host_problem
+		// says why its host can't load one now, for the player (null when it
+		// can); m_ask_host sends one load, whose answer comes to
+		// host_answered, and is false when it didn't go out. the host's half:
+		// m_teleport_guest moves the guest's player, null arguments keeping
+		// that part. null: a guest's bookmarks are unavailable, and a host
+		// refuses its guest's.
+		const char* ( *m_host_problem )(void* context){ };
+		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
+		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity ){ };
 	};
 
 	class Practice {
@@ -133,6 +150,16 @@ namespace p2sr::practice {
 		// at its next removal (custom EHM, through p2sr_slot_serial). what it
 		// did is printed and toasted. false for an unknown action.
 		bool action( const char* name );
+
+		// the host's half of a coop guest's bookmark (#1040): moves the
+		// guest's player to the spot when this player's bookmarks row is on,
+		// it is in Practice mode, its Guest bookmarks row allows it and a map
+		// runs; otherwise the answer says why not.
+		coop_teleport_answer_t guest_load( const vector_t& position, const vector_t& angles, const vector_t& velocity );
+
+		// the guest's half: the host's answer to its latest load, printed and
+		// toasted.
+		void host_answered( coop_teleport_answer_t answer );
 
 		// why Practice mode couldn't turn sv_cheats on, for p2sr_status; null
 		// when it did or it isn't Practice mode.
@@ -176,6 +203,9 @@ namespace p2sr::practice {
 		bool cheats_on( print_fn_t print, void* context );
 		bool save_bookmark( std::size_t slot, print_fn_t print, void* context );
 		bool load_bookmark( std::size_t slot, print_fn_t print, void* context );
+		// a coop guest's bookmarks go through its host (#1040): false, and
+		// why said, when they can't now.
+		bool host_takes_bookmarks( print_fn_t print, void* context ) const;
 		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
 		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
 		// m_instant is on: what a savestate does instead of the game's save
@@ -215,6 +245,8 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };  // #1040
+		std::size_t        m_host_load_slot{ };                           // the guest's load its host hasn't answered; 0: none
 
 		// each instant savestate's map, timer and split triggers (#619).
 		struct instant_slot_t {

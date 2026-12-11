@@ -106,6 +106,11 @@ namespace p2sr::tests {
 			bool                       m_rows{ true };
 			bool                       m_splitscreen{ };
 			game_state_t               m_state{ };
+			// a coop guest's bookmarks (#1040): why its host can't take one,
+			// the loads it sent, and the host's moves of its guest.
+			const char*             m_host_problem{ };
+			std::vector< vector_t > m_asked;
+			std::vector< vector_t > m_guest_moves;
 
 			bool said( const char* text ) const {
 				for( const std::string& line : m_lines ) {
@@ -185,6 +190,82 @@ namespace p2sr::tests {
 			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switch it on in Settings, under Practice" );
 			practice.remove( );
 			return run && loaded && guest && off;
+		}
+
+		// #1040: a coop guest's bookmarks go through its P2SR host. the guest
+		// keeps its own spots and sends a load, refusing with the reason
+		// when its host can't take one; the host moves the guest's player
+		// only in Practice mode, with its bookmarks and its Guest bookmarks
+		// row on, in a map.
+		bool test_practice_guest_bookmarks( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
+			engine.m_state.m_coop_role = coop_role_t::guest;
+			engine.m_state.m_player    = player_at( 5, 6, 7 );
+			engine.m_mode              = run_mode_t::practice;
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_host_problem     = []( void* context ) {
+                return static_cast< fake_engine_t* >( context )->m_host_problem;
+			};
+			sources.m_ask_host = []( void* context, const bookmark_t& bookmark ) {
+				static_cast< fake_engine_t* >( context )->m_asked.push_back( bookmark.m_position );
+				return true;
+			};
+			sources.m_teleport_guest = []( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
+				static_cast< fake_engine_t* >( context )->m_guest_moves.push_back( position ? *position : vector_t{ } );
+				return true;
+			};
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
+			const char* load[ 3 ]{ "p2sr_bookmark", "load", "1" };
+			// a host that can't take them: unavailable, with its reason.
+			engine.m_host_problem = "your host doesn't run P2SR";
+			practice.bookmark( 3, save, &collect, &engine );
+			const bool no_host = engine.said( "unavailable on a coop guest: your host doesn't run P2SR" ) && engine.m_asked.empty( );
+
+			// a P2SR host: the guest saves here and its load goes to the host.
+			engine.m_host_problem = nullptr;
+			engine.m_lines.clear( );
+			practice.bookmark( 3, save, &collect, &engine );
+			engine.m_state.m_player = player_at( 50, 60, 70 );
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool asked = engine.said( "bookmark 1 saved" ) && engine.m_asked.size( ) == 1 && engine.m_asked[ 0 ].m_x == 5 && engine.m_teleports.empty( );
+			// the answer is shown once.
+			practice.host_answered( coop_teleport_answer_t::done );
+			practice.host_answered( coop_teleport_answer_t::done );
+			const bool loaded = engine.m_toasts == std::vector< std::string >{ "bookmark 1 loaded" };
+			practice.bookmark( 3, load, &collect, &engine );
+			practice.host_answered( coop_teleport_answer_t::refused );
+			const bool refused = engine.m_toasts.size( ) == 2 && engine.m_toasts[ 1 ].find( "refuses guest bookmarks" ) != std::string::npos;
+			// run mode on the guest: nothing is sent.
+			engine.m_mode = run_mode_t::run;
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool run = engine.m_asked.size( ) == 2;
+
+			// the host's checks.
+			const vector_t spot{ 1.0f, 2.0f, 3.0f }, still{ };
+			engine.m_state.m_coop_role = coop_role_t::host;
+			const bool host_run        = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::run_mode;
+			engine.m_mode              = run_mode_t::practice;
+			const bool         moved   = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::done && engine.m_guest_moves.size( ) == 1 && engine.m_guest_moves[ 0 ].m_x == 1;
+			const setting_id_t row     = config.find( guest_bookmarks_setting );
+			config.set_toggle( row, false );
+			const bool refuses = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::refused;
+			config.set_toggle( row, true );
+			engine.m_state.m_loading = true;
+			const bool busy          = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::busy;
+			engine.m_state.m_loading = false;
+			engine.m_rows            = false;
+			const bool off           = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::off;
+			engine.m_rows            = true;
+			const bool allowed       = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::done && engine.m_guest_moves.size( ) == 2;
+			practice.remove( );
+			return no_host && asked && loaded && refused && run && host_run && moved && row != invalid_setting && refuses && busy && off && allowed;
 		}
 
 		// entering practice mode puts sv_cheats on by itself; run mode puts
@@ -1796,6 +1877,7 @@ namespace p2sr::tests {
 		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },
+		    { "practice guest bookmarks", test_practice_guest_bookmarks },
 		    { "practice mode cheats", test_practice_mode_cheats },
 		    { "practice tools cheats", test_practice_cheats },
 		    { "practice guest noclip", test_practice_guest_noclip },

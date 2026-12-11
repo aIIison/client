@@ -17,10 +17,10 @@ namespace p2sr {
 	// the userinfo setting every P2SR client sets: a P2SR host reads it from
 	// its guest, a stock host stores it and never reads it. its value is the
 	// coop protocol: 1 the first, 2 adds the host swap (#431), 3 sets every
-	// link setting at start (below). any number from 1 up is a P2SR client,
-	// so an older partner still links.
+	// link setting at start (below), 4 adds the guest's bookmarks (#1040).
+	// any number from 1 up is a P2SR client, so an older partner still links.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
-	inline constexpr std::int32_t coop_protocol{ 3 };
+	inline constexpr std::int32_t coop_protocol{ 4 };
 
 	// the link's userinfo settings (features/coop names each). the engine
 	// prints "GetUserSetting: cvar '<name>' unknown." whenever a host reads
@@ -29,8 +29,22 @@ namespace p2sr {
 	// reads them only from a guest of that protocol or later.
 	inline constexpr std::int32_t                 coop_settings_protocol{ 3 };
 	inline constexpr const char*                  coop_setting_none{ "0" };
-	inline constexpr std::array< const char*, 5 > coop_link_settings{ "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart",
-	                                                                  "p2sr_coop_swap" };
+	inline constexpr std::array< const char*, 6 > coop_link_settings{ "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn",
+	                                                                  "p2sr_coop_restart", "p2sr_coop_swap", "p2sr_coop_teleport" };
+
+	// a coop guest's bookmarks (#1040): only the host's server can move a
+	// player, so a guest from protocol 4 asks its host to move its own, and a
+	// host reads the request only from a guest of that protocol or later (an
+	// older one never set the setting). the host's answer.
+	inline constexpr std::int32_t coop_teleport_protocol{ 4 };
+	enum class coop_teleport_answer_t : std::uint8_t {
+		done,      // the guest's player is at the spot
+		refused,   // the host's Guest bookmarks row is off
+		run_mode,  // the host isn't in Practice mode
+		off,       // the host's bookmarks are off or unavailable
+		busy,      // the host is loading or between maps
+		failed,    // the host's server has no player for the guest
+	};
 
 	// the guest's commands a P2SR host sends, and only to a guest whose
 	// setting it read: the hello once the host knows, then the sync lines.
