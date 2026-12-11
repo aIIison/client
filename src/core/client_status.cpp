@@ -203,10 +203,12 @@ namespace p2sr {
 		m_mods.print_status( print, context );
 
 		// the display adjustments' passes (#497): the gamma pass counts every
-		// final-frame pass (Brightness in a window, or Intensity).
+		// final-frame pass (Brightness in a window, or Intensity). the commit
+		// patch is on only while Render scale is below 100% (#1014).
 		if( m_display.available( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, r_intensity %g", m_display.windowed( ) ? "windowed" : "exclusive fullscreen",
-			               static_cast< unsigned long long >( m_display.gamma_passes( ) ), static_cast< unsigned long long >( m_display.viewport_passes( ) ), m_display.intensity( ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, viewport commit patch %s, r_intensity %g",
+			               m_display.windowed( ) ? "windowed" : "exclusive fullscreen", static_cast< unsigned long long >( m_display.gamma_passes( ) ),
+			               static_cast< unsigned long long >( m_display.viewport_passes( ) ), m_display.viewport_commit_installed( ) ? "on" : "off", m_display.intensity( ) );
 		else
 			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s", m_display.installed( ) ? "waiting for the renderer" : "off" );
 		print( context, line );

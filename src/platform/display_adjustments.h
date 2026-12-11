@@ -46,6 +46,10 @@ namespace p2sr {
 	                           float                  scale,
 	                           viewport_scale_t&      result ) noexcept;
 
+	// mat_viewportscale is below 1: the only case the scaled-view path, the
+	// zero-size clamp and the CommitSetViewports patch take effect (#1014).
+	bool viewport_scale_active( float scale ) noexcept;
+
 	// clamp a degenerate 0-size viewport to one pixel so D3D9 does not silently
 	// keep the previous (possibly fullscreen) viewport for a hidden split-slot.
 	D3DVIEWPORT9 clamp_degenerate_viewport( const D3DVIEWPORT9& viewport ) noexcept;
@@ -84,9 +88,10 @@ namespace p2sr {
 		// when a cvar is missing.
 		bool install( sdk::ICvar* cvar );
 
-		// hooks SetViewport on the device and patches the shader API's
-		// zero-size viewport skip. false when SetViewport couldn't be hooked;
-		// the commit patch is optional (viewport_commit_installed( )).
+		// hooks SetViewport on the device and finds the shader API's
+		// zero-size viewport skip, patched only while the scale is below 1.
+		// false when SetViewport couldn't be hooked; the commit patch is
+		// optional (viewport_commit_found( )).
 		bool attach( IDirect3DDevice9* device, const portal2_modules_t& modules );
 		void remove( );
 
@@ -100,8 +105,13 @@ namespace p2sr {
 
 		// the shader API's CommitSetViewports skips zero-size viewports, which
 		// leaves the previous (possibly fullscreen) viewport active when a hidden
-		// split-screen slot renders. this is the engine-side companion to the
-		// degenerate-viewport clamp in SetViewport.
+		// split-screen slot renders at a scale below 1. this is the engine-side
+		// companion to the degenerate-viewport clamp in SetViewport: found at
+		// attach, applied by begin_present only while the scale is below 1.
+		bool viewport_commit_found( ) const noexcept {
+			return m_viewport_commit_address != nullptr;
+		}
+
 		bool viewport_commit_installed( ) const noexcept {
 			return m_viewport_commit.installed( );
 		}
@@ -131,6 +141,7 @@ namespace p2sr {
 		}
 
 		// render thread, from the render hook's Present: begin_present
+		// applies or removes the commit patch as the scale crosses 1 and
 		// finishes a pending scaled view before the UI draws; set_ui_drawing
 		// brackets the UI's own viewports, which are never game views;
 		// draw_final_pass draws the gamma pass after the UI and says whether
@@ -176,7 +187,8 @@ namespace p2sr {
 		bool ensure_copy_target( IDirect3DDevice9* device, const D3DSURFACE_DESC& description );
 		bool ensure_gamma_resources( IDirect3DDevice9* device );
 		void release_resources( );
-		void install_viewport_commit_patch( const portal2_modules_t& modules );
+		void find_viewport_commit( const portal2_modules_t& modules );
+		void sync_viewport_commit( );
 
 		static HRESULT P2SR_STDCALL SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport );
 
@@ -203,6 +215,9 @@ namespace p2sr {
 		std::atomic_bool                        m_windowed{ true };
 		VmtHook                                 m_set_viewport;
 		BytePatch                               m_viewport_commit;
+		void*                                   m_viewport_commit_address{ };
+		std::vector< std::uint8_t >             m_viewport_commit_expected;
+		std::vector< std::uint8_t >             m_viewport_commit_patched;
 		std::atomic< float >                    m_intensity{ 1.0f };
 		std::atomic_uint64_t                    m_gamma_passes{ };
 		std::atomic_uint64_t                    m_viewport_passes{ };
