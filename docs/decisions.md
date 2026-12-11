@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · The client's console chatter goes behind one Settings row
+**Decision:** The client keeps printing what a player needs: errors, a feature that failed or
+switched off and why, the answers to commands the player ran, `p2sr_status` and other `p2sr_*`
+command output. Everything else (status lines, per-event traces, debug detail) prints only
+while one Settings row, Console > Show client details, is on; it is off by default, and a line
+it holds back costs a flag check and no formatting. The gate is one shared helper, not a check
+repeated at each line.
+**Means:** #1036: `console_detail` and `console_detail_line` in `engine/console.h`, the
+`console_details` setting added by the core, game tests that read such lines hold the row on
+(`+p2sr_setting_on console_details`); docs/style.md (Console) and docs/testing.md say so.
+
 ### 2026-12-11 · maintainer · A player's own `record` demo is signed where the engine wrote it
 **Decision:** The maintainer allows one narrow exception to the rule that the game install is
 never modified: the client may finish a demo file the engine itself just wrote, by appending its

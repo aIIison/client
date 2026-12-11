@@ -787,7 +787,7 @@ namespace p2sr {
 	// plays, so one left between the two holds the button (#334): "-name"
 	// for every key button lets go of them all (held_buttons.h).
 	void EngineBridge::release_held_buttons( ) {
-		console_print( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
+		console_detail( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
 	}
 
 	std::size_t EngineBridge::release_buttons( ) {

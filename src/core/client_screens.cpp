@@ -79,10 +79,10 @@ namespace p2sr {
 			    const bool played = client.m_engine.play_ui_sound( file, volume );
 			    // a game test reads the sounds from the console log.
 			    if( client.m_test_mode )
-				    console_print( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
-				                   !played                                     ? ", not played: no engine sound interface"
-				                   : !client.m_engine.ui_sound_plays_paused( ) ? ", held while paused: no UI sound mark"
-				                                                               : "" );
+				    console_detail( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
+				                    !played                                     ? ", not played: no engine sound interface"
+				                    : !client.m_engine.ui_sound_plays_paused( ) ? ", held while paused: no UI sound mark"
+				                                                                : "" );
 		    },
 		    this );
 	}
@@ -214,7 +214,7 @@ namespace p2sr {
 		update.m_package                = &update_check::package_for( os::module_path( os::module_containing( reinterpret_cast< const void* >( &core_folder ) ) ) );
 		update.m_test_mode              = m_test_mode;
 		update.m_now                    = unix_time( );
-		update.m_log                    = &console_print_line;
+		update.m_log                    = &console_detail_line;
 		require( m_update_check.install( update ), "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
 	}
 

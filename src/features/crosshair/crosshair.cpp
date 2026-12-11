@@ -364,8 +364,8 @@ namespace p2sr::crosshair {
 			out.m_width  = image.m_width;
 			out.m_height = image.m_height;
 			out.m_pixels = std::move( image.m_pixels );
-			console_print( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label, slot == 0 ? "crosshair" : "portal indicator", static_cast< int >( out.m_width ),
-			               static_cast< int >( out.m_height ) );
+			console_detail( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label, slot == 0 ? "crosshair" : "portal indicator", static_cast< int >( out.m_width ),
+			                static_cast< int >( out.m_height ) );
 			return true;
 		}
 
@@ -421,7 +421,7 @@ namespace p2sr::crosshair {
 					self->m_sources.m_brackets_changed( self->m_sources.m_context );
 				// one line when it is hidden or shown; the game tests read it.
 				if( self->m_quickhud_options.m_hidden != hidden )
-					console_print( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->m_quickhud_options.m_hidden ? "hidden" : "shown" );
+					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->m_quickhud_options.m_hidden ? "hidden" : "shown" );
 				self->load_pictures( true );
 				self->m_dirty = true;
 				self->build_preview( );
@@ -465,7 +465,7 @@ namespace p2sr::crosshair {
 		if( game_draws != self->m_game_draws ) {
 			self->m_game_draws = game_draws;
 			// one line when it changes; the game tests read it.
-			console_print( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
+			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", game_draws ? "draws" : "hides" );
 		}
 		if( !in_level || !game_draws || ( !self->m_crosshair && !quickhud ) ) {
 			if( self->m_shown ) {
@@ -493,11 +493,11 @@ namespace p2sr::crosshair {
 				self->m_state = gun;
 				self->m_dirty = true;
 				// one line when the portals change; the game tests read it.
-				console_print( "[p2sr] custom_quickhud: gun %s, blue %s, orange %s\n", gun.m_held ? "held" : "not held",
-				               !gun.m_can_fire[ 0 ] ? "can't fire" : gun.m_placed[ 0 ] ? "placed"
-				                                                                       : "not placed",
-				               !gun.m_can_fire[ 1 ] ? "can't fire" : gun.m_placed[ 1 ] ? "placed"
-				                                                                       : "not placed" );
+				console_detail( "[p2sr] custom_quickhud: gun %s, blue %s, orange %s\n", gun.m_held ? "held" : "not held",
+				                !gun.m_can_fire[ 0 ] ? "can't fire" : gun.m_placed[ 0 ] ? "placed"
+				                                                                        : "not placed",
+				                !gun.m_can_fire[ 1 ] ? "can't fire" : gun.m_placed[ 1 ] ? "placed"
+				                                                                        : "not placed" );
 			}
 		}
 		if( self->m_dirty || !self->m_shown )
@@ -556,7 +556,7 @@ namespace p2sr::crosshair {
 		flush_retired( );
 		m_shown = true;
 		m_dirty = false;
-		console_print( "[p2sr] custom_crosshair: %zu shapes at %.3fx, %zu pictures\n", count, m_scale, pictures );
+		console_detail( "[p2sr] custom_crosshair: %zu shapes at %.3fx, %zu pictures\n", count, m_scale, pictures );
 	}
 
 	// the crosshair and an example quickhud (blue placed, orange not), as

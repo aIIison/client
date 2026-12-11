@@ -140,7 +140,7 @@ namespace p2sr {
 				// one line for the game's whole session, so the console stays
 				// free of SAR's traffic; the game tests read it.
 				if( hide->m_hidden.fetch_add( 1, std::memory_order_relaxed ) == 0 )
-					console_print( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of the chat; later ones are hidden without a line\n" );
+					console_detail( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of the chat; later ones are hidden without a line\n" );
 				return;
 			}
 		}

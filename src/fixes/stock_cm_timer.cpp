@@ -46,9 +46,9 @@ namespace p2sr {
 
 		m_seen.store( seen, std::memory_order_relaxed );
 		if( seen == seen_t::hidden )
-			console_print( "[p2sr] stock_cm_timer: the challenge mode timer panel asked to draw and was kept hidden\n" );
+			console_detail( "[p2sr] stock_cm_timer: the challenge mode timer panel asked to draw and was kept hidden\n" );
 		else
-			console_print( "[p2sr] stock_cm_timer: the challenge mode timer panel draws\n" );
+			console_detail( "[p2sr] stock_cm_timer: the challenge mode timer panel draws\n" );
 	}
 
 	bool P2SR_THISCALL_HOOK StockCmTimer::ShouldDraw( void* self P2SR_EDX ) {

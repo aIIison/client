@@ -52,7 +52,7 @@ namespace p2sr {
 	// a line in the console and the log for each popup kept away: at most a
 	// couple per chamber, and the game tests read it.
 	void HideCmPopup::dropped( const sdk::CCommand& command ) {
-		console_print( "[p2sr] hide_cm_popup: kept the stock popup closed (%s %s)\n", command.Arg( 0 ), command.Arg( 1 ) );
+		console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (%s %s)\n", command.Arg( 0 ), command.Arg( 1 ) );
 	}
 
 	void HideCmPopup::fail( const char* why ) {
@@ -119,7 +119,7 @@ namespace p2sr {
 	void P2SR_CDECL HideCmPopup::cheat_session( void* message ) {
 		HideCmPopup* hide = m_instance;
 		if( hide && hide->m_enabled.load( std::memory_order_relaxed ) ) {
-			console_print( "[p2sr] hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)\n" );
+			console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)\n" );
 			return;
 		}
 		const cheat_session_fn_t original = m_cheat_session_original.load( std::memory_order_acquire );

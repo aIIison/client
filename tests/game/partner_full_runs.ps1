@@ -81,6 +81,7 @@ foreach ($run in $runs) {
         $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
         $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}'+"`n"+'cmd1 script {::p2sr_g<-function(p){if(p)printl("[p2sr] test: weapon_portalgun "+p.entindex()+" owner "+p.GetOwner()+" parent "+p.GetMoveParent())||::p2sr_g(Entities.FindByClassname(p,"weapon_portalgun"))}} {p2sr_g(Entities.FindByClassname(null,"weapon_portalgun"))}' } else { '' }
         [IO.File]::WriteAllText($script, @"
++p2sr_setting_on console_details
 p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0

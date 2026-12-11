@@ -378,8 +378,8 @@ namespace p2sr::recorded_partner {
 		if( m_outcomes_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
 			return;
 		m_outcomes_reported = true;
-		console_print( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u were missed (to run tick %d)\n", m_name,
-		               m_demo.m_outcomes.size( ), m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed, m_outcome_tick );
+		console_detail( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u were missed (to run tick %d)\n", m_name,
+		                m_demo.m_outcomes.size( ), m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed, m_outcome_tick );
 	}
 
 	void Replay::reset_outcomes( std::size_t from ) {
@@ -415,14 +415,14 @@ namespace p2sr::recorded_partner {
 			return;
 		m_relayed.push_back( outcome.m_entity );
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
-		console_print( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : outcome.m_name, outcome.m_entity );
+		console_detail( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : outcome.m_name, outcome.m_entity );
 	}
 
 	void Replay::land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how ) {
 		outcome.m_landed = server_tick;
 		++m_outcomes_landed;
-		console_print( "[p2sr] %s: its %s of %s (run tick %d) happened in our game at run tick %d%s\n", m_name, outcome_kind_name( outcome.m_kind ),
-		               outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, run_tick( server_tick ), how );
+		console_detail( "[p2sr] %s: its %s of %s (run tick %d) happened in our game at run tick %d%s\n", m_name, outcome_kind_name( outcome.m_kind ),
+		                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, run_tick( server_tick ), how );
 	}
 
 	// it didn't happen in our game: done for the player as the run's player
@@ -433,9 +433,9 @@ namespace p2sr::recorded_partner {
 		const auto  miss = [ & ]( const char* why ) {
             outcome.m_missed = true;
             ++m_outcomes_missed;
-            console_print( "[p2sr] %s: its %s of %s at run tick %d (%.0f %.0f %.0f) didn't happen in our game, and %s\n", m_name, outcome_kind_name( outcome.m_kind ), name,
-			                outcome.m_tick, static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
-			                static_cast< double >( outcome.m_position.m_z ), why );
+            console_detail( "[p2sr] %s: its %s of %s at run tick %d (%.0f %.0f %.0f) didn't happen in our game, and %s\n", m_name, outcome_kind_name( outcome.m_kind ), name,
+			                 outcome.m_tick, static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
+			                 static_cast< double >( outcome.m_position.m_z ), why );
 		};
 		if( outcome.m_kind == outcome_kind_t::portal ) {
 			place_portal( outcome, server_tick );
@@ -471,8 +471,8 @@ namespace p2sr::recorded_partner {
 		if( outcome.m_kind == outcome_kind_t::pickup && apart( at, outcome.m_position ) > match_reach && m_sources.m_move ) {
 			const vector_t still{ };
 			if( m_sources.m_move( m_sources.m_context, index, &outcome.m_position, nullptr, &still ) ) {
-				console_print( "[p2sr] %s: ours for its pickup at run tick %d (%d) was %.0f units from the run's object, so it is put there first\n", m_name, outcome.m_tick, index,
-				               static_cast< double >( apart( at, outcome.m_position ) ) );
+				console_detail( "[p2sr] %s: ours for its pickup at run tick %d (%d) was %.0f units from the run's object, so it is put there first\n", m_name, outcome.m_tick, index,
+				                static_cast< double >( apart( at, outcome.m_position ) ) );
 				at = outcome.m_position;
 			}
 		}
@@ -484,8 +484,8 @@ namespace p2sr::recorded_partner {
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
 		++m_outcomes_delivered;
-		console_print( "[p2sr] %s: its %s of %s at run tick %d didn't happen in our game by run tick %d, so it is done for it\n", m_name, outcome_kind_name( outcome.m_kind ),
-		               name, outcome.m_tick, run_tick( server_tick ) );
+		console_detail( "[p2sr] %s: its %s of %s at run tick %d didn't happen in our game by run tick %d, so it is done for it\n", m_name, outcome_kind_name( outcome.m_kind ),
+		                name, outcome.m_tick, run_tick( server_tick ) );
 	}
 
 	// its own portal of that pair, the one of its portal gun's linkage group
@@ -502,23 +502,25 @@ namespace p2sr::recorded_partner {
 		if( !known || !m_sources.m_run || !place_portal_command( outcome, fallback, ours, linked, command ) ) {
 			outcome.m_missed = true;
 			++m_outcomes_missed;
-			console_print( "[p2sr] %s: its %s at run tick %d (%.0f %.0f %.0f) didn't land in our game, and %s\n", m_name, name, outcome.m_tick,
-			               static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ), static_cast< double >( outcome.m_position.m_z ),
-			               known ? "it can't be placed for it" : "it has no portal of that pair in our game to place" );
+			console_detail( "[p2sr] %s: its %s at run tick %d (%.0f %.0f %.0f) didn't land in our game, and %s\n", m_name, name, outcome.m_tick,
+			                static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ), static_cast< double >( outcome.m_position.m_z ),
+			                known ? "it can't be placed for it" : "it has no portal of that pair in our game to place" );
 			return;
 		}
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
 		++m_outcomes_delivered;
-		char from[ 64 ];
-		if( fallback == portal_fallback_t::linked )
-			std::snprintf( from, sizeof( from ), "its prop_portal %d (its portal gun's pair)", linked );
-		else
-			std::snprintf( from, sizeof( from ), "%.0f units from ours", static_cast< double >( apart( ours.m_position, outcome.m_position ) ) );
-		console_print( "[p2sr] %s: its %s at run tick %d didn't land in our game by run tick %d, so it is placed for it at %.1f %.1f %.1f (%.1f %.1f %.1f), %s\n", m_name,
-		               name, outcome.m_tick, run_tick( server_tick ), static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
-		               static_cast< double >( outcome.m_position.m_z ), static_cast< double >( outcome.m_angles.m_x ), static_cast< double >( outcome.m_angles.m_y ),
-		               static_cast< double >( outcome.m_angles.m_z ), from );
+		if( console_details( ) ) {
+			char from[ 64 ];
+			if( fallback == portal_fallback_t::linked )
+				std::snprintf( from, sizeof( from ), "its prop_portal %d (its portal gun's pair)", linked );
+			else
+				std::snprintf( from, sizeof( from ), "%.0f units from ours", static_cast< double >( apart( ours.m_position, outcome.m_position ) ) );
+			console_detail( "[p2sr] %s: its %s at run tick %d didn't land in our game by run tick %d, so it is placed for it at %.1f %.1f %.1f (%.1f %.1f %.1f), %s\n", m_name,
+			                name, outcome.m_tick, run_tick( server_tick ), static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
+			                static_cast< double >( outcome.m_position.m_z ), static_cast< double >( outcome.m_angles.m_x ), static_cast< double >( outcome.m_angles.m_y ),
+			                static_cast< double >( outcome.m_angles.m_z ), from );
+		}
 		ours = { outcome.m_position, true };
 	}
 
@@ -554,8 +556,8 @@ namespace p2sr::recorded_partner {
 			if( tick - due > outcome_late ) {
 				outcome.m_missed = true;
 				++m_outcomes_missed;
-				console_print( "[p2sr] %s: its %s of %s at run tick %d is passed over (run tick %d)\n", m_name, outcome_kind_name( outcome.m_kind ),
-				               outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, tick );
+				console_detail( "[p2sr] %s: its %s of %s at run tick %d is passed over (run tick %d)\n", m_name, outcome_kind_name( outcome.m_kind ),
+				                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, tick );
 				continue;
 			}
 			deliver( outcome, server_tick );
@@ -623,8 +625,8 @@ namespace p2sr::recorded_partner {
 				if( held.m_ours < 0 )
 					held.m_ours = match_entity( held.m_entity, point->m_position, m_sources.m_entity, m_sources.m_context );
 				if( held.m_ours < 0 ) {
-					console_print( "[p2sr] %s: nothing of ours near what the run holds at run tick %d (its entity %d), so none is kept in its hands\n", m_name, tick,
-					               held.m_entity );
+					console_detail( "[p2sr] %s: nothing of ours near what the run holds at run tick %d (its entity %d), so none is kept in its hands\n", m_name, tick,
+					                held.m_entity );
 					continue;
 				}
 			}
@@ -642,9 +644,9 @@ namespace p2sr::recorded_partner {
 				continue;
 			held.m_off = 0;
 			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, nullptr, &player.m_velocity ) )
-				console_print( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from its hands at run tick %d; it is put back there (%.1f %.1f %.1f)\n", m_name,
-				               held.m_ours, held.m_entity, static_cast< double >( away ), tick, static_cast< double >( expected.m_x ), static_cast< double >( expected.m_y ),
-				               static_cast< double >( expected.m_z ) );
+				console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from its hands at run tick %d; it is put back there (%.1f %.1f %.1f)\n", m_name,
+				                held.m_ours, held.m_entity, static_cast< double >( away ), tick, static_cast< double >( expected.m_x ), static_cast< double >( expected.m_y ),
+				                static_cast< double >( expected.m_z ) );
 		}
 	}
 }

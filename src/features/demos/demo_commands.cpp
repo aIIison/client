@@ -196,7 +196,7 @@ namespace p2sr::demos {
 		if( m_mode == command_block_t::off || !line || filter_command_line( m_mode, m_list, line, m_line, sizeof( m_line ) ) == 0 )
 			return line;
 
-		console_print( "[p2sr] demo: blocked its command \"%s\"%s%s%s\n", line, m_line[ 0 ] ? ", running \"" : "", m_line, m_line[ 0 ] ? "\"" : "" );
+		console_detail( "[p2sr] demo: blocked its command \"%s\"%s%s%s\n", line, m_line[ 0 ] ? ", running \"" : "", m_line, m_line[ 0 ] ? "\"" : "" );
 		return m_line;
 	}
 

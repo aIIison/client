@@ -76,7 +76,7 @@ namespace p2sr {
 			// game test reads it.
 			if( !shadow->m_reported.load( std::memory_order_relaxed ) ) {
 				shadow->m_reported.store( true, std::memory_order_relaxed );
-				console_print( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
+				console_detail( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
 			}
 			return;
 		}

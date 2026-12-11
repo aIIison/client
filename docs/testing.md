@@ -136,6 +136,11 @@ The client always runs `cl_mouseenable 0` first, so a test copy never takes the 
 the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
 `p2sr_...` commands) are console commands like any other.
 
+The client's status lines and traces (a feature's "the panel was kept hidden", the loading
+lines, the recorded partner's waits) print only while Settings > Console > Show client details
+is on (#1036). A script that reads them starts with `+p2sr_setting_on console_details`, which
+holds the row on for the run without saving it; errors and command answers always print.
+
 **Dragging in a screen and recording without slowing the game (#574).** Two test-mode-only
 commands help scripts that show the client in use (the showcase's in-game footage):
 - `p2sr_test_pointer <step>` drives the UI's own scripted pointer (`src/ui/test_pointer.h`)

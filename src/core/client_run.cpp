@@ -689,7 +689,7 @@ namespace p2sr {
 		cm::build_finish( input, view );
 		// the attempt's demo was filed at the game's finish, just before this (#350).
 		const bool can_watch = !m_demos.finished_demo( ).empty( );
-		console_print( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
+		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 		m_cm_finish.open( view, can_watch );
 	}
 
@@ -790,7 +790,7 @@ namespace p2sr {
 			return;
 
 		if( m_engine.clear_cheats_flagged( ) && m_match_lobby.clear_cheat_mark( ) )
-			console_print( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
+			console_detail( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
 		else
 			console_print( "[p2sr] coop: the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
 	}
@@ -812,7 +812,7 @@ namespace p2sr {
 			game_options::move_old_commands( binds );
 			const std::size_t moved = game_options::move_old_keys( m_config, binds );
 			if( moved > 0 )
-				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
+				console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
 		}
 		// Practice's Edit triggers started this map: its editor opens now (#877).
 		if( m_edit_triggers_map[ 0 ] ) {

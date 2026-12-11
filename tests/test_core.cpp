@@ -4,6 +4,7 @@
 #include "client.h"
 #include "clock.h"
 #include "config_file.h"
+#include "console.h"
 #include "events.h"
 #include "feature_table.h"
 #include "frame_metrics.h"
@@ -529,6 +530,27 @@ namespace p2sr::tests {
 			const bool            on      = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk && dxvk->m_default == 1.0 && config.toggle( dxvk_id );
 			client.shutdown( );
 			return rows && on;
+		}
+
+		// Console > Show client details (#1036): a Console row, off in a fresh
+		// config, and the console's detail gate follows it both ways.
+		bool test_client_console_details( ) {
+			const TempFolder temp{ "client_console_details" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&               config  = client.config( );
+			const setting_id_t    setting = config.find( "console_details" );
+			const setting_info_t* info    = config.info( setting );
+			const bool            row     = info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Console" ) == 0 && settings::SettingsModel::listed( *info );
+			const bool            off     = !config.toggle( setting ) && !console_details( );
+			const bool            on      = config.set_toggle( setting, true ) && console_details( );
+			const bool            back    = config.set_toggle( setting, false ) && !console_details( );
+			client.shutdown( );
+
+			return row && off && on && back;
 		}
 
 		// the practice trigger view is off in a fresh config (#807), and a
@@ -1257,6 +1279,7 @@ namespace p2sr::tests {
 		    { "client_feature_command", test_client_feature_command },
 		    { "client_newer_dxvk", test_client_newer_dxvk },
 		    { "client_settings_rows", test_client_settings_rows },
+		    { "client_console_details", test_client_console_details },
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },

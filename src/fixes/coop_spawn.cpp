@@ -334,7 +334,7 @@ namespace p2sr {
 
 		++m_respawns;
 		// the game tests and the hand test read it.
-		console_print( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick, m_pacer.think_tick( ) );
+		console_detail( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick, m_pacer.think_tick( ) );
 	}
 
 	spawn_simulate_t CoopSpawn::simulate( sdk::CBasePlayer* player ) {
@@ -412,7 +412,7 @@ namespace p2sr {
 		original( player, command, move_helper );
 		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
 		if( self->m_pacer.ran( self->m_globals->tickcount, command->command_number, grounded, tick_base ) )
-			console_print( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n", self->m_pacer.drop_ticks( ) );
+			console_detail( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n", self->m_pacer.drop_ticks( ) );
 	}
 
 	void CoopSpawn::correct( int& acknowledged ) {
@@ -539,7 +539,7 @@ namespace p2sr {
 			m_holding      = true;
 			m_hold_seconds = 0.0f;
 			++m_holds;
-			console_print( "[p2sr] coop_spawn_fix: holding the game for orange's full update (%.0f ms ping)\n", static_cast< double >( latency ) * 1000.0 );
+			console_detail( "[p2sr] coop_spawn_fix: holding the game for orange's full update (%.0f ms ping)\n", static_cast< double >( latency ) * 1000.0 );
 			break;
 		case spawn_hold_step_t::resume:
 			end_hold( true );

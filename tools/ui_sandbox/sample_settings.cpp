@@ -1,5 +1,6 @@
 #include "sample_settings.h"
 
+#include "console/console.h"
 #include "recorded_partner/recorded_partner.h"
 
 #include <iterator>
@@ -90,6 +91,8 @@ namespace p2sr::sandbox {
 		    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline", "When the boards can't be reached, read single player times and demos from board.portal2.sr instead.", true ),
 		    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)", "How much disk downloaded board demos may use; the least recently watched go first.", setting_type_t::integer, 1024.0, 32.0, 65536.0 ),
 		    toggle( "menu_cycle_pictures", "client", "Menu", "Cycle chamber pictures", "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", true ),
+		    // the core adds it before the Console feature adds its rows.
+		    console::details_setting_info( ),
 		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 45.0, 20.0, 90.0 ),
 		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),

@@ -501,7 +501,7 @@ namespace p2sr {
 			if( after != 2 )
 				console_print( "[p2sr] mat_queue_mode %d -> 2 failed\n", before );
 			else if( before != 2 && before != m_last_queue_mode )
-				console_print( "[p2sr] mat_queue_mode %d -> 2 (multicore rendering enabled)\n", before );
+				console_detail( "[p2sr] mat_queue_mode %d -> 2 (multicore rendering enabled)\n", before );
 			m_last_queue_mode = after;
 		}
 	}
@@ -517,7 +517,7 @@ namespace p2sr {
 			engine_client->ExecuteClientCmd( command );
 			m_queue_mode_forced = false;
 			m_last_queue_mode   = -1;
-			console_print( "[p2sr] mat_queue_mode restored to %d\n", m_original_queue_mode );
+			console_detail( "[p2sr] mat_queue_mode restored to %d\n", m_original_queue_mode );
 		}
 	}
 

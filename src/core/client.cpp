@@ -106,6 +106,12 @@ namespace p2sr {
 		return true;
 	}
 
+	void Client::follow_console_details( void* client, setting_id_t setting ) {
+		const Client& self = *static_cast< const Client* >( client );
+		if( setting == self.m_console_details )
+			set_console_details( self.m_config.toggle( setting ) );
+	}
+
 	// every feature validates its own signatures and stays off on failure; a
 	// failure is listed under p2sr_status issues. a feature member installs
 	// with require( feature_t::x, m_x.install( ... ), "reason" ), in its
@@ -115,6 +121,11 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		// the client's own detail lines in the console (#1036), before any
+		// feature prints one.
+		m_console_details = m_config.add( console::details_setting_info( ) );
+		set_console_details( m_config.toggle( m_console_details ) );
+		require( m_console_details != invalid_setting && m_config.add_listener( &follow_console_details, this ), "Show client details couldn't be added: the client's detail lines stay out of the console" );
 		// cl_fov, cl_viewmodelfov and fps_max aren't archived by the game; the
 		// client keeps them (#249, #424).
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
@@ -367,6 +378,7 @@ namespace p2sr {
 		m_engine.remove( );
 		m_events.remove_listeners( this );
 		m_feature_settings.remove( );
+		m_config.remove_listener( &follow_console_details, this );
 		// the guard asks the timer and run mode, so it goes before them.
 		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.

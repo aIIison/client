@@ -253,13 +253,13 @@ namespace p2sr::recorded_partner {
 		}
 
 		const replay_demo_t& demo = m_replay.demo( );
-		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
-		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
-		               m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
-		               demo.m_shared_timer ? "the timer's start in the other robot's demo" : demo.m_timer_start >= 0 ? "its timer's start"
-		                                                                                                             : "placed by the run's time",
-		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
-		               demo.m_drops.size( ), m_demo_ticks );
+		console_detail( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
+		                "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
+		                m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
+		                demo.m_shared_timer ? "the timer's start in the other robot's demo" : demo.m_timer_start >= 0 ? "its timer's start"
+		                                                                                                              : "placed by the run's time",
+		                m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
+		                demo.m_drops.size( ), m_demo_ticks );
 		read_map_gates( );
 		hold_at_gates( );
 		name_partner( );
@@ -281,7 +281,7 @@ namespace p2sr::recorded_partner {
 			m_map_gates.clear( );
 			return;
 		}
-		console_print( "[p2sr] recorded_partner: %zu gates from %s\n", m_map_gates.size( ), path.c_str( ) );
+		console_detail( "[p2sr] recorded_partner: %zu gates from %s\n", m_map_gates.size( ), path.c_str( ) );
 	}
 
 	// once a wait has gone on for wait_cue_ticks, a notice says what the
@@ -304,7 +304,7 @@ namespace p2sr::recorded_partner {
 		m_cued  = nullptr;
 		m_waits = m_sources.m_config->toggle( m_wait_setting );
 		if( !m_waits ) {
-			console_print( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
+			console_detail( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
 			return;
 		}
 		const replay_demo_t&      demo = m_replay.demo( );
@@ -313,9 +313,9 @@ namespace p2sr::recorded_partner {
 		apply_map_gates( m_map_gates, demo, holds );
 		for( const run_hold_t& hold : holds ) {
 			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
-			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
-			               hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
-			               hold.m_gate.m_open );
+			console_detail( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
+			                hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
+			                hold.m_gate.m_open );
 		}
 	}
 
@@ -333,7 +333,7 @@ namespace p2sr::recorded_partner {
 		if( std::strcmp( event.m_map, partner.m_map ) == 0 )
 			return;
 
-		console_print( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
+		console_detail( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
 		partner.arm_map( event.m_map );
 	}
 
@@ -442,7 +442,7 @@ namespace p2sr::recorded_partner {
 	// cue_ticks, a skip ahead (#967) and the run's end are said.
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
-			console_print( "[p2sr] recorded_partner: the session ended at the menu\n" );
+			console_detail( "[p2sr] recorded_partner: the session ended at the menu\n" );
 			stop( );
 			m_left_to_menu = true;
 			return;

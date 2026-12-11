@@ -175,10 +175,12 @@ namespace p2sr::demos {
 		watched->m_reading = false;
 		run                = watched->m_run;
 
-		char final_time[ 16 ];
-		timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
-		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", watched->m_map.c_str( ),
-		               static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ) );
+		if( console_details( ) ) {
+			char final_time[ 16 ];
+			timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
+			console_detail( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", watched->m_map.c_str( ),
+			                static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ) );
+		}
 
 		return true;
 	}

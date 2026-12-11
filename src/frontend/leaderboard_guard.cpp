@@ -94,7 +94,7 @@ namespace p2sr {
 		}
 
 		++guard->m_passed;
-		console_print( "[p2sr] leaderboard guard: the game uploads the finish\n" );
+		console_detail( "[p2sr] leaderboard guard: the game uploads the finish\n" );
 		guard->m_update.previous< update_fn_t >( )( self, key_values );
 	}
 

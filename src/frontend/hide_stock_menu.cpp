@@ -155,7 +155,7 @@ namespace p2sr {
 		if( !trim->m_panels[ 0 ] || !trim->m_panels[ panel_count - 1 ] ) {
 			if( trim->m_frames++ % find_interval_frames != 0 || !trim->find_panels( ) )
 				return;
-			console_print( "[p2sr] hide_stock_menu: found the stock front end\n" );
+			console_detail( "[p2sr] hide_stock_menu: found the stock front end\n" );
 		}
 
 		trim->show( false );

@@ -253,7 +253,7 @@ namespace p2sr {
 				return false;
 
 			client.m_timer.set_comparison( timer::comparison_t::board_run );
-			console_print( "[p2sr] board: practice with the partner of row %d on %s\n", static_cast< int >( row ), map );
+			console_detail( "[p2sr] board: practice with the partner of row %d on %s\n", static_cast< int >( row ), map );
 			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			return start_partner( context, map );
 		};
@@ -310,7 +310,10 @@ namespace p2sr {
 			// its move into the demos folder lands first.
 			client.m_demos.flush( );
 			const bool played = client.m_cm_watch.play( path.c_str( ), title );
-			console_print( "[p2sr] run finished: watch demo %s: %s\n", played ? "plays" : "couldn't play", path.c_str( ) );
+			if( played )
+				console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );
+			else
+				console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
 			return played;
 		};
 		// the stock scoreboard pauses the game: its leaderboard_open runs

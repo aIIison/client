@@ -159,6 +159,12 @@ namespace p2sr {
 - All output goes through `console_print( "[p2sr] ...\n" )`:
   lowercase after the tag, printf-style formatting, ending in `\n`. Text from worker threads is
   queued and printed on the main thread.
+- A player sees only errors, a feature that went off and why, and the answer to a command they
+  ran (`p2sr_status` and the `p2sr_*` commands). Status chatter, per-event traces and debug
+  detail go through `console_detail( ... )` (or `console_detail_line` as a print callback),
+  which prints only while Settings > Console > Show client details is on and formats nothing
+  while it is off. A caller that formats a detail line itself checks `console_details( )` first.
+  A game test that reads such lines turns the row on with `+p2sr_setting_on console_details`.
 
 ### Errors and types
 - Report errors through `bool` returns and fail closed. No `assert`. Use `static_assert` for ABI

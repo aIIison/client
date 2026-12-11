@@ -56,6 +56,9 @@ namespace p2sr {
 		std::vector< std::pair< console_color, std::string > > g_pending;
 		std::uint32_t                                          g_main_thread{ };
 
+		// Show client details; read from any thread.
+		std::atomic_bool g_details{ };
+
 		bool on_main_thread( ) noexcept {
 			return g_main_thread == 0 || os::current_thread_id( ) == g_main_thread;
 		}
@@ -68,6 +71,12 @@ namespace p2sr {
 
 			const std::lock_guard lock{ g_pending_mutex };
 			g_pending.emplace_back( color, text );
+		}
+
+		void print_arguments( const char* format, va_list arguments ) {
+			char buffer[ 4096 ];
+			std::vsnprintf( buffer, sizeof( buffer ), format, arguments );
+			emit( console_color::normal, buffer );
 		}
 
 	}
@@ -96,16 +105,37 @@ namespace p2sr {
 	}
 
 	void console_print( const char* format, ... ) {
-		char    buffer[ 4096 ];
-		va_list args;
-		va_start( args, format );
-		std::vsnprintf( buffer, sizeof( buffer ), format, args );
-		va_end( args );
-		emit( console_color::normal, buffer );
+		va_list arguments;
+		va_start( arguments, format );
+		print_arguments( format, arguments );
+		va_end( arguments );
 	}
 
 	void console_print_line( void*, const char* line ) {
 		console_print( "%s\n", line );
+	}
+
+	void set_console_details( bool shown ) noexcept {
+		g_details.store( shown, std::memory_order_relaxed );
+	}
+
+	bool console_details( ) noexcept {
+		return g_details.load( std::memory_order_relaxed );
+	}
+
+	void console_detail( const char* format, ... ) {
+		if( !console_details( ) )
+			return;
+
+		va_list arguments;
+		va_start( arguments, format );
+		print_arguments( format, arguments );
+		va_end( arguments );
+	}
+
+	void console_detail_line( void*, const char* line ) {
+		if( console_details( ) )
+			console_print( "%s\n", line );
 	}
 
 }

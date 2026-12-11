@@ -26,7 +26,7 @@ namespace p2sr::recorded_partner {
 
 	void print_view_check( const char* name, const char* what, const view_check_t& check ) {
 		if( check.m_samples == 0 ) {
-			console_print( "[p2sr] %s: %s: not known\n", name, what );
+			console_detail( "[p2sr] %s: %s: not known\n", name, what );
 			return;
 		}
 		const double samples = static_cast< double >( check.m_samples );
@@ -35,9 +35,9 @@ namespace p2sr::recorded_partner {
 			if( check.m_apart[ shift + view_check_lags ] < check.m_apart[ closest + view_check_lags ] )
 				closest = shift;
 		}
-		console_print( "[p2sr] %s: %s against the run's view, %u ticks: %.2f degrees apart on average, %.2f at most; pitch %+.2f and yaw %+.2f off on average; "
-		               "closest to the run's view %d ticks %s (%.2f apart)\n",
-		               name, what, check.m_samples, check.m_apart[ view_check_lags ] / samples, static_cast< double >( check.m_most ), check.m_pitch / samples,
-		               check.m_yaw / samples, closest < 0 ? -closest : closest, closest < 0 ? "earlier" : "later", check.m_apart[ closest + view_check_lags ] / samples );
+		console_detail( "[p2sr] %s: %s against the run's view, %u ticks: %.2f degrees apart on average, %.2f at most; pitch %+.2f and yaw %+.2f off on average; "
+		                "closest to the run's view %d ticks %s (%.2f apart)\n",
+		                name, what, check.m_samples, check.m_apart[ view_check_lags ] / samples, static_cast< double >( check.m_most ), check.m_pitch / samples,
+		                check.m_yaw / samples, closest < 0 ? -closest : closest, closest < 0 ? "earlier" : "later", check.m_apart[ closest + view_check_lags ] / samples );
 	}
 }

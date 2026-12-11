@@ -95,7 +95,7 @@ namespace p2sr {
 		if( panel->IsConsoleVisible( ) && take( ) )
 			panel->Hide( );
 
-		console_print( "[p2sr] console: the console key opens the client's console\n" );
+		console_detail( "[p2sr] console: the console key opens the client's console\n" );
 		return true;
 	}
 

@@ -94,7 +94,7 @@ namespace p2sr {
 			return false;
 		}
 
-		console_print( "[p2sr] pause_menu: Esc in a level opens the client's pause menu\n" );
+		console_detail( "[p2sr] pause_menu: Esc in a level opens the client's pause menu\n" );
 		return true;
 	}
 
