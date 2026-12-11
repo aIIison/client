@@ -11,7 +11,8 @@
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
 // settings screen over a fake config (sample_settings.cpp) instead; --menu
 // the main menu over a sample store (sample_menu.cpp). With --settings,
-// --switch <page> opens a Settings page (-1 the list) two frames before
+// --in-map shows it as while a map is loaded, the Crosshair section locked
+// (#1012); --switch <page> opens a Settings page (-1 the list) two frames before
 // --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
 // e.g. --probe settings "type 1 -0.5" types into the first number field (0 is
 // the search). --mid dropdown|toast|hover X Y|close|section NAME|keys LIST opens

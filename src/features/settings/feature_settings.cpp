@@ -379,7 +379,7 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::set_condition( setting_id_t setting, condition_t condition ) {
 		const feature_t which = feature_of( setting );
-		if( !m_installed || m_conditions_id == invalid_setting || !( which == feature_t::count ? plain_row( setting ) : conditional_row( which ) ) )
+		if( !m_installed || m_conditions_id == invalid_setting || !( which == feature_t::count ? plain_row( setting ) : conditional_row( which ) ) || section_lock( setting ) )
 			return false;
 
 		// the listener reads the list back and applies what changed.
@@ -391,8 +391,27 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	const char* FeatureSettings::section_lock( setting_id_t setting ) const noexcept {
+		if( !m_installed || !m_locked_section || setting == invalid_setting )
+			return nullptr;
+
+		const setting_info_t* info = m_config->info( setting );
+		return info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 ? m_locked_note : nullptr;
+	}
+
+	void FeatureSettings::heading_state( void* context, const char* section, char* note, std::size_t size ) {
+		const auto& self = *static_cast< const FeatureSettings* >( context );
+		if( self.m_locked_section && section && std::strcmp( section, self.m_locked_section ) == 0 )
+			copy_text( note, size, self.m_locked_note );
+	}
+
+	const char* FeatureSettings::section_lock( feature_t which ) const noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		return index < feature_count ? section_lock( m_ids[ index ] ) : nullptr;
+	}
+
 	bool FeatureSettings::hold( setting_id_t setting, hold_t hold ) {
-		if( !( offers( setting ) & row_offer::hold_binds ) )
+		if( !( offers( setting ) & row_offer::hold_binds ) || section_lock( setting ) )
 			return false;
 
 		const feature_t which = feature_of( setting );
@@ -555,8 +574,16 @@ namespace p2sr::settings {
 			return true;
 		};
 
+		// a locked section (#1012): the row keeps the value it has and only
+		// fades; the note is once under the heading (heading_state).
+		const auto section_locked = [ & ] {
+			return self.section_lock( setting ) != nullptr;
+		};
+
 		const feature_t which = self.feature_of( setting );
 		if( which == feature_t::count ) {
+			if( section_locked( ) )
+				return true;
 			const setting_info_t* info = self.m_config->info( setting );
 			elsewhere( info && info->m_type == setting_type_t::toggle );
 			return false;
@@ -571,6 +598,8 @@ namespace p2sr::settings {
 			copy_text( note, size, "Practice mode only: switch with Run / Practice in the pause menu" );
 			return true;
 		}
+		if( section_locked( ) )
+			return true;
 		// a row that doesn't act here says so first: its value isn't used.
 		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
 			return false;

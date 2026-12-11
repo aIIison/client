@@ -33,6 +33,18 @@ the server's Steam connection failing and through Steam answering too late.
 guest; reason 3 drops as in the game. `docs/re/server_fixes.md` and the wiki's Settings and
 What-counts-as-a-legal-run pages say so.
 
+### 2026-12-11 · maintainer · The crosshair settings lock while a map is loaded
+**Decision:** The speedrun moderators asked that the crosshair can't change during a run. The
+maintainer chose a wider rule than Run mode only: in every mode the crosshair and portal
+indicator settings are locked while a map is loaded and are changed only from the main menu. The
+Settings rows show as locked with a note saying so, a bind or command that would change one is
+refused with one console line, the pictures folder isn't read again in a map, and what was in
+force when the map loaded stays until it unloads.
+**Means:** #1012: `FeatureSettings::lock_section` locks the Crosshair section from map load to
+level end; `p2sr_feature`, the setting binds and the hold binds are refused with the note; the
+crosshair lists its folder only at the menu. Game tests that change the crosshair in a map turn
+the lock off with the test-only `p2sr_test_crosshair_lock 0`. Wiki: Settings.
+
 ### 2026-12-11 · maintainer · Only approved modpacks load in Run mode
 **Decision:** The maintainer approved working on the speedrun moderators' modpack request: any
 modpack keeps loading in Practice mode, but Run mode loads only modpacks the moderators

@@ -1,6 +1,7 @@
 #include "sandbox_common.h"
 
 #include "os.h"
+#include "crosshair/crosshair.h"
 #include "sample_settings.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -46,7 +47,9 @@ namespace p2sr::sandbox {
 					options.m_settings_section = arguments[ ++index ];
 				if( index + 1 < count && arguments[ index + 1 ][ 0 ] >= '1' && arguments[ index + 1 ][ 0 ] <= '9' )
 					options.m_settings_subsection = std::atoi( arguments[ ++index ] );
-			} else if( argument == "--menu" )
+			} else if( argument == "--in-map" )
+				options.m_in_map = true;
+			else if( argument == "--menu" )
 				options.m_menu = true;
 			else if( argument == "--invite" )
 				options.m_invite = true;
@@ -358,6 +361,7 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
 			// the rows' menus (#609), with one row limited to where it acts; a
 			// bind opens the sample Controls page at its row, waiting for a key.
 			settings::RowMenu::source_t row_menu{ };
@@ -381,6 +385,9 @@ namespace p2sr::sandbox {
 			};
 			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
 			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
+			// --in-map: a map is loaded, so the Crosshair section is locked (#1012).
+			if( m_options.m_in_map )
+				m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
 			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
 			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
