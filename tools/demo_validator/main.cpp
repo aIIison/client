@@ -1,0 +1,142 @@
+#include "blake3.h"
+#include "demos/stamp_format.h"
+#include "files.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+#include <string>
+#include <vector>
+
+// demo_validator [--approved <file>] [--allow-development] <demo>...:
+// checks demos against the speedrun moderators' Plugin Demo Data format the
+// way their verifier does (docs/verification.md, "Checking a demo"): exactly
+// one PLUGIN_SIGNATURE after the stop whose signature holds under the
+// client's release key, every loaded-plugin record entry in its summary,
+// every PLUGIN_DATA from a name the record in effect lists, nothing on
+// another callback or at a negative tick, and none of SAR's legacy
+// messages. With --approved, every library the summary lists must also be
+// on the list: one "<blake3 hex> <file name>" per line, '#' starts a
+// comment. A development build's signature passes only with
+// --allow-development. Exit 0 when every demo passes, 1 when one fails, 2
+// for a usage error.
+namespace {
+	using namespace p2sr;
+	namespace stamp = demos::stamp;
+
+	struct approved_t {
+		std::string m_hash;
+		std::string m_file;
+	};
+
+	bool read_approved( const char* path, std::vector< approved_t >& approved ) {
+		std::string text;
+		if( !read_file( path, text, 16 * 1024 * 1024 ) )
+			return false;
+
+		std::istringstream lines{ text };
+		std::string        line;
+		while( std::getline( lines, line ) ) {
+			const std::size_t comment = line.find( '#' );
+			std::istringstream fields{ line.substr( 0, comment ) };
+			approved_t         entry;
+			if( !( fields >> entry.m_hash ) )
+				continue;
+			std::getline( fields >> std::ws, entry.m_file );
+			std::transform( entry.m_hash.begin( ), entry.m_hash.end( ), entry.m_hash.begin( ), []( unsigned char character ) {
+				return static_cast< char >( character >= 'A' && character <= 'F' ? character - 'A' + 'a' : character );
+			} );
+			approved.push_back( std::move( entry ) );
+		}
+
+		return true;
+	}
+
+	const char* signed_text( stamp::signed_t signed_state ) noexcept {
+		switch( signed_state ) {
+		case stamp::signed_t::release:
+			return "valid (release key)";
+		case stamp::signed_t::development:
+			return "valid (development key)";
+		case stamp::signed_t::invalid:
+			return "INVALID";
+		case stamp::signed_t::missing:
+			break;
+		}
+		return "missing";
+	}
+
+	bool validate( const char* path, const std::vector< approved_t >* approved, bool allow_development ) {
+		stamp::report_t report;
+		if( !stamp::read_file( path, report ) ) {
+			std::printf( "%s: FAIL\n  not a demo whose frames read to their stop\n", path );
+			return false;
+		}
+
+		std::vector< std::string > problems = report.m_problems;
+		if( report.m_signed == stamp::signed_t::development && !allow_development )
+			problems.emplace_back( "signed with the development key, which only development builds have" );
+		if( approved ) {
+			for( const stamp::plugin_entry_t& entry : report.m_summary ) {
+				const std::string hash  = blake3_hex( entry.m_hash );
+				const bool        known = std::any_of( approved->begin( ), approved->end( ), [ & ]( const approved_t& item ) {
+                    return item.m_hash == hash;
+                } );
+				if( !known )
+					problems.push_back( "not approved: " + std::string( stamp::kind_name( entry.m_kind ) ) + " " + ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " +
+					                    hash );
+			}
+		}
+
+		const bool passed = stamp::valid( report ) && problems.empty( );
+		std::printf( "%s: %s\n  signature: %s, client binaries %08x\n", path, passed ? "PASS" : "FAIL", signed_text( report.m_signed ), static_cast< unsigned >( report.m_client_crc ) );
+		for( const stamp::plugin_entry_t& entry : report.m_summary )
+			std::printf( "  library: %s %s%s%s %s\n", stamp::kind_name( entry.m_kind ), entry.m_name.c_str( ), entry.m_name.empty( ) ? "" : " ", entry.m_file.c_str( ),
+			             blake3_hex( entry.m_hash ).c_str( ) );
+		std::vector< std::string > names;
+		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
+			if( std::find( names.begin( ), names.end( ), message.m_name ) == names.end( ) )
+				names.push_back( message.m_name );
+		}
+		std::printf( "  %u records, %u client messages", static_cast< unsigned >( report.m_records.size( ) ), static_cast< unsigned >( report.m_entries.size( ) ) );
+		for( const std::string& name : names )
+			std::printf( ", data from %s", name.c_str( ) );
+		std::printf( "\n" );
+		for( const std::string& problem : problems )
+			std::printf( "  problem: %s\n", problem.c_str( ) );
+
+		return passed;
+	}
+}
+
+int main( int count, char** arguments ) {
+	std::vector< approved_t > approved;
+	bool                      use_approved{ }, allow_development{ };
+	std::vector< const char* > demos;
+	for( int index = 1; index < count; ++index ) {
+		if( std::strcmp( arguments[ index ], "--approved" ) == 0 && index + 1 < count ) {
+			if( !read_approved( arguments[ ++index ], approved ) ) {
+				std::fprintf( stderr, "demo_validator: %s couldn't be read\n", arguments[ index ] );
+				return 2;
+			}
+			use_approved = true;
+		} else if( std::strcmp( arguments[ index ], "--allow-development" ) == 0 )
+			allow_development = true;
+		else if( arguments[ index ][ 0 ] == '-' && arguments[ index ][ 1 ] == '-' ) {
+			demos.clear( );
+			break;
+		} else
+			demos.push_back( arguments[ index ] );
+	}
+	if( demos.empty( ) ) {
+		std::fprintf( stderr, "usage: demo_validator [--approved <file>] [--allow-development] <demo>...\n" );
+		return 2;
+	}
+
+	bool all = true;
+	for( const char* demo : demos )
+		all = validate( demo, use_approved ? &approved : nullptr, allow_development ) && all;
+
+	return all ? 0 : 1;
+}

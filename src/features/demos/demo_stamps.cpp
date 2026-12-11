@@ -163,6 +163,19 @@ namespace p2sr::demos {
 			                       stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
 		                       },
 		                       this ) &&
+		                   events.add_listener< client_shutdown_event_t >(
+		                       []( void* context, const client_shutdown_event_t& ) {
+			                       // the game quits: the engine stopped a recording
+			                       // still running just before, and its signature is
+			                       // appended now, before the process can end. the
+			                       // worker's hashing stops short; signatures don't.
+			                       auto* stamps   = static_cast< DemoStamps* >( context );
+			                       stamps->m_stop = true;
+			                       if( stamps->m_sources.m_files )
+				                       stamps->m_sources.m_files->flush( );
+			                       stamps->m_hashing.flush( );
+		                       },
+		                       this ) &&
 		                   events.add_listener< level_end_event_t >(
 		                       []( void* context, const level_end_event_t& ) {
 			                       auto* stamps = static_cast< DemoStamps* >( context );

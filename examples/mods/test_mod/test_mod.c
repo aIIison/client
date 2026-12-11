@@ -67,10 +67,19 @@ static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* p
 	}
 }
 
+// each demo file starts with the mod's own message (1.2).
+static void P2SR_CALL on_demo_data( void* context ) {
+	(void)context;
+	g_api->write_demo_data( g_mod, "test_mod start", 14 );
+}
+
 static void P2SR_CALL on_command( void* context, int32_t count, const char* const* arguments ) {
 	(void)context;
 	++g_commands;
 	store_number( "commands", g_commands );
+	// and one more while a demo records, at the command's tick.
+	if( g_api->demo_recording( g_mod ) )
+		g_api->write_demo_data( g_mod, "test_mod count", 14 );
 	if( count > 1 )
 		g_api->store_set( g_mod, "command_argument", arguments[ 1 ] );
 }
@@ -252,6 +261,16 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += api->store_get( mod, "nothing", text, sizeof( text ) ) != -1;
 	failures += !api->store_set( mod, "removed", "x" );
 	failures += !api->store_set( mod, "removed", NULL );
+
+	// demo data (1.2): a name of its own, once; nothing records yet. A
+	// client without a demo data host refuses the name, so that only counts
+	// as a failure when the second claim goes through.
+	store_number( "demo_data_name", api->register_demo_data( mod, "TestMod", 1 ) );
+	failures += api->register_demo_data( mod, "TestMod2", 1 ) != P2SR_FALSE;
+	failures += api->register_demo_data( mod, "SAR", 1 ) != P2SR_FALSE;
+	failures += api->demo_recording( mod ) != P2SR_FALSE;
+	failures += api->write_demo_data( mod, "x", 1 ) != P2SR_FALSE;
+	api->set_demo_data_callback( mod, on_demo_data, NULL );
 
 	store_number( "init_failures", failures );
 	api->log( mod, P2SR_LOG_WARNING, failures ? "some calls failed" : "every call answered as expected" );

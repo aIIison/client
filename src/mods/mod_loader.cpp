@@ -671,7 +671,9 @@ namespace p2sr::mods {
 		static p2sr_bool_t P2SR_CALL write_demo_data( p2sr_mod_t* mod, const void* data, std::uint32_t size ) {
 			instance_t*            instance = of( mod );
 			demos::PluginDataHost* host     = instance ? services( instance ).m_demo_data : nullptr;
-			return host && size <= P2SR_DEMO_DATA_MAX && host->write( instance->m_library_path.c_str( ), data, size ) ? P2SR_TRUE : P2SR_FALSE;
+			// a practice-only mod in Run mode is off: it writes nothing.
+			return host && size <= P2SR_DEMO_DATA_MAX && instance->m_loader->allowed( *instance ) && host->write( instance->m_library_path.c_str( ), data, size ) ? P2SR_TRUE
+			                                                                                                                                                 : P2SR_FALSE;
 		}
 
 		static void P2SR_CALL set_demo_data_callback( p2sr_mod_t* mod, p2sr_demo_data_fn_t callback, void* context ) {

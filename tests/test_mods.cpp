@@ -4,6 +4,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "demos/plugin_data_host.h"
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
@@ -235,6 +236,42 @@ namespace p2sr::tests {
 			std::map< std::string, std::string > m_cvars;
 		};
 
+		// the demo stamps as the mod API's demo data reaches them (1.2): one
+		// name per library, the first claim only.
+		class FakeDemoData final : public demos::PluginDataHost {
+		public:
+			bool register_name( const char* library, const char* name, std::uint8_t ) override {
+				if( m_names > 0 )
+					return false;
+				++m_names;
+				m_library = library;
+				m_name    = name;
+				return true;
+			}
+
+			bool write( const char*, const void*, std::size_t ) override {
+				return false;
+			}
+
+			bool recording( ) const override {
+				return false;
+			}
+
+			void set_start_listener( start_fn_t listener, void* ) override {
+				m_start = listener != nullptr;
+			}
+
+			void libraries_changed( ) override {
+				++m_changes;
+			}
+
+			std::string m_library;
+			std::string m_name;
+			int         m_names{ };
+			int         m_changes{ };
+			bool        m_start{ };
+		};
+
 		// a user data folder in the temp directory with test_mod (the real
 		// built library) and mods that must not load.
 		struct mod_folder_t {
@@ -332,12 +369,14 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ).c_str( ) ) )
 				return false;
 
+			FakeDemoData         demo_data;
 			mods::mod_services_t services{ };
 			services.m_events      = &events;
 			services.m_config      = &config;
 			services.m_store       = &store;
 			services.m_ui          = &ui;
 			services.m_console     = &console;
+			services.m_demo_data   = &demo_data;
 			const std::string user = folder.path( );
 			services.m_user_data   = user.c_str( );
 			services.m_mode        = run_mode_t::run;
@@ -376,7 +415,9 @@ namespace p2sr::tests {
 			const bool         init  = stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 && console.m_cvars[ "test_mod_speed" ] == "7" &&
 			                  jumps != invalid_setting && config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 && stored( store, "hello" ) == "world" &&
 			                  stored( store, "removed" ) == "(none)" && stored( store, "run_mode" ) == "0" && ui.showing( "test_mod_about" ) == false &&
-			                  log.find( "[p2sr:test_mod] init" ) != std::string::npos && log.find( "every call answered as expected" ) != std::string::npos;
+			                  log.find( "[p2sr:test_mod] init" ) != std::string::npos && log.find( "every call answered as expected" ) != std::string::npos &&
+			                  stored( store, "demo_data_name" ) == "1" && demo_data.m_names == 1 && demo_data.m_name == "TestMod" &&
+			                  demo_data.m_library.find( "test_mod" ) != std::string::npos && demo_data.m_start && demo_data.m_changes >= 1;
 			if( !init ) {
 				std::printf( "  init_failures=%s\n%s", stored( store, "init_failures" ).c_str( ), log.c_str( ) );
 				return false;

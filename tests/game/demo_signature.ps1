@@ -87,11 +87,10 @@ $copy = @(Get-Report 'patched\.dem$')
 $attemptText = ($attempt | Select-Object -First 10) -join ' | '
 $copyText = ($copy | Select-Object -First 4) -join ' | '
 Test-Check 'the verify command read the attempt''s demo' ($attempt.Count -gt 1) $attemptText
-Test-Check 'the attempt''s checksum matches' (@($attempt -match '^\[p2sr\]   checksum: matches').Count -eq 1) $attemptText
-Test-Check 'the attempt is signed by a development build' (@($attempt -match '^\[p2sr\]   signature: development build$').Count -eq 1) $attemptText
-Test-Check 'the signed fields are there' (@($attempt -match '^\[p2sr\]   signed: p2sr_build = development$').Count -eq 1 -and @($attempt -match '^\[p2sr\]   signed: p2sr_badge = ').Count -eq 1) $attemptText
+Test-Check 'the attempt is signed by a development build' (@($attempt -match '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1) $attemptText
+Test-Check 'the attempt follows the format' (@($attempt -match '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1) $attemptText
 Test-Check 'the patched copy was made' (Test-Path -LiteralPath $patched) $patched
-Test-Check 'the patched copy is invalid' (@($copy -match '^\[p2sr\]   signature: invalid \(edited after sealing\)$').Count -eq 1) $copyText
+Test-Check 'the patched copy is invalid' (@($copy -match '^\[p2sr\]   signature: invalid \(edited after signing\), client binaries [0-9a-f]{8}$').Count -eq 1) $copyText
 
 if ($failed) {
     Write-Host "user data kept in $data"
