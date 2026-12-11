@@ -1,6 +1,7 @@
 #include "boot_hooks.h"
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "boot_update.h"
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
@@ -184,6 +185,47 @@ namespace p2sr::boot {
 			return os::user_data_folder( parse_launch_options( arguments ).m_data );
 		}
 
+		// starts the p2sr.exe an update just put in place, with this
+		// process's command line and window state, and waits for it: whoever
+		// started this one (Steam, a shortcut) still sees one game that ends
+		// when the game ends. a job takes the new process down with this one.
+		int run_updated( const std::string& boot_path ) {
+			STARTUPINFOW own{ };
+			GetStartupInfoW( &own );
+			STARTUPINFOW startup{ };
+			startup.cb          = sizeof( startup );
+			startup.dwFlags     = own.dwFlags & STARTF_USESHOWWINDOW;
+			startup.wShowWindow = own.wShowWindow;
+
+			const HANDLE                         job = CreateJobObjectW( nullptr, nullptr );
+			JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{ };
+			limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+			if( job )
+				SetInformationJobObject( job, JobObjectExtendedLimitInformation, &limits, sizeof( limits ) );
+
+			std::wstring        command_line = GetCommandLineW( );
+			PROCESS_INFORMATION process{ };
+			if( !CreateProcessW( os::to_wide( boot_path ).c_str( ), command_line.data( ), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &startup, &process ) ) {
+				const DWORD error = GetLastError( );
+				if( job )
+					CloseHandle( job );
+				return fail( "P2SR Client was updated, but the new p2sr.exe couldn't start: " + os::system_error_text( error ) + ".\n\nStart P2SR Client again." );
+			}
+			if( !job || !AssignProcessToJobObject( job, process.hProcess ) )
+				write_log( "[p2sr] the updated p2sr.exe runs outside a job: %s", os::system_error_text( GetLastError( ) ).c_str( ) );
+			ResumeThread( process.hThread );
+			CloseHandle( process.hThread );
+			WaitForSingleObject( process.hProcess, INFINITE );
+			DWORD code = 1;
+			GetExitCodeProcess( process.hProcess, &code );
+			CloseHandle( process.hProcess );
+			write_log( "[p2sr] the updated p2sr.exe exited with %lu", static_cast< unsigned long >( code ) );
+			if( job )
+				CloseHandle( job );
+
+			return static_cast< int >( code );
+		}
+
 		int boot( HINSTANCE instance, int show ) {
 			// read before the hooks go in; afterwards these report the game.
 			const std::string own_command_line = os::to_utf8( GetCommandLineW( ) );
@@ -194,6 +236,18 @@ namespace p2sr::boot {
 			write_log( "[p2sr] command line: %s", own_command_line.c_str( ) );
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
+
+			// a staged update (#1028) goes in before anything is loaded; the
+			// new p2sr.exe then starts over with the same command line, so
+			// the new boot step runs with the new core.
+			std::string   update_version, update_problem;
+			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr.exe", "p2sr_core.dll", update_version, update_problem );
+			if( update == apply_t::applied ) {
+				write_log( "[p2sr] update %s installed; starting it", update_version.c_str( ) );
+				return run_updated( client_folder + "\\p2sr.exe" );
+			}
+			if( update == apply_t::failed )
+				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", update_version.c_str( ), update_problem.c_str( ) );
 
 			// the game folder: from the command line when it names portal2.exe,
 			// else (the shortcut, or a non-Steam game in Steam) from Steam's

@@ -1,37 +1,56 @@
+#include "boot_update.h"
+#include "demos/demo_signature.h"
 #include "events.h"
+#include "files.h"
 #include "leaderboard.h"
 #include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "store.h"
+#include "sha256.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "ui.h"
 #include "update_check/update_check.h"
 
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
-// the update check (#385): versions, the once-a-day rule, the cached answer
-// offline and the client's side on the leaderboard's worker.
+// the update check (#385) and automatic updates (#1028): versions, the
+// once-a-day rule, the cached answer offline, the client's side on the
+// leaderboard's worker, and an update's download, checks, staging and swap
+// against a fake releases API and asset host.
 namespace p2sr::tests {
 	namespace {
 		using namespace update_check;
 
 		// a releases endpoint: answers with body, or with code when it is set.
+		// m_files are the asset host's: a URL listed there gets its body, any
+		// other download a 404.
 		struct fake_releases_t {
-			std::string                m_body;
-			std::int32_t               m_code{ };  // non-zero: an HTTP error
-			bool                       m_offline{ };
-			std::size_t                m_requests{ };
-			std::vector< std::string > m_urls;
-			std::vector< std::string > m_agents;
+			std::string                                          m_body;
+			std::vector< std::pair< std::string, std::string > > m_files;
+			std::int32_t                                         m_code{ };  // non-zero: an HTTP error
+			bool                                                 m_offline{ };
+			std::size_t                                          m_requests{ };
+			std::vector< std::string >                           m_urls;
+			std::vector< std::string >                           m_agents;
 		};
 
+		// one release of GitHub's list, without assets.
+		std::string release_entry( const char* tag, bool prerelease = false, bool draft = false ) {
+			return std::string{ R"({ "tag_name": ")" } + tag + R"(", "draft": )" + ( draft ? "true" : "false" ) + R"(, "prerelease": )" + ( prerelease ? "true" : "false" ) +
+			       R"(, "html_url": "https://github.com/aIIison/client/releases/tag/)" + tag + R"(", "assets": [ ] })";
+		}
+
+		// GitHub's list with one release.
 		std::string release_body( const char* tag ) {
-			return std::string{ R"({ "tag_name": ")" } + tag + R"(", "draft": false, "prerelease": false, "html_url": "https://github.com/aIIison/client/releases/tag/)" + tag + R"(" })";
+			return "[ " + release_entry( tag ) + " ]";
 		}
 
 		os::http_response_t fake_fetch( void* context, const os::http_request_t& request ) {
@@ -50,14 +69,36 @@ namespace p2sr::tests {
 				response.m_code   = releases.m_code;
 				return response;
 			}
-			request.m_sink( request.m_sink_context, releases.m_body.data( ), releases.m_body.size( ) );
+			const std::string* body = &releases.m_body;
+			for( const auto& file : releases.m_files ) {
+				if( file.first == request.m_url )
+					body = &file.second;
+			}
+			if( body == &releases.m_body && std::strstr( request.m_url, "/download/" ) ) {
+				response.m_status = os::http_status_t::http_error;
+				response.m_code   = 404;
+				return response;
+			}
+			if( !request.m_sink( request.m_sink_context, body->data( ), body->size( ) ) ) {
+				response.m_status = os::http_status_t::cancelled;
+				return response;
+			}
 			response.m_status = os::http_status_t::ok;
 			response.m_code   = 200;
 			return response;
 		}
 
 		check_options_t options( fake_releases_t& releases, const char* current, std::int64_t now ) {
-			return { releases_url, "P2SR-Client/test", current, now, &fake_fetch, &releases, nullptr };
+			check_options_t options;
+			options.m_url           = releases_url;
+			options.m_user_agent    = "P2SR-Client/test";
+			options.m_current       = current;
+			options.m_now           = now;
+			options.m_fetch         = &fake_fetch;
+			options.m_fetch_context = &releases;
+			options.m_prereleases   = true;
+
+			return options;
 		}
 
 		int order( const char* a, const char* b ) {
@@ -94,15 +135,534 @@ namespace p2sr::tests {
 			return parsing && ordered && numbers && dev && commit_builds;
 		}
 
-		bool test_parse_release( ) {
-			std::string version, page;
-			const bool  release = parse_release( release_body( "v0.3.1" ), version, page ) && version == "0.3.1" && page == "https://github.com/aIIison/client/releases/tag/v0.3.1";
-			// a page that isn't https is no button; a draft or an unversioned tag is no release.
-			const bool plain_page = parse_release( R"({ "tag_name": "0.3.1", "html_url": "http://example.com/x" })", version, page ) && version == "0.3.1" && page.empty( );
-			const bool refused    = !parse_release( R"({ "tag_name": "v0.3.1", "draft": true })", version, page ) && !parse_release( R"({ "tag_name": "nightly" })", version, page ) &&
-			                     !parse_release( R"({ "message": "Not Found" })", version, page ) && !parse_release( "not json", version, page );
+		// the newest by semver among the releases that aren't drafts,
+		// pre-releases only when they count; the assets an update needs.
+		bool test_parse_releases( ) {
+			const std::string list = "[ " + release_entry( "v0.2.0-rc.1", true ) + ", " + release_entry( "v0.3.0", false, true ) + ", " + release_entry( "v0.1.0" ) + ", " +
+			                         release_entry( "v0.1.0-beta.1", true ) + ", " + release_entry( "nightly" ) + " ]";
+			release_t release;
+			bool      ok = parse_releases( list, true, nullptr, release ) && release.m_version == "0.2.0-rc.1" && release.m_prerelease &&
+			          release.m_page == "https://github.com/aIIison/client/releases/tag/v0.2.0-rc.1";
+			ok = ok && parse_releases( list, false, nullptr, release ) && release.m_version == "0.1.0" && !release.m_prerelease;
+			// only pre-releases, with pre-releases off: none.
+			ok = ok && !parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", false, nullptr, release ) &&
+			     parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", true, nullptr, release ) && release.m_version == "0.1.0-beta.1";
+			// a page that isn't https is no button; an object, not a list, or no versions is no release.
+			ok = ok && parse_releases( R"([ { "tag_name": "0.3.1", "html_url": "http://example.com/x" } ])", true, nullptr, release ) && release.m_version == "0.3.1" &&
+			     release.m_page.empty( ) && !parse_releases( release_entry( "v0.3.1" ), true, nullptr, release ) &&
+			     !parse_releases( R"({ "message": "Not Found" })", true, nullptr, release ) && !parse_releases( "not json", true, nullptr, release ) &&
+			     !parse_releases( "[ ]", true, nullptr, release );
 
-			return release && plain_page && refused;
+			// this OS's package, the checksums and their signature.
+			const std::string base   = "https://github.com/aIIison/client/releases/download/v0.2.0/";
+			const std::string assets = R"([ { "tag_name": "v0.2.0", "html_url": "https://github.com/aIIison/client/releases/tag/v0.2.0", "assets": [ { "name": "p2sr-client-0.2.0-linux-x86.tar.gz", "browser_download_url": ")" +
+			                           base + R"(p2sr-client-0.2.0-linux-x86.tar.gz" }, { "name": "p2sr-client-0.2.0-win32.zip", "browser_download_url": ")" + base +
+			                           R"(p2sr-client-0.2.0-win32.zip" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" + base +
+			                           R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" + base + R"(SHA256SUMS.txt.sig" } ] } ])";
+			ok = ok && parse_releases( assets, true, &windows_package, release ) && release.m_package_url == base + "p2sr-client-0.2.0-win32.zip" &&
+			     release.m_sums_url == base + "SHA256SUMS.txt" && release.m_signature_url == base + "SHA256SUMS.txt.sig";
+			ok = ok && parse_releases( assets, true, &linux_package, release ) && release.m_package_url == base + "p2sr-client-0.2.0-linux-x86.tar.gz";
+			ok = ok && &package_for( "C:/x/p2sr_core.dll" ) == &windows_package && &package_for( "/x/p2sr_core.so" ) == &linux_package &&
+			     package_name( windows_package, "0.2.0" ) == "p2sr-client-0.2.0-win32.zip";
+
+			return ok;
+		}
+
+		// ---- packages ---------------------------------------------------------
+
+		struct packed_t {
+			std::string m_path;
+			std::string m_data;
+			bool        m_executable{ };
+		};
+
+		void put16( std::string& out, std::uint32_t value ) {
+			out += static_cast< char >( value & 0xff );
+			out += static_cast< char >( value >> 8 & 0xff );
+		}
+
+		void put32( std::string& out, std::uint32_t value ) {
+			put16( out, value & 0xffff );
+			put16( out, value >> 16 );
+		}
+
+		// raw deflate made of stored blocks: valid deflate any reader takes.
+		std::string deflate_stored( const std::string& data ) {
+			std::string out;
+			std::size_t at = 0;
+			do {
+				const std::size_t length = data.size( ) - at < 65535 ? data.size( ) - at : 65535;
+				out += static_cast< char >( at + length == data.size( ) ? 1 : 0 );
+				put16( out, static_cast< std::uint32_t >( length ) );
+				put16( out, static_cast< std::uint32_t >( ~length & 0xffff ) );
+				out.append( data, at, length );
+				at += length;
+			} while( at < data.size( ) );
+
+			return out;
+		}
+
+		// one zip header's fixed part: version, flags, method, time, CRC-32 and sizes.
+		void zip_fields( std::string& out, bool deflate, std::uint32_t crc, std::size_t packed, std::size_t size ) {
+			put16( out, 20 );
+			put16( out, 0 );
+			put16( out, deflate ? 8 : 0 );
+			put32( out, 0 );
+			put32( out, crc );
+			put32( out, static_cast< std::uint32_t >( packed ) );
+			put32( out, static_cast< std::uint32_t >( size ) );
+		}
+
+		// a zip with each file deflated (or stored), as Compress-Archive makes them.
+		std::string make_zip( const std::vector< packed_t >& files, bool deflate = true ) {
+			std::string out, directory;
+			for( const packed_t& file : files ) {
+				const std::string   body   = deflate ? deflate_stored( file.m_data ) : file.m_data;
+				const std::uint32_t crc    = crc32( file.m_data.data( ), file.m_data.size( ) );
+				const std::uint32_t offset = static_cast< std::uint32_t >( out.size( ) );
+				put32( out, 0x04034b50 );
+				zip_fields( out, deflate, crc, body.size( ), file.m_data.size( ) );
+				put16( out, static_cast< std::uint32_t >( file.m_path.size( ) ) );
+				put16( out, 0 );
+				out += file.m_path + body;
+
+				put32( directory, 0x02014b50 );
+				put16( directory, 20 );
+				zip_fields( directory, deflate, crc, body.size( ), file.m_data.size( ) );
+				put16( directory, static_cast< std::uint32_t >( file.m_path.size( ) ) );
+				for( int field = 0; field < 4; ++field )
+					put16( directory, 0 );
+				put32( directory, 0 );
+				put32( directory, offset );
+				directory += file.m_path;
+			}
+			const std::uint32_t start = static_cast< std::uint32_t >( out.size( ) );
+			out += directory;
+			put32( out, 0x06054b50 );
+			put16( out, 0 );
+			put16( out, 0 );
+			put16( out, static_cast< std::uint32_t >( files.size( ) ) );
+			put16( out, static_cast< std::uint32_t >( files.size( ) ) );
+			put32( out, static_cast< std::uint32_t >( directory.size( ) ) );
+			put32( out, start );
+			put16( out, 0 );
+
+			return out;
+		}
+
+		// a tar header's octal field, NUL-terminated.
+		void octal_field( std::string& header, std::size_t at, std::size_t size, std::uint64_t value ) {
+			for( std::size_t index = size - 1; index-- > 0; value >>= 3 )
+				header[ at + index ] = static_cast< char >( '0' + ( value & 7 ) );
+		}
+
+		void add_tar_entry( std::string& tar, const std::string& name, const std::string& data, char type, std::uint32_t mode ) {
+			std::string header( 512, '\0' );
+			header.replace( 0, name.size( ) < 99 ? name.size( ) : 99, name, 0, 99 );
+			octal_field( header, 100, 8, mode );
+			octal_field( header, 124, 12, data.size( ) );
+			header[ 156 ] = type;
+			header.replace( 257, 6, "ustar", 6 );
+			tar += header + data + std::string( ( 512 - data.size( ) % 512 ) % 512, '\0' );
+		}
+
+		// a .tar.gz as `tar -czf out -C stage .` makes it: ./ paths, a
+		// folder entry, a GNU long name when a path doesn't fit.
+		std::string make_tar_gz( const std::vector< packed_t >& files ) {
+			std::string tar;
+			add_tar_entry( tar, "./", { }, '5', 0755 );
+			for( const packed_t& file : files ) {
+				const std::string name = "./" + file.m_path;
+				if( name.size( ) > 99 )
+					add_tar_entry( tar, "././@LongLink", name + '\0', 'L', 0644 );
+				add_tar_entry( tar, name, file.m_data, '0', file.m_executable ? 0755 : 0644 );
+			}
+			tar += std::string( 1024, '\0' );
+
+			std::string out{ "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03", 10 };
+			out += deflate_stored( tar );
+			put32( out, crc32( tar.data( ), tar.size( ) ) );
+			put32( out, static_cast< std::uint32_t >( tar.size( ) ) );
+
+			return out;
+		}
+
+		bool collect( void* context, const package_file_t& file ) {
+			static_cast< std::vector< package_file_t >* >( context )->push_back( file );
+			return true;
+		}
+
+		// zip and tarball, both read back file by file; damage and paths
+		// that leave the package are refused.
+		bool test_packages( ) {
+			const std::string             long_name = "ui/" + std::string( 120, 'a' ) + ".rml";
+			const std::vector< packed_t > files{
+			    { "p2sr.exe", std::string( 70000, 'x' ) + "end", true },
+			    { "ui/theme/theme.rcss", "body { }", false },
+			    { "empty.txt", "", false },
+			};
+			std::vector< package_file_t > read;
+			std::string                   problem;
+			bool                          ok = read_zip( make_zip( files ), &collect, &read, problem ) && read.size( ) == 3 && read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_data == files[ 0 ].m_data &&
+			          read[ 1 ].m_path == "ui/theme/theme.rcss" && read[ 1 ].m_data == "body { }" && read[ 2 ].m_data.empty( ) && !read[ 0 ].m_executable;
+			read.clear( );
+			ok = ok && read_zip( make_zip( files, false ), &collect, &read, problem ) && read.size( ) == 3 && read[ 0 ].m_data == files[ 0 ].m_data;
+
+			// Windows PowerShell's backslashes read as folders.
+			read.clear( );
+			ok = ok && read_zip( make_zip( { { "ui\\menu.rml", "<rml/>", false } } ), &collect, &read, problem ) && read.size( ) == 1 && read[ 0 ].m_path == "ui/menu.rml";
+
+			std::vector< packed_t > tar_files = files;
+			tar_files.push_back( { long_name, "long", false } );
+			read.clear( );
+			ok = ok && read_tar_gz( make_tar_gz( tar_files ), &collect, &read, problem ) && read.size( ) == 4 && read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_executable &&
+			     read[ 0 ].m_data == files[ 0 ].m_data && !read[ 1 ].m_executable && read[ 3 ].m_path == long_name && read[ 3 ].m_data == "long";
+
+			// damage: a flipped byte fails the CRC-32; a cut archive, junk.
+			std::string damaged = make_zip( files, false );
+			damaged[ 40 ] ^= 1;
+			ok      = ok && !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos;
+			damaged = make_tar_gz( tar_files );
+			damaged[ 600 ] ^= 1;
+			ok = ok && !read_tar_gz( damaged, &collect, &read, problem ) && !read_tar_gz( "junk", &collect, &read, problem ) && !read_zip( "junk", &collect, &read, problem ) &&
+			     !read_zip( make_zip( files ).substr( 0, 100 ), &collect, &read, problem );
+
+			// a path out of the package, absolute, or with a drive.
+			for( const char* path : { "../evil.dll", "ui/../../evil.dll", "/etc/evil", "C:/evil.dll", "ui/./x" } ) {
+				ok = ok && !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) && problem.find( "outside" ) != std::string::npos;
+				ok = ok && !read_tar_gz( make_tar_gz( { { path, "x", false } } ), &collect, &read, problem );
+			}
+
+			return ok;
+		}
+
+		// ---- signatures and the asset host --------------------------------
+
+		demos::signature::seed_t test_seed( std::uint8_t first ) {
+			demos::signature::seed_t seed{ };
+			for( std::size_t index = 0; index < seed.size( ); ++index )
+				seed[ index ] = static_cast< std::uint8_t >( first + index );
+			return seed;
+		}
+
+		// SHA256SUMS.txt.sig as the release workflow writes it: 128 hex
+		// digits over the prefix and the checksums' hash.
+		std::string sign_sums( const std::string& sums, const demos::signature::seed_t& seed ) {
+			const std::string message   = signature_prefix + sha256_hex( sums.data( ), sums.size( ) );
+			const auto        signature = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( message.data( ) ), message.size( ) );
+
+			return hex_text( signature.data( ), signature.size( ) ) + "\n";
+		}
+
+		bool test_signatures( ) {
+			const auto        seed = test_seed( 7 );
+			const auto        key  = demos::signature::public_key( seed );
+			const std::string sums = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  p2sr-client-0.2.0-win32.zip\n";
+			const std::string good = sign_sums( sums, seed );
+
+			bool ok = sums_signed( sums, good, key.data( ) );
+			// without the test key only the release key counts; the
+			// development key's seed is public, so its signature never does.
+			const std::string development = sign_sums( sums, demos::signature::development_seed( ) );
+			ok                            = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) && !sums_signed( sums, development, key.data( ) );
+			// other checksums, a flipped bit, a missing or short signature.
+			std::string flipped = good;
+			flipped[ 0 ]        = flipped[ 0 ] == '0' ? '1' : '0';
+			ok                  = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) && !sums_signed( sums, "", key.data( ) ) &&
+			     !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
+			// a signature over the same hash without the prefix (a demo's
+			// kind of message) isn't an update's.
+			const std::string bare = sha256_hex( sums.data( ), sums.size( ) );
+			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ), bare.size( ) );
+			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
+
+			// checksums in sha256sum's text and binary forms.
+			std::string hex;
+			ok = ok && find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) && hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
+			     find_sum( "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789 *b.zip\r\n", "b.zip", hex ) &&
+			     hex == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" && !find_sum( sums, "p2sr-client-0.2.0-win32.zip.sig", hex ) &&
+			     !find_sum( sums, "other.zip", hex );
+
+			// assets: the repo's release downloads, or a test's 127.0.0.1 origin.
+			ok = ok && asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			     !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			     !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
+			     !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) && !asset_allowed( "http://127.0.0.1:8080/x.zip", nullptr ) &&
+			     asset_allowed( "http://127.0.0.1:8080/x.zip", "http://127.0.0.1:8080/" ) && !asset_allowed( "http://127.0.0.1:8081/x.zip", "http://127.0.0.1:8080/" );
+			ok = ok && test_origin( "http://127.0.0.1:8080/releases" ) == "http://127.0.0.1:8080/" && test_origin( "http://localhost:8080/releases" ).empty( ) &&
+			     test_origin( "https://api.github.com/repos/aIIison/client/releases" ).empty( ) && test_origin( "http://127.0.0.1:80a/" ).empty( );
+
+			return ok;
+		}
+
+		// a signed release of version on the fake asset host, with the
+		// client's files in its package.
+		struct fake_release_t {
+			std::string m_list;
+			std::string m_package;
+			std::string m_sums;
+			std::string m_signature;
+		};
+
+		std::string asset_base( const char* version ) {
+			return std::string{ assets_prefix } + "v" + version + "/";
+		}
+
+		fake_release_t fake_release( const char* version, const std::vector< packed_t >& files, const demos::signature::seed_t& seed ) {
+			const std::string base = asset_base( version );
+			const std::string name = package_name( windows_package, version );
+			fake_release_t    release;
+			release.m_package = make_zip( files );
+			release.m_sums    = sha256_hex( release.m_package.data( ), release.m_package.size( ) ) + "  " + name + "\n" +
+			                 "0000000000000000000000000000000000000000000000000000000000000000  p2sr-sdk-" + version + ".zip\n";
+			release.m_signature = sign_sums( release.m_sums, seed );
+			release.m_list      = std::string{ R"([ { "tag_name": "v)" } + version + R"(", "draft": false, "prerelease": false, "html_url": "https://github.com/aIIison/client/releases/tag/v)" +
+			                 version + R"(", "assets": [ { "name": ")" + name + R"(", "browser_download_url": ")" + base + name +
+			                 R"(" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" + base + R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" +
+			                 base + R"(SHA256SUMS.txt.sig" } ] } ])";
+			return release;
+		}
+
+		void serve( fake_releases_t& host, const fake_release_t& release, const char* version ) {
+			const std::string base = asset_base( version );
+			host.m_body            = release.m_list;
+			host.m_files           = { { base + package_name( windows_package, version ), release.m_package },
+			                           { base + "SHA256SUMS.txt", release.m_sums },
+			                           { base + "SHA256SUMS.txt.sig", release.m_signature } };
+		}
+
+		std::vector< packed_t > client_files( const char* version ) {
+			return { { "p2sr.exe", std::string{ "boot " } + version, false },
+			         { "p2sr_core.dll", std::string{ "core " } + version, false },
+			         { "version.txt", std::string{ version } + "\n", false },
+			         { "ui/menu.rml", std::string{ "menu " } + version, false },
+			         { "mods/livesplit/mod.json", std::string{ "livesplit " } + version, false },
+			         { "Install.cmd", "@echo off", false } };
+		}
+
+		std::string text_of( const std::string& path ) {
+			std::string text;
+			read_file( path, text );
+			return text;
+		}
+
+		void put_file( const std::string& path, const std::string& text ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+			write_file( path, text );
+		}
+
+		bool exists( const std::string& path ) {
+			std::error_code error;
+			return std::filesystem::exists( std::filesystem::u8path( path ), error );
+		}
+
+		// download, checks and staging against the fake host: a good
+		// release stages; a bad checksum, a missing or bad signature or an
+		// asset from another host is refused and nothing is staged.
+		bool test_staging( ) {
+			TempFolder        data{ "update_stage_data" }, client{ "update_stage_client" };
+			const auto        seed = test_seed( 11 );
+			const auto        key  = demos::signature::public_key( seed );
+			const std::string folder{ client.path( ) };
+			fake_releases_t   host;
+
+			check_options_t staged_options = options( host, "0.1.0", 100000 );
+			staged_options.m_install       = true;
+			staged_options.m_client_folder = client.path( );
+			staged_options.m_package       = &windows_package;
+			staged_options.m_test_key      = key.data( );
+
+			// each way it is refused, on a fresh day each time.
+			std::int64_t now = 100000;
+			std::string  version;
+			const auto   refused = [ & ]( const fake_release_t& release, const char* expect ) {
+                serve( host, release, "0.2.0" );
+                check_options_t day = staged_options;
+                day.m_now           = now;
+                now += check_interval;
+                check_result_t result;
+                return check( data.path( ), day, result ) && result.m_state == update_state_t::newer && !result.m_staged_now &&
+                       result.m_install_problem.find( expect ) != std::string::npos && !boot::staged_version( folder, version ) && !exists( boot::staging_folder( folder ) );
+			};
+
+			const fake_release_t good    = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
+			fake_release_t       bad_sum = good;
+			bad_sum.m_package[ 50 ] ^= 1;
+			fake_release_t bad_signature    = good;
+			bad_signature.m_signature       = sign_sums( good.m_sums, test_seed( 12 ) );
+			fake_release_t unsigned_release = good;
+			unsigned_release.m_list.replace( unsigned_release.m_list.find( R"(, { "name": "SHA256SUMS.txt.sig")" ), std::string::npos, " ] } ]" );
+			fake_release_t    elsewhere = good;
+			const std::string package   = asset_base( "0.2.0" ) + package_name( windows_package, "0.2.0" );
+			elsewhere.m_list.replace( elsewhere.m_list.find( package ), package.size( ), "https://example.com/" + package_name( windows_package, "0.2.0" ) );
+			const fake_release_t wrong_version = fake_release( "0.2.0", client_files( "0.1.9" ), seed );
+
+			bool ok = refused( bad_sum, "checksum" ) && refused( bad_signature, "signature" ) && refused( unsigned_release, "isn't signed" ) &&
+			          refused( elsewhere, "release page" ) && refused( wrong_version, "isn't version 0.2.0" );
+
+			// the good one stages, once: the next start finds it staged
+			// without asking or downloading again.
+			serve( host, good, "0.2.0" );
+			check_options_t day = staged_options;
+			day.m_now           = now;
+			check_result_t result;
+			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && result.m_staged_now && result.m_install_problem.empty( ) &&
+			     boot::staged_version( folder, version ) && version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
+			const std::size_t asked = host.m_requests;
+			ok                      = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && !result.m_staged_now && !result.m_notify && host.m_requests == asked &&
+			     UpdateCheck::about_line( result, true ) == "Version 0.2.0 is downloaded: it installs the next time you start.";
+
+			// with installing off it is only announced.
+			TempFolder      off_data{ "update_stage_off" };
+			check_options_t off = staged_options;
+			off.m_install       = false;
+			ok                  = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer && result.m_notify && result.m_install_problem.empty( );
+			// a staged update no newer than the client is dropped.
+			TempFolder      newer_data{ "update_stage_newer" };
+			check_options_t updated = staged_options;
+			updated.m_current       = "0.2.0";
+			ok                      = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current && !boot::staged_version( folder, version );
+
+			// the cancel flag mid-download: nothing staged, and the next
+			// start asks again.
+			TempFolder       cancel_data{ "update_stage_cancel" };
+			std::atomic_bool cancel{ };
+			struct cancelling_t {
+				fake_releases_t*  m_host;
+				std::atomic_bool* m_cancel;
+			} cancelling{ &host, &cancel };
+			check_options_t stopped = staged_options;
+			stopped.m_fetch         = []( void* context, const os::http_request_t& request ) {
+                auto& self = *static_cast< cancelling_t* >( context );
+                if( !std::strstr( request.m_url, ".zip" ) )
+                    return fake_fetch( self.m_host, request );
+                self.m_cancel->store( true );
+                os::http_response_t response;
+                response.m_status = os::http_status_t::cancelled;
+                return response;
+			};
+			stopped.m_fetch_context = &cancelling;
+			stopped.m_cancel        = &cancel;
+			ok                      = ok && check( cancel_data.path( ), stopped, result ) && result.m_state == update_state_t::newer && !boot::staged_version( folder, version );
+			cancel.store( false );
+			stopped.m_fetch         = &fake_fetch;
+			stopped.m_fetch_context = &host;
+			ok                      = ok && check( cancel_data.path( ), stopped, result ) && result.m_checked && result.m_state == update_state_t::staged;
+
+			return ok;
+		}
+
+		// an installed 0.1.0 with a player's own mod, and 0.2.0 staged.
+		void install_old( const std::string& folder, const std::vector< packed_t >& staged ) {
+			put_file( folder + "/p2sr.exe", "boot 0.1.0" );
+			put_file( folder + "/p2sr_core.dll", "core 0.1.0" );
+			put_file( folder + "/version.txt", "0.1.0\n" );
+			put_file( folder + "/ui/menu.rml", "menu 0.1.0" );
+			put_file( folder + "/ui/old.rml", "gone in 0.2.0" );
+			put_file( folder + "/mods/livesplit/mod.json", "livesplit 0.1.0" );
+			put_file( folder + "/mods/mine/mod.json", "a player's mod" );
+			put_file( folder + "/Uninstall.cmd", "uninstall" );
+			for( const packed_t& file : staged )
+				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
+		}
+
+		// the boot's swap: the new files in, the player's own files in mods/
+		// kept, the old ones gone with the backup, the outcome for the core.
+		bool test_apply( ) {
+			TempFolder        client{ "update_apply" };
+			const std::string folder{ client.path( ) };
+			install_old( folder, client_files( "0.2.0" ) );
+
+			std::string version, problem;
+			// nothing marked staged yet; a development build never installs.
+			bool ok = boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && boot::mark_staged( folder, "0.2.0" ) &&
+			          boot::apply_update( folder, "0.0.0-dev.5+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && boot::staged_version( folder, version );
+
+			ok = ok && boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied && version == "0.2.0" &&
+			     text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" && text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" && text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
+			     !exists( folder + "/ui/old.rml" ) && text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" && text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) && !boot::staged_version( folder, version ) &&
+			     !exists( boot::update_folder( folder ) + "/backup" ) && !exists( boot::update_folder( folder ) + "/applying.txt" );
+
+			boot::update_result_t last;
+			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && last.m_applied && !boot::take_update_result( folder, last );
+
+			// staged again, but not newer than the client that now runs: dropped.
+			for( const packed_t& file : client_files( "0.2.0" ) )
+				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
+			ok = ok && boot::mark_staged( folder, "0.2.0" ) && boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing &&
+			     !boot::staged_version( folder, version );
+
+			// the core's side: the boot's outcome reaches the About line and the toast.
+			TempFolder      data{ "update_apply_data" };
+			fake_releases_t host;
+			host.m_body                = release_body( "v0.2.0" );
+			check_options_t installing = options( host, "0.2.0", 100000 );
+			installing.m_install       = true;
+			installing.m_client_folder = client.path( );
+			installing.m_package       = &windows_package;
+			write_file( boot::update_folder( folder ) + "/result.txt", "0.2.0\napplied\n\n" );
+			check_result_t result;
+			ok = ok && check( data.path( ), installing, result ) && result.m_updated && result.m_state == update_state_t::current &&
+			     UpdateCheck::about_line( result, true ) == "Updated to this version. It is the latest.";
+
+			return ok;
+		}
+
+		// a swap that fails halfway puts every old file back and keeps the
+		// update staged for the next start; so does a start after a swap
+		// that never finished.
+		bool test_rollback( ) {
+			TempFolder        client{ "update_rollback" };
+			const std::string folder{ client.path( ) };
+			// the swap goes in name order: mods/livesplit, p2sr.exe,
+			// p2sr_core.dll, then triggers/base, which can't go in where a
+			// file named triggers stands.
+			std::vector< packed_t > staged = client_files( "0.2.0" );
+			staged.push_back( { "triggers/base/sp.json", "triggers 0.2.0", false } );
+			install_old( folder, staged );
+			put_file( folder + "/triggers", "not a folder" );
+
+			std::string version, problem;
+			bool        ok = boot::mark_staged( folder, "0.2.0" ) &&
+			          boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::failed && !problem.empty( );
+			ok = ok && text_of( folder + "/p2sr.exe" ) == "boot 0.1.0" && text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0" &&
+			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.1.0" && text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			     text_of( folder + "/triggers" ) == "not a folder" && boot::staged_version( folder, version ) && version == "0.2.0" &&
+			     text_of( boot::staged_folder( folder ) + "/p2sr.exe" ) == "boot 0.2.0" && text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
+			     !exists( boot::update_folder( folder ) + "/applying.txt" );
+			boot::update_result_t last;
+			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && !last.m_applied && !last.m_problem.empty( );
+
+			// a swap cut off after ui went in: the next start puts the old
+			// ui back first. (this client is 0.2.0 by then, so the staged
+			// update is dropped after and only the rollback shows.)
+			std::error_code error;
+			std::filesystem::remove( std::filesystem::u8path( folder + "/triggers" ), error );
+			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n0 triggers/base\n" );
+			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ), error );
+			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ), std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
+			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ), std::filesystem::u8path( folder + "/ui" ), error );
+			ok = ok && !error && text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
+			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			     !exists( boot::update_folder( folder ) + "/applying.txt" ) && !exists( boot::update_folder( folder ) + "/backup" );
+
+			// the same cut-off swap at a start that does install: ui back,
+			// then the whole update in.
+			for( const packed_t& file : staged )
+				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
+			ok = ok && boot::mark_staged( folder, "0.2.0" );
+			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n" );
+			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ), error );
+			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ), std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
+			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ), std::filesystem::u8path( folder + "/ui" ), error );
+			ok = ok && !error && boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied &&
+			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" && text_of( folder + "/triggers/base/sp.json" ) == "triggers 0.2.0" &&
+			     !exists( boot::update_folder( folder ) + "/applying.txt" );
+
+			return ok;
 		}
 
 		// at most once a day; a clock set back counts as due; the toast's
@@ -261,10 +821,15 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "update check versions", &test_versions },
-		    { "update check release answer", &test_parse_release },
+		    { "update check releases answer", &test_parse_releases },
 		    { "update check once a day", &test_once_a_day },
 		    { "update check offline cache", &test_offline_cache },
 		    { "update check client side", &test_client_side },
+		    { "update packages", &test_packages },
+		    { "update signatures and hosts", &test_signatures },
+		    { "update staging", &test_staging },
+		    { "update apply", &test_apply },
+		    { "update rollback", &test_rollback },
 		};
 	}
 

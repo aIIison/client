@@ -1,15 +1,17 @@
+#include "boot_update.h"
 #include "files.h"
 #include "http_body.h"
 #include "json.h"
+#include "sha256.h"
 #include "shell.h"
+#include "text.h"
 #include "update_check.h"
 
 #include <cstring>
 #include <filesystem>
-#include <vector>
 
-// the worker's half of the update check: versions, GitHub's answer and the
-// cached result in user data.
+// the worker's half of the update check: GitHub's releases, the cached
+// result in user data, and downloading and staging an update (#1028).
 namespace p2sr::update_check {
 	namespace {
 		namespace fs = std::filesystem;
@@ -17,63 +19,8 @@ namespace p2sr::update_check {
 		// connecting, and the longest stall of the transfer.
 		constexpr std::uint32_t request_timeout_ms{ 15000 };
 
-		// a release answer is a few KB, more with long notes.
-		constexpr std::size_t max_body{ 1024 * 1024 };
-
-		// digits only, no leading zero but "0" itself, and no overflow.
-		bool parse_number( const std::string& text, std::uint32_t& out ) {
-			if( text.empty( ) || text.size( ) > 9 || ( text.size( ) > 1 && text[ 0 ] == '0' ) )
-				return false;
-			out = 0;
-			for( const char character : text ) {
-				if( character < '0' || character > '9' )
-					return false;
-				out = out * 10 + static_cast< std::uint32_t >( character - '0' );
-			}
-
-			return true;
-		}
-
-		bool all_digits( const std::string& text ) {
-			if( text.empty( ) )
-				return false;
-			for( const char character : text ) {
-				if( character < '0' || character > '9' )
-					return false;
-			}
-
-			return true;
-		}
-
-		// text split at '.'; empty parts are kept, so "1..2" shows as bad.
-		std::vector< std::string > split_dots( const std::string& text ) {
-			std::vector< std::string > parts;
-			std::size_t                start = 0;
-			for( ;; ) {
-				const std::size_t dot = text.find( '.', start );
-				parts.push_back( text.substr( start, dot == std::string::npos ? std::string::npos : dot - start ) );
-				if( dot == std::string::npos )
-					return parts;
-				start = dot + 1;
-			}
-		}
-
-		// one pre-release part, semver 11.4.4: digits compare as numbers and
-		// come before letters, letters compare as ASCII.
-		int compare_part( const std::string& a, const std::string& b ) {
-			const bool a_number = all_digits( a ), b_number = all_digits( b );
-			if( a_number && b_number ) {
-				if( a.size( ) != b.size( ) )
-					return a.size( ) < b.size( ) ? -1 : 1;
-				return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1
-				                                                    : 0;
-			}
-			if( a_number != b_number )
-				return a_number ? -1 : 1;
-
-			return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1
-			                                                    : 0;
-		}
+		// a list of releases is a few hundred KB, more with long notes.
+		constexpr std::size_t max_body{ 4 * 1024 * 1024 };
 
 		struct cache_t {
 			std::int64_t m_checked_at{ };
@@ -123,10 +70,11 @@ namespace p2sr::update_check {
 
 		// one GET into the cache; false with the reason when it didn't give a
 		// readable release.
-		bool fetch_release( const check_options_t& options, cache_t& cache ) {
-			http_body_t        received{ max_body };
+		// one GET into out, at most limit bytes; false with the reason.
+		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out, std::string& problem ) {
+			http_body_t        received{ limit };
 			os::http_request_t request{ };
-			request.m_url          = options.m_url ? options.m_url : releases_url;
+			request.m_url          = url.c_str( );
 			request.m_user_agent   = options.m_user_agent ? options.m_user_agent : "";
 			request.m_timeout_ms   = request_timeout_ms;
 			request.m_sink         = http_body_sink;
@@ -134,101 +82,189 @@ namespace p2sr::update_check {
 			request.m_cancel       = options.m_cancel;
 
 			const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request ) : os::http_get( request );
+			out                                = std::move( received.m_text );
 			if( received.m_too_big ) {
-				cache.m_problem = "the releases answer is too large";
+				problem = "the answer is too large";
 				return false;
 			}
 			if( response.m_status != os::http_status_t::ok ) {
-				cache.m_problem = std::string{ os::http_status_name( response.m_status ) } + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
+				problem = std::string{ os::http_status_name( response.m_status ) } + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
 				return false;
 			}
 
-			std::string version, page;
-			if( !parse_release( received.m_text, version, page ) ) {
+			return true;
+		}
+
+		// the releases into the cache; false with the reason when they
+		// didn't give one with a version.
+		bool fetch_releases( const check_options_t& options, cache_t& cache, release_t& release ) {
+			std::string body;
+			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem ) ) {
+				if( cache.m_problem == "the answer is too large" )
+					cache.m_problem = "the releases answer is too large";
+				return false;
+			}
+			if( !parse_releases( body, options.m_prereleases, options.m_package, release ) ) {
 				cache.m_problem = "the releases answer has no version";
 				return false;
 			}
-			cache.m_latest  = version;
-			cache.m_page    = page;
+			cache.m_latest  = release.m_version;
+			cache.m_page    = release.m_page;
 			cache.m_problem = { };
 
 			return true;
 		}
+
+		// what stage_release's unpacking writes into.
+		struct unpack_t {
+			std::filesystem::path m_root;
+		};
+
+		bool write_package_file( void* context, const package_file_t& file ) {
+			const auto&     unpack = *static_cast< unpack_t* >( context );
+			const fs::path  target = unpack.m_root / fs::u8path( file.m_path );
+			std::error_code error;
+			fs::create_directories( target.parent_path( ), error );
+			if( !write_file( target.u8string( ), file.m_data ) )
+				return false;
+			// the boot binary and install.sh stay executable on Linux.
+			if( file.m_executable )
+				fs::permissions( target, fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec, fs::perm_options::add, error );
+
+			return !error;
+		}
 	}
 
-	bool parse_version( const char* text, version_t& out ) {
+	bool parse_releases( const std::string& body, bool prereleases, const package_kind_t* package, release_t& out ) {
 		out = { };
-		if( !text )
+		json::value_t root;
+		if( !json::parse( body.data( ), body.size( ), root ) || root.m_type != json::type_t::array )
 			return false;
 
-		std::string rest{ text[ 0 ] == 'v' || text[ 0 ] == 'V' ? text + 1 : text };
-		rest                   = rest.substr( 0, rest.find( '+' ) );
-		const std::size_t dash = rest.find( '-' );
-		if( dash != std::string::npos ) {
-			out.m_pre = rest.substr( dash + 1 );
-			rest      = rest.substr( 0, dash );
-			for( const std::string& part : split_dots( out.m_pre ) ) {
-				if( part.empty( ) )
-					return false;
-				for( const char character : part ) {
-					const bool plain = ( character >= '0' && character <= '9' ) || ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || character == '-';
-					if( !plain )
-						return false;
-				}
+		version_t newest;
+		bool      found = false;
+		for( const json::value_t& entry : root.m_items ) {
+			const bool prerelease = json::boolean( entry, "prerelease" );
+			if( json::boolean( entry, "draft" ) || ( prerelease && !prereleases ) )
+				continue;
+
+			const std::string tag = json::text( entry, "tag_name" );
+			version_t         parsed;
+			if( !parse_version( tag.c_str( ), parsed ) || ( found && compare_versions( parsed, newest ) <= 0 ) )
+				continue;
+
+			found                  = true;
+			newest                 = parsed;
+			out                    = { };
+			out.m_version          = tag[ 0 ] == 'v' || tag[ 0 ] == 'V' ? tag.substr( 1 ) : tag;
+			out.m_prerelease       = prerelease;
+			const std::string link = json::text( entry, "html_url" );
+			if( std::strncmp( link.c_str( ), "https://", 8 ) == 0 && os::web_url( link.c_str( ) ) )
+				out.m_page = link;
+
+			const json::value_t* assets = json::member( entry, "assets" );
+			const std::string    wanted = package ? package_name( *package, out.m_version ) : std::string{ };
+			for( std::size_t index = 0; assets && assets->m_type == json::type_t::array && index < assets->m_items.size( ); ++index ) {
+				const json::value_t& asset = assets->m_items[ index ];
+				const std::string    name  = json::text( asset, "name" );
+				const std::string    url   = json::text( asset, "browser_download_url" );
+				if( !wanted.empty( ) && name == wanted )
+					out.m_package_url = url;
+				else if( name == sums_name )
+					out.m_sums_url = url;
+				else if( name == signature_name )
+					out.m_signature_url = url;
 			}
 		}
 
-		const std::vector< std::string > core = split_dots( rest );
-
-		return core.size( ) == 3 && parse_number( core[ 0 ], out.m_major ) && parse_number( core[ 1 ], out.m_minor ) && parse_number( core[ 2 ], out.m_patch );
+		return found;
 	}
 
-	int compare_versions( const version_t& a, const version_t& b ) {
-		if( a.m_major != b.m_major )
-			return a.m_major < b.m_major ? -1 : 1;
-		if( a.m_minor != b.m_minor )
-			return a.m_minor < b.m_minor ? -1 : 1;
-		if( a.m_patch != b.m_patch )
-			return a.m_patch < b.m_patch ? -1 : 1;
-
-		// a release is newer than any of its pre-releases.
-		if( a.m_pre.empty( ) || b.m_pre.empty( ) )
-			return a.m_pre.empty( ) == b.m_pre.empty( ) ? 0 : a.m_pre.empty( ) ? 1
-			                                                                   : -1;
-
-		const std::vector< std::string > a_parts = split_dots( a.m_pre ), b_parts = split_dots( b.m_pre );
-		for( std::size_t index = 0; index < a_parts.size( ) && index < b_parts.size( ); ++index ) {
-			if( const int order = compare_part( a_parts[ index ], b_parts[ index ] ) )
-				return order;
+	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem, bool& cancelled ) {
+		problem.clear( );
+		cancelled = false;
+		if( !options.m_client_folder || !options.m_package ) {
+			problem = "the client's folder isn't known";
+			return false;
 		}
-		if( a_parts.size( ) != b_parts.size( ) )
-			return a_parts.size( ) < b_parts.size( ) ? -1 : 1;
-
-		return 0;
-	}
-
-	bool is_dev_build( const char* version ) {
-		version_t parsed;
-
-		return !parse_version( version, parsed ) || ( parsed.m_major == 0 && parsed.m_minor == 0 && parsed.m_patch == 0 );
-	}
-
-	bool parse_release( const std::string& body, std::string& version, std::string& page ) {
-		version.clear( );
-		page.clear( );
-		json::value_t root;
-		if( !json::parse( body.data( ), body.size( ), root ) || json::boolean( root, "draft" ) )
+		// releases from before #1028 have no signature: announced, never installed.
+		if( release.m_signature_url.empty( ) ) {
+			problem = "it isn't signed";
 			return false;
-
-		const std::string tag = json::text( root, "tag_name" );
-		version_t         parsed;
-		if( !parse_version( tag.c_str( ), parsed ) )
+		}
+		if( release.m_package_url.empty( ) || release.m_sums_url.empty( ) ) {
+			problem = "it has no package for this system";
 			return false;
+		}
+		for( const std::string* url : { &release.m_package_url, &release.m_sums_url, &release.m_signature_url } ) {
+			if( !asset_allowed( *url, options.m_test_origin ) ) {
+				problem = "its files aren't on its release page";
+				return false;
+			}
+		}
 
-		version                = tag[ 0 ] == 'v' || tag[ 0 ] == 'V' ? tag.substr( 1 ) : tag;
-		const std::string link = json::text( root, "html_url" );
-		if( std::strncmp( link.c_str( ), "https://", 8 ) == 0 && os::web_url( link.c_str( ) ) )
-			page = link;
+		// the checksums and their signature first: a package is only
+		// downloaded once the release key vouches for its checksum.
+		std::string signature, sums, package, reason;
+		const auto  stopped = [ &options ] {
+            return options.m_cancel && options.m_cancel->load( std::memory_order_relaxed );
+		};
+		if( !download( options, release.m_signature_url, 4096, signature, reason ) || !download( options, release.m_sums_url, 64 * 1024, sums, reason ) ) {
+			cancelled = stopped( );
+			problem   = "its checksums couldn't be downloaded (" + reason + ")";
+			return false;
+		}
+		if( !sums_signed( sums, signature, options.m_test_key ) ) {
+			problem = "its signature doesn't match";
+			return false;
+		}
+		const std::string name = package_name( *options.m_package, release.m_version );
+		std::string       expected;
+		if( !find_sum( sums, name, expected ) ) {
+			problem = "its checksums don't list " + name;
+			return false;
+		}
+		if( !download( options, release.m_package_url, max_package, package, reason ) ) {
+			cancelled = stopped( );
+			problem   = "the download failed (" + reason + ")";
+			return false;
+		}
+		if( sha256_hex( package.data( ), package.size( ) ) != expected ) {
+			problem = "the download doesn't match its checksum";
+			return false;
+		}
+
+		// unpacked into staging/, then renamed to staged/ and marked: the
+		// boot only ever sees a whole package.
+		const std::string folder = options.m_client_folder;
+		boot::discard_staged( folder );
+		unpack_t        unpack{ fs::u8path( boot::staging_folder( folder ) ) };
+		std::error_code error;
+		if( !fs::create_directories( unpack.m_root, error ) ) {
+			problem = "the client's folder can't be written";
+			return false;
+		}
+		const bool zip = std::strcmp( options.m_package->m_extension, ".zip" ) == 0;
+		if( !( zip ? read_zip( package, &write_package_file, &unpack, problem ) : read_tar_gz( package, &write_package_file, &unpack, problem ) ) ) {
+			boot::discard_staged( folder );
+			return false;
+		}
+		package = { };
+
+		std::string version;
+		read_file( ( unpack.m_root / "version.txt" ).u8string( ), version, 256 );
+		if( trim( version ) != release.m_version || !fs::is_regular_file( unpack.m_root / options.m_package->m_boot, error ) ||
+		    !fs::is_regular_file( unpack.m_root / options.m_package->m_core, error ) ) {
+			problem = "the package isn't version " + release.m_version + " of the client";
+			boot::discard_staged( folder );
+			return false;
+		}
+		fs::rename( unpack.m_root, fs::u8path( boot::staged_folder( folder ) ), error );
+		if( error || !boot::mark_staged( folder, release.m_version ) ) {
+			problem = "the client's folder can't be written";
+			boot::discard_staged( folder );
+			return false;
+		}
 
 		return true;
 	}
@@ -246,26 +282,61 @@ namespace p2sr::update_check {
 		// at most once a day; a clock set back counts as due. the attempt
 		// counts as the day's check even when it fails, so a network that's
 		// down (or a private repo's 404) isn't asked again at every start.
-		const bool due = cache.m_checked_at <= 0 || cache.m_checked_at > options.m_now || options.m_now - cache.m_checked_at >= check_interval;
+		const bool         due        = cache.m_checked_at <= 0 || cache.m_checked_at > options.m_now || options.m_now - cache.m_checked_at >= check_interval;
+		const std::int64_t checked_at = cache.m_checked_at;
+		release_t          release;
+		bool               fetched = false;
 		if( due && !( options.m_cancel && options.m_cancel->load( std::memory_order_relaxed ) ) ) {
-			cache.m_reached    = fetch_release( options, cache );
+			fetched            = fetch_releases( options, cache, release );
+			cache.m_reached    = fetched;
 			cache.m_checked_at = options.m_now;
 			result.m_checked   = true;
 		}
 
 		version_t  latest;
-		const bool newer    = parse_version( cache.m_latest.c_str( ), latest ) && compare_versions( latest, current ) > 0;
-		result.m_state      = newer ? update_state_t::newer : cache.m_reached ? update_state_t::current
-		                                                                      : update_state_t::unreachable;
-		result.m_latest     = cache.m_latest;
-		result.m_page       = cache.m_page;
-		result.m_problem    = cache.m_reached ? std::string{ } : cache.m_problem;
+		const bool newer = parse_version( cache.m_latest.c_str( ), latest ) && compare_versions( latest, current ) > 0;
+		result.m_state   = newer ? update_state_t::newer : cache.m_reached ? update_state_t::current
+		                                                                   : update_state_t::unreachable;
+		result.m_latest  = cache.m_latest;
+		result.m_page    = cache.m_page;
+		result.m_problem = cache.m_reached ? std::string{ } : cache.m_problem;
+
+		// the boot's word on the update it installed at this start, or
+		// couldn't, and what is staged for the next.
+		const std::string folder = options.m_client_folder ? options.m_client_folder : "";
+		std::string       staged;
+		if( !folder.empty( ) ) {
+			boot::update_result_t last;
+			if( boot::take_update_result( folder, last ) ) {
+				result.m_updated = last.m_applied && last.m_version == options.m_current;
+				if( !last.m_applied && last.m_version == cache.m_latest )
+					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" } : last.m_problem;
+			}
+			if( boot::staged_version( folder, staged ) && !newer_version( staged.c_str( ), options.m_current ) ) {
+				boot::discard_staged( folder );
+				staged.clear( );
+			}
+		}
+
+		if( newer && options.m_install && !folder.empty( ) && options.m_package ) {
+			bool cancelled = false;
+			if( staged == cache.m_latest ) {
+				result.m_state = update_state_t::staged;
+			} else if( fetched && stage_release( options, release, result.m_install_problem, cancelled ) ) {
+				result.m_state      = update_state_t::staged;
+				result.m_staged_now = true;
+			} else if( cancelled ) {
+				// the game closed mid-download: the next start tries again.
+				cache.m_checked_at = checked_at;
+				result.m_install_problem.clear( );
+			}
+		}
 		result.m_checked_at = cache.m_checked_at;
-		result.m_notify     = newer && cache.m_notified != cache.m_latest;
-		if( result.m_notify )
+		result.m_notify     = newer && cache.m_notified != cache.m_latest && result.m_state != update_state_t::staged;
+		if( result.m_notify || result.m_staged_now )
 			cache.m_notified = cache.m_latest;
 
-		if( !result.m_checked && !result.m_notify )
+		if( !result.m_checked && !result.m_notify && !result.m_staged_now )
 			return true;
 
 		return write_cache( path, cache );
