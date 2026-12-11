@@ -1938,13 +1938,14 @@ namespace p2sr::tests {
 		}
 
 		// #547: only Steam failing to confirm a logon keeps the player:
-		// not logged on, connection lost or failed, or the answer timing out.
+		// connection lost or failed, or the answer timing out. a player
+		// Steam reports as not logged on (3) drops, as in the game (#1015).
 		bool test_steam_logon_kept( ) {
-			for( const std::int32_t reason : { 3, 11, 12, 13 } ) {
+			for( const std::int32_t reason : { 11, 12, 13 } ) {
 				if( !steam_logon_kept( reason ) )
 					return false;
 			}
-			for( const std::int32_t reason : { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 14, 15, -1 } ) {
+			for( const std::int32_t reason : { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, -1 } ) {
 				if( steam_logon_kept( reason ) )
 					return false;
 			}

@@ -12,19 +12,20 @@
 namespace p2sr {
 
 	// Steam's EDenyReason values the client keeps a connection through: the
-	// player isn't logged on to Steam (3), the server lost its Steam
-	// connection (11) or got an error on it (12), or Steam didn't answer in
-	// time (13). each is a failure of Steam's check, not a finding against
-	// the player; the game drops the player with "No Steam logon" for the
-	// first three and "Client timed out" for the last.
-	inline constexpr std::int32_t steam_deny_not_logged_on{ 3 };
+	// server lost its Steam connection (11) or got an error on it (12), or
+	// Steam didn't answer in time (13). each is a failure of Steam's check,
+	// not a finding against the player; the game drops the player with "No
+	// Steam logon" for the first two and "Client timed out" for the last. a
+	// player Steam reports as not logged on (3) is dropped as the game has
+	// it: the speedrun moderators can't allow anything that could help a
+	// copy without a valid Steam logon (#1015).
 	inline constexpr std::int32_t steam_deny_connection_lost{ 11 };
 	inline constexpr std::int32_t steam_deny_connection_error{ 12 };
 	inline constexpr std::int32_t steam_deny_response_timed_out{ 13 };
 
 	// whether the connection stays for a deny with this reason. every other
-	// reason (an old game, no license, a VAC ban, the account in use
-	// elsewhere, a kick) drops as the game has it. Pure, for the tests.
+	// reason (not logged on, an old game, no license, a VAC ban, the account
+	// in use elsewhere, a kick) drops as the game has it. Pure, for the tests.
 	bool steam_logon_kept( std::int32_t reason ) noexcept;
 
 	// keep_steam_logon (#547, docs/re/server_fixes.md): a coop partner isn't
