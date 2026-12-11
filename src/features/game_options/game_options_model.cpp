@@ -375,7 +375,12 @@ namespace p2sr::game_options {
 		if( position < options_size )
 			return position;
 
-		return position - options_size < m_setting_bind_count ? setting_bind_base + ( position - options_size ) : no_option;
+		position -= options_size;
+		if( position < m_setting_bind_count )
+			return setting_bind_base + position;
+
+		position -= m_setting_bind_count;
+		return position < m_custom_action_count ? custom_action_base + position : no_option;
 	}
 
 	bool GameOptionsModel::key_option( std::size_t option ) const noexcept {
@@ -386,12 +391,18 @@ namespace p2sr::game_options {
 		if( valid( option ) )
 			return options[ option ].m_kind == option_kind_t::key ? options[ option ].m_variable : nullptr;
 
+		if( option >= custom_action_base )
+			return option - custom_action_base < m_custom_action_count ? m_custom_actions[ option - custom_action_base ].m_command : nullptr;
+
 		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_command : nullptr;
 	}
 
 	const char* GameOptionsModel::key_label_of( std::size_t option ) const noexcept {
 		if( valid( option ) )
 			return options[ option ].m_label;
+
+		if( option >= custom_action_base )
+			return option - custom_action_base < m_custom_action_count ? m_custom_actions[ option - custom_action_base ].m_label : "";
 
 		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_label : "";
 	}
@@ -429,6 +440,36 @@ namespace p2sr::game_options {
 		const double    scale  = option.m_percent ? 100.0 : 1.0;
 		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0 };
 		return true;
+	}
+
+	bool GameOptionsModel::current_text( std::size_t index, std::string& text ) {
+		read( );
+		if( !valid( index ) || !m_values[ index ].m_present )
+			return false;
+
+		const option_t& option = options[ index ];
+		const float     value  = m_values[ index ].m_value;
+		switch( option.m_kind ) {
+		case option_kind_t::number:
+			// a percent as its row shows it, without the float's last digits.
+			text = format_decimal( option.m_percent ? std::round( value * 10000.0f ) / 100.0f : value );
+			return true;
+
+		case option_kind_t::toggle:
+			text = ( option.m_special == special_t::invert ? value < 0.0f : !same( value, 0.0f ) ) ? "1" : "0";
+			return true;
+
+		case option_kind_t::choice:
+			if( option.m_special != special_t::none )
+				return false;
+			text = format_decimal( value );
+			return true;
+
+		case option_kind_t::key:
+			break;
+		}
+
+		return false;
 	}
 
 	bool GameOptionsModel::press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed ) {
@@ -529,6 +570,17 @@ namespace p2sr::game_options {
 		} );
 	}
 
+	void GameOptionsModel::read_custom_actions( ) {
+		m_custom_action_count = 0;
+		while( m_sources.m_custom_action && m_custom_action_count < max_custom_actions ) {
+			custom_action_row_t& row = m_custom_actions[ m_custom_action_count ];
+			row                      = { };
+			if( !m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command, sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) ) )
+				break;
+			++m_custom_action_count;
+		}
+	}
+
 	void GameOptionsModel::read( ) {
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
@@ -551,6 +603,7 @@ namespace p2sr::game_options {
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
 		read_setting_binds( );
+		read_custom_actions( );
 	}
 
 	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
@@ -725,6 +778,40 @@ namespace p2sr::game_options {
 			copy_text( row.m_description, m_setting_binds[ index ].m_description );
 			build_key_row( row, option );
 		}
+
+		// the player's custom actions (#1061), each with its keys.
+		const auto actions = page_sections[ controls ]++;
+		if( m_section_count < max_sections ) {
+			option_section_t& entry = m_sections[ m_section_count++ ];
+			entry                   = { };
+			entry.m_index           = actions;
+			entry.m_page            = page;
+			copy_text( entry.m_label, custom_actions_section );
+		}
+		if( m_count < max_rows ) {
+			option_row_t& title = m_rows[ m_count++ ];
+			title               = { };
+			title.m_id          = -1;
+			title.m_page        = page;
+			title.m_section     = actions;
+			title.m_heading     = true;
+			copy_text( title.m_label, custom_actions_section );
+			if( m_custom_action_count == 0 )
+				copy_text( title.m_note, no_custom_actions );
+		}
+		for( std::size_t index = 0; index < m_custom_action_count && m_count < max_rows; ++index ) {
+			const std::size_t option = custom_action_base + index;
+
+			option_row_t& row = m_rows[ m_count++ ];
+			row               = { };
+			row.m_id          = static_cast< std::int32_t >( option );
+			row.m_page        = page;
+			row.m_section     = actions;
+			row.m_kind        = static_cast< std::int32_t >( option_kind_t::key );
+			copy_text( row.m_label, m_custom_actions[ index ].m_label );
+			copy_text( row.m_description, "Your custom action, made on the Custom actions page." );
+			build_key_row( row, option );
+		}
 	}
 
 	void GameOptionsModel::build_key_row( option_row_t& row, std::size_t option ) {
@@ -813,6 +900,10 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; name && index < m_setting_bind_count; ++index ) {
 			if( std::strcmp( m_setting_binds[ index ].m_command, name ) == 0 )
 				return setting_bind_base + index;
+		}
+		for( std::size_t index = 0; name && index < m_custom_action_count; ++index ) {
+			if( std::strcmp( m_custom_actions[ index ].m_command, name ) == 0 )
+				return custom_action_base + index;
 		}
 
 		return options_size;

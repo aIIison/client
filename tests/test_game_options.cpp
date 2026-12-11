@@ -254,7 +254,7 @@ namespace p2sr::tests {
 				return text;
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
-			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds" && count == 17;
+			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds, Custom actions" && count == 18;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;
@@ -891,7 +891,7 @@ namespace p2sr::tests {
 			return only_binds && keys > 13 && all && restart;
 		}
 
-		// #909: Setting binds is Controls' last sub-section even while it has
+		// #909: Setting binds is a sub-section of Controls (before Custom actions, #1061) even while it has
 		// no row, its heading's note saying how to add one, until a bind gets
 		// its row there.
 		bool test_setting_binds_section( ) {

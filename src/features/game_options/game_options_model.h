@@ -80,6 +80,11 @@ namespace p2sr::game_options {
 		// (the row shows the name). null for none.
 		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
 
+		// the player's custom actions (#1061), for their section on Controls:
+		// the index'th one's bind command and name; false past the last.
+		// null for none.
+		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size );
+
 		void* m_context;
 	};
 
@@ -152,7 +157,7 @@ namespace p2sr::game_options {
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };
-		static constexpr std::size_t max_rows{ 128 };
+		static constexpr std::size_t max_rows{ 192 };
 		static constexpr std::size_t max_sections{ 24 };
 		// the Controls page's Setting binds (#609): Settings rows' binds, each
 		// a key row whose option id is setting_bind_base and up. The
@@ -162,6 +167,13 @@ namespace p2sr::game_options {
 		static constexpr std::size_t setting_bind_base{ max_options };
 		static constexpr const char* setting_binds_section{ "Setting binds" };
 		static constexpr const char* no_setting_binds{ "None yet. Pick a bind in a setting's key menu to add one." };
+		// the Controls page's Custom actions (#1061): one key row per action,
+		// option ids custom_action_base and up, listed while there are none
+		// too.
+		static constexpr std::size_t max_custom_actions{ 32 };
+		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
+		static constexpr const char* custom_actions_section{ "Custom actions" };
+		static constexpr const char* no_custom_actions{ "None yet. Make one on the Custom actions page in Settings." };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -313,6 +325,12 @@ namespace p2sr::game_options {
 		// (#662); false for any other.
 		bool value_row( std::size_t option, settings::value_row_t& row ) const;
 
+		// an option's value now as set_value takes it back: a number as its
+		// row shows it (a percent in %), a toggle 0 or 1, a choice its value.
+		// reads the game first. false for a key row, Resolution, Display
+		// mode, or an option the game doesn't have.
+		bool current_text( std::size_t option, std::string& text );
+
 		// a number bind's key going down or up, for a game option: the value
 		// settings::press_value gives, as typing it.
 		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
@@ -365,6 +383,12 @@ namespace p2sr::game_options {
 			std::string  m_after;
 		};
 
+		// one row of Custom actions.
+		struct custom_action_row_t {
+			char m_command[ 32 ];
+			char m_label[ 48 ];
+		};
+
 		struct setting_bind_row_t {
 			char m_command[ 96 ];
 			char m_label[ 48 ];  // "Ghost: on while held"
@@ -378,6 +402,7 @@ namespace p2sr::game_options {
 		void read( );
 		void read_binds( );
 		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
+		void read_custom_actions( );
 		// the setting binds and the rows again, after a key changed; a capture
 		// keeps its row.
 		void relist( );
@@ -387,13 +412,13 @@ namespace p2sr::game_options {
 		void build_key_row( option_row_t& row, std::size_t option );
 
 		// a key row's command, label and whether the option is one: the
-		// page's own key rows and Setting binds alike.
+		// page's own key rows, Setting binds and Custom actions alike.
 		const char* key_command( std::size_t option ) const noexcept;
 		const char* key_label_of( std::size_t option ) const noexcept;
 		bool        key_option( std::size_t option ) const noexcept;
 
-		// every option id in order, the page's own then Setting binds; past
-		// the last, no_option.
+		// every option id in order, the page's own, then Setting binds, then
+		// Custom actions; past the last, no_option.
 		std::size_t option_at( std::size_t position ) const noexcept;
 		bool        apply( std::size_t option, float value );
 		// the option's default value; false for none.
@@ -423,6 +448,8 @@ namespace p2sr::game_options {
 		bind_table_t                                                m_binds{ };
 		std::array< setting_bind_row_t, max_setting_binds >         m_setting_binds{ };
 		std::size_t                                                 m_setting_bind_count{ };
+		std::array< custom_action_row_t, max_custom_actions >       m_custom_actions{ };
+		std::size_t                                                 m_custom_action_count{ };
 		std::size_t                                                 m_capturing{ no_option };
 		std::array< char, 96 >                                      m_last_note{ };  // why the last key couldn't be added
 		std::size_t                                                 m_last_option{ no_option };

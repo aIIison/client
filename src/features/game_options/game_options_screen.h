@@ -46,10 +46,11 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
-		// a Settings row's bind picked from its menu (#609): Controls opens,
-		// or stays, and scrolls smoothly to the bind's row in Setting binds,
-		// which waits for a key there.
-		// false for a command that isn't a setting bind, or no page.
+		// a Settings row's bind picked from its menu (#609), or a custom
+		// action's Set key (#1061): Controls opens, or stays, and scrolls
+		// smoothly to the bind's row in Setting binds or Custom actions,
+		// which waits for a key there. false for a command that is neither,
+		// or no page.
 		bool capture_setting_bind( const char* command );
 
 		// takes a Settings row's bind command off every key, for the row
@@ -90,6 +91,12 @@ namespace p2sr::game_options {
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		const GameOptionsModel& model( ) const noexcept {
+			return m_model;
+		}
+
+		// a custom action's step reads and sets an option through the model
+		// (custom_actions/step_rows.h), as the page's own controls do.
+		GameOptionsModel& model( ) noexcept {
 			return m_model;
 		}
 

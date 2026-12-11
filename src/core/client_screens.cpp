@@ -132,8 +132,35 @@ namespace p2sr {
 			description = info->m_description;
 			return true;
 		};
+		// the player's custom actions get a key row each (#1061).
+		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+			const auto& actions = static_cast< Client* >( context )->m_custom_actions.actions( );
+			if( index >= actions.size( ) )
+				return false;
+			copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
+			copy_text( name, name_size, actions[ index ].m_name );
+			return true;
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+
+		// Custom actions, after Controls, where they are bound (#1061).
+		custom_actions::page_sources_t actions{ };
+		actions.m_ui       = &m_ui;
+		actions.m_settings = &m_settings;
+		actions.m_actions  = &m_custom_actions;
+		actions.m_context  = this;
+		actions.m_rows     = []( void* context ) {
+            auto& options = static_cast< Client* >( context )->m_game_options.model( );
+            options.refresh( );
+            return custom_actions::step_rows( static_cast< Client* >( context )->m_config, options );
+		};
+		actions.m_keys = []( void* context, const char* command ) {
+			return static_cast< Client* >( context )->m_game_options.model( ).keys_of( command );
+		};
+		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
+		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
+		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.

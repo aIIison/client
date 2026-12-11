@@ -53,4 +53,8 @@ namespace p2sr::json {
 	// a member as text: strings as they are, numbers in decimal; empty for
 	// anything else.
 	std::string text( const value_t& object, const char* key );
+
+	// text as a JSON string, quotes included: '"' and '\' escaped, control
+	// characters as \u00XX; other UTF-8 as it is.
+	std::string quoted( const std::string& text );
 }

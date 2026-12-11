@@ -3,8 +3,6 @@
 #include "text.h"
 #include "triggers.h"
 
-#include <cstdio>
-
 namespace p2sr::triggers {
 	namespace {
 		// ---- reading ----
@@ -124,25 +122,6 @@ namespace p2sr::triggers {
 
 		// ---- writing ----
 
-		std::string quoted( const std::string& text ) {
-			std::string out = "\"";
-			for( const char character : text ) {
-				const auto byte = static_cast< unsigned char >( character );
-				if( character == '"' || character == '\\' ) {
-					out += '\\';
-					out += character;
-				} else if( byte < 0x20 ) {
-					char escape[ 8 ];
-					std::snprintf( escape, sizeof( escape ), "\\u%04x", byte );
-					out += escape;
-				} else {
-					out += character;
-				}
-			}
-
-			return out + "\"";
-		}
-
 		std::string vector_text( const vector_t& vector ) {
 			return "[ " + format_decimal( vector.m_x ) + ", " + format_decimal( vector.m_y ) + ", " + format_decimal( vector.m_z ) + " ]";
 		}
@@ -239,12 +218,12 @@ namespace p2sr::triggers {
 	std::string write_set( const trigger_set_t& set ) {
 		std::string out = "{\n";
 		out += "  \"version\": " + std::to_string( set.m_version ) + ",\n";
-		out += "  \"name\": " + quoted( set.m_name ) + ",\n";
+		out += "  \"name\": " + json::quoted( set.m_name ) + ",\n";
 		out += "  \"maps\": [";
 		for( std::size_t index = 0; index < set.m_maps.size( ); ++index )
-			out += ( index ? ", " : " " ) + quoted( set.m_maps[ index ] ) + ( index + 1 == set.m_maps.size( ) ? " " : "" );
+			out += ( index ? ", " : " " ) + json::quoted( set.m_maps[ index ] ) + ( index + 1 == set.m_maps.size( ) ? " " : "" );
 		out += "],\n";
-		out += "  \"default_action\": " + quoted( action_name( set.m_default_action ) ) + ",\n";
+		out += "  \"default_action\": " + json::quoted( action_name( set.m_default_action ) ) + ",\n";
 
 		const bool has_conditions = set.m_conditions.m_coop != -1 || !set.m_conditions.m_categories.empty( );
 		if( has_conditions ) {
@@ -257,31 +236,31 @@ namespace p2sr::triggers {
 			if( !set.m_conditions.m_categories.empty( ) ) {
 				out += std::string( first ? " " : ", " ) + "\"categories\": [";
 				for( std::size_t index = 0; index < set.m_conditions.m_categories.size( ); ++index )
-					out += ( index ? ", " : " " ) + quoted( set.m_conditions.m_categories[ index ] ) + ( index + 1 == set.m_conditions.m_categories.size( ) ? " " : "" );
+					out += ( index ? ", " : " " ) + json::quoted( set.m_conditions.m_categories[ index ] ) + ( index + 1 == set.m_conditions.m_categories.size( ) ? " " : "" );
 				out += "]";
 			}
 			out += " },\n";
 		}
 
 		if( !set.m_source.m_upstream.empty( ) || !set.m_source.m_commit.empty( ) || !set.m_source.m_file.empty( ) )
-			out += "  \"source\": { \"upstream\": " + quoted( set.m_source.m_upstream ) + ", \"commit\": " + quoted( set.m_source.m_commit ) + ", \"file\": " + quoted( set.m_source.m_file ) + " },\n";
+			out += "  \"source\": { \"upstream\": " + json::quoted( set.m_source.m_upstream ) + ", \"commit\": " + json::quoted( set.m_source.m_commit ) + ", \"file\": " + json::quoted( set.m_source.m_file ) + " },\n";
 
 		out += "  \"rules\": [\n";
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& rule = set.m_rules[ index ];
-			out += "    { \"name\": " + quoted( rule.m_name ) + ", \"kind\": " + quoted( kind_name( rule.m_kind ) );
+			out += "    { \"name\": " + json::quoted( rule.m_name ) + ", \"kind\": " + json::quoted( kind_name( rule.m_kind ) );
 			if( rule.m_action != action_t::inherit )
-				out += ", \"action\": " + quoted( action_name( rule.m_action ) );
+				out += ", \"action\": " + json::quoted( action_name( rule.m_action ) );
 
 			switch( rule.m_kind ) {
 			case rule_kind_t::entity:
 				if( !rule.m_target_name.empty( ) )
-					out += ", \"target_name\": " + quoted( rule.m_target_name );
+					out += ", \"target_name\": " + json::quoted( rule.m_target_name );
 				if( !rule.m_class_name.empty( ) )
-					out += ", \"class_name\": " + quoted( rule.m_class_name );
-				out += ", \"input\": " + quoted( rule.m_input_name );
+					out += ", \"class_name\": " + json::quoted( rule.m_class_name );
+				out += ", \"input\": " + json::quoted( rule.m_input_name );
 				if( rule.m_has_parameter )
-					out += ", \"parameter\": " + quoted( rule.m_parameter );
+					out += ", \"parameter\": " + json::quoted( rule.m_parameter );
 				break;
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
@@ -297,7 +276,7 @@ namespace p2sr::triggers {
 			if( rule.m_player != -1 )
 				out += ", \"player\": " + std::to_string( rule.m_player );
 			if( !rule.m_after.empty( ) )
-				out += ", \"after\": " + quoted( rule.m_after );
+				out += ", \"after\": " + json::quoted( rule.m_after );
 			if( rule.m_cycle_every != 0 )
 				out += ", \"cycle\": [ " + std::to_string( rule.m_cycle_start ) + ", " + std::to_string( rule.m_cycle_every ) + " ]";
 			out += index + 1 == set.m_rules.size( ) ? " }\n" : " },\n";
