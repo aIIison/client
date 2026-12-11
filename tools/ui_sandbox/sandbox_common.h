@@ -10,6 +10,7 @@
 #include "sample_hud.h"
 #include "sample_menu.h"
 #include "sample_modpacks.h"
+#include "sample_custom_actions.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
 #include "sample_game_options.h"
@@ -85,6 +86,8 @@ namespace p2sr::sandbox {
 		bool                                                 m_menu{ };
 		bool                                                 m_mods{ };
 		bool                                                 m_modpacks{ };
+		bool                                                 m_custom_actions{ };
+		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|controls]
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
@@ -256,7 +259,8 @@ namespace p2sr::sandbox {
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;
 		// --options: the game options pages in Settings over a made-up game.
-		SampleGameOptions m_game_options;
+		SampleGameOptions   m_game_options;
+		SampleCustomActions m_custom_actions;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
 		// --settings: the About page, so the navigation lists every page as the client's does.

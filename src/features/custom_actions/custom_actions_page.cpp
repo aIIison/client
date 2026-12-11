@@ -5,8 +5,11 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 namespace p2sr::custom_actions {
 	namespace {

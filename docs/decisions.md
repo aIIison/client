@@ -36,6 +36,19 @@ settings, General, About. Prevent EHM moves to the EHM section on Practice. Rows
 setting names, saved values, binds and conditions (#1058). The wiki's Settings page lists the
 order.
 
+### 2026-12-11 · maintainer · Players build custom actions instead of writing scripts
+**Decision:** rather than a scripting language like SAR's config+, a player makes their own
+actions on a Settings page out of the client's base actions (Settings rows, game options and one
+game action) and binds them on the Controls page like any other key. Each step obeys its row's
+range, Run mode, practice_only and conditions as if set by hand; an action has at most one game
+action, because the rules allow one action command per key press; an action runs only on a key
+press. For this issue the design went into the PR for the coordinator's review instead of waiting
+for approval on the issue first.
+**Means:** #1061: `features/custom_actions/` (the model, apply and restore for Each press, Toggle
+and While held, storage in the hidden `custom_actions.list` setting, the `+p2sr_action <id>` bind,
+which names a stable id so a rename keeps the keys), the Settings page Custom actions, and a
+Custom actions sub-section on Controls. The wiki has a Custom-actions page, linked from Settings.
+
 ### 2026-12-11 · maintainer · A development build can go back to a real build from the menu
 **Decision:** a player running a development build may pick, from the menu, to install the newest
 published release, or the newest pre-release when pre-releases are included. A development build

@@ -1,0 +1,82 @@
+#include "sample_custom_actions.h"
+
+#include "game_options/game_options_screen.h"
+
+namespace p2sr::sandbox {
+	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings, SampleGameOptions& options )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_options( options ) {
+	}
+
+	bool SampleCustomActions::prepare( ) {
+		using namespace custom_actions;
+		if( !m_actions.install( m_config ) )
+			return false;
+
+		// a zoom while held, a crouch toggle and a quieter coop, the first two on keys.
+		const std::uint32_t zoom   = m_actions.add( "Crouch zoom" );
+		const std::uint32_t crouch = m_actions.add( "Crouch toggle" );
+		const std::uint32_t quiet  = m_actions.add( "Quiet music" );
+		const bool          added  = m_actions.set_mode( zoom, mode_t::hold ) && m_actions.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
+		                   m_actions.add_step( zoom, { step_kind_t::option, "sensitivity", "0.3" } ) && m_actions.add_step( zoom, { step_kind_t::game_action, "+duck", "" } ) &&
+		                   m_actions.set_mode( crouch, mode_t::toggle ) && m_actions.add_step( crouch, { step_kind_t::game_action, "+duck", "" } ) &&
+		                   m_actions.set_condition( quiet, settings::only_in::coop ) && m_actions.add_step( quiet, { step_kind_t::option, "snd_musicvolume", "0" } ) &&
+		                   m_actions.add_step( quiet, { step_kind_t::option, "volume", "20" } );
+		m_options.set_custom_actions( &m_actions );
+		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
+		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
+		return added;
+	}
+
+	bool SampleCustomActions::start( const std::string& state ) {
+		using namespace custom_actions;
+		game_options::GameOptionsScreen& options = m_options.screen( );
+
+		page_sources_t sources{ };
+		sources.m_ui       = &m_ui;
+		sources.m_settings = &m_settings;
+		sources.m_actions  = &m_actions;
+		sources.m_context  = this;
+		sources.m_rows     = []( void* context ) {
+            auto&                           self  = *static_cast< SampleCustomActions* >( context );
+            game_options::GameOptionsModel& model = self.m_options.screen( ).model( );
+            model.refresh( );
+            return step_rows( self.m_config, model );
+		};
+		sources.m_keys = []( void* context, const char* command ) {
+			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).keys_of( command );
+		};
+		sources.m_capture = []( void* context, const char* command ) {
+			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).capture_setting_bind( command );
+		};
+		sources.m_unbind = []( void* context, const char* command ) {
+			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).clear_setting_bind( command );
+		};
+		if( !m_page.install( sources ) )
+			return false;
+
+		// Controls, scrolled to the actions' keys.
+		if( state == "controls" ) {
+			const std::int32_t section = options.model( ).find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section );
+			return options.open( game_options::page_t::controls ) && options.select_section( section );
+		}
+
+		m_page.refresh( );
+		if( !m_page.open( ) )
+			return false;
+
+		// the editor on the first action, its step search open, after a
+		// second game action was picked.
+		if( state == "editor" ) {
+			m_page.edit( 0 );
+			m_page.open_picker( );
+			m_page.search( "a" );
+			for( std::size_t index = 0; index < m_page.pick_count( ); ++index ) {
+				if( m_page.picks( )[ index ].m_refused ) {
+					m_page.pick( static_cast< std::size_t >( m_page.picks( )[ index ].m_index ) );
+					break;
+				}
+			}
+		}
+		return true;
+	}
+}
