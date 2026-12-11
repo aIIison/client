@@ -9,8 +9,7 @@ namespace p2sr {
 	std::atomic< SteamLogon::server_deny_fn_t > SteamLogon::m_server_original{ };
 
 	bool steam_logon_kept( std::int32_t reason ) noexcept {
-		return reason == steam_deny_not_logged_on || reason == steam_deny_connection_lost || reason == steam_deny_connection_error ||
-		       reason == steam_deny_response_timed_out;
+		return reason == steam_deny_connection_lost || reason == steam_deny_connection_error || reason == steam_deny_response_timed_out;
 	}
 
 	SteamLogon::~SteamLogon( ) {
