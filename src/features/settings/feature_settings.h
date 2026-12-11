@@ -114,8 +114,21 @@ namespace p2sr::settings {
 		condition_t condition( setting_id_t setting ) const noexcept;
 		bool        set_condition( setting_id_t setting, condition_t condition );
 
+		// every row of one section locked, with a note, until it is called
+		// again with null (#1012: the Crosshair section while a map is
+		// loaded). The section and note are kept, so they must outlive it.
+		// Its rows can't be changed from the menu, a bind or set( ).
+		void lock_section( const char* section, const char* note ) noexcept {
+			m_locked_section = section;
+			m_locked_note    = note;
+		}
+		// the note when a row is locked that way, else null.
+		const char* section_lock( setting_id_t setting ) const noexcept;
+		const char* section_lock( feature_t which ) const noexcept;
+
 		// a hold bind's press (on, off) or release (none) on an on/off row.
-		// false for a row that can't be held. release_holds lets go of all
+		// false for a row that can't be held or is locked; a locked row's
+		// hold from before stays until release_holds. release_holds lets go of all
 		// of them, for when a key's release may never come (a level ends).
 		bool hold( setting_id_t setting, hold_t hold );
 		void release_holds( );
@@ -166,6 +179,8 @@ namespace p2sr::settings {
 		setting_id_t                              m_conditions_id{ invalid_setting };
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
+		const char*                               m_locked_section{ };
+		const char*                               m_locked_note{ };
 	};
 
 	// a feature's problem among the client's errors, without the feature's

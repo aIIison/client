@@ -90,7 +90,7 @@ mirrors one:
 | `sar_hud_precision`, `sar_hud_velocity_precision` | 0 to 2 | HUD readouts show at most 2 decimals in Run mode, whatever the layout says (#596, `hud_readouts.h`); the timer shows hundredths |
 | `sar_force_fov` | 45 to 140 | the held FOV is `cl_fov` itself (`hold_fov`), checked above; the Video page's field stops at 45 and 140 |
 | `sar_force_viewmodel_fov` | any | `cl_viewmodelfov`, held by `hold_viewmodel_fov` |
-| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_scale`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
+| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_scale`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). Every crosshair and portal indicator setting is locked while a map is loaded, in every mode, and changes only from the main menu (#1012, `tests/game/crosshair_map_lock.cfg`). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
 | `ghost_type` 0, 1 or 4; `ghost_prop_model` banned | | the client's ghost (`pb_ghost`) is always the player model or its figure; there is no type or model to choose |
 | `sar_hud_*` (allowed HUDs) | as the game's | the HUD rows above (R-hud) |
 

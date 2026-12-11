@@ -1836,6 +1836,27 @@ namespace p2sr::tests {
 			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
 			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
 
+			// a section locked while a map is loaded (#1012): its feature rows
+			// and plain options are locked with the note, a bind can't hold
+			// them, the other rows stay free, and unlocking frees them again.
+			const setting_info_t arm{ "test_arm", "client", "Crosshair", "Arm length", "", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr };
+			const setting_id_t   arm_id    = config.add( arm );
+			const setting_id_t   crosshair = config.find( "feature_custom_crosshair" );
+			const char*          note      = "Locked while a map is loaded: change it from the main menu";
+			rows.lock_section( "Crosshair", note );
+			model.reveal( crosshair );
+			model.reveal( arm_id );
+			const settings::row_t* crosshair_row = settings_row( model, "Custom crosshair" );
+			const settings::row_t* arm_row       = settings_row( model, "Arm length" );
+			ok                                   = ok && crosshair_row && crosshair_row->m_locked && std::strcmp( crosshair_row->m_note, note ) == 0 && arm_row && arm_row->m_locked &&
+			     std::strcmp( arm_row->m_note, note ) == 0 && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 6 &&
+			     rows.section_lock( feature_t::custom_crosshair ) == note && rows.section_lock( feature_t::crosshair_scale ) == note && !rows.section_lock( feature_t::pb_ghost ) &&
+			     !rows.hold( crosshair, settings::hold_t::on ) && model.toggle( ghost );
+			rows.lock_section( nullptr, nullptr );
+			model.rebuild( );
+			crosshair_row = settings_row( model, "Custom crosshair" );
+			ok            = ok && crosshair_row && !crosshair_row->m_locked && !rows.section_lock( arm_id ) && model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9;
+
 			rows.remove( );
 			return ok;
 		}

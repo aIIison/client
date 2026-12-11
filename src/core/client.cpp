@@ -202,6 +202,10 @@ namespace p2sr {
 		             []( void* context, const map_loaded_event_t& event ) {
 			             auto& client = *static_cast< Client* >( context );
 			             client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, event.m_map, false, client.m_mode ) ) );
+			             // the crosshair and portal indicator keep what they have
+			             // until the map unloads, in every mode (#1012).
+			             if( client.m_crosshair_lock )
+				             client.m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
 		             },
 		             this ) &&
 		             m_events.add_listener< level_start_event_t >(
@@ -215,6 +219,7 @@ namespace p2sr {
 			                 // a hold whose key comes up after the level is let go of here.
 			                 auto& client = *static_cast< Client* >( context );
 			                 client.m_feature_settings.release_holds( );
+			                 client.m_feature_settings.lock_section( nullptr, nullptr );
 			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, "", false, client.m_mode ) ) );
 		                 },
 		                 this ) &&
@@ -546,6 +551,8 @@ namespace p2sr {
 			return false;
 
 		if( value && !m_available[ index ] )
+			return false;
+		if( m_feature_settings.section_lock( which ) )
 			return false;
 
 		// loaded at the start only: the setting changes, the row stays what
