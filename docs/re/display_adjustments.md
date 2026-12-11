@@ -27,10 +27,12 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   device's SetViewport through its vtable at `+0xbc` (slot 47) and stores the viewport. The
   signature starts at the width test, `0x100127b7`.
 - **Used by:** `platform_signatures_t::viewport_commit_skip`
-  (`src/platform/signatures_windows.cpp`), `DisplayAdjustments::install_viewport_commit_patch`
-  (`src/platform/display_adjustments.cpp`), which NOPs both `je` (bytes 4-5 and 10-11, `74 33` and
-  `74 2D`) so a zero-size viewport reaches the device, where the SetViewport hook clamps it to
-  one pixel. #497.
+  (`src/platform/signatures_windows.cpp`), `DisplayAdjustments::find_viewport_commit`
+  (`src/platform/display_adjustments.cpp`), which finds it when the display adjustments attach;
+  `sync_viewport_commit`, at every Present on the render thread, NOPs both `je` (bytes 4-5 and
+  10-11, `74 33` and `74 2D`) only while `mat_viewportscale` is below 1 and puts them back when it
+  returns to 1, so a zero-size viewport reaches the device, where the SetViewport hook clamps it
+  to one pixel, only at a scale below 1 (#1014). At 1 the code is the game's own. #497.
 - **Signature (Windows):** `83 7E 08 00 74 ?? 83 7E 0C 00 74 ?? A1 ?? ?? ?? ?? 8B 08 8B 91 BC 00 00 00`
   (p2boost's), no offset. At `0x100127b7`:
   ```
