@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · Every release comes with a short changelog
+**Decision:** each new release should tell players what changed, in a simple list. The maintainer
+also had 0.1.0-beta.2 published straight away instead of stopping at the draft.
+**Means:** `CHANGELOG.md` gets a section per version (New, Changed, Fixed; player-visible changes
+only), written from the merged PRs before tagging. The release workflow opens the notes with it
+and fails a tag that has none. docs/releasing.md, "Cutting a release", step 3.
+
 ### 2026-12-11 · maintainer · A coop guest's bookmarks are built now, through the host
 **Decision:** The maintainer asked for #1040, filed earlier as "for later", to be built now: a
 coop guest's bookmarks work through its host. Its rules stand: Practice mode on both sides, a
