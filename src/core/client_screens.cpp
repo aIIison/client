@@ -132,8 +132,35 @@ namespace p2sr {
 			description = info->m_description;
 			return true;
 		};
+		// the player's custom actions get a key row each (#1061).
+		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+			const auto& actions = static_cast< Client* >( context )->m_custom_actions.actions( );
+			if( index >= actions.size( ) )
+				return false;
+			copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
+			copy_text( name, name_size, actions[ index ].m_name );
+			return true;
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+
+		// the Custom actions page (#1061); its actions are bound on Controls.
+		custom_actions::page_sources_t actions{ };
+		actions.m_ui       = &m_ui;
+		actions.m_settings = &m_settings;
+		actions.m_actions  = &m_custom_actions;
+		actions.m_context  = this;
+		actions.m_rows     = []( void* context ) {
+            auto& client = *static_cast< Client* >( context );
+            client.m_game_options.model( ).refresh( );
+            return custom_actions::step_rows( client.m_config, client.m_game_options.model( ) );
+		};
+		actions.m_keys = []( void* context, const char* command ) {
+			return static_cast< Client* >( context )->m_game_options.model( ).key_labels_of( command );
+		};
+		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
+		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
+		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.
@@ -640,7 +667,7 @@ namespace p2sr {
 	// chat HUD prints and the say and say_team binds. its feed is a HUD
 	// element, so with the HUD row off the game's own chat stays. where the
 	// takeover can't hook (its vtable or slots not found) the chat
-	// never starts, its row stays unavailable and the game's chat stays, as
+	// never starts, its feature stays unavailable and the game's chat stays, as
 	// with the pause menu; p2sr_status says why.
 	void Client::install_chat( ) {
 		if( !ChatTakeover::supported( ) )
@@ -671,11 +698,11 @@ namespace p2sr {
 			takeover.m_context = &client;
 			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
                 auto& client = *static_cast< Client* >( context );
-                return client.feature_active( feature_t::chat_takeover ) && client.m_chat.receive( player, filter, text, source );
+                return client.m_chat.receive( player, filter, text, source );
 			};
 			takeover.m_open = []( void* context, bool team ) {
 				auto& client = *static_cast< Client* >( context );
-				return client.feature_active( feature_t::chat_takeover ) && client.m_chat.open( team );
+				return client.m_chat.open( team );
 			};
 			takeover.m_failed = []( void* context, const char* why ) {
 				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );

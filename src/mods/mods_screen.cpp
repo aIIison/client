@@ -340,11 +340,8 @@ namespace p2sr::mods {
 	}
 
 	void ModsScreen::turn_page( std::int32_t direction ) {
-		// the settings list is -1, before the first page.
-		const std::int32_t page = page_index( );
-		const std::int32_t next = page + direction;
-		if( page >= 0 && next >= -1 && next < static_cast< std::int32_t >( m_sources.m_settings->page_count( ) ) )
-			m_sources.m_settings->show( next );
+		if( m_sources.m_settings )
+			m_sources.m_settings->turn_from( page_id, direction );
 	}
 
 	bool ModsScreen::quit( ) {

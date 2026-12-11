@@ -15,6 +15,20 @@ namespace p2sr {
 	inline constexpr double large_steps{ 10.0 };
 	inline constexpr double fine_steps{ 0.1 };
 
+	// a Settings number's step (one press of - or +): the smallest of these
+	// that crosses its range in at most 30 presses; a whole number's at
+	// least 1. a wide range (a rate up to 1000) also takes a typed value.
+	inline double number_step( double minimum, double maximum, bool whole ) noexcept {
+		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
+		constexpr double most{ 30.0 };
+		for( const double size : sizes ) {
+			if( ( !whole || size >= 1.0 ) && ( maximum - minimum ) / size <= most )
+				return size;
+		}
+
+		return whole ? std::ceil( ( maximum - minimum ) / most ) : ( maximum - minimum ) / most;
+	}
+
 	// the steps an event asks for: its direction at index, then whether Shift
 	// and Alt are down. 0 without a direction.
 	//   step(row.id, 1, ev.shift_key, ev.alt_key)

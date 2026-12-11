@@ -99,9 +99,9 @@ namespace p2sr::settings {
 		bool set_page_sections( const char* id, std::int32_t count );
 
 		// Page Up and Page Down past an added page's ends, as on the list:
-		// the page before (-1) at its last sub-section (before the first
-		// added page, the list's last page at its last section), or the one
-		// after (1) at its first. false when there is none that way.
+		// the page before (-1) in the navigation at its last sub-section, or
+		// the one after (1) at its first, whether the list's or an added
+		// one. false when there is none that way.
 		bool turn_from( const char* id, std::int32_t direction );
 
 		// open the list at one of its pages (SettingsModel::pages), at the top.
@@ -228,6 +228,13 @@ namespace p2sr::settings {
 			return m_model;
 		}
 
+		// a custom action's step sets a row through the model
+		// (custom_actions/step_rows.h), as its own controls do; the list
+		// shows the change through the config's listener.
+		SettingsModel& model( ) noexcept {
+			return m_model;
+		}
+
 		// the choice rows' dropdown; its owner is the setting.
 		Dropdown& dropdown( ) noexcept {
 			return m_dropdown;
@@ -296,9 +303,13 @@ namespace p2sr::settings {
 		void turn_section( std::int32_t direction );
 		// the list's page changes: its rows fade in again.
 		bool turn_list_page( std::size_t page );
-		// the list's last page, at its last section (Page Up before the
-		// first added page).
-		bool show_list_end( );
+		// a list page, at its last section (Page Up from the page after it).
+		bool show_list_end( std::size_t page );
+		// the navigation's page at a place, reached going forward (1: at its
+		// first section) or back (-1: at its last). false past the ends.
+		bool turn_to( std::int32_t place, std::int32_t from );
+		// the navigation's place of a list page; -1 for none.
+		std::int32_t nav_place( std::int32_t list_page ) const noexcept;
 		// a key on the focused row.
 		void row_key( std::int32_t key, bool shift );
 
@@ -343,13 +354,19 @@ namespace p2sr::settings {
 		// the slot a model's navigation is bound in; null for none.
 		navigation_t* slot_of( ui_model_t model ) noexcept;
 
-		// the added pages, the navigation's pages (the list's, then those)
-		// and every model showing them: the list's, then each page's.
-		std::array< page_t, max_pages >                     m_pages{ };
-		std::size_t                                         m_page_count{ };
-		std::array< page_t, layout_page_count + max_pages > m_nav{ };
-		std::size_t                                         m_nav_count{ };
-		std::array< navigation_t, max_pages + 1 >           m_navigation{ };
+		// the added pages, the navigation's pages (the list's and those, in
+		// nav_order) with what each opens, and every model showing them: the
+		// list's, then each page's.
+		struct nav_target_t {
+			bool        m_list;   // a page of the list, else an added one
+			std::size_t m_index;  // its place among those
+		};
+		std::array< page_t, max_pages >                           m_pages{ };
+		std::size_t                                               m_page_count{ };
+		std::array< page_t, layout_page_count + max_pages >       m_nav{ };
+		std::array< nav_target_t, layout_page_count + max_pages > m_nav_targets{ };
+		std::size_t                                               m_nav_count{ };
+		std::array< navigation_t, max_pages + 1 >                 m_navigation{ };
 		// the model whose search field was typed in last; the list's own
 		// when none was.
 		ui_model_t m_searcher{ invalid_model };

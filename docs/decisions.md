@@ -33,6 +33,40 @@ performance overlay) drop their values' reserved width and the line layout's roo
 "Axis labels" is off; the speed panel is 320dp wide only with its meter; the timer's width floor
 applies only while the pace or the splits show. A test checks it (`hud hidden parts free space`).
 
+### 2026-12-11 · maintainer · The client's chat is the only chat, with no switch
+**Decision:** the client's chat feed and chat box always replace the game's; there is no
+Client chat row and no way back to the game's own chat. Where the client can't hook the game's
+chat (a signature missing) or the HUD is off, the game's chat stays and `p2sr_status` says why,
+as before. A saved settings file that still has the old value loads without complaint and the
+value is ignored.
+**Means:** the General > Chat section and its row are gone, with the on/off code behind it; the
+`chat_takeover` feature table entry stays. Wiki pages updated to match (#1068).
+
+### 2026-12-11 · maintainer · Settings reads from the game's own settings to the client's
+**Decision:** Settings is regrouped so the basic game settings come first (Video, Audio,
+Controls), then the client's own pages in the order a runner reaches for them, then the mods,
+General and About, and each row sits on the page a player would look in. A page added later takes
+its place by adding its id to one order list.
+**Means:** the navigation, search results and the Page Up / Page Down turns follow `nav_order`
+in `features/settings/settings_layout.h`: Video, Audio, Controls, HUD & crosshair, Timer & splits,
+Demos & boards, Practice, Triggers, Custom actions (#1061), Performance, Mods, Modpacks, Mod
+settings, General, About. Prevent EHM moves to the EHM section on Practice. Rows keep their
+setting names, saved values, binds and conditions (#1058). The wiki's Settings page lists the
+order.
+
+### 2026-12-11 · maintainer · Players build custom actions instead of writing scripts
+**Decision:** rather than a scripting language like SAR's config+, a player makes their own
+actions on a Settings page out of the client's base actions (Settings rows, game options and one
+game action) and binds them on the Controls page like any other key. Each step obeys its row's
+range, Run mode, practice_only and conditions as if set by hand; an action has at most one game
+action, because the rules allow one action command per key press; an action runs only on a key
+press. For this issue the design went into the PR for the coordinator's review instead of waiting
+for approval on the issue first.
+**Means:** #1061: `features/custom_actions/` (the model, apply and restore for Each press, Toggle
+and While held, storage in the hidden `custom_actions.list` setting, the `+p2sr_action <id>` bind,
+which names a stable id so a rename keeps the keys), the Settings page Custom actions, and a
+Custom actions sub-section on Controls. The wiki has a Custom-actions page, linked from Settings.
+
 ### 2026-12-11 · maintainer · A development build can go back to a real build from the menu
 **Decision:** a player running a development build may pick, from the menu, to install the newest
 published release, or the newest pre-release when pre-releases are included. A development build
@@ -267,7 +301,7 @@ replaced decision appears only in its current form.
 - Both fields of view held across restarts (portal gun FOV with no switch); portal visibility and save screenshot rows off; Render scale, Brightness, Intensity rows. [12-01](decisions-archive.md#2026-12-01--maintainer--the-client-remembers-both-fields-of-view-across-restarts) (also 11-30, 12-02)
 - Our own console replaces the game's: a top bar, selectable, paste, completion, arrows walk suggestions; in a level it pauses like the stock console ([12-11](#2026-12-11--maintainer--the-clients-console-pauses-like-the-stock-console-always)). [12-01](decisions-archive.md#2026-12-01--maintainer--our-own-console-replaces-the-games) (also 12-01, 12-08)
 - `developer 1` always on, no penetration boxes; console rows in Settings, top left lines 0, filter kept. [12-08](decisions-archive.md#2026-12-08--maintainer--the-console-developer-always-on-no-penetration-error-boxes-its-display-settings-in-settings) (also 12-08)
-- The client draws its own chat feed and box, without key hints or the client's and mods' own lines. [12-10](decisions-archive.md#2026-12-10--maintainer--the-client-draws-its-own-chat) (also 12-10)
+- The client's chat is the only chat, with no switch ([12-11](#2026-12-11--maintainer--the-clients-chat-is-the-only-chat-with-no-switch)); it draws its own feed and box, without key hints or the client's and mods' own lines. [12-10](decisions-archive.md#2026-12-10--maintainer--the-client-draws-its-own-chat) (also 12-10)
 
 ### HUD and crosshair
 - Elements stay at their anchor at any size; one layout per mode, picked automatically. [12-01](decisions-archive.md#2026-12-01--maintainer--a-hud-layout-per-mode-picked-automatically) (also 11-30)

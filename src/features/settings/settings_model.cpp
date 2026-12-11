@@ -18,22 +18,8 @@
 namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner = "client";
-		// a number steps by the smallest of these that crosses its range in
-		// at most max_steps presses; a whole number by at least 1. a wide
-		// range (a rate up to 1000) also takes a typed value.
-		constexpr double number_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
-		constexpr double max_steps = 30.0;
 		// decimals are shown with two places.
 		constexpr double finest_decimal = 0.01;
-
-		double number_step( double minimum, double maximum, bool whole ) noexcept {
-			for( const double step : number_steps ) {
-				if( ( !whole || step >= 1.0 ) && ( maximum - minimum ) / step <= max_steps )
-					return step;
-			}
-
-			return whole ? std::ceil( ( maximum - minimum ) / max_steps ) : ( maximum - minimum ) / max_steps;
-		}
 
 		// a choice setting's list as offered now: up to the first null id.
 		std::size_t offered_count( const setting_info_t& info ) noexcept {

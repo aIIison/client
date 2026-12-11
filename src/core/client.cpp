@@ -205,6 +205,25 @@ namespace p2sr {
 			return done;
 		};
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		// custom actions (#1061): each step goes in as the row's own control
+		// does, a game action is a console command, and the action's
+		// condition reads where the rows' conditions say the player is.
+		custom_actions::targets_t targets{ };
+		targets.m_context = this;
+		targets.m_read    = []( void* context, const custom_actions::step_t& step, std::string& value ) {
+            auto& client = *static_cast< Client* >( context );
+            return custom_actions::read_step( client.m_config, client.m_game_options.model( ), step, value );
+		};
+		targets.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
+			auto& client = *static_cast< Client* >( context );
+			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
+		};
+		targets.m_command  = member_callback< &Client::run_command >;
+		targets.m_possible = []( void* context ) {
+			return static_cast< const Client* >( context )->m_feature_settings.context( );
+		};
+		m_custom_actions.set_targets( targets );
+		require( m_custom_actions.install( m_config ), "custom actions: the config refused their setting" );
 		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
 		// the rows' conditions follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
@@ -377,6 +396,8 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_custom_actions_page.remove( );
+		m_custom_actions.remove( );
 		m_feature_settings.remove( );
 		m_config.remove_listener( &follow_console_details, this );
 		// the guard asks the timer and run mode, so it goes before them.
@@ -633,8 +654,6 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
-		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
-		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		// Run mode mounts approved modpacks only (#1013).
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );

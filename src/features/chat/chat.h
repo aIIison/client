@@ -82,12 +82,6 @@ namespace p2sr::chat {
 		bool install( const chat_sources_t& sources );
 		void remove( );
 
-		// off: every line and bind goes to the game's own chat again, and an
-		// open box closes at its next frame.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
 		// game thread, from the game's ChatPrintf: true when the chat took the
 		// line (shown or kept out); false hands it back to the game's chat.
 		// source is the chat HUD that printed it.
@@ -193,7 +187,6 @@ namespace p2sr::chat {
 		bool           m_team{ };
 		bool           m_feed_shown{ };
 
-		std::atomic_bool m_enabled{ true };
 		std::atomic_bool m_swallow_text{ };  // the bind's own key may still type its character
 
 		History       m_history;

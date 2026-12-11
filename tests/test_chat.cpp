@@ -271,13 +271,9 @@ namespace p2sr::tests {
 			ok = ok && chat.feed_count( ) == 1 && std::strcmp( chat.feed_rows( )[ 0 ].m_text, "Bob: waiting" ) == 0;
 			mark( __LINE__ );
 
-			// the HUD off or the chat off: the game's chat has the line.
+			// the HUD off: the game's chat has the line.
 			game.m_hud = false;
 			ok         = ok && !chat.receive( 1, 0, "Alice: lost?", &hud ) && !chat.open( false );
-			mark( __LINE__ );
-			game.m_hud = true;
-			chat.set_enabled( false );
-			ok = ok && !chat.receive( 1, 0, "Alice: lost?", &hud );
 			mark( __LINE__ );
 			chat.frame( );
 			ok = ok && chat.feed_count( ) == 0;

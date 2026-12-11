@@ -1,0 +1,376 @@
+#include "config.h"
+#include "custom_actions/custom_actions.h"
+#include "custom_actions/step_rows.h"
+#include "feature_table.h"
+#include "game_options/game_options_model.h"
+#include "settings/feature_settings.h"
+#include "settings/settings_keys.h"
+#include "settings/settings_model.h"
+#include "tests.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace custom_actions;
+
+		constexpr setting_choice_t colours[]{ { "red", "Red" }, { "blue", "Blue" } };
+
+		// a client in miniature: its config with a few rows and the feature
+		// rows, Settings' model behind them, a made-up game's options and
+		// binds, and the actions, each step going in as the client's do.
+		struct bench_t {
+			Config                                config;
+			settings::FeatureSettings             rows;
+			settings::SettingsModel               model{ config };
+			game_options::GameOptionsModel        options;
+			CustomActions                         actions;
+			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
+			std::map< std::int32_t, std::string > binds;
+			std::string                           commands;  // the game actions sent, ';' after each
+			run_mode_t                            mode{ run_mode_t::run };
+			settings::condition_t                 possible{ settings::only_in::single_player | settings::only_in::practice };
+
+			bool start( ) {
+				settings::FeatureSettings::sources_t sources{ };
+				sources.m_context = this;
+				sources.m_apply   = []( void*, feature_t, int, bool ) {
+                };
+				sources.m_available = []( void*, feature_t ) {
+					return true;
+				};
+				sources.m_mode = []( void* context ) {
+					return static_cast< bench_t* >( context )->mode;
+				};
+				bool ok = rows.install( config, sources );
+				ok      = ok && config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "test_size", "client", "HUD", "Test size", "A number.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice, 0.0, 0.0, 0.0, "red", colours, 2 } ) != invalid_setting;
+				rows.rows_added( );
+				rows.set_context( possible );
+				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+
+				game_options::sources_t game{ };
+				game.m_context  = this;
+				game.m_variable = []( void* context, const char* name, float& value ) {
+					auto&      self  = *static_cast< bench_t* >( context );
+					const auto found = self.variables.find( name );
+					if( found == self.variables.end( ) )
+						return false;
+					value = found->second;
+					return true;
+				};
+				game.m_command = []( void* context, const char* command ) {
+					auto&       self  = *static_cast< bench_t* >( context );
+					const char* space = std::strchr( command, ' ' );
+					if( space && self.variables.count( std::string( command, space ) ) )
+						self.variables[ std::string( command, space ) ] = std::strtof( space + 1, nullptr );
+					else if( std::strncmp( command, "bind \"", 6 ) == 0 ) {
+						const char*       key_start  = command + 6;
+						const char*       key_end    = std::strchr( key_start, '"' );
+						const char*       bind_start = std::strchr( key_end + 1, '"' ) + 1;
+						const std::string key( key_start, key_end );
+						self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start, std::strchr( bind_start, '"' ) );
+					}
+					return true;
+				};
+				game.m_binding = []( void* context, std::int32_t code ) -> const char* {
+					const auto& binds = static_cast< bench_t* >( context )->binds;
+					const auto  found = binds.find( code );
+					return found == binds.end( ) ? nullptr : found->second.c_str( );
+				};
+				game.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+					const auto& list = static_cast< bench_t* >( context )->actions.actions( );
+					if( index >= list.size( ) )
+						return false;
+					std::snprintf( command, command_size, "%s", action_bind( list[ index ].m_id ).c_str( ) );
+					std::snprintf( name, name_size, "%s", list[ index ].m_name.c_str( ) );
+					return true;
+				};
+				options.set_sources( game );
+				options.refresh( );
+
+				targets_t targets{ };
+				targets.m_context = this;
+				targets.m_read    = []( void* context, const step_t& step, std::string& value ) {
+                    auto& self = *static_cast< bench_t* >( context );
+                    return read_step( self.config, self.options, step, value );
+				};
+				targets.m_write = []( void* context, const step_t& step, const char* value ) {
+					auto& self = *static_cast< bench_t* >( context );
+					return write_step( self.config, self.model, self.options, step, value );
+				};
+				targets.m_command = []( void* context, const char* command ) {
+					static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
+					return true;
+				};
+				targets.m_possible = []( void* context ) {
+					return static_cast< bench_t* >( context )->possible;
+				};
+				actions.set_targets( targets );
+				return ok && actions.install( config );
+			}
+
+			bool on( const char* setting ) const {
+				return config.saved( config.find( setting ) ) != 0.0;
+			}
+
+			double number( const char* setting ) const {
+				return config.saved( config.find( setting ) );
+			}
+
+			~bench_t( ) {
+				actions.remove( );
+				rows.remove( );
+			}
+		};
+
+		// the bench is too big for a test's stack.
+		std::unique_ptr< bench_t > make_bench( bool& ok ) {
+			auto bench = std::make_unique< bench_t >( );
+			ok         = bench->start( );
+			return bench;
+		}
+
+		bool test_bind_command( ) {
+			std::uint32_t id{ };
+			return action_bind( 3 ) == "+p2sr_action 3" && parse_action_bind( "+p2sr_action 3", id ) && id == 3 && parse_action_bind( "+p2sr_action 4096", id ) && id == 4096 &&
+			       !parse_action_bind( "+p2sr_action 0", id ) && !parse_action_bind( "+p2sr_action 3x", id ) && !parse_action_bind( "+p2sr_actions 3", id ) &&
+			       !parse_action_bind( "+p2sr_action", id ) && !parse_action_bind( "-p2sr_action 3", id ) && !parse_action_bind( nullptr, id );
+		}
+
+		// the list round-trips through the config, and a rename or a
+		// restart keeps an action's id, which its binds name.
+		bool test_storage( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			const std::uint32_t zoom = list.add( "FOV \"zoom\"" );
+			const std::uint32_t duck = list.add( list.free_name( "New action" ).c_str( ) );
+			ok                       = ok && zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" && list.add( "   " ) == 0;
+			ok                       = ok && list.set_mode( zoom, mode_t::hold ) && list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
+			     list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) && list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			     list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) && list.set_mode( duck, mode_t::toggle );
+			ok = ok && list.rename( zoom, "  Zoom  " ) && list.find( zoom )->m_name == "Zoom" && !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
+
+			// a copy is a new action with the same steps.
+			const std::uint32_t copy = list.duplicate( zoom );
+			ok                       = ok && copy == 3 && list.find( copy )->m_name == "Zoom copy" && list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
+			ok                       = ok && list.erase( copy ) && !list.find( copy ) && list.actions( ).size( ) == 2;
+
+			// a restart reads the same list from the config.
+			CustomActions again;
+			ok                    = ok && again.install( bench->config );
+			const action_t* found = again.find( zoom );
+			ok                    = ok && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" && found->m_mode == mode_t::hold &&
+			     found->m_condition == ( settings::only_in::coop | settings::only_in::orange ) && found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
+			     found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
+			// the next new action never takes an id a bind may still name.
+			ok = ok && again.add( "Another" ) == 3;
+			again.remove( );
+
+			// broken text is no list; an entry it can't read is skipped.
+			std::vector< action_t > parsed;
+			ok = ok && !parse_actions( "{", parsed ) && parse_actions( "", parsed ) && parsed.empty( ) &&
+			     parse_actions( R"([{ "id": 0, "name": "x", "mode": "press" }, { "id": 4, "name": "ok", "mode": "toggle", "steps": [ { "kind": "game_action", "row": "+duck" }, { "kind": "game_action", "row": "+use" } ] }])", parsed ) &&
+			     parsed.size( ) == 1 && parsed[ 0 ].m_id == 4 && parsed[ 0 ].m_steps.size( ) == 1;
+			return ok;
+		}
+
+		// press sets the steps once; toggle sets them and puts them back at
+		// the next press; hold while the key is down. A game action follows.
+		bool test_modes( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			const std::uint32_t id = list.add( "Zoom" );
+			ok                     = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) && list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
+			     list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) && list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			     list.add_step( id, { step_kind_t::game_action, "+duck", "" } );
+			const auto at_start = [ & ] {
+				return bench->variables[ "cl_fov" ] == 90.0f && bench->variables[ "sensitivity" ] == 2.0f && !bench->on( "test_switch" ) &&
+				       std::strcmp( bench->config.text( bench->config.find( "test_colour" ) ), "red" ) == 0;
+			};
+			const auto applied = [ & ] {
+				return bench->variables[ "cl_fov" ] == 60.0f && bench->variables[ "sensitivity" ] == 1.5f && bench->on( "test_switch" ) &&
+				       std::strcmp( bench->config.text( bench->config.find( "test_colour" ) ), "blue" ) == 0;
+			};
+
+			// press: the steps stay after the key comes up; the duck doesn't.
+			ok = ok && at_start( ) && list.press( id, true ) == pressed_t::applied && applied( ) && list.press( id, false ) == pressed_t::released && applied( ) &&
+			     bench->commands == "+duck;-duck;";
+
+			// toggle: the next press puts back what was there before.
+			bench->variables[ "cl_fov" ]      = 90.0f;
+			bench->variables[ "sensitivity" ] = 2.0f;
+			ok                                = ok && bench->model.toggle( bench->config.find( "test_switch" ) ) && bench->model.set_value( bench->config.find( "test_colour" ), "red" ) && at_start( );
+			bench->commands.clear( );
+			ok = ok && list.set_mode( id, mode_t::toggle ) && list.press( id, true ) == pressed_t::applied && applied( ) && list.active( id ) &&
+			     list.press( id, false ) == pressed_t::nothing && applied( ) && list.press( id, true ) == pressed_t::restored && at_start( ) && !list.active( id ) &&
+			     bench->commands == "+duck;-duck;";
+
+			// hold: on while the key is down, a second key changes nothing.
+			bench->commands.clear( );
+			ok = ok && list.set_mode( id, mode_t::hold ) && list.press( id, true ) == pressed_t::applied && applied( ) && list.press( id, true ) == pressed_t::nothing &&
+			     list.press( id, false ) == pressed_t::restored && at_start( ) && list.press( id, false ) == pressed_t::nothing && bench->commands == "+duck;-duck;";
+
+			// an edit while it is on puts the values back first.
+			ok = ok && list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) && at_start( ) && !list.active( id );
+
+			// an unknown action does nothing.
+			ok = ok && list.press( 99, true ) == pressed_t::unknown;
+			return ok;
+		}
+
+		bool test_one_game_action( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			const std::uint32_t id  = list.add( "Crouch toggle" );
+			const char*         why = nullptr;
+			ok                      = ok && list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) && !list.add_step( id, { step_kind_t::game_action, "+use", "" }, &why ) &&
+			     why == CustomActions::one_game_action && game_action_count( *list.find( id ) ) == 1;
+			why = nullptr;
+			ok  = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) && !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row;
+			// with the duck gone, another one fits.
+			ok = ok && list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } );
+
+			// the step picker lists the game's actions, and none of the client's commands.
+			const std::vector< step_row_t > rows = step_rows( bench->config, bench->options );
+			const step_row_t*               duck = find_row( rows, step_kind_t::game_action, "+duck" );
+			ok                                   = ok && duck && duck->m_label == "Duck" && !find_row( rows, step_kind_t::game_action, "p2sr_restart" ) &&
+			     find_row( rows, step_kind_t::option, "cl_fov" ) && find_row( rows, step_kind_t::setting, "test_size" ) && !find_row( rows, step_kind_t::setting, CustomActions::list_setting );
+			return ok;
+		}
+
+		// a step goes in as the player's own edit: kept in its range, refused
+		// by a practice_only row in Run mode, and still under its row's
+		// condition; the action's condition decides whether a press acts.
+		bool test_rows_rules( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			// ranges.
+			const std::uint32_t wide = list.add( "Too wide" );
+			ok                       = ok && list.add_step( wide, { step_kind_t::option, "cl_fov", "200" } ) && list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
+			     list.add_step( wide, { step_kind_t::option, "volume", "250" } ) && list.press( wide, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 140.0f &&
+			     bench->number( "test_size" ) == 10.0 && bench->variables[ "volume" ] == 1.0f;
+
+			// practice_only: noclip's row refuses in Run mode, and nothing is put back.
+			const std::uint32_t noclip = list.add( "Noclip" );
+			ok                         = ok && feature_info( feature_t::noclip ).m_run_status == run_status_t::practice_only && list.set_mode( noclip, mode_t::toggle ) &&
+			     list.add_step( noclip, { step_kind_t::setting, "feature_noclip", "0" } );
+			const bool noclip_before = bench->on( "feature_noclip" );
+			ok                       = ok && list.press( noclip, true ) == pressed_t::applied && bench->on( "feature_noclip" ) == noclip_before && list.press( noclip, true ) == pressed_t::restored &&
+			     bench->on( "feature_noclip" ) == noclip_before;
+			// in Practice mode the same step sets it, and the toggle puts it back.
+			bench->mode = run_mode_t::practice;
+			ok          = ok && list.press( noclip, true ) == pressed_t::applied && !bench->on( "feature_noclip" ) && list.press( noclip, true ) == pressed_t::restored &&
+			     bench->on( "feature_noclip" ) == noclip_before;
+			bench->mode = run_mode_t::run;
+
+			// a row limited to coop: the step sets the player's value, which
+			// still counts only in coop (off here), as by hand.
+			const setting_id_t  limited = bench->config.find( "test_switch" );
+			const std::uint32_t lights  = list.add( "Switch" );
+			ok                          = ok && bench->rows.set_condition( limited, settings::only_in::coop ) && list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
+			     list.press( lights, true ) == pressed_t::applied && bench->on( "test_switch" ) && !bench->config.toggle( limited );
+
+			// the action's own condition: a press outside it does nothing.
+			const std::uint32_t coop     = list.add( "Coop zoom" );
+			bench->variables[ "cl_fov" ] = 90.0f;
+			ok                           = ok && list.set_condition( coop, settings::only_in::coop ) && list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
+			     list.press( coop, true ) == pressed_t::elsewhere && bench->variables[ "cl_fov" ] == 90.0f;
+			bench->possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
+			ok              = ok && list.press( coop, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 60.0f;
+
+			// a hold that came on in coop still ends after the condition stops holding.
+			bench->variables[ "cl_fov" ] = 90.0f;
+			ok                           = ok && list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 60.0f;
+			bench->possible              = settings::only_in::single_player;
+			ok                           = ok && list.press( coop, false ) == pressed_t::restored && bench->variables[ "cl_fov" ] == 90.0f;
+			return ok;
+		}
+
+		// Controls lists each action with its keys; a key bound there stays
+		// on the action through a rename.
+		bool test_controls_section( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			const std::uint32_t id = list.add( "Zoom" );
+			bench->options.refresh( );
+			const std::string  command = action_bind( id );
+			const std::size_t  option  = bench->options.find( command.c_str( ) );
+			const std::int32_t section = bench->options.find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section );
+			ok                         = ok && option == game_options::GameOptionsModel::custom_action_base && section >= 0;
+
+			const auto row_label = [ & ]( std::size_t wanted ) -> std::string {
+				for( std::size_t index = 0; index < *bench->options.row_count( ); ++index ) {
+					const game_options::option_row_t& row = bench->options.rows( )[ index ];
+					if( row.m_id == static_cast< std::int32_t >( wanted ) )
+						return std::string{ row.m_label } + "|" + row.m_value;
+				}
+				return { };
+			};
+			ok = ok && bench->options.begin_capture( option ) && bench->options.capture_key( settings::key_named( "f" ) ) && bench->binds[ settings::key_named( "f" ) ] == command &&
+			     row_label( option ) == "Zoom|F" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
+
+			ok = ok && list.rename( id, "FOV zoom" );
+			bench->options.refresh( );
+			ok = ok && bench->options.find( command.c_str( ) ) == option && row_label( option ) == "FOV zoom|F";
+
+			// with none, the section says how to make one.
+			ok = ok && list.erase( id );
+			bench->options.refresh( );
+			bool noted = false;
+			for( std::size_t index = 0; index < *bench->options.row_count( ); ++index ) {
+				const game_options::option_row_t& row = bench->options.rows( )[ index ];
+				noted                                 = noted || ( row.m_heading && row.m_section == section && std::strcmp( row.m_note, game_options::GameOptionsModel::no_custom_actions ) == 0 );
+			}
+			return ok && noted;
+		}
+
+		// the editor's value controls.
+		bool test_step_values( ) {
+			step_row_t number;
+			number.m_value_kind = value_kind_t::number;
+			number.m_minimum    = 45.0;
+			number.m_maximum    = 140.0;
+			number.m_step       = 5.0;
+			number.m_whole      = true;
+			step_row_t choice;
+			choice.m_value_kind = value_kind_t::choice;
+			choice.m_choices    = { { "red", "Red" }, { "blue", "Blue" } };
+			step_row_t toggle;
+			toggle.m_value_kind = value_kind_t::toggle;
+			return stepped_value( number, "90", 1 ) == "95" && stepped_value( number, "140", 1 ) == "140" && stepped_value( number, "47", -1 ) == "45" &&
+			       stepped_value( choice, "red", 1 ) == "blue" && stepped_value( choice, "red", -1 ) == "blue" && stepped_value( toggle, "0", 1 ) == "1" &&
+			       value_label( choice, "blue" ) == "Blue" && value_label( toggle, "1" ) == "On" && value_label( number, "60" ) == "60";
+		}
+
+		constexpr test_t tests[]{
+		    { "custom actions bind command", &test_bind_command },
+		    { "custom actions storage", &test_storage },
+		    { "custom actions press toggle hold", &test_modes },
+		    { "custom actions one game action", &test_one_game_action },
+		    { "custom actions rows rules", &test_rows_rules },
+		    { "custom actions controls section", &test_controls_section },
+		    { "custom actions step values", &test_step_values },
+		};
+	}
+
+	test_table_t custom_actions_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

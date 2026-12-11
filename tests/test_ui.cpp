@@ -1682,7 +1682,7 @@ namespace p2sr::tests {
 				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
 				return std::string( settings::shown_section( info ) );
 			};
-			const bool moved = shown( "feature_noclip", "Practice" ) == "Practice tools" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			const bool moved = shown( "feature_noclip", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
 			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
 			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "Crosshair" ) == 2 &&
@@ -1690,7 +1690,18 @@ namespace p2sr::tests {
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
 			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mod_settings";
-			return moved && paged && order;
+			// the navigation: the game's pages first, the client's by use, About last,
+			// a page nobody named just before it, and every list page in it.
+			const auto rank = []( const char* id ) { return settings::nav_rank( id ); };
+			const bool nav  = rank( "video" ) < rank( "audio" ) && rank( "audio" ) < rank( "controls" ) && rank( "controls" ) < rank( "hud" ) && rank( "hud" ) < rank( "timer" ) &&
+			                 rank( "timer" ) < rank( "demos" ) && rank( "demos" ) < rank( "practice" ) && rank( "practice" ) < rank( "triggers" ) && rank( "triggers" ) < rank( "custom_actions" ) &&
+			                 rank( "custom_actions" ) < rank( "performance" ) && rank( "performance" ) < rank( "mods" ) && rank( "mods" ) < rank( "modpacks" ) &&
+			                 rank( "modpacks" ) < rank( "mod_settings" ) && rank( "mod_settings" ) < rank( "general" ) && rank( "general" ) < rank( "about" ) &&
+			                 rank( "unknown page" ) == rank( "about" ) && rank( nullptr ) == rank( "about" );
+			bool listed = true;
+			for( const settings::layout_page_t& page : settings::layout_pages )
+				listed = listed && settings::nav_rank( page.m_id ) < settings::nav_count - 1;
+			return moved && paged && order && nav && listed;
 		}
 
 		// a popup kept on screen (#903): under its button while it fits, else
@@ -1833,7 +1844,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 17;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 18;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
@@ -1841,7 +1852,7 @@ namespace p2sr::tests {
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
 			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
-			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_chat_takeover" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting && config.find( "feature_fix_viewmodel" ) == invalid_setting &&
 			     config.find( "feature_send_heavy_entities" ) == invalid_setting;
@@ -2618,7 +2629,7 @@ namespace p2sr::tests {
 			const ui_model_t video = ui.create_model( "sample_video" );
 			const ui_model_t mods  = ui.create_model( "sample_mods" );
 			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) || !screen.add_page( "video", "Video", "sample_video" ) ||
-			    !screen.add_page( "mods", "Mods", "sample_mods" ) )
+			    !screen.add_page( "audio", "Audio", "sample_mods" ) )
 				return false;
 
 			const bool first = screen.subsection( video ) == 0 && screen.subsection( mods ) == 0;
@@ -2642,11 +2653,10 @@ namespace p2sr::tests {
 			// its last sub-section (the list's last page before the first
 			// page), the one after at its first; nothing past the last.
 			const bool counted = screen.set_page_sections( "video", 3 ) && !screen.set_page_sections( "none", 1 );
-			const bool back    = screen.turn_from( "mods", -1 ) && ui.showing( "sample_video" ) && !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 && screen.page_jump( video ).m_section == 2 &&
+			const bool back    = screen.turn_from( "audio", -1 ) && ui.showing( "sample_video" ) && !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 && screen.page_jump( video ).m_section == 2 &&
 			                  screen.page_jump( video ).m_instant;
-			const bool on   = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) && screen.subsection( mods ) == 0 && !screen.turn_from( "mods", 1 ) && !screen.turn_from( "none", 1 );
-			const bool list = screen.turn_from( "video", -1 ) && ui.showing( settings::SettingsScreen::screen_id ) && screen.model( ).page( ) + 1 == static_cast< std::int32_t >( screen.model( ).page_count( ) ) &&
-			                  screen.model( ).selected( ) + 1 == static_cast< std::int32_t >( *screen.model( ).section_count( ) );
+			const bool on     = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) && screen.subsection( mods ) == 0 && !screen.turn_from( "none", 1 ) && !screen.turn_from( "video", -1 );
+			const bool list   = screen.turn_from( "audio", 1 ) && ui.showing( settings::SettingsScreen::screen_id ) && std::strcmp( screen.model( ).pages( )[ screen.model( ).page( ) ].m_id, "hud" ) == 0 && screen.model( ).selected( ) == 0;
 			const bool walked = jumps && spied && counted && back && on && list;
 
 			screen.unbind_navigation( video );

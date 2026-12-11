@@ -628,8 +628,9 @@ namespace p2sr::game_options {
 		// the list glides down to the new row, as a section picked in the
 		// navigation does, and the row keeps in view while it waits.
 		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
-			const std::size_t  option  = m_model.add_setting_bind( m_pending_bind );
-			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::setting_binds_section );
+			const std::size_t  bind    = m_model.add_setting_bind( m_pending_bind );
+			const std::size_t  option  = bind != GameOptionsModel::no_option ? bind : m_model.find( m_pending_bind );
+			const std::int32_t section = m_model.find_section( page_t::controls, option >= GameOptionsModel::custom_action_base ? GameOptionsModel::custom_actions_section : GameOptionsModel::setting_binds_section );
 			if( option != GameOptionsModel::no_option && section >= 0 ) {
 				m_highlight = -1;
 				m_focus     = static_cast< std::int32_t >( option );
@@ -655,10 +656,15 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
+		// a Settings row's bind, or a custom action's row (#1061), which may
+		// be new since the rows were made.
 		settings::bind_kind_t kind{ };
 		std::string           setting;
-		if( !settings::parse_setting_bind( command, kind, setting ) )
-			return false;
+		if( !settings::parse_setting_bind( command, kind, setting ) ) {
+			m_model.refresh( );
+			if( m_model.find( command ) < GameOptionsModel::custom_action_base )
+				return false;
+		}
 
 		// set first: the page's opened event takes it, whenever it comes;
 		// a Controls page that shows already takes it now.

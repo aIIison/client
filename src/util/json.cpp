@@ -1,6 +1,7 @@
 #include "json.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -444,5 +445,24 @@ namespace p2sr::json {
 			return std::to_string( found->m_integer );
 
 		return { };
+	}
+
+	std::string quoted( const std::string& text ) {
+		std::string out = "\"";
+		for( const char character : text ) {
+			const auto byte = static_cast< unsigned char >( character );
+			if( character == '"' || character == '\\' ) {
+				out += '\\';
+				out += character;
+			} else if( byte < 0x20 ) {
+				char escape[ 8 ];
+				std::snprintf( escape, sizeof( escape ), "\\u%04x", byte );
+				out += escape;
+			} else {
+				out += character;
+			}
+		}
+
+		return out + "\"";
 	}
 }

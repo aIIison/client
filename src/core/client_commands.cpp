@@ -431,6 +431,39 @@ namespace p2sr {
 		client.m_engine.add_command( settings::hold_on_release, "Let go of +p2sr_setting_on.", hold_setting );
 		client.m_engine.add_command( settings::hold_off_command, "Hold a Settings row off while the key is down: +p2sr_setting_off <setting>.", hold_setting );
 		client.m_engine.add_command( settings::hold_off_release, "Let go of +p2sr_setting_off.", hold_setting );
+		// a custom action's key (#1061); the engine runs the '-' command with
+		// the same id, and the key's code after it, when the key goes up.
+		constexpr auto custom_action = []( const sdk::CCommand& command ) {
+			const char* const name    = command.Arg( 0 );
+			const bool        pressed = name[ 0 ] == '+';
+			std::uint32_t     id{ };
+			const std::string bind = std::string{ custom_actions::press_command } + " " + command.Arg( 1 );
+			if( !custom_actions::parse_action_bind( bind.c_str( ), id ) ) {
+				console_print( "[p2sr] %s: give an action's number: %s <id>\n", name, custom_actions::press_command );
+				return;
+			}
+			switch( g_client.m_custom_actions.press( id, pressed ) ) {
+			case custom_actions::pressed_t::applied:
+				console_detail( "[p2sr] custom action %u: set\n", id );
+				break;
+			case custom_actions::pressed_t::restored:
+				console_detail( "[p2sr] custom action %u: put back\n", id );
+				break;
+			case custom_actions::pressed_t::released:
+				console_detail( "[p2sr] custom action %u: let go\n", id );
+				break;
+			case custom_actions::pressed_t::elsewhere:
+				console_detail( "[p2sr] custom action %u: not here (only in...)\n", id );
+				break;
+			case custom_actions::pressed_t::unknown:
+				console_print( "[p2sr] custom action %u: there is no such action\n", id );
+				break;
+			case custom_actions::pressed_t::nothing:
+				break;
+			}
+		};
+		client.m_engine.add_command( custom_actions::press_command, "Run a custom action, as its key on Controls does: +p2sr_action <id>.", custom_action );
+		client.m_engine.add_command( custom_actions::release_command, "Let go of +p2sr_action: a held action puts its values back.", custom_action );
 		// p2sr_only_in: where a row acts, as its menu's "Only in" sets it, for
 		// game tests (tests/game/setting_conditions.cfg).
 		client.m_engine.add_command( "p2sr_only_in", "Read or set where a Settings row acts: p2sr_only_in <setting> [anywhere|single_player|coop|blue|orange|cm|fullgame|practice, '+' between them].", []( const sdk::CCommand& command ) {
@@ -768,8 +801,7 @@ namespace p2sr {
 			for( int index = 2; index < command.ArgC( ); ++index )
 				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
 			if( std::strcmp( action, "open" ) == 0 || std::strcmp( action, "open_team" ) == 0 ) {
-				if( g_client.feature_active( feature_t::chat_takeover ) )
-					chat.open( action[ 4 ] == '_' );
+				chat.open( action[ 4 ] == '_' );
 			} else if( std::strcmp( action, "close" ) == 0 )
 				chat.close( );
 			else if( std::strcmp( action, "type" ) == 0 )
