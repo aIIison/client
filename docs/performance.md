@@ -416,7 +416,7 @@ for now: the Linux signatures are #541.
 
 **Visual effect.** The partner's picture updates at N FPS instead of your
 frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it
-every frame.
+every frame. Run mode allows 0 or 30 and up (#1011): 1 to 29 count as 0 there.
 
 **Result.** Online co-op with remote view held: 270 → 400 FPS at 60.
 Split-screen lobby: 495 → 605 (240), 682 (144), 704 FPS (120); not
@@ -527,8 +527,9 @@ config change that forces single-threaded from inside a ring frame ends
 that frame the way the engine's `EndFrame` does, without the flip.
 
 **Visual effect.** None; the display can lag the simulation by up to one
-extra frame (about 1.3 ms at 750 FPS). `p2sr_feature frame_queue_depth 1`
-restores the engine's two-context flip.
+extra frame (about 1.3 ms at 750 FPS). It is off by default
+(`frame_queue_depth 1`, the engine's two-context flip) until more tests have
+been done, as the speedrun moderators asked (#1011); players can choose 2.
 
 **Result.** Split-screen lobby, 2 × 8 s each, alternating: 1 = 679, 2 = 754
 and 757 FPS. The map change and menu drains ran without a hitch.

@@ -162,6 +162,62 @@ namespace p2sr::modpacks {
 		changed( );
 	}
 
+	void Modpacks::set_approved_only( bool on ) {
+		if( on == m_approved_only )
+			return;
+
+		m_approved_only = on;
+		if( !m_installed )
+			return;
+
+		mark_run_refusals( );
+		if( m_enabled ) {
+			// the player's own switch: it applies at once and loads the map
+			// again, never held for a run's timer.
+			m_quiet_reload = false;
+			m_held         = false;
+			m_load_seen    = false;
+			if( !on ) {
+				reload( );
+				return;
+			}
+
+			std::vector< mount_t > kept = approved_mounts( m_plan_pending ? m_plan : m_mounted );
+			if( kept.size( ) != ( m_plan_pending ? m_plan : m_mounted ).size( ) )
+				set_plan( std::move( kept ) );
+		}
+		changed( );
+	}
+
+	std::string Modpacks::unapproved_mounted( ) const {
+		for( const mount_t& mount : m_mounted )
+			if( !mount.m_approved )
+				return mount.m_pack;
+
+		return { };
+	}
+
+	bool Modpacks::print_manifest( const std::string& name, print_fn_t print, void* context ) const {
+		for( const pack_info_t& pack : m_packs ) {
+			if( pack.m_name != name || pack.m_manifest.empty( ) )
+				continue;
+
+			for( const std::string& line : approved_entry( pack.m_name, pack.m_manifest ) )
+				print( context, line.c_str( ) );
+			return true;
+		}
+
+		return false;
+	}
+
+	void Modpacks::mark_run_refusals( ) {
+		for( pack_info_t& pack : m_packs ) {
+			pack.m_run_refusal.clear( );
+			if( m_approved_only && pack.m_enabled && pack.m_refusal.empty( ) && !pack.m_approved && !pack.m_approval.empty( ) )
+				pack.m_run_refusal = "Not loaded in Run mode: " + pack.m_approval + ". It loads in Practice mode.";
+		}
+	}
+
 	bool Modpacks::reload( ) {
 		if( !m_installed )
 			return false;
@@ -250,11 +306,19 @@ namespace p2sr::modpacks {
 			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) && pack.m_refusal.empty( ) ? "" : ", ",
 			               pack.m_refusal.empty( ) ? pack.m_error.c_str( ) : pack.m_refusal.c_str( ) );
 			print( context, line );
+			// its content, once it was read for a mount (#1013).
+			if( !pack.m_manifest_hash.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    manifest %s, %zu files, %s%s", pack.m_manifest_hash.c_str( ), pack.m_manifest.size( ),
+				               pack.m_approved ? "approved for Run mode" : "not approved for Run mode: ", pack.m_approved ? "" : pack.m_approval.c_str( ) );
+				print( context, line );
+			}
 		}
 		for( const mount_t& mount : m_mounted ) {
 			std::snprintf( line, sizeof( line ), "  mounted %s (%zu files)", mount.m_base.c_str( ), mount.m_files.size( ) );
 			print( context, line );
 		}
+		if( m_approved_only )
+			print( context, "  Run mode: only approved modpacks are mounted" );
 	}
 
 	void Modpacks::on_frame( void* context, const frame_event_t& event ) {
@@ -276,12 +340,14 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::start_scan( ) {
-		m_job                = { };
-		m_job.m_packs_folder = folder( );
-		m_job.m_cache_folder = user_folder( m_sources.m_user_data, "cache/modpacks" );
-		m_job.m_order        = m_order;
-		m_job.m_generation   = m_generation;
-		m_job.m_list_only    = !m_enabled;
+		m_job                 = { };
+		m_job.m_packs_folder  = folder( );
+		m_job.m_cache_folder  = user_folder( m_sources.m_user_data, "cache/modpacks" );
+		m_job.m_order         = m_order;
+		m_job.m_generation    = m_generation;
+		m_job.m_list_only     = !m_enabled;
+		m_job.m_hashes        = m_hashes;
+		m_job.m_approved_list = m_sources.m_approved_list;
 		// what is mounted, and what waits to be: the cache keeps their VPKs.
 		m_job.m_mounted = m_mounted;
 		m_job.m_mounted.insert( m_job.m_mounted.end( ), m_plan.begin( ), m_plan.end( ) );
@@ -305,12 +371,23 @@ namespace p2sr::modpacks {
 		m_scanning           = false;
 		scan_result_t result = std::move( m_result );
 
-		// a list-only scan knows nothing new about what failed to mount.
+		// a list-only scan knows nothing new about what failed to mount, nor
+		// about the content it didn't read.
 		if( m_job.m_list_only ) {
-			for( pack_info_t& pack : result.m_packs )
-				for( const pack_info_t& before : m_packs )
-					if( before.m_name == pack.m_name && pack.m_error.empty( ) )
+			for( pack_info_t& pack : result.m_packs ) {
+				for( const pack_info_t& before : m_packs ) {
+					if( before.m_name != pack.m_name )
+						continue;
+					if( pack.m_error.empty( ) )
 						pack.m_error = before.m_error;
+					pack.m_manifest      = before.m_manifest;
+					pack.m_manifest_hash = before.m_manifest_hash;
+					pack.m_approved      = before.m_approved;
+					pack.m_approval      = before.m_approval;
+				}
+			}
+		} else {
+			m_hashes = std::move( result.m_hashes );
 		}
 
 		// switches and moves made while it ran win over the order it read.
@@ -327,6 +404,7 @@ namespace p2sr::modpacks {
 		m_order      = std::move( order );
 		m_packs      = std::move( result.m_packs );
 		m_generation = std::max( m_generation, result.m_generation );
+		mark_run_refusals( );
 		save_order( );
 		update_watch( );
 
@@ -340,7 +418,8 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			set_plan( std::move( result.m_mounts ) );
+			// Run mode never mounts a modpack that isn't approved (#1013).
+			set_plan( m_approved_only ? approved_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
 		}
 		changed( );
 	}
@@ -371,6 +450,10 @@ namespace p2sr::modpacks {
 			// says nothing: the change applies once the load is done.
 			return false;
 		case wait_t::streaming:
+			// what doesn't stream comes out now, so a modpack taken out
+			// leaves the screen at once (#1013); a held change waits whole.
+			if( !hold )
+				take_out_now( *mounts, state );
 			waiting = "Applies when you leave the map: a modpack's own VPK or its sounds can't come out while a map is loaded.";
 			break;
 		case wait_t::models:
@@ -398,17 +481,21 @@ namespace p2sr::modpacks {
 	}
 
 	bool Modpacks::apply( AssetMounts& mounts ) {
-		const std::size_t           kept         = kept_tail( m_mounted, m_plan );
-		std::vector< std::string >& reload_paths = m_changes.m_materials;
-		std::size_t                 textures_kept{ };
-		bool                        models_live{ };
-		if( kept < m_mounted.size( ) || kept < m_plan.size( ) ) {
+		// a change that only takes mounts out takes just those out (#1013);
+		// any other takes out everything in front of the ones that stay and
+		// mounts the plan's in front of them.
+		const std::vector< std::size_t > out          = leaving( m_mounted, m_plan );
+		const std::size_t                added        = removal_only( m_mounted, m_plan ) ? 0 : m_plan.size( ) - kept_tail( m_mounted, m_plan );
+		std::vector< std::string >&      reload_paths = m_changes.m_materials;
+		std::size_t                      textures_kept{ };
+		bool                             models_live{ };
+		if( !out.empty( ) || added > 0 ) {
 			// as the file system does before it changes a search path.
 			mounts.settle( );
-			for( std::size_t index = 0; index + kept < m_mounted.size( ); ++index )
+			for( const std::size_t index : out )
 				mounts.unmount( m_mounted[ index ].m_base.c_str( ) );
 			// each goes to the head, so the last first.
-			for( std::size_t index = m_plan.size( ) - kept; index-- > 0; )
+			for( std::size_t index = added; index-- > 0; )
 				mounts.mount( m_plan[ index ].m_base.c_str( ) );
 
 			// a changed texture reloads in place only where the client can
@@ -543,6 +630,24 @@ namespace p2sr::modpacks {
 		if( done.m_playing > 0 )
 			append_sentence( m_state, "%zu sound%s playing right now keep%s the old one until a restart.", done.m_playing );
 		return true;
+	}
+
+	void Modpacks::take_out_now( AssetMounts& mounts, const game_state_t& state ) {
+		std::vector< mount_t > now = removal_now( m_mounted, m_plan );
+		if( now.size( ) == m_mounted.size( ) )
+			return;
+
+		changes_t changes = sort_changes( changed_paths( m_mounted, now ) );
+		if( apply_wait( m_mounted, now, changes, state.m_loading, true, mounts.models_reload( ) ) != wait_t::none )
+			return;
+
+		std::vector< mount_t > rest = std::move( m_plan );
+		m_plan                      = std::move( now );
+		m_changes                   = std::move( changes );
+		const bool changed_any      = apply( mounts );
+		set_plan( std::move( rest ) );
+		if( changed_any )
+			reload_level( state );
 	}
 
 	void Modpacks::set_plan( std::vector< mount_t > plan ) {

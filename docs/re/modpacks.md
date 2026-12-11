@@ -757,13 +757,38 @@ the dump, not on a reproduction.
 ## Run mode
 
 Modpacks change what the game shows, which can change what a runner sees (a see-through wall
-texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs (see
-the decisions log). The `modpacks` row is `pending_approval` and active in both modes. The badge
-follows what is mounted, not the row (#464): while `Modpacks::mounted( )` is true it carries its
-own reason, "Modpack loaded: not verified" ("Run · modpacks not verified" alone), and with nothing
-mounted modpacks leave it alone. `run_mode::counting_reasons` leaves that reason out, so attempts
-still count, as with the performance fixes. Whether verifiers accept them, or only
-purely cosmetic content, is still their question.
+texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs, and
+on 2026-12-11 the speedrun moderators asked for this (#1013): any modpack in Practice, only the
+ones they approved in Run mode.
+
+- **Approved by content.** A modpack's manifest is every file in its folder (or the VPK that is
+  the modpack, with its archives), each file's path as `normalize_path` spells it and its
+  SHA-256 (`modpack_approval.h`). It is approved only when that manifest is exactly an entry of
+  the list compiled into the client (`approved_modpacks.cpp`, covered by the demos' checksum of
+  the client's binaries, like #979's first-party mods), whatever the folder is called. A file
+  changed, added or removed is no longer approved; the reason names the first file that differs
+  from an approved modpack of the same name. `scan` hashes the files of every modpack it mounts
+  and keeps the hashes by size and write time, so a Reload hashes only what changed. Every mount
+  carries whether its modpack was approved when the scan read it (`mount_t::m_approved`).
+  `p2sr_modpacks` prints each mounted pack's manifest hash, and `p2sr_modpacks_manifest <name>`
+  prints the entry to paste into the list once the moderators approved it. None is yet.
+- **Switching to Run mode** (`Modpacks::set_approved_only`) plans only the approved mounts. A
+  change that only takes mounts out takes just those out (`removal_only`, `leaving`), so in a
+  loaded map what doesn't stream comes out at once (`removal_now`) and the level loads again
+  (#503); what may stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is
+  loaded, as any such change does. Back in Practice the scan mounts them again.
+- **In Run mode** a scan never plans a modpack that isn't approved; the Modpacks page shows it as
+  not loaded, with the reason.
+- **The badge checks what is mounted** (`Modpacks::unapproved_mounted`), every time the mounts
+  change, whatever the steps above did: a mounted modpack that isn't approved makes the badge
+  "Run · not legal" with the reason "A modpack that isn't approved for runs is loaded" naming
+  it in `p2sr_status`, the pre-run check's line "Modpack not approved" says the run won't count,
+  and `run_mode::counting_reasons` keeps the reason, so the attempt doesn't count. Approved
+  modpacks leave the badge alone. `Client::run_status( )` is `practice_only` while one that
+  isn't approved is mounted in Run mode. The `modpacks` row stays `pending_approval` in the
+  table and active in both modes; the badge never reads it (#464).
+- **Left:** the demos recording every mounted modpack and its manifest hash waits for the
+  signed demo data (#1018).
 
 ### Collision is refused (#517)
 
