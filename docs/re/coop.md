@@ -1451,6 +1451,37 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
 - **Risks:** an update that changes the flags. A cheat flag the client doesn't expect only makes
   the console refuse the command, and the key says so.
 
+### `cmd1` (engine command): the server's `script` while the second player has the controls (#1009)
+
+- **Module:** `engine.dll` (Windows).
+- **Function:** the `cmd1`..`cmd4` console commands (help text "sets userinfo string for split
+  screen player in slot N", which undersells them). `cmd1` is registered in a static initializer
+  at `0x10334827` (`push 0; push 0x40000000; push <help>; push 0x10167e40; push "cmd1"`), callback
+  `0x10167e40`: with fewer than one split-screen slot it only prints `ignore: 0 '<text>'` as a
+  developer message; otherwise it adds the rest of the line (`ArgS`) to slot 0's command buffer
+  (`FUN_10158a40( 0, text, 0 )`).
+- **Why:** with the controls on the second robot (`in_forceuser 1`, the partner playing blue),
+  console lines run as split-screen player 2, and the server's `script` does nothing for them: no
+  output, no error. The recorded partner's VScript lines (its outcomes' relays and fallbacks,
+  portals moved with `NewLocation`, ping points) went nowhere whenever the partner played blue.
+  `cmd1 script ...` runs them as player 1, the listen server's host, with either robot in control.
+- **Used by:** every `script` line of `src/features/recorded_partner/` (`outcomes.cpp`,
+  `replay.cpp`), and `tests/game/partner_full_runs.ps1`'s portal list.
+- **Signature:** n/a (a command by name).
+- **How found:** the strings `cmd1`..`cmd4` in `engine.dll` (copy of build 431), the help
+  string's one reference (`ev_18ff5f03`), the bytes there (`ev_0c762f8f`) and the callback's
+  pseudocode (`ev_10001782`), in REA.
+- **Evidence in game:** Doors with the partner blue (`tests/game/partner_full_runs.ps1 -Maps
+  mp_coop_doors -Sides blue -Debug`): before, neither the driven orange's `NewLocation` (no
+  `entity_input ... class=prop_portal`) nor the end's `prop_portal` list printed anything, and the
+  partner waited at 547 to the end; with `cmd1`, `entity_input target= class=prop_portal
+  input=NewLocation parameter=-10242.619 -544.031 56.029 0.000 270.000 0.000` came, the list
+  printed four `prop_portal`s and the run finished.
+- **Confidence:** observed. **Status:** verified in game (Windows). Linux: not checked; the
+  command is the engine's own, by name.
+- **Risks:** none known; a game without split-screen slots ignores the line, and the partner
+  is only ever in a split-screen game.
+
 ## Real coop between two copies on one computer (#782)
 
 How `scripts/coop_test.ps1` ([testing-coop.md](../testing-coop.md)) gets a guest copy into a host

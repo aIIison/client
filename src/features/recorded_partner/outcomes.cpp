@@ -224,7 +224,7 @@ namespace p2sr::recorded_partner {
 		char       line[ 1024 ];
 		const int  written = std::snprintf(
             line, sizeof( line ),
-            R"(script {if(!Entities.FindByName(null,"%s"))Entities.CreateByClassname("info_target").__KeyValueFromString("targetname","%s")} {::p2sr_o<-%s} )"
+            R"(cmd1 script {if(!Entities.FindByName(null,"%s"))Entities.CreateByClassname("info_target").__KeyValueFromString("targetname","%s")} {::p2sr_o<-%s} )"
 		     R"({if(p2sr_o)EntFireByHandle(p2sr_o,"AddOutput","%s %s:FireUser4:p2sr %d %d 1:0:-1",0,null,null)} )"
 		     R"({if(p2sr_o)EntFireByHandle(p2sr_o,"AddOutput","%s %s:FireUser4:p2sr %d %d 0:0:-1",0,null,null)})",
             outcome_relay, outcome_relay, find, button ? "OnPressed" : "OnPhysGunPickup", outcome_relay, slot, outcome.m_entity, button ? "OnUnPressed" : "OnPhysGunDrop",
@@ -266,14 +266,14 @@ namespace p2sr::recorded_partner {
 		char        line[ 1024 ];
 		int         written{ };
 		if( outcome.m_kind == outcome_kind_t::drop )
-			written = std::snprintf( line, sizeof( line ), R"(script {EntFireByHandle(%s,"ForceDropPhysObjects","",0,null,null)})", player );
+			written = std::snprintf( line, sizeof( line ), R"(cmd1 script {EntFireByHandle(%s,"ForceDropPhysObjects","",0,null,null)})", player );
 		else {
 			char find[ 256 ];
 			if( !find_script( outcome, class_name, at, find, sizeof( find ) ) )
 				return false;
 			const char* input = outcome.m_kind == outcome_kind_t::press ? "PressIn" : outcome.m_kind == outcome_kind_t::release ? "PressOut"
 			                                                                                                                    : "Use";
-			written           = std::snprintf( line, sizeof( line ), R"(script {::p2sr_o<-%s} {if(p2sr_o)EntFireByHandle(p2sr_o,"%s","",0,%s,%s)})", find, input, player, player );
+			written           = std::snprintf( line, sizeof( line ), R"(cmd1 script {::p2sr_o<-%s} {if(p2sr_o)EntFireByHandle(p2sr_o,"%s","",0,%s,%s)})", find, input, player, player );
 		}
 		if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( line ) )
 			return false;
@@ -319,7 +319,7 @@ namespace p2sr::recorded_partner {
 		// the console takes lines up to 511 characters; a longer one isn't run.
 		char      line[ 512 ];
 		const int written = std::snprintf( line, sizeof( line ),
-		                                   R"(script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} %s)"
+		                                   R"(cmd1 script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} %s)"
 		                                   R"({if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","%.3f %.3f %.3f %.3f %.3f %.3f",0,null,null)})",
 		                                   number( at.m_x ), number( at.m_y ), number( at.m_z ), number( portal_find_reach ), beside, number( outcome.m_position.m_x ),
 		                                   number( outcome.m_position.m_y ), number( outcome.m_position.m_z ), number( outcome.m_angles.m_x ), number( outcome.m_angles.m_y ),

@@ -1207,7 +1207,7 @@ namespace p2sr::tests {
 			play( 1001, 1019 );
 			const bool early = rig.m_commands.empty( );
 			play( 1020, 1045 );
-			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "script ", 0 ) == 0 &&
+			const bool played = rig.m_commands.size( ) == 3 && rig.m_commands[ 0 ] == "cmd2 taunt laugh" && rig.m_commands[ 1 ].rfind( "cmd1 script ", 0 ) == 0 &&
 			                    rig.m_commands[ 1 ].find( R"("Command","signify look -1 0 ")" ) != std::string::npos &&
 			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
 

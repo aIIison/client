@@ -1190,7 +1190,8 @@ namespace p2sr::tests {
 			std::string       line, refused;
 			partner_outcome_t press = first;
 			press.m_kind            = outcome_kind_t::press;
-			const bool commanded    = place_portal_command( second, portal_fallback_t::place, known, none, line ) &&
+			// as player 1, whichever robot has the controls (#1009).
+			const bool commanded = place_portal_command( second, portal_fallback_t::place, known, none, line ) && line.rfind( "cmd1 script ", 0 ) == 0 &&
 			                       line.find( R"(FindByClassnameNearest("prop_portal",Vector(260.00,0.00,64.00),8))" ) != std::string::npos &&
 			                       line.find( R"("NewLocation","200.000 0.000 64.000 -90.000 0.000 0.000",0,null,null)" ) != std::string::npos &&
 			                       line.find( "p2sr_f" ) == std::string::npos && !place_portal_command( press, portal_fallback_t::place, known, none, refused ) &&
