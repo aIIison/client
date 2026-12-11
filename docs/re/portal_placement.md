@@ -116,7 +116,7 @@ partner falls back to where our game last placed the portal.
 - **Linux:** not checked. The input is found by its name in the entity's datamap at run time,
   so the line needs no per-OS signature; `server.so` wasn't at hand to confirm the same
   handler. The same goes for the linkage fields (#1026): looked up by name, they need no
-  Linux offset, but nobody has run them on Linux yet.
+  Linux offset, but nobody has run them on Linux yet (#1029).
 - A portal of the run's on a moving surface has its origin and angles relative to that
   surface in the demo (`m_vecOrigin` is the local origin); placed with them it would land
   elsewhere. None of the ten WR maps' partner portals checked so far is on one.
