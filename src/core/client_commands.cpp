@@ -86,6 +86,15 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
+		// p2sr_test_crosshair_lock 0: the Crosshair section stays free in
+		// maps (#1012), for the crosshair's game tests that change it there.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_crosshair_lock", "Lock the Crosshair section while a map is loaded, or not (test mode only): p2sr_test_crosshair_lock <0|1>.", []( const sdk::CCommand& command ) {
+				g_client.m_crosshair_lock = std::strcmp( command.Arg( 1 ), "0" ) != 0;
+				if( !g_client.m_crosshair_lock )
+					g_client.m_feature_settings.lock_section( nullptr, nullptr );
+				console_print( "[p2sr] test: the Crosshair section %s while a map is loaded\n", g_client.m_crosshair_lock ? "locks" : "stays free" );
+			} );
 		// p2sr_partner_gates: the recorded partner's run's gates (#962), as
 		// read from both of its demos, for development and the game tests.
 		if( client.m_test_mode )
@@ -354,7 +363,10 @@ namespace p2sr {
 		} );
 		// a Settings row's binds (#609): what the binds its menu adds run.
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
-			if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
+			const char* lock = g_client.m_feature_settings.section_lock( g_client.m_config.find( command.Arg( 1 ) ) );
+			if( lock )
+				console_print( "[p2sr] %s: %s: %s\n", settings::toggle_command, command.Arg( 1 ), lock );
+			else if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
 		} );
 		// a number's two values (#662): a Settings row, or a game option.
@@ -362,11 +374,17 @@ namespace p2sr {
 		// the engine runs the '-' command with the same words, and the key's
 		// code after them, when the key goes up.
 		constexpr auto press_value = []( const sdk::CCommand& command ) {
-			const char* const      name    = command.Arg( 0 );
-			const bool             pressed = name[ 0 ] != '-';
-			const bool             second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
-			const auto             kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second
-			                                                                                                               : settings::bind_kind_t::hold_first;
+			const char* const name    = command.Arg( 0 );
+			const bool        pressed = name[ 0 ] != '-';
+			const bool        second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
+			const auto        kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second
+			                                                                                                          : settings::bind_kind_t::hold_first;
+			// a locked row (#1012): one line at the press, nothing at the release.
+			if( const char* lock = g_client.m_feature_settings.section_lock( g_client.m_config.find( command.Arg( 1 ) ) ) ) {
+				if( pressed )
+					console_print( "[p2sr] %s: %s: %s\n", name, command.Arg( 1 ), lock );
+				return;
+			}
 			settings::value_pair_t pair;
 			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) ||
 			    ( !g_client.m_settings.press_value( kind, pair, pressed ) && !g_client.m_game_options.press_value( kind, pair, pressed ) ) )
@@ -389,6 +407,11 @@ namespace p2sr {
 			if( !pressed && setting == invalid_setting ) {
 				g_client.m_feature_settings.release_holds( );
 				console_print( "[p2sr] %s: every held row let go\n", name );
+			} else if( const char* lock = g_client.m_feature_settings.section_lock( setting ) ) {
+				// a locked row (#1012): one line at the press; a hold from
+				// before the map keeps until the level ends.
+				if( pressed )
+					console_print( "[p2sr] %s: %s: %s\n", name, command.Arg( 1 ), lock );
 			} else if( !g_client.m_feature_settings.hold( setting, pressed ? kind : settings::hold_t::none ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can be held\n", name, command.Arg( 1 ) );
 			else

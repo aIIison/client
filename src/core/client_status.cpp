@@ -84,6 +84,12 @@ namespace p2sr {
 				print( context, line );
 				return;
 			}
+			const char* lock = m_feature_settings.section_lock( static_cast< feature_t >( index ) );
+			if( lock ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] %s: %s", feature_table[ index ].m_name, lock );
+				print( context, line );
+				return;
+			}
 			if( !set_feature( static_cast< feature_t >( index ), number ) ) {
 				std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on this build", feature_table[ index ].m_name );
 				print( context, line );

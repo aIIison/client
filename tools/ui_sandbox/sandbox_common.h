@@ -75,6 +75,7 @@ namespace p2sr::sandbox {
 		bool                       m_settings{ };
 		std::string                m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
 		std::int32_t               m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+		bool                       m_in_map{ };                 // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
 		std::int32_t               m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames

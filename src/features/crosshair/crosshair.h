@@ -27,7 +27,9 @@
 // crosshair picture takes the colour, opacity and outline (#952). The
 // lists are scanned at install, when the heading's Open folder button is
 // pressed and, while a row is on and Settings is open, once a second; a
-// picture is loaded only when its choice changes.
+// picture is loaded only when its choice changes. While a map is loaded
+// (#1012) what is in force stays: the client locks the Settings rows
+// (FeatureSettings::lock_section) and the folder isn't listed again.
 // Shapes are built only when an option, the scale or the portals change:
 // per frame it reads the scale and, with the quickhud on, the portal gun,
 // and while both rows are off it does nothing but one branch. The portal
@@ -60,6 +62,9 @@ namespace p2sr::crosshair {
 
 	// the section the rows and options are listed in.
 	inline constexpr const char* section{ "Crosshair" };
+	// its rows' note while a map is loaded (#1012): they are locked then, in
+	// every mode, and change only from the main menu.
+	inline constexpr const char* map_lock_note{ "Locked while a map is loaded: change it from the main menu" };
 
 	// the preview: side by side pixels, drawn at preview_scale.
 	inline constexpr std::int32_t preview_side{ 128 };
@@ -172,6 +177,8 @@ namespace p2sr::crosshair {
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
 
 		// a loaded picture: its size and the runtime image's source; an
 		// empty source for none.
@@ -216,6 +223,7 @@ namespace p2sr::crosshair {
 		bool                m_shown{ };            // shapes are in the layer
 		bool                m_game_draws{ true };  // as last asked, for its log line
 		bool                m_dirty{ };            // the shapes need building at the next frame
+		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
 		float               m_scale{ 1.0f };
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
