@@ -106,12 +106,11 @@ namespace p2sr::recorded_partner {
 	bool                          sync_through( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& player, vector_t& near_side ) noexcept;
 
 	// a shot of the player's own moves a portal of its pair; with the other
-	// player going into that pair, the run had them through before the
-	// shot (#1026: Doors' orange portal 2 at 564, Infinifling's orange
-	// portal 1 at 761). our shot can come a tick or two early, and they
-	// would come out where the pair no longer leads. the shot waits for
-	// them to be through, for at most shot_wait_most ticks (within
-	// outcome_late, so it still counts as the run's portal).
+	// player going into that pair, our shot can come a tick or two off the
+	// run's order (#1026: Doors' orange portal 2 at 564, Infinifling's
+	// orange portal 1 at 761). the shot waits, as Replay::shot_until has
+	// it, for at most shot_wait_most ticks (within outcome_late, so it
+	// still counts as the run's portal).
 	inline constexpr std::int32_t shot_wait_most{ 4 };
 	// the other player is going into a portal at portal: their middle
 	// closing on it, from no further than shot_wait_reach, fast enough to

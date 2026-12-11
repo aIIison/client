@@ -1571,7 +1571,8 @@ namespace p2sr::recorded_partner {
 				if( pressed != 0 && shot_until( pressed, tick ) > tick ) {
 					m_shot_from = tick;
 					m_shot      = command;
-					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits for them to be through\n", m_name, tick );
+					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick,
+					               shot_until( pressed, tick ) );
 				}
 			} else if( const std::int32_t until = shot_until( m_shot.m_buttons & shot, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;

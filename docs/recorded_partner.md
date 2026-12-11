@@ -1117,7 +1117,7 @@ The waits of 1 to 12 ticks are the partner holding for a portal or press of the 
 that came a few ticks later in our game than in the run (Wait for me doing its job); the run
 times stay within 8 ticks of the WR. No hold gave up in any row.
 
-**What isn't clean, and why** (not fixed in #1009; each a follow-up):
+**What isn't clean, and why** (not fixed in #1009; #1026 below takes each up):
 - **Doors 567 and Infinifling 759: a one-tick race at a portal.** The other robot falls into a
   portal of the partner's pair (Doors: orange's floor portal 2 at 562 to 563; Infinifling:
   orange's floor portal 2 at 758 to 759), and the partner's next shot moves one end of that pair
@@ -1159,6 +1159,109 @@ behind (2), the `cmd1 script` prefix in the portal and taunt line tests (3),
 `test_portal_fallback`'s misplaced shot (4),
 `test_use_through_portals` with Buttons' demos (5), `test_partner_carried`'s baseline sent in an
 update (6), `test_pickup_comes_later` and `match_entity`'s own index farther away (7).
+
+## The last five full runs (#1026)
+
+The rows #1009 left unclean, taken up one by one; the runner and its table are #1009's.
+
+**What was wrong, and the fix for each:**
+1. **Vertical Flings blue 1103: Skip ahead outran a falling cube.** A skip moves the partner's
+   run ahead, but the world's clock doesn't skip: the dropper's cube the run picks up at 1103
+   was still falling until 1102 (the run took it as it landed), so after a skip from 1008 our
+   cube was still in the dropper. The demo now keeps, for each pickup, the last packet that moved
+   the object before it (`demos::carried_t::m_moved`), and a skip gains no more than the object
+   lay still before the run took it, less `skip_lead` (`skip_landing`): here none, so it
+   doesn't skip.
+2. **Bridge Testing 1343: no portal of orange's pair to place.** The portal is now found by its
+   portal gun's linkage group (`linked_portal`, "The run's portals" above), read through a new
+   engine getter: `EngineBridge::server_entity` gives a `prop_portal`'s `m_iLinkageGroupID`,
+   `m_bIsPortal2` and `m_bActivated`, a `weapon_portalgun`'s `m_iPortalLinkageGroupID` and a
+   player's active weapon, looked up by name in the classes' data maps on both OSes
+   (`docs/re/portal_placement.md`). Orange portal 1 is placed for it at 1343 (our prop_portal
+   1095), the ball reaches its socket and `camera_door_7` opens on the run's time.
+3. **Doors 567 and Infinifling 759: the shot race.** The other robot goes into the partner's
+   pair just as the partner's next shot moves one of its portals; ours came a tick or two off
+   the run's order. A shot of the player's own now waits while the other player is going into the
+   pair (`going_into`: their middle closing on a portal fast enough to be within half a portal's
+   height of it in `shot_wait_most`, 4, ticks), then fires with the run's view
+   (`Replay::wait_shot`, `shot_until`), still counted as the run's portal (within
+   `outcome_late`). Going into the portal the shot moves (Doors' blue falling into orange's floor
+   portal 2 at 562), it waits until they are through, 4 ticks at most. Going into the portal that
+   stays, they come out of the new one: it waits only so as not to land before the run's portal
+   (Infinifling's blue comes out of orange's new portal 1 at 761; landed at 760 it is a tick
+   early, 501 units off). On Lasers at 776 blue's portal 2 lands at 777, the tick after, so
+   nothing waits; waiting until orange was through there cost the Lasers orange row in a first
+   pass. The test drive watches the other player for it too.
+4. **Fling Crushers orange 963: a hard sync across a portal.** The run's packets have it come out
+   of blue's wall portal at 960 (in at 958); ours, a few ticks behind, is still at the near side
+   when its use at 963 syncs it to the far side. A sync whose run came out of a portal at most
+   `crossing_late` ticks before, with the player still within `portal_slack` of where the run
+   went in, now follows the path through the portal: the step is measured from where the run went
+   in (`sync_through`), and the log says so.
+5. **Bridge Testing 1724: a ball caught in flight on the world's clock (the timer theory).** With
+   the portal placed, orange's next pickup missed: the run catches a `ball_fake` (1109) that the
+   map flings across the room every 300 ticks (`ptemplate_ball_fake`), on the map's own clock.
+   Our run starts at our challenge mode timer's start (which stops after 22 ticks and starts
+   again), so the map's cycle and the run's clock are about 100 ticks out of step with the run's:
+   ours passes the catch's place at our 1137 and 1437 (run ticks 1621 and 1921), the run's at
+   1722. A demo now keeps an object's flight in the `catch_window` (90) ticks before a pickup
+   (`demos::carried_t::m_coming`); a pickup whose object flew `catch_travel` (256) units or more,
+   far from the player, is a catch, and the replay waits, standing, at the last moment on the ground
+   between 90 and 30 ticks before it until one of our objects is within `catch_reach` (48) of
+   where the run's was there (`catch_hold`, a hold of kind `catches` that Wait for me's toggle
+   doesn't clear; it gives up after `catch_give_up`, 600, ticks). Orange waits 177 ticks there
+   and catches the next ball. The first ball (`ball_training`, rolling off its conveyor at 1507)
+   is a catch too and is in step with ours: its wait ends at once.
+
+**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11; the six
+maps with a shot wait again after its last change). Ticks are the run's; "driven" is the other
+robot, played by the test drive from its own demo. Waits are server ticks the partner waited.
+
+| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs (256+) | Hard syncs | Holds given up | Waited | Driven | Clean? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Doors | blue | yes | 375 (374) | none in its run | 1 | 0 | 0 | 1 | 3 pull-backs, 2 syncs | yes |
+| Buttons | orange | yes | 1054 (1054) | 7 / 2 / 0 | 3 | 10 | 0 | 2 | 0 pull-backs, 3 syncs | yes |
+| Buttons | blue | yes | 1080 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 27 | 4 pull-backs, 9 syncs | yes |
+| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Flings | blue | yes | 787 (779) | 4 / 0 / 0 | 0 | 0 | 0 | 9 | 8 pull-backs, 6 syncs | yes |
+| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 0 | 0 | 0 | 0 | 7 pull-backs, 4 syncs | yes |
+| Lasers | orange | yes | 1097 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 4 pull-backs, 2 syncs | yes |
+| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 8 | 4 | 0 | 3 | 3 pull-backs, 6 syncs | yes |
+| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 6 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 6 pull-backs, 2 syncs | yes |
+| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
+| Vertical Flings | blue | yes | 825 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 5 | 0 pull-backs, 2 syncs | yes |
+| Bridge Testing | orange | no | - (1988) | 5 / 3 / 0 | 65 | 8 | 0 | 181 | 23 pull-backs (256+: 2429@2173, 865@2239, 861@2357, 518@2583), 1 syncs | no |
+| Bridge Testing | blue | yes | 2200 (1988) | 4 / 0 / 0 | 2 | 1 | 0 | 212 | 70 pull-backs, 13 syncs | yes |
+| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
+| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 4 pull-backs, 5 syncs | yes |
+| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 12 | 3 | 0 | 0 | 2 pull-backs, 1 syncs | yes |
+| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 12 pull-backs, 3 syncs | yes |
+
+**What isn't clean, and why:**
+- **Bridge Testing orange: the two levers at the end.** Orange's catch wait (5) puts it about
+  180 ticks behind its run, but the test drive plays blue on its run's clock alone, so blue gets to
+  the end's two levers (`lever_2b` for blue, `lever_2a` for orange; in the run they moved 10 ticks
+  apart, 1993 and 2003) and presses about 180 ticks before orange does. In our game `lever_2b`'s
+  knob then moves (server tick 1723, after orange's press at about 1690), `lever_2a`'s never
+  does, and orange waits at 2005 for it to the end of the row; blue goes on alone and is pulled
+  back across the map. The levers want the two presses close together. That's the runner's
+  stand-in, not the partner: a player waits for a partner who waits, and the blue row (the partner
+  as blue, the driven orange waiting for its own catch) finishes clean. Having the driven robot wait
+  at its run's holds too was tried and taken back: it lagged the partner by the difference of
+  their waits (blue's 145 ticks against orange's 181) and both rows stopped at the levers. Left for
+  later: a press the run made together with the other player's could wait for it, and press again
+  if its gate doesn't move.
+
+Unit tests (`tests/test_partner_gates.cpp`, `tests/test_practice.cpp`): `test_skip_keeps_world_time`
+with Vertical Flings' cube (1), `test_portal_fallback`'s linkage lookup and its line (2),
+`test_shot_waits` with Doors' blue at 562 and a player going into the portal that stays (3),
+`test_fling_crushers_outcomes`' `sync_through` at 963 (4), `test_catch_waits` with Bridge
+Testing's ball at 1724 and `test_bridge_testing_ball`'s rolling ball (5). The engine getter (2)
+is checked in the game only. Linux: the getter's fields are found by name, with no Linux offset
+to add; nobody has run it on Linux yet (#1029).
 
 ## Build-out steps
 
