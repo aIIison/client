@@ -445,6 +445,38 @@ namespace p2sr::tests {
 			return coop.partner( ) == coop_partner_t::splitscreen && !coop.host_setting( "1" ) && !coop.guest_hello( 1 ) && coop.protocol( ) == 0;
 		}
 
+		// a stock guest's setting is read host_setting_reads times, each a
+		// line the engine prints, then no more until it comes back; a late
+		// setting inside that counts, and a P2SR guest is read on (#1035).
+		bool test_coop_partner_reads( ) {
+			CoopPartnerTracker coop;
+			coop.frame( coop_role_t::host, false, true, 0.0f );
+			for( std::uint32_t read = 1; read < CoopPartnerTracker::host_setting_reads; ++read ) {
+				if( !coop.host_reads_setting( ) || coop.host_setting( "" ) )
+					return false;
+			}
+			if( !coop.host_setting( "3" ) || coop.partner( ) != coop_partner_t::p2sr )
+				return false;
+			for( std::uint32_t read = 0; read < CoopPartnerTracker::host_setting_reads; ++read )
+				coop.host_setting( "3" );
+			if( !coop.host_reads_setting( ) )
+				return false;
+
+			// a guest that comes back silent is stock once the reads are spent.
+			coop.frame( coop_role_t::host, false, false, 1.0f );
+			coop.frame( coop_role_t::host, false, true, 2.0f );
+			for( std::uint32_t read = 0; read < CoopPartnerTracker::host_setting_reads; ++read )
+				coop.host_setting( "" );
+			coop.frame( coop_role_t::host, false, true, 13.0f );
+			if( coop.host_reads_setting( ) || coop.host_setting( "3" ) || coop.partner( ) != coop_partner_t::stock )
+				return false;
+
+			// it reconnects: read again.
+			coop.frame( coop_role_t::host, false, false, 14.0f );
+			coop.frame( coop_role_t::host, false, true, 15.0f );
+			return coop.host_reads_setting( ) && coop.host_setting( "3" );
+		}
+
 		// the guest counts only the time it plays, and the hello wins.
 		bool test_coop_partner_guest( ) {
 			CoopPartnerTracker coop;
@@ -1801,6 +1833,7 @@ namespace p2sr::tests {
 		    { "find_client_class", test_find_client_class },
 		    { "coop_text", test_coop_text },
 		    { "coop_partner_host", test_coop_partner_host },
+		    { "coop_partner_reads", test_coop_partner_reads },
 		    { "coop_partner_guest", test_coop_partner_guest },
 		    { "coop_connection", test_coop_connection },
 		    { "coop_loading_videos", test_coop_loading_videos },

@@ -80,7 +80,7 @@ value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`
 the **run status**, the group and the **Run mode minimum** (`m_run_minimum`, #580): for a rate row
 whose low values the verifiers don't accept, the lowest non-zero value Run mode allows. Below it
 the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row but
-`shadow_depth_fps`, whose minimum is 30.
+`shadow_depth_fps` and `partner_view_fps` (#1011), whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
   verifiers, e.g. Newer DXVK or modpacks) or `practice_only` (changes gameplay; always off in

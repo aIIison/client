@@ -16,8 +16,9 @@ namespace p2sr::settings {
 		// one; the rest are left out (FeatureSettings::listed), and so are
 		// fixes and menu takeovers that only correct the game, with nothing
 		// to lose by having them on (#310): they stay on, and p2sr_status
-		// lists them (fix_viewmodel, #546, keep_steam_logon and
-		// send_heavy_entities, #547, among them). modpacks (#230) too:
+		// lists them (fix_viewmodel, #546, and send_heavy_entities, #547,
+		// among them). keep_steam_logon and frametime_uncap have rows all
+		// the same, as the speedrun moderators asked (#1011). modpacks (#230) too:
 		// the Modpacks page switches each modpack, so the row has nothing to
 		// add. a row's description is the player's (#872); without one it is
 		// the feature table's help as a sentence, which reads well enough
@@ -59,8 +60,10 @@ namespace p2sr::settings {
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
 		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
 		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused", "Keeps the game at full speed while another window has the focus, instead of slowing it down to save power." },
+		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails", "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon." },
+		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
 
-		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap instead of a little below it: a late frame is made up on the next ones." },
+		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap instead of a little below it, by timing each frame from when the last one was due. A late frame starts the timing over; no extra frames are run to catch up." },
 		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
 		    { feature_t::multicore, "Performance", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
 		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
@@ -68,9 +71,9 @@ namespace p2sr::settings {
 		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
 		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens", "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
 		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
-		    { feature_t::partner_view_fps, "Performance", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame." },
+		    { feature_t::partner_view_fps, "Performance", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
 		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
-		    { feature_t::frame_queue_depth, "Performance", "Render queue depth", "How many frames the renderer may work behind the game. 2 is smoother; 1 is the game's own." },
+		    { feature_t::frame_queue_depth, "Performance", "Render queue depth", "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be smoother." },
 		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
 		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
@@ -597,6 +600,9 @@ namespace p2sr::settings {
 		}
 		if( section_locked( ) )
 			return true;
+		// a row that doesn't act here says so first: its value isn't used.
+		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
+			return false;
 		// a rate the rules allow only from a minimum on (#580): below it the
 		// row is off in Run mode, and the note says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
@@ -604,8 +610,6 @@ namespace p2sr::settings {
 			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum, minimum - 1 );
 			return false;
 		}
-		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
-			return false;
 		if( status == run_status_t::pending_approval )
 			copy_text( note, size, pending_note );
 		return false;

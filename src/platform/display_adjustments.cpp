@@ -32,6 +32,10 @@ namespace p2sr {
 	// hook's do: a hook installed on top of ours keeps ours in the chain.
 	std::atomic< DisplayAdjustments::set_viewport_fn_t > DisplayAdjustments::m_original_set_viewport{ };
 
+	bool viewport_scale_active( float scale ) noexcept {
+		return scale < 1.0f - gamma_epsilon;
+	}
+
 	D3DVIEWPORT9 clamp_degenerate_viewport( const D3DVIEWPORT9& viewport ) noexcept {
 		D3DVIEWPORT9 clamped = viewport;
 		if( clamped.Width == 0 || clamped.Height == 0 ) {
@@ -169,27 +173,35 @@ namespace p2sr {
 			return false;
 		}
 
-		install_viewport_commit_patch( modules );
+		find_viewport_commit( modules );
 		m_attached.store( true, std::memory_order_release );
 		return true;
 	}
 
-	void DisplayAdjustments::install_viewport_commit_patch( const portal2_modules_t& modules ) {
+	void DisplayAdjustments::find_viewport_commit( const portal2_modules_t& modules ) {
 		// CommitSetViewports guards both dimensions with a je each (Windows:
 		// cmp [esi+8],0 / cmp [esi+0xc],0; Linux: test edx,edx / test
 		// eax,eax), so the D3D9 device never sees the hidden slot's 0-size
 		// viewport and keeps the fullscreen boundary viewport active. NOPing
 		// both falls through to the device dispatch so the degenerate rect
-		// reaches the device, where SetViewport clamps it to one pixel.
+		// reaches the device, where SetViewport clamps it to one pixel. only
+		// found here: sync_viewport_commit( ) applies it while the scale is
+		// below 1 (#1014).
 		const char*   signature = game::portal2_platform_signatures( ).viewport_commit_skip;
 		const Address commit    = modules.m_shader_api.find( signature );
-		if( !commit )
-			return;
+		if( commit && viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, m_viewport_commit_expected, m_viewport_commit_patched ) )
+			m_viewport_commit_address = commit.as< void* >( );
+	}
 
-		std::vector< std::uint8_t > expected;
-		std::vector< std::uint8_t > patched;
-		if( viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, expected, patched ) )
-			m_viewport_commit.install( commit.as< void* >( ), expected, patched );
+	void DisplayAdjustments::sync_viewport_commit( ) {
+		// render thread, between frames: the shader API commits viewports on
+		// this thread, so none is running through the patched bytes now.
+		const bool wanted = m_viewport_commit_address && viewport_scale_active( m_viewport_scale->value_float( ) );
+		if( wanted == m_viewport_commit.installed( ) )
+			return;
+		if( wanted ? !m_viewport_commit.install( m_viewport_commit_address, m_viewport_commit_expected, m_viewport_commit_patched )
+		           : !m_viewport_commit.remove( ) )
+			m_viewport_commit_address = nullptr;  // the bytes changed under us; stop trying.
 	}
 
 	void DisplayAdjustments::remove( ) {
@@ -198,13 +210,14 @@ namespace p2sr {
 		m_set_viewport.remove( );
 		release_resources( );
 		m_commands.disconnect( );
-		m_monitor_gamma       = nullptr;
-		m_viewport_scale      = nullptr;
-		m_device              = nullptr;
-		m_scaled_view         = { };
-		m_scaled_view_pending = false;
-		m_internal_viewport   = false;
-		m_installed           = false;
+		m_monitor_gamma           = nullptr;
+		m_viewport_scale          = nullptr;
+		m_device                  = nullptr;
+		m_scaled_view             = { };
+		m_scaled_view_pending     = false;
+		m_internal_viewport       = false;
+		m_installed               = false;
+		m_viewport_commit_address = nullptr;
 		m_intensity.store( 1.0f, std::memory_order_relaxed );
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -345,8 +358,7 @@ namespace p2sr {
 		if( !m_viewport_scale )
 			return false;
 
-		const float scale = std::clamp( m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
-		if( scale >= 1.0f - gamma_epsilon )
+		if( !viewport_scale_active( m_viewport_scale->value_float( ) ) )
 			return false;
 
 		const LONG source_width  = view.m_source.right - view.m_source.left;
@@ -454,7 +466,11 @@ namespace p2sr {
 	}
 
 	void DisplayAdjustments::begin_present( IDirect3DDevice9* device ) {
-		if( !m_scaled_view_pending || !available( ) )
+		if( !available( ) )
+			return;
+
+		sync_viewport_commit( );
+		if( !m_scaled_view_pending )
 			return;
 
 		// a full-screen destination has nothing to expand into.
@@ -519,6 +535,13 @@ namespace p2sr {
 		if( !instance || !instance->available( ) || instance->m_internal_viewport || !viewport || !instance->m_viewport_scale || device != instance->m_device )
 			return next( device, viewport );
 
+		// the default value is 1.0, so ordinary gameplay takes this inexpensive
+		// branch without querying COM surfaces on every SetViewport call, and
+		// the viewport reaches the device exactly as the game set it (#1014).
+		const float scale = std::clamp( instance->m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
+		if( !viewport_scale_active( scale ) )
+			return next( device, viewport );
+
 		// With ss_force_primary_fullscreen the hidden secondary slot is a 1x1 box
 		// at the corner. After viewport scaling that becomes a 0-size viewport,
 		// which the engine's CommitSetViewports normally swallows. the companion
@@ -527,12 +550,6 @@ namespace p2sr {
 		// pixel so the hidden 3D scene clips to nothing, exactly as intended.
 		const D3DVIEWPORT9 clamped = clamp_degenerate_viewport( *viewport );
 		viewport                   = &clamped;
-
-		// the default value is 1.0, so ordinary gameplay takes this inexpensive
-		// branch without querying COM surfaces on every SetViewport call.
-		const float scale = std::clamp( instance->m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
-		if( scale >= 1.0f - gamma_epsilon )
-			return next( device, viewport );
 
 		D3DSURFACE_DESC description{ };
 		if( back_buffer_is_target( device, description ) ) {
