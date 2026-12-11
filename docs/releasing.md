@@ -157,16 +157,20 @@ key. Demos signed with the old key then read "invalid"; keep a list of old publi
 2. Optional dry run: *Actions > Release > Run workflow*, with the version to try. It builds and
    tests on both OSes, packages both and uploads the release's files and notes as the
    `release-dry-run-<version>` workflow artifact. Nothing is published.
-3. Tag `main` and push the tag:
+3. Write the version's section in `CHANGELOG.md` (`## 0.2.0`, newest first): one short line per
+   change a player would notice since the last tag, as **New**, **Changed** and **Fixed**, from
+   `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes open with it,
+   and a tag without a section fails the release.
+4. Tag `main` and push the tag:
    ```
    git tag v0.2.0 origin/main
    git push origin v0.2.0
    ```
-4. The *Release* workflow builds, tests and packages both OSes and makes a **draft** release for
+5. The *Release* workflow builds, tests and packages both OSes and makes a **draft** release for
    the tag with the packages, `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` and install
    notes (a pre-release when the version has a suffix). Clients see it, and install it, only once
    it is published; a published pre-release reaches every client that includes pre-releases.
-5. Open the draft under *Releases*, download the Windows zip, install it and boot the game once.
+6. Open the draft under *Releases*, download the Windows zip, install it and boot the game once.
    Edit the notes if needed, then *Publish release*.
 
 A tag whose build fails makes no release: fix it on `main`, delete the tag

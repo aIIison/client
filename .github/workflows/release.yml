@@ -148,6 +148,14 @@ jobs:
       contents: write
 
     steps:
+      # the version's section of CHANGELOG.md opens the release notes.
+      - name: Check out the changelog
+        uses: actions/checkout@v6
+        with:
+          path: changelog
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - name: Collect packages
         uses: actions/download-artifact@v6
         with:
@@ -169,7 +177,14 @@ jobs:
           cat *.sha256 > SHA256SUMS.txt
           rm *.sha256
           sha256sum -c SHA256SUMS.txt
-          cat > ../notes.md <<EOF
+          # the "## <version>" section, without its heading; a release without one is an error.
+          awk -v v="## $version" '$0==v{f=1;next} f&&/^## /{exit} f' ../changelog/CHANGELOG.md > ../changes.md
+          if ! grep -q '[^[:space:]]' ../changes.md; then
+            case "$GITHUB_REF" in refs/tags/v*) echo "CHANGELOG.md has no section for $version"; exit 1 ;; esac
+            echo "(no changelog section for $version)" > ../changes.md
+          fi
+          { echo "## What's new"; cat ../changes.md; echo; echo "## Install"; } > ../notes.md
+          cat >> ../notes.md <<EOF
           P2SR Client $version, a Portal 2 speedrun client for Windows and Linux. Nothing in the Portal 2 folder or in Portal 2's Steam settings is changed: the client runs from its own folder and starts the game itself from its own shortcut.
 
           **Windows:** extract \`p2sr-client-$version-win32.zip\` anywhere and double-click \`Install.cmd\`. It installs into \`%LOCALAPPDATA%\Programs\P2SR Client\` and adds a P2SR Client shortcut to the desktop and the Start menu; start the game with it.
