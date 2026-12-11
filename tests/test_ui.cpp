@@ -1770,7 +1770,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 19;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 17;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
@@ -1781,7 +1781,13 @@ namespace p2sr::tests {
 			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting && config.find( "feature_fix_viewmodel" ) == invalid_setting &&
-			     config.find( "feature_keep_steam_logon" ) == invalid_setting && config.find( "feature_send_heavy_entities" ) == invalid_setting;
+			     config.find( "feature_send_heavy_entities" ) == invalid_setting;
+
+			// the two fixes the speedrun moderators want switchable (#1011).
+			for( const char* fix : { "feature_keep_steam_logon", "feature_frametime_uncap" } ) {
+				const setting_info_t* info = config.info( config.find( fix ) );
+				ok                         = ok && info && info->m_type == setting_type_t::toggle && info->m_default == 1.0 && std::strcmp( info->m_section, "Fixes" ) == 0;
+			}
 
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );
@@ -3117,6 +3123,14 @@ namespace p2sr::tests {
 			return on_windows != on_linux && refused;
 		}
 
+		bool test_viewport_scale_gate( ) {
+			// the commit patch, the zero-size clamp and the scaled-view path take
+			// effect only below 1; at 1 (the default) and within float noise of it
+			// the game's viewports pass through untouched (#1014).
+			return !viewport_scale_active( 1.0f ) && !viewport_scale_active( 0.9995f ) && !viewport_scale_active( 2.0f ) &&
+			       viewport_scale_active( 0.99f ) && viewport_scale_active( 0.5f ) && viewport_scale_active( 1.0f / 640.0f );
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -3201,6 +3215,7 @@ namespace p2sr::tests {
 		    { "display viewport scale", test_viewport_scale_rects },
 		    { "display degenerate viewport", test_degenerate_viewport_clamp },
 		    { "display commit patch", test_viewport_commit_signature },
+		    { "display scale gate", test_viewport_scale_gate },
 		};
 	}
 
