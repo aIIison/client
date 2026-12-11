@@ -410,15 +410,15 @@ namespace p2sr::recorded_partner {
 		         to.m_position.m_z + eye_height + forward * at.m_forward.m_z + left * at.m_left.m_z + up * at.m_up.m_z };
 	}
 
-	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context ) {
+	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context, float reach ) {
 		server_entity_t found{ };
 		if( !entity )
 			return -1;
-		if( entity( context, recorded, found ) && carriable( found.m_class ) && apart( found.m_position, position ) <= match_reach )
+		if( entity( context, recorded, found ) && carriable( found.m_class ) && apart( found.m_position, position ) <= reach )
 			return recorded;
 
 		std::int32_t nearest{ -1 };
-		float        nearest_distance{ match_reach };
+		float        nearest_distance{ reach };
 		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
 			if( !entity( context, index, found ) || !carriable( found.m_class ) )
 				continue;
@@ -1334,6 +1334,15 @@ namespace p2sr::recorded_partner {
 			partner_outcome_t& outcome = list[ index ];
 			if( outcome.m_landed < 0 && outcome.m_delivered < 0 && !outcome.m_missed && portal_lands( outcome, event.m_portal, event.m_position, tick ) ) {
 				land( outcome, event.m_tick, "" );
+				return;
+			}
+		}
+		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick; ++index ) {
+			partner_outcome_t& outcome = list[ index ];
+			if( outcome.m_landed < 0 && outcome.m_delivered < 0 && !outcome.m_missed && !outcome.m_misplaced && misplaced( outcome, event.m_portal, event.m_position, tick ) ) {
+				outcome.m_misplaced = true;
+				console_print( "[p2sr] %s: its shot put %s %.0f units from the run's place; it is placed for it at run tick %d\n", m_name, outcome.m_name,
+				               static_cast< double >( apart( event.m_position, outcome.m_position ) ), outcome.m_tick );
 				return;
 			}
 		}

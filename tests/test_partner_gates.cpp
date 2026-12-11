@@ -1233,8 +1233,14 @@ namespace p2sr::tests {
 			const bool sides    = !sync_side( crossing, { -9780.0f, -682.3f, 348.9f } ) && sync_side( crossing, { -9790.0f, -990.0f, -20.0f } ) &&
 			                   sync_side( straight, { -9780.0f, -682.3f, 348.9f } );
 
+			// our shot's portal far from the run's in its turn: placed for it on
+			// the run's tick (#1009).
+			const bool off = misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 - outcome_early ) && misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late ) &&
+			                 !misplaced( second, 1, { 200.0f, 40.0f, 64.0f }, 640 ) && !misplaced( second, 0, { 260.0f, 0.0f, 64.0f }, 640 ) &&
+			                 !misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late + 1 ) && !misplaced( first, 1, { 260.0f, 0.0f, 64.0f }, 620 );
+
 			// played: the first lands by its own shot, the second lands 60
-			// units off and is placed for it.
+			// units off and is placed for it at once.
 			replay_demo_t demo = walking_run( );
 			demo.m_outcomes    = { first, second };
 			outcome_world_t world;
@@ -1268,7 +1274,7 @@ namespace p2sr::tests {
 				++moves;
 				moved = made;
 			}
-			const bool played = one.m_landed == start + 20 && two.m_landed < 0 && two.m_delivered == start + 40 + outcome_late && moves == 1 &&
+			const bool played = one.m_landed == start + 20 && two.m_landed < 0 && two.m_misplaced && two.m_delivered == start + 42 && moves == 1 &&
 			                    moved.find( "Vector(260.00,0.00,64.00)" ) != std::string::npos && replay.outcomes_landed( ) == 1 && replay.outcomes_delivered( ) == 1 &&
 			                    replay.outcomes_missed( ) == 0;
 
@@ -1298,10 +1304,10 @@ namespace p2sr::tests {
 			const bool found_beside = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 && beside_world.m_lines.size( ) == 1 &&
 			                          beside_world.m_lines[ 0 ].find( "Vector(101.00,0.00,0.00)" ) != std::string::npos &&
 			                          beside_world.m_lines[ 0 ].find( "entindex()+3" ) != std::string::npos;
-			if( !( decided && commanded && unplaced && sides && played && missed && found_beside ) )
-				std::printf( "    portal fallback: decided %d commanded %d (%s) unplaced %d (%s) sides %d played %d (landed %d delivered %d, %zu moves) missed %d beside %d\n",
-				             decided, commanded, line.c_str( ), unplaced, beside.c_str( ), sides, played, one.m_landed, two.m_delivered, moves, missed, found_beside );
-			return decided && commanded && unplaced && sides && played && missed && found_beside;
+			if( !( decided && commanded && unplaced && sides && off && played && missed && found_beside ) )
+				std::printf( "    portal fallback: decided %d commanded %d (%s) unplaced %d (%s) sides %d off %d played %d (landed %d delivered %d, %zu moves) missed %d beside %d\n",
+				             decided, commanded, line.c_str( ), unplaced, beside.c_str( ), sides, off, played, one.m_landed, two.m_delivered, moves, missed, found_beside );
+			return decided && commanded && unplaced && sides && off && played && missed && found_beside;
 		}
 
 		// #1000, Wall Repulsion (mp_coop_paint_walljumps, P2SR_TEST_DEMOS):

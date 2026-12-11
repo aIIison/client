@@ -18,9 +18,10 @@
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
 # -Debug also keeps the game's portal events and inputs on portals
-# (p2sr_debug_events), and at the end lists the prop_portals, both players'
-# places and a picture of the player's view, copied to <Out>/<map>_<side>.bmp
-# with the whole console log (<map>_<side>.console.log).
+# (p2sr_debug_events) and lists the prop_portals a second in and at the
+# end; at the end also both players' places and a picture of the player's
+# view (<Out>/<map>_<side>.bmp), with the whole console log
+# (<map>_<side>.console.log).
 param(
     # the folder with the twenty board demos; P2SR_TEST_DEMOS by default.
     [string]$Demos = $env:P2SR_TEST_DEMOS,
@@ -78,7 +79,7 @@ foreach ($run in $runs) {
         $driven = if ($side -eq 'orange') { "0 demo_cache/board_$($run.Blue).dem" } else { "1 demo_cache/board_$($run.Orange).dem" }
         $script = Join-Path $data 'partner_full_run.cfg'
         $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
-        $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}' } else { '' }
+        $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}' } else { '' }
         [IO.File]::WriteAllText($script, @"
 p2sr_wait 30
 engine_no_focus_sleep 0
@@ -90,6 +91,7 @@ p2sr_wait_event map_loaded 180
 p2sr_wait_event level_start 60
 p2sr_feature ss_fullscreen_active 0
 $debugOn
+$(if ($Debug) { "p2sr_wait_seconds 1`n$portals" })
 p2sr_wait_seconds $($run.Seconds)
 $portals
 $(if ($Debug) { "p2sr_debug_drive`np2sr_test_capture $label" })

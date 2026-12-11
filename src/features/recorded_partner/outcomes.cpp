@@ -286,6 +286,11 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) <= portal_reach;
 	}
 
+	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
+		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
+		       apart( position, outcome.m_position ) > portal_reach;
+	}
+
 	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, const own_portal_t& other ) noexcept {
 		if( outcome.m_landed >= 0 )
 			return portal_fallback_t::landed;
@@ -361,7 +366,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
 			outcome.m_landed = outcome.m_delivered = outcome.m_armed = -1;
-			outcome.m_echoed = outcome.m_missed = false;
+			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
 			held.m_ours = -2;
@@ -427,7 +432,16 @@ namespace p2sr::recorded_partner {
 				return;
 			}
 		} else if( outcome.m_kind == outcome_kind_t::pickup ) {
-			miss( "nothing of ours is near the run's object" );
+			// the nearest that can be carried, to tell why.
+			char               why[ 160 ];
+			const std::int32_t nearest = match_entity( outcome.m_entity, outcome.m_position, m_sources.m_entity, m_sources.m_context, std::numeric_limits< float >::max( ) );
+			if( nearest >= 0 && m_sources.m_entity( m_sources.m_context, nearest, found ) )
+				std::snprintf( why, sizeof( why ), "nothing of ours is near the run's object (our nearest, %d, is %.0f units off at %.0f %.0f %.0f)", nearest,
+				               static_cast< double >( apart( found.m_position, outcome.m_position ) ), static_cast< double >( found.m_position.m_x ),
+				               static_cast< double >( found.m_position.m_y ), static_cast< double >( found.m_position.m_z ) );
+			else
+				copy_text( why, sizeof( why ), "nothing of ours is near the run's object" );
+			miss( why );
 			return;
 		}
 		std::string command;
@@ -501,7 +515,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = outcome.m_tick + outcome_late;
+			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced ? 0 : outcome_late );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

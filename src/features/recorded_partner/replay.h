@@ -219,8 +219,8 @@ namespace p2sr::recorded_partner {
 
 	// our entity for the run's object at a tick where the run had it at
 	// position: the one in the run's own index when it can be carried and is
-	// within match_reach, else the nearest such within it; -1 for none.
-	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context );
+	// within reach, else the nearest such within it; -1 for none.
+	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context, float reach = match_reach );
 
 	// the first drop whose rest isn't checked by a tick; drops in order.
 	std::size_t first_drop( const std::vector< partner_drop_t >& drops, std::int32_t tick ) noexcept;
@@ -289,6 +289,7 @@ namespace p2sr::recorded_partner {
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
+		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -297,6 +298,12 @@ namespace p2sr::recorded_partner {
 	// ticks) before its packet.
 	inline constexpr std::int32_t outcome_early{ 6 };
 	inline constexpr std::int32_t outcome_late{ 6 };
+	// a portal our shot put more than portal_reach from the run's place in
+	// its turn is placed for the player on the run's tick, not outcome_late
+	// after it (#1009: Doors' orange portal 1 at 545, shot from inside the
+	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
+	// of it after orange's next shot had moved the pair).
+	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
 	// the run's ticks before an outcome its entity is set up to say when it
 	// happens in our game (Replay's relay).
 	inline constexpr std::int32_t outcome_arm{ 30 };
