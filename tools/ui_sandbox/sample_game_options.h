@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "custom_actions/custom_actions.h"
 #include "game_options/game_options_screen.h"
 #include "settings/menu_sounds.h"
 #include "settings/settings_screen.h"
@@ -41,6 +42,18 @@ namespace p2sr::sandbox {
 			return m_screen.capture_setting_bind( command );
 		}
 
+		// the player's custom actions (#1061), listed under Controls; before start( ).
+		void set_custom_actions( const custom_actions::CustomActions* actions ) noexcept {
+			m_actions = actions;
+		}
+
+		// a bind of the made-up game's config.cfg, on top of the sample's own.
+		void add_bind( const char* key, const char* command );
+
+		game_options::GameOptionsScreen& screen( ) noexcept {
+			return m_screen;
+		}
+
 	private:
 		static bool        variable( void* context, const char* name, float& value );
 		static bool        command( void* context, const char* command );
@@ -56,5 +69,7 @@ namespace p2sr::sandbox {
 		std::map< std::int32_t, std::string > m_binds;
 		game_options::GameOptionsScreen       m_screen;
 		game_options::page_t                  m_page{ };
+		const custom_actions::CustomActions*  m_actions{ };
+		std::map< std::string, std::string >  m_extra_binds;
 	};
 }

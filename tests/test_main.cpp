@@ -46,6 +46,7 @@ int main( ) {
 	    modpacks_tests,
 	    update_check_tests,
 	    settings_tests,
+	    custom_actions_tests,
 	};
 
 	bool passed = true;

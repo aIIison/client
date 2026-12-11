@@ -53,6 +53,8 @@
 #include "recorded_partner/test_drive.h"
 #include "restart/restart.h"
 #include "crosshair/crosshair.h"
+#include "custom_actions/custom_actions.h"
+#include "custom_actions/custom_actions_page.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -479,6 +481,12 @@ namespace p2sr {
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
+
+		// the player's own actions (#1061), bound on Controls, and their page
+		// in Settings; each step goes through Settings' and the game options'
+		// own models.
+		custom_actions::CustomActions     m_custom_actions;
+		custom_actions::CustomActionsPage m_custom_actions_page;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

@@ -228,6 +228,13 @@ namespace p2sr::settings {
 			return m_model;
 		}
 
+		// a custom action's step sets a row through the model
+		// (custom_actions/step_rows.h), as its own controls do; the list
+		// shows the change through the config's listener.
+		SettingsModel& model( ) noexcept {
+			return m_model;
+		}
+
 		// the choice rows' dropdown; its owner is the setting.
 		Dropdown& dropdown( ) noexcept {
 			return m_dropdown;

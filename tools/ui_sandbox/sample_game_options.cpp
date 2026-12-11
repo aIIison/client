@@ -1,6 +1,7 @@
 #include "sample_game_options.h"
 
 #include "settings/settings_keys.h"
+#include "text.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -72,6 +73,10 @@ namespace p2sr::sandbox {
 		return found == binds.end( ) ? "" : found->second.c_str( );
 	}
 
+	void SampleGameOptions::add_bind( const char* key, const char* command ) {
+		m_extra_binds[ key ] = command;
+	}
+
 	void SampleGameOptions::open_dropdown( ) {
 		const game_options::GameOptionsModel& model = m_screen.model( );
 		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
@@ -128,6 +133,8 @@ namespace p2sr::sandbox {
 		};
 		for( const auto& bind : binds )
 			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
+		for( const auto& bind : m_extra_binds )
+			m_binds[ settings::key_named( bind.first.c_str( ) ) ] = bind.second;
 
 		game_options::sources_t sources{ };
 		sources.m_variable     = &variable;
@@ -135,7 +142,17 @@ namespace p2sr::sandbox {
 		sources.m_video_mode   = &video_mode;
 		sources.m_binding      = &binding;
 		sources.m_setting_text = &setting_text;
-		sources.m_context      = this;
+		if( m_actions ) {
+			sources.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+				const auto& actions = static_cast< SampleGameOptions* >( context )->m_actions->actions( );
+				if( index >= actions.size( ) )
+					return false;
+				copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
+				copy_text( name, name_size, actions[ index ].m_name );
+				return true;
+			};
+		}
+		sources.m_context = this;
 		if( !m_screen.install( sources, m_ui, m_settings ) )
 			return false;
 

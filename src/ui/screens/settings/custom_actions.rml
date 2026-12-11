@@ -1,0 +1,404 @@
+<rml>
+<head>
+	<title>Custom actions</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/rcss" href="settings.rcss"/>
+	<!--
+		The Custom actions page in Settings (#1061). Every row comes from the
+		'custom_actions' data model (features/custom_actions/custom_actions_page):
+		the player's actions (sub-section 0), each with Edit, Duplicate and
+		Delete (confirm is the row asking, -1 for none), and how they work (1),
+		one under the other in one scrolling list, as on the settings list
+		(#902). Edit opens the action's editor under its row (action.editing,
+		edit_index): name (commit field), mode (0 each press, 1 toggle, 2
+		while held), where (the rows' "Only in" picker, menu_*: settings/row_menu.h),
+		keys with Set key (Controls at the action's row), and its steps (kind:
+		0 switch, 1 number, 2 choice, 3 game action). Add a step opens the
+		search (picking) over every row a step can set: picks, with more when
+		it lists only the first ones; a refused one (a second game action, a
+		row the action has) is greyed, and picking it fills note with why.
+		The navigation is Settings' own (SettingsScreen::bind_navigation), and
+		the bar has its search (bind_search), bound into this model.
+	-->
+	<style>
+		.actions-notice {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex-shrink: 0;
+			min-height: 48dp;
+			padding: 0dp 16dp;
+			box-sizing: border-box;
+			border-radius: 12dp;
+			background-color: #15171B;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.actions-notice .status {
+			margin-right: 12dp;
+			font-size: 14dp;
+			color: #ECEDEF;
+		}
+
+		.action-title .badge {
+			margin-left: 8dp;
+		}
+
+		/* the second press: the row's buttons give way to the question. the
+		   negative margin keeps the row's height, so nothing below moves. */
+		.action-confirm {
+			gap: 16dp;
+			margin: -7dp 0dp;
+			padding: 6dp 6dp 6dp 16dp;
+			border-radius: 12dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
+		.action-editor {
+			display: flex;
+			flex-direction: column;
+			gap: 4dp;
+			margin: 4dp 0dp 16dp 0dp;
+			padding: 12dp 20dp 16dp 20dp;
+			border-radius: 12dp;
+			border: 1dp #5B9DFF59;
+			background-color: #15171B;
+		}
+
+		.editor-line {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+			min-height: 52dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.editor-label {
+			flex: 0 0 200dp;
+			font-size: 15dp;
+			color: #B4B9C1;
+		}
+
+		.editor-value {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex: 1 1 auto;
+			gap: 12dp;
+			min-width: 0dp;
+		}
+
+		.editor-value .text-field {
+			width: 320dp;
+		}
+
+		.editor-keys {
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.editor-steps {
+			display: block;
+			margin-top: 12dp;
+		}
+
+		.step-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+			padding: 8dp 0dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.step-row .setting-text {
+			flex: 1 1 auto;
+		}
+
+		.step-row.missing .setting-label {
+			color: #868C96;
+		}
+
+		.choice-value {
+			min-width: 120dp;
+			text-align: center;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.editor-note {
+			margin-top: 8dp;
+			font-size: 14dp;
+			color: #FF9A4D;
+		}
+
+		.editor-buttons {
+			display: flex;
+			flex-direction: row;
+			gap: 12dp;
+			margin-top: 12dp;
+		}
+
+		.picker {
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+			margin-top: 12dp;
+			padding: 12dp;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF14;
+			background-color: #0E0F11;
+		}
+
+		.picker-bar {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+		}
+
+		.picker-bar .text-field {
+			flex: 1 1 auto;
+		}
+
+		.picker-list {
+			max-height: 280dp;
+			overflow-y: auto;
+		}
+
+		.pick-row {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			gap: 12dp;
+			padding: 8dp 12dp;
+			border-radius: 8dp;
+			font-size: 15dp;
+			color: #ECEDEF;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.pick-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.pick-row.refused {
+			color: #868C96;
+		}
+
+		.pick-where {
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.row-menu {
+			position: relative;
+			width: 0dp;
+			height: 0dp;
+		}
+
+		.row-menu-list {
+			top: 24dp;
+			left: -200dp;
+			width: 260dp;
+		}
+
+		.row-menu-heading {
+			display: block;
+			padding: 8dp 10dp 4dp 10dp;
+		}
+
+		.row-menu-item img {
+			width: 14dp;
+			height: 14dp;
+			margin-right: 8dp;
+			vertical-align: middle;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.row-menu-item img.checked {
+			opacity: 1;
+		}
+
+		/* small screens (#872): the small text stays readable. */
+		@media (max-height: 860px) {
+			.actions-notice,
+			.actions-notice .status,
+			.pick-where,
+			.editor-note {
+				font-size: 16.5dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" screen-group="settings" data-model="custom_actions" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="settings-nav-list">
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'custom_actions'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'custom_actions'">
+						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Your actions</div>
+						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">How they work</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small primary" data-class-disabled="full" data-event-click="add()">New action</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+			</div>
+			<div class="actions-notice"><span><span class="status">{{ status }}</span>Make an action out of settings, game options and one game action, then give it a key on Controls.</span></div>
+
+			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<template src="p2sr-settings-search"/>
+				<div class="swap" spy-section="0" data-class-hidden="searching">
+					<div class="owner-heading">Your actions</div>
+					<div class="empty-state swap" data-class-hidden="actions.size != 0">None yet. Press New action, add its steps, then give it a key.</div>
+					<div data-for="action : actions">
+						<div class="setting appear" data-class-highlighted="action.editing">
+							<div class="setting-text">
+								<div class="setting-label action-title">{{ action.name }}<span class="badge">{{ action.keys }}</span></div>
+								<div class="setting-description">{{ action.summary }}</div>
+							</div>
+							<div class="setting-controls swap" data-class-hidden="confirm == action.index">
+								<div class="button small" data-event-click="edit(action.index)"><label-tween data-attr-text="action.editing ? 'Done' : 'Edit'"/></div>
+								<div class="button small" data-class-disabled="full" data-event-click="duplicate(action.index)">Duplicate</div>
+								<div class="button small" data-event-click="delete(action.index)">Delete</div>
+							</div>
+							<div class="setting-controls action-confirm swap" data-class-hidden="confirm != action.index">
+								<span class="body-s text">Delete {{ action.name }} and take it off its keys?</span>
+								<div class="button small primary" data-event-click="delete(action.index)">Delete</div>
+								<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+							</div>
+						</div>
+						<div class="action-editor appear" data-if="action.editing">
+							<div class="editor-line">
+								<span class="editor-label">Name</span>
+								<div class="editor-value"><input type="text" class="text-field" maxlength="47" data-attr-value="name" data-event-commit="rename(ev.value)"/></div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">When its key is pressed</span>
+								<div class="editor-value">
+									<div class="segmented">
+										<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Each press</div>
+										<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Toggle</div>
+										<div class="segment" data-class-selected="mode == 2" data-event-click="mode(2)">While held</div>
+									</div>
+									<span class="setting-description" data-if="mode == 0">Sets the steps at each press.</span>
+									<span class="setting-description" data-if="mode == 1">The next press puts the values from before back.</span>
+									<span class="setting-description" data-if="mode == 2">Puts the values from before back when you let go.</span>
+								</div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">Only in</span>
+								<div class="editor-value">
+									<div class="button small" data-event-click="conditions()">{{ where }}</div>
+									<div class="row-menu">
+										<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner &lt; 0" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+											<keep-on-screen data-attrif-on="menu_owner &gt;= 0"/>
+											<div class="row-menu-about">Where a press of this action's key does anything.</div>
+											<div data-for="item : menu_items">
+												<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+												<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">Key</span>
+								<div class="editor-value">
+									<span class="editor-keys">{{ keys }}</span>
+									<div class="button small" data-event-click="set_key()">Set key</div>
+								</div>
+							</div>
+
+							<div class="editor-steps">
+								<div class="eyebrow">Steps</div>
+								<div class="empty-state swap" data-class-hidden="steps.size != 0">No steps yet. Add a setting or game option to change, or one game action to hold.</div>
+								<div class="step-row appear" data-for="step : steps" data-class-missing="step.missing" number-row="">
+									<div class="setting-text">
+										<div class="setting-label">{{ step.label }}</div>
+										<div class="setting-description">{{ step.where }}</div>
+										<div class="setting-range" data-if="step.range != ''">{{ step.range }}</div>
+									</div>
+									<div class="setting-controls">
+										<div class="toggle" data-if="step.kind == 0" data-class-on="step.on" data-event-click="step_toggle(step.index)"><div class="toggle-knob"/></div>
+										<div class="button small stepper" data-if="step.kind == 1" data-class-disabled="step.at_minimum" data-event-click="step_step(step.index, -1, ev.shift_key, ev.alt_key)">−</div>
+										<input type="text" class="text-field number" data-if="step.kind == 1" data-attr-value="step.value" data-event-commit="step_set(step.index, ev.value)" data-event-step="step_step(step.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+										<div class="button small stepper" data-if="step.kind == 1" data-class-disabled="step.at_maximum" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
+										<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, -1, ev.shift_key, ev.alt_key)">−</div>
+										<span class="choice-value" data-if="step.kind == 2">{{ step.value }}</span>
+										<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
+										<span class="badge accent" data-if="step.kind == 3">Held</span>
+										<div class="button small" data-event-click="step_remove(step.index)">Remove</div>
+									</div>
+								</div>
+								<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>
+								<div class="editor-buttons swap" data-class-hidden="picking">
+									<div class="button small" data-class-disabled="steps.size &gt;= 12" data-event-click="pick_open()">Add a step</div>
+								</div>
+								<div class="picker reveal" data-class-hidden="!picking">
+									<div class="picker-bar">
+										<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
+										<div class="button small" data-event-click="pick_close()">Cancel</div>
+									</div>
+									<div class="picker-list">
+										<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
+										<div class="empty-state" data-if="picks.size == 0">Nothing matches.</div>
+										<div class="pick-where" data-if="more">More match: type to narrow them down.</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<div class="swap" spy-section="1" data-class-hidden="searching">
+					<div class="owner-heading">How they work</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Steps</div>
+							<div class="setting-description">Each step sets a setting or game option to a value, exactly as if you set it yourself: it stays in its range, a Practice mode only setting does nothing in Run mode, and a setting's own Only in still applies. A step can also hold one game action, such as Duck.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">One game action</div>
+							<div class="setting-description">An action holds one game action at most, because the rules allow one action command per key press.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Each press, Toggle and While held</div>
+							<div class="setting-description">Each press sets the steps every time. Toggle sets them, and the next press puts the values from before back. While held puts them back when you let go. A Toggle with Duck is a crouch toggle.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Keys</div>
+							<div class="setting-description">Set key takes you to the action's row on Controls, under Custom actions. Renaming an action keeps its keys. An action only ever runs when you press its key, never on its own at a load.</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>
