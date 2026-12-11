@@ -229,7 +229,7 @@ namespace p2sr::chat {
 	// ---- the game's lines and binds -------------------------------------------------
 
 	bool Chat::receive( std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
+		if( !m_installed || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
 			return false;
 
 		char clean[ line_t::text_capacity ];
@@ -262,7 +262,7 @@ namespace p2sr::chat {
 	}
 
 	bool Chat::open( bool team ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
+		if( !m_installed || ( m_sources.m_hud && !m_sources.m_hud( m_sources.m_context ) ) )
 			return false;
 
 		Ui& ui = *m_sources.m_ui;
@@ -554,7 +554,7 @@ namespace p2sr::chat {
 		if( !m_installed )
 			return;
 
-		const bool enabled = m_enabled.load( std::memory_order_relaxed ) && ( !m_sources.m_hud || m_sources.m_hud( m_sources.m_context ) );
+		const bool enabled = !m_sources.m_hud || m_sources.m_hud( m_sources.m_context );
 		if( m_open ) {
 			bool                       close_now{ };
 			bool                       copy_now{ };
@@ -590,7 +590,7 @@ namespace p2sr::chat {
 			if( close_now )
 				close( );
 		}
-		// off, the feed lets its lines go; the game's own chat has the next.
+		// the HUD off, the feed lets its lines go; the game's own chat has the next.
 		if( !enabled ) {
 			m_feed_count    = 0;
 			m_feed_flushing = false;

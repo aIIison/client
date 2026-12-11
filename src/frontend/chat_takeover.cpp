@@ -106,7 +106,7 @@ namespace p2sr {
 			text[ 0 ] = '\0';
 
 		ChatTakeover* takeover = m_instance;
-		if( takeover && takeover->m_enabled.load( std::memory_order_relaxed ) && takeover->m_sources.m_line &&
+		if( takeover && takeover->m_sources.m_line &&
 		    takeover->m_sources.m_line( takeover->m_sources.m_context, player, filter, text, self ) )
 			return;
 
@@ -118,7 +118,7 @@ namespace p2sr {
 
 	void P2SR_THISCALL_HOOK ChatTakeover::StartMessageMode( void* self P2SR_EDX, std::int32_t mode ) {
 		const ChatTakeover* takeover = m_instance;
-		if( takeover && takeover->m_enabled.load( std::memory_order_relaxed ) && takeover->m_sources.m_open &&
+		if( takeover && takeover->m_sources.m_open &&
 		    takeover->m_sources.m_open( takeover->m_sources.m_context, mode == mode_say_team ) )
 			return;
 

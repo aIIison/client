@@ -768,8 +768,7 @@ namespace p2sr {
 			for( int index = 2; index < command.ArgC( ); ++index )
 				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
 			if( std::strcmp( action, "open" ) == 0 || std::strcmp( action, "open_team" ) == 0 ) {
-				if( g_client.feature_active( feature_t::chat_takeover ) )
-					chat.open( action[ 4 ] == '_' );
+				chat.open( action[ 4 ] == '_' );
 			} else if( std::strcmp( action, "close" ) == 0 )
 				chat.close( );
 			else if( std::strcmp( action, "type" ) == 0 )

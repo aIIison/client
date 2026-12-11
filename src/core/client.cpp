@@ -633,8 +633,6 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
-		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
-		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		// Run mode mounts approved modpacks only (#1013).
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );

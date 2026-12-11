@@ -17,7 +17,7 @@ namespace p2sr {
 	// say_team binds reach CHudChat's StartMessageMode, whose hook opens the
 	// client's chat box instead. Both are slots of CHudChat's one vtable, so
 	// split screen's second chat HUD goes the same way. When the client's chat
-	// doesn't take a line or a bind (its row is off, the HUD is off, the UI
+	// doesn't take a line or a bind (the HUD is off, the UI
 	// can't draw), the stock path runs unchanged. Everything on the game
 	// thread.
 	class ChatTakeover {
@@ -63,11 +63,6 @@ namespace p2sr {
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// off: the game's own chat prints and opens again from the next line on.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
 		bool hooked( ) const noexcept {
 			return m_chat_printf.installed( ) && m_start_message_mode.installed( );
 		}
@@ -98,7 +93,6 @@ namespace p2sr {
 		VmtHook                      m_chat_printf;
 		VmtHook                      m_start_message_mode;
 		std::uint32_t                m_frames{ };
-		std::atomic_bool             m_enabled{ true };
 		std::atomic< std::uint64_t > m_stock_lines{ };
 	};
 

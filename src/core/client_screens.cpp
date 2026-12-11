@@ -640,7 +640,7 @@ namespace p2sr {
 	// chat HUD prints and the say and say_team binds. its feed is a HUD
 	// element, so with the HUD row off the game's own chat stays. where the
 	// takeover can't hook (its vtable or slots not found) the chat
-	// never starts, its row stays unavailable and the game's chat stays, as
+	// never starts, its feature stays unavailable and the game's chat stays, as
 	// with the pause menu; p2sr_status says why.
 	void Client::install_chat( ) {
 		if( !ChatTakeover::supported( ) )
@@ -671,11 +671,11 @@ namespace p2sr {
 			takeover.m_context = &client;
 			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
                 auto& client = *static_cast< Client* >( context );
-                return client.feature_active( feature_t::chat_takeover ) && client.m_chat.receive( player, filter, text, source );
+                return client.m_chat.receive( player, filter, text, source );
 			};
 			takeover.m_open = []( void* context, bool team ) {
 				auto& client = *static_cast< Client* >( context );
-				return client.feature_active( feature_t::chat_takeover ) && client.m_chat.open( team );
+				return client.m_chat.open( team );
 			};
 			takeover.m_failed = []( void* context, const char* why ) {
 				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );
