@@ -19,6 +19,7 @@ namespace p2sr {
 
 	namespace settings {
 		class AboutPage;
+		class SettingsScreen;
 	}
 }
 
@@ -31,7 +32,9 @@ namespace p2sr {
 // start (boot/boot_update.h). Otherwise it says a newer one exists: one quiet
 // toast per version, and a line with a button to the release page in
 // Settings > About. The answer is kept in <user data>/update_check.json, so
-// it also shows offline.
+// it also shows offline. A development build never checks or installs on its
+// own; it reads the releases once and offers the newest on the Updates
+// heading, which the player can pick to go back to a real build (#1054).
 namespace p2sr::update_check {
 	// where the releases are read: GitHub's API for the repo, newest first.
 	// the one place to change when releases move to a public endpoint; each
@@ -102,6 +105,7 @@ namespace p2sr::update_check {
 		const package_kind_t*   m_package{ };        // this OS's package; null: never installs
 		const char*             m_test_origin{ };    // a test stub's http://127.0.0.1:<port>/ its assets may come from; null outside tests
 		const std::uint8_t*     m_test_key{ };       // a test's 32-byte public key, trusted besides the release key; null outside tests
+		bool                    m_chosen{ };         // stage_release marks the package as the player's choice on a development build (#1054)
 	};
 
 	struct check_result_t {
@@ -146,6 +150,27 @@ namespace p2sr::update_check {
 	// with a version tag is left.
 	bool parse_releases( const std::string& body, bool prereleases, const package_kind_t* package, release_t& out );
 
+	// ---- a development build's way back (#1054) -------------------------------
+
+	// what a development build offers to install from Settings > General >
+	// Updates: the newest release, and the newest counting pre-releases.
+	struct offers_t {
+		release_t m_release;
+		release_t m_prerelease;
+		bool      m_has_release{ };
+		bool      m_has_prerelease{ };
+	};
+
+	// both offers from GitHub's list; false when it has no release at all.
+	bool parse_offers( const std::string& body, const package_kind_t* package, offers_t& out );
+
+	// the offer for the "Include pre-releases" setting; null when there is none.
+	const release_t* offer( const offers_t& offers, bool prereleases ) noexcept;
+
+	// reads options.m_url once into both offers: no cache, nothing staged.
+	// blocking. false with the reason when the list couldn't be read.
+	bool read_offers( const check_options_t& options, offers_t& out, std::string& problem );
+
 	// ---- the package ----------------------------------------------------------
 
 	// whether url is one a package may come from: the repo's release assets,
@@ -183,19 +208,30 @@ namespace p2sr::update_check {
 	// downloads release's package, its checksums and their signature,
 	// checks all three and unpacks the package into
 	// <client>/update/staged, marking it with its version
-	// (boot/boot_update.h). false with the reason, in the player's words,
-	// when it isn't staged; cancelled says the cancel flag stopped it.
+	// (boot/boot_update.h), as the player's choice when m_chosen is set.
+	// false with the reason, in the player's words, when it isn't staged;
+	// cancelled says the cancel flag stopped it.
 	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem, bool& cancelled );
 
 	// ---- in the client -----------------------------------------------------
 
+	// how far a development build's chosen install got (#1054).
+	enum class dev_install_t : std::uint8_t {
+		idle,        // the heading offers "Install <version>"
+		confirming,  // pressed once: "Confirm install <version>"
+		installing,  // downloading and checking on the worker
+	};
+
 	// the client's side: the "update_check" setting and its two companions
 	// (all on by default), the check queued once at install on the
 	// leaderboard's worker, and its answer taken on the game thread by a
-	// frame listener that exists only while the check runs. game thread,
-	// except where it says otherwise.
+	// frame listener that exists only while the check runs. On a development
+	// build, with the check on, the worker reads the offers instead, and the
+	// Updates heading's button installs the one the player picks. game
+	// thread, except where it says otherwise.
 	class UpdateCheck {
 	public:
+		static constexpr const char* section{ "Updates" };
 		static constexpr const char* setting_name{ "update_check" };
 		static constexpr const char* prereleases_setting{ "update_prereleases" };
 		static constexpr const char* install_setting{ "update_install" };
@@ -207,19 +243,21 @@ namespace p2sr::update_check {
 		static constexpr const char* test_key_setting{ "update_check.test_key" };
 
 		struct sources_t {
-			Leaderboard*          m_leaderboard;
-			Events*               m_events;
-			Config*               m_config;
-			Ui*                   m_ui;     // the toast; null in tests
-			settings::AboutPage*  m_about;  // the About line; may be null
-			const char*           m_user_data;
-			const char*           m_version;        // this client's version
-			const char*           m_client_folder;  // the folder p2sr and the core run from; null: never installs
-			const package_kind_t* m_package;        // this OS's package; null: never installs
-			bool                  m_test_mode;
-			fetch_fn_t            m_fetch;  // null: os::http_get
-			void*                 m_fetch_context;
-			std::int64_t          m_now;  // unix seconds
+			Leaderboard*         m_leaderboard;
+			Events*              m_events;
+			Config*              m_config;
+			Ui*                  m_ui;     // the toast; null in tests
+			settings::AboutPage* m_about;  // the About line; may be null
+			// the Updates heading's install button on a development build; null: none.
+			settings::SettingsScreen* m_settings;
+			const char*               m_user_data;
+			const char*               m_version;        // this client's version
+			const char*               m_client_folder;  // the folder p2sr and the core run from; null: never installs
+			const package_kind_t*     m_package;        // this OS's package; null: never installs
+			bool                      m_test_mode;
+			fetch_fn_t                m_fetch;  // null: os::http_get
+			void*                     m_fetch_context;
+			std::int64_t              m_now;  // unix seconds
 			// one log line when the answer arrives (console_print_line's shape); may be null.
 			void ( *m_log )( void* context, const char* line );
 		};
@@ -253,11 +291,59 @@ namespace p2sr::update_check {
 		// the line Settings > About shows for state.
 		static std::string about_line( const check_result_t& result, bool enabled );
 
+		// a development build's About line: the version it installs at the
+		// next start (staged), why the last try failed (problem, at the
+		// download, or apply_problem, at the start), else the plain line.
+		static std::string dev_line( const std::string& staged, const std::string& problem, const std::string& apply_problem );
+
+		// the Updates heading's button on a development build for this step
+		// and version; empty for none.
+		static std::string install_label( dev_install_t step, const std::string& version );
+
+		// a development build's offers, once read; null before.
+		const offers_t* offers( ) const noexcept {
+			return m_has_offers ? &m_offers : nullptr;
+		}
+
+		dev_install_t install_step( ) const noexcept {
+			return m_step;
+		}
+
+		// the chosen version staged for the next start; empty for none.
+		const std::string& staged( ) const noexcept {
+			return m_staged;
+		}
+
+		// the Updates heading's button: the first press asks, the second
+		// downloads the offer on the worker. false when there's nothing to do.
+		bool press_install( );
+
 	private:
-		static void work( void* context, const std::atomic_bool& cancel );
-		static void on_frame( void* context, const frame_event_t& event );
-		void        deliver( );
-		void        show_about( );
+		// what the worker runs next.
+		enum class job_t : std::uint8_t {
+			check,    // a release's daily check
+			offers,   // a development build reads what it can install
+			install,  // and stages the one the player confirmed
+		};
+
+		// a development build's answer from the worker.
+		struct dev_result_t {
+			offers_t    m_offers;
+			bool        m_read{ };
+			std::string m_staged;         // a chosen version staged
+			std::string m_problem;        // why the download failed
+			std::string m_apply_problem;  // why the boot couldn't install m_staged
+		};
+
+		check_options_t options( const std::atomic_bool& cancel ) const;
+		bool            queue( job_t job );
+		static void     work( void* context, const std::atomic_bool& cancel );
+		static void     on_frame( void* context, const frame_event_t& event );
+		static void     on_setting( void* context, setting_id_t setting );
+		void            deliver( );
+		void            deliver_dev( );
+		void            show_about( );
+		void            show_button( );
 
 		sources_t                      m_sources{ };
 		std::string                    m_user_data;
@@ -274,9 +360,26 @@ namespace p2sr::update_check {
 		bool                           m_done{ };
 		check_result_t                 m_shown;
 
-		// the worker's answer, handed over under m_mutex.
+		// a development build's side, game thread only.
+		setting_id_t  m_prereleases_id{ invalid_setting };
+		bool          m_watching{ };   // the config listener
+		bool          m_button{ };     // the heading's button is set
+		bool          m_offer_pre{ };  // "Include pre-releases" as it is now
+		bool          m_has_offers{ };
+		offers_t      m_offers;
+		dev_install_t m_step{ dev_install_t::idle };
+		std::string   m_choice;  // the version being confirmed or installed
+		std::string   m_staged;
+		std::string   m_dev_problem;
+		std::string   m_apply_problem;
+
+		// the worker's job, set before it is queued, and its answer, handed
+		// over under m_mutex.
+		job_t            m_job{ job_t::check };
+		release_t        m_chosen;
 		std::mutex       m_mutex;
 		check_result_t   m_result;
+		dev_result_t     m_dev;
 		std::atomic_bool m_ready{ };
 	};
 }

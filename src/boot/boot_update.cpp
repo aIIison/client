@@ -166,8 +166,8 @@ namespace p2sr::boot {
 		return update_folder( client_folder ) + "/staged";
 	}
 
-	bool mark_staged( const std::string& client_folder, const std::string& version ) {
-		return write_file( update_folder( client_folder ) + "/staged.txt", version + "\n" );
+	bool mark_staged( const std::string& client_folder, const std::string& version, bool chosen ) {
+		return write_file( update_folder( client_folder ) + "/staged.txt", version + ( chosen ? "\nchosen\n" : "\n" ) );
 	}
 
 	bool staged_version( const std::string& client_folder, std::string& version ) {
@@ -175,6 +175,15 @@ namespace p2sr::boot {
 		version = first_line( update_folder( client_folder ) + "/staged.txt" );
 
 		return !version.empty( ) && fs::is_directory( fs::u8path( staged_folder( client_folder ) ), error );
+	}
+
+	bool staged_chosen( const std::string& client_folder ) {
+		std::string text;
+		if( !read_file( update_folder( client_folder ) + "/staged.txt", text, 4096 ) )
+			return false;
+
+		const std::size_t end = text.find( '\n' );
+		return end != std::string::npos && trim( text.substr( end + 1 ) ) == "chosen";
 	}
 
 	void discard_staged( const std::string& client_folder ) {
@@ -210,11 +219,14 @@ namespace p2sr::boot {
 			version.clear( );
 			return apply_t::nothing;
 		}
-		// a development build never installs; an update that isn't newer
-		// (the player installed one by hand since) is dropped.
-		if( update_check::is_dev_build( own_version ) )
+		// a development build installs only the release the player chose
+		// for it in Settings (#1054), even though it compares as older; it
+		// never installs an update of its own. elsewhere an update that
+		// isn't newer (the player installed one by hand since) is dropped.
+		const bool dev = update_check::is_dev_build( own_version );
+		if( dev && !staged_chosen( client_folder ) )
 			return apply_t::nothing;
-		if( !update_check::newer_version( version.c_str( ), own_version ) ) {
+		if( !dev && !update_check::newer_version( version.c_str( ), own_version ) ) {
 			discard_staged( client_folder );
 			return apply_t::nothing;
 		}

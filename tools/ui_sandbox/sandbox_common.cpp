@@ -5,6 +5,7 @@
 #include "sample_settings.h"
 #include "text.h"
 #include "ui_backend.h"
+#include "update_check/update_check.h"
 #include "version.h"
 #include "window.h"
 
@@ -17,6 +18,9 @@
 
 namespace p2sr::sandbox {
 	namespace {
+		// the release a development build offers in the sample (#1054).
+		constexpr const char* sample_offer{ "0.5.0-beta.2" };
+
 		// --record: the time of the frame being made, the UI's clock too.
 		double g_record_seconds{ };
 
@@ -398,6 +402,9 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );
+			// a development build's way back (#1054), with the client's labels.
+			m_settings.set_heading_button( update_check::UpdateCheck::section,
+			                               update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ), &press_offer, this );
 			// every page the client adds, in its order (core/client_screens.cpp).
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_modpacks.start( ) || !m_triggers.start( "page" ) ||
 			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )
@@ -436,6 +443,19 @@ namespace p2sr::sandbox {
 
 		m_start = std::chrono::steady_clock::now( );
 		return true;
+	}
+
+	// the first press asks, the second says what the client would do.
+	bool Sandbox::press_offer( void* context ) {
+		auto&      sandbox      = *static_cast< Sandbox* >( context );
+		const bool asked        = sandbox.m_offer_step == update_check::dev_install_t::confirming;
+		sandbox.m_offer_step    = asked ? update_check::dev_install_t::installing : update_check::dev_install_t::confirming;
+		const std::string toast = asked ? std::string{ "The client would download and check the package now." }
+		                                : "Version " + std::string{ sample_offer } + " replaces this development build the next time you start. Press Confirm to download it.";
+		sandbox.m_ui.toast( toast.c_str( ), toast_t::info );
+
+		return sandbox.m_settings.set_heading_button( update_check::UpdateCheck::section, update_check::UpdateCheck::install_label( sandbox.m_offer_step, sample_offer ).c_str( ),
+		                                              &press_offer, context );
 	}
 
 	bool Sandbox::show_settings( const std::string& name, std::int32_t subsection ) {

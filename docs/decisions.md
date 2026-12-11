@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · A development build can go back to a real build from the menu
+**Decision:** a player running a development build may pick, from the menu, to install the newest
+published release, or the newest pre-release when pre-releases are included. A development build
+still never checks for updates or installs one on its own.
+**Means:** Settings > General > Updates shows an "Install <version>" button on a development build
+(with the update check on), which asks once, then downloads and verifies the package like any
+update (release key only). The staged update is marked as the player's choice, and the boot
+installs it at the next start only because of that mark (#1054). The wiki's Settings page says so.
+
 ### 2026-12-11 · maintainer · Every release comes with a short changelog
 **Decision:** each new release should tell players what changed, in a simple list. The maintainer
 also had 0.1.0-beta.2 published straight away instead of stopping at the draft.

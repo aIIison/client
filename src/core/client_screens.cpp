@@ -198,15 +198,18 @@ namespace p2sr {
 			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
 
 		// once a day on the leaderboard's worker; the toast and the About line
-		// come back on a frame. a development build never asks.
+		// come back on a frame. a development build never checks, only reads
+		// what it could install.
 		update_check::UpdateCheck::sources_t update{ };
 		update.m_leaderboard = &m_leaderboard;
 		update.m_events      = &m_events;
 		update.m_config      = &m_config;
 		update.m_ui          = &m_ui;
 		update.m_about       = &m_about_page;
-		update.m_user_data   = m_user_data.c_str( );
-		update.m_version     = version( );
+		// a development build offers the newest release on the Updates heading (#1054).
+		update.m_settings  = feature_available( feature_t::settings_screen ) ? &m_settings : nullptr;
+		update.m_user_data = m_user_data.c_str( );
+		update.m_version   = version( );
 		// the client folder p2sr and the core run from, where an update is
 		// staged (#1028), and the package of the OS the core was built for.
 		const std::string client_folder = core_folder( );

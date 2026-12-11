@@ -19,6 +19,7 @@
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
 #include "settings/about_page.h"
+#include "update_check/update_check.h"
 #include "settings/feature_settings.h"
 #include "sample_chat.h"
 #include "sample_console.h"
@@ -194,6 +195,9 @@ namespace p2sr::sandbox {
 		// of the list; false when there is none by that name.
 		bool show_settings( const std::string& name, std::int32_t subsection );
 
+		// the Updates heading's button of a development build (#1054).
+		static bool press_offer( void* context );
+
 		// --mid: opens the dropdown, adds a toast, moves the mouse or presses keys, once.
 		void start_mid( );
 
@@ -256,7 +260,8 @@ namespace p2sr::sandbox {
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
 		// --settings: the About page, so the navigation lists every page as the client's does.
-		settings::AboutPage m_about;
+		settings::AboutPage         m_about;
+		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;
 		// --loading: the loading screen over a load that moves on by itself.

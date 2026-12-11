@@ -827,6 +827,162 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a development build's offers (#1054): the newest release, and with
+		// pre-releases on the newest of all; drafts never.
+		bool test_dev_offers( ) {
+			offers_t   offers;
+			const auto version = []( const release_t* release ) {
+				return release ? release->m_version : std::string{ "none" };
+			};
+			bool ok = parse_offers( "[ " + release_entry( "v0.5.0-beta.2", true ) + ", " + release_entry( "v0.6.0", false, true ) + ", " + release_entry( "v0.4.0" ) + ", " +
+			                            release_entry( "v0.4.0-beta.1", true ) + " ]",
+			                        &windows_package, offers ) &&
+			          version( offer( offers, false ) ) == "0.4.0" && version( offer( offers, true ) ) == "0.5.0-beta.2" && offer( offers, true )->m_prerelease;
+			// a release newer than every pre-release is the offer either way.
+			ok = ok && parse_offers( "[ " + release_entry( "v0.5.0" ) + ", " + release_entry( "v0.5.0-rc.1", true ) + " ]", &windows_package, offers ) &&
+			     version( offer( offers, false ) ) == "0.5.0" && version( offer( offers, true ) ) == "0.5.0";
+			// only pre-releases: nothing without them; nothing readable at all.
+			ok = ok && parse_offers( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", &windows_package, offers ) && !offer( offers, false ) &&
+			     version( offer( offers, true ) ) == "0.1.0-beta.1" && !parse_offers( "[ ]", &windows_package, offers ) && !offer( offers, true );
+
+			// the button's steps, and the About line's.
+			ok = ok && UpdateCheck::install_label( dev_install_t::idle, "0.4.0" ) == "Install 0.4.0" &&
+			     UpdateCheck::install_label( dev_install_t::confirming, "0.4.0" ) == "Confirm install 0.4.0" &&
+			     UpdateCheck::install_label( dev_install_t::installing, "0.4.0" ) == "Downloading 0.4.0" && UpdateCheck::install_label( dev_install_t::idle, "" ).empty( );
+			ok = ok && UpdateCheck::dev_line( "", "", "" ) == "A development build doesn't check for updates." &&
+			     UpdateCheck::dev_line( "0.4.0", "", "" ) == "Version 0.4.0 is downloaded: it replaces this development build the next time you start." &&
+			     UpdateCheck::dev_line( "0.4.0", "", "p2sr.exe couldn't be moved" ) ==
+			         "Version 0.4.0 couldn't be installed: p2sr.exe couldn't be moved. It tries again the next time you start.";
+
+			return ok;
+		}
+
+		// the boot's exception (#1054): a development build installs the
+		// release the player chose, never one it wasn't asked for; a release
+		// build ignores the mark and still drops what isn't newer.
+		bool test_dev_apply( ) {
+			TempFolder        client{ "update_dev_apply" };
+			const std::string folder{ client.path( ) };
+			install_old( folder, client_files( "0.2.0" ) );
+
+			std::string version, problem;
+			bool        ok = boot::mark_staged( folder, "0.2.0" ) && !boot::staged_chosen( folder ) &&
+			          boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing &&
+			          boot::staged_version( folder, version ) && text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0";
+			ok = ok && boot::mark_staged( folder, "0.2.0", true ) && boot::staged_chosen( folder ) && boot::staged_version( folder, version ) && version == "0.2.0" &&
+			     boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied && version == "0.2.0" &&
+			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" && text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" && !boot::staged_version( folder, version );
+
+			// a chosen mark on a release build: not newer, so dropped.
+			for( const packed_t& file : client_files( "0.1.0" ) )
+				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
+			ok = ok && boot::mark_staged( folder, "0.1.0", true ) &&
+			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && !boot::staged_version( folder, version ) &&
+			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0";
+
+			// staged the player's way: checked like an update, marked chosen;
+			// a bad signature or checksum stages nothing and says why.
+			TempFolder      dev_client{ "update_dev_stage" };
+			const auto      seed = test_seed( 21 );
+			const auto      key  = demos::signature::public_key( seed );
+			fake_releases_t host;
+			check_options_t chosen       = options( host, "0.0.0-dev", 100000 );
+			chosen.m_client_folder       = dev_client.path( );
+			chosen.m_package             = &windows_package;
+			chosen.m_test_key            = key.data( );
+			chosen.m_chosen              = true;
+			const fake_release_t good    = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
+			fake_release_t       bad_sum = good;
+			bad_sum.m_package[ 50 ] ^= 1;
+			fake_release_t bad_signature = good;
+			bad_signature.m_signature    = sign_sums( good.m_sums, test_seed( 22 ) );
+			const auto staged_with       = [ & ]( const fake_release_t& served, std::string& why ) {
+                serve( host, served, "0.2.0" );
+                offers_t    offers;
+                std::string reason;
+                bool        cancelled = false;
+                return read_offers( chosen, offers, reason ) && offer( offers, false ) && stage_release( chosen, *offer( offers, false ), why, cancelled );
+			};
+			const std::string dev_folder{ dev_client.path( ) };
+			ok = ok && !staged_with( bad_sum, problem ) && problem.find( "checksum" ) != std::string::npos && !boot::staged_version( dev_folder, version ) &&
+			     !staged_with( bad_signature, problem ) && problem.find( "signature" ) != std::string::npos && !boot::staged_version( dev_folder, version );
+			ok = ok && staged_with( good, problem ) && boot::staged_version( dev_folder, version ) && version == "0.2.0" && boot::staged_chosen( dev_folder );
+
+			return ok;
+		}
+
+		// the client's side on a development build: the offers read once on
+		// the worker, the heading's button asks, then stages the choice.
+		bool test_dev_client_side( ) {
+			TempFolder               folder{ "update_dev_client" }, client{ "update_dev_client_folder" };
+			Store                    store;
+			Config                   config;
+			Events                   events;
+			Ui                       ui;
+			settings::SettingsScreen screen( config, ui );
+			Leaderboard              board;
+			const auto               seed = test_seed( 31 );
+			const auto               key  = demos::signature::public_key( seed );
+			fake_releases_t          releases;
+			const fake_release_t     good = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
+			serve( releases, good, "0.2.0" );
+			// a pre-release newer than the release, for the other setting.
+			releases.m_body.insert( 2, release_entry( "v0.3.0-beta.1", true ) + ", " );
+			if( !screen.install( ) || !board.install( config, store, folder.path( ) ) )
+				return false;
+
+			// the test's release key, as a game test writes it.
+			setting_info_t test_key{ };
+			test_key.m_name        = UpdateCheck::test_key_setting;
+			test_key.m_owner       = "client";
+			test_key.m_section     = "Updates";
+			test_key.m_label       = "Release key";
+			test_key.m_description = "A test's key.";
+			test_key.m_type        = setting_type_t::text;
+			if( !config.set_text( config.add( test_key ), hex_text( key.data( ), key.size( ) ).c_str( ) ) )
+				return false;
+
+			UpdateCheck::sources_t sources{ };
+			sources.m_leaderboard   = &board;
+			sources.m_events        = &events;
+			sources.m_config        = &config;
+			sources.m_settings      = &screen;
+			sources.m_user_data     = folder.path( );
+			sources.m_version       = "0.0.0-dev";
+			sources.m_client_folder = client.path( );
+			sources.m_package       = &windows_package;
+			sources.m_test_mode     = true;
+			sources.m_fetch         = &fake_fetch;
+			sources.m_fetch_context = &releases;
+			sources.m_now           = 100000;
+
+			const auto settle = [ & ]( UpdateCheck& check ) {
+				for( int frame = 0; frame < 500 && events.listener_count( event_t::frame ) != 0; ++frame ) {
+					events.dispatch( frame_event_t{ } );
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+				}
+				return check.offers( ) != nullptr;
+			};
+
+			UpdateCheck check;
+			bool        ok = check.install( sources ) && check.done( ) && settle( check ) && releases.m_requests == 1 && !exists( folder.path( ) + std::string{ "/update_check.json" } );
+			// pre-releases on (the default), then off: the offer follows, and
+			// a pending confirm doesn't carry over.
+			ok = ok && offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) && check.install_step( ) == dev_install_t::confirming;
+			ok = ok && config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) && check.install_step( ) == dev_install_t::idle;
+			// two presses: asked, then downloaded, checked and staged as chosen.
+			std::string version;
+			ok = ok && check.press_install( ) && check.install_step( ) == dev_install_t::confirming && !boot::staged_version( client.path( ), version ) &&
+			     check.press_install( ) && check.install_step( ) == dev_install_t::installing;
+			settle( check );
+			ok = ok && check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" && boot::staged_version( client.path( ), version ) && version == "0.2.0" &&
+			     boot::staged_chosen( client.path( ) ) && !check.press_install( );
+			board.remove( );
+			check.remove( );
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "update check versions", &test_versions },
 		    { "update check releases answer", &test_parse_releases },
@@ -838,6 +994,9 @@ namespace p2sr::tests {
 		    { "update staging", &test_staging },
 		    { "update apply", &test_apply },
 		    { "update rollback", &test_rollback },
+		    { "update dev offers", &test_dev_offers },
+		    { "update dev apply", &test_dev_apply },
+		    { "update dev client side", &test_dev_client_side },
 		};
 	}
 
