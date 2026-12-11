@@ -86,7 +86,7 @@ namespace p2sr::hud {
 			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr };
 		}
 		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-		constexpr option_t         readout_decimals{ "decimals", "Decimal places (up to 2 in runs)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
+		constexpr option_t         readout_decimals{ "decimals", "Decimals (run max 2)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
 		constexpr option_t         readout_title{ on( "title", "Title" ) };
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
 		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr };

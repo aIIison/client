@@ -3,10 +3,6 @@
    wide enough for four digits so the panel holds still as they change, and
    under them the graphs (ui/graph_element.h): each a header with its name
    and its top, over a line in its colour on a faint baseline. */
-#hud-content.performance {
-	min-width: 0dp;
-}
-
 .performance .readout-value {
 	min-width: 40dp;
 }

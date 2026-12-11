@@ -10,7 +10,7 @@
 	     axes, the decimal places, the title, the axis labels and the layout. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel" data-for="view : velocity_view" data-class-line="view.layout == 1">
+	<div id="hud-content" class="hud-panel" data-for="view : velocity_view" data-class-line="view.layout == 1" data-class-no-labels="!view.labels">
 		<span class="hud-title swap" data-class-hidden="!view.title">Velocity <span class="text-4">u/s</span></span>
 		<div class="readout-axes">
 			<div class="readout-axis swap" data-class-hidden="!view.x"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">X</span><span class="readout-value mono strong">{{ velocity_x }}</span></div>
