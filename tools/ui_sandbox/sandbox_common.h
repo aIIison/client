@@ -133,6 +133,7 @@ namespace p2sr::sandbox {
 		bool         m_frame_times{ };  // --frame-times: with --record, each frame's cost (events, update and draw) in ms
 		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
 		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
+		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
 		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};

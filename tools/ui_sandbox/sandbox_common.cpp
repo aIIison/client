@@ -172,6 +172,8 @@ namespace p2sr::sandbox {
 					options.m_mid_section = arguments[ ++index ];
 				if( options.m_mid == "keys" && index + 1 < count )
 					options.m_mid_keys = arguments[ ++index ];
+				if( options.m_mid == "menu" && index + 1 < count )
+					options.m_mid_menu = arguments[ ++index ];
 				if( options.m_mid == "hover" && index + 2 < count ) {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
@@ -526,6 +528,8 @@ namespace p2sr::sandbox {
 			m_settings.close( );
 		else if( m_options.m_mid == "section" )
 			m_settings.select_section( m_options.m_mid_section.c_str( ) );
+		else if( m_options.m_mid == "menu" )
+			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
 		else if( m_options.m_mid == "keys" ) {
 			// each key pressed and let go, through the window's input as a player's.
 			const std::pair< const char*, os::key_t > names[]{
@@ -667,8 +671,9 @@ namespace p2sr::sandbox {
 		// default --wait) covers them even on a software Vulkan driver.
 		bool running = !recording || record_frame( parameters );
 		// --mid: the change a few frames before the picture, so the picture
-		// catches its transition (0.12 s) on the way.
-		constexpr double mid_lead{ 0.05 };
+		// catches its transition (0.12 s) on the way; an opened row menu
+		// once it has settled.
+		const double mid_lead = m_options.m_mid == "menu" ? 0.3 : 0.05;
 		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
 			start_mid( );
 			m_mid_at = seconds;
