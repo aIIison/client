@@ -10,8 +10,8 @@ namespace p2sr::demos {
 	// the demos feature's recorder: the engine bridge records into
 	// <user data>/demos/recording, outside the game folder, and Demos moves
 	// each finished file into <user data>/demos under its final name. it is
-	// also where the demo stamps write (#583): the bridge's recorder data,
-	// for the recordings in that folder only.
+	// also where the demo stamps write (#583, #1018): the bridge's recorder
+	// data, for every recording the engine makes.
 	class EngineDemoRecorder final : public DemoRecorder, public StampSink {
 	public:
 		void connect( EngineBridge* engine, const std::string& folder ) {
@@ -23,11 +23,11 @@ namespace p2sr::demos {
 		void        stop( ) override;
 		std::string finished_path( const char* name ) override;
 
-		bool ours( const char* name ) override;
 		bool ready( ) override;
 		bool write( const void* data, std::size_t size ) override;
 		void visit_variables( variable_fn_t visit, void* context ) override;
 		void set_variable_listener( variable_fn_t listener, void* context ) override;
+		void set_file_listener( const file_listener_t& listener ) override;
 
 	private:
 		DemoRecorderData* data( ) const noexcept {

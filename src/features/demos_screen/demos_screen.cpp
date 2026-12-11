@@ -58,7 +58,7 @@ namespace p2sr::demos {
 
 		void set_lines( stamp_summary_t& summary, const char* text ) noexcept {
 			summary = { };
-			copy_text( summary.m_checksum, text );
+			copy_text( summary.m_plugins, text );
 			copy_text( summary.m_client, text );
 			copy_text( summary.m_settings, text );
 			copy_text( summary.m_files, text );
@@ -220,7 +220,7 @@ namespace p2sr::demos {
 			if( !line[ 0 ] )
 				copy_text( line, size, display::missing_text );
 		};
-		fill( summary.m_checksum, sizeof( summary.m_checksum ) );
+		fill( summary.m_plugins, sizeof( summary.m_plugins ) );
 		fill( summary.m_client, sizeof( summary.m_client ) );
 		fill( summary.m_settings, sizeof( summary.m_settings ) );
 		fill( summary.m_files, sizeof( summary.m_files ) );
@@ -272,7 +272,7 @@ namespace p2sr::demos {
 		             text( "file", m_file, sizeof( m_file ) ) && text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
 		             text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) && ui.bind_toggle( m_model, "pb", &m_pb ) &&
 		             ui.bind_toggle( m_model, "missing", &m_missing ) && ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
-		             text( "stamp_checksum", m_stamp.m_checksum, sizeof( m_stamp.m_checksum ) ) && text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
+		             text( "stamp_plugins", m_stamp.m_plugins, sizeof( m_stamp.m_plugins ) ) && text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
 		             text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) && text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
 		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) && ui.bind_integer( m_model, "stamp_signed", &m_stamp.m_signed ) &&
 		             text( "stamp_signature", m_stamp.m_signature, sizeof( m_stamp.m_signature ) ) &&

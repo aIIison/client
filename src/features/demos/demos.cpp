@@ -3,7 +3,6 @@
 #include "clock.h"
 #include "config.h"
 #include "demo_reader.h"
-#include "demo_stamps.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -202,10 +201,7 @@ namespace p2sr::demos {
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_sources.m_folder ), error );
 
-		m_stop   = false;
-		m_thread = std::thread( [ this ] {
-			worker( );
-		} );
+		m_files.start( );
 
 		Events& events = *sources.m_events;
 		events.add_listener< frame_event_t >( &on_frame, this );
@@ -228,53 +224,9 @@ namespace p2sr::demos {
 			if( m_run )
 				end_run( -1, false );
 		}
-		if( m_thread.joinable( ) ) {
-			{
-				const std::lock_guard lock{ m_mutex };
-				m_stop = true;
-			}
-			m_wake.notify_all( );
-			m_thread.join( );
-		}
+		m_files.stop( );
 		m_sources  = { };
 		m_in_level = false;
-	}
-
-	void Demos::post( std::function< void( ) > job ) {
-		{
-			const std::lock_guard lock{ m_mutex };
-			m_jobs.push_back( std::move( job ) );
-		}
-		m_wake.notify_one( );
-	}
-
-	void Demos::worker( ) {
-		std::unique_lock lock{ m_mutex };
-		while( true ) {
-			m_wake.wait( lock, [ this ] {
-				return m_stop || !m_jobs.empty( );
-			} );
-			if( m_jobs.empty( ) && m_stop )
-				break;
-
-			std::function< void( ) > job = std::move( m_jobs.front( ) );
-			m_jobs.pop_front( );
-			m_busy = true;
-			lock.unlock( );
-			job( );
-			lock.lock( );
-			m_busy = false;
-			if( m_jobs.empty( ) )
-				m_idle.notify_all( );
-		}
-		m_idle.notify_all( );
-	}
-
-	void Demos::flush( ) {
-		std::unique_lock lock{ m_mutex };
-		m_idle.wait( lock, [ this ] {
-			return ( m_jobs.empty( ) && !m_busy ) || !m_thread.joinable( );
-		} );
 	}
 
 	// a recording for the level that runs, under a name of its own for each
@@ -315,9 +267,9 @@ namespace p2sr::demos {
 		const std::string target = m_sources.m_folder + "/" + name;
 		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
 		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
-		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
-			if( stamps )
-				stamps->seal( source, fields );
+		// the stamps queued the recording's signature on the same worker as
+		// it stopped (#1018): it is appended before the file moves.
+		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
 
@@ -349,9 +301,9 @@ namespace p2sr::demos {
 
 		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
 		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
-		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
-			if( stamps )
-				stamps->seal( source, fields );
+		// the stamps queued the recording's signature on the same worker as
+		// it stopped (#1018): it is appended before the file moves.
+		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
 	}
@@ -367,7 +319,7 @@ namespace p2sr::demos {
 		if( finished ) {
 			const std::string working = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 );
 			const std::string target  = m_sources.m_folder + "/" + folder;
-			post( [ working, target ] {
+			m_files.post( [ working, target ] {
 				std::error_code error;
 				fs::rename( fs::u8path( working ), fs::u8path( target ), error );
 			} );
@@ -421,7 +373,7 @@ namespace p2sr::demos {
 			store->forget_demo( file.c_str( ) );
 			const std::string path   = m_sources.m_folder + "/" + file;
 			const bool        in_run = file.find( '/' ) != std::string::npos;
-			post( [ path, in_run ] {
+			m_files.post( [ path, in_run ] {
 				std::error_code error;
 				fs::remove( fs::u8path( path ), error );
 				// a run's folder goes with its last demo.
@@ -548,13 +500,13 @@ namespace p2sr::demos {
 	bool Demos::delete_demo( const char* file ) {
 		// a plain name in the demos folder: nothing outside it is ever
 		// deleted, and a run's demos only go together.
-		if( !m_thread.joinable( ) || !file || !file[ 0 ] || std::strpbrk( file, "/\\:" ) || file[ 0 ] == '.' )
+		if( !m_files.running( ) || !file || !file[ 0 ] || std::strpbrk( file, "/\\:" ) || file[ 0 ] == '.' )
 			return false;
 
 		if( m_sources.m_store )
 			m_sources.m_store->forget_demo( file );
 		const std::string path = m_sources.m_folder + "/" + file;
-		post( [ path ] {
+		m_files.post( [ path ] {
 			std::error_code error;
 			fs::remove( fs::u8path( path ), error );
 		} );

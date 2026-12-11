@@ -1,17 +1,13 @@
 #pragma once
 
 #include "events.h"
+#include "job_queue.h"
 #include "store.h"
 #include "ticks.h"
 
-#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
-#include <functional>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 // automatic demos: every attempt is recorded, named predictably, indexed in
@@ -26,8 +22,6 @@ namespace p2sr {
 }
 
 namespace p2sr::demos {
-	class DemoStamps;
-
 	// ---- the .dem header ----------------------------------------------------------
 
 	// every Source demo starts with this 8-byte magic.
@@ -117,10 +111,6 @@ namespace p2sr::demos {
 		// doesn't is never indexed as a PB demo (#326). null: every one counts.
 		bool ( *m_counts )( void* context ){ };
 		void* m_context{ };
-
-		// seals each finished recording with its signature (#980) and
-		// checksum (#583) before it moves; null: demos aren't sealed.
-		const DemoStamps* m_stamps{ };
 	};
 
 	class Demos {
@@ -143,7 +133,15 @@ namespace p2sr::demos {
 		}
 
 		// waits until the worker finished every move and deletion so far.
-		void flush( );
+		void flush( ) {
+			m_files.flush( );
+		}
+
+		// the worker: the demo stamps append a recording's signature here
+		// before Demos moves the file (#1018).
+		JobQueue& files( ) noexcept {
+			return m_files;
+		}
 
 		// deletes one demo of the index (file as the index names it, relative
 		// to the demos folder): its index row now, its file on the worker.
@@ -175,11 +173,6 @@ namespace p2sr::demos {
 		void        file_run_demo( );
 		void        end_run( std::int32_t ticks, bool finished );
 		void        index_and_prune( const demo_t* fresh, std::size_t count );
-		// std::function, not a plain function pointer with a context: each job
-		// owns the paths it works on (copied when posted), and a context would
-		// need heap storage for them.
-		void post( std::function< void( ) > job );
-		void worker( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -219,12 +212,6 @@ namespace p2sr::demos {
 		std::vector< demo_t > m_run_demos;        // filed so far; m_file is the name inside the folder
 
 		// file moves and deletions run here, never on the game thread.
-		std::thread                            m_thread;
-		std::mutex                             m_mutex;
-		std::condition_variable                m_wake;
-		std::condition_variable                m_idle;
-		std::deque< std::function< void( ) > > m_jobs;
-		bool                                   m_busy{ };
-		bool                                   m_stop{ };
+		JobQueue m_files;
 	};
 }

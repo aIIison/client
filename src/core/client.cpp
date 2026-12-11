@@ -301,6 +301,8 @@ namespace p2sr {
 		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
 		static const std::string client_folder = core_folder( );
 		mod_services.m_client_folder           = client_folder.c_str( );
+		// mods write their demo data through the stamps (1.2, #1018).
+		mod_services.m_demo_data = m_demo_stamps.installed( ) ? &m_demo_stamps : nullptr;
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
 			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
@@ -403,7 +405,8 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
-		// after the demos: their worker seals the last recording with it.
+		// after the demos: a recording's signature went on their worker,
+		// and the mods are gone by now.
 		m_demo_stamps.remove( );
 		// the load hooks call the loading screen and hide_stock_menu, so
 		// they come out first.

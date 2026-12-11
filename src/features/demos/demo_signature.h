@@ -40,6 +40,9 @@ namespace p2sr::demos::signature {
 	// this build's signing key: the release key when the build has one.
 	signing_key_t build_key( ) noexcept;
 
+	// this build signs with the release key.
+	bool release_build( ) noexcept;
+
 	// the committed release public key, when there is one, and the
 	// development key's.
 	trusted_keys_t trusted_keys( ) noexcept;

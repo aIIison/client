@@ -134,8 +134,12 @@ namespace p2sr {
 		// after the game's shutdown the hooks are already out; never touch a
 		// module that may be unloaded by now.
 		const bool client_loaded = m_signatures && m_signatures->client_module && os::find_module( m_signatures->client_module ) != 0;
-		if( !m_hooks_removed && client_loaded )
+		if( !m_hooks_removed && client_loaded ) {
+			// the client unloads while the game runs on: a recording ends
+			// here, so the demo stamps sign it before the hooks come out (#1018).
+			stop_recording( );
 			remove_hooks( );
+		}
 
 		m_steam_user.disconnect( );
 		if( m_instance == this )
@@ -482,6 +486,9 @@ namespace p2sr {
 		// recorded unstamped.
 		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot, m_interfaces.cvar( ) ) )
 			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; demos aren't stamped" );
+		// a relative demo name is recorded into the game folder (#1018).
+		else if( m_engine_client )
+			m_demo_recorder_data.set_game_directory( m_engine_client->GetGameDirectory( ) );
 	}
 
 	bool EngineBridge::start_recording( const char* path ) {
@@ -847,28 +854,32 @@ namespace p2sr {
 		return variable ? variable->value_text( ) : nullptr;
 	}
 
+	bool EngineBridge::server_plugin( std::uintptr_t base ) noexcept {
+		if( !base || base == os::module_containing( reinterpret_cast< const void* >( &bridge_state_text ) ) )
+			return false;
+
+		// a server plugin answers CreateInterface with one of these (Source
+		// SDK 2013, engine/iserverplugin.h); no game module does.
+		const sdk::InterfaceFactory factory{ reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( base, "CreateInterface" ) ) };
+		for( const char* name : { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } ) {
+			if( factory.get( name ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	bool EngineBridge::server_plugins_loaded( ) const {
-		struct search_t {
-			std::uintptr_t m_core;
-			bool           m_found;
-		};
-		search_t search{ os::module_containing( reinterpret_cast< const void* >( &bridge_state_text ) ), false };
+		bool found{ };
 		os::for_each_module(
 		    []( const os::module_info_t& module, void* context ) {
-			    auto& search = *static_cast< search_t* >( context );
-			    if( module.m_base == search.m_core )
-				    return true;
-
-			    // a server plugin answers CreateInterface with one of these
-			    // (Source SDK 2013, engine/iserverplugin.h); no game module does.
-			    const sdk::InterfaceFactory factory{ reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( module.m_base, "CreateInterface" ) ) };
-			    for( const char* name : { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } )
-				    search.m_found = search.m_found || factory.get( name );
-			    return !search.m_found;
+			    auto& found = *static_cast< bool* >( context );
+			    found       = server_plugin( module.m_base );
+			    return !found;
 		    },
-		    &search );
+		    &found );
 
-		return search.m_found;
+		return found;
 	}
 
 	void EngineBridge::install_server( ) {
@@ -1393,6 +1404,9 @@ namespace p2sr {
 		const client_void_fn_t original = m_original_client_shutdown.load( std::memory_order_acquire );
 		EngineBridge*          bridge   = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
+			// a recording still running ends here, through the engine's own
+			// stop, so the demo stamps sign it while the hooks are in (#1018).
+			bridge->stop_recording( );
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->m_savestates.shutdown( );
 			bridge->remove_hooks( );
@@ -1491,6 +1505,7 @@ namespace p2sr {
 		if( self->IsRecording( ) ) {
 			copy_text( bridge->m_demo_name, name );
 			bridge->m_demo_waiting = true;
+			bridge->m_demo_recorder_data.started( name );
 		}
 
 		return result;

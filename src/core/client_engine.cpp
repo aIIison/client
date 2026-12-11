@@ -142,21 +142,26 @@ namespace p2sr {
 		// the stamps install before the demos, so their listeners run first:
 		// a run's end goes into the demo before the demos feature stops it.
 		demos::stamps_sources_t stamp_sources{ };
-		stamp_sources.m_events    = &m_events;
-		stamp_sources.m_sink      = &m_demo_recorder;
-		stamp_sources.m_version   = version( );
-		stamp_sources.m_binaries  = { os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) ), os::executable_path( ) };
-		stamp_sources.m_game_root = []( ) {
-			// the folder holding bin: <game>/bin/engine.dll on Windows,
-			// <game>/bin/linux32/engine.so on Linux.
-			const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
-			const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
-			for( std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( ); !path.empty( ) && folder.has_relative_path( ); folder = folder.parent_path( ) ) {
-				const std::string name = folder.filename( ).u8string( );
-				if( name.size( ) == 3 && ( name[ 0 ] | 0x20 ) == 'b' && ( name[ 1 ] | 0x20 ) == 'i' && ( name[ 2 ] | 0x20 ) == 'n' )
-					return folder.parent_path( ).u8string( );
-			}
-			return std::string{ };
+		stamp_sources.m_events         = &m_events;
+		stamp_sources.m_sink           = &m_demo_recorder;
+		stamp_sources.m_version        = version( );
+		stamp_sources.m_client_library = os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) );
+		stamp_sources.m_binaries       = { stamp_sources.m_client_library, os::executable_path( ) };
+		// a recording's signature goes on the worker Demos moves files on,
+		// ahead of the move (#1018).
+		stamp_sources.m_files         = &m_demos.files( );
+		stamp_sources.m_server_plugin = &EngineBridge::server_plugin;
+		stamp_sources.m_game_root     = []( ) {
+            // the folder holding bin: <game>/bin/engine.dll on Windows,
+            // <game>/bin/linux32/engine.so on Linux.
+            const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
+            const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
+            for( std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( ); !path.empty( ) && folder.has_relative_path( ); folder = folder.parent_path( ) ) {
+                const std::string name = folder.filename( ).u8string( );
+                if( name.size( ) == 3 && ( name[ 0 ] | 0x20 ) == 'b' && ( name[ 1 ] | 0x20 ) == 'i' && ( name[ 2 ] | 0x20 ) == 'n' )
+                    return folder.parent_path( ).u8string( );
+            }
+            return std::string{ };
 		};
 		stamp_sources.m_context = this;
 		stamp_sources.m_state   = []( void* context, demos::stamp_state_t& state ) {
@@ -169,12 +174,12 @@ namespace p2sr {
                 state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };
             }
 		};
-		// the seal lists every loaded native mod with its library's hash (#979).
+		// the loaded-plugin record lists every loaded native mod's library (#1018).
 		stamp_sources.m_native_mods = []( void* context, std::vector< demos::stamp_mod_t >& loaded ) {
 			for( const mods::native_mod_t& mod : static_cast< const Client* >( context )->m_mods.native_mods( ) )
-				loaded.push_back( { mod.m_id, mod.m_sha256 } );
+				loaded.push_back( { mod.m_id, mod.m_library } );
 		};
-		// and whether this session is a game test run (#978).
+		// whether this session is a game test run (#978).
 		stamp_sources.m_test_mode = []( void* context ) {
 			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
 		};
@@ -187,7 +192,6 @@ namespace p2sr {
 		demo_sources.m_keep     = demos::keep_setting( m_config );
 		demo_sources.m_context  = this;
 		demo_sources.m_counts   = member_callback< &Client::m_timer, &timer::Timer::counts >;
-		demo_sources.m_stamps   = &m_demo_stamps;
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// the commands any demo carries pass the block (#548) on their way
 		// from the demo player to the console.

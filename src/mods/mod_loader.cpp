@@ -1,6 +1,7 @@
 #include "mod_loader.h"
 
 #include "client_ids.h"
+#include "demos/plugin_data_host.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
@@ -79,8 +80,13 @@ namespace p2sr::mods {
 		mod_status_t   m_status{ };
 		std::string    m_folder;
 		std::string    m_data_folder;
+		std::string    m_library_path;  // a native mod's library
 		void*          m_library{ };
 		bool           m_initialised{ };
+
+		// its demo data callback (1.2).
+		p2sr_demo_data_fn_t m_demo_callback{ };
+		void*               m_demo_context{ };
 
 		std::array< std::array< listener_t, max_listeners_per_event >, P2SR_EVENT_COUNT > m_listeners{ };
 		std::vector< setting_listener_t >                                                 m_setting_listeners;
@@ -648,6 +654,39 @@ namespace p2sr::mods {
 				instance->m_status.m_status_text = text ? text : "";
 		}
 
+		// --- demo data (1.2) ---
+
+		static p2sr_bool_t P2SR_CALL register_demo_data( p2sr_mod_t* mod, const char* name, std::uint8_t format_version ) {
+			instance_t*            instance = of( mod );
+			demos::PluginDataHost* host     = instance ? services( instance ).m_demo_data : nullptr;
+			if( !host || instance->m_library_path.empty( ) )
+				return P2SR_FALSE;
+			if( !host->register_name( instance->m_library_path.c_str( ), name, format_version ) ) {
+				instance->log( "warning: ", ( "demo data name " + std::string( name ? name : "" ) + " refused: invalid, reserved or taken" ).c_str( ) );
+				return P2SR_FALSE;
+			}
+			return P2SR_TRUE;
+		}
+
+		static p2sr_bool_t P2SR_CALL write_demo_data( p2sr_mod_t* mod, const void* data, std::uint32_t size ) {
+			instance_t*            instance = of( mod );
+			demos::PluginDataHost* host     = instance ? services( instance ).m_demo_data : nullptr;
+			return host && size <= P2SR_DEMO_DATA_MAX && host->write( instance->m_library_path.c_str( ), data, size ) ? P2SR_TRUE : P2SR_FALSE;
+		}
+
+		static void P2SR_CALL set_demo_data_callback( p2sr_mod_t* mod, p2sr_demo_data_fn_t callback, void* context ) {
+			if( instance_t* instance = of( mod ) ) {
+				instance->m_demo_callback = callback;
+				instance->m_demo_context  = callback ? context : nullptr;
+			}
+		}
+
+		static p2sr_bool_t P2SR_CALL demo_recording( p2sr_mod_t* mod ) {
+			instance_t*            instance = of( mod );
+			demos::PluginDataHost* host     = instance ? services( instance ).m_demo_data : nullptr;
+			return host && host->recording( ) ? P2SR_TRUE : P2SR_FALSE;
+		}
+
 		static p2sr_api_t table( ) {
 			p2sr_api_t api{ };
 			api.m_size                  = sizeof( api );
@@ -695,6 +734,10 @@ namespace p2sr::mods {
 			api.store_get               = &store_get;
 			api.timer_ticks             = &timer_ticks;
 			api.set_status              = &set_status;
+			api.register_demo_data      = &register_demo_data;
+			api.write_demo_data         = &write_demo_data;
+			api.set_demo_data_callback  = &set_demo_data_callback;
+			api.demo_recording          = &demo_recording;
 			return api;
 		}
 	};
@@ -907,6 +950,8 @@ namespace p2sr::mods {
 		events.add_listener< timer_finish_event_t >( &on_event< timer_finish_event_t >, this );
 		if( services.m_config )
 			services.m_config->add_listener( &on_setting, this );
+		if( services.m_demo_data )
+			services.m_demo_data->set_start_listener( &on_demo_data_start, this );
 		m_started = true;
 
 		// every folder in <client>/mods, then in <user data>/mods, each in name order.
@@ -1041,10 +1086,11 @@ namespace p2sr::mods {
 		}
 
 		if( manifest.native( ) ) {
-			instance.m_library = os::load_library( library_path.c_str( ) );
-			const auto  init   = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >( os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) ) : nullptr;
-			std::string reason = !instance.m_library ? "the library couldn't be loaded" : !init ? "the library has no " P2SR_MOD_INIT_NAME
-			                                                                                    : "";
+			instance.m_library_path = library_path;
+			instance.m_library      = os::load_library( library_path.c_str( ) );
+			const auto  init        = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >( os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) ) : nullptr;
+			std::string reason      = !instance.m_library ? "the library couldn't be loaded" : !init ? "the library has no " P2SR_MOD_INIT_NAME
+			                                                                                         : "";
 
 			// listeners added during init already count as the mod's own.
 			instance.m_initialised = true;
@@ -1081,6 +1127,9 @@ namespace p2sr::mods {
 		instance.m_initialised     = true;
 		instance.m_status.m_loaded = true;
 		update_listeners( );
+		// a demo recording now lists the library from here on.
+		if( manifest.native( ) && m_services.m_demo_data )
+			m_services.m_demo_data->libraries_changed( );
 		instance.log( "", ( "loaded " + manifest.m_version ).c_str( ) );
 	}
 
@@ -1120,9 +1169,13 @@ namespace p2sr::mods {
 		instance.m_values.clear( );
 
 		// the Config keeps the settings (it has no removal); they stay saved.
+		instance.m_demo_callback = nullptr;
+		instance.m_demo_context  = nullptr;
 		if( instance.m_library ) {
 			os::free_library( instance.m_library );
 			instance.m_library = nullptr;
+			if( m_services.m_demo_data )
+				m_services.m_demo_data->libraries_changed( );
 		}
 	}
 
@@ -1136,6 +1189,8 @@ namespace p2sr::mods {
 			m_services.m_events->remove_listeners( this );
 			if( m_services.m_config )
 				m_services.m_config->remove_listener( &on_setting, this );
+			if( m_services.m_demo_data )
+				m_services.m_demo_data->set_start_listener( nullptr, nullptr );
 		}
 		m_listening_frame = false;
 		m_listening_input = false;
@@ -1168,12 +1223,21 @@ namespace p2sr::mods {
 		return false;
 	}
 
+	// a demo file takes data: each mod that asked writes its own start.
+	void ModLoader::on_demo_data_start( void* context ) {
+		auto* loader = static_cast< ModLoader* >( context );
+		for( const std::unique_ptr< instance_t >& instance : loader->m_mods ) {
+			if( instance->m_initialised && instance->m_demo_callback && loader->allowed( *instance ) )
+				instance->m_demo_callback( instance->m_demo_context );
+		}
+	}
+
 	std::vector< native_mod_t > ModLoader::native_mods( ) const {
 		std::vector< native_mod_t > native;
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
 			const mod_status_t& status = instance->m_status;
 			if( status.m_loaded && status.m_native )
-				native.push_back( { status.m_id, status.m_sha256, status.m_first_party } );
+				native.push_back( { status.m_id, instance->m_library_path, status.m_sha256, status.m_first_party } );
 		}
 
 		return native;

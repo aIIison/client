@@ -8,6 +8,8 @@
 #include "feature_table.h"
 #include "frame_metrics.h"
 #include "settings/settings_model.h"
+#include "blake3.h"
+#include "job_queue.h"
 #include "sha256.h"
 #include "spsc_ring.h"
 #include "test_mode.h"
@@ -54,6 +56,79 @@ namespace p2sr::tests {
 			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
 
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
+		}
+
+		// BLAKE3 (#1018) matches the official test vectors (input byte i is
+		// i mod 251), fed in two uneven pieces across chunk edges, and for a file.
+		bool test_blake3( ) {
+			struct vector_t {
+				std::size_t m_size;
+				const char* m_hash;
+			};
+			static constexpr vector_t vectors[]{
+			    { 0, "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262" },
+			    { 1, "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213" },
+			    { 1023, "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11" },
+			    { 1024, "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7" },
+			    { 1025, "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444" },
+			    { 2048, "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a" },
+			    { 2049, "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030" },
+			    { 3073, "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3" },
+			    { 4097, "9b4052b38f1c5fc8b1f9ff7ac7b27cd242487b3d890d15c96a1c25b8aa0fb995" },
+			    { 5120, "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833" },
+			    { 31744, "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47" },
+			    { 102400, "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085" },
+			};
+			std::vector< std::uint8_t > input( 102400 );
+			for( std::size_t index = 0; index < input.size( ); ++index )
+				input[ index ] = static_cast< std::uint8_t >( index % 251 );
+
+			std::size_t passed{ };
+			for( const vector_t& vector : vectors ) {
+				Blake3 whole;
+				whole.update( input.data( ), vector.m_size );
+				Blake3 pieces;
+				pieces.update( input.data( ), vector.m_size / 3 );
+				pieces.update( input.data( ) + vector.m_size / 3, vector.m_size - vector.m_size / 3 );
+				passed += blake3_hex( whole.finish( ) ) == vector.m_hash && blake3_hex( pieces.finish( ) ) == vector.m_hash ? 1 : 0;
+			}
+
+			const TempFolder  folder{ "blake3" };
+			const std::string path = std::string( folder.path( ) ) + "/input.bin";
+			blake3_digest_t   digest{ };
+			const bool        file = write_file( path, std::string( input.begin( ), input.end( ) ) ) && file_blake3( path, digest ) &&
+			                  blake3_hex( digest ) == vectors[ std::size( vectors ) - 1 ].m_hash && !file_blake3( path + ".missing", digest );
+
+			if( passed != std::size( vectors ) || !file )
+				std::printf( "  passed=%u of %u file=%d\n", static_cast< unsigned >( passed ), static_cast< unsigned >( std::size( vectors ) ), file );
+			return passed == std::size( vectors ) && file;
+		}
+
+		// the job queue runs jobs in the order they were posted, from any
+		// thread, and runs what's left when it stops.
+		bool test_job_queue( ) {
+			JobQueue           queue;
+			std::vector< int > order;
+			const bool         refused = !queue.post( [ &order ] {
+                order.push_back( -1 );
+            } );
+			queue.start( );
+			for( int job = 0; job < 50; ++job ) {
+				queue.post( [ &order, job ] {
+					order.push_back( job );
+				} );
+			}
+			queue.flush( );
+			const bool flushed = order.size( ) == 50 && std::is_sorted( order.begin( ), order.end( ) );
+			queue.post( [ &order ] {
+				order.push_back( 50 );
+			} );
+			queue.stop( );
+			const bool stopped = order.size( ) == 51 && order.back( ) == 50 && !queue.running( ) && !queue.post( [] {} );
+
+			if( !( refused && flushed && stopped ) )
+				std::printf( "  refused=%d flushed=%d stopped=%d\n", refused, flushed, stopped );
+			return refused && flushed && stopped;
 		}
 
 		// SHA-256 (#979) matches FIPS 180-4's examples, whole or fed in
@@ -1160,6 +1235,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "spsc ring", test_spsc_ring },
 		    { "sha256", test_sha256 },
+		    { "blake3", test_blake3 },
+		    { "job queue", test_job_queue },
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },

@@ -4,6 +4,7 @@
 #include "console_commands.h"
 #include "interfaces.h"
 #include "os.h"
+#include "text.h"
 #include "vmt.h"
 
 #include <cstring>
@@ -61,20 +62,69 @@ namespace p2sr {
 		m_hook.remove( );
 		if( m_instance == this )
 			m_instance = nullptr;
-		m_recorder = nullptr;
-		m_cvar     = nullptr;
-		m_ready    = false;
+		m_recorder  = nullptr;
+		m_cvar      = nullptr;
+		m_ready     = false;
+		m_file_open = false;
+		m_name[ 0 ] = '\0';
 	}
 
-	void DemoRecorderData::signon_state( int state, bool recording ) noexcept {
-		if( state == signon_state_new )
+	void DemoRecorderData::started( const char* name ) noexcept {
+		copy_text( m_name, name ? name : "" );
+		m_file_number = 1;
+		m_file_open   = false;
+		// a new recording's messages lead with zeros until the radial menu
+		// writes a cursor of its own.
+		m_cursor.fill( 0 );
+	}
+
+	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW
+	// (and counts the next one), and opens the next at SIGNONSTATE_FULL
+	// (docs/re/engine_events.md, "A recording's files").
+	void DemoRecorderData::signon_state( int state, bool recording ) {
+		if( state == signon_state_new ) {
 			m_ready = false;
-		else if( state == signon_state_full )
-			m_ready = recording && m_recorder;
+			if( m_file_open ) {
+				close_file( true );
+				++m_file_number;
+			}
+		} else if( state == signon_state_full ) {
+			m_ready     = recording && m_recorder && m_name[ 0 ];
+			m_file_open = m_ready;
+			if( m_ready && m_file_listener.m_ready )
+				m_file_listener.m_ready( m_file_listener.m_context );
+		}
 	}
 
-	void DemoRecorderData::stopped( ) noexcept {
+	void DemoRecorderData::stopped( ) {
 		m_ready = false;
+		if( m_file_open )
+			close_file( false );
+		m_name[ 0 ] = '\0';
+	}
+
+	void DemoRecorderData::close_file( bool continues ) {
+		m_file_open            = false;
+		const std::string path = file_path( );
+		if( m_file_listener.m_closed && !path.empty( ) )
+			m_file_listener.m_closed( m_file_listener.m_context, path.c_str( ), continues );
+	}
+
+	std::string DemoRecorderData::file_path( ) const {
+		if( !m_name[ 0 ] )
+			return { };
+
+		// the engine's own "%s.dem" and "%s_%i.dem"; a relative name is in
+		// the game folder.
+		std::string name = m_name;
+		if( m_file_number > 1 )
+			name += "_" + std::to_string( m_file_number );
+		name += ".dem";
+		const bool absolute = name[ 0 ] == '/' || name[ 0 ] == '\\' || ( name.size( ) > 1 && name[ 1 ] == ':' );
+		if( absolute || !m_game_directory || !m_game_directory[ 0 ] )
+			return name;
+
+		return std::string( m_game_directory ) + "/" + name;
 	}
 
 	bool DemoRecorderData::write( const void* data, std::size_t size ) {

@@ -1,6 +1,5 @@
 #include "engine_demo_recorder.h"
 
-#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -25,15 +24,6 @@ namespace p2sr::demos {
 		return m_folder + "/" + ( name ? name : "" ) + ".dem";
 	}
 
-	// start( ) gave the recorder the folder with the OS's separators.
-	bool EngineDemoRecorder::ours( const char* name ) {
-		if( !name || m_folder.empty( ) )
-			return false;
-
-		const std::string folder = ( std::filesystem::u8path( m_folder ) / "" ).make_preferred( ).u8string( );
-		return std::strncmp( name, folder.c_str( ), folder.size( ) ) == 0;
-	}
-
 	bool EngineDemoRecorder::ready( ) {
 		const DemoRecorderData* recorder = data( );
 		return recorder && recorder->ready( );
@@ -52,5 +42,11 @@ namespace p2sr::demos {
 	void EngineDemoRecorder::set_variable_listener( variable_fn_t listener, void* context ) {
 		if( DemoRecorderData* recorder = data( ) )
 			recorder->set_variable_listener( listener, context );
+	}
+
+	// the bridge keeps it from before its recorder is hooked.
+	void EngineDemoRecorder::set_file_listener( const file_listener_t& listener ) {
+		if( m_engine )
+			m_engine->set_demo_file_listener( { listener.m_ready, listener.m_closed, listener.m_context } );
 	}
 }

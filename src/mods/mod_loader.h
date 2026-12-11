@@ -31,6 +31,10 @@ namespace p2sr::fullgame {
 	class Timer;
 }
 
+namespace p2sr::demos {
+	class PluginDataHost;
+}
+
 namespace p2sr::mods {
 	// console commands and cvars live in the engine; the engine bridge
 	// provides this (the tests use a fake). Names arrive with the mod id
@@ -84,6 +88,10 @@ namespace p2sr::mods {
 		// by a null id (#979). null: the build's own list
 		// (build_first_party_mods), which the tests replace.
 		const first_party_mod_t* m_first_party_mods;
+
+		// where the mods' demo data goes (1.2, #1018); null: register_demo_data
+		// and write_demo_data refuse.
+		demos::PluginDataHost* m_demo_data{ };
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -134,6 +142,7 @@ namespace p2sr::mods {
 	// a loaded native mod as a demo stamp records it (#979).
 	struct native_mod_t {
 		std::string m_id;
+		std::string m_library;      // its library's path
 		std::string m_sha256;       // its library's hash, as hex
 		bool        m_first_party;  // the hash is on the build's list
 	};
@@ -188,6 +197,7 @@ namespace p2sr::mods {
 		static void on_event( void* context, const event_payload_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
+		static void on_demo_data_start( void* context );
 
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;

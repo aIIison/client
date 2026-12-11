@@ -114,16 +114,18 @@ namespace p2sr::tests {
 		static_assert( sizeof( p2sr_timer_finish_event_t ) == 24 );
 
 		// v1.0's table: three header fields, then 40 functions, ending at
-		// store_get; 1.1 appends two. new functions only ever go at the end.
+		// store_get; 1.1 appends two and 1.2 four. new functions only ever go
+		// at the end.
 		static_assert( offsetof( p2sr_api_t, log ) == 12 );
 		static_assert( offsetof( p2sr_api_t, store_get ) == 12 + 39 * sizeof( void* ) );
 		static_assert( offsetof( p2sr_api_t, timer_ticks ) == 12 + 40 * sizeof( void* ) );
-		static_assert( sizeof( p2sr_api_t ) == 12 + 42 * sizeof( void* ) );
+		static_assert( offsetof( p2sr_api_t, register_demo_data ) == 12 + 42 * sizeof( void* ) );
+		static_assert( sizeof( p2sr_api_t ) == 12 + 46 * sizeof( void* ) );
 
 		// the version packs major and minor and unpacks them again.
 		static_assert( P2SR_API_MAJOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MAJOR );
 		static_assert( P2SR_API_MINOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MINOR );
-		static_assert( P2SR_API_VERSION == 0x00010001u );
+		static_assert( P2SR_API_VERSION == 0x00010002u );
 
 		// the loader's check, as a function of its two inputs.
 		bool compatible( std::uint32_t client_version, std::uint32_t mod_version ) {

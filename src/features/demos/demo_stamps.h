@@ -1,7 +1,10 @@
 #pragma once
 
+#include "blake3.h"
 #include "events.h"
 #include "feature_table.h"
+#include "job_queue.h"
+#include "plugin_data_host.h"
 #include "run_mode/run_mode.h"
 #include "stamp_format.h"
 
@@ -9,23 +12,27 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
-// verification stamps (#583): every demo the client records carries what a
-// verifier needs to trust it, in SourceAutoRecord's layout (stamp_format.h):
-// the client and its binaries' checksum, run or practice mode and the run
-// status, the variables and every feature row at the start and each change
-// after, the game files that matter for runs, the timer's events with
-// wall-clock times and pauses, and at the stop a checksum of the whole
-// file. Only the client's own recordings are stamped: another demo's file
-// may be in the game folder, which the client never writes. Writes happen
-// at the recording's start, on changes and at its stop, never as a matter
-// of course per frame; the checksums of files are taken on a worker. The
-// seal at the end is signed (#980) and carries the stamp fields: the run
-// badge's worst level and reasons in the recording, test mode and the
-// native mods.
+// the client's demo data (#583, #1018): every demo the game records, the
+// client's or not, carries what a verifier needs, in the moderators'
+// Plugin Demo Data format (stamp_format.h). At the start of each demo file
+// (a recording that goes through level changes has one per level) the
+// client writes the loaded-plugin record, itself and its binaries'
+// checksum, run or practice mode, the run status and badge, every feature
+// row, test mode, the console variables, the game files that matter for
+// runs, and then each change; the timer's events with wall-clock times and
+// pauses as they come. The record is written again whenever a library
+// loads, unloads or registers a name. Native mods write their own data
+// through it (PluginDataHost). Once the engine closed a file, its signature
+// block is appended on the demo files' worker. Nothing is written while
+// the demo doesn't take data (between a level's SIGNONSTATE_NEW and
+// SIGNONSTATE_FULL): it waits and goes in once it does. Writes happen at a
+// file's start, on changes and at its end, never as a matter of course per
+// frame; files are hashed on a worker.
 namespace p2sr::demos {
 	// how the stamps reach the recording: the engine's recorder data
 	// (engine/demo_recorder_data.h) behind EngineDemoRecorder.
@@ -33,10 +40,16 @@ namespace p2sr::demos {
 	public:
 		using variable_fn_t = void ( * )( void* context, const char* name, const char* value );
 
+		// a demo file takes data now; a demo file closed (its full path),
+		// with whether the recording goes on into another.
+		struct file_listener_t {
+			void ( *m_ready )( void* context ){ };
+			void ( *m_closed )( void* context, const char* path, bool continues ){ };
+			void* m_context{ };
+		};
+
 		virtual ~StampSink( ) = default;
 
-		// a recording named name (demo_start's) is one of the client's.
-		virtual bool ours( const char* name ) = 0;
 		// custom data can be written now; write( ) is one message.
 		virtual bool ready( )                                    = 0;
 		virtual bool write( const void* data, std::size_t size ) = 0;
@@ -44,6 +57,7 @@ namespace p2sr::demos {
 		// from set_variable_listener on, each change of one (null stops).
 		virtual void visit_variables( variable_fn_t visit, void* context )          = 0;
 		virtual void set_variable_listener( variable_fn_t listener, void* context ) = 0;
+		virtual void set_file_listener( const file_listener_t& listener )           = 0;
 	};
 
 	// one feature row as the client has it now.
@@ -61,36 +75,40 @@ namespace p2sr::demos {
 		run_mode::badge_t                            m_badge;  // the run badge now
 	};
 
-	// a loaded native mod as a seal records it: its id and its library's
-	// SHA-256 as hex.
+	// a loaded native mod: its id and its library's path.
 	struct stamp_mod_t {
 		std::string m_id;
-		std::string m_sha256;
+		std::string m_library;
 	};
 
 	struct stamps_sources_t {
-		Events*                    m_events;
-		StampSink*                 m_sink;
-		std::string                m_version;   // the client's version
-		std::vector< std::string > m_binaries;  // the client's own files, for their checksum
+		Events*                    m_events{ };
+		StampSink*                 m_sink{ };
+		std::string                m_version;         // the client's version
+		std::vector< std::string > m_binaries;        // the client's own files, for their checksum
+		std::string                m_client_library;  // the core library: the record lists it as client_name
+		JobQueue*                  m_files{ };        // where signatures are appended (Demos' worker); null: the stamps' own
 		// the Portal 2 folder, empty until the game's engine is loaded; the
 		// worker asks again until it knows. null: no game files are checked.
 		std::string ( *m_game_root )( ){ };
 
 		// the client's mode, run status and feature rows now.
-		void ( *m_state )( void* context, stamp_state_t& state );
-		void* m_context;
+		void ( *m_state )( void* context, stamp_state_t& state ){ };
+		void* m_context{ };
 
 		// wall clock in milliseconds; null uses the system clock.
 		std::int64_t ( *m_unix_milliseconds )( ){ };
 
-		// the loaded native mods (the mod loader's), asked as a recording
-		// stops, with m_context. null: the seal says unknown_value.
+		// the loaded native mods (the mod loader's), with m_context. null:
+		// none.
 		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
 
+		// whether a module is a server plugin (the engine bridge's). null:
+		// none is.
+		bool ( *m_server_plugin )( std::uintptr_t base ){ };
+
 		// whether the session is a game test run (-p2sr_test, the run
-		// badge's), asked as a recording stops, with m_context. null: the
-		// seal says unknown_value.
+		// badge's), with m_context. null: "off".
 		bool ( *m_test_mode )( void* context ){ };
 	};
 
@@ -104,25 +122,50 @@ namespace p2sr::demos {
 	// whether a path (with '/') is one run_files( ) takes.
 	bool run_file( const std::string& path ) noexcept;
 
-	// a feature row's entry value: "<value> <active|off|unavailable> <run status>".
+	// a feature row's message value: "<value> <active|off|unavailable> <run status>".
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept;
 
-	// the badge fields of a seal: the level's class and the reasons' texts.
-	void badge_fields( run_mode::badge_level_t level, std::uint32_t reasons, stamp::seal_fields_t& fields );
+	// a badge's reasons as text: "; " between them, or "none".
+	std::string badge_reasons( std::uint32_t reasons );
 
-	// the native mods field of a seal: "<id> <sha256>" each, ", " between
-	// them, or "none".
-	std::string mods_field( const std::vector< stamp_mod_t >& mods );
+	// a loaded module as the record lists it.
+	struct stamp_module_t {
+		stamp::kind_t m_kind;
+		std::string   m_name;
+		std::string   m_file;
+		std::string   m_path;  // where to hash it
+	};
 
-	class DemoStamps {
+	// what classify( ) compares a library's path with, each folded.
+	struct classify_t {
+		std::string                          m_client_library;
+		std::string                          m_game_root;
+		std::vector< std::string >           m_mods;   // the native mods' libraries
+		std::map< std::string, std::string > m_names;  // library -> registered name
+	};
+
+	// where a library at path belongs in the record (paths with either
+	// separator, compared without case): a server plugin by its file name;
+	// the client's library under client_name; a native mod's library, under
+	// its registered name; anything in the game's folder, by its path in
+	// there; else nothing (Steam's, the system's, drivers, overlays). false
+	// for nothing.
+	bool classify( const classify_t& where, const char* path, bool server_plugin, stamp_module_t& out );
+
+	// a path folded for comparing: '/' separators, lower case.
+	std::string fold_path( const std::string& path );
+
+	class DemoStamps final : public PluginDataHost {
 	public:
 		// the most splits one run's result lists.
 		static constexpr std::size_t max_segments{ 64 };
-		// the timer entries kept for a recording that isn't ready yet.
+		// the timer entries kept for a recording that hasn't started yet.
 		static constexpr std::size_t max_pending{ 8 };
+		// the messages kept while a recording doesn't take data.
+		static constexpr std::size_t max_queued{ 32 };
 
 		DemoStamps( ) = default;
-		~DemoStamps( );
+		~DemoStamps( ) override;
 		DemoStamps( const DemoStamps& )            = delete;
 		DemoStamps& operator=( const DemoStamps& ) = delete;
 
@@ -133,13 +176,7 @@ namespace p2sr::demos {
 			return m_installed;
 		}
 
-		// off: nothing more is written; a stamped recording still gets its
-		// checksum.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		// a recording of ours is being stamped.
+		// a demo file takes the client's data now.
 		bool stamping( ) const noexcept {
 			return m_stamping;
 		}
@@ -149,14 +186,19 @@ namespace p2sr::demos {
 			return m_binaries_crc.load( std::memory_order_acquire );
 		}
 
-		// the stamp fields of the recording that ran last, for its seal: on
-		// the game thread, as it stops.
-		stamp::seal_fields_t seal_fields( ) const;
+		// waits until the worker hashed everything asked of it so far (tests).
+		void flush_hashes( ) {
+			m_hashing.flush( );
+		}
 
-		// appends the signed seal and the checksum to a finished demo of
-		// ours. thread-safe: the demos worker calls it before it moves the
-		// file. false when the file couldn't be sealed.
-		bool seal( const std::string& path, const stamp::seal_fields_t& fields ) const;
+		// PluginDataHost
+		bool register_name( const char* library, const char* name, std::uint8_t version ) override;
+		bool write( const char* library, const void* data, std::size_t size ) override;
+		bool recording( ) const override {
+			return m_recording;
+		}
+		void set_start_listener( start_fn_t listener, void* context ) override;
+		void libraries_changed( ) override;
 
 	private:
 		struct segment_t {
@@ -173,17 +215,33 @@ namespace p2sr::demos {
 			std::uint32_t m_crc;
 		};
 
+		struct binding_t {
+			std::string  m_name;
+			std::uint8_t m_version;
+		};
+
 		void write( const stamp::MessageWriter& message );
-		void write_variable( const char* name, const char* value );
+		void write_now( const stamp::MessageWriter& message );
 		void write_state( bool all );
 		void write_files( );
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );
+		// the loaded libraries the record lists now, each hashed (from the
+		// cache, or now for one the worker hasn't seen); each also joins
+		// m_seen.
+		std::vector< stamp::plugin_entry_t > scan( );
+		// the record again when it changed (or always).
+		void write_record( bool always );
+		// the libraries the worker hashes ahead of the next file.
+		void prefetch( );
+		bool hash( const std::string& path, blake3_digest_t& digest );
+		void file_ready( );
+		void file_closed( const char* path, bool continues );
+		void seal( std::string path );
 
-		static void on_demo_start( void* context, const demo_start_event_t& event );
-		static void on_demo_stop( void* context, const demo_stop_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_timer_start( void* context, const timer_start_event_t& event );
 		static void on_timer_split( void* context, const timer_split_event_t& event );
 		static void on_timer_reset( void* context, const timer_reset_event_t& event );
@@ -193,15 +251,15 @@ namespace p2sr::demos {
 
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };
-		std::atomic_bool m_enabled{ true };
 
-		// the recording being stamped: ours, and ready for custom data.
+		// a recording runs (m_recording), and its file takes data now.
+		bool          m_recording{ };
 		bool          m_stamping{ };
 		bool          m_files_written{ };
 		stamp_state_t m_state{ };
 
-		// the worst badge the recording had, for its seal.
-		bool                    m_badge_seen{ };
+		// the badge last written.
+		bool                    m_badge_written{ };
 		run_mode::badge_level_t m_badge_level{ };
 		std::uint32_t           m_badge_reasons{ };
 
@@ -221,11 +279,28 @@ namespace p2sr::demos {
 		std::array< pending_t, max_pending >  m_pending{ };
 		std::size_t                           m_pending_count{ };
 
-		// the checksums the worker takes at install.
-		std::thread                  m_worker;
-		std::atomic_bool             m_stop{ };
-		std::atomic< std::uint32_t > m_binaries_crc{ };
-		std::atomic_bool             m_files_ready{ };
-		std::vector< file_sum_t >    m_files;  // the worker's until m_files_ready
+		// what waits for the demo to take data again.
+		std::array< stamp::MessageWriter, max_queued > m_queued{ };
+		std::size_t                                    m_queued_count{ };
+
+		// the record last written into this file, and every library the
+		// file has seen (the signature's summary).
+		std::vector< stamp::plugin_entry_t > m_record;
+		std::vector< stamp::plugin_entry_t > m_seen;
+
+		// native mods' names (PluginDataHost): library (folded) -> binding.
+		std::map< std::string, binding_t > m_bindings;
+		start_fn_t                         m_start_listener{ };
+		void*                              m_start_context{ };
+
+		// the worker: the binaries' checksum and the game files' at install,
+		// then each library the record lists, once.
+		JobQueue                                 m_hashing;
+		std::atomic_bool                         m_stop{ };
+		std::atomic< std::uint32_t >             m_binaries_crc{ };
+		std::atomic_bool                         m_files_ready{ };
+		std::vector< file_sum_t >                m_files;  // the worker's until m_files_ready
+		std::mutex                               m_hash_mutex;
+		std::map< std::string, blake3_digest_t > m_hashes;  // a library's path (folded) -> the hash of its file
 	};
 }

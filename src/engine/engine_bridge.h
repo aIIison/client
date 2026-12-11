@@ -253,6 +253,11 @@ namespace p2sr {
 		// (SAR, say). it walks the module list: for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
 
+		// whether the module at base is a Source server plugin: one that isn't
+		// the core and answers CreateInterface for ISERVERPLUGINCALLBACKS. it
+		// reads the module's exports, never the disk.
+		static bool server_plugin( std::uintptr_t base ) noexcept;
+
 		// whether the developer console is open (IVEngineClient::Con_IsVisible);
 		// false before the engine is there. game thread only.
 		bool console_visible( ) const noexcept;
@@ -286,6 +291,12 @@ namespace p2sr {
 		// after the hooks came out, or where the recorder's slot isn't known.
 		DemoRecorderData* demo_recorder_data( ) noexcept {
 			return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
+		}
+
+		// told of every demo file the engine opens for data and closes
+		// (#1018); kept from before the recorder is hooked.
+		void set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {
+			m_demo_recorder_data.set_file_listener( listener );
 		}
 
 		// the ghost's player model (#665, player_model.h), as the player in

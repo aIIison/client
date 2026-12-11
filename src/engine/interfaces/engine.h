@@ -103,6 +103,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t is_in_game_slot{ 25 };
 		static constexpr std::size_t is_connected_slot{ 26 };
 		static constexpr std::size_t is_drawing_loading_image_slot{ 27 };
+		static constexpr std::size_t get_game_directory_slot{ 35 };
 		static constexpr std::size_t get_level_name_short_slot{ 53 };
 		static constexpr std::size_t get_net_channel_info_slot{ 74 };
 		static constexpr std::size_t is_playing_demo_slot{ 78 };
@@ -159,6 +160,13 @@ namespace p2sr::sdk {
 
 		bool IsDrawingLoadingImage( ) {
 			return call_virtual< bool >( this, is_drawing_loading_image_slot );
+		}
+
+		// the game folder the engine runs (com_gamedir: <Portal 2>/portal2, or
+		// what -game named), where a relative demo name is recorded to
+		// (docs/re/engine_events.md).
+		const char* GetGameDirectory( ) {
+			return call_virtual< const char* >( this, get_game_directory_slot );
 		}
 
 		// the map's file name without "maps/" and ".bsp"; empty when not connected.
