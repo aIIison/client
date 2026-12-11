@@ -191,8 +191,10 @@ src/
   os/          the only OS-specific layer: module enumeration, memory protection, threads,
                paths, dynamic loading, window and input, calling-convention aliases, asm thunks per compiler
   boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
-  core/        library entry, Client class, feature table, events, file and text helpers, test mode, version
-  memory/      hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
+  util/        general helpers that don't know the client: text, files, SHA-256, BLAKE3, Ed25519, JSON,
+               the job queue, SPSC ring, callbacks, clocks and tick conversions; depends only on os/
+  util/memory/ hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
+  core/        library entry, Client class, feature table, events, test mode, version
   engine/      interfaces, SDK types, console output, cvars, game context, game profiles per OS (seeded from p2boost)
   platform/    renderer chain check, D3D9 (DXVK) present/reset hook
   ui/          RmlUi integration: render backend, system/file interfaces, font loading
@@ -451,16 +453,16 @@ Wave 4  HUD editor · Leaderboard lookup · DXVK upgrade · Packaging · Polish
 
 ### Wave 0: Foundation
 0.1 landed first; 0.2–0.5 and 0.7 then ran in parallel; 0.6 followed 0.2 and 0.3. With 0.6
-landed, `memory/` and `engine/` build on both OSes.
+landed, `util/memory/` and `engine/` build on both OSes.
 
 | # | Task | Output |
 |---|---|---|
 | 0.1 | Repo skeleton | CMake 3.24 + presets `vs2022-x86` and `linux-x86` (Ninja, Clang `-m32`), C++17, warnings as errors on both compilers, static runtime (`/MT`, `-static-libstdc++ -static-libgcc`), per-area `sources.cmake`, pwsh 7 scripts, CI matrix (`windows-2022` + `ubuntu` with multilib), empty targets for all binaries |
-| 0.2 | Seed from p2boost | `src/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
+| 0.2 | Seed from p2boost | `src/util/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
 | 0.3 | Freeze contracts | Headers listed in section 2 with stub implementations + `docs/contracts.md` |
 | 0.4 | Vendor third-party | RmlUi + FreeType + SQLite in `third_party/`, building as static libs on both OSes |
 | 0.5 | Test harness | `p2sr_tests` in p2boost's style, one file per area, run on both OSes in CI |
-| 0.6 | OS layer + Linux port of memory/ | `src/os/`: module enumeration (PE/ELF), memory protection, calling-convention aliases, per-compiler asm thunks; `memory/` tests pass on Linux |
+| 0.6 | OS layer + Linux port of util/memory/ | `src/os/`: module enumeration (PE/ELF), memory protection, calling-convention aliases, per-compiler asm thunks; `util/memory/` tests pass on Linux |
 | 0.7 | Renderer and loader RE (REA) | `docs/re/renderer.md` and `docs/re/loader.md`: the Vulkan module chain and D3D9 device on both OSes, what `portal2.exe` does before `LauncherMain`, how the Linux start script and Steam Runtime launch the game |
 
 ### Wave 1: Platform (7 parallel tracks)

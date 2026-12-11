@@ -12,7 +12,7 @@
 #include <system_error>
 
 // what every test area shares: a temporary folder and the checked-in fixtures.
-// files are read and written with core/files.h, like the client does.
+// files are read and written with util/files.h, like the client does.
 namespace p2sr::tests {
 	// a fresh folder under the system temp directory, removed with everything
 	// in it when the test ends. the name is unique per process and call, so

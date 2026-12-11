@@ -35,7 +35,7 @@ there: it refreshes the module snapshot, connects its own interfaces, and
 installs each fix independently. A signature that doesn't match exactly once
 disables only that fix; the reason is listed under `issues:` in `p2sr_status`
 and the row reads `unavailable`. The hooks use the primitives in
-`src/memory/hook.h` (a VMT or function-pointer swap that remembers the
+`src/util/memory/hook.h` (a VMT or function-pointer swap that remembers the
 previous owner, a call-site rewrite, an in-place byte patch), which restore a
 location only while the client still owns it, so SAR or another tool hooking
 later is never overwritten. Every fix comes out at the game's own client
@@ -741,7 +741,7 @@ save 1–2%.
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
-- `src/core/frame_metrics.*`, `qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
+- `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
   target.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.

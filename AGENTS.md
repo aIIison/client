@@ -65,7 +65,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   it in the same PR. Keep each area organized: code lives in the folder its kind belongs to, and
   a file that grows a second concern gets split.
 - **Reuse before you write.** Before writing a helper (an x86 encoding, a page protection
-  change, a pattern scan, a string, path or JSON routine), search `memory/`, `os/`, `engine/`
+  change, a pattern scan, a string, path or JSON routine), search `util/` (including `util/memory/`), `os/`, `engine/`
   and the area you're in for one that exists, and use it. If you need something in two places,
   make it one shared util in the lowest layer that fits instead of copying it. Write the
   simplest, most direct code that does the job.
