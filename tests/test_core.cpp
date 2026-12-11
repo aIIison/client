@@ -149,7 +149,8 @@ namespace p2sr::tests {
 		}
 
 		// a rate below a row's Run mode minimum is off in Run mode and works in
-		// Practice (#580: shadow_depth_fps is legal only at 0 or 30 and up).
+		// Practice (#580: shadow_depth_fps is legal only at 0 or 30 and up;
+		// #1011: so is partner_view_fps).
 		bool test_run_minimum( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -162,14 +163,20 @@ namespace p2sr::tests {
 			const bool legal_on = feature_active( feature_t::shadow_depth_fps, 30, true, run_mode_t::run ) &&
 			                      feature_active( feature_t::shadow_depth_fps, 1000, true, run_mode_t::run ) &&
 			                      feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::practice );
+			const bool partner = !feature_active( feature_t::partner_view_fps, 1, true, run_mode_t::run ) &&
+			                     !feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::run ) &&
+			                     feature_active( feature_t::partner_view_fps, 30, true, run_mode_t::run ) &&
+			                     feature_active( feature_t::partner_view_fps, 1000, true, run_mode_t::run ) &&
+			                     feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::practice );
 			// every other row keeps its whole range in Run mode.
 			bool others = true;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
-				if( which != feature_t::shadow_depth_fps && feature_table[ index ].m_run_minimum != 0 )
+				if( which != feature_t::shadow_depth_fps && which != feature_t::partner_view_fps && feature_table[ index ].m_run_minimum != 0 )
 					others = false;
 			}
-			return low_off && legal_on && others && feature_info( feature_t::shadow_depth_fps ).m_default >= 30;
+			return low_off && legal_on && partner && others && feature_info( feature_t::shadow_depth_fps ).m_default >= 30 &&
+			       feature_info( feature_t::partner_view_fps ).m_default >= 30 && feature_info( feature_t::frame_queue_depth ).m_default == 1;
 		}
 
 		struct counter_t {

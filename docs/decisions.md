@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · The speedrun moderators' Settings requests are done
+**Decision:** The maintainer approved working on the speedrun moderators' feedback issues. Their
+first asks the client to let players switch off the Steam logon fix and the frame time uncap, to
+allow the partner view rate in Run mode only at 0 or from 30 up, and to make one frame in
+flight the render queue's default until more tests are in; it also suggests clearer wording
+for the frame limiter.
+**Means:** #1011: `keep_steam_logon` and `frametime_uncap` get rows under Fixes (still on by
+default), replacing the earlier rule that fixes which only correct the game have no row for
+these two; `partner_view_fps` gets a Run mode minimum of 30 and `frame_queue_depth` defaults
+to 1 (both approved feature-table changes, `docs/contracts.md` updated); the frame limiter's
+description says it never adds catch-up frames.
+
 ### 2026-12-11 · maintainer · No coop setting spam; less console output from the client
 **Decision:** The maintainer saw a coop host's console fill with thousands of the engine's
 "unknown user setting" lines and wants that fixed. More broadly, the client should print less to
@@ -109,7 +121,7 @@ replaced decision appears only in its current form.
 - The pre-run check opens by itself before a start that could count. [12-09](decisions-archive.md#2026-12-09--maintainer--the-pre-run-check-comes-up-by-itself-before-a-run-that-could-count)
 - In Run mode HUD readouts show at most 2 decimals. [12-03](decisions-archive.md#2026-12-03--maintainer--hud-readouts-show-at-most-2-decimals-in-run-mode)
 - In coop the host's Run or Practice mode applies to both. [12-07](decisions-archive.md#2026-12-07--maintainer--in-coop-the-hosts-run--practice-mode-is-both-players)
-- Fixes that only correct the game have no Settings row; the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
+- Fixes that only correct the game have no Settings row, except the Steam logon fix and the frame time uncap ([12-11](#2026-12-11--maintainer--the-speedrun-moderators-settings-requests-are-done)); the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
 
 ### Performance and loading
 - Performance fixes and Newer DXVK stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
