@@ -1037,6 +1037,69 @@ namespace p2sr::tests {
 			return kept && shown && wider && laid_out && spaced;
 		}
 
+		// the HUD's parts an option hides give their room back (#1066): the
+		// readouts' values keep a width of their own only while their labels
+		// show, and a speed or timer panel drops its fixed width with the
+		// meter, the pace and the splits it was meant for.
+		bool test_hud_hidden_parts_free_space( ) {
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			bool column = false, line = false;
+			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
+				const std::string     sheet    = fixture_path( "../src/ui/screens/hud/readout.rcss" );
+				Rml::Context*         context  = Rml::CreateContext( "hud_hidden_space", { 1280, 720 } );
+				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><link type=\"text/rcss\" href=\"" + sheet +
+				                                                                            "\"/><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; display: flex; "
+				                                                                            "align-items: flex-start; } #hud-content { display: flex; flex-direction: column; } .readout-label { display: block; }</style></head>"
+				                                                                            "<body><div id=\"hud-content\"><div class=\"readout-axes\"><div class=\"readout-axis\">"
+				                                                                            "<span class=\"readout-label\">Pitch</span><span class=\"readout-value\">12.48</span>"
+				                                                                            "</div></div></div></body></rml>" )
+				                                         : nullptr;
+				Rml::Element*         panel    = document ? document->GetElementById( "hud-content" ) : nullptr;
+				if( panel ) {
+					document->Show( );
+					context->Update( );
+					const float with_labels = panel->GetClientWidth( );
+					panel->SetClass( "no-labels", true );
+					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
+					context->Update( );
+					const float without_labels = panel->GetClientWidth( );
+					column                     = with_labels > 0.0f && without_labels < with_labels - 40.0f;
+
+					// on one line the axis no longer keeps its room ahead of the label.
+					panel->SetClass( "line", true );
+					context->Update( );
+					const float line_width = panel->GetClientWidth( );
+					panel->SetClass( "no-labels", false );
+					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
+					context->Update( );
+					line = line_width < panel->GetClientWidth( ) - 20.0f;
+				}
+				if( document )
+					document->Close( );
+			}
+			Rml::RemoveContext( "hud_hidden_space" );
+			Rml::Shutdown( );
+
+			const auto holds     = []( const char* file, const char* text ) { return read_text( fixture_path( file ) ).find( text ) != std::string::npos; };
+			const bool documents = holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) && holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
+			                       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) && holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
+			for( const char* file : { "angles", "velocity", "position", "jump_stats", "coop_connection", "performance" } ) {
+				const std::string path = std::string{ "../src/ui/screens/hud/" } + file + ".rml";
+				if( !holds( path.c_str( ), "data-class-no-labels=\"!view.labels\"" ) )
+					return false;
+			}
+
+			if( !( column && line && documents ) )
+				std::printf( "\n  column=%d line=%d documents=%d\n", column, line, documents );
+			return column && line && documents;
+		}
+
 		bool test_hud_speed( ) {
 			std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
 			hud::speed_values( { 300.0f, 40.0f, 96.0f }, total, horizontal, vertical, fill );
@@ -3190,6 +3253,7 @@ namespace p2sr::tests {
 		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
+		    { "hud hidden parts free space", test_hud_hidden_parts_free_space },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },

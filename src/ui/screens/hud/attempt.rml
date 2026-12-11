@@ -11,7 +11,6 @@
 		#hud-content {
 			display: flex;
 			flex-direction: column;
-			min-width: 240dp;
 			padding: 16dp 20dp;
 			gap: 10dp;
 			font-size: 14dp;

@@ -12,7 +12,7 @@
 	     the graphs' length and tops, a title, labels and the layout. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1">
+	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1" data-class-no-labels="!view.labels">
 		<span class="hud-title swap" data-class-hidden="!view.title">Performance</span>
 		<div class="readout-axes">
 			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong">{{ perf_fps }}</span></div>

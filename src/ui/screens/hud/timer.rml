@@ -31,6 +31,12 @@
 			width: 340dp;
 		}
 
+		/* with no pace and no splits shown there is nothing to spill over, so
+		   the floor goes and the panel is as wide as its time. */
+		.lean .width-floor {
+			width: 0dp;
+		}
+
 		/* the coop partner's delta (features/hud, coop::Link) under this player's. */
 		.deltas {
 			display: flex;
@@ -87,7 +93,7 @@
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel" data-for="view : timer_view" data-class-coop="partner_column">
+	<div id="hud-content" class="hud-panel" data-for="view : timer_view" data-class-coop="partner_column" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
 		<div class="width-floor"/>
 		<div class="row spread swap" data-class-hidden="!view.chamber"><span class="hud-title">{{ chamber }}</span><span class="badge swap" data-class-hidden="!challenge_mode">CM</span></div>
 		<div class="row spread" style="align-items: baseline; gap: 16dp;"><span class="hud-time">{{ time }}</span><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta swap" data-class-hidden="!partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
