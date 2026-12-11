@@ -126,14 +126,14 @@
 						<span>{{ row.label }}</span>
 						<div class="heading-buttons">
 							<div class="button small reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)">Reset section</div>
-							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)">{{ row.button }}</div>
+							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
 						</div>
 					</div>
 					<div class="row spread section-heading" data-if="row.kind == 1">
 						<span class="eyebrow">{{ row.label }}</span>
 						<div class="heading-buttons">
 							<div class="button small reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)">Reset section</div>
-							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)">{{ row.button }}</div>
+							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
 						</div>
 					</div>
 					<div class="empty-state reveal" data-if="row.kind != 2" data-class-hidden="row.note == ''">{{ row.note }}</div>
