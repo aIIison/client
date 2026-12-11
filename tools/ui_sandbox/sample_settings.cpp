@@ -60,6 +60,7 @@ namespace p2sr::sandbox {
 		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "practice_timescale", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
+		    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks", "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", true ),
 		    choice( "split_loop_start", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.", "first", zones, std::size( zones ) ),
 		    choice( "split_loop_end", "Practice", "Loop end split", "The split zone that ends a pass of Loop between splits.", "next", zones, std::size( zones ) ),
 		    number( "ehm_slot", "Practice", "EHM entity slot", "The entity slot, 0 to 8191, whose serial Set slot serial changes.", setting_type_t::integer, 0.0, 0.0, 8191.0 ),

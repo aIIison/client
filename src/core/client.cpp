@@ -452,6 +452,8 @@ namespace p2sr {
 		m_coop_link.set_mode_listener( nullptr, nullptr );
 		m_coop_link.set_restart_listener( nullptr, nullptr );
 		m_coop_link.set_restart_answer_listener( nullptr, nullptr );
+		m_coop_link.set_teleport_listener( nullptr, nullptr );
+		m_coop_link.set_teleport_answer_listener( nullptr, nullptr );
 		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.

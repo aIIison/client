@@ -39,13 +39,15 @@ namespace p2sr::tests {
 			coop_partner_t  m_partner{ coop_partner_t::p2sr };
 			player_t*       m_other{ };
 
-			std::vector< std::string > m_sent;       // lines the host's link sent
-			std::size_t                m_sends{ };   // every send it tried, sent or not
-			std::string                m_setting;    // its p2sr_coop_pb
-			std::string                m_reset;      // its p2sr_coop_reset
-			std::string                m_spawn;      // its p2sr_coop_spawn
-			std::string                m_restart;    // its p2sr_coop_restart (#993)
-			std::size_t                m_resets{ };  // the link's reset listener calls
+			std::vector< std::string > m_sent;                       // lines the host's link sent
+			std::size_t                m_sends{ };                   // every send it tried, sent or not
+			std::string                m_setting;                    // its p2sr_coop_pb
+			std::string                m_reset;                      // its p2sr_coop_reset
+			std::string                m_spawn;                      // its p2sr_coop_spawn
+			std::string                m_restart;                    // its p2sr_coop_restart (#993)
+			std::vector< std::string > m_asks;                       // request lines the guest's link sent its host (#1040)
+			std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
+			std::size_t                m_resets{ };                  // the link's reset listener calls
 			std::size_t                m_settings{ };
 			bool                       m_share_mode{ };  // the link shares the mode (#844)
 			run_mode_t                 m_mode{ run_mode_t::run };
@@ -82,7 +84,7 @@ namespace p2sr::tests {
 				};
 				sources.m_set_setting = []( void* context, const char* name, const char* value ) {
 					auto& player = *static_cast< player_t* >( context );
-					// the restart request's setting (#993) is counted apart.
+					// the restart and bookmark requests' settings (#993, #1040) are counted apart.
 					player.m_settings += std::strcmp( name, coop::restart_setting ) == 0 ? 0 : 1;
 					if( player.m_partner != coop_partner_t::p2sr || !coop_line_safe( value ) )
 						return false;
@@ -111,6 +113,18 @@ namespace p2sr::tests {
 				};
 
 				sources.m_fullgame = &m_fullgame;
+				// as the engine bridge: only a guest of a P2SR host sends.
+				sources.m_ask = []( void* context, const char* line ) {
+					auto& player = *static_cast< player_t* >( context );
+					if( player.m_role != coop_role_t::guest || player.m_partner != coop_partner_t::p2sr || !coop_line_safe( line ) )
+						return false;
+					player.m_asks.emplace_back( line );
+					return true;
+				};
+				sources.m_protocol = []( void* context ) {
+					const auto& player = *static_cast< const player_t* >( context );
+					return player.m_partner == coop_partner_t::p2sr && player.m_other ? player.m_other->m_protocol : 0;
+				};
 				if( m_share_mode )
 					sources.m_mode = []( void* context ) {
 						return static_cast< player_t* >( context )->m_mode;
@@ -195,6 +209,15 @@ namespace p2sr::tests {
 			}
 
 			bool deliver_text( const std::string& line ) {
+				return pass_text( line, false );
+			}
+
+			// a request line of the guest's, as the host's p2sr_coop_ask gets it.
+			bool ask( std::size_t index ) {
+				return index < m_guest.m_asks.size( ) && pass_text( m_guest.m_asks[ index ], true );
+			}
+
+			bool pass_text( const std::string& line, bool to_host ) {
 				std::vector< std::string > words;
 				std::size_t                begin{ };
 				while( begin <= line.size( ) ) {
@@ -208,7 +231,9 @@ namespace p2sr::tests {
 				std::vector< const char* > arguments;
 				for( const std::string& word : words )
 					arguments.push_back( word.c_str( ) );
-				return m_guest.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+				player_t& to = to_host ? m_host : m_guest;
+				return to_host ? to.m_link.receive_ask( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) )
+				               : to.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
 			}
 
 			// every line not delivered yet, in order.
@@ -1858,6 +1883,130 @@ namespace p2sr::tests {
 			return stale && asked && acted && answered && busy && broken && silent;
 		}
 
+		// a guest's bookmark (#1040): the request line carries the spot as text
+		// the host reads strictly. the host acts on each request and answers;
+		// the guest hears the answer to its latest request once. there is no
+		// cap per connection, only at most max_teleports_per_second a second.
+		// a guest with a stock or older host says why and sends nothing, and
+		// a host takes no request from an older guest.
+		bool test_coop_link_teleport( ) {
+			// the line's text, both ways, and what the host refuses.
+			const auto words = []( const std::string& line ) {
+				std::vector< std::string > out;
+				std::size_t                begin{ };
+				while( begin <= line.size( ) ) {
+					const std::size_t end = line.find( ' ', begin );
+					out.push_back( line.substr( begin, end == std::string::npos ? std::string::npos : end - begin ) );
+					if( end == std::string::npos )
+						break;
+					begin = end + 1;
+				}
+				return out;
+			};
+			const auto parses = [ & ]( const std::string& line, char* id, std::size_t size, coop::teleport_request_t& read ) {
+				const std::vector< std::string > split = words( line );
+				std::vector< const char* >       arguments;
+				for( const std::string& word : split )
+					arguments.push_back( word.c_str( ) );
+				return coop::parse_teleport_request( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ), id, size, read );
+			};
+			coop::teleport_request_t spot{ { 1.5f, -2.25f, 64.0f }, { 10.0f, 90.0f, 0.0f }, { 0.0f, 0.0f, -300.0f } };
+			char                     text[ max_coop_line + 1 ];
+			char                     id[ 32 ];
+			coop::teleport_request_t read{ };
+			const bool               formatted = coop::format_teleport_request( "7.1", spot, text, sizeof( text ) ) > 0 && coop_line_safe( text ) &&
+			                       std::string( text ).rfind( "teleport 7.1 1.500 -2.250 64.000 ", 0 ) == 0;
+			const bool round = parses( text + std::strlen( "teleport " ), id, sizeof( id ), read ) && std::strcmp( id, "7.1" ) == 0 && read.m_position.m_y == -2.25f &&
+			                   read.m_angles.m_y == 90.0f && read.m_velocity.m_z == -300.0f;
+			bool strict = true;
+			for( const char* bad : { "", "7.1", "7.1 1 2 3 4 5 6 7 8", "7.1 1 2 3 4 5 6 7 8 9 10", "7.x 1 2 3 4 5 6 7 8 9", ".1 1 2 3 4 5 6 7 8 9", "7. 1 2 3 4 5 6 7 8 9",
+			                         "7.1.2 1 2 3 4 5 6 7 8 9", "7.1 1 2 3 4 5 6 7 8 nan", "7.1 1 2 3 4 5 6 7 8 1e9", "7.1 1 2 3 4 5 6 7 8 9x", "7.1 1 2 3 4 5 6 7 8  9" } )
+				strict = strict && !parses( bad, id, sizeof( id ), read );
+			coop_teleport_answer_t answer{ };
+			const bool             answer_words = coop::parse_teleport_answer( "run", answer ) && answer == coop_teleport_answer_t::run_mode && !coop::parse_teleport_answer( "fly", answer );
+
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			struct heard_t {
+				std::vector< coop::teleport_request_t > m_requests;
+				std::vector< coop_teleport_answer_t >   m_answers;
+				coop_teleport_answer_t                  m_answer{ coop_teleport_answer_t::done };
+			} heard;
+			host.m_link.set_teleport_listener(
+			    []( void* context, const coop::teleport_request_t& request ) {
+				    auto& state = *static_cast< heard_t* >( context );
+				    state.m_requests.push_back( request );
+				    return state.m_answer;
+			    },
+			    &heard );
+			guest.m_link.set_teleport_answer_listener(
+			    []( void* context, coop_teleport_answer_t taken ) {
+				    static_cast< heard_t* >( context )->m_answers.push_back( taken );
+			    },
+			    &heard );
+			std::int32_t tick{ };
+			// a second of frames on both sides.
+			const auto second = [ & ]( ) {
+				for( std::int32_t frame = 0; frame < 64; ++frame ) {
+					host.frame( ++tick );
+					guest.frame( tick );
+				}
+			};
+
+			// a request: the host acts on it and answers; the guest hears it once.
+			const bool asked = !guest.m_link.teleport_problem( ) && guest.m_link.request_teleport( spot ) && guest.m_asks.size( ) == 1 &&
+			                   guest.m_asks[ 0 ].rfind( "teleport 7.1 1.500 -2.250 64.000 ", 0 ) == 0;
+			const bool acted = pair.ask( 0 ) && heard.m_requests.size( ) == 1 && heard.m_requests[ 0 ].m_position.m_z == 64.0f &&
+			                   host.m_sent == std::vector< std::string >{ "teleport 7.1 done" } && host.m_link.teleports( ) == 1;
+			const bool answered = pair.deliver( 0 ) && heard.m_answers == std::vector< coop_teleport_answer_t >{ coop_teleport_answer_t::done } && !pair.deliver( 0 ) &&
+			                      !pair.deliver_text( "teleport 7.2 done" ) && !pair.deliver_text( "teleport 7.1" ) && heard.m_answers.size( ) == 1;
+
+			// a host that refuses says so, and doesn't count it; a broken line is dropped.
+			heard.m_answer = coop_teleport_answer_t::refused;
+			guest.m_link.request_teleport( spot );
+			const bool refused = pair.ask( 1 ) && host.m_sent.size( ) == 2 && host.m_sent[ 1 ] == "teleport 7.2 refused" && pair.deliver( 1 ) &&
+			                     heard.m_answers.back( ) == coop_teleport_answer_t::refused && host.m_link.teleports( ) == 1;
+			const bool broken = !pair.pass_text( "teleport 7.3 1 2 3", true ) && !pair.pass_text( "fly 7.3", true ) && heard.m_requests.size( ) == 2;
+			heard.m_answer    = coop_teleport_answer_t::done;
+
+			// no cap: 600 loads in one connection, never more than the rate a second.
+			second( );
+			std::size_t loads{ }, held{ };
+			for( std::int32_t round_of = 0; round_of < 61; ++round_of ) {
+				for( std::uint32_t load = 0; load < coop::max_teleports_per_second; ++load ) {
+					if( guest.m_link.request_teleport( spot ) && pair.ask( guest.m_asks.size( ) - 1 ) )
+						++loads;
+				}
+				held += guest.m_link.teleport_problem( ) && !guest.m_link.request_teleport( spot ) ? 1 : 0;
+				second( );
+			}
+			const bool uncapped = loads == 610 && held == 61 && host.m_link.teleports( ) == 611 && !guest.m_link.teleport_problem( );
+
+			// an older P2SR host: the guest says why and asks nothing; a host
+			// takes nothing from an older guest.
+			pair_t older;
+			if( !older.install( ) )
+				return false;
+			older.m_host.m_protocol = older.m_guest.m_protocol = coop_teleport_protocol - 1;
+			const bool old                                     = older.m_guest.m_link.teleport_problem( ) && !older.m_guest.m_link.request_teleport( spot ) && older.m_guest.m_asks.empty( ) &&
+			                 !older.pass_text( "teleport 7.1 1 2 3 0 0 0 0 0 0", true ) && older.m_host.m_sent.empty( );
+
+			// a stock host is never asked.
+			pair_t stock;
+			if( !stock.install( ) )
+				return false;
+			stock.m_guest.m_partner = coop_partner_t::stock;
+			const bool silent       = stock.m_guest.m_link.teleport_problem( ) && !stock.m_guest.m_link.request_teleport( spot ) && stock.m_guest.m_asks.empty( );
+
+			host.m_link.set_teleport_listener( nullptr, nullptr );
+			guest.m_link.set_teleport_answer_listener( nullptr, nullptr );
+			return formatted && round && strict && answer_words && asked && acted && answered && refused && broken && uncapped && old && silent;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
@@ -1871,6 +2020,7 @@ namespace p2sr::tests {
 		    { "coop link spawn", test_coop_link_spawn },
 		    { "coop link mode", test_coop_link_mode },
 		    { "coop link restart", test_coop_link_restart },
+		    { "coop link teleport", test_coop_link_teleport },
 		    { "coop reset progress", test_coop_reset_progress },
 		    { "coop final time", test_coop_final_time },
 		    { "coop fullgame lines", test_coop_fullgame_lines },

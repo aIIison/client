@@ -316,6 +316,19 @@ namespace p2sr {
 				return self.m_instant_problem.c_str( );
 			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
 		};
+		// a coop guest's bookmarks go through its P2SR host, whose server
+		// moves the guest's player, the partner (#1040).
+		tool_sources.m_host_problem = []( void* client ) -> const char* {
+			const auto& self = *static_cast< const Client* >( client );
+			return self.feature_available( feature_t::coop_link ) ? self.m_coop_link.teleport_problem( )
+			                                                      : "the coop link couldn't start, and only the host's game can move a player";
+		};
+		tool_sources.m_ask_host = []( void* client, const practice::bookmark_t& bookmark ) {
+			return static_cast< Client* >( client )->m_coop_link.request_teleport( { bookmark.m_position, bookmark.m_angles, bookmark.m_velocity } );
+		};
+		tool_sources.m_teleport_guest = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+			return static_cast< Client* >( client )->m_engine.teleport( 1, position, angles, velocity );
+		};
 		tool_sources.m_timer      = &m_timer;
 		tool_sources.m_triggers   = &m_triggers;
 		const bool practice_ready = m_practice_tools.install( tool_sources );
@@ -378,10 +391,14 @@ namespace p2sr {
 		link_sources.m_fullgame = &m_fullgame;
 		// the host's Run / Practice mode is its guest's too (#844).
 		link_sources.m_mode = member_callback< &Client::mode >;
+		// the guest's bookmarks need a host of their protocol (#1040).
+		link_sources.m_protocol = member_callback< &Client::m_engine, &EngineBridge::coop_partner_protocol >;
+		link_sources.m_ask      = member_callback< &Client::m_engine, &EngineBridge::send_coop_ask >;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
 		if( feature_available( feature_t::coop_link ) ) {
 			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
+			m_engine.set_coop_ask_listener( &coop::Link::ask_listener, &m_coop_link );
 			// the coop spawn fix (#624) talks to orange's client through the
 			// link, whether or not the link's own row is on.
 			coop_spawn_link_t spawn{ };
@@ -405,6 +422,14 @@ namespace p2sr {
 			    },
 			    this );
 			m_coop_link.set_restart_answer_listener( member_callback< &Client::m_restart, &restart::Restart::host_answered >, this );
+			// a guest's bookmark (#1040): the host's practice tools move the
+			// guest's player, or say why not; the guest hears the answer.
+			m_coop_link.set_teleport_listener(
+			    []( void* context, const coop::teleport_request_t& request ) {
+				    return static_cast< Client* >( context )->m_practice_tools.guest_load( request.m_position, request.m_angles, request.m_velocity );
+			    },
+			    this );
+			m_coop_link.set_teleport_answer_listener( member_callback< &Client::m_practice_tools, &practice::Practice::host_answered >, this );
 		}
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {

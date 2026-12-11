@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · A coop guest's bookmarks are built now, through the host
+**Decision:** The maintainer asked for #1040, filed earlier as "for later", to be built now: a
+coop guest's bookmarks work through its host. Its rules stand: Practice mode on both sides, a
+host on a P2SR client new enough to take the request (an older or stock host leaves the guest's
+bookmarks unavailable with the reason shown), a host Settings row that refuses its guest's
+loads, and no console spam (link settings read only from a guest that set them, detail lines
+behind Console > Show client details).
+In review the maintainer also ruled out any limit on how many bookmarks a guest can load in one
+connection, so the request can't spend the per-connection userinfo budget.
+**Means:** #1040: coop protocol 4 adds the guest's requests, a command the host's server runs
+(`p2sr_coop_ask`, docs/re/coop.md), and the host's `teleport` answer line; Settings > Practice
+tools > Guest bookmarks on the host; the wiki's Practice, Coop and Settings pages.
+
 ### 2026-12-11 · maintainer · The client's console chatter goes behind one Settings row
 **Decision:** The client keeps printing what a player needs: errors, a feature that failed or
 switched off and why, the answers to commands the player ran, `p2sr_status` and other `p2sr_*`
@@ -258,6 +271,7 @@ replaced decision appears only in its current form.
 - Split screen shows only your robot (`ss_pipsplit 2`); a setting keeps the partner's view open. [12-05](decisions-archive.md#2026-12-05--maintainer--split-screen-shows-only-the-controlled-robot) (also 12-06, 12-09)
 - Coop runs reset progress from the lobby; pause menu chamber change keeps the session, with the CM sidebar. [12-01](decisions-archive.md#2026-12-01--maintainer--coop-runs-reset-progress-from-the-lobby-the-games-own-way) (also 12-01, 12-02)
 - Spawn fix always on; score panel, SAR chat lines and coop loading videos hidden. [12-03](decisions-archive.md#2026-12-03--maintainer--coop-spawn-fix-always-on-with-no-pause-screen) (also 12-01, 12-07)
+- A coop guest's bookmarks load through its P2SR host, Practice on both sides; the host can refuse them. [12-11](#2026-12-11--maintainer--a-coop-guests-bookmarks-are-built-now-through-the-host)
 - CM flags work in coop and a coop run finishes at them; either player can restart. [12-07](decisions-archive.md#2026-12-07--maintainer--a-coop-run-finishes-at-the-flags) (also 12-07, 12-10)
 
 ### Modpacks, mods and fixes

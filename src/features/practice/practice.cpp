@@ -85,7 +85,12 @@ namespace p2sr::practice {
 		m_ehm_serial_setting = find_or_add( { ehm_serial_setting, "client", "Practice", "EHM serial",
 		                                      "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.",
 		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
-		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting };
+		// #1040: the host's say over its coop guest's bookmarks.
+		m_guest_bookmarks_setting = find_or_add( { guest_bookmarks_setting, "client", "Practice", "Guest bookmarks",
+		                                           "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", setting_type_t::toggle,
+		                                           1.0, 0.0, 1.0, nullptr } );
+		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting,
+		                               m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_guest_bookmarks_setting };
 		for( const setting_id_t setting : settings )
 			ok = ok && setting != invalid_setting;
 		m_installed = true;
@@ -132,7 +137,8 @@ namespace p2sr::practice {
 		m_listening_frame = false;
 		m_loop.stop( );
 		m_bookmarks.clear( );
-		m_installed = false;
+		m_host_load_slot = 0;
+		m_installed      = false;
 	}
 
 	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest ) const {
@@ -169,8 +175,22 @@ namespace p2sr::practice {
 
 	// ---- bookmarks ----------------------------------------------------------------
 
+	bool Practice::host_takes_bookmarks( print_fn_t print, void* context ) const {
+		if( m_sources.m_state->m_coop_role != coop_role_t::guest )
+			return true;
+
+		const char* problem = !m_sources.m_ask_host || !m_sources.m_host_problem ? "the coop link isn't running, and only the host's game can move a player"
+		                                                                         : m_sources.m_host_problem( m_sources.m_context );
+		if( !problem )
+			return true;
+		char line[ 256 ];
+		std::snprintf( line, sizeof( line ), "[p2sr] bookmarks are unavailable on a coop guest: %s", problem );
+		say( print, context, line );
+		return false;
+	}
+
 	bool Practice::save_bookmark( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::teleports, "bookmarks", print, context ) )
+		if( !allowed( feature_t::teleports, "bookmarks", print, context, true ) || !host_takes_bookmarks( print, context ) )
 			return false;
 
 		char line[ 96 ];
@@ -184,7 +204,7 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::load_bookmark( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::teleports, "bookmarks", print, context ) )
+		if( !allowed( feature_t::teleports, "bookmarks", print, context, true ) || !host_takes_bookmarks( print, context ) )
 			return false;
 
 		const bookmark_t* bookmark = m_bookmarks.find( slot, m_sources.m_state->m_map );
@@ -193,6 +213,15 @@ namespace p2sr::practice {
 			std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u isn't saved on this map", static_cast< unsigned >( slot ) );
 			say( print, context, line );
 			return false;
+		}
+		// a guest's goes to its host; the answer says how it went (#1040).
+		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+			if( !m_sources.m_ask_host( m_sources.m_context, *bookmark ) ) {
+				say( print, context, "[p2sr] bookmark: the load couldn't be sent to your host" );
+				return false;
+			}
+			m_host_load_slot = slot;
+			return true;
 		}
 		if( !m_sources.m_teleport ) {
 			say( print, context, "[p2sr] bookmarks can't load: the engine's teleport isn't available in this game session" );
@@ -205,6 +234,57 @@ namespace p2sr::practice {
 		std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u loaded", static_cast< unsigned >( slot ) );
 		say( print, context, line );
 		return true;
+	}
+
+	coop_teleport_answer_t Practice::guest_load( const vector_t& position, const vector_t& angles, const vector_t& velocity ) {
+		const game_state_t& state = *m_sources.m_state;
+		if( !m_installed || !m_sources.m_teleport_guest || !m_sources.m_row( m_sources.m_context, feature_t::teleports ) )
+			return coop_teleport_answer_t::off;
+		if( m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+			return coop_teleport_answer_t::run_mode;
+		if( !m_sources.m_config->toggle( m_guest_bookmarks_setting ) )
+			return coop_teleport_answer_t::refused;
+		if( !state.m_map[ 0 ] || state.m_loading )
+			return coop_teleport_answer_t::busy;
+		if( state.m_coop_role != coop_role_t::host || !m_sources.m_teleport_guest( m_sources.m_context, &position, &angles, &velocity ) )
+			return coop_teleport_answer_t::failed;
+
+		console_detail( "[p2sr] bookmarks: moved your coop guest to its bookmark\n" );
+		return coop_teleport_answer_t::done;
+	}
+
+	void Practice::host_answered( coop_teleport_answer_t answer ) {
+		const std::size_t slot = m_host_load_slot;
+		if( !slot )
+			return;
+
+		m_host_load_slot = 0;
+		const char* why{ };
+		switch( answer ) {
+		case coop_teleport_answer_t::done:
+			break;
+		case coop_teleport_answer_t::refused:
+			why = "your host refuses guest bookmarks (its Guest bookmarks setting, under Practice)";
+			break;
+		case coop_teleport_answer_t::run_mode:
+			why = "your host isn't in Practice mode";
+			break;
+		case coop_teleport_answer_t::busy:
+			why = "your host is loading; try again";
+			break;
+		case coop_teleport_answer_t::failed:
+			why = "your host's game couldn't move your player";
+			break;
+		default:
+			why = "your host has bookmarks switched off";
+			break;
+		}
+		char line[ 160 ];
+		if( why )
+			std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u didn't load: %s", static_cast< unsigned >( slot ), why );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u loaded", static_cast< unsigned >( slot ) );
+		action_say( this, line );
 	}
 
 	void Practice::bookmark( int count, const char* const* arguments, print_fn_t print, void* context ) {

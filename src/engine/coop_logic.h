@@ -17,10 +17,11 @@ namespace p2sr {
 	// the userinfo setting every P2SR client sets: a P2SR host reads it from
 	// its guest, a stock host stores it and never reads it. its value is the
 	// coop protocol: 1 the first, 2 adds the host swap (#431), 3 sets every
-	// link setting at start (below). any number from 1 up is a P2SR client,
-	// so an older partner still links.
+	// link setting at start (below), 4 adds the guest's requests (below),
+	// the first its bookmarks (#1040).
+	// any number from 1 up is a P2SR client, so an older partner still links.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
-	inline constexpr std::int32_t coop_protocol{ 3 };
+	inline constexpr std::int32_t coop_protocol{ 4 };
 
 	// the link's userinfo settings (features/coop names each). the engine
 	// prints "GetUserSetting: cvar '<name>' unknown." whenever a host reads
@@ -32,10 +33,31 @@ namespace p2sr {
 	inline constexpr std::array< const char*, 5 > coop_link_settings{ "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart",
 	                                                                  "p2sr_coop_swap" };
 
+	// a coop guest's bookmarks (#1040): only the host's server can move a
+	// player, so a guest asks a host of protocol 4 or later to move its own,
+	// with a command the host's server runs (coop_ask_command). the host's
+	// answer.
+	inline constexpr std::int32_t coop_teleport_protocol{ 4 };
+	enum class coop_teleport_answer_t : std::uint8_t {
+		done,      // the guest's player is at the spot
+		refused,   // the host's Guest bookmarks row is off
+		run_mode,  // the host isn't in Practice mode
+		off,       // the host's bookmarks are off or unavailable
+		busy,      // the host is loading or between maps
+		failed,    // the host's server has no player for the guest
+	};
+
 	// the guest's commands a P2SR host sends, and only to a guest whose
 	// setting it read: the hello once the host knows, then the sync lines.
 	inline constexpr const char* coop_hello_command{ "p2sr_coop_hello" };
 	inline constexpr const char* coop_sync_command{ "p2sr_coop_sync" };
+
+	// the guest's requests to a P2SR host of protocol 4 or later (#1040): a
+	// command the guest sends with cmd, which the host's server runs itself
+	// (cvar_flag_game_dll). a reliable string command, so there is no cap per
+	// connection, only the server's limit of sv_quota_stringcmdspersecond
+	// (40) string commands a second.
+	inline constexpr const char* coop_ask_command{ "p2sr_coop_ask" };
 
 	// the challenge mode end node's model; the node networks as a plain
 	// CBaseAnimating, so a guest finds it by this (server.dll's precache).

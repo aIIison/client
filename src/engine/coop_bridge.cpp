@@ -45,6 +45,10 @@ namespace p2sr {
 		                                   cvar_flag_server_can_execute );
 		const bool sync  = m_commands.add( coop_sync_command, "Coop: a timer line from the P2SR host (the host sends it).", &CoopSyncCommand, nullptr,
 		                                   cvar_flag_server_can_execute );
+		// the host's half of the guest's requests (#1040): the server runs a
+		// guest's p2sr_coop_ask itself, as it does its own game's commands.
+		if( !m_commands.add( coop_ask_command, "Coop: a request from the P2SR guest (the guest sends it).", &CoopAskCommand, nullptr, cvar_flag_game_dll ) )
+			add_problem( "coop: the guest's request command couldn't be added; a P2SR guest's bookmarks don't load here" );
 		m_commands.add( "p2sr_debug_coop", "Print what the coop code sees: role, partner, the client's own statistics, the end node, the last ScoreboardTempUpdate and the connection.",
 		                &DebugCoopCommand );
 		m_commands.add( "p2sr_debug_client_player",
@@ -707,6 +711,30 @@ namespace p2sr {
 		std::int32_t  protocol{ };
 		if( bridge && command.ArgC( ) == 2 && parse_coop_protocol( command.Arg( 1 ), protocol ) )
 			bridge->m_coop.guest_hello( protocol );
+	}
+
+	bool EngineBridge::send_coop_ask( const char* line ) {
+		if( m_hooks_removed || m_role != coop_role_t::guest || m_coop.partner( ) != coop_partner_t::p2sr || !coop_line_safe( line ) )
+			return false;
+
+		// cmd sends the line to the server as it is, whatever this game knows.
+		char      command[ max_coop_line + 32 ];
+		const int written = std::snprintf( command, sizeof( command ), "cmd %s %s", coop_ask_command, line );
+		return written > 0 && static_cast< std::size_t >( written ) < sizeof( command ) && run_command( command );
+	}
+
+	// p2sr_coop_ask <arguments>: the P2SR guest's request, run by this host's
+	// server; anywhere else it does nothing, silently.
+	void P2SR_CDECL EngineBridge::CoopAskCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || bridge->m_role != coop_role_t::host || bridge->m_coop.partner( ) != coop_partner_t::p2sr || !bridge->m_coop_ask_listener )
+			return;
+
+		const char*        arguments[ 64 ]{ };
+		const std::int32_t count = command.ArgC( ) - 1 < 64 ? command.ArgC( ) - 1 : 64;
+		for( std::int32_t index = 0; index < count; ++index )
+			arguments[ index ] = command.Arg( index + 1 );
+		bridge->m_coop_ask_listener( bridge->m_coop_ask_context, count, arguments );
 	}
 
 	// p2sr_coop_sync <arguments>: a P2SR host's line for the guest's listener.
