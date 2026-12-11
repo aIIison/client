@@ -199,6 +199,11 @@ namespace p2sr::recorded_partner {
 	// how far our object may be from the run's to be taken for it, in units:
 	// a hold in our game ends some way from the run's.
 	inline constexpr float match_reach{ 96.0f };
+	// how far our object in the run's own index may be: an object made
+	// during the run (a dropper's cube) comes some ticks later in our game
+	// than in the run, still falling when the run took it (Buttons' 225
+	// units above, #1009).
+	inline constexpr float own_reach{ 512.0f };
 	// the edicts looked through for it.
 	inline constexpr std::int32_t max_entity_index{ 2048 };
 	// how long after its rest a dropped object's place is compared with the
@@ -219,7 +224,8 @@ namespace p2sr::recorded_partner {
 
 	// our entity for the run's object at a tick where the run had it at
 	// position: the one in the run's own index when it can be carried and is
-	// within reach, else the nearest such within it; -1 for none.
+	// within reach or own_reach, else the nearest such within reach; -1 for
+	// none.
 	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context, float reach = match_reach );
 
 	// the first drop whose rest isn't checked by a tick; drops in order.

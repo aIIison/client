@@ -414,7 +414,7 @@ namespace p2sr::recorded_partner {
 		server_entity_t found{ };
 		if( !entity )
 			return -1;
-		if( entity( context, recorded, found ) && carriable( found.m_class ) && apart( found.m_position, position ) <= reach )
+		if( entity( context, recorded, found ) && carriable( found.m_class ) && apart( found.m_position, position ) <= std::max( reach, own_reach ) )
 			return recorded;
 
 		std::int32_t nearest{ -1 };

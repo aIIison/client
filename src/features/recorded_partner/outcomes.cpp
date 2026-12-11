@@ -460,8 +460,19 @@ namespace p2sr::recorded_partner {
 			miss( why );
 			return;
 		}
+		// ours still on its way (a dropper's cube that comes later in our game
+		// than in the run) is put where the run took it first.
+		vector_t at = found.m_position;
+		if( outcome.m_kind == outcome_kind_t::pickup && apart( at, outcome.m_position ) > match_reach && m_sources.m_move ) {
+			const vector_t still{ };
+			if( m_sources.m_move( m_sources.m_context, index, &outcome.m_position, nullptr, &still ) ) {
+				console_print( "[p2sr] %s: ours for its pickup at run tick %d (%d) was %.0f units from the run's object, so it is put there first\n", m_name, outcome.m_tick, index,
+				               static_cast< double >( apart( at, outcome.m_position ) ) );
+				at = outcome.m_position;
+			}
+		}
 		std::string command;
-		if( !m_sources.m_run || !deliver_command( outcome, m_slot, found.m_class, found.m_position, command ) ) {
+		if( !m_sources.m_run || !deliver_command( outcome, m_slot, found.m_class, at, command ) ) {
 			miss( "it can't be done for it" );
 			return;
 		}

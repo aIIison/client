@@ -918,7 +918,8 @@ namespace p2sr::tests {
 			};
 			const bool own     = match_entity( 104, { 60.0f, 0.0f, 30.0f }, lookup, &world ) == 104;
 			const bool nearest = match_entity( 7, { 0.0f, 0.0f, 0.0f }, lookup, &world ) == 52 && match_entity( 7, { 390.0f, 0.0f, 0.0f }, lookup, &world ) == 50;
-			const bool far     = match_entity( 104, { 0.0f, 0.0f, 500.0f }, lookup, &world ) == -1 && match_entity( 104, { }, nullptr, nullptr ) == -1;
+			const bool far     = match_entity( 104, { 0.0f, 0.0f, 700.0f }, lookup, &world ) == -1 && match_entity( 104, { }, nullptr, nullptr ) == -1 &&
+			                 match_entity( 104, { 0.0f, 0.0f, 400.0f }, lookup, &world ) == 104;  // its own index farther (#1009)
 			const bool carries = carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) && carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
 			                     !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr );
 			const bool matching = own && nearest && far && carries;

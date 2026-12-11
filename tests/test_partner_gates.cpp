@@ -1565,6 +1565,70 @@ namespace p2sr::tests {
 		// NewLocation (a driven player's portal placed for it, #1007) opens
 		// the partner's hold there as a shot would; one elsewhere, another
 		// input or another class doesn't.
+		// #1009: Buttons' dropper cube comes some ticks later in our game than
+		// in the run; at the run's pickup ours, in the run's own index, is
+		// still 226 units above. it is put where the run took it and picked
+		// up for the partner.
+		bool test_pickup_comes_later( ) {
+			using namespace recorded_partner;
+			partner_outcome_t pickup{ };
+			pickup.m_tick      = 630;
+			pickup.m_kind      = outcome_kind_t::pickup;
+			pickup.m_entity    = 32;
+			pickup.m_position  = { 30.0f, 0.0f, 64.0f };
+			pickup.m_landed    = -1;
+			pickup.m_delivered = -1;
+			struct world_t {
+				outcome_world_t m_outcomes;
+				vector_t        m_cube{ 30.0f, 0.0f, 290.0f };
+				std::int32_t    m_moves{ };
+			} world;
+			replay_sources_t sources = outcome_sources( world.m_outcomes );
+			sources.m_entity         = []( void* context, std::int32_t index, server_entity_t& entity ) {
+                if( index != 32 )
+                    return false;
+                entity            = { };
+                entity.m_class    = "prop_weighted_cube";
+                entity.m_position = static_cast< world_t* >( context )->m_cube;
+                return true;
+			};
+			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*, const vector_t* ) {
+				auto& game = *static_cast< world_t* >( context );
+				if( index != 32 || !position )
+					return false;
+				game.m_cube = *position;
+				++game.m_moves;
+				return true;
+			};
+			sources.m_run = []( void* context, const char* line ) {
+				static_cast< world_t* >( context )->m_outcomes.m_lines.emplace_back( line );
+				return true;
+			};
+			sources.m_context  = &world;
+			replay_demo_t demo = walking_run( );
+			demo.m_outcomes    = { pickup };
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 1 );
+			constexpr std::int32_t start = 1000;
+			replay.start( start );
+			for( std::int32_t tick = start; tick <= start + 50; ++tick ) {
+				player_state_t partner{ };
+				partner.m_known    = true;
+				partner.m_position = { static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+				replay.follow( tick, partner, 0, false );
+			}
+			const auto               used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ), []( const std::string& line ) {
+                return line.find( R"("Use","",0,)" ) != std::string::npos && line.find( "Vector(30.00,0.00,64.00)" ) != std::string::npos;
+            } );
+			const partner_outcome_t& done = replay.demo( ).m_outcomes[ 0 ];
+			const bool               good = world.m_moves >= 1 && done.m_delivered >= 0 && !done.m_missed && used;
+			if( !good )
+				std::printf( "    pickup comes later: %d moves, delivered %d, missed %d, used %d, %zu lines\n", world.m_moves, done.m_delivered, done.m_missed, used,
+				             world.m_outcomes.m_lines.size( ) );
+			return good;
+		}
+
 		bool test_portal_moved_opens( ) {
 			using namespace recorded_partner;
 			gate_t portal       = named( "orange portal 1", gate_kind_t::portal );
@@ -1616,6 +1680,7 @@ namespace p2sr::tests {
 		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates portal moved opens", test_portal_moved_opens },
+		    { "partner gates pickup comes later", test_pickup_comes_later },
 		};
 	}
 
