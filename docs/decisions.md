@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 Â· maintainer Â· The game's pages show the client's rows; the portal gun rows go to Video
+**Decision:** a client row belongs on the page a player would look for it on, and that includes
+the game's own pages. Video, Audio and Controls can show client rows after the game's options,
+with everything a row does on a client page: its menu with Only in and Bind, value binds, the
+search and the keyboard focus. Both kinds of page use the same row model and the same row markup;
+the row menu is not copied. The portal gun rows (No weapon sway, No shadows on the portal gun) move
+from HUD & crosshair to Video, into a Portal gun section that the game's Portal gun field of view
+leads. Video's Field of view section goes away: Field of view moves into Display.
+**Means:** #1064. A layout page marks a game page (`layout_page_t::m_game`). `SettingsScreen`
+keeps a second `SettingsModel` for the client rows of the game page that is showing
+(`show_page_rows`). `screens/settings/settings_row.rml` holds the one row template that both
+`settings.rml` and `game_options.rml` use. Setting names stay the same, so saved values,
+conditions and binds still load. On a game page, client sections come after the game's own
+sections; a client section with the same name as the page's last own section joins it under one
+heading, the game's rows first (`GameOptionsModel::joined`). The wiki's Settings page lists Portal gun under Video.
+
 ### 2026-12-11 · maintainer · A HUD element keeps no room for a part an option hides
 **Decision:** when an option hides a label, a row, a column or another part of a HUD element, the
 element's natural size, and so the smallest size the editor allows, shrinks to what is still shown.

@@ -83,7 +83,11 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_heading_buttons{ 4 };
 		static constexpr std::size_t max_heading_images{ 2 };
 
-		explicit SettingsModel( Config& config );
+		// game_pages: the model of the game's own pages' client rows
+		// (layout_page_t::m_game, #1064), which shows one of them by id
+		// (show_page) and no rows for one without; else the list's, which
+		// leaves those out.
+		explicit SettingsModel( Config& config, bool game_pages = false );
 
 		// rebuilds the pages, the page's sections and its rows from the
 		// config, the selected page and the capture state.
@@ -98,14 +102,17 @@ namespace p2sr::settings {
 			return m_page_count;
 		}
 
-		// the page shown: all of its sections, one under the other.
+		// the page shown: all of its sections, one under the other; -1 for
+		// none.
 		std::int32_t page( ) const noexcept {
 			return m_page;
 		}
 
 		// shows a page, its first section highlighted and in view at once.
-		// false out of range.
+		// false out of range. By its id: false for a page without rows,
+		// which a game pages' model shows as no rows.
 		bool select_page( std::size_t page );
+		bool show_page( const char* id );
 
 		// highlights a section of the page and asks the list to scroll to
 		// it (jump_serial), smoothly unless instant. false out of range.
@@ -145,6 +152,10 @@ namespace p2sr::settings {
 		// in the navigation's order: its label, description, section (a mod's
 		// name for a mod's) and name, with the setting id as the item.
 		void search_entries( std::size_t page, search_add_fn_t add, void* sink ) const;
+
+		// the same for a layout page by its id, shown or not: a game page's
+		// client rows (#1064), in the order the page lists them.
+		void search_entries( const char* id, search_add_fn_t add, void* sink ) const;
 
 		const section_t* sections( ) const noexcept {
 			return m_sections.data( );
@@ -289,7 +300,8 @@ namespace p2sr::settings {
 		};
 
 		void                         build_pages( );
-		std::vector< section_key_t > sections_on( std::size_t layout ) const;  // a layout page's, in order
+		void                         entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const;  // search_entries of a layout page
+		std::vector< section_key_t > sections_on( std::size_t layout ) const;                                  // a layout page's, in order
 		void                         add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
 		void                         add_setting( setting_id_t setting, const setting_info_t& info );
 		void                         add_settings( const std::string& owner, const std::string& section );
@@ -303,6 +315,7 @@ namespace p2sr::settings {
 		std::int32_t                 row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
 		Config&                                      m_config;
+		bool                                         m_game_pages{ };
 		std::array< row_t, max_rows >                m_rows{ };
 		std::size_t                                  m_count{ };
 		std::size_t                                  m_listed{ };

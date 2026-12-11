@@ -893,17 +893,33 @@ namespace p2sr::tests {
 				}
 				tree += "|";
 			}
+			// and the game's own pages' client rows (#1064).
+			SettingsModel game( config, true );
+			for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
+				if( !layout_pages[ layout ].m_game || !game.show_page( layout_pages[ layout ].m_id ) )
+					continue;
+				tree += std::string( layout_pages[ layout ].m_label ) + ":";
+				for( std::size_t row = 0; row < *game.row_count( ); ++row ) {
+					const row_t& shown = game.rows( )[ row ];
+					if( shown.m_anchor >= 0 )
+						tree += std::string( " " ) + shown.m_label;
+					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
+						after.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
+				}
+				tree += "|";
+			}
 			std::sort( before.begin( ), before.end( ) );
 			std::sort( after.begin( ), after.end( ) );
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
 			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
 			                           "Practice: Practice tools Segment loops EHM Trigger tools Recorded partner|"
-			                           "HUD & crosshair: HUD Crosshair Portal gun|"
+			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Performance fixes Fixes|"
 			                           "General: Menu Console Chat Updates Something new|"
-			                           "Mod settings: zeta|";
+			                           "Mod settings: zeta|"
+			                           "Video: Portal gun|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
 			rows.remove( );

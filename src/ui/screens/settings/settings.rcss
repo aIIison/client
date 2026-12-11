@@ -393,11 +393,56 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 .setting-controls {
+	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
 	flex-shrink: 0;
+}
+
+/* where a limited row acts ("Coop · Orange"), after its label. */
+.row-tag {
+	margin-left: 8dp;
+	vertical-align: middle;
+}
+
+/* a row's menu (#609, Key & conditions): the theme's dropdown list under
+   the row's controls, right-aligned with them; above them when there is no
+   room below (keep-on-screen, #903). Its anchor is an empty box as tall as
+   the controls that takes no place among them. */
+.row-menu {
+	position: absolute;
+	top: 0dp;
+	bottom: 0dp;
+	right: 0dp;
+	width: 0dp;
+}
+
+.row-menu-list {
+	top: 100%;
+	margin-top: 4dp;
+	left: auto;
+	right: 0dp;
+	width: 260dp;
+}
+
+.row-menu-heading {
+	display: block;
+	padding: 8dp 10dp 4dp 10dp;
+}
+
+.row-menu-item img {
+	width: 14dp;
+	height: 14dp;
+	margin-right: 8dp;
+	vertical-align: middle;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.row-menu-item img.checked {
+	opacity: 1;
 }
 
 /* a number row's range and a row's note: read once, in the text's own

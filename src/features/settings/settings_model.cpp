@@ -72,8 +72,8 @@ namespace p2sr::settings {
 		}
 	}
 
-	SettingsModel::SettingsModel( Config& config )
-	    : m_config( config ) {
+	SettingsModel::SettingsModel( Config& config, bool game_pages )
+	    : m_config( config ), m_game_pages( game_pages ) {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
@@ -365,7 +365,7 @@ namespace p2sr::settings {
 	void SettingsModel::build_pages( ) {
 		m_page_count = 0;
 		for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
-			if( sections_on( layout ).empty( ) )
+			if( layout_pages[ layout ].m_game != m_game_pages || sections_on( layout ).empty( ) )
 				continue;
 
 			list_page_t& page = m_pages[ m_page_count ];
@@ -375,13 +375,16 @@ namespace p2sr::settings {
 			m_layouts[ m_page_count++ ] = layout;
 		}
 
-		// the page by id; the first when it's gone.
-		m_page = 0;
+		// the page by id; the list's first when it's gone, a game page's
+		// none (it has no rows).
+		m_page = -1;
 		for( std::size_t index = 0; index < m_page_count; ++index ) {
 			if( m_page_id == m_pages[ index ].m_id )
 				m_page = static_cast< std::int32_t >( index );
 		}
-		if( m_page_count > 0 )
+		if( m_page < 0 && !m_game_pages && m_page_count > 0 )
+			m_page = 0;
+		if( m_page >= 0 )
 			m_page_id = m_pages[ static_cast< std::size_t >( m_page ) ].m_id;
 	}
 
@@ -389,7 +392,7 @@ namespace p2sr::settings {
 		build_pages( );
 		m_count         = 0;
 		m_section_count = 0;
-		if( m_page_count == 0 ) {
+		if( m_page < 0 ) {
 			blank_rows( );
 			return;
 		}
@@ -463,6 +466,16 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	bool SettingsModel::show_page( const char* id ) {
+		m_page_id   = id ? id : "";
+		m_selection = { };
+		set_focus( invalid_setting, false );
+		rebuild( );
+		jump( 0, -1, true );
+
+		return m_page >= 0;
+	}
+
 	bool SettingsModel::select( std::size_t section, bool instant ) {
 		if( section >= m_section_count )
 			return false;
@@ -512,10 +525,18 @@ namespace p2sr::settings {
 	}
 
 	void SettingsModel::search_entries( std::size_t page, search_add_fn_t add, void* sink ) const {
-		if( page >= m_page_count )
-			return;
+		if( page < m_page_count )
+			entries_on( m_layouts[ page ], add, sink );
+	}
 
-		const std::vector< section_key_t > keys = sections_on( m_layouts[ page ] );
+	void SettingsModel::search_entries( const char* id, search_add_fn_t add, void* sink ) const {
+		const std::size_t layout = layout_page( id );
+		if( layout < layout_page_count )
+			entries_on( layout, add, sink );
+	}
+
+	void SettingsModel::entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const {
+		const std::vector< section_key_t > keys = sections_on( layout );
 		for( std::size_t index = 0; index < keys.size( ); ++index ) {
 			const section_key_t&             key      = keys[ index ];
 			const bool                       client   = key.m_owner == client_owner;

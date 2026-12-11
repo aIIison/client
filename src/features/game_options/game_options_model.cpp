@@ -90,6 +90,7 @@ namespace p2sr::game_options {
 		      false, nullptr, 0 },
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, 10.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
@@ -98,8 +99,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Portal visibility optimization", "Draws through portals only what their visibility sets say can be seen. Off by default; the client keeps it through every load.", "r_portal_use_pvs_optimization", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Screenshots with saves", "Takes a screenshot with every save. Off by default, which makes saving faster; the client keeps it through every load.", "save_screenshot", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Portal gun", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    // audio
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
@@ -630,7 +630,121 @@ namespace p2sr::game_options {
 			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width, m_video.m_height );
 		read( );
 		read_binds( );
+		read_client_rows( );
 		build( );
+	}
+
+	// what add_client_row fills: the model and the page being read.
+	namespace {
+		struct client_sink_t {
+			void*  m_model;
+			page_t m_page;
+		};
+	}
+
+	void GameOptionsModel::read_client_rows( ) {
+		m_client_row_count = 0;
+		for( std::size_t page = 0; m_client_rows_source && page < page_count; ++page ) {
+			client_sink_t sink{ this, static_cast< page_t >( page ) };
+			m_client_rows_source( m_client_rows_context, sink.m_page, &add_client_row, &sink );
+		}
+	}
+
+	void GameOptionsModel::add_client_row( void* sink, const settings::search_entry_t& entry ) {
+		const auto&       to    = *static_cast< client_sink_t* >( sink );
+		GameOptionsModel& model = *static_cast< GameOptionsModel* >( to.m_model );
+		if( model.m_client_row_count >= max_client_rows || entry.m_item < 0 )
+			return;
+
+		client_row_t& row = model.m_client_rows[ model.m_client_row_count++ ];
+		row               = { };
+		row.m_page        = to.m_page;
+		row.m_setting     = entry.m_item;
+		row.m_section     = entry.m_section_index;
+		copy_text( row.m_section_label, entry.m_section ? entry.m_section : "" );
+		copy_text( row.m_label, entry.m_label ? entry.m_label : "" );
+		copy_text( row.m_description, entry.m_description ? entry.m_description : "" );
+		copy_text( row.m_name, entry.m_keywords ? entry.m_keywords : "" );
+	}
+
+	std::int32_t GameOptionsModel::client_setting( std::int32_t option ) const noexcept {
+		const auto index = static_cast< std::size_t >( option ) - client_row_base;
+		return option >= 0 && static_cast< std::size_t >( option ) >= client_row_base && index < m_client_row_count ? m_client_rows[ index ].m_setting : -1;
+	}
+
+	std::int32_t GameOptionsModel::client_option( std::int32_t setting ) const noexcept {
+		for( std::size_t index = 0; setting >= 0 && index < m_client_row_count; ++index ) {
+			if( m_client_rows[ index ].m_setting == setting )
+				return static_cast< std::int32_t >( client_row_base + index );
+		}
+
+		return -1;
+	}
+
+	void GameOptionsModel::build_client_rows( std::int32_t ( &page_sections )[ page_count ] ) {
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			m_own_sections[ page ] = page_sections[ page ];
+			m_joined[ page ]       = false;
+		}
+
+		// a page's first client section joins its last own one of the same
+		// name (Video's Portal gun): the game's rows of it first, then the
+		// client's, under the one heading.
+		for( std::size_t index = 0; index < m_client_row_count; ++index ) {
+			const client_row_t& client = m_client_rows[ index ];
+			const auto          page   = static_cast< std::size_t >( client.m_page );
+			if( client.m_section != 0 || m_joined[ page ] || m_own_sections[ page ] == 0 )
+				continue;
+			for( std::size_t section = 0; section < m_section_count; ++section ) {
+				const option_section_t& own = m_sections[ section ];
+				if( own.m_page == static_cast< std::int32_t >( page ) && own.m_index == m_own_sections[ page ] - 1 && std::strcmp( own.m_label, client.m_section_label ) == 0 )
+					m_joined[ page ] = true;
+			}
+		}
+
+		// each row under its section's heading; the page shows the rows,
+		// these keep their places (option_row_t::m_client).
+		std::int32_t last_section{ -1 };
+		page_t       last_page{ };
+		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
+			const client_row_t& client  = m_client_rows[ index ];
+			const auto          page    = static_cast< std::size_t >( client.m_page );
+			const std::int32_t  section = first_client_section( client.m_page ) + client.m_section;
+			// a new section, unless it is joined to the page's own (its
+			// section and heading are the page's).
+			const bool new_section = client.m_page != last_page || section != last_section;
+			last_page              = client.m_page;
+			last_section           = section;
+			if( new_section && section >= m_own_sections[ page ] ) {
+				page_sections[ page ]++;
+				if( m_section_count < max_sections ) {
+					option_section_t& entry = m_sections[ m_section_count++ ];
+					entry                   = { };
+					entry.m_index           = section;
+					entry.m_page            = static_cast< std::int32_t >( client.m_page );
+					copy_text( entry.m_label, client.m_section_label );
+				}
+				if( m_count >= max_rows - 1 )
+					break;
+				option_row_t& heading = m_rows[ m_count++ ];
+				heading               = { };
+				heading.m_id          = -1;
+				heading.m_page        = static_cast< std::int32_t >( client.m_page );
+				heading.m_section     = section;
+				heading.m_client      = true;
+				heading.m_heading     = true;
+				copy_text( heading.m_label, client.m_section_label );
+			}
+
+			option_row_t& row = m_rows[ m_count++ ];
+			row               = { };
+			row.m_id          = static_cast< std::int32_t >( client_row_base + index );
+			row.m_page        = static_cast< std::int32_t >( client.m_page );
+			row.m_section     = section;
+			row.m_client      = true;
+			copy_text( row.m_label, client.m_label );
+			copy_text( row.m_description, client.m_description );
+		}
 	}
 
 	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
@@ -812,6 +926,8 @@ namespace p2sr::game_options {
 			copy_text( row.m_description, "Your custom action, made on the Custom actions page." );
 			build_key_row( row, option );
 		}
+
+		build_client_rows( page_sections );
 	}
 
 	void GameOptionsModel::build_key_row( option_row_t& row, std::size_t option ) {
@@ -889,6 +1005,9 @@ namespace p2sr::game_options {
 	}
 
 	const char* GameOptionsModel::name_of( std::size_t option ) const noexcept {
+		if( option >= client_row_base && option - client_row_base < m_client_row_count )
+			return m_client_rows[ option - client_row_base ].m_name;
+
 		return valid( option ) ? options[ option ].m_variable : key_command( option );
 	}
 

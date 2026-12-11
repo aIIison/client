@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display.h"
+#include "settings/settings_search.h"
 #include "settings/value_bind.h"
 
 #include <array>
@@ -102,6 +103,12 @@ namespace p2sr::game_options {
 		std::int32_t m_section;  // its sub-section's index on the page (option_section_t::m_index)
 		std::int32_t m_kind;     // option_kind_t
 		bool         m_heading;
+		// one of the client's own Settings rows on the page (#1064), or the
+		// heading of their sub-section, after the page's own: it keeps the
+		// row's place in the sub-sections, the keyboard's order and the
+		// search, and the page shows the row itself in Settings' own row
+		// markup (SettingsScreen::show_page_rows).
+		bool         m_client;
 		bool         m_on;          // a toggle's value
 		bool         m_capturing;   // a key row waiting for a key
 		bool         m_conflict;    // a note that needs reading
@@ -157,8 +164,8 @@ namespace p2sr::game_options {
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };
-		static constexpr std::size_t max_rows{ 192 };
-		static constexpr std::size_t max_sections{ 24 };
+		static constexpr std::size_t max_rows{ 224 };
+		static constexpr std::size_t max_sections{ 32 };
 		// the Controls page's Setting binds (#609): Settings rows' binds, each
 		// a key row whose option id is setting_bind_base and up. The
 		// sub-section is listed while there are none too, its heading's note
@@ -174,6 +181,10 @@ namespace p2sr::game_options {
 		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
 		static constexpr const char* custom_actions_section{ "Custom actions" };
 		static constexpr const char* no_custom_actions{ "None yet. Make one on the Custom actions page in Settings." };
+		// the client's rows on the pages (#1064, option_row_t::m_client):
+		// option ids client_row_base and up.
+		static constexpr std::size_t max_client_rows{ 16 };
+		static constexpr std::size_t client_row_base{ custom_action_base + max_custom_actions };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -183,6 +194,37 @@ namespace p2sr::game_options {
 		// where values come from and changes go; before the first refresh( ).
 		void set_sources( const sources_t& sources ) noexcept {
 			m_sources = sources;
+		}
+
+		// the client's rows on a page (#1064): add once per row, in the
+		// page's order, with its section's label and index among the page's
+		// client sections, and the setting id as the item
+		// (SettingsScreen::page_entries). Read at refresh( ); null for none.
+		using client_rows_fn_t = void ( * )( void* context, page_t page, settings::search_add_fn_t add, void* sink );
+		void set_client_rows( client_rows_fn_t rows, void* context ) noexcept {
+			m_client_rows_source  = rows;
+			m_client_rows_context = context;
+		}
+
+		// a client row's setting by its option id, and the other way; -1
+		// for none.
+		std::int32_t client_setting( std::int32_t option ) const noexcept;
+		std::int32_t client_option( std::int32_t setting ) const noexcept;
+
+		// how many sub-sections a page has of its own: its client rows'
+		// come after them.
+		std::int32_t own_sections( page_t page ) const noexcept {
+			return m_own_sections[ static_cast< std::size_t >( page ) ];
+		}
+
+		// the sub-section the page's first client section is: the page's
+		// last own one when it has the same name (joined: Video's Portal
+		// gun, the game's rows first), else the one after its own.
+		bool joined( page_t page ) const noexcept {
+			return m_joined[ static_cast< std::size_t >( page ) ];
+		}
+		std::int32_t first_client_section( page_t page ) const noexcept {
+			return own_sections( page ) - ( joined( page ) ? 1 : 0 );
 		}
 
 		// reads every value again and rebuilds the rows; an option whose
@@ -387,6 +429,17 @@ namespace p2sr::game_options {
 			std::string  m_after;
 		};
 
+		// one of the client's rows on a page.
+		struct client_row_t {
+			page_t       m_page;
+			std::int32_t m_setting;
+			std::int32_t m_section;  // its index among the page's client sections
+			char         m_section_label[ 32 ];
+			char         m_label[ 48 ];
+			char         m_description[ 160 ];
+			char         m_name[ 64 ];
+		};
+
 		// one row of Custom actions.
 		struct custom_action_row_t {
 			char m_command[ 32 ];
@@ -403,10 +456,14 @@ namespace p2sr::game_options {
 		std::vector< other_command_t > others_of( std::size_t option ) const;
 		std::string                    label_of_command( const std::string& command ) const;
 
-		void read( );
-		void read_binds( );
-		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
-		void read_custom_actions( );
+		void        read( );
+		void        read_binds( );
+		void        read_setting_binds( );  // the kept rows, and every setting bind the game holds
+		void        read_custom_actions( );
+		void        read_client_rows( );
+		static void add_client_row( void* sink, const settings::search_entry_t& entry );
+		// the client rows' sub-sections and rows, after every page's own.
+		void build_client_rows( std::int32_t ( &page_sections )[ page_count ] );
 		// the setting binds and the rows again, after a key changed; a capture
 		// keeps its row.
 		void relist( );
@@ -455,6 +512,12 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_setting_bind_count{ };
 		std::array< custom_action_row_t, max_custom_actions >       m_custom_actions{ };
 		std::size_t                                                 m_custom_action_count{ };
+		client_rows_fn_t                                            m_client_rows_source{ };
+		void*                                                       m_client_rows_context{ };
+		std::array< client_row_t, max_client_rows >                 m_client_rows{ };
+		std::size_t                                                 m_client_row_count{ };
+		std::array< std::int32_t, page_count >                      m_own_sections{ };
+		std::array< bool, page_count >                              m_joined{ };
 		std::size_t                                                 m_capturing{ no_option };
 		std::array< char, 96 >                                      m_last_note{ };  // why the last key couldn't be added
 		std::size_t                                                 m_last_option{ no_option };
