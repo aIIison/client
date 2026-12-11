@@ -315,9 +315,12 @@ namespace p2sr {
 			};
 			// the run-finished panel paused the game the stock way: it stays the only thing over it.
 			// so does the pre-run check holding a restart (#934).
+			// so does the console that paused the game the stock console's way (#1016), a
+			// delayed activation included.
 			takeover.m_keep_closed = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
-				return client.m_cm_finish.holding( ) || client.m_preflight.holding_game( );
+				return client.m_cm_finish.holding( ) || client.m_preflight.holding_game( ) || client.m_console_takeover.activating( ) ||
+				       client.m_console.holding_pause( );
 			};
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			takeover.m_failed = &row_failed< feature_t::pause_menu >;
@@ -580,6 +583,28 @@ namespace p2sr {
 			sources.m_run = []( void* context, const char* line ) {
 				console_print( "] %s\n", line );
 				static_cast< Client* >( context )->run_command( line );
+			};
+			// it pauses a level as the stock console does (#1016): the stock
+			// ShowConsole's own GameUI activation, with no menu over it, and
+			// gameui_hide (the stock resume) when it closes.
+			sources.m_pause = []( void* context ) {
+				auto&               client = *static_cast< Client* >( context );
+				const game_state_t& state  = client.m_game_state;
+				return state.m_map[ 0 ] && !state.m_loading && !client.m_pause_takeover.game_ui_visible( ) && client.m_console_takeover.pause_game( );
+			};
+			sources.m_resume = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) )
+					client.resume_game( );
+			};
+			// in a running level with no screen up, the console key's own
+			// bind opens the console through the takeover, as the stock key
+			// opens the stock console.
+			sources.m_key_to_game = []( void* context ) {
+				auto&               client = *static_cast< Client* >( context );
+				const game_state_t& state  = client.m_game_state;
+				return state.m_map[ 0 ] && !state.m_loading && client.feature_active( feature_t::console ) && client.m_console_takeover.hooked( ) &&
+				       !UiBackend::instance( ).wants_input( ) && !client.m_pause_takeover.game_ui_visible( );
 			};
 			sources.m_history_path = client.m_user_data + "/console_history.txt";
 			if( !client.m_console.install( sources ) )

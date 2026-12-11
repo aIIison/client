@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · The client's console pauses like the stock console, always
+**Decision:** At the speedrun moderators' request, which the maintainer approved, opening the
+client's console in a level pauses the game exactly as the stock console does, with the same
+pause and timing, not an Esc-style pause. Fullgame runners need it for tricks such as Betsrighter.
+The maintainer wants it as the only behaviour, with no Settings option.
+**Means:** #1016: the console's opening runs the stock console's own GameUI activation (from the
+console key's own bind in a running level), no menu shows over it, and closing the console
+resumes. No Settings row. `docs/re/console.md` and the wiki's The-menus page say so.
+
 ### 2026-12-11 · maintainer · A player Steam reports as not logged on is dropped
 **Decision:** At the speedrun moderators' request, which the maintainer approved, the Steam logon
 fix no longer keeps a player Steam reports as not logged on. The moderators can't approve anything
@@ -181,7 +190,7 @@ replaced decision appears only in its current form.
 - Full keyboard use; Key & conditions opens by right click or Shift+Enter; rows take conditions, binds and search. [12-09](decisions-archive.md#2026-12-09--maintainer--key--conditions-opens-on-right-click-no-button) (also 12-08, 12-03)
 - Number fields take typing; HUD placement only in the editor; controls never jump; mods by manifest name. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor)
 - Both fields of view held across restarts (portal gun FOV with no switch); portal visibility and save screenshot rows off; Render scale, Brightness, Intensity rows. [12-01](decisions-archive.md#2026-12-01--maintainer--the-client-remembers-both-fields-of-view-across-restarts) (also 11-30, 12-02)
-- Our own console replaces the game's: a top bar, selectable, paste, completion, arrows walk suggestions. [12-01](decisions-archive.md#2026-12-01--maintainer--our-own-console-replaces-the-games) (also 12-01, 12-08)
+- Our own console replaces the game's: a top bar, selectable, paste, completion, arrows walk suggestions; in a level it pauses like the stock console ([12-11](#2026-12-11--maintainer--the-clients-console-pauses-like-the-stock-console-always)). [12-01](decisions-archive.md#2026-12-01--maintainer--our-own-console-replaces-the-games) (also 12-01, 12-08)
 - `developer 1` always on, no penetration boxes; console rows in Settings, top left lines 0, filter kept. [12-08](decisions-archive.md#2026-12-08--maintainer--the-console-developer-always-on-no-penetration-error-boxes-its-display-settings-in-settings) (also 12-08)
 - The client draws its own chat feed and box, without key hints or the client's and mods' own lines. [12-10](decisions-archive.md#2026-12-10--maintainer--the-client-draws-its-own-chat) (also 12-10)
 

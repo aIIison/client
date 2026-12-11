@@ -307,7 +307,9 @@ namespace p2sr::console {
 		}
 		m_model     = invalid_model;
 		m_open      = false;
+		m_paused    = false;
 		m_installed = false;
+		m_key_to_game.store( false, std::memory_order_relaxed );
 		m_have_log.store( false, std::memory_order_relaxed );
 		m_sources = { };
 	}
@@ -322,7 +324,9 @@ namespace p2sr::console {
 		if( !ui.available( ) || !( ui.open( screen_id ) || ui.showing( screen_id ) ) )
 			return false;
 
-		m_open = true;
+		m_open   = true;
+		m_paused = m_sources.m_pause && m_sources.m_pause( m_sources.m_context );
+		m_key_to_game.store( false, std::memory_order_relaxed );
 		refresh_keys( );
 		refresh_commands( );
 		{
@@ -346,6 +350,9 @@ namespace p2sr::console {
 		m_open = false;
 		if( m_sources.m_ui )
 			m_sources.m_ui->close( screen_id );
+		if( m_paused && m_sources.m_resume )
+			m_sources.m_resume( m_sources.m_context );
+		m_paused = false;
 		save_history( );
 		keep_filter( );
 		// the next open lists what the game has registered by then.
@@ -364,9 +371,12 @@ namespace p2sr::console {
 		    !console.console_key( settings::key_from_ui( ui_key ) ) )
 			return false;
 
-		// a held key's repeats don't toggle it again.
+		// a held key's repeats don't toggle it again. a press the game's
+		// bind opens it from goes to the game; its release always does.
 		if( down && !console.m_key_held.exchange( true, std::memory_order_relaxed ) ) {
 			console.m_swallow_text.store( true, std::memory_order_relaxed );
+			if( console.m_key_to_game.load( std::memory_order_relaxed ) )
+				return false;
 			console.m_toggle.store( true, std::memory_order_release );
 		}
 		if( !down )
@@ -742,8 +752,10 @@ namespace p2sr::console {
 			else
 				open( );
 		}
-		if( !m_open )
+		if( !m_open ) {
+			m_key_to_game.store( enabled && log && m_sources.m_key_to_game && m_sources.m_key_to_game( m_sources.m_context ), std::memory_order_relaxed );
 			return;
+		}
 
 		bool                       close_now{ };
 		bool                       copy_now{ };

@@ -40,7 +40,18 @@ namespace p2sr {
 		m_show_console.remove( );
 		if( m_instance == this )
 			m_instance = nullptr;
-		m_sources = { };
+		m_sources     = { };
+		m_engine_vgui = nullptr;
+	}
+
+	bool ConsoleTakeover::pause_game( ) {
+		if( !m_engine_vgui || !game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot || m_activating )
+			return false;
+
+		m_activating = true;
+		m_engine_vgui->ActivateGameUI( );
+		m_activating = false;
+		return m_engine_vgui->IsGameUIVisible( );
 	}
 
 	void ConsoleTakeover::fail( const char* why ) {
@@ -78,6 +89,7 @@ namespace p2sr {
 			return false;
 		}
 
+		m_engine_vgui = engine_vgui;
 		// -console showed the panel before the hooks went in: the client's
 		// console takes its place.
 		if( panel->IsConsoleVisible( ) && take( ) )
@@ -101,7 +113,9 @@ namespace p2sr {
 		takeover->hook( );
 	}
 
-	// the GameUI isn't activated either: the client's console doesn't pause.
+	// taken, the client's console opens in the panel's place and, in a
+	// level, pauses it through pause_game( ): the stock ShowConsole's own
+	// ActivateGameUI, still inside this command, so at the stock timing.
 	void P2SR_THISCALL_HOOK ConsoleTakeover::ShowConsole( void* self P2SR_EDX ) {
 		const ConsoleTakeover* takeover = m_instance;
 		if( takeover && takeover->take( ) )

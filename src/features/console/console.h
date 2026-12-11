@@ -31,7 +31,10 @@
 // Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is bound to, ` by
 // default; the Controls page sets it) opens and closes it, over the menus and
-// in a map alike; the game keeps running behind it.
+// in a map alike. In a level it pauses the game as the stock console does
+// (#1016): where the game's own console key path can open it (m_key_to_game)
+// the key goes to the game, whose bind opens it through the takeover at the
+// stock timing; closing it resumes the game if opening it paused it.
 //
 // Threads: the UI's events (keys, text, clicks) arrive on the thread that
 // draws the UI and only change the console's own state under its lock; the
@@ -61,6 +64,15 @@ namespace p2sr::console {
 		// runs one of the console's own settings or start lines without
 		// echoing it. null: m_run.
 		void ( *m_apply )( void* context, const char* line );
+		// game thread, as it opens: pause the game the stock console's way;
+		// true when it did, and m_resume runs when it closes (#1016).
+		bool ( *m_pause )( void* context ){ };
+		void ( *m_resume )( void* context ){ };
+		// game thread, each frame while it's closed: the console key would
+		// pause the game, and the game's own bind of it reaches the console
+		// (the takeover), so the key goes to the game instead of opening it
+		// here: the pause then comes at the stock console's moment.
+		bool ( *m_key_to_game )( void* context ){ };
 		void* m_context;
 
 		std::string m_history_path;  // empty: the history isn't kept
@@ -128,6 +140,11 @@ namespace p2sr::console {
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
+		}
+
+		// open, and opening it paused the game (m_sources.m_pause).
+		bool holding_pause( ) const noexcept {
+			return m_open && m_paused;
 		}
 
 		// UiBackend's shortcut listener: the console key toggles it from
@@ -246,6 +263,8 @@ namespace p2sr::console {
 		std::atomic_bool m_toggle{ };        // the shortcut asked to open or close
 		std::atomic_bool m_key_held{ };      // the shortcut's key is down
 		std::atomic_bool m_swallow_text{ };  // the shortcut's key may still type its character
+		std::atomic_bool m_key_to_game{ };   // the shortcut's key goes to the game's bind (m_sources.m_key_to_game)
+		bool             m_paused{ };        // opening it paused the game: closing resumes it
 		// engine key codes (below 128) that toggle the console.
 		std::atomic< std::uint64_t > m_keys[ 2 ]{ };
 

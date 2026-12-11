@@ -147,7 +147,8 @@ and it hooks two VMT slots.
   `0x10216d00`, `0x10216d30`, `0x10216fe0`.
 - **Used by:** `engine_signatures_t::engine_vgui_show_console_slot` (16),
   `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
-  to the client's console and returns before `ActivateGameUI`, so nothing pauses.
+  to the client's console instead of the panel; the console then pauses a level through the
+  same `ActivateGameUI` (#1016, "Pausing like the stock console" below).
 - **Signature (Windows):** VMT slot 16 of `VEngineVGui001`.
 - **Signature (Linux):** slot 17 (#287), one later than Windows after GCC's destructor pair.
   `VEngineVGui001`'s vtable is `0x7c1938`: slot 17 (`0x58aed0`) runs its own `+0x10`
@@ -166,6 +167,74 @@ and it hooks two VMT slots.
 - **Status:** verified (Windows, static); in game through `tests/game/console.cfg`.
 - **Risks:** an engine update moving the slot. The hook is a VMT swap of one slot; when the
   interface isn't found the takeover reports it in p2sr_status and the stock path stays.
+
+### Pausing like the stock console (`engine_vgui_activate_game_ui_slot`, #1016)
+
+The client's console pauses a level exactly as the stock console does. Read with REA (Ghidra
+12.1.2) on a copy of the installed `engine.dll` (SHA-256 `a9c3aa414a063df5…`, a later build
+than the one above: the same functions at other addresses). Evidence bundle:
+`research/rea/console_pause-1016.evidence.json`.
+
+- **The stock path, end to end (Windows).** The console key's press reaches `Key_Event`'s bind
+  handler (`0x101a8310`): for a bind of `toggleconsole` it returns without running it while one
+  of six key states (`0x1068ef64` … `0x1068ef8c`, bit 3) is set, and otherwise adds the bind's
+  text to the command buffer (`0x10158980`), as for any bind. `toggleconsole` (`0x100bfdf0`,
+  registered at `0x1032fcd0`) asks `IsConsoleVisible` (slot 18); hidden, it jumps into
+  `showconsole`'s body (`0x100bfd50`), which returns under `-noconsole` and otherwise needs
+  any of: an engine check through `0x105001d8` `+0x154`, `con_enable` (its ConVar
+  `0x105108e8`, value through the parent at `+0x1c`, `+0x30`), `developer` (ConVar
+  `0x1068b938`, registered at `0x10336490`), `-console` or `-rpt`. The client keeps
+  `developer 1` (#897), so `showconsole` always goes on to `ShowConsole` (slot 16, here
+  `0x10217100`): `this->ActivateGameUI( )` through `+0xc` (slot 3, `0x10217cc0`), then the
+  panel's `Activate` through `g_pGameConsole` (`0x106b8a3c`) `+4`. `ActivateGameUI` returns at
+  once while bit 3 of `+0xc4` is set; otherwise it shows the GameUI panels, hides the client's
+  panel and tail-calls `IGameUI` `+0x18`, `CGameUI::OnGameUIActivated` in the client, which
+  sends `setpause nomsg` and then has `CBaseModPanel` open its menu
+  ([frontend.md](frontend.md), "How Esc pauses the game"). So the stock console's pause is that
+  activation, run inside the `toggleconsole` command the key's bind queued.
+- **What the client does.** `ConsoleTakeover::pause_game` calls the same `ActivateGameUI`
+  through `IEngineVGui::ActivateGameUI` (slot 3; 4 on Linux) when the client's console opens in
+  a running level whose GameUI is down. While it runs, and while the console that paused stays
+  open, the pause takeover's `m_keep_closed` keeps every menu closed, so only the pause
+  remains, as behind the stock panel. In a running level with no client screen up, the console
+  key's press is not taken at the window: it reaches `Key_Event`, its bind queues
+  `toggleconsole`, and the hooked `ShowConsole` opens the client's console and pauses from inside
+  that command, at the stock console's moment, behind the same key-state check. Elsewhere (a
+  client screen up, the GameUI already up, the menu) the shortcut opens the console at the
+  client's next frame as before; it pauses only in a running level with the GameUI down. Closing
+  a console that paused runs `gameui_hide` (`HideGameUI`, slot 15), as the stock `toggleconsole`
+  calls `HideGameUI` when it closes the panel and Esc does from the pause menu; a console opened
+  over the pause menu leaves the pause menu and its pause alone when it closes.
+- **Signature (Windows):** VMT slot 3 of `VEngineVGui001`
+  (`engine_signatures_t::engine_vgui_activate_game_ui_slot`), the slot `ShowConsole`,
+  `gameui_activate`'s callback and the key filter call.
+- **Signature (Linux):** slot 4 (#287): `ShowConsole` (slot 17, `0x58aed0` in `engine.so`)
+  calls its own `+0x10` before the panel's `vtable+8`, as recorded in "IEngineVGui::ShowConsole"
+  above (IDA 9). No Linux binary was on this host for #1016, so it wasn't opened again.
+- **How found:** `toggleconsole`'s string (`0x1036d064`) → its four references (the default
+  binds in `0x101979d0`, the bind handler `0x101a8310`, the registration `0x1032fcd0`) → the
+  callback's bytes → `showconsole`'s body → `ShowConsole` and `ActivateGameUI`; `con_enable`
+  and `developer` from their registrations.
+- **Evidence:** `search_strings` `ev_a8f28a0d3553` (`toggleconsole`), `ev_cad125c5f6cf`
+  (`con_enable`); `xrefs` `ev_2cdc61d647c4`, `ev_fe9a35206372`, `ev_6f52e6c9fa83`;
+  `procedure_pseudo_code` `ev_75b81fc3278a` (bind handler), `ev_120ca75219bf` (default binds),
+  `ev_f907d456b242` (`ActivateGameUI`); `read_bytes` `ev_5cdcdd8451a6` (registration),
+  `ev_f3b07b55a573` (`toggleconsole`), `ev_3f6eb3240668` (`showconsole`), `ev_79b6d0e57146`
+  (`-noconsole`, `-console`, `-rpt`), `ev_c4f8d56a271c` (`ShowConsole`), `ev_5472002b3f28`,
+  `ev_421aa679864a`, `ev_6c9ad99857d8` (the cvars); `procedure_assembly` `ev_3d6c393a6f29`
+  (`EngineVGui( )` returns `0x10443ea8`).
+- **Seen in the game:** `tests/game/console_pause.cfg` (Windows, hidden, 2026-12-11) in
+  `sp_a1_intro3`: before, "game running, game ui down"; after `toggleconsole` the client's
+  console open and "pause menu: closed, game paused, game ui up"; after its close "game
+  running, game ui down"; the same for `p2sr_console open`; opened and closed over the pause
+  menu, "open, game paused" stays.
+- **Confidence:** observed (Windows, static and in the game); Linux slot observed in #287
+  (static), not run.
+- **Status:** verified (Windows).
+- **Risks:** an engine update moving the slot: `pause_game` then calls the wrong method. The
+  slot sits between `IsGameUIVisible` (2) and the key filter (10), both in use and checked in
+  the game, so a reordering shows there first. Without the takeover's hooks (`p2sr_status` says why)
+  the client's console opens without pausing.
 
 ### IGameConsole (GameConsole004)
 

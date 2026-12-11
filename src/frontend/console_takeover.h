@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "events.h"
 #include "hook.h"
+#include "interfaces/engine.h"
 
 #include <atomic>
 #include <cstdint>
@@ -14,12 +15,15 @@ namespace p2sr {
 	// toggleconsole (what the console key is bound to) run the engine's
 	// IEngineVGui::ShowConsole, which activates the GameUI (pausing a level)
 	// and then the panel; a hook on that slot hands the request to the
-	// client's console instead, so the GameUI stays down and nothing pauses.
-	// A hook on the panel's own IGameConsole::Activate catches the other path
-	// to it, the engine's start-up -console, and a panel already up when the
-	// hooks go in is hidden. When the client's console doesn't take a request
-	// (its row is off, the UI can't draw), the stock path runs unchanged.
-	// Everything on the game thread.
+	// client's console instead. The client's console pauses a level as the
+	// stock one does (#1016): opening it calls pause_game( ), the same
+	// ActivateGameUI the stock ShowConsole calls first, from inside the hook
+	// when the console key's bind got there. A hook on the panel's own
+	// IGameConsole::Activate catches the other path to it, the engine's
+	// start-up -console (which doesn't pause in the stock game either), and a
+	// panel already up when the hooks go in is hidden. When the client's
+	// console doesn't take a request (its row is off, the UI can't draw), the
+	// stock path runs unchanged. Everything on the game thread.
 	class ConsoleTakeover {
 	public:
 		// the client's console was asked to show: true when it took the
@@ -61,6 +65,17 @@ namespace p2sr {
 			return m_show_console.installed( ) && m_activate.installed( );
 		}
 
+		// activates the GameUI exactly as the stock ShowConsole does before
+		// it shows its panel: the game's UI sends setpause nomsg, so a level
+		// pauses the stock console's way. activating( ) is true during the
+		// call, so the pause menu keeps closed: the console is what is up.
+		// true when the GameUI is up after it. call it only in a level.
+		bool pause_game( );
+
+		bool activating( ) const noexcept {
+			return m_activating;
+		}
+
 	private:
 		using method_fn_t = void( P2SR_THISCALL* )( void* self );
 
@@ -79,11 +94,13 @@ namespace p2sr {
 		bool hook( );
 		void fail( const char* why );
 
-		sources_t        m_sources{ };
-		VmtHook          m_show_console;
-		VmtHook          m_activate;
-		std::uint32_t    m_frames{ };
-		std::atomic_bool m_enabled{ true };
+		sources_t         m_sources{ };
+		sdk::IEngineVGui* m_engine_vgui{ };
+		bool              m_activating{ };
+		VmtHook           m_show_console;
+		VmtHook           m_activate;
+		std::uint32_t     m_frames{ };
+		std::atomic_bool  m_enabled{ true };
 	};
 
 }
