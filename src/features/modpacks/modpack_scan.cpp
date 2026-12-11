@@ -1,6 +1,7 @@
 #include "modpack_scan.h"
 
 #include "files.h"
+#include "sha256.h"
 #include "text.h"
 #include "vpk.h"
 
@@ -53,11 +54,14 @@ namespace p2sr::modpacks {
 		};
 
 		// what a modpack's folder holds: the loose files it packs (packed_loose
-		// and sound_file, each sorted) and its own VPKs, sorted.
+		// and sound_file, each sorted), its own VPKs, sorted, and every file
+		// in it for its manifest (#1013): the path as normalize_path spells
+		// it, and where it is.
 		struct pack_files_t {
-			std::vector< loose_file_t > m_loose;
-			std::vector< loose_file_t > m_sounds;
-			std::vector< pack_vpk_t >   m_vpks;
+			std::vector< loose_file_t >                       m_loose;
+			std::vector< loose_file_t >                       m_sounds;
+			std::vector< pack_vpk_t >                         m_vpks;
+			std::vector< std::pair< std::string, fs::path > > m_all;
 		};
 
 		// "<name>_000.vpk" to "<name>": an archive of a directory file's
@@ -140,6 +144,7 @@ namespace p2sr::modpacks {
 				const std::string relative = it->path( ).lexically_relative( folder ).generic_u8string( );
 				const std::string path     = normalize_path( relative.c_str( ) );
 				const bool        at_root  = path.find( '/' ) == std::string::npos;
+				files.m_all.emplace_back( path, it->path( ) );
 				if( phy_file( path ) )
 					refuse_phy( info, path );
 				if( at_root ) {
@@ -205,6 +210,7 @@ namespace p2sr::modpacks {
 			}
 
 			pack_files_t files;
+			files.m_all  = top_vpks;
 			files.m_vpks = group_vpks( std::move( top_vpks ) );
 			info.m_vpks  = files.m_vpks.size( );
 			return files;
@@ -317,6 +323,39 @@ namespace p2sr::modpacks {
 
 			mount.m_built = true;
 			return true;
+		}
+
+		// a file's SHA-256: the last scan's while its size and write time are
+		// the same, else read now. kept in result for the next scan; empty
+		// when it can't be read.
+		std::string cached_sha256( const scan_job_t& job, const fs::path& file, scan_result_t& result ) {
+			std::error_code           error;
+			const fs::directory_entry entry{ file, error };
+			hashed_file_t             hashed{ file.generic_u8string( ), entry.file_size( error ), write_stamp( entry, error ), {} };
+			if( error )
+				return { };
+
+			const auto found = std::lower_bound( job.m_hashes.begin( ), job.m_hashes.end( ), hashed.m_file, []( const hashed_file_t& left, const std::string& right ) {
+				return left.m_file < right;
+			} );
+			if( found != job.m_hashes.end( ) && found->m_file == hashed.m_file && found->m_size == hashed.m_size && found->m_stamp == hashed.m_stamp )
+				hashed.m_sha256 = found->m_sha256;
+			else if( !file_sha256( hashed.m_file, hashed.m_sha256 ) )
+				return { };
+
+			result.m_hashes.push_back( hashed );
+			return hashed.m_sha256;
+		}
+
+		// a mounted modpack's manifest and whether it is approved (#1013).
+		void check_approval( const scan_job_t& job, const pack_files_t& files, pack_info_t& info, scan_result_t& result ) {
+			for( const auto& [ path, where ] : files.m_all )
+				info.m_manifest.push_back( { path, cached_sha256( job, where, result ) } );
+			std::sort( info.m_manifest.begin( ), info.m_manifest.end( ), []( const manifest_file_t& left, const manifest_file_t& right ) {
+				return left.m_path < right.m_path;
+			} );
+			info.m_manifest_hash = manifest_hash( info.m_manifest );
+			info.m_approved      = approved( job.m_approved_list ? job.m_approved_list : approved_modpacks( ), info.m_name, info.m_manifest, info.m_approval );
 		}
 
 		// a file in the cache belongs to a mount at base: base itself (a
@@ -512,6 +551,8 @@ namespace p2sr::modpacks {
 			// being edited shows over the packed one. the sounds in a VPK of
 			// their own, so an edited material never takes out a VPK a sound
 			// may stream from.
+			check_approval( job, files, info, result );
+			const std::size_t first_mount = result.m_mounts.size( );
 			mount_loose( job, folder, cache, files.m_loose, false, info, result );
 			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
 
@@ -527,8 +568,13 @@ namespace p2sr::modpacks {
 					info.m_bytes += file.m_size;
 				result.m_mounts.push_back( std::move( mount ) );
 			}
+			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index )
+				result.m_mounts[ index ].m_approved = info.m_approved;
 			result.m_packs.push_back( std::move( info ) );
 		}
+		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ), []( const hashed_file_t& left, const hashed_file_t& right ) {
+			return left.m_file < right.m_file;
+		} );
 
 		// what is mounted now stays until the game thread takes it out.
 		clean_cache( cache, { &job.m_mounted, &result.m_mounts } );

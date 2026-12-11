@@ -38,6 +38,54 @@ namespace p2sr::modpacks {
 		return kept;
 	}
 
+	bool removal_only( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept {
+		std::size_t matched{ };
+		for( const mount_t& mount : before )
+			if( matched < after.size( ) && same_mount( mount, after[ matched ] ) )
+				++matched;
+
+		return matched == after.size( );
+	}
+
+	std::vector< std::size_t > leaving( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
+		std::vector< std::size_t > out;
+		if( removal_only( before, after ) ) {
+			std::size_t matched{ };
+			for( std::size_t index = 0; index < before.size( ); ++index ) {
+				if( matched < after.size( ) && same_mount( before[ index ], after[ matched ] ) )
+					++matched;
+				else
+					out.push_back( index );
+			}
+			return out;
+		}
+
+		const std::size_t kept = kept_tail( before, after );
+		for( std::size_t index = 0; index + kept < before.size( ); ++index )
+			out.push_back( index );
+		return out;
+	}
+
+	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
+		if( !removal_only( before, after ) )
+			return before;
+
+		const std::vector< std::size_t > out = leaving( before, after );
+		std::vector< mount_t >           now;
+		for( std::size_t index = 0; index < before.size( ); ++index )
+			if( before[ index ].m_streams || std::find( out.begin( ), out.end( ), index ) == out.end( ) )
+				now.push_back( before[ index ] );
+		return now;
+	}
+
+	std::vector< mount_t > approved_mounts( const std::vector< mount_t >& mounts ) {
+		std::vector< mount_t > approved;
+		for( const mount_t& mount : mounts )
+			if( mount.m_approved )
+				approved.push_back( mount );
+		return approved;
+	}
+
 	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
 		const auto old_winners = winners( before );
 		const auto new_winners = winners( after );
@@ -96,7 +144,7 @@ namespace p2sr::modpacks {
 	}
 
 	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
-	                   bool models_reload ) noexcept {
+	                   bool models_reload ) {
 		if( loading )
 			return wait_t::loading;
 		if( !map_loaded )
@@ -104,8 +152,9 @@ namespace p2sr::modpacks {
 
 		// mounts go to the head of the list, so everything in front of the
 		// ones that stay comes out, even to go back in.
-		const std::size_t kept = kept_tail( mounted, plan );
-		for( std::size_t index = 0; index + kept < mounted.size( ); ++index )
+		// only what comes out matters: in front of the ones that stay, or
+		// the ones taken out of the middle (removal_only).
+		for( const std::size_t index : leaving( mounted, plan ) )
 			if( mounted[ index ].m_streams )
 				return wait_t::streaming;
 		if( changes.m_models > 0 )

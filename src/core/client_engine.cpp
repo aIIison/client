@@ -85,7 +85,8 @@ namespace p2sr {
 		// modpacks mount through the bridge's file system once the engine is
 		// up; whether this OS has the slots for it is known at the first
 		// frame (connect_console). the page refreshes when a scan comes back,
-		// and the run badge follows what is mounted (#464).
+		// and the run badge follows what is mounted (#464): a modpack that
+		// isn't approved, whatever mounted it (#1013).
 		modpacks::modpacks_sources_t modpacks{ };
 		modpacks.m_config    = &m_config;
 		modpacks.m_events    = &m_events;
@@ -95,7 +96,7 @@ namespace p2sr {
 		modpacks.m_changed   = []( void* context ) {
             auto& client = *static_cast< Client* >( context );
             client.m_modpacks_page.refresh( );
-            client.m_run_mode.set_modpacks_mounted( client.m_modpacks.mounted( ) );
+            client.m_run_mode.set_unapproved_modpack( client.m_modpacks.unapproved_mounted( ) );
 		};
 		modpacks.m_changed_context = this;
 		// a change applied in a map loads the level again (#503): a chamber

@@ -122,6 +122,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/robot_switch.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp
+  src/features/modpacks/approved_modpacks.cpp
+  src/features/modpacks/modpack_approval.cpp
   src/features/modpacks/modpack_files.cpp
   src/features/modpacks/modpack_scan.cpp
   src/features/modpacks/modpacks.cpp

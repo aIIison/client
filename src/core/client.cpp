@@ -571,7 +571,7 @@ namespace p2sr {
 	}
 
 	run_status_t Client::run_status( ) const noexcept {
-		return run_mode::setup_run_status( m_mode, m_features, m_available, m_modpacks.mounted( ) );
+		return run_mode::setup_run_status( m_mode, m_features, m_available, !m_run_mode.unapproved_modpack( ).empty( ) );
 	}
 
 	// each feature member follows its row: one line per feature,
@@ -611,6 +611,8 @@ namespace p2sr {
 		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
+		// Run mode mounts approved modpacks only (#1013).
+		m_modpacks.set_approved_only( m_mode == run_mode_t::run );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );
 		// the matcher has no switch: off, it holds no set (the next map load

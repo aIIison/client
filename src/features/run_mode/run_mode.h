@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string>
 
 // run and practice mode (plan section 1, "Honest"): the run badge that says
 // how legal the setup is and why, the p2sr_mode command, and the check every
@@ -49,7 +50,7 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,     // a modpack is mounted (#464)
+		modpacks,     // a modpack the moderators haven't approved is mounted (#464, #1013)
 		test_mode,    // started with -p2sr_test, whose commands move and drive players (#978)
 		development,  // a development command was refused in this run, or on when it began (#978)
 		rules,        // a setting is outside the rules, now or earlier in the run going on (#978, #992)
@@ -100,33 +101,33 @@ namespace p2sr::run_mode {
 	const char* level_class( badge_level_t level ) noexcept;
 
 	// the reasons that keep an attempt from being saved or submitted. the
-	// unverified fixes and the modpacks awaiting approval only show on the
-	// badge: they are part of the client, whose approval is a separate
-	// matter (#415). test mode only shows too: its attempts never reach the
-	// boards anyway (cm::may_upload), and the game tests keep saving theirs
-	// in their own user data.
+	// unverified fixes only show on the badge: they are part of the client,
+	// whose approval is a separate matter (#415). test mode only shows too:
+	// its attempts never reach the boards anyway (cm::may_upload), and the
+	// game tests keep saving theirs in their own user data. a modpack that
+	// isn't approved counts (#1013).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) );
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
-	// native mod is loaded, whether a modpack is mounted, and the game's
-	// settings. an active pending_approval feature makes it "Unverified fixes
-	// on", except the modpacks row: modpacks count only while one is
-	// mounted, with their own reason (#464).
+	// native mod is loaded, whether a modpack that isn't approved is
+	// mounted, and the game's settings. an active pending_approval feature
+	// makes it "Unverified fixes on", except the modpacks row: modpacks count
+	// only by what is mounted (#464), and one that isn't approved makes the
+	// run not legal (#1013); approved ones leave it legal.
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,
 	                    bool                    unverified_mods,
-	                    bool                    modpacks_mounted,
+	                    bool                    unapproved_modpack,
 	                    const game_setup_t&     game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
-	// gives: the feature table's, with the modpacks row counted only while a
-	// modpack is mounted, mounted ones counting even while the row waits to
-	// take them out.
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted ) noexcept;
+	// gives: the feature table's without the modpacks row, and practice_only
+	// in Run mode while a modpack that isn't approved is mounted, even while
+	// it waits to come out (#1013).
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unapproved_modpack ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
@@ -224,9 +225,14 @@ namespace p2sr::run_mode {
 		// the server plugins loaded right now; map loads look again.
 		void set_plugins( bool loaded );
 
-		// whether a modpack is mounted right now; the client hands it in
-		// whenever the modpacks change.
-		void set_modpacks_mounted( bool mounted );
+		// the first modpack mounted right now that isn't approved, empty for
+		// none (#1013); the client hands it in whenever the modpacks change.
+		// p2sr_status names it.
+		void set_unapproved_modpack( const std::string& name );
+
+		const std::string& unapproved_modpack( ) const noexcept {
+			return m_modpack;
+		}
 
 		const badge_t& badge( ) const noexcept {
 			return m_badge;
@@ -307,7 +313,7 @@ namespace p2sr::run_mode {
 		void* m_cheats_context{ };
 		bool ( *m_development_on )( void* context ){ };
 		void*        m_development_context{ };
-		bool         m_modpacks{ };
+		std::string  m_modpack;
 		game_setup_t m_game{ };
 		badge_t      m_badge{ };    // no text yet: the first update always hands one out
 		std::uint8_t m_running{ };  // one bit per timer_kind_t with an attempt or run going

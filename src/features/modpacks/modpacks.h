@@ -75,6 +75,8 @@ namespace p2sr::modpacks {
 		// then never restarts the level, and applies at the next load. takes
 		// m_context; null for never.
 		bool ( *m_run_going )( void* context );
+		// the approved modpacks (#1013); null: the client's own list.
+		const approved_pack_t* m_approved_list{ };
 	};
 
 	class Modpacks {
@@ -101,6 +103,26 @@ namespace p2sr::modpacks {
 		bool enabled( ) const noexcept {
 			return m_enabled;
 		}
+
+		// Run mode (#1013): only approved modpacks are mounted. on, every
+		// other one comes out at once, what may stream a sound once no map
+		// is loaded, and a map is loaded again so nothing of them stays on
+		// screen; a switched-on one that isn't approved is listed as refused.
+		// off, they are mounted again.
+		void set_approved_only( bool on );
+
+		bool approved_only( ) const noexcept {
+			return m_approved_only;
+		}
+
+		// the first modpack mounted right now that isn't approved, or empty:
+		// what Run mode's badge checks, whatever the rest does (#1013).
+		std::string unapproved_mounted( ) const;
+
+		// p2sr_modpacks_manifest: a mounted modpack's manifest as an entry of
+		// the approved list (approved_modpacks.cpp). false for a modpack that
+		// isn't listed or whose files weren't read (it isn't on).
+		bool print_manifest( const std::string& name, print_fn_t print, void* context ) const;
 
 		// at least one modpack is in the game's file system right now, even
 		// while switched off and waiting to take it out; what the run badge
@@ -183,6 +205,12 @@ namespace p2sr::modpacks {
 		bool try_drop_sounds( const game_state_t& state );
 		// what the engine should have next, and what that changes.
 		void set_plan( std::vector< mount_t > plan );
+		// in a loaded map, takes out now what of a removal can come out
+		// (removal_now) and leaves the rest planned (#1013).
+		void take_out_now( AssetMounts& mounts, const game_state_t& state );
+		// each switched-on modpack's m_run_refusal, from the mode and its
+		// approval.
+		void mark_run_refusals( );
 		void save_order( );
 		void listen( );
 		void changed( );
@@ -193,22 +221,24 @@ namespace p2sr::modpacks {
 		// modpacks are active, and nothing otherwise.
 		void update_watch( );
 
-		modpacks_sources_t          m_sources{ };
-		setting_id_t                m_order_setting{ invalid_setting };
-		std::vector< pack_order_t > m_order;
-		std::vector< pack_info_t >  m_packs;
-		std::vector< mount_t >      m_mounted;         // what the engine has, first wins
-		std::vector< mount_t >      m_plan;            // what it should have
-		changes_t                   m_changes;         // what the plan changes
-		std::vector< std::string >  m_sounds_pending;  // changed sounds to drop, sorted
-		std::uint32_t               m_menu_frames{ };  // frames in a row with no map loaded
-		std::uint32_t               m_generation{ };
-		std::string                 m_state;
-		bool                        m_installed{ };
-		bool                        m_enabled{ };
-		bool                        m_listening{ };
-		bool                        m_plan_pending{ };
-		bool                        m_rescan{ };  // asked again while a scan ran
+		modpacks_sources_t           m_sources{ };
+		setting_id_t                 m_order_setting{ invalid_setting };
+		std::vector< pack_order_t >  m_order;
+		std::vector< pack_info_t >   m_packs;
+		std::vector< mount_t >       m_mounted;         // what the engine has, first wins
+		std::vector< mount_t >       m_plan;            // what it should have
+		changes_t                    m_changes;         // what the plan changes
+		std::vector< std::string >   m_sounds_pending;  // changed sounds to drop, sorted
+		std::uint32_t                m_menu_frames{ };  // frames in a row with no map loaded
+		std::uint32_t                m_generation{ };
+		std::string                  m_state;
+		bool                         m_installed{ };
+		bool                         m_enabled{ };
+		bool                         m_listening{ };
+		bool                         m_plan_pending{ };
+		bool                         m_rescan{ };  // asked again while a scan ran
+		bool                         m_approved_only{ };
+		std::vector< hashed_file_t > m_hashes;  // the last mounting scan's, for the next
 		// a change waits for the level's shutdown: its listener is on, and
 		// the level was asked to load again (or that couldn't be asked).
 		bool m_level_end_listening{ };

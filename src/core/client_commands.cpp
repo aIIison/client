@@ -459,6 +459,13 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
+		// a mounted modpack's manifest as an entry of the approved list
+		// (#1013), for the maintainers adding one the moderators approved.
+		client.m_engine.add_command( "p2sr_modpacks_manifest", "Print a mounted modpack's files and hashes as an approved list entry: p2sr_modpacks_manifest <name>.",
+		                             []( const sdk::CCommand& command ) {
+			                             if( !g_client.m_modpacks.print_manifest( command.Arg( 1 ), &console_print_line, nullptr ) )
+				                             console_print( "[p2sr] modpacks: %s isn't a mounted modpack (switch it on in Practice mode first)\n", command.Arg( 1 ) );
+		                             } );
 		// the Modpacks page over whatever shows, for the game test that clicks
 		// its switch through p2sr_ui_probe (#488).
 		client.m_engine.add_command( "p2sr_modpacks_page", "Open the Modpacks page.", []( const sdk::CCommand& ) {

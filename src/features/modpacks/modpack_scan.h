@@ -1,5 +1,6 @@
 #pragma once
 
+#include "modpack_approval.h"
 #include "modpack_files.h"
 
 #include <cstddef>
@@ -40,27 +41,50 @@ namespace p2sr::modpacks {
 		// page says why and which file.
 		std::string m_refused_file;  // the first .phy, in path order
 		std::string m_refusal;       // the reason with that file; empty when mountable
+		// its content (#1013), read when it is mounted: every file's path
+		// and hash, their manifest_hash, and whether that is on the approved
+		// list; m_approval says why not. empty, and not approved, for a pack
+		// that isn't mounted.
+		manifest_t  m_manifest;
+		std::string m_manifest_hash;
+		bool        m_approved{ };
+		std::string m_approval;
+		// in Run mode, why it isn't mounted though it is on: it isn't
+		// approved. set by Modpacks, not the scan.
+		std::string m_run_refusal;
+	};
+
+	// a file the scan hashed, kept so the next scan hashes only what changed:
+	// where it is on disk, its size and write time when it was read.
+	struct hashed_file_t {
+		std::string   m_file;
+		std::uint64_t m_size{ };
+		std::int64_t  m_stamp{ };
+		std::string   m_sha256;
 	};
 
 	inline constexpr const char* refusal_reason{ "contains collision files (.phy), which modpacks can't change" };
 
 	// what a scan asks for.
 	struct scan_job_t {
-		std::string                 m_packs_folder;   // <user data>/modpacks
-		std::string                 m_cache_folder;   // <user data>/cache/modpacks: the built and copied VPKs
-		std::vector< pack_order_t > m_order;          // the saved order
-		std::vector< mount_t >      m_mounted;        // what is mounted now: kept, and reused when unchanged
-		std::uint32_t               m_generation{ };  // the last build's number
-		bool                        m_list_only{ };   // read the list, build and mount nothing
+		std::string                  m_packs_folder;      // <user data>/modpacks
+		std::string                  m_cache_folder;      // <user data>/cache/modpacks: the built and copied VPKs
+		std::vector< pack_order_t >  m_order;             // the saved order
+		std::vector< mount_t >       m_mounted;           // what is mounted now: kept, and reused when unchanged
+		std::uint32_t                m_generation{ };     // the last build's number
+		bool                         m_list_only{ };      // read the list, build and mount nothing
+		std::vector< hashed_file_t > m_hashes;            // the last scan's, sorted by m_file
+		const approved_pack_t*       m_approved_list{ };  // null: approved_modpacks( )
 	};
 
 	// what a scan found and built.
 	struct scan_result_t {
-		std::vector< pack_order_t > m_order;   // the saved order with the modpacks found
-		std::vector< pack_info_t >  m_packs;   // in that order
-		std::vector< mount_t >      m_mounts;  // what to mount, first wins
-		std::uint32_t               m_generation{ };
-		std::string                 m_error;  // the folder itself couldn't be read
+		std::vector< pack_order_t >  m_order;   // the saved order with the modpacks found
+		std::vector< pack_info_t >   m_packs;   // in that order
+		std::vector< mount_t >       m_mounts;  // what to mount, first wins
+		std::uint32_t                m_generation{ };
+		std::string                  m_error;   // the folder itself couldn't be read
+		std::vector< hashed_file_t > m_hashes;  // every file hashed, sorted by m_file
 	};
 
 	// the modpacks in folder with a name valid_pack_name takes, sorted: its
@@ -70,7 +94,8 @@ namespace p2sr::modpacks {
 
 	// the order merged with the modpacks found, every enabled one scanned
 	// (its loose materials and models built into a VPK, its loose sounds
-	// into another, its own VPKs copied, each when it changed), and the
+	// into another, its own VPKs copied, each when it changed, and every
+	// file hashed for its manifest, again only when it changed), and the
 	// cache's VPKs that nothing mounts deleted.
 	scan_result_t scan( const scan_job_t& job );
 

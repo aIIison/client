@@ -160,9 +160,13 @@ namespace p2sr::tests {
 			line_t     lines[ preflight::max_lines ]{ };
 			const bool legal = lines_for( stock_setup( 0 ), lines ) == 0;
 
-			const std::size_t count = lines_for( stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) ), lines );
+			// a modpack that isn't approved counts, named (#1013).
+			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) );
+			copy_text( setup.m_modpack, "textures" );
+			const std::size_t count = lines_for( setup, lines );
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
-			       text_is( lines[ 2 ].m_title, "Unverified fixes on" ) && !lines[ 2 ].m_counts && text_is( lines[ 3 ].m_title, "Modpacks loaded" ) && !lines[ 3 ].m_counts;
+			       text_is( lines[ 2 ].m_title, "Modpack not approved" ) && lines[ 2 ].m_counts && text_is( lines[ 2 ].m_note, "textures isn't approved for runs, so this run won't count." ) &&
+			       text_is( lines[ 3 ].m_title, "Unverified fixes on" ) && !lines[ 3 ].m_counts;
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
