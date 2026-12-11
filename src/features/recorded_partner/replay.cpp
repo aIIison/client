@@ -859,10 +859,11 @@ namespace p2sr::recorded_partner {
 			drop.m_checked = false;
 		}
 		for( press_pair_t& pair : m_pairs ) {
-			pair.m_own_mover   = { };
-			pair.m_other_mover = { };
-			pair.m_pressed_from = pair.m_pressed_at = -1;
-			pair.m_presses                          = 0;
+			pair.m_own_mover    = { };
+			pair.m_other_mover  = { };
+			pair.m_pressed_from = -1;
+			pair.m_pressed_at   = -1;
+			pair.m_presses      = 0;
 		}
 		report_outcomes( );
 		reset_outcomes( 0 );

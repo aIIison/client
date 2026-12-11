@@ -1827,7 +1827,11 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			// the ball it catches at 690 flies from 630, 10 units a tick
 			// (600 a second) along -y, a packet every 3 ticks.
-			partner_held_t ball{ 109, 690, 695, { }, -2, 0, 688, { } };
+			partner_held_t ball{ };
+			ball.m_entity = 109;
+			ball.m_from   = 690;
+			ball.m_to     = 695;
+			ball.m_moved  = 688;
 			for( std::int32_t tick = 630; tick <= 688; tick += 3 ) {
 				demos::demo_moment_t place{ };
 				place.m_tick     = tick;
@@ -1895,6 +1899,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
+
 					const std::int32_t moves = world.m_moves;
 					replay.follow( at, partner, 0, false );
 					if( world.m_moves != moves && world.m_moved_at < 0 )
@@ -1917,11 +1922,12 @@ namespace p2sr::tests {
 			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
 				replay_demo_t run;
 				runs = replay_of( folder, "129453", "129454", 1, run );
+
 				const auto caught = std::find_if( run.m_held.begin( ), run.m_held.end( ), []( const partner_held_t& one ) {
 					return one.m_from >= 1715 && one.m_from <= 1730;
 				} );
-				runs = runs && caught != run.m_held.end( ) && std::strcmp( caught->m_name, "ball_fake" ) == 0 && flight_start( run, *caught, start, velocity ) &&
-				       start.m_tick < caught->m_from;
+
+				runs = runs && caught != run.m_held.end( ) && std::strcmp( caught->m_name, "ball_fake" ) == 0 && flight_start( run, *caught, start, velocity ) && start.m_tick < caught->m_from;
 				if( runs )
 					std::printf( "    ball flight: ball_fake caught at %d flies from run tick %d at %.0f %.0f %.0f\n", caught->m_from, start.m_tick,
 					             static_cast< double >( start.m_position.m_x ), static_cast< double >( start.m_position.m_y ),
@@ -1954,11 +1960,13 @@ namespace p2sr::tests {
 			own.m_open     = 643;
 			own.m_close    = 700;
 			own.m_position = { 60.0f, 0.0f, 60.0f };
+
 			demos::gate_t other = own;
 			copy_text( other.m_name, sizeof( other.m_name ), "lever_b-knob" );
 			other.m_open     = 650;
 			other.m_close    = 705;
 			other.m_position = { 900.0f, 0.0f, 60.0f };
+
 			demos::gate_t door = other;
 			copy_text( door.m_name, sizeof( door.m_name ), "exit_door" );
 			door.m_open  = 655;
@@ -1972,7 +1980,8 @@ namespace p2sr::tests {
 			const bool  line = press_command( "lever_a-knob", command ) && command == R"(cmd1 script {EntFire("lever_a-knob","Open","",0,null)})" && !press_command( "a\"b", command );
 			// the other's first: a step hold before its use, for the other's.
 			replay_demo_t first = demo;
-			first.m_gates[ 1 ].m_open = 636;
+
+			first.m_gates[ 1 ].m_open  = 636;
 			first.m_gates[ 1 ].m_close = 691;
 			std::vector< run_hold_t > holds;
 			run_holds( first, holds );
@@ -1982,10 +1991,10 @@ namespace p2sr::tests {
 
 			// the game: our levers 70 and 71; a press (Open) swings ours.
 			struct lever_world_t {
-				float                      m_own{ };    // its pitch
-				float                      m_other{ };  // the other's
-				std::int32_t               m_other_at{ -1 };  // the run tick the other's swings at
-				std::int32_t               m_now{ };
+				float                       m_own{ };         // its pitch
+				float                       m_other{ };       // the other's
+				std::int32_t                m_other_at{ -1 };  // the run tick the other's swings at
+				std::int32_t                m_now{ };
 				std::vector< std::int32_t > m_presses;  // run ticks
 				std::int32_t                m_last{ };  // the last run tick it got to
 			};
@@ -2003,9 +2012,9 @@ namespace p2sr::tests {
 					auto& game = *static_cast< lever_world_t* >( context );
 					if( index != 70 && index != 71 )
 						return false;
-					entity         = { };
-					entity.m_class = "func_door_rotating";
-					entity.m_name  = index == 70 ? "lever_a-knob" : "LEVER_B-knob";
+					entity          = { };
+					entity.m_class  = "func_door_rotating";
+					entity.m_name   = index == 70 ? "lever_a-knob" : "LEVER_B-knob";
 					entity.m_angles = { index == 70 ? game.m_own : game.m_other, 180.0f, 0.0f };
 					return true;
 				};
@@ -2017,8 +2026,9 @@ namespace p2sr::tests {
 					}
 					return true;
 				};
-				Replay replay;
 				replay_demo_t played = run ? *run : demo;
+
+				Replay replay;
 				replay.set_sources( sources, "test" );
 				replay.use( played, 0 );
 				replay.clear_holds( );
@@ -2074,10 +2084,7 @@ namespace p2sr::tests {
 					const char*  m_other;
 					std::int32_t m_slot;
 				};
-				constexpr run_t runs_of[]{ { "184544", "184545", 1 }, { "184545", "184544", 0 }, { "111780", "111781", 1 }, { "111781", "111780", 0 }, { "67591", "67590", 1 },
-					                       { "67590", "67591", 0 },   { "156179", "156180", 1 }, { "156180", "156179", 0 }, { "131850", "131849", 1 }, { "131849", "131850", 0 },
-					                       { "160257", "160256", 1 }, { "160256", "160257", 0 }, { "95164", "95163", 1 },   { "95163", "95164", 0 },   { "124194", "124195", 1 },
-					                       { "124195", "124194", 0 }, { "129453", "129454", 1 }, { "129454", "129453", 0 }, { "85067", "85066", 1 },   { "85066", "85067", 0 } };
+				constexpr run_t runs_of[]{ { "184544", "184545", 1 }, { "184545", "184544", 0 }, { "111780", "111781", 1 }, { "111781", "111780", 0 }, { "67591", "67590", 1 }, { "67590", "67591", 0 }, { "156179", "156180", 1 }, { "156180", "156179", 0 }, { "131850", "131849", 1 }, { "131849", "131850", 0 }, { "160257", "160256", 1 }, { "160256", "160257", 0 }, { "95164", "95163", 1 }, { "95163", "95164", 0 }, { "124194", "124195", 1 }, { "124195", "124194", 0 }, { "129453", "129454", 1 }, { "129454", "129453", 0 }, { "85067", "85066", 1 }, { "85066", "85067", 0 } };
 				for( const run_t& one : runs_of ) {
 					replay_demo_t run;
 					if( !replay_of( folder, one.m_one, one.m_other, one.m_slot, run ) ) {
@@ -2089,11 +2096,9 @@ namespace p2sr::tests {
 					// orange presses both levers, 2b at 1992 and 2a at 2002;
 					// blue never uses anything.
 					const bool orange = std::strcmp( one.m_one, "129453" ) == 0;
-					const bool right  = orange ? pairs.size( ) == 2 && std::strcmp( pairs[ 0 ].m_own.m_name, "lever_2b-push_button_knob" ) == 0 &&
-					                                 std::strcmp( pairs[ 0 ].m_other.m_name, "lever_2a-push_button_knob" ) == 0 && pairs[ 0 ].m_use == 1992 &&
-					                                 !pairs[ 0 ].m_theirs && std::strcmp( pairs[ 1 ].m_own.m_name, "lever_2a-push_button_knob" ) == 0 &&
-					                                 pairs[ 1 ].m_use == 2002 && !pairs[ 1 ].m_theirs
-					                               : pairs.empty( );
+					bool       right  = pairs.empty( );
+					if( orange )
+						right = pairs.size( ) == 2 && std::strcmp( pairs[ 0 ].m_own.m_name, "lever_2b-push_button_knob" ) == 0 && std::strcmp( pairs[ 0 ].m_other.m_name, "lever_2a-push_button_knob" ) == 0 && pairs[ 0 ].m_use == 1992 && !pairs[ 0 ].m_theirs && std::strcmp( pairs[ 1 ].m_own.m_name, "lever_2a-push_button_knob" ) == 0 && pairs[ 1 ].m_use == 2002 && !pairs[ 1 ].m_theirs;
 					for( const press_pair_t& pair : pairs )
 						std::printf( "    press together: %s presses %s at %d (open %d to %d) with %s (open %d to %d)\n", one.m_one, pair.m_own.m_name, pair.m_use,
 						             pair.m_own.m_open, pair.m_own.m_close, pair.m_other.m_name, pair.m_other.m_open, pair.m_other.m_close );

@@ -270,10 +270,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_from;
 		std::int32_t                        m_to;
 		std::vector< demos::demo_moment_t > m_path;
-		std::int32_t                        m_ours{ -2 };   // our index; -1 none, -2 not looked for yet
-		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
-		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
-		std::vector< demos::demo_moment_t > m_coming{ };    // caught in flight: its places before the pickup (carried_t::m_coming)
+		std::int32_t                        m_ours{ -2 };     // our index; -1 none, -2 not looked for yet
+		std::int32_t                        m_off{ };         // ticks in a row ours was away from the player's hands
+		std::int32_t                        m_moved{ -1 };    // the run's last tick it moved before the pickup (carried_t::m_moved)
+		std::vector< demos::demo_moment_t > m_coming{ };      // caught in flight: its places before the pickup (carried_t::m_coming)
 		char                                m_name[ 64 ]{ };  // its m_iName (carried_t::m_name)
 		bool                                m_flown{ };       // ours was put on its flight this level (Replay::fly)
 	};
@@ -634,7 +634,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_waited;   // server ticks waited there
 		bool          m_open;     // done with: let go, or passed without waiting
 		bool          m_waiting;  // the run got there before it was done with
-		bool          m_twin{ };    // a mover with a twin (has_twin): watched
+		bool          m_twin{ };  // a mover with a twin (has_twin): watched
 		watched_t     m_mover{ };
 	};
 
@@ -712,7 +712,7 @@ namespace p2sr::recorded_partner {
 	struct press_pair_t {
 		demos::gate_t m_own{ };
 		demos::gate_t m_other{ };
-		std::int32_t  m_use{ };  // the run's tick of its use
+		std::int32_t  m_use{ };     // the run's tick of its use
 		bool          m_theirs{ };  // the other player pressed its twin
 		// in our game:
 		watched_t    m_own_mover{ };
@@ -1067,7 +1067,7 @@ namespace p2sr::recorded_partner {
 		float                        m_pulled_by{ };
 		std::uint32_t                m_syncs{ };
 		std::uint32_t                m_placed{ };
-		std::vector< replay_hold_t > m_holds;             // by run tick
+		std::vector< replay_hold_t > m_holds;  // by run tick
 		std::vector< press_pair_t >  m_pairs;
 		std::int32_t                 m_shift{ };          // the server ticks waited
 		std::int32_t                 m_clock_tick{ -1 };  // the run's tick follow last played

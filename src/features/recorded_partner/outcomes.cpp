@@ -377,8 +377,10 @@ namespace p2sr::recorded_partner {
 		if( ticks <= 0.0f )
 			return false;
 		const float per_second = flight_ticks_per_second / ticks;
-		velocity = { ( next->m_position.m_x - start.m_position.m_x ) * per_second, ( next->m_position.m_y - start.m_position.m_y ) * per_second,
-		             ( next->m_position.m_z - start.m_position.m_z ) * per_second };
+
+		velocity.m_x = ( next->m_position.m_x - start.m_position.m_x ) * per_second;
+		velocity.m_y = ( next->m_position.m_y - start.m_position.m_y ) * per_second;
+		velocity.m_z = ( next->m_position.m_z - start.m_position.m_z ) * per_second;
 		return true;
 	}
 

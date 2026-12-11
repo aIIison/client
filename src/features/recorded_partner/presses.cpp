@@ -184,9 +184,9 @@ namespace p2sr::recorded_partner {
 			if( server_tick - pair.m_pressed_from < pair.m_own.m_open - pair.m_use + press_late ||
 			    ( pair.m_pressed_at >= 0 && server_tick - pair.m_pressed_at < press_gap ) )
 				continue;
-			const watched_t& own   = pair.m_own_mover;
-			const watched_t& other = pair.m_other_mover;
-			const bool       moved = own.m_moved >= pair.m_pressed_from - press_late;
+			const watched_t&   own   = pair.m_own_mover;
+			const watched_t&   other = pair.m_other_mover;
+			const bool         moved = own.m_moved >= pair.m_pressed_from - press_late;
 			const std::int32_t lead  = std::max( pair.m_other.m_open - pair.m_own.m_open, 0 );
 			const bool         late  = moved && other.m_moved > own.m_moved + lead + pair_slack && other.m_moved > pair.m_pressed_at;
 			if( moved && !late )
