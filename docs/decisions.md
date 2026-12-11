@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · Settings reads from the game's own settings to the client's
+**Decision:** Settings is regrouped so the basic game settings come first (Video, Audio,
+Controls), then the client's own pages in the order a runner reaches for them, then the mods,
+General and About, and each row sits on the page a player would look in. A page added later takes
+its place by adding its id to one order list.
+**Means:** the navigation, search results and the Page Up / Page Down turns follow `nav_order`
+in `features/settings/settings_layout.h`: Video, Audio, Controls, HUD & crosshair, Timer & splits,
+Demos & boards, Practice, Triggers, Custom actions (#1061), Performance, Mods, Modpacks, Mod
+settings, General, About. Prevent EHM moves to the EHM section on Practice. Rows keep their
+setting names, saved values, binds and conditions (#1058). The wiki's Settings page lists the
+order.
+
 ### 2026-12-11 · maintainer · A development build can go back to a real build from the menu
 **Decision:** a player running a development build may pick, from the menu, to install the newest
 published release, or the newest pre-release when pre-releases are included. A development build

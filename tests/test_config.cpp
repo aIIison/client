@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "settings/settings_layout.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -135,6 +136,26 @@ namespace p2sr::tests {
 			const file_settings_t settings = add_file_settings( config );
 			return !config.toggle( settings.m_timer ) && config.toggle( settings.m_restart ) && config.integer( settings.m_limit ) == 0 &&
 			       config.decimal( settings.m_opacity ) == 0.1f && config.text( settings.m_url ) == url && config.key( settings.m_key ) == 42;
+		}
+
+		// a file from before Settings was regrouped (#1058): the rows that
+		// moved keep their names, so their saved values still load, and each
+		// now shows where the layout puts it.
+		bool test_config_before_regroup( ) {
+			TempFolder folder{ "config_before_regroup" };
+			write_file( folder.file( config_file_name ), "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
+			Config config;
+			if( !config.load( folder.path( ) ) )
+				return false;
+
+			const setting_id_t ehm   = config.add( { "feature_prevent_ehm", "client", "Fixes", "Prevent EHM", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			const bool         kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
+			const bool         shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 && std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
+			                   std::strcmp( settings::layout_pages[ settings::section_page( "EHM" ) ].m_id, "practice" ) == 0 &&
+			                   std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
+			return kept && shown;
 		}
 
 		// a version 1 file with profile sections loads the challenge mode
@@ -419,6 +440,7 @@ namespace p2sr::tests {
 		    { "config_listeners", test_config_listeners },
 		    { "config_files", test_config_files },
 		    { "config_old_profiles", test_config_old_profiles },
+		    { "config_before_regroup", test_config_before_regroup },
 		    { "config_unknown_kept", test_config_unknown_kept },
 		    { "config_corrupt", test_config_corrupt },
 		    { "config_newer", test_config_newer },

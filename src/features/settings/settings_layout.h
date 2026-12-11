@@ -16,8 +16,8 @@ namespace p2sr::settings {
 		const char* m_label;  // as the navigation shows it
 	};
 
-	// the list's pages, in the navigation's order; a page without rows
-	// isn't shown.
+	// the list's pages, in the list's own order (the navigation's is
+	// nav_order below); a page without rows isn't shown.
 	inline constexpr layout_page_t layout_pages[]{
 	    { "timer", "Timer & splits" },
 	    { "practice", "Practice" },
@@ -30,6 +30,34 @@ namespace p2sr::settings {
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
 	inline constexpr std::size_t general_page{ 5 };
 	inline constexpr std::size_t mods_page{ 6 };
+
+	// the navigation's order, by page id: the game's own settings first
+	// (Video, Audio, Controls), then the client's by how often a runner
+	// opens them, then the mods, General and About. It covers every page,
+	// the list's and the ones other features add (SettingsScreen::add_page),
+	// so a page is put in its place by adding its id here. A page with no
+	// id here goes before About. An id with no page is skipped.
+	inline constexpr const char* nav_order[]{
+	    "video",
+	    "audio",
+	    "controls",
+	    "hud",
+	    "timer",
+	    "demos",
+	    "practice",
+	    "triggers",
+	    "custom_actions",
+	    "performance",
+	    "mods",
+	    "modpacks",
+	    "mod_settings",
+	    "general",
+	    "about",
+	};
+	inline constexpr std::size_t nav_count{ sizeof( nav_order ) / sizeof( nav_order[ 0 ] ) };
+
+	// a page's place in nav_order; a page it doesn't name has About's.
+	std::size_t nav_rank( const char* id ) noexcept;
 
 	// the section a client row shows under: the layout's for its name, then
 	// for its section, else its own section ("General" for none).
