@@ -314,6 +314,16 @@ namespace p2sr {
 			    },
 			    nullptr );
 		} );
+		// p2sr_demo_settings: the client settings outside the console a demo
+		// starting now records (#1020), with each picture's BLAKE3, for
+		// verifiers and the game tests; the Settings page shows them to players.
+		client.m_engine.add_command( "p2sr_demo_settings", "Print the crosshair and portal indicator settings a demo records, with each picture's file and BLAKE3.", []( const sdk::CCommand& ) {
+			g_client.m_demo_stamps.print_settings(
+			    []( void*, const char* line ) {
+				    console_print( "[p2sr] demo setting: %s\n", line );
+			    },
+			    nullptr );
+		} );
 		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
 		// playback controls and the CM browser's watch flow, for the game
 		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"

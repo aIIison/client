@@ -201,7 +201,8 @@ namespace p2sr::demos {
 			                       stamps->m_pending_count = 0;
 		                       },
 		                       this );
-		if( !added ) {
+		Config* const config = m_sources.m_settings.m_config;
+		if( !added || ( config && !config->add_listener( &on_setting, this ) ) ) {
 			events.remove_listeners( this );
 			m_sources = { };
 			return false;
@@ -229,6 +230,8 @@ namespace p2sr::demos {
 	void DemoStamps::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		if( m_sources.m_settings.m_config )
+			m_sources.m_settings.m_config->remove_listener( &on_setting, this );
 		if( m_sources.m_sink ) {
 			m_sources.m_sink->set_variable_listener( nullptr, nullptr );
 			m_sources.m_sink->set_file_listener( { } );
@@ -501,6 +504,7 @@ namespace p2sr::demos {
 			    static_cast< DemoStamps* >( context )->write( stamp::variable( name, value ) );
 		    },
 		    this );
+		write_settings( );
 		m_files_written = false;
 		if( m_files_ready.load( std::memory_order_acquire ) )
 			write_files( );
@@ -623,6 +627,24 @@ namespace p2sr::demos {
 
 	void DemoStamps::on_timer_finish( void* context, const timer_finish_event_t& event ) {
 		static_cast< DemoStamps* >( context )->speedrun( true, event.m_ticks );
+	}
+
+	// every recorded client setting, with the pictures they draw.
+	void DemoStamps::write_settings( ) {
+		std::vector< stamp::MessageWriter > messages;
+		all_setting_messages( m_sources.m_settings, messages );
+		for( const stamp::MessageWriter& message : messages )
+			write( message );
+	}
+
+	void DemoStamps::on_setting( void* context, setting_id_t setting ) {
+		auto* stamps = static_cast< DemoStamps* >( context );
+		if( !stamps->m_recording )
+			return;
+		std::vector< stamp::MessageWriter > messages;
+		setting_messages( stamps->m_sources.m_settings, setting, messages );
+		for( const stamp::MessageWriter& message : messages )
+			stamps->write( message );
 	}
 
 	void DemoStamps::on_variable( void* context, const char* name, const char* value ) {

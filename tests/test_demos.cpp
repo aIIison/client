@@ -2191,6 +2191,115 @@ namespace p2sr::tests {
 			return installed && named && waited && snapshot && quiet && queued && stopped && entries && summarized && removed;
 		}
 
+		// #1020: the client settings outside the console go into every demo
+		// file: each at the start, a change at its tick, a picture with its
+		// file's BLAKE3; the console command prints the same; editing a
+		// recorded value breaks the signature.
+		bool test_setting_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder  folder{ "setting_stamps" };
+			const std::string first_picture  = folder.file( "cross.png" );
+			const std::string second_picture = folder.file( "other.PNG" );
+			write_file( first_picture, "first picture" );
+			write_file( second_picture, "second picture" );
+
+			static const setting_choice_t styles[]{ { "classic", "Classic" }, { "dot", "Dot" } };
+			Config                        config;
+			config.add( { "crosshair_style", "client", "Crosshair", "Style", "Style.", setting_type_t::choice, 0.0, 0.0, 0.0, "classic", styles, std::size( styles ) } );
+			config.add( { "crosshair_size", "client", "Crosshair", "Size", "Size.", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr } );
+			config.add( { "crosshair_scale_x", "client", "Crosshair", "Scale", "Scale.", setting_type_t::decimal, 1.5, 0.0, 4.0, nullptr } );
+			config.add( { "crosshair_picture", "client", "Crosshair", "Picture", "Picture.", setting_type_t::text, 0.0, 0.0, 0.0, "cross" } );
+			config.add( { "unrelated", "client", "Other", "Other", "Other.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources{ };
+			sources.m_events         = &events;
+			sources.m_sink           = &sink;
+			sources.m_version        = "test";
+			sources.m_client_library = os::executable_path( );
+			sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+			};
+			sources.m_settings.m_config  = &config;
+			sources.m_settings.m_names   = { "crosshair_style", "crosshair_size", "crosshair_scale_x", "crosshair_picture" };
+			sources.m_settings.m_context = &config;
+			// the files resolve inside the test's folder.
+			static std::string picture_folder;
+			picture_folder             = folder.path( );
+			sources.m_settings.m_files = []( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
+				if( std::strcmp( setting, "crosshair_picture" ) != 0 )
+					return;
+				const auto&       config = *static_cast< const Config* >( context );
+				const std::string name   = config.text( config.find( setting ) ) == std::string{ "cross" } ? "cross.png" : "other.PNG";
+				files.push_back( { name, picture_folder + "/" + name } );
+			};
+			const bool installed = stamps.install( sources );
+
+			// before any demo, the command prints what one would record.
+			std::string printed;
+			stamps.print_settings(
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &printed );
+			blake3_digest_t first_hash{ }, second_hash{ };
+			file_blake3( first_picture, first_hash );
+			file_blake3( second_picture, second_hash );
+			const bool listed = printed.find( "crosshair_style = classic" ) != std::string::npos && printed.find( "crosshair_size = 6" ) != std::string::npos &&
+			                    printed.find( "crosshair_scale_x = 1.5" ) != std::string::npos &&
+			                    printed.find( "picture crosshair_picture = cross.png " + blake3_hex( first_hash ) ) != std::string::npos && printed.find( "unrelated" ) == std::string::npos;
+
+			// a file starts: every setting; changes at their ticks, the
+			// unrecorded one nothing.
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick = 20;
+			config.set_integer( config.find( "crosshair_size" ), 9 );
+			config.set_toggle( config.find( "unrelated" ), true );
+			sink.m_tick = 25;
+			config.set_text( config.find( "crosshair_picture" ), "other" );
+			const std::string path = folder.file( "demo.dem" );
+			sink.m_tick            = 30;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			stamp::report_t report;
+			const bool      read = stamp::read_file( path, report ) && stamp::valid( report );
+			std::size_t     start{ }, changes{ };
+			bool            size_change{ }, picture_start{ }, picture_change{ };
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type != stamp::message_setting && entry.m_type != stamp::message_picture )
+					continue;
+				start += entry.m_change ? 0 : 1;
+				changes += entry.m_change ? 1 : 0;
+				size_change    = size_change || ( entry.m_change && entry.m_tick == 20 && entry.m_name == "crosshair_size" && entry.m_value == "9" );
+				picture_start  = picture_start || ( !entry.m_change && entry.m_type == stamp::message_picture && entry.m_value == "cross.png " + blake3_hex( first_hash ) );
+				picture_change = picture_change || ( entry.m_change && entry.m_tick == 25 && entry.m_type == stamp::message_picture && entry.m_value == "other.PNG " + blake3_hex( second_hash ) );
+			}
+			const bool recorded = read && start == 5 && changes == 3 && size_change && picture_start && picture_change;
+
+			// editing a recorded value ("9" to "8") fails the signature.
+			std::string       bytes = read_text( path );
+			const std::size_t at    = bytes.find( std::string( "crosshair_size\0"
+			                                                      "9",
+			                                                   16 ) );
+			stamp::report_t   edited;
+			bool              refused{ };
+			if( at != std::string::npos ) {
+				bytes[ at + 15 ] = '8';
+				write_file( path, bytes );
+				refused = stamp::read_file( path, edited ) && edited.m_signed == stamp::signed_t::invalid;
+			}
+
+			if( !( installed && listed && recorded && refused ) )
+				std::printf( "  installed=%d listed=%d recorded=%d (%d, %u %u %d %d %d) refused=%d\n%s", installed, listed, recorded, read, static_cast< unsigned >( start ),
+				             static_cast< unsigned >( changes ), size_change, picture_start, picture_change, refused, printed.c_str( ) );
+			return installed && listed && recorded && refused;
+		}
+
 		// #717: what the recording player did, from the packets and the user
 		// commands between them.
 		bool test_demo_values( ) {
@@ -2403,6 +2512,7 @@ namespace p2sr::tests {
 		    { "demos stamp signature keys", test_stamp_signature_keys },
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
+		    { "demos setting stamps", test_setting_stamps },
 		};
 	}
 

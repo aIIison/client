@@ -7,6 +7,7 @@
 #include "game_profile.h"
 #include "os.h"
 #include "platform_signatures.h"
+#include "text.h"
 #include "ui_backend.h"
 #include "version.h"
 
@@ -182,6 +183,41 @@ namespace p2sr {
 		// whether this session is a game test run (#978).
 		stamp_sources.m_test_mode = []( void* context ) {
 			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
+		};
+		// the crosshair's and the portal indicator's options, kept outside
+		// the console, and the pictures they draw (#1020).
+		stamp_sources.m_settings.m_config  = &m_config;
+		stamp_sources.m_settings.m_names   = { crosshair::style_setting, crosshair::size_setting, crosshair::gap_setting, crosshair::thickness_setting,
+		                                       crosshair::outline_setting, crosshair::colour_setting, crosshair::alpha_setting, crosshair::centre_dot_setting,
+		                                       crosshair::hidden_setting, crosshair::quickhud_style_setting, crosshair::blue_setting, crosshair::orange_setting,
+		                                       crosshair::picture_setting, crosshair::quickhud_picture_setting };
+		stamp_sources.m_settings.m_context = this;
+		stamp_sources.m_settings.m_files   = []( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
+            const auto&        client = *static_cast< const Client* >( context );
+            const bool         single = std::strcmp( setting, crosshair::picture_setting ) == 0;
+            const setting_id_t id     = client.m_config.find( setting );
+            const std::string  choice = id == invalid_setting ? std::string{ } : client.m_config.text( id );
+            if( ( !single && std::strcmp( setting, crosshair::quickhud_picture_setting ) != 0 ) || choice.empty( ) || choice == crosshair::shapes_choice )
+                return;
+            const std::filesystem::path folder = std::filesystem::u8path( client.m_user_data ) / crosshair::pictures_folder;
+            if( !single ) {
+                // a picture set: a folder of one picture per side and state.
+                for( const auto& side : crosshair::set_files ) {
+                    for( const char* file : side )
+                        files.push_back( { choice + "/" + file, ( folder / std::filesystem::u8path( choice ) / file ).u8string( ) } );
+                }
+                return;
+            }
+            // a picture: "<choice>.png", the extension in any case.
+            std::error_code error;
+            for( std::filesystem::directory_iterator entry{ folder, error }, end; !error && entry != end; entry.increment( error ) ) {
+                const std::string name = entry->path( ).filename( ).u8string( );
+                if( name.size( ) == choice.size( ) + 4 && name.compare( 0, choice.size( ), choice ) == 0 && equal_without_case( name.c_str( ) + choice.size( ), ".png" ) ) {
+                    files.push_back( { name, entry->path( ).u8string( ) } );
+                    return;
+                }
+            }
+            files.push_back( { choice + ".png", ( folder / std::filesystem::u8path( choice + ".png" ) ).u8string( ) } );
 		};
 		require( m_demo_stamps.install( stamp_sources ), "demo stamps unavailable: no room for their event listeners" );
 		demos::demos_sources_t demo_sources{ };

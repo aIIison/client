@@ -62,6 +62,8 @@ namespace p2sr::demos::stamp {
 		message_timer       = 0x24,  // "<event> <UTC time> <fields>", see timer_text
 		message_badge       = 0x25,  // the run badge's level class, its reasons ("; " between them, or "none")
 		message_test_mode   = 0x26,  // "on" or "off": the session is a game test run (-p2sr_test)
+		message_setting     = 0x27,  // name, value: a client setting outside the console, every one at the start, then each change
+		message_picture     = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
 	};
 
 	// what a loaded-plugin entry is.
@@ -143,6 +145,8 @@ namespace p2sr::demos::stamp {
 	MessageWriter text_message( message_t type, const char* value ) noexcept;
 	MessageWriter pair_message( message_t type, const char* first, const char* second ) noexcept;
 	MessageWriter variable( const char* name, const char* value ) noexcept;
+	MessageWriter setting( const char* name, const char* value ) noexcept;
+	MessageWriter picture( const char* setting, const char* file, const blake3_digest_t& digest ) noexcept;
 	MessageWriter client( std::uint32_t binaries_crc, const char* build, const char* version ) noexcept;
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
