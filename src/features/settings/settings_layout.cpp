@@ -24,7 +24,6 @@ namespace p2sr::settings {
 		    { "Recorded partner", 1 },
 		    { "HUD", 2 },
 		    { "Crosshair", 2 },
-		    { "Portal gun", 2 },
 		    { "Demos", 3 },
 		    { "Leaderboards", 3 },
 		    { "Performance fixes", 4 },
@@ -33,6 +32,8 @@ namespace p2sr::settings {
 		    { "Console", general_page },
 		    { "Chat", general_page },
 		    { "Updates", general_page },
+		    // the portal gun's look sits with the field of view it's drawn at.
+		    { "Portal gun", video_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.
@@ -89,6 +90,13 @@ namespace p2sr::settings {
 		}
 
 		return nav_count - 1;
+	}
+
+	std::size_t layout_page( const char* id ) noexcept {
+		std::size_t page = 0;
+		while( id && page < layout_page_count && std::strcmp( id, layout_pages[ page ].m_id ) != 0 )
+			++page;
+		return id ? page : layout_page_count;
 	}
 
 	const char* shown_section( const setting_info_t& info ) noexcept {

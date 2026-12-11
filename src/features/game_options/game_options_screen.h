@@ -14,7 +14,11 @@
 // the Video, Audio and Controls pages in Settings (#142, #424): one document
 // (screens/game_options/game_options.rml) added as a screen per page, all
 // bound to the "game_options" data model. Values are read when a page opens
-// and nothing runs while the pages are closed. All calls on the game thread.
+// and nothing runs while the pages are closed. A page lists the client's own
+// rows of its sections after the game's options (#1064): Settings shows them
+// as on its list (SettingsScreen::show_page_rows), this page keeps their
+// places in its sub-sections, its keyboard's order and its search. All calls
+// on the game thread.
 namespace p2sr::game_options {
 	class GameOptionsScreen {
 	public:
@@ -109,7 +113,8 @@ namespace p2sr::game_options {
 		// the focus between the page's rows (Home and End to its ends), Left
 		// and Right change the focused row's value, Enter or Space toggles
 		// it, opens its list or waits for a key, Delete resets it (clears a
-		// key row), Shift+Enter opens a number's Key & conditions, Page Up
+		// key row), Shift+Enter opens a number's Key & conditions (a client
+		// row's menu, as on Settings' list), Page Up
 		// and Page Down scroll to the previous or next sub-section and on to
 		// the pages around (#902), Ctrl+Z undoes. Shift steps a number by ten. While a new
 		// video mode is on trial Enter keeps it and Escape goes back; Escape
@@ -149,6 +154,17 @@ namespace p2sr::game_options {
 		// the focused row: Left or Right (direction), and Enter.
 		void change( std::int32_t direction, bool shift );
 		void activate( bool shift );
+
+		// a key on the focused row when it is a client row: Settings acts
+		// on it. false for any other row.
+		bool client_key( std::int32_t key, bool shift );
+
+		// a press on a client row: the keyboard's focus goes there, without
+		// its ring, as on the page's own rows.
+		void press_client( setting_id_t setting );
+
+		// the shown page's client rows, as it opens.
+		void show_client_rows( );
 
 		// the next (1) or previous (-1) sub-section, past the page's ends
 		// to the next page.

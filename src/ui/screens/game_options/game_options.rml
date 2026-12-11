@@ -5,6 +5,7 @@
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17, #424). One
@@ -38,6 +39,13 @@
 		undo_text) until its line runs out; a new resolution or display mode
 		asks to be kept (trial_shown) and goes back when its line runs out.
 		Each line's animation ends in an event; a flip restarts it.
+		The client's own rows of the page's sections (#1064, row.client: Video's
+		Portal gun) come after the game's options. The game_options rows keep
+		their places in the sub-sections, the keyboard's order and the search,
+		and show nothing; the rows themselves are Settings' (page_rows), in the
+		settings model and the list's own row markup (settings_row.rml), with
+		its menu, binds, dropdown and value bar. Their headings' spy sections
+		count on from the page's own (page_first_section).
 	-->
 	<style>
 		/* each page's document shows only its own page: its body names its
@@ -80,6 +88,32 @@
 		/* a row without a default keeps the place, so the controls line up. */
 		.option .reset.none {
 			visibility: hidden;
+		}
+
+		/* the client's rows (Settings' own, in its model) go with the search
+		   as the page's own rows do, and fade back in after it. */
+		.settings-list.searching .page-row {
+			display: none;
+			opacity: 0;
+		}
+
+		/* Settings' value bar for those rows lies over the bar as the page's
+		   own does; the layer under it takes no clicks. */
+		.bar-layer {
+			position: absolute;
+			top: 0dp;
+			bottom: 0dp;
+			left: 0dp;
+			right: 0dp;
+			pointer-events: none;
+		}
+
+		.bar-layer .value-bind {
+			pointer-events: auto;
+		}
+
+		.bar-layer .value-bind.hidden {
+			pointer-events: none;
 		}
 
 		/* a key row: each key with its own remove, then add and clear. */
@@ -216,6 +250,7 @@
 				<div class="button small" data-event-click="restore()">Restore defaults</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<template src="p2sr-value-bind"/>
+				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
 					<div class="button compact" data-event-click="cancel()">Cancel</div>
@@ -233,13 +268,13 @@
 				</div>
 			</div>
 
-			<div class="settings-list page-turn" data-class-turned="turned">
+			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap option-row" data-class-hidden="searching" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading ? row.section : -1">
-					<div class="owner-heading" data-if="row.heading">{{ row.label }}</div>
-					<div class="empty-state swap" data-if="row.heading" data-class-hidden="row.note == ''">{{ row.note }}</div>
-					<div class="setting option" number-row="" data-if="!row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
+				<div class="swap option-row" data-class-hidden="searching" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1">
+					<div class="owner-heading" data-if="row.heading &amp;&amp; !row.client">{{ row.label }}</div>
+					<div class="empty-state swap" data-if="row.heading &amp;&amp; !row.client" data-class-hidden="row.note == ''">{{ row.note }}</div>
+					<div class="setting option" number-row="" data-if="!row.heading &amp;&amp; !row.client" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
@@ -271,6 +306,7 @@
 						</div>
 					</div>
 				</div>
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + page_first_section"><template src="p2sr-settings-row"/></div>
 			</div>
 			<div class="hints settings-hints">
 				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>

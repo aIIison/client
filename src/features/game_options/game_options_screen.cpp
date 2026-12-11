@@ -21,6 +21,7 @@ namespace p2sr::game_options {
 		    { "section", ui_value_t::integer, offsetof( option_row_t, m_section ), 0 },
 		    { "kind", ui_value_t::integer, offsetof( option_row_t, m_kind ), 0 },
 		    { "heading", ui_value_t::toggle, offsetof( option_row_t, m_heading ), 0 },
+		    { "client", ui_value_t::toggle, offsetof( option_row_t, m_client ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( option_row_t, m_on ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( option_row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( option_row_t, m_conflict ), 0 },
@@ -67,6 +68,11 @@ namespace p2sr::game_options {
 			return *static_cast< GameOptionsScreen* >( context );
 		}
 
+		// a client row's setting (GameOptionsModel::client_setting): none for -1.
+		setting_id_t setting_of( std::int32_t id ) noexcept {
+			return id < 0 ? invalid_setting : static_cast< setting_id_t >( id );
+		}
+
 		// whether a list differs from the copy last shown, which it then
 		// becomes.
 		template < typename entry_t >
@@ -96,6 +102,20 @@ namespace p2sr::game_options {
 		m_settings = &settings;
 		m_shown_rows.reserve( GameOptionsModel::max_rows );
 		m_shown_sections.reserve( GameOptionsModel::max_sections );
+
+		// the client's rows on these pages (#1064) are Settings' own: the
+		// model keeps their places, Settings shows them, and a press on one
+		// moves the keyboard's focus there.
+		m_model.set_client_rows(
+		    []( void* context, page_t page, settings::search_add_fn_t add, void* sink ) {
+			    screen_of( context ).m_settings->page_entries( page_ids[ static_cast< std::size_t >( page ) ], add, sink );
+		    },
+		    this );
+		settings.set_page_press(
+		    []( void* context, setting_id_t setting ) {
+			    screen_of( context ).press_client( setting );
+		    },
+		    this );
 
 		// a choice row's dropdown picks and steps through the model, as the
 		// rows' other controls do.
@@ -296,7 +316,12 @@ namespace p2sr::game_options {
 
 		read_display_sizes( );
 		m_model.refresh( );
+		show_client_rows( );
 		publish( );
+	}
+
+	void GameOptionsScreen::show_client_rows( ) {
+		m_settings->show_page_rows( page_ids[ static_cast< std::size_t >( m_page ) ], m_model.own_sections( static_cast< page_t >( m_page ) ) );
 	}
 
 	void GameOptionsScreen::remove( ) {
@@ -305,6 +330,7 @@ namespace p2sr::game_options {
 
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_settings->set_page_press( nullptr, nullptr );
 		m_settings->unbind_navigation( m_handle );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
@@ -348,6 +374,10 @@ namespace p2sr::game_options {
 		if( sections > 0 && m_settings->subsection( m_handle ) >= sections )
 			m_settings->spy_subsection( m_handle, sections - 1 );
 
+		// the client's rows show the page's focus and highlight (#1064).
+		m_settings->focus_page_row( setting_of( m_model.client_setting( m_focus ) ), m_focus_shown );
+		m_settings->highlight_page_row( setting_of( m_model.client_setting( m_highlight ) ) );
+
 		m_capturing   = m_model.capturing( );
 		m_undo_shown  = m_model.can_undo( );
 		m_trial_shown = m_model.video_trial( );
@@ -381,6 +411,8 @@ namespace p2sr::game_options {
 				publish( );
 			} else if( m_values.showing( ) ) {
 				m_values.close( );
+			} else if( m_settings->values( ).showing( ) ) {
+				m_settings->values( ).close( );
 			} else if( m_settings->search( ).searching( ) ) {
 				m_settings->end_search( );
 			} else {
@@ -390,7 +422,7 @@ namespace p2sr::game_options {
 		}
 
 		// a field's keys are its own, and the search lists its matches.
-		if( m_editing || m_values.showing( ) || m_model.capturing( ) || m_settings->search( ).searching( ) )
+		if( m_editing || m_values.showing( ) || m_settings->values( ).showing( ) || m_model.capturing( ) || m_settings->search( ).searching( ) )
 			return;
 
 		if( control ) {
@@ -432,6 +464,8 @@ namespace p2sr::game_options {
 			activate( shift );
 			break;
 		case ui_key::del:
+			if( client_key( key, shift ) )
+				break;
 			if( m_focus >= 0 && !m_model.clear_key( static_cast< std::size_t >( m_focus ) ) )
 				m_model.reset( static_cast< std::size_t >( m_focus ) );
 			publish( );
@@ -450,7 +484,7 @@ namespace p2sr::game_options {
 	// the focused row's value: a switch off (Left) or on (Right), a number
 	// or a list a step down or up (a number ten with Shift).
 	void GameOptionsScreen::change( std::int32_t direction, bool shift ) {
-		if( m_focus < 0 )
+		if( m_focus < 0 || client_key( direction < 0 ? ui_key::left : ui_key::right, shift ) )
 			return;
 
 		const auto option = static_cast< std::size_t >( m_focus );
@@ -487,7 +521,7 @@ namespace p2sr::game_options {
 	// Enter on the focused row: a switch flips, a list opens, a key row
 	// waits for a key; Shift+Enter on a number opens Key & conditions.
 	void GameOptionsScreen::activate( bool shift ) {
-		if( m_focus < 0 )
+		if( m_focus < 0 || client_key( ui_key::enter, shift ) )
 			return;
 
 		const auto option = static_cast< std::size_t >( m_focus );
@@ -515,6 +549,27 @@ namespace p2sr::game_options {
 			publish( );
 			return;
 		}
+	}
+
+	bool GameOptionsScreen::client_key( std::int32_t key, bool shift ) {
+		if( m_model.client_setting( m_focus ) < 0 )
+			return false;
+
+		// Settings acts on the row, which already has the focus.
+		m_focus_shown = true;
+		publish( );
+		m_settings->page_row_key( key, shift );
+		return true;
+	}
+
+	void GameOptionsScreen::press_client( setting_id_t setting ) {
+		const std::int32_t option = m_model.client_option( static_cast< std::int32_t >( setting ) );
+		if( option < 0 || option == m_focus )
+			return;
+
+		m_focus       = option;
+		m_focus_shown = false;
+		publish( );
 	}
 
 	std::int32_t GameOptionsScreen::sections_of( std::int32_t page ) const noexcept {
@@ -608,6 +663,7 @@ namespace p2sr::game_options {
 
 		read_display_sizes( );
 		m_model.refresh( );
+		show_client_rows( );
 
 		take_pending_bind( );
 		publish_opened( );
@@ -706,6 +762,9 @@ namespace p2sr::game_options {
 		m_model.revert_video( );
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_settings->menu( ).close( );
+		m_settings->dropdown( ).close( );
+		m_settings->values( ).close( );
 		m_settings->end_search( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
@@ -731,6 +790,7 @@ namespace p2sr::game_options {
 
 		if( verb == "refresh" ) {
 			m_model.refresh( );
+			show_client_rows( );
 			publish( );
 			line( std::to_string( *m_model.row_count( ) ) + " rows" );
 		} else if( verb == "check" ) {

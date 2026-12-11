@@ -65,7 +65,7 @@ namespace p2sr::settings {
 	}
 
 	SettingsScreen::SettingsScreen( Config& config, Ui& ui )
-	    : m_config( config ), m_ui( ui ), m_model( config ) {
+	    : m_config( config ), m_ui( ui ), m_model( config ), m_page_model( config, true ) {
 	}
 
 	SettingsScreen::~SettingsScreen( ) {
@@ -77,11 +77,13 @@ namespace p2sr::settings {
 
 	// a setting changed: the list shows it at once while Settings shows, else
 	// it's worked out once when something next reads it (#763). a config
-	// reload changes many settings, and the list's documents are big.
+	// reload changes many settings, and the list's documents are big. A game
+	// page's few rows show it at once while that page shows (#1064).
 	void SettingsScreen::on_config_changed( void* context, setting_id_t ) {
 		auto* screen = static_cast< SettingsScreen* >( context );
 		if( !screen->m_ui.showing( screen_id ) ) {
 			screen->m_stale = true;
+			screen->publish_page_rows( );
 			return;
 		}
 
@@ -95,6 +97,70 @@ namespace p2sr::settings {
 
 		m_stale = false;
 		m_model.rebuild( );
+	}
+
+	void SettingsScreen::publish_page_rows( ) {
+		if( m_handle == invalid_model || m_page_rows < 0 || !m_ui.showing( m_pages[ static_cast< std::size_t >( m_page_rows ) ].m_screen ) )
+			return;
+
+		m_page_model.rebuild( );
+		m_ui.dirty( m_handle, "page_rows" );
+	}
+
+	SettingsModel& SettingsScreen::shown_model( ) noexcept {
+		const bool page = m_page_rows >= 0 && m_ui.showing( m_pages[ static_cast< std::size_t >( m_page_rows ) ].m_screen );
+		return page ? m_page_model : m_model;
+	}
+
+	bool SettingsScreen::show_page_rows( const char* id, std::int32_t first_section ) {
+		m_page_rows = -1;
+		for( std::size_t index = 0; id && index < m_page_count; ++index ) {
+			if( std::strcmp( m_pages[ index ].m_id, id ) == 0 )
+				m_page_rows = static_cast< std::int32_t >( index );
+		}
+		m_page_first_section = first_section;
+		const bool shown     = m_page_model.show_page( id );
+		if( m_handle != invalid_model ) {
+			m_ui.dirty( m_handle, "page_rows" );
+			m_ui.dirty( m_handle, "page_first_section" );
+		}
+		return shown;
+	}
+
+	void SettingsScreen::page_entries( const char* id, search_add_fn_t add, void* sink ) const {
+		m_page_model.search_entries( id, add, sink );
+	}
+
+	void SettingsScreen::focus_page_row( setting_id_t setting, bool shown ) {
+		if( m_page_model.focused( ) == setting && m_page_model.showing_focus( ) == ( shown && setting != invalid_setting ) )
+			return;
+
+		m_page_model.set_focus( setting, shown );
+		if( m_handle != invalid_model )
+			m_ui.dirty( m_handle, "page_rows" );
+	}
+
+	void SettingsScreen::highlight_page_row( setting_id_t setting ) {
+		// the list's own highlight is the list's while it shows.
+		const std::int32_t highlight = setting == invalid_setting ? -1 : static_cast< std::int32_t >( setting );
+		if( m_ui.showing( screen_id ) || m_highlight == highlight )
+			return;
+
+		m_highlight = highlight;
+		if( m_handle != invalid_model )
+			m_ui.dirty( m_handle, "highlight" );
+	}
+
+	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {
+		// the page moved the focus there with its keys, so it shows.
+		const setting_id_t setting = m_page_model.focused( );
+		if( setting == invalid_setting )
+			return false;
+
+		m_page_model.set_focus( setting, true );
+		if( row_action( m_page_model, key, shift ) )
+			publish( );
+		return true;
 	}
 
 	void SettingsScreen::publish( ) {
@@ -117,6 +183,7 @@ namespace p2sr::settings {
 		m_ui.dirty( m_handle, "jump_serial" );
 		m_ui.dirty( m_handle, "capturing" );
 		m_ui.dirty( m_handle, "highlight" );
+		publish_page_rows( );
 		publish_search( );
 	}
 
@@ -252,45 +319,51 @@ namespace p2sr::settings {
 		case ui_key::page_down:
 			turn_section( key == ui_key::page_up ? -1 : 1 );
 			return;
-		default: {
-			// the rest act on the focused row; a press first shows which.
-			const setting_id_t    setting = m_model.focused( );
-			const setting_info_t* info    = m_config.info( setting );
-			if( !info )
+		default:
+			if( !row_action( m_model, key, shift ) )
 				return;
-			if( !m_model.showing_focus( ) ) {
-				m_model.set_focus( setting, true );
-				break;
-			}
-
-			const bool enter = key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::space;
-			if( key == ui_key::left || key == ui_key::right ) {
-				const std::int32_t direction = key == ui_key::left ? -1 : 1;
-				if( info->m_type == setting_type_t::toggle ) {
-					if( ( m_config.saved( setting ) != 0.0 ) != ( direction > 0 ) )
-						m_model.toggle( setting );
-				} else {
-					m_model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
-				}
-			} else if( key == ui_key::del ) {
-				m_model.reset( setting );
-			} else if( enter && shift ) {
-				m_menu.open( setting );
-				return;
-			} else if( enter && info->m_type == setting_type_t::toggle ) {
-				m_model.toggle( setting );
-			} else if( enter && info->m_type == setting_type_t::choice ) {
-				m_dropdown.open( static_cast< std::int32_t >( setting ) );
-				return;
-			} else if( enter && info->m_type == setting_type_t::key ) {
-				m_model.begin_capture( setting );
-			} else {
-				return;
-			}
-		}
 		}
 
 		publish( );
+	}
+
+	bool SettingsScreen::row_action( SettingsModel& model, std::int32_t key, bool shift ) {
+		// the rest act on the focused row; a press first shows which.
+		const setting_id_t    setting = model.focused( );
+		const setting_info_t* info    = m_config.info( setting );
+		if( !info )
+			return false;
+		if( !model.showing_focus( ) ) {
+			model.set_focus( setting, true );
+			return true;
+		}
+
+		const bool enter = key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::space;
+		if( key == ui_key::left || key == ui_key::right ) {
+			const std::int32_t direction = key == ui_key::left ? -1 : 1;
+			if( info->m_type == setting_type_t::toggle ) {
+				if( ( m_config.saved( setting ) != 0.0 ) != ( direction > 0 ) )
+					model.toggle( setting );
+			} else {
+				model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
+			}
+		} else if( key == ui_key::del ) {
+			model.reset( setting );
+		} else if( enter && shift ) {
+			m_menu.open( setting );
+			return false;
+		} else if( enter && info->m_type == setting_type_t::toggle ) {
+			model.toggle( setting );
+		} else if( enter && info->m_type == setting_type_t::choice ) {
+			m_dropdown.open( static_cast< std::int32_t >( setting ) );
+			return false;
+		} else if( enter && info->m_type == setting_type_t::key ) {
+			model.begin_capture( setting );
+		} else {
+			return false;
+		}
+
+		return true;
 	}
 
 	void SettingsScreen::turn_section( std::int32_t direction ) {
@@ -330,7 +403,11 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button ) {
-		m_model.set_focus( setting, false );
+		// a game page's row: that page's focus moves there too.
+		SettingsModel& model = shown_model( );
+		model.set_focus( setting, false );
+		if( &model == &m_page_model && m_page_press )
+			m_page_press( m_page_press_context, setting );
 		m_menu.press( setting, button );
 		publish( );
 	}
@@ -733,6 +810,8 @@ namespace p2sr::settings {
 		dropdown.m_context = this;
 
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.listed_count( ) ) &&
+		             m_ui.bind_list( m_handle, "page_rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_page_model.rows( ), sizeof( row_t ), m_page_model.listed_count( ) ) &&
+		             m_ui.bind_integer( m_handle, "page_first_section", &m_page_first_section ) &&
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_integer( m_handle, "list_page", &m_list_page ) &&
@@ -839,7 +918,7 @@ namespace p2sr::settings {
 		event( "reset_section", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t heading{ -1 };
-			if( argument_number( arguments, count, heading ) && heading >= 0 && screen->m_model.reset_section( static_cast< std::size_t >( heading ) ) )
+			if( argument_number( arguments, count, heading ) && heading >= 0 && screen->shown_model( ).reset_section( static_cast< std::size_t >( heading ) ) )
 				screen->publish( );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
@@ -877,7 +956,7 @@ namespace p2sr::settings {
 			if( !action.m_open && !slot )
 				slot = &action;
 		}
-		if( !slot || !m_model.set_heading_button( section, open ? label : "" ) )
+		if( !slot || !m_model.set_heading_button( section, open ? label : "" ) || !m_page_model.set_heading_button( section, open ? label : "" ) )
 			return false;
 
 		copy_text( slot->m_section, section );
@@ -889,7 +968,7 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::set_heading_image( const char* section, const char* source ) {
-		if( !m_model.set_heading_image( section, source ) )
+		if( !m_model.set_heading_image( section, source ) || !m_page_model.set_heading_image( section, source ) )
 			return false;
 		if( m_handle != invalid_model )
 			publish( );

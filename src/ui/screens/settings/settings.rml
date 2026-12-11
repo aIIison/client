@@ -5,10 +5,13 @@
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="settings_row.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
-		metadata through the 'settings' data model (features/settings): kind 0
+		metadata through the 'settings' data model (features/settings), in
+		the p2sr-settings-row template (settings_row.rml), which the game
+		pages' client rows share (#1064): kind 0
 		is the view's heading (a section or a mod), 1 a section heading, 2 a
 		setting; type is the setting type (0 toggle, 1
 		integer, 2 decimal, 3 text, 4 key, 5 choice, a dropdown: ui/dropdown.h).
@@ -44,54 +47,6 @@
 		they show. Those pages share this screen-group, so moving between
 		them switches in place, without a fade.
 	-->
-	<style>
-		.row-tag {
-			margin-left: 8dp;
-			vertical-align: middle;
-		}
-
-		/* a row's menu (#609, Key & conditions): the theme's dropdown list
-		   under the row's controls, right-aligned with them; above them when
-		   there is no room below (keep-on-screen, #903). Its anchor is an
-		   empty box as tall as the controls that takes no place among them. */
-		.setting-controls {
-			position: relative;
-		}
-
-		.row-menu {
-			position: absolute;
-			top: 0dp;
-			bottom: 0dp;
-			right: 0dp;
-			width: 0dp;
-		}
-
-		.row-menu-list {
-			top: 100%;
-			margin-top: 4dp;
-			left: auto;
-			right: 0dp;
-			width: 260dp;
-		}
-
-		.row-menu-heading {
-			display: block;
-			padding: 8dp 10dp 4dp 10dp;
-		}
-
-		.row-menu-item img {
-			width: 14dp;
-			height: 14dp;
-			margin-right: 8dp;
-			vertical-align: middle;
-			opacity: 0;
-			transition: opacity 0.12s quadratic-out;
-		}
-
-		.row-menu-item img.checked {
-			opacity: 1;
-		}
-	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="settings-page">
@@ -121,54 +76,7 @@
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor">
-					<div class="row spread owner-heading" data-if="row.kind == 0">
-						<span>{{ row.label }}</span>
-						<div class="heading-buttons">
-							<div class="button small reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)">Reset section</div>
-							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
-						</div>
-					</div>
-					<div class="row spread section-heading" data-if="row.kind == 1">
-						<span class="eyebrow">{{ row.label }}</span>
-						<div class="heading-buttons">
-							<div class="button small reset-section" data-class-unchanged="!row.changed" data-event-click="reset_section(row.index)">Reset section</div>
-							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)"><label-tween data-attr-text="row.button"/></div>
-						</div>
-					</div>
-					<div class="empty-state reveal" data-if="row.kind != 2" data-class-hidden="row.note == ''">{{ row.note }}</div>
-					<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
-					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
-						<div class="setting-text">
-							<div class="setting-label"><keep-in-view data-attrif-on="row.focused"/>{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
-							<div class="setting-description">{{ row.description }}</div>
-							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
-							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
-						</div>
-						<div class="setting-controls">
-							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">−</div>
-							<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
-							<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
-							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
-							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
-							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
-							<div class="row-menu">
-								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
-									<keep-on-screen data-attrif-on="menu_owner == row.id"/>
-									<div class="row-menu-about">Where this setting acts, and keys that change it.</div>
-									<div data-for="item : menu_items">
-										<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
-										<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
-									</div>
-								</div>
-							</div>
-							<div class="button small icon-button reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip"><span>Reset</span></span></div>
-
-						</div>
-					</div>
-				</div>
+				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 			</div>
 
 			<div class="hints settings-hints">

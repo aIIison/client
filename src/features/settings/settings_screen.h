@@ -195,20 +195,59 @@ namespace p2sr::settings {
 		}
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
-		// SettingsModel::set_row_state.
+		// SettingsModel::set_row_state. The game pages' rows too.
 		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
 			m_model.set_row_state( row_state, context );
+			m_page_model.set_row_state( row_state, context );
 		}
 		void set_heading_state( SettingsModel::heading_state_fn_t heading_state, void* context ) noexcept {
 			m_model.set_heading_state( heading_state, context );
+			m_page_model.set_heading_state( heading_state, context );
 		}
 
 		// the rows' menus (#609): each row's offers and tag
 		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
-		// changes.
+		// changes. The game pages' rows too.
 		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context, const RowMenu::source_t& source ) noexcept {
 			m_model.set_row_menu( row_menu, context );
+			m_page_model.set_row_menu( row_menu, context );
 			m_menu.set_source( source );
+		}
+
+		// the client's rows on the game's own pages (#1064): the sections the
+		// layout puts on Video, Audio or Controls (layout_page_t::m_game),
+		// which that page's document shows after the game's options in the
+		// list's own row markup (screens/settings/settings_row.rml), bound
+		// into this "settings" model as "page_rows" (their headings' spy
+		// sections counted from "page_first_section"). Every event of those
+		// rows is the list's own: their menu, binds, dropdown and value
+		// bar are the same. The page owns the keyboard's focus and the
+		// highlight and hands them over (focus_page_row, highlight_page_row,
+		// page_row_key); a press on a row goes to its page_press.
+		//
+		// show_page_rows shows a page's rows, by its add_page id, as it
+		// opens; false when it has none. page_entries lists them for the
+		// page's own search and focus order (SettingsModel::search_entries).
+		bool show_page_rows( const char* id, std::int32_t first_section );
+		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
+		void focus_page_row( setting_id_t setting, bool shown );
+		void highlight_page_row( setting_id_t setting );
+
+		// a key on the focused page row, as on the list: Left and Right
+		// change it, Enter or Space switches it, opens its list or binds a
+		// key, Delete resets it, Shift+Enter opens its menu. false without
+		// a focused row.
+		bool page_row_key( std::int32_t key, bool shift );
+
+		using page_press_fn_t = void ( * )( void* context, setting_id_t setting );
+		void set_page_press( page_press_fn_t press, void* context ) noexcept {
+			m_page_press         = press;
+			m_page_press_context = context;
+		}
+
+		// the game pages' rows as they show.
+		const SettingsModel& page_model( ) const noexcept {
+			return m_page_model;
 		}
 
 		// a toggle bind's press (#609): the row's switch, as a click on it
@@ -248,6 +287,14 @@ namespace p2sr::settings {
 			m_values.set_capture( capture, context );
 		}
 
+		// the bar edit_values opens, on the list or a game page's rows.
+		const ValueBind& values( ) const noexcept {
+			return m_values;
+		}
+		ValueBind& values( ) noexcept {
+			return m_values;
+		}
+
 		// that bind's key going down or up: the value press_value gives,
 		// as typing it does. false for a setting that is no number, or is
 		// locked.
@@ -275,9 +322,16 @@ namespace p2sr::settings {
 		// the list again if a setting changed while Settings was closed.
 		void refresh( );
 
+		// the game page's rows again, while that page shows.
+		void publish_page_rows( );
+
+		// the list's model, or the game page's rows' while a game page shows.
+		SettingsModel& shown_model( ) noexcept;
+
 		Config&       m_config;
 		Ui&           m_ui;
 		SettingsModel m_model;
+		SettingsModel m_page_model;  // a game page's client rows (show_page_rows)
 		Dropdown      m_dropdown;
 		RowMenu       m_menu;
 		ValueBind     m_values;
@@ -299,6 +353,13 @@ namespace p2sr::settings {
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 
+		// the game page whose rows show (its place in m_pages; -1 for none),
+		// where its headings' spy sections start, and its press.
+		std::int32_t    m_page_rows{ -1 };
+		std::int32_t    m_page_first_section{ };
+		page_press_fn_t m_page_press{ };
+		void*           m_page_press_context{ };
+
 		// the keyboard's section or page change (Page Up, Page Down).
 		void turn_section( std::int32_t direction );
 		// the list's page changes: its rows fade in again.
@@ -310,8 +371,11 @@ namespace p2sr::settings {
 		bool turn_to( std::int32_t place, std::int32_t from );
 		// the navigation's place of a list page; -1 for none.
 		std::int32_t nav_place( std::int32_t list_page ) const noexcept;
-		// a key on the focused row.
+		// a key on the focused row; row_action is one that acts on it, on
+		// the list's or a game page's rows: true when it changed something
+		// the screen shows.
 		void row_key( std::int32_t key, bool shift );
+		bool row_action( SettingsModel& model, std::int32_t key, bool shift );
 
 		// the search, and each page's source by its place in m_pages.
 		SettingsSearch                           m_search;

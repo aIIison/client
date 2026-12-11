@@ -1,4 +1,5 @@
 #include "config.h"
+#include "config_file.h"
 #include "display.h"
 #include "dropdown.h"
 #include "game_options/game_options_model.h"
@@ -6,6 +7,9 @@
 #include "game_options/held_keys.h"
 #include "game_options/old_keys.h"
 #include "game_options/remembered_cvar.h"
+#include "files.h"
+#include "settings/feature_settings.h"
+#include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "screen_input.h"
@@ -1272,12 +1276,167 @@ namespace p2sr::tests {
 			return left && switch_row && number;
 		}
 
+		// a row menu's entry by its label; max_items for none.
+		std::size_t menu_item( const settings::RowMenu& menu, const char* label ) {
+			for( std::size_t index = 0; index < menu.count( ); ++index ) {
+				if( !menu.items( )[ index ].m_heading && std::strcmp( menu.items( )[ index ].m_label, label ) == 0 )
+					return index;
+			}
+			return settings::RowMenu::max_items;
+		}
+
+		// a game page's client row as Settings shows it; null for none.
+		const settings::row_t* page_row( const settings::SettingsScreen& settings, setting_id_t setting ) {
+			const settings::SettingsModel& model = settings.page_model( );
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( model.rows( )[ index ].m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) && model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
+					return &model.rows( )[ index ];
+			}
+			return nullptr;
+		}
+
+		// #1064: the portal gun's rows are on Video as Settings' own rows. A
+		// file from before (a value, a condition, a key bound to a row) still
+		// loads; each row has its place in Video's sub-sections, the
+		// keyboard's order and the search; and its menu, conditions, binds
+		// and value binds work as on a client page.
+		bool test_client_rows( ) {
+			TempFolder folder{ "client_rows" };
+			write_file( folder.file( config_file_name ), "version = 2\nfeature_no_weapon_sway = 1\nsettings.only_in = \"feature_no_viewmodel_shadow=coop\"\n" );
+
+			Ui                                   ui;
+			Config                               config;
+			settings::FeatureSettings            rows;
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_apply     = []( void*, feature_t, int, bool ) {};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::practice;
+			};
+			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
+				return false;
+			// a number on the page too, for its value binds.
+			const setting_id_t amount = config.add( { "test_sway_amount", "client", "Portal gun", "Sway amount", "How far it sways.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
+			rows.rows_added( );
+			const setting_id_t sway   = config.find( "feature_no_weapon_sway" );
+			const setting_id_t shadow = config.find( "feature_no_viewmodel_shadow" );
+
+			// the client's wiring, as core/client.cpp does it: a number's bind
+			// opens the value bar, a switch's waits for its key on Controls.
+			settings::SettingsScreen settings( config, ui );
+			GameOptionsScreen        screen;
+			struct wiring_t {
+				settings::FeatureSettings* m_rows;
+				settings::SettingsScreen*  m_settings;
+				setting_id_t               m_bound{ invalid_setting };
+				settings::bind_kind_t      m_kind{ };
+			} wiring{ &rows, &settings };
+			settings::RowMenu::source_t menu{ };
+			menu.m_context = &wiring;
+			menu.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< wiring_t* >( context )->m_rows->offers( setting );
+			};
+			menu.m_condition = []( void* context, setting_id_t setting ) {
+				return static_cast< wiring_t* >( context )->m_rows->condition( setting );
+			};
+			menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
+				return static_cast< wiring_t* >( context )->m_rows->set_condition( setting, condition );
+			};
+			menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+				auto& wired   = *static_cast< wiring_t* >( context );
+				wired.m_bound = setting;
+				wired.m_kind  = kind;
+				if( settings::number_bind( kind ) )
+					wired.m_settings->edit_values( setting, kind );
+			};
+			settings.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			settings.set_row_menu( &settings::FeatureSettings::row_menu, &rows, menu );
+
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "g" ) ] = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !screen.open( page_t::video ) )
+				return false;
+			std::string printed;
+			const auto  print = []( void* context, const char* line ) {
+                *static_cast< std::string* >( context ) += line;
+			};
+			const char* refresh[]{ "p2sr_options", "refresh" };
+			screen.command( 2, refresh, print, &printed );
+			const GameOptionsModel& model = screen.model( );
+
+			// the file's value, condition and bind are the rows' still.
+			const settings::row_t* sway_row   = page_row( settings, sway );
+			const settings::row_t* shadow_row = page_row( settings, shadow );
+			const bool             loaded     = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on && std::strcmp( shadow_row->m_tag, "Coop" ) == 0 && rows.condition( shadow ) == settings::only_in::coop &&
+			                    model.find( settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" ).c_str( ) ) >= GameOptionsModel::setting_bind_base;
+
+			// Video's last sub-section, after its own; off the list.
+			const std::int32_t section = model.find_section( page_t::video, "Portal gun" );
+			const bool         placed  = section >= 1 && section == model.own_sections( page_t::video ) && model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
+			                    model.client_setting( model.client_option( static_cast< std::int32_t >( amount ) ) ) == static_cast< std::int32_t >( amount ) &&
+			                    *settings.page_model( ).section_count( ) == 1 && std::strcmp( settings.page_model( ).sections( )[ 0 ].m_label, "Portal gun" ) == 0 && !settings.model( ).reveal( sway );
+
+			// the keyboard reaches them after the page's own rows and changes
+			// them as on the list: Left, Right, Enter, Delete.
+			screen.key( ui_key::end, false, false );
+			const bool last = screen.focus( ) == model.client_option( static_cast< std::int32_t >( amount ) ) && settings.page_model( ).focused( ) == amount && settings.page_model( ).showing_focus( );
+			while( screen.focus( ) != model.client_option( static_cast< std::int32_t >( sway ) ) && screen.focus( ) >= 0 && settings.page_model( ).focused( ) != invalid_setting )
+				screen.key( ui_key::up, false, false );
+			const bool focused = settings.page_model( ).focused( ) == sway;
+			screen.key( ui_key::left, false, false );
+			const bool left = !config.toggle( sway );
+			screen.key( ui_key::right, false, false );
+			const bool right = config.toggle( sway );
+			screen.key( ui_key::enter, false, false );
+			const bool enter = !config.toggle( sway );
+			screen.key( ui_key::enter, false, false );
+			screen.key( ui_key::del, false, false );
+			const bool reset = !config.toggle( sway ) && page_row( settings, sway ) && !page_row( settings, sway )->m_on;
+
+			// Shift+Enter opens its menu: a condition picked limits it, and
+			// its tag shows; Bind hands over to the page that takes the key.
+			screen.key( ui_key::enter, true, false );
+			settings::RowMenu& row_menu = settings.menu( );
+			const bool         opened   = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
+			row_menu.pick( menu_item( row_menu, "Coop" ) );
+			const bool limited = rows.condition( sway ) == settings::only_in::coop && page_row( settings, sway ) && std::strcmp( page_row( settings, sway )->m_tag, "Coop" ) == 0;
+			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::toggle ) ) );
+			const bool bound = wiring.m_bound == sway && wiring.m_kind == settings::bind_kind_t::toggle && !row_menu.showing( );
+
+			// a right press on the number: the focus goes there and its menu
+			// opens; a value bind opens Settings' value bar, Escape closes it.
+			settings.press_row( amount, 1 );
+			const bool pressed = screen.focus( ) == model.client_option( static_cast< std::int32_t >( amount ) ) && row_menu.owner( ) == static_cast< std::int32_t >( amount );
+			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::values ) ) );
+			const bool values = wiring.m_bound == amount && settings.values( ).showing( );
+			screen.key( ui_key::escape, false, false );
+			const bool closed = !settings.values( ).showing( ) && screen.showing( );
+
+			// the search finds them under Video's Portal gun and opens the
+			// row highlighted.
+			settings.set_query( "weapon sway" );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+			const bool                       found = match && match->m_page == 0 && std::strcmp( match->m_label, "No weapon sway" ) == 0 && match->m_section_index == section &&
+			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) && screen.highlight( ) == model.client_option( static_cast< std::int32_t >( sway ) ) &&
+			                   settings.highlight( ) == static_cast< std::int32_t >( sway );
+
+			screen.remove( );
+			rows.remove( );
+			if( !( loaded && placed && last && focused && left && right && enter && reset && opened && limited && bound && pressed && values && closed && found ) )
+				std::printf( "\n  loaded=%d placed=%d last=%d focused=%d left=%d right=%d enter=%d reset=%d opened=%d limited=%d bound=%d pressed=%d values=%d closed=%d found=%d\n", loaded, placed,
+				             last, focused, left, right, enter, reset, opened, limited, bound, pressed, values, closed, found );
+			return loaded && placed && last && focused && left && right && enter && reset && opened && limited && bound && pressed && values && closed && found;
+		}
+
 		constexpr test_t tests[]{
 		    { "game options defaults", test_defaults },
 		    { "game options bind undo", test_bind_undo },
 		    { "game options video trial", test_video_trial },
 		    { "game options keyboard", test_keyboard },
 		    { "game options row right click", test_row_right_click },
+		    { "game options client rows on video", test_client_rows },
 		    { "game options several commands", test_several_commands },
 		    { "game options held keys", test_held_keys },
 		    { "game options old commands", test_old_commands },

@@ -9,27 +9,38 @@
 // their own section names; the layout moves a section, or a single row,
 // under the section a player looks for. A section it doesn't name lands on
 // General after the named ones, so a row added later still shows. A mod's
-// rows go on Mod settings, one section per mod. Portable, no state.
+// rows go on Mod settings, one section per mod. The game's own pages (Video,
+// Audio, Controls) can hold client sections too (#1064): their documents show
+// them after the game's options, in the list's own row markup. Portable, no
+// state.
 namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
 		const char* m_label;  // as the navigation shows it
+		bool        m_game;   // one of the game's own pages, which shows its client rows itself (SettingsScreen::show_page_rows)
 	};
 
 	// the list's pages, in the list's own order (the navigation's is
-	// nav_order below); a page without rows isn't shown.
+	// nav_order below), then the game's pages; a page without rows isn't
+	// shown.
 	inline constexpr layout_page_t layout_pages[]{
-	    { "timer", "Timer & splits" },
-	    { "practice", "Practice" },
-	    { "hud", "HUD & crosshair" },
-	    { "demos", "Demos & boards" },
-	    { "performance", "Performance" },
-	    { "general", "General" },
-	    { "mod_settings", "Mod settings" },
+	    { "timer", "Timer & splits", false },
+	    { "practice", "Practice", false },
+	    { "hud", "HUD & crosshair", false },
+	    { "demos", "Demos & boards", false },
+	    { "performance", "Performance", false },
+	    { "general", "General", false },
+	    { "mod_settings", "Mod settings", false },
+	    { "video", "Video", true },
+	    { "audio", "Audio", true },
+	    { "controls", "Controls", true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
 	inline constexpr std::size_t general_page{ 5 };
 	inline constexpr std::size_t mods_page{ 6 };
+	inline constexpr std::size_t video_page{ 7 };
+	inline constexpr std::size_t audio_page{ 8 };
+	inline constexpr std::size_t controls_page{ 9 };
 
 	// the navigation's order, by page id: the game's own settings first
 	// (Video, Audio, Controls), then the client's by how often a runner
@@ -58,6 +69,10 @@ namespace p2sr::settings {
 
 	// a page's place in nav_order; a page it doesn't name has About's.
 	std::size_t nav_rank( const char* id ) noexcept;
+
+	// a layout page's place in layout_pages by its id; layout_page_count
+	// for none.
+	std::size_t layout_page( const char* id ) noexcept;
 
 	// the section a client row shows under: the layout's for its name, then
 	// for its section, else its own section ("General" for none).
