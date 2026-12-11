@@ -106,13 +106,11 @@ namespace p2sr::run_mode {
 	// unverified fixes only show on the badge: they are part of the client,
 	// whose approval is a separate matter (#415). test mode only shows too:
 	// its attempts never reach the boards anyway (cm::may_upload), and the
-	// game tests keep saving theirs in their own user data. a development
-	// build only shows too: its attempts keep saving for whoever builds it
-	// (#1055). a modpack that
-	// isn't approved counts (#1013).
+	// game tests keep saving theirs in their own user data. a modpack that
+	// isn't approved counts (#1013), and so does a development build, whose
+	// demos can't be verified (#1055).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) )) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
