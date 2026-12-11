@@ -1736,16 +1736,20 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			const vector_t floor{ 0.0f, 0.0f, 0.0f };
 			player_state_t falling{ };
-			falling.m_known       = true;
-			falling.m_position    = { 0.0f, 0.0f, 60.0f };
-			falling.m_velocity    = { 0.0f, 0.0f, -600.0f };
+			falling.m_known    = true;
+			falling.m_position = { 0.0f, 0.0f, 40.0f };
+			falling.m_velocity = { 0.0f, 0.0f, -600.0f };
 			player_state_t rising = falling;
 			rising.m_velocity     = { 0.0f, 0.0f, 600.0f };
 			player_state_t far    = falling;
 			far.m_position        = { 0.0f, 0.0f, 200.0f };
-			player_state_t inside = falling;
-			inside.m_position     = { 0.0f, 0.0f, -30.0f };
-			const bool judged     = going_into( falling, floor ) && !going_into( rising, floor ) && !going_into( far, floor ) && !going_into( inside, floor ) &&
+			// Doors' blue at 562, its feet in orange's floor portal 2.
+			player_state_t doors{ };
+			doors.m_known    = true;
+			doors.m_position = { -9789.7f, -982.0f, -33.8f };
+			doors.m_velocity = { -262.7f, -1.7f, -302.6f };
+			const vector_t doors_portal{ -9788.8f, -992.0f, 0.0f };
+			const bool     judged = going_into( falling, floor ) && !going_into( rising, floor ) && !going_into( far, floor ) && going_into( doors, doors_portal ) &&
 			                    !going_into( player_state_t{ }, floor );
 
 			// a run with orange's portal 2 shot at its 650 (a tick's press).
@@ -1760,8 +1764,10 @@ namespace p2sr::tests {
 				if( placed )
 					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
 				rig.m_replay.portal( { 0, 1, floor, 1001 } );
+				// through: out of the other portal, away from it.
 				player_state_t gone = other;
 				gone.m_position     = { 500.0f, 0.0f, 0.0f };
+				gone.m_velocity     = { 0.0f, 0.0f, 600.0f };
 				for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
 					rig.m_replay.watch( tick < through ? other : gone );
 					const player_command_t made = rig.command( tick );

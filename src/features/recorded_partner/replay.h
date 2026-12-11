@@ -112,12 +112,14 @@ namespace p2sr::recorded_partner {
 	// them to be through, for at most shot_wait_most ticks (within
 	// outcome_late, so it still counts as the run's portal).
 	inline constexpr std::int32_t shot_wait_most{ 4 };
-	// the other player is going into a portal at portal: closing on it,
-	// from no further than shot_wait_reach, fast enough to be within
-	// portal_mouth of it in shot_wait_most ticks (feet to head, the point
-	// of them nearest it). at it already, they are in it or coming out.
+	// the other player is going into a portal at portal: their middle
+	// closing on it, from no further than shot_wait_reach, fast enough to
+	// be within portal_mouth (half a portal's height) of it in
+	// shot_wait_most ticks. moving away, they are coming out of it.
+	// (Doors' blue at 562 has its feet 34 units below the floor portal, its
+	// middle 10 units from the portal's.)
 	inline constexpr float shot_wait_reach{ 128.0f };
-	inline constexpr float portal_mouth{ 32.0f };
+	inline constexpr float portal_mouth{ 56.0f };
 	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
 
 	// the player is further than reach from where the demo had it; with

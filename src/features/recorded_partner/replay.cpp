@@ -1479,13 +1479,12 @@ namespace p2sr::recorded_partner {
 	bool going_into( const player_state_t& other, const vector_t& portal ) noexcept {
 		if( !other.m_known )
 			return false;
-		// from the point of them nearest it, feet to head: a floor portal
-		// takes them in at their feet, a wall's at its own height.
-		vector_t nearest        = other.m_position;
-		nearest.m_z             = std::clamp( portal.m_z, other.m_position.m_z, other.m_position.m_z + player_height );
-		const vector_t to       = { portal.m_x - nearest.m_x, portal.m_y - nearest.m_y, portal.m_z - nearest.m_z };
+		// a portal takes a player in once their middle is through it: a floor
+		// portal's has their feet 36 units below it by then.
+		vector_t middle = other.m_position;
+		middle.m_z += 0.5f * player_height;
+		const vector_t to       = { portal.m_x - middle.m_x, portal.m_y - middle.m_y, portal.m_z - middle.m_z };
 		const float    distance = std::sqrt( to.m_x * to.m_x + to.m_y * to.m_y + to.m_z * to.m_z );
-		// at it already they are in it, or coming out of it.
 		if( distance < 1.0f || distance > shot_wait_reach )
 			return false;
 		const float closing = ( other.m_velocity.m_x * to.m_x + other.m_velocity.m_y * to.m_y + other.m_velocity.m_z * to.m_z ) / distance;
