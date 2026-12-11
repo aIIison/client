@@ -252,6 +252,19 @@ namespace p2sr {
 				const bool  ok  = key[ 0 ] && !key[ 1 ] && os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ] );
 				console_print( ok ? "[p2sr] test key: %s pressed\n" : "[p2sr] test key: %s couldn't be pressed (one letter, a to z)\n", key );
 			} );
+		// p2sr_test_remap <hold|toggle|press> <key> <+action>: a custom action
+		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg,
+		// #1072); it prints the action's number for +p2sr_action.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_remap", "Make a custom action of one Key does step (test mode only): p2sr_test_remap <press|toggle|hold> <key> <+action>.", []( const sdk::CCommand& command ) {
+				custom_actions::CustomActions& actions = g_client.m_custom_actions;
+				const std::uint32_t            id      = actions.add( actions.free_name( "Test remap" ).c_str( ) );
+				const std::string              mode    = command.Arg( 1 );
+				const bool                     ok      = id && actions.set_mode( id, mode == "hold" ? custom_actions::mode_t::hold : mode == "toggle" ? custom_actions::mode_t::toggle
+				                                                                                                                                      : custom_actions::mode_t::press ) &&
+				                actions.add_step( id, { custom_actions::step_kind_t::key_remap, command.Arg( 2 ), command.Arg( 3 ) } );
+				console_print( ok ? "[p2sr] test remap: action %u\n" : "[p2sr] test remap: couldn't make the action (%u)\n", id );
+			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {

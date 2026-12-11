@@ -25,6 +25,17 @@ namespace p2sr {
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
+		// a key the game must not see (#1072): called for each key press and
+		// release of a read, by its engine code; true takes the event, which
+		// the game then reads as a press or release of no key. null: every
+		// key goes to the game. set only while a custom action remaps one.
+		using filter_fn_t = bool ( * )( void* context, std::int32_t code, bool pressed );
+
+		void set_filter( filter_fn_t filter, void* context ) noexcept {
+			m_filter_context = context;
+			m_filter         = filter;
+		}
+
 		// calls let_go( code ) for every key that went up since the last call,
 		// by its engine code; the game has run its own releases by then.
 		template < typename function_t >
@@ -44,6 +55,8 @@ namespace p2sr {
 		VmtHook                        m_poll;
 		std::array< std::int32_t, 32 > m_codes{ };  // more than that between two frames are dropped
 		std::size_t                    m_count{ };
+		filter_fn_t                    m_filter{ };
+		void*                          m_filter_context{ };
 	};
 
 }

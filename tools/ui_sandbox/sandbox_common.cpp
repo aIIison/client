@@ -64,7 +64,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "list" || state == "editor" || state == "controls" )
+				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" )
 					options.m_custom_actions_state = arguments[ ++index ];
 			} else if( argument == "--fullgame" )
 				options.m_fullgame = true;

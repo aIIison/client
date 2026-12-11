@@ -1,6 +1,7 @@
 #include "sample_custom_actions.h"
 
 #include "game_options/game_options_screen.h"
+#include "settings/settings_keys.h"
 
 namespace p2sr::sandbox {
 	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings, SampleGameOptions& options )
@@ -16,11 +17,13 @@ namespace p2sr::sandbox {
 		const std::uint32_t zoom   = m_actions.add( "Crouch zoom" );
 		const std::uint32_t crouch = m_actions.add( "Crouch toggle" );
 		const std::uint32_t quiet  = m_actions.add( "Quiet music" );
+		const std::uint32_t scroll = m_actions.add( "Scroll jump" );
 		const bool          added  = m_actions.set_mode( zoom, mode_t::hold ) && m_actions.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
 		                   m_actions.add_step( zoom, { step_kind_t::option, "sensitivity", "0.3" } ) && m_actions.add_step( zoom, { step_kind_t::game_action, "+duck", "" } ) &&
 		                   m_actions.set_mode( crouch, mode_t::toggle ) && m_actions.add_step( crouch, { step_kind_t::game_action, "+duck", "" } ) &&
 		                   m_actions.set_condition( quiet, settings::only_in::coop ) && m_actions.add_step( quiet, { step_kind_t::option, "snd_musicvolume", "0" } ) &&
-		                   m_actions.add_step( quiet, { step_kind_t::option, "volume", "20" } );
+		                   m_actions.add_step( quiet, { step_kind_t::option, "volume", "20" } ) && m_actions.set_mode( scroll, mode_t::hold ) &&
+		                   m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) && m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELDOWN", "+duck" } );
 		m_options.set_custom_actions( &m_actions );
 		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
@@ -78,6 +81,21 @@ namespace p2sr::sandbox {
 					m_page.pick( static_cast< std::size_t >( m_page.picks( )[ index ].m_index ) );
 					break;
 				}
+			}
+		}
+
+		// the "Key does..." step: waiting for its key on the scrolling action,
+		// then the search of what the key does, after Mouse wheel up.
+		if( state == "remap_key" || state == "remap" ) {
+			m_page.edit( 3 );
+			m_page.open_picker( );
+			m_page.search( "key" );
+			if( m_page.pick_count( ) == 0 || !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
+				return false;
+			if( state == "remap" ) {
+				if( !m_page.remap_captured( settings::key_named( "MWHEELUP" ) ) )
+					return false;
+				m_page.search( "ju" );
 			}
 		}
 		return true;

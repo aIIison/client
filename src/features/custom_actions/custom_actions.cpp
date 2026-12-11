@@ -1,6 +1,7 @@
 #include "custom_actions.h"
 
 #include "json.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
@@ -22,7 +23,7 @@ namespace p2sr::custom_actions {
 		    { mode_t::hold, "hold", "While held" },
 		};
 
-		constexpr const char* kind_words[]{ "setting", "option", "game_action" };
+		constexpr const char* kind_words[]{ "setting", "option", "game_action", "key_remap" };
 
 		bool parse_mode( const std::string& word, mode_t& mode ) noexcept {
 			for( const mode_name_t& name : mode_names ) {
@@ -52,6 +53,13 @@ namespace p2sr::custom_actions {
 			char              cut[ CustomActions::max_name + 1 ];
 			copy_text( cut, trimmed );
 			return cut;
+		}
+
+		// whether a step is one a key remap can be: a key the engine names
+		// (not Escape, which leaves menus) and a game action's command.
+		bool remap_ok( const std::string& key, const std::string& action ) noexcept {
+			const std::int32_t code = settings::key_named( key.c_str( ) );
+			return code != settings::key_none && code != settings::key_escape && action.size( ) > 1 && action[ 0 ] == '+';
 		}
 
 		// "-duck" for "+duck".
@@ -152,13 +160,28 @@ namespace p2sr::custom_actions {
 				step.m_value = json::text( each, "value" );
 				// a second game action can't have been saved; one that was is dropped.
 				if( parse_kind( json::text( each, "kind" ), step.m_kind ) && !step.m_row.empty( ) && action.m_steps.size( ) < CustomActions::max_steps &&
-				    ( step.m_kind != step_kind_t::game_action || game_action_count( action ) == 0 ) )
+				    ( step.m_kind != step_kind_t::game_action || game_action_count( action ) == 0 ) && ( step.m_kind != step_kind_t::key_remap || remap_ok( step.m_row, step.m_value ) ) )
 					action.m_steps.push_back( step );
 			}
 			actions.push_back( action );
 		}
 
 		return true;
+	}
+
+	void CustomActions::set_targets( const targets_t& targets ) noexcept {
+		m_targets = targets;
+		m_remaps.set_sources( { []( void* context, const char* command ) {
+			                       const auto& self = *static_cast< CustomActions* >( context );
+			                       if( self.m_targets.m_command )
+				                       self.m_targets.m_command( self.m_targets.m_context, command );
+		                       },
+		                        []( void* context, bool active ) {
+			                        const auto& self = *static_cast< CustomActions* >( context );
+			                        if( self.m_targets.m_remapping )
+				                        self.m_targets.m_remapping( self.m_targets.m_context, active );
+		                        },
+		                        this } );
 	}
 
 	CustomActions::~CustomActions( ) {
@@ -185,6 +208,7 @@ namespace p2sr::custom_actions {
 		m_config  = nullptr;
 		m_setting = invalid_setting;
 		m_actions.clear( );
+		m_remaps.clear( );
 		m_active.clear( );
 	}
 
@@ -326,8 +350,12 @@ namespace p2sr::custom_actions {
 		return changed( );
 	}
 
-	bool CustomActions::add_step( std::uint32_t id, const step_t& step, const char** why ) {
+	bool CustomActions::add_step( std::uint32_t id, const step_t& given, const char** why ) {
 		action_t* action = action_of( id );
+		step_t    step   = given;
+		// a key is kept by the engine's name for it, so it is the same key however it was typed.
+		if( step.m_kind == step_kind_t::key_remap && remap_ok( step.m_row, step.m_value ) )
+			step.m_row = settings::engine_key_name( settings::key_named( step.m_row.c_str( ) ) );
 		if( !action || step.m_row.empty( ) )
 			return false;
 
@@ -336,10 +364,12 @@ namespace p2sr::custom_actions {
 			refused = one_game_action;
 		else if( action->m_steps.size( ) >= max_steps )
 			refused = full_steps;
+		else if( step.m_kind == step_kind_t::key_remap && !remap_ok( step.m_row, step.m_value ) )
+			refused = no_such_key;
 		else if( std::any_of( action->m_steps.begin( ), action->m_steps.end( ), [ &step ]( const step_t& other ) {
 			         return other.m_kind == step.m_kind && other.m_row == step.m_row;
 		         } ) )
-			refused = same_row;
+			refused = step.m_kind == step_kind_t::key_remap ? same_key : same_row;
 		if( refused ) {
 			if( why )
 				*why = refused;
@@ -355,7 +385,7 @@ namespace p2sr::custom_actions {
 
 	bool CustomActions::set_step_value( std::uint32_t id, std::size_t index, const char* value ) {
 		action_t* action = action_of( id );
-		if( !action || index >= action->m_steps.size( ) || !value || action->m_steps[ index ].m_kind == step_kind_t::game_action )
+		if( !action || index >= action->m_steps.size( ) || !value || action->m_steps[ index ].m_kind == step_kind_t::game_action || action->m_steps[ index ].m_kind == step_kind_t::key_remap )
 			return false;
 
 		restore( id );
@@ -389,6 +419,12 @@ namespace p2sr::custom_actions {
 				continue;
 			}
 
+			if( step.m_kind == step_kind_t::key_remap ) {
+				m_remaps.add( action.m_id, settings::key_named( step.m_row.c_str( ) ), step.m_value );
+				active.m_remapped = true;
+				continue;
+			}
+
 			std::string before;
 			const bool  known = keep && m_targets.m_read && m_targets.m_read( m_targets.m_context, step, before );
 			if( m_targets.m_write && m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) ) && known )
@@ -408,6 +444,8 @@ namespace p2sr::custom_actions {
 			if( m_targets.m_write )
 				m_targets.m_write( m_targets.m_context, saved->m_step, saved->m_step.m_value.c_str( ) );
 		}
+		if( active->m_remapped )
+			m_remaps.remove( id );
 		if( !active->m_game_action.empty( ) && m_targets.m_command )
 			m_targets.m_command( m_targets.m_context, release_of( active->m_game_action ).c_str( ) );
 		const std::uint32_t gone = active->m_id;
@@ -436,7 +474,7 @@ namespace p2sr::custom_actions {
 				return pressed_t::elsewhere;
 			restore( id );
 			active_t active = apply( *action, false );
-			if( !active.m_game_action.empty( ) )
+			if( !active.m_game_action.empty( ) || active.m_remapped )
 				m_active.push_back( active );
 			return pressed_t::applied;
 		}

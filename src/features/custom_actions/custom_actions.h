@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "key_remaps.h"
 #include "settings/row_conditions.h"
 
 #include <cstddef>
@@ -20,7 +21,11 @@
 // through its row's own way (targets_t, step_rows.h), so its range, Run
 // mode, practice_only and the row's own condition apply exactly as if the
 // player set it by hand; the action's condition decides whether a press does
-// anything. Actions run only on a key press, never at a load or on their own.
+// anything. A "Key does..." step (#1072) makes a key run a game action
+// instead of its own bind while the action is on, a remap in the key hook
+// (key_remaps.h) that never touches the binds; it presses nothing itself, so
+// it isn't the action's one game action, and in an Each press action it lasts
+// as long as the key is down, as that action's game action does. Actions run only on a key press, never at a load or on their own.
 // Portable and UI-free; all calls on the game thread, never per frame.
 namespace p2sr::custom_actions {
 	// how an action's key acts.
@@ -37,12 +42,13 @@ namespace p2sr::custom_actions {
 		setting,      // a Settings row, by its setting's name
 		option,       // a game option (Video, Audio, Controls), by its variable
 		game_action,  // one of the game's + actions, by its command ("+duck")
+		key_remap,    // a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
 	};
 
 	struct step_t {
 		step_kind_t m_kind{ };
-		std::string m_row;    // the setting, variable or command
-		std::string m_value;  // as the row takes it typed: "1", "60", a choice's id; empty for a game action
+		std::string m_row;    // the setting, variable or command; for a key remap the key
+		std::string m_value;  // as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
 	};
 
 	struct action_t {
@@ -88,8 +94,13 @@ namespace p2sr::custom_actions {
 		// or practice_only row in Run mode, a value it can't take).
 		bool ( *m_write )( void* context, const step_t& step, const char* value );
 
-		// a game action's press ("+duck") or release ("-duck").
+		// a game action's press ("+duck") or release ("-duck"); a key
+		// remap's "+jump 112" and "-jump 112" too.
 		bool ( *m_command )( void* context, const char* command );
+
+		// the first key remap came on or the last went off (#1072): the key
+		// hook takes keys only while one is on. null: nothing to tell.
+		void ( *m_remapping )( void* context, bool active );
 
 		// where the player is (settings::possible_conditions), for the
 		// action's condition. null: anywhere.
@@ -118,6 +129,8 @@ namespace p2sr::custom_actions {
 		static constexpr const char* one_game_action{ "One game action per custom action: the rules allow one action command per key press." };
 		static constexpr const char* full_steps{ "An action has 12 steps at most." };
 		static constexpr const char* same_row{ "That row is a step of this action already." };
+		static constexpr const char* same_key{ "That key is remapped by this action already." };
+		static constexpr const char* no_such_key{ "That key can't be remapped." };
 
 		CustomActions( ) = default;
 		~CustomActions( );
@@ -129,8 +142,11 @@ namespace p2sr::custom_actions {
 		bool install( Config& config );
 		void remove( );
 
-		void set_targets( const targets_t& targets ) noexcept {
-			m_targets = targets;
+		void set_targets( const targets_t& targets ) noexcept;
+
+		// the key hook's way in: true for a key a remap took.
+		KeyRemaps& remaps( ) noexcept {
+			return m_remaps;
 		}
 
 		const std::vector< action_t >& actions( ) const noexcept {
@@ -181,6 +197,7 @@ namespace p2sr::custom_actions {
 			std::uint32_t          m_id;
 			std::vector< saved_t > m_saved;
 			std::string            m_game_action;  // "+duck" while it is held; empty for none
+			bool                   m_remapped{ };  // its key remaps are on
 		};
 
 		static void on_change( void* context, setting_id_t setting );
@@ -195,6 +212,7 @@ namespace p2sr::custom_actions {
 		Config*                 m_config{ };
 		setting_id_t            m_setting{ invalid_setting };
 		targets_t               m_targets{ };
+		KeyRemaps               m_remaps;
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
 		std::uint32_t           m_serial{ };
