@@ -158,14 +158,6 @@ namespace p2sr::recorded_partner {
 		               slot, demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_map, robot, demo.m_commands.size( ), demo.m_run_start,
 		               demo.m_timer_start >= 0 ? "its timer's start" : "no timer in the demo", drive.m_replay.last_command( ), demo.m_lag > 0 ? demo.m_lag : 0,
 		               demo.m_signals.size( ), demo.m_drops.size( ) );
-		// it waits for the other player where its run did, as a player
-		// would: the partner's waits (an object it catches on the world's
-		// clock, #1026) would leave it ahead of them for good otherwise.
-		std::vector< run_hold_t > holds;
-		run_holds( demo, holds );
-		for( const run_hold_t& hold : holds )
-			drive.m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
-		console_print( "[p2sr] test_drive: player %d waits for the other player at %zu places of its run, as the partner does\n", slot, holds.size( ) );
 		apply_hold( drive );
 	}
 
@@ -495,12 +487,7 @@ namespace p2sr::recorded_partner {
 	// what a driven player's run did, heard in our game (#1004).
 	void TestDrive::on_input( void* context, const entity_input_event_t& event ) {
 		auto& test_drive = *static_cast< TestDrive* >( context );
-		if( !event.m_target_name || !event.m_class_name || !event.m_input_name )
-			return;
-		const char* parameter = event.m_parameter ? event.m_parameter : "";
-		for( drive_t& drive : test_drive.m_drives ) {
-			drive.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, parameter );
-			drive.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
-		}
+		for( drive_t& drive : test_drive.m_drives )
+			drive.m_replay.heard( event.m_target_name, event.m_input_name, event.m_parameter, event.m_tick );
 	}
 }
