@@ -3117,6 +3117,14 @@ namespace p2sr::tests {
 			return on_windows != on_linux && refused;
 		}
 
+		bool test_viewport_scale_gate( ) {
+			// the commit patch, the zero-size clamp and the scaled-view path take
+			// effect only below 1; at 1 (the default) and within float noise of it
+			// the game's viewports pass through untouched (#1014).
+			return !viewport_scale_active( 1.0f ) && !viewport_scale_active( 0.9995f ) && !viewport_scale_active( 2.0f ) &&
+			       viewport_scale_active( 0.99f ) && viewport_scale_active( 0.5f ) && viewport_scale_active( 1.0f / 640.0f );
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -3201,6 +3209,7 @@ namespace p2sr::tests {
 		    { "display viewport scale", test_viewport_scale_rects },
 		    { "display degenerate viewport", test_degenerate_viewport_clamp },
 		    { "display commit patch", test_viewport_commit_signature },
+		    { "display scale gate", test_viewport_scale_gate },
 		};
 	}
 
