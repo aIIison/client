@@ -15,6 +15,7 @@
 #include "game_state.h"
 #include "robot.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -273,6 +274,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_ours{ -2 };   // our index; -1 none, -2 not looked for yet
 		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
 		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
+		std::vector< demos::demo_moment_t > m_coming;       // caught in flight: its places before the pickup (carried_t::m_coming)
 	};
 
 	// the spans the demo's player held something, in pickup order.
@@ -627,6 +629,29 @@ namespace p2sr::recorded_partner {
 	// something it doesn't hear of, or doesn't open in our game at all.
 	inline constexpr std::int32_t hold_give_up{ 3600 };
 
+	// ---- catching an object in flight (#1026) ----------------------------------------
+
+	// an object the run caught in flight comes on the world's clock (Bridge
+	// Testing's ball_fake, flung across the room every 300 ticks): the
+	// partner's run reaches the catch out of step with it when our run
+	// started at another point of the world's cycle than the run's did.
+	// before such a catch the replay waits, standing, until one of our
+	// objects that can be carried is within catch_reach of where the run's
+	// object was there, then goes on: the object and the partner come to the
+	// catch together. a catch is one that moved catch_travel units or more
+	// in its flight (demos::carried_t::m_coming), far from the player
+	// (catch_apart) where the wait is. the wait is at the last moment on the
+	// ground from catch_window to catch_lead ticks before the catch, and
+	// gives up after catch_give_up ticks (two of Bridge Testing's cycles).
+	inline constexpr std::int32_t catch_lead{ 30 };
+	inline constexpr float        catch_travel{ 256.0f };
+	inline constexpr float        catch_apart{ 128.0f };
+	inline constexpr float        catch_reach{ 48.0f };
+	inline constexpr std::int32_t catch_give_up{ 600 };
+	// the run's tick to wait at before the catch of held, and where its
+	// object was then; false when held isn't a catch.
+	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick, vector_t& place ) noexcept;
+
 	// ---- skipping ahead to the player (#967) ----------------------------------
 
 	// the player waits at a gate ahead of the partner while they stay this
@@ -794,8 +819,14 @@ namespace p2sr::recorded_partner {
 		const replay_hold_t* waiting_at( ) const noexcept;
 		// no holds any more (Wait for me turned off, #966): a wait in
 		// progress ends, the time waited stays.
+		// a catch's wait (catch_hold) stays: it is the world's, not the
+		// player's.
 		void clear_holds( ) noexcept {
-			m_holds.clear( );
+			m_holds.erase( std::remove_if( m_holds.begin( ), m_holds.end( ),
+			                               []( const replay_hold_t& hold ) {
+				                               return hold.m_gate.m_kind != demos::gate_kind_t::catches;
+			                               } ),
+			               m_holds.end( ) );
 		}
 		// Skip ahead to me (#967): with the other player waiting at a gate
 		// ahead (skip_hold) for skip_after ticks, follow moves the player
@@ -984,6 +1015,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_shot_fire{ -1 };
 		std::int32_t     m_shot_decided{ -1 };
 		bool             shot_waits( ) const noexcept;
+		bool             coming( const vector_t& place ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
 
 		// the demo is read here, then taken on the game thread.

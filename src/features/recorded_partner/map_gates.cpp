@@ -137,6 +137,9 @@ namespace p2sr::recorded_partner {
 			case demos::gate_kind_t::pickup:
 				copy_text( what, "something" );
 				break;
+			case demos::gate_kind_t::catches:
+				copy_text( what, "something to catch" );
+				break;
 			}
 		}
 		std::snprintf( text, size, gate.m_kind == demos::gate_kind_t::pickup ? "Partner waiting for you to pick up %s" : "Partner waiting for %s", what );

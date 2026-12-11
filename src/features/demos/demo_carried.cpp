@@ -18,6 +18,14 @@ namespace p2sr::demos {
 		// players are the entities after the world: 1 and 2 in coop.
 		constexpr std::int32_t players{ 2 };
 		// the networked values of one entity this reader needs.
+		// a place an object moved to, in a packet.
+		struct recent_t {
+			std::int32_t m_tick{ -1 };
+			vector_t     m_position;
+		};
+		// enough of a guest's packets for catch_window.
+		constexpr std::size_t recent_places{ 32 };
+
 		struct entity_state_t {
 			entity_origin_t m_origin;
 			vector_t        m_angles;
@@ -27,6 +35,9 @@ namespace p2sr::demos {
 			bool            m_attached_changed;
 			char            m_name[ 64 ];  // m_iName
 			std::int32_t    m_last_moved;  // the tick of the last packet before this one that moved it; -1 none
+			// its places in the last packets that moved it, a ring (carried_t::m_coming)
+			std::array< recent_t, recent_places > m_recent;
+			std::uint8_t                          m_recent_next;
 		};
 
 		struct reading_t {
@@ -123,6 +134,25 @@ namespace p2sr::demos {
 			}
 		}
 
+		// an object picked up at tick still moving in the packets before it:
+		// its places since it kept moving, within catch_window.
+		void coming( const entity_state_t& state, std::int32_t tick, std::vector< demo_moment_t >& places ) {
+			places.clear( );
+			std::int32_t later = tick;
+			for( std::size_t back = 1; back <= recent_places; ++back ) {
+				const recent_t& one = state.m_recent[ ( state.m_recent_next + recent_places - back ) % recent_places ];
+				if( one.m_tick < 0 || later - one.m_tick > catch_gap || tick - one.m_tick > catch_window )
+					break;
+				demo_moment_t place{ };
+				place.m_tick         = one.m_tick;
+				place.m_command_tick = one.m_tick;
+				place.m_position     = one.m_position;
+				places.push_back( place );
+				later = one.m_tick;
+			}
+			std::reverse( places.begin( ), places.end( ) );
+		}
+
 		// after a packet: who took or let go of what, and where it went.
 		void take_packet( reading_t& reading ) {
 			if( reading.m_tick < 0 || reading.m_player <= 0 )
@@ -170,7 +200,8 @@ namespace p2sr::demos {
 				picked.m_picked = picked.m_held = reading.m_tick;
 				picked.m_dropped = picked.m_rest = -1;
 				picked.m_moved                   = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
-				reading.m_held                   = static_cast< std::int32_t >( carried.size( ) );
+				coming( reading.m_states[ static_cast< std::size_t >( entity ) ], reading.m_tick, picked.m_coming );
+				reading.m_held = static_cast< std::int32_t >( carried.size( ) );
 				carried.push_back( std::move( picked ) );
 				add_point( reading, carried.back( ) );
 			}
@@ -197,6 +228,11 @@ namespace p2sr::demos {
 					settle( reading, index );
 			}
 			for( entity_state_t& state : reading.m_states ) {
+				vector_t at{ };
+				if( state.m_moved && state.m_origin.position( at ) ) {
+					state.m_recent[ state.m_recent_next ] = { reading.m_tick, at };
+					state.m_recent_next                   = static_cast< std::uint8_t >( ( state.m_recent_next + 1 ) % recent_places );
+				}
 				if( state.m_moved )
 					state.m_last_moved = reading.m_tick;
 				state.m_moved = state.m_asleep = false;

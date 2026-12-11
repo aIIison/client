@@ -43,6 +43,7 @@ namespace p2sr::demos {
 			case gate_kind_t::portal:
 				return prop == gate_prop_t::activated;
 			case gate_kind_t::pickup:
+			case gate_kind_t::catches:
 				break;
 			}
 			return false;
@@ -123,6 +124,8 @@ namespace p2sr::demos {
 			return "portal";
 		case gate_kind_t::pickup:
 			return "pickup";
+		case gate_kind_t::catches:
+			return "catch";
 		}
 		return "?";
 	}
@@ -289,6 +292,7 @@ namespace p2sr::demos {
 				closes = !opens;
 				break;
 			case gate_kind_t::pickup:
+			case gate_kind_t::catches:
 				break;
 			}
 

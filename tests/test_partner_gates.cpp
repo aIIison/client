@@ -1567,9 +1567,12 @@ namespace p2sr::tests {
 					world.m_partner = at.m_position;
 				else if( replay.player_tick( tick ) <= 1528 ) {
 					world.m_partner = at.m_position;
-					for( const demos::demo_moment_t& point : held.m_path ) {
-						if( point.m_tick <= replay.player_tick( tick ) )
-							world.m_ball = point.m_position;
+					// rolling to the partner as in the run, then in its hands.
+					for( const std::vector< demos::demo_moment_t >* points : { &held.m_coming, &held.m_path } ) {
+						for( const demos::demo_moment_t& point : *points ) {
+							if( point.m_tick <= replay.player_tick( tick ) )
+								world.m_ball = point.m_position;
+						}
 					}
 					before = distance( world.m_ball, socket );
 				}
@@ -1736,9 +1739,9 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			const vector_t floor{ 0.0f, 0.0f, 0.0f };
 			player_state_t falling{ };
-			falling.m_known    = true;
-			falling.m_position = { 0.0f, 0.0f, 40.0f };
-			falling.m_velocity = { 0.0f, 0.0f, -600.0f };
+			falling.m_known       = true;
+			falling.m_position    = { 0.0f, 0.0f, 40.0f };
+			falling.m_velocity    = { 0.0f, 0.0f, -600.0f };
 			player_state_t rising = falling;
 			rising.m_velocity     = { 0.0f, 0.0f, 600.0f };
 			player_state_t far    = falling;
@@ -1788,6 +1791,106 @@ namespace p2sr::tests {
 				std::printf( "    shot waits: judged %d, fired at %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ] );
 			return judged && waited;
+		}
+
+		// #1026: a catch in flight waits for the world's object. Bridge
+		// Testing's orange catches a ball_fake at 1724 that the map flings
+		// across the room every 300 ticks; out of step with the map's cycle,
+		// ours isn't there. the replay waits, standing, before the catch
+		// until one of ours is near where the run's object was, then goes
+		// on; an object at rest, one moved a little, or one near the player
+		// (pushed by it) is no catch. the wait stays when the player's holds
+		// are cleared.
+		bool test_catch_waits( ) {
+			using namespace recorded_partner;
+			const auto flight = []( std::int32_t from, std::int32_t to, const vector_t& start, const vector_t& end ) {
+				std::vector< demos::demo_moment_t > places;
+				for( std::int32_t tick = from; tick <= to; tick += 3 ) {
+					const float          part = static_cast< float >( tick - from ) / static_cast< float >( to - from );
+					demos::demo_moment_t place{ };
+					place.m_tick     = tick;
+					place.m_position = { start.m_x + ( end.m_x - start.m_x ) * part, start.m_y + ( end.m_y - start.m_y ) * part, start.m_z + ( end.m_z - start.m_z ) * part };
+					places.push_back( place );
+				}
+				return places;
+			};
+			const vector_t       caught{ 95.0f, 0.0f, 40.0f };
+			partner_held_t       ball{ 109, 690, 695, { }, -2, 0, 688, flight( 630, 688, { 95.0f, 600.0f, 40.0f }, caught ) };
+			demos::demo_moment_t in_hand{ };
+			in_hand.m_tick     = 690;
+			in_hand.m_position = caught;
+			ball.m_path.push_back( in_hand );
+			partner_held_t rest = ball;
+			rest.m_coming.clear( );
+			partner_held_t nudged = ball;
+			nudged.m_coming       = flight( 630, 688, { 95.0f, 100.0f, 40.0f }, caught );
+			partner_held_t pushed = ball;
+			pushed.m_coming       = flight( 630, 688, { 60.0f, 260.0f, 0.0f }, { 60.0f, 0.0f, 0.0f } );
+
+			replay_demo_t demo = walking_run( );
+			std::int32_t  tick{ };
+			vector_t      place{ };
+			const bool    judged = catch_hold( demo, ball, tick, place ) && tick == 660 && place.m_y > 250.0f && place.m_y < 350.0f && !catch_hold( demo, rest, tick, place ) &&
+			                    !catch_hold( demo, nudged, tick, place ) && !catch_hold( demo, pushed, tick, place );
+
+			struct catch_world_t {
+				outcome_world_t m_outcomes;
+				vector_t        m_ball{ 95.0f, 600.0f, 40.0f };
+			} world;
+			replay_sources_t sources = outcome_sources( world.m_outcomes );
+			sources.m_context        = &world;
+			sources.m_run            = []( void*, const char* ) {
+                return true;
+			};
+			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
+				if( index != 50 )
+					return false;
+				entity            = { };
+				entity.m_class    = "prop_weighted_cube";
+				entity.m_position = static_cast< catch_world_t* >( context )->m_ball;
+				return true;
+			};
+			demo.m_held = { ball };
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			replay.clear_holds( );
+			const bool kept = replay.holds( ).size( ) == 1 && replay.holds( )[ 0 ].m_tick == 660 && replay.holds( )[ 0 ].m_gate.m_kind == gate_kind_t::catches;
+			replay.start( 1000 );
+			const auto follow = [ & ]( std::int32_t from, std::int32_t to ) {
+				for( std::int32_t at = from; at <= to; ++at ) {
+					player_state_t partner{ };
+					partner.m_known    = true;
+					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
+					replay.follow( at, partner, 0, false );
+				}
+			};
+			// ours comes 30 ticks late: the wait ends as it gets to the run's place.
+			follow( 1000, 1089 );
+			const std::int32_t waiting = replay.player_tick( 1089 );
+			world.m_ball               = place;
+			follow( 1090, 1095 );
+			const bool waited = waiting == 660 && replay.holds( )[ 0 ].m_open && replay.waited( ) >= 29 && replay.waited( ) <= 31 && replay.player_tick( 1095 ) > 660;
+			// the WR's: orange's catch of a ball_fake (1109) at 1724, waited
+			// for on its flight between 1634 and 1694.
+			bool              world_record = true;
+			std::int32_t      wr_tick{ -1 };
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
+				replay_demo_t bridge;
+				const bool    read = replay_of( folder, "129453", "129454", 1, bridge );
+				const auto    fake = std::find_if( bridge.m_held.begin( ), bridge.m_held.end( ), []( const partner_held_t& one ) {
+                    return one.m_entity == 1109 && one.m_from == 1724;
+                } );
+				vector_t      there{ };
+				world_record = read && fake != bridge.m_held.end( ) && catch_hold( bridge, *fake, wr_tick, there ) && wr_tick >= 1634 && wr_tick <= 1694 &&
+				               std::fabs( there.m_x + 768.0f ) < 2.0f;
+			}
+			if( !( judged && kept && waited && world_record ) )
+				std::printf( "    catch waits: judged %d (tick %d) kept %d waited %d (at %d, %d ticks) world record %d (%d)\n", judged, tick, kept, waited, waiting,
+				             replay.waited( ), world_record, wr_tick );
+			return judged && kept && waited && world_record;
 		}
 
 		bool test_portal_moved_opens( ) {
@@ -1842,6 +1945,7 @@ namespace p2sr::tests {
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates portal moved opens", test_portal_moved_opens },
 		    { "partner gates shot waits", test_shot_waits },
+		    { "partner gates catch waits", test_catch_waits },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
 		    { "partner gates skip keeps world time", test_skip_keeps_world_time },
 		};

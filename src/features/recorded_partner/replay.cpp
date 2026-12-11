@@ -370,7 +370,8 @@ namespace p2sr::recorded_partner {
 		held.clear( );
 		for( const demos::carried_t& one : carried ) {
 			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
-			span.m_moved = one.m_moved;
+			span.m_moved  = one.m_moved;
+			span.m_coming = one.m_coming;
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
 					span.m_path.push_back( point );
@@ -526,6 +527,7 @@ namespace p2sr::recorded_partner {
 		case demos::gate_kind_t::pickup:
 			return whole && is( input, "Use" );
 		case demos::gate_kind_t::portal:
+		case demos::gate_kind_t::catches:
 			break;
 		}
 		return false;
@@ -796,6 +798,15 @@ namespace p2sr::recorded_partner {
 		m_holds.clear( );
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
+		for( const partner_held_t& held : m_demo.m_held ) {
+			replay_hold_t wait{ };
+			if( !catch_hold( m_demo, held, wait.m_tick, wait.m_gate.m_position ) )
+				continue;
+			wait.m_ticks       = -1;
+			wait.m_gate.m_kind = demos::gate_kind_t::catches;
+			std::snprintf( wait.m_gate.m_name, sizeof( wait.m_gate.m_name ), "its catch at run tick %d", held.m_from );
+			insert_hold( wait );
+		}
 	}
 
 	void Replay::join_loader( ) {
@@ -937,6 +948,20 @@ namespace p2sr::recorded_partner {
 		return nullptr;
 	}
 
+	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick, vector_t& place ) noexcept {
+		const std::vector< demos::demo_moment_t >& flight = held.m_coming;
+		if( flight.empty( ) || held.m_from <= demo.m_run_start || held.m_path.empty( ) ||
+		    apart( flight.front( ).m_position, held.m_path.front( ).m_position ) < catch_travel )
+			return false;
+		tick = standing_tick( demo.m_moments, std::max( flight.front( ).m_tick, held.m_from - demos::catch_window ), held.m_from - catch_lead );
+		path_t object{ }, player{ };
+		if( tick <= demo.m_run_start || !path_at( flight, tick, object ) || !path_at( demo.m_moments, tick, player ) ||
+		    apart( player.m_position, object.m_position ) < catch_apart )
+			return false;
+		place = object.m_position;
+		return true;
+	}
+
 	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept {
 		std::int32_t stop = to;
 		// its own shots and uses.
@@ -1014,6 +1039,9 @@ namespace p2sr::recorded_partner {
 				break;
 			if( hold.m_open || ( !hold.m_waiting && m_clock_tick > hold.m_tick ) )
 				continue;
+			const bool catches = hold.m_gate.m_kind == demos::gate_kind_t::catches;
+			if( catches && hold.m_opened < 0 && coming( hold.m_gate.m_position ) )
+				hold.m_opened = server_tick - 1;
 			const bool done = hold.m_ticks >= 0 ? hold.m_waited >= hold.m_ticks : hold.m_opened >= 0 && server_tick - hold.m_opened > hold.m_after;
 			if( done ) {
 				hold.m_open = true;
@@ -1022,7 +1050,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			}
 			// the safety net: a gate that doesn't open in our game is given up on.
-			if( hold.m_ticks < 0 && hold.m_waited > hold.m_after + hold_give_up ) {
+			if( hold.m_ticks < 0 && hold.m_waited > hold.m_after + ( catches ? catch_give_up : hold_give_up ) ) {
 				hold.m_open = true;
 				console_print( "[p2sr] %s: gives up waiting for %s %s at run tick %d: it didn't open in %d ticks (the run got there %d ticks after it opened); goes on (%d "
 				               "waited in all)\n",
@@ -1489,6 +1517,19 @@ namespace p2sr::recorded_partner {
 			return false;
 		const float closing = ( other.m_velocity.m_x * to.m_x + other.m_velocity.m_y * to.m_y + other.m_velocity.m_z * to.m_z ) / distance;
 		return closing > 0.0f && closing * static_cast< float >( shot_wait_most ) / ticks_per_second >= distance - portal_mouth;
+	}
+
+	// one of our objects that can be carried is near where the run's was
+	// at a catch's wait.
+	bool Replay::coming( const vector_t& place ) const {
+		server_entity_t found{ };
+		if( !m_sources.m_entity )
+			return false;
+		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+			if( m_sources.m_entity( m_sources.m_context, index, found ) && carriable( found.m_class ) && apart( found.m_position, place ) <= catch_reach )
+				return true;
+		}
+		return false;
 	}
 
 	// the other player is going into the pair, both of its portals placed
