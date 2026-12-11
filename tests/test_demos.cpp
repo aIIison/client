@@ -1961,7 +1961,7 @@ namespace p2sr::tests {
 			where.m_game_root                      = demos::fold_path( "C:/Games/Portal 2" );
 			where.m_mods                           = { demos::fold_path( "C:/Users/a/P2SR/mods/ghost/ghost.dll" ) };
 			where.m_names[ where.m_mods.front( ) ] = "Ghost";
-			demos::stamp_module_t client{ }, mod{ }, game{ }, plugin{ }, other{ };
+			demos::stamp_module_t client{ }, mod{ }, game{ }, plugin{ }, other{ }, dxvk{ };
 			const bool            classified = demos::classify( where, "c:/p2sr/P2SR_core.dll", false, client ) && client.m_kind == stamp::kind_registered &&
 			                        client.m_name == stamp::client_name && client.m_file == "P2SR_core.dll" &&
 			                        demos::classify( where, "C:\\Users\\a\\P2SR\\mods\\ghost\\ghost.dll", false, mod ) && mod.m_kind == stamp::kind_registered && mod.m_name == "Ghost" &&
@@ -1969,7 +1969,10 @@ namespace p2sr::tests {
 			                        game.m_file == "portal2/bin/server.dll" && game.m_name.empty( ) &&
 			                        demos::classify( where, "C:\\Games\\Portal 2\\portal2\\addons\\sar.dll", true, plugin ) && plugin.m_kind == stamp::kind_server_plugin &&
 			                        plugin.m_file == "sar.dll" && !demos::classify( where, "C:\\Windows\\System32\\kernel32.dll", false, other ) &&
-			                        !demos::classify( where, "C:/Games/Portal 2 Other/bin/engine.dll", false, other );
+			                        !demos::classify( where, "C:/Games/Portal 2 Other/bin/engine.dll", false, other ) &&
+			                        demos::classify( where, "C:\\P2SR\\dxvk\\dxvk_d3d9.dll", false, dxvk ) && dxvk.m_kind == stamp::kind_registered && dxvk.m_name.empty( ) &&
+			                        dxvk.m_file == "dxvk/dxvk_d3d9.dll" && !demos::classify( where, "C:/P2SR Other/dxvk_d3d9.dll", false, other ) &&
+			                        !demos::classify( where, "C:\\Windows\\System32\\vulkan-1.dll", false, other );
 
 			if( !( picked && left && found && classified ) )
 				std::printf( "  picked=%d left=%d found=%d (%u) classified=%d\n", picked, left, found, static_cast< unsigned >( files.size( ) ), classified );
@@ -2146,8 +2149,16 @@ namespace p2sr::tests {
 			blake3_digest_t exe_hash{ };
 			file_blake3( os::executable_path( ), exe_hash );
 			const auto listed = [ & ]( const stamp::report_t& report ) {
-				return report.m_records.size( ) == 1 && report.m_records[ 0 ].m_entries.size( ) == 2 && report.m_records[ 0 ].m_entries[ 0 ].m_name == stamp::client_name &&
-				       report.m_records[ 0 ].m_entries[ 0 ].m_hash == exe_hash && report.m_records[ 0 ].m_entries[ 1 ].m_name == "Ghost" && report.m_summary == report.m_records[ 0 ].m_entries;
+				// past the client and the mod only what the test's folder loaded
+				// (the bundled DXVK, when a build has it): unnamed, the client's.
+				if( report.m_records.size( ) != 1 || report.m_records[ 0 ].m_entries.size( ) < 2 )
+					return false;
+				const std::vector< stamp::plugin_entry_t >& entries = report.m_records[ 0 ].m_entries;
+				for( std::size_t index = 2; index < entries.size( ); ++index ) {
+					if( entries[ index ].m_kind != stamp::kind_registered || !entries[ index ].m_name.empty( ) )
+						return false;
+				}
+				return entries[ 0 ].m_name == stamp::client_name && entries[ 0 ].m_hash == exe_hash && entries[ 1 ].m_name == "Ghost" && report.m_summary == entries;
 			};
 			std::size_t timers{ }, pauses{ }, results{ };
 			for( const stamp::entry_t& entry : second_report.m_entries ) {
@@ -2165,7 +2176,7 @@ namespace p2sr::tests {
 
 			demos::stamp_summary_t summary{ };
 			demos::summarize( first_report, summary, 1.0f / 60.0f );
-			const bool summarized = text_is( summary.m_client, "test \xC2\xB7 Practice mode \xC2\xB7 Practice only" ) && text_is( summary.m_plugins, "2 recorded" ) &&
+			const bool summarized = text_is( summary.m_client, "test \xC2\xB7 Practice mode \xC2\xB7 Practice only" ) && text_is( summary.m_plugins, ( std::to_string( first_report.m_summary.size( ) ) + " recorded" ).c_str( ) ) &&
 			                        text_is( summary.m_settings, "2 at the start \xC2\xB7 3 changes" );
 
 			stamps.remove( );
