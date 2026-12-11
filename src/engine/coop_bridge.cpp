@@ -55,10 +55,15 @@ namespace p2sr {
 
 		// the setting: setinfo makes it a userinfo ConVar the engine owns, and
 		// every change of it goes to the server, so it is set once per game.
+		// the link's settings go first, so a host that sees the protocol
+		// already has them all.
 		char setting[ 16 ];
 		std::snprintf( setting, sizeof( setting ), "%d", coop_protocol );
-		if( hello )
+		if( hello ) {
+			for( const char* name : coop_link_settings )
+				set_user_setting( name, coop_setting_none );
 			set_user_setting( coop_setting, setting );
+		}
 
 		if( !m_engine_server )
 			add_problem( "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
@@ -481,7 +486,7 @@ namespace p2sr {
 		}
 
 		m_host_poll = host_poll_ticks;
-		if( !player_entity( 1 ) )
+		if( !m_coop.host_reads_setting( ) || !player_entity( 1 ) )
 			return;
 
 		const char* value = m_engine_server->GetClientConVarValue( guest_client, coop_setting );
@@ -524,8 +529,7 @@ namespace p2sr {
 	}
 
 	const char* EngineBridge::coop_partner_setting( const char* name ) const {
-		if( m_hooks_removed || m_role != coop_role_t::host || m_coop.partner( ) != coop_partner_t::p2sr || !m_engine_server || !m_server_active || !name ||
-		    !m_commands.find_variable( name ) )
+		if( m_hooks_removed || !m_coop.host_reads_settings( ) || !m_engine_server || !m_server_active || !name || !m_commands.find_variable( name ) )
 			return "";
 
 		const char* value = m_engine_server->GetClientConVarValue( guest_client, name );
