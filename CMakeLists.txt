@@ -39,8 +39,9 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(P2SR_AREAS
   os
   boot
+  util
+  util/memory
   core
-  memory
   engine
   platform
   ui

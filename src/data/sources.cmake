@@ -6,7 +6,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/data/config.cpp
   src/data/config_file.cpp
   src/data/game_maps.cpp
-  src/data/json.cpp
   src/data/checkpoints.cpp
   src/data/store.cpp
   src/data/store_database.cpp

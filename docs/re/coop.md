@@ -891,7 +891,7 @@ Linux, 2 on Windows.
 - **Function:** `movss xmm0, [esi + 0x164c]` (`fNumSecondsTaken`), `mulss` by `100.0`,
   `cvttss2si`: the centiseconds the message carries are the seconds times 100, **truncated**.
 - **Used by:** `ticks_from_centiseconds( cs, interval ) = round( (cs + 0.5) / 100 / interval )` in
-  `src/core/ticks.h`, shared with the boards (a board score is the same kind of centisecond time).
+  `src/util/ticks.h`, shared with the boards (a board score is the same kind of centisecond time).
   With 60 ticks a second a whole tick count `t` gives `cs = floor( 5t / 3 )`, and the middle of
   the cent lands within 0.3 ticks of `t`, so it rounds back to `t`. When `5t / 3` is a whole
   number, the float sum can sit just under it and the server sends one cent less; that also

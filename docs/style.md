@@ -68,7 +68,8 @@ namespace p2sr {
 
 - `snake_case.h` / `.cpp`. Never `.hpp`.
 - `#pragma once` in every header. No include guards.
-- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong.
+- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/util/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong.
+- `util/` holds the general helpers (text, files, hashes, JSON, the memory helpers in `util/memory/`) and depends only on `os/` and the standard library, never on `core/`, `engine/` or a feature. A helper that is not about the client goes there, not into `core/` or a feature folder.
 - **Include order** (manual, with a blank line between groups):
   1. in a `.cpp`, its own header first;
   2. project headers (bare quoted names);
@@ -121,7 +122,7 @@ namespace p2sr {
   reference or as non-owning pointers, and wraps the call in `require( ok, "reason" )`.
   A failure is collected and shown by `p2sr_status`. It never crashes the game.
   Its sources table binds a client member in one line with `member_callback< ... >`
-  (`core/callback.h`); a lambda is only for a callback with logic of its own.
+  (`util/callback.h`); a lambda is only for a callback with logic of its own.
 - `bool install( ... )`, an idempotent `void remove( )` (also called from the destructor),
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
   (relaxed).
@@ -131,7 +132,7 @@ namespace p2sr {
   allowed in **Run mode**.
 
 ### Hooks and memory
-- Use the RAII primitives in `memory/hook.h` (`VmtHook`, `CallSitePatch`, `BytePatch`):
+- Use the RAII primitives in `util/memory/hook.h` (`VmtHook`, `CallSitePatch`, `BytePatch`):
   non-copyable, self-removing, and verified on write. "A later owner wins": never overwrite bytes
   that changed after we installed.
 - Hook callbacks are `static` member functions with an explicit calling convention. They reach
@@ -211,7 +212,7 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   the one place macros are allowed besides build defines. Never write `__thiscall` directly.
   On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
 - **Virtual calls on engine objects** are written only inside the interface classes in `src/engine/interfaces/`, with `call_virtual< return_t, args_t... >( object, slot, arguments... )`
-  from `memory/vmt.h`. Other code calls that class's named methods: no per-file `fn_t` alias, and no `vfunc` or raw slot at a call site. Only a hook that
+  from `util/memory/vmt.h`. Other code calls that class's named methods: no per-file `fn_t` alias, and no `vfunc` or raw slot at a call site. Only a hook that
   needs the raw slot pointer (a detour's original) keeps its own alias.
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling

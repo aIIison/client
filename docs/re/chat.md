@@ -16,7 +16,7 @@ pefile and capstone script on the same copy, as earlier notes did.
 | Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` | build 27196539, as `crosshair.md`; read in IDA 9 (headless idalib), stripped |
 
 The design choice: no byte signatures. `CHudChat` has RTTI, so the takeover finds its vtable by
-the type name (`memory/rtti.h`) and swaps two slots. One vtable serves every chat HUD, so split
+the type name (`util/memory/rtti.h`) and swaps two slots. One vtable serves every chat HUD, so split
 screen's second player's chat goes the same way.
 
 ---

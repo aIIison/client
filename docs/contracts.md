@@ -33,8 +33,8 @@ Rules that hold for every contract:
 | `core/config.h` | typed settings, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
-| `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
-| `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
+| `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `util/memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
+| `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `util/memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
 | `os/http.h` | one blocking HTTP GET for worker threads | 2.10 (#24), in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
 
 ---
@@ -324,7 +324,7 @@ at the API boundary. Functions that can fail return `false`, `0` or null and nev
   on Windows, stderr on Linux).
 
 Parsing a mapped image (PE or ELF headers, sections, pattern scans) is portable code in
-`memory/image.h` and `memory/pattern.h`, not part of this contract.
+`util/memory/image.h` and `util/memory/pattern.h`, not part of this contract.
 
 ## `os/http.h`
 
