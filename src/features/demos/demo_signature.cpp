@@ -41,6 +41,10 @@ namespace p2sr::demos::signature {
 			return { development_seed( ), key_kind_t::development };
 	}
 
+	bool release_build( ) noexcept {
+		return release_key;
+	}
+
 	trusted_keys_t trusted_keys( ) noexcept {
 		// worked out once: deriving a public key costs a scalar multiplication.
 		static const trusted_keys_t keys = [] {

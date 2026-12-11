@@ -159,27 +159,79 @@ The three reuses in the Run mode window at 10 are same-frame reuse (`shadow_dept
 has no age.
 
 **Demo stamps** (`tests/game/run_restrictions.cfg`). A Run mode CM attempt on `sp_a1_intro3` with
-`shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The checksum
-matches, and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
+`shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The demo was
+unchanged (then a CRC-32, signed since #1018), and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
 practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
 "60 active". So the stamps record what is in effect, not only the setting.
 
-**Demo signature** (#980). The CRC-32 at a demo's end only shows that nothing changed by accident:
-anyone can edit a demo and compute it again. So every demo the client records is also signed
-(Ed25519, `src/features/demos/demo_signature.h`): after the stop come the stamp fields
-`p2sr_build`, `p2sr_badge` (the run badge's worst level in the recording), `p2sr_badge_reasons`,
-`p2sr_test_mode` (`on` in a game test run under `-p2sr_test`, else `off`) and `p2sr_native_mods` (each loaded native mod's id and
-library SHA-256, from the mod loader), then
-`p2sr_signature`, then the CRC frame. The signature covers the SHA-256 of the demo before the
-fields, the fields byte for byte and the client binaries' checksum; the CRC frame must be the
-one the seal wrote. The Demos screen's Signature row and `p2sr_demo_verify` say one of:
+**Demo data and signature** (#980, #1018). Every demo the game records, the client's own or a
+player's `record`, carries the client's data in the speedrun moderators' **Plugin Demo Data**
+format, with the client as the one writer and signer the format gives SourceAutoRecord. Nothing of
+SAR's older layout (message ids 0x01 to 0x14, 0xFE, 0xFF) is written any more. Writer, reader and
+signature are `src/features/demos/stamp_format.*`; what goes in when is `demo_stamps.*`.
+
+*Messages.* Every message is custom data on callback 0, the coop radial menu's: the last real
+cursor the menu wrote (8 bytes, zeros until it writes one), then `0x15` PLUGIN_DATA, the plugin's
+name (a length byte, then 1 to 16 printable ASCII bytes, case-sensitive) and its format version
+byte, then its data. Nothing is written while the demo doesn't take data (between a level's
+`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then.
+
+*The client's namespace* is `P2SR`, format version 1. Its data starts with a type byte; text is
+zero-terminated UTF-8, numbers little-endian:
+
+| Type | Layout | Written |
+|---|---|---|
+| `0x00` record | u8 count, then entries: the loaded-plugin record from here on | at each file's start and when a library loads, unloads or registers a name |
+| `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
+| `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
+| `0x08` pause | u32 ticks, u8 timed (SAR's 0x08) | when a pause ends |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment | at a finished run |
+| `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
+| `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
+| `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
+| `0x21` mode | `run` or `practice` | at the start; each change |
+| `0x22` run status | the worst status of the rows in effect | at the start; each change |
+| `0x23` feature | row name, `<value> <active\|off\|unavailable> <run status>` | every row at the start; each change |
+| `0x24` timer | `<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>` (start, split, pause, resume, finish, reset) | as they happen; a run's start before the recording waits for it |
+| `0x25` badge | the run badge's level class, its reasons (`; ` between them, or `none`) | at the start; each change |
+| `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
+
+A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
+2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
+the file name (for a first-party binary its path in the game folder, with `/`), then the file's
+32-byte BLAKE3. The record lists the client's core library as `P2SR`, each loaded native mod's
+library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every server
+plugin and every module loaded from the game's own folder. A native mod's own messages go under
+its name, with its format version; a name binds to one library for the session.
+
+*Files.* A recording that goes through level changes is one file per level: the engine closes
+`<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update
+(`docs/re/engine_events.md`). Each file gets its own record and snapshot.
+
+*Signature.* Once the engine has closed a file (its stop, a disconnect, a level change, the client
+unloading or the game quitting), exactly one `0x16` PLUGIN_SIGNATURE frame is appended after its
+stop: custom data at tick -1, slot 0, callback 0, a cursor of eight `0xFF`, `0x16`, the format's
+version (1), u8 count and the summary (every library the file saw, in the record's entry layout),
+u32 CRC-32 of the client's binaries, then a 64-byte Ed25519 signature over every byte of the file
+before it: the demo and the block up to the signature. One changed byte anywhere fails it. The
+client's own demos are signed before Demos moves them. A player's `record` file is signed where the
+engine wrote it, usually the game folder: the one place the client writes into that folder, and
+only into the player's own demo.
+
+*Checking a demo* (`tools/demo_validator`, the moderators' steps): the frames read to the stop;
+exactly one PLUGIN_SIGNATURE follows and nothing else; its signature holds under the release key
+(`--allow-development` accepts the development key); with `--approved <list>` every summary hash is
+on the list; every record's entries are in the summary; every PLUGIN_DATA comes from a name the
+record in effect lists as registered; nothing on another callback (the engine's own table of
+callback names, on -1, aside), at a negative tick or in SAR's older layout. The Demos screen's Signature and Plugins rows and `p2sr_demo_verify` show the same
+result. The Signature row says one of:
 
 | Says | Means |
 |---|---|
 | valid (release build) | signed with the release key, unchanged since |
 | development build | signed with the development key (a local or PR build): never counts as signed |
-| missing | no signature: recorded before #980, or not by the client |
-| invalid (edited after sealing) | the demo, a stamp field or the checksum changed after the seal |
+| missing | no signature: recorded before #1018's format, or not by the client |
+| invalid (edited after signing) | the file changed after it was signed, or its block is malformed |
 
 The release key ships inside the binary, so this stops casual editing, not a determined attacker
 who digs the key out: the same limit SourceAutoRecord's signature has (docs/releasing.md).
@@ -225,7 +277,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `autosplitter` | R-time | none to the game; splits only | baseline; `test_fullgame.cpp`, `tests/game/fullgame.cfg` | reads map changes | allowed |
 | `load_removal` | R-time | a run time other than demo time | `tests/game/fullgame_demos.ps1` (timer ticks = demo ticks) | counts the demos' ticks | allowed |
 | `triggers` | R-cmd (`sar_mtrigger_legacy_*`) | none; zones only split | baseline; `test_triggers.cpp` | split only | allowed |
-| `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded, checksum matches) | records | allowed |
+| `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded and signed) | records | allowed |
 | `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs; `readout_run_mode` unit test | Run mode shows position, angles and velocity at most 2 decimals, as the rules allow; Practice up to 3 (#596) | allowed |
 | `pb_ghost` | R-cmd (`ghost_*`) | none; drawn only | `test_ghost.cpp`, `tests/game/ghost.cfg` | drawn, never collides | allowed |
 | `auto_restart` | R-script | an automated restart | `test_restart.cpp` | ends an attempt that is behind PB; nothing it ends can be submitted | allowed |

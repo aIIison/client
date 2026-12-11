@@ -108,7 +108,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Never modify the game install.** The client, its scripts and you never write, replace or
   delete anything in the Portal 2 folder: no copied builds, no swapped DLLs, no edited configs.
   Everything happens at runtime, in memory, and the client's own files live in its own folder and
-  the user data folder (plan section 2, "The game install is never modified").
+  the user data folder (plan section 2, "The game install is never modified"). The one exception:
+  when the player's own `record` writes a demo into the game folder, the client appends that
+  demo's signature to the file once the engine has closed it. Nothing else there is touched.
 - **Player docs live on the wiki.** The player guide is the repository's GitHub wiki
   (https://github.com/aIIison/client/wiki), not a folder here. When a PR adds or renames a screen, a Settings row, a bind
   or anything else a player sees, update the wiki page that names it: clone

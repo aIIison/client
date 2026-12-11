@@ -4,6 +4,7 @@
 #include "ticks.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -12,10 +13,6 @@ namespace p2sr::demos {
 	namespace {
 		bool starts_with( const std::string& text, const char* prefix ) noexcept {
 			return text.compare( 0, std::strlen( prefix ), prefix ) == 0;
-		}
-
-		bool client_entry( const stamp::entry_t& entry ) noexcept {
-			return entry.m_type == stamp::message_variable && starts_with( entry.m_name, "p2sr_" );
 		}
 
 		// the worst of the run statuses the demo went through.
@@ -57,7 +54,7 @@ namespace p2sr::demos {
 		case stamp::signed_t::release:
 			return "Valid (release build)";
 		case stamp::signed_t::invalid:
-			return "Invalid (edited after sealing)";
+			return "Invalid (edited after signing)";
 		case stamp::signed_t::missing:
 			break;
 		}
@@ -67,8 +64,8 @@ namespace p2sr::demos {
 
 	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick ) {
 		summary = { };
-		if( !report.m_demo && report.m_checksum == stamp::checksum_t::missing && report.m_signed == stamp::signed_t::missing ) {
-			copy_text( summary.m_checksum, "Not a demo the client can read" );
+		if( !report.m_demo ) {
+			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			copy_text( summary.m_signature, display::missing_text );
 			return;
 		}
@@ -76,54 +73,62 @@ namespace p2sr::demos {
 		summary.m_signed = static_cast< std::int32_t >( report.m_signed ) + 1;
 		copy_text( summary.m_signature, signature_text( report.m_signed ) );
 
-		switch( report.m_checksum ) {
-		case stamp::checksum_t::valid:
-			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
-			copy_text( summary.m_checksum, "Checksum matches" );
-			break;
-		case stamp::checksum_t::invalid:
-			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::modified );
-			copy_text( summary.m_checksum, "Changed after it was recorded" );
-			break;
-		default:
+		// the loaded-plugin record: how many libraries the signature covers,
+		// or why the demo doesn't pass.
+		if( report.m_records.empty( ) && report.m_signed == stamp::signed_t::missing ) {
 			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::none );
-			copy_text( summary.m_checksum, report.m_sar_signature ? "Signed by SourceAutoRecord" : "No verification data" );
-			break;
+			copy_text( summary.m_plugins, report.m_legacy > 0 ? "SourceAutoRecord's older data" : "No plugin data" );
+		} else if( stamp::valid( report ) ) {
+			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
+			std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded", static_cast< unsigned >( report.m_summary.size( ) ) );
+		} else {
+			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::modified );
+			copy_text( summary.m_plugins, report.m_signed == stamp::signed_t::missing ? "Not signed" : "Breaks the demo data format" );
 		}
 
-		const stamp::entry_t* client = stamp::find( report, stamp::client_entry );
+		const stamp::entry_t* client = stamp::find( report, stamp::message_client );
 		bool                  practice{ };
 		int                   status{ };
 		std::size_t           snapshot{ }, changes{ }, files{ }, splits{ }, pauses{ };
 		const stamp::entry_t* end{ };
+		// the console variables at the start, and every change of them and
+		// of the client's state after it.
 		for( const stamp::entry_t& entry : report.m_entries ) {
-			if( entry.m_type == stamp::message_file_checksum || entry.m_type == stamp::message_vscript_checksum )
+			switch( entry.m_type ) {
+			case stamp::message_file:
 				++files;
-			else if( entry.m_type == stamp::message_pause )
+				break;
+			case stamp::message_pause:
 				++pauses;
-			if( entry.m_type != stamp::message_variable )
-				continue;
-
-			if( entry.m_name == stamp::mode_entry )
-				practice = practice || entry.m_value == "practice";
-			else if( entry.m_name == stamp::run_status_entry && status_rank( entry.m_value ) > status )
-				status = status_rank( entry.m_value );
-			else if( entry.m_name == stamp::timer_entry && starts_with( entry.m_value, "split " ) )
-				++splits;
-			else if( entry.m_name == stamp::timer_entry && ( starts_with( entry.m_value, "finish " ) || starts_with( entry.m_value, "reset " ) ) )
-				end = &entry;
-
-			if( entry.m_name == stamp::timer_entry || entry.m_name == stamp::client_entry || entry.m_name == stamp::binaries_entry )
-				continue;
-			if( entry.m_change )
-				++changes;
-			else if( !client_entry( entry ) )
-				++snapshot;
+				break;
+			case stamp::message_timer:
+				if( starts_with( entry.m_value, "split " ) )
+					++splits;
+				else if( starts_with( entry.m_value, "finish " ) || starts_with( entry.m_value, "reset " ) )
+					end = &entry;
+				break;
+			case stamp::message_variable:
+				if( entry.m_change )
+					++changes;
+				else
+					++snapshot;
+				break;
+			case stamp::message_mode:
+			case stamp::message_run_status:
+			case stamp::message_feature:
+				practice = practice || ( entry.m_type == stamp::message_mode && entry.m_value == "practice" );
+				if( entry.m_type == stamp::message_run_status )
+					status = std::max( status, status_rank( entry.m_value ) );
+				changes += entry.m_change ? 1 : 0;
+				break;
+			default:
+				break;
+			}
 		}
 
 		if( client )
-			std::snprintf( summary.m_client, sizeof( summary.m_client ), "%s \xC2\xB7 %s \xC2\xB7 %s", client->m_value.c_str( ), practice ? "Practice mode" : "Run mode",
-			               status_label( status ) );
+			std::snprintf( summary.m_client, sizeof( summary.m_client ), "%s \xC2\xB7 %s \xC2\xB7 %s", client->m_value.substr( 0, client->m_value.find( " (" ) ).c_str( ),
+			               practice ? "Practice mode" : "Run mode", status_label( status ) );
 		else
 			copy_text( summary.m_client, display::missing_text );
 		std::snprintf( summary.m_settings, sizeof( summary.m_settings ), "%u at the start \xC2\xB7 %u changes", static_cast< unsigned >( snapshot ), static_cast< unsigned >( changes ) );
@@ -149,28 +154,24 @@ namespace p2sr::demos {
 		if( !print )
 			return;
 
-		char line[ 160 ]{ };
-		switch( report.m_checksum ) {
-		case stamp::checksum_t::valid:
-			std::snprintf( line, sizeof( line ), "checksum: matches (%08x), client binaries %08x", static_cast< unsigned >( report.m_stored_crc ), static_cast< unsigned >( report.m_client_crc ) );
-			break;
-		case stamp::checksum_t::invalid:
-			std::snprintf( line, sizeof( line ), "checksum: DOESN'T MATCH: stored %08x, file %08x; the demo changed after it was recorded", static_cast< unsigned >( report.m_stored_crc ),
-			               static_cast< unsigned >( report.m_computed_crc ) );
-			break;
-		default:
-			copy_text( line, report.m_sar_signature ? "checksum: SourceAutoRecord's signed checksum (not checked here)" : "checksum: none" );
-			break;
-		}
-		print( context, line );
+		char line[ 200 ]{ };
 		// "signature: valid (release build)", and so on, in lowercase.
-		std::snprintf( line, sizeof( line ), "signature: %s", signature_text( report.m_signed ) );
+		std::snprintf( line, sizeof( line ), "signature: %s, client binaries %08x", signature_text( report.m_signed ), static_cast< unsigned >( report.m_client_crc ) );
 		line[ 11 ] = lowercase( line[ 11 ] );
 		print( context, line );
-		for( const stamp::entry_t& entry : report.m_sealed )
-			print_line( print, context, "signed: %s = %s", entry.m_name.c_str( ), entry.m_value.c_str( ) );
 		if( !report.m_demo )
 			print( context, "the demo's frames couldn't be read to the end" );
+		print( context, report.m_problems.empty( ) ? "format: follows the Plugin Demo Data format" : "format: BROKEN" );
+		for( const std::string& problem : report.m_problems )
+			print_line( print, context, "problem: %s%s", problem.c_str( ), "" );
+
+		for( const stamp::plugin_entry_t& entry : report.m_summary )
+			print_line( print, context, "signed library: %s %s", stamp::kind_name( entry.m_kind ),
+			            ( ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " + blake3_hex( entry.m_hash ) ).c_str( ) );
+		for( const stamp::record_t& record : report.m_records ) {
+			std::snprintf( line, sizeof( line ), "record at tick %d: %u libraries", static_cast< int >( record.m_tick ), static_cast< unsigned >( record.m_entries.size( ) ) );
+			print( context, line );
+		}
 
 		for( const stamp::entry_t& entry : report.m_entries ) {
 			char tick[ 16 ]{ };
@@ -178,10 +179,10 @@ namespace p2sr::demos {
 			const std::string where = std::string{ entry.m_change ? "change at tick " : "start, tick " } + tick;
 			switch( entry.m_type ) {
 			case stamp::message_variable:
+			case stamp::message_feature:
 				print_line( print, context, "%s: %s", where.c_str( ), ( entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
-			case stamp::message_file_checksum:
-			case stamp::message_vscript_checksum:
+			case stamp::message_file:
 				print_line( print, context, "%s: file %s", where.c_str( ), ( entry.m_value + " " + entry.m_name ).c_str( ) );
 				break;
 			default:
@@ -189,8 +190,9 @@ namespace p2sr::demos {
 				break;
 			}
 		}
-		if( report.m_unknown > 0 ) {
-			std::snprintf( line, sizeof( line ), "%u custom data messages of other kinds", static_cast< unsigned >( report.m_unknown ) );
+		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
+			std::snprintf( line, sizeof( line ), "tick %d: %s data, format %u, %u bytes", static_cast< int >( message.m_tick ), message.m_name.c_str( ), static_cast< unsigned >( message.m_version ),
+			               static_cast< unsigned >( message.m_data.size( ) ) );
 			print( context, line );
 		}
 	}

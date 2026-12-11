@@ -9,14 +9,14 @@
 #include <string>
 #include <thread>
 
-// reading a demo's verification stamps back (#583): the lines p2sr_demo_verify
+// reading a demo's verification data back (#583, #1018): the lines p2sr_demo_verify
 // prints, and the short summary the Demos screen's card shows, read on a
 // worker so picking a demo never waits on its file.
 namespace p2sr::demos {
 	// what the card shows, one line each.
 	struct stamp_summary_t {
-		std::int32_t m_verdict;  // stamp_verdict_t
-		char         m_checksum[ 64 ];
+		std::int32_t m_verdict;        // stamp_verdict_t
+		char         m_plugins[ 64 ];  // the loaded-plugin record and the format
 		char         m_client[ 96 ];
 		char         m_settings[ 64 ];
 		char         m_files[ 48 ];
@@ -27,21 +27,21 @@ namespace p2sr::demos {
 
 	enum class stamp_verdict_t : std::int32_t {
 		unread,    // not read yet, or not a demo
-		none,      // no checksum: recorded without the client (or before #583)
-		valid,     // the checksum holds
-		modified,  // the file changed after it was recorded
+		none,      // no plugin data: recorded without the client (or before #1018)
+		valid,     // follows the Plugin Demo Data format
+		modified,  // breaks it: changed after it was recorded, or written wrong
 	};
 
 	// the summary of a read report; interval for the run's time.
 	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick );
 
 	// what the summary says of a signature: "Missing", "Development build",
-	// "Valid (release build)" or "Invalid (edited after sealing)".
+	// "Valid (release build)" or "Invalid (edited after signing)".
 	const char* signature_text( stamp::signed_t signed_state ) noexcept;
 
-	// every line p2sr_demo_verify prints: the checksum, the signature and
-	// the fields it covers, the client, the snapshot, the changes, the game
-	// files and the timer.
+	// every line p2sr_demo_verify prints: the signature, every way the demo
+	// breaks the format, the signed libraries and records, the client, the
+	// snapshot, the changes, the game files, the timer and other plugins' data.
 	void print_report( const stamp::report_t& report, print_fn_t print, void* context );
 
 	// reads one demo's stamps at a time on its own thread; the newest

@@ -130,9 +130,9 @@ namespace p2sr::tests {
 			     !demos::rename_target( "a.dem", "fits", target, 8 ) && demos::rename_target( "a.dem", "fit", target, 8 );
 
 			demos::stamp_summary_t summary{ };
-			copy_text( summary.m_checksum, "Not a demo the client can read" );
+			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			demos::fill_missing_lines( summary );
-			return ok && text_is( summary.m_checksum, "Not a demo the client can read" ) && text_is( summary.m_client, display::missing_text ) &&
+			return ok && text_is( summary.m_plugins, "Not a demo the client can read" ) && text_is( summary.m_client, display::missing_text ) &&
 			       text_is( summary.m_settings, display::missing_text ) && text_is( summary.m_files, display::missing_text ) && text_is( summary.m_timer, display::missing_text );
 		}
 

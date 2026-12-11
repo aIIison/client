@@ -284,11 +284,11 @@ namespace p2sr {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
 		} );
-		// p2sr_demo_verify [file]: a demo's verification stamps (#583), for
+		// p2sr_demo_verify [file]: a demo's verification data (#583, #1018), for
 		// development and the game tests; players see the summary on the
 		// Demos screen. a path that isn't absolute is in the demos folder;
 		// without one, the newest recorded demo.
-		client.m_engine.add_command( "p2sr_demo_verify", "Check a demo's checksum and print its verification data: p2sr_demo_verify [file], the newest demo without one.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_demo_verify", "Check a demo's signature and demo data format and print its verification data: p2sr_demo_verify [file], the newest demo without one.", []( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			demo_t      newest{ };
 			if( !file[ 0 ] ) {
@@ -302,7 +302,7 @@ namespace p2sr {
 			const std::filesystem::path given = std::filesystem::u8path( file );
 			const std::string           path  = given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_demo_folder ) / given ).u8string( );
 			demos::stamp::report_t      report;
-			if( !demos::stamp::read_file( path, report ) && !report.m_demo && report.m_checksum == demos::stamp::checksum_t::missing ) {
+			if( !demos::stamp::read_file( path, report ) ) {
 				console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
 				return;
 			}

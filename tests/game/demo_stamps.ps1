@@ -1,6 +1,7 @@
 #!/usr/bin/env pwsh
-# A recorded challenge mode attempt carries its verification stamps and still
-# plays in the game's own player (#583). Runs tests/game/demo_stamps.cfg
+# A recorded challenge mode attempt carries its verification data, signed in
+# the moderators' Plugin Demo Data format, and still plays in the game's own
+# player (#583, #1018). Runs tests/game/demo_stamps.cfg
 # through scripts/game_test.ps1 with its own throwaway user data, then checks
 # the run's console.log. Exit code 0 when every check passed.
 #
@@ -39,13 +40,14 @@ function Find-Lines([string]$pattern) { @($lines | Where-Object { $_ -match $pat
 # p2sr_demo_verify on the attempt's demo.
 $detail = (Find-Lines '^\[p2sr\] (demo verify|  )' | Select-Object -First 12) -join ' | '
 Test-Check 'the verify command read the attempt''s demo' ((Find-Lines '^\[p2sr\] demo verify: .+\.dem$').Count -eq 1) $detail
-Test-Check 'the checksum matches' ((Find-Lines '^\[p2sr\]   checksum: matches').Count -eq 1) $detail
-Test-Check 'the client stamp is there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: p2sr_client = P2SR Client ').Count -eq 1) $detail
-Test-Check 'the mode and run status are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: p2sr_mode = ').Count -eq 1 -and (Find-Lines '^\[p2sr\]   start, tick -?\d+: p2sr_run_status = ').Count -eq 1) $detail
-Test-Check 'the feature rows are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: p2sr_feature_').Count -ge 10) $detail
+Test-Check 'the demo is signed and follows the format' ((Find-Lines '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1 -and (Find-Lines '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1) $detail
+Test-Check 'the loaded-plugin record lists the client and the game''s engine' ((Find-Lines '^\[p2sr\]   signed library: registered P2SR p2sr_core\.dll [0-9a-f]{64}$').Count -eq 1 -and (Find-Lines '^\[p2sr\]   signed library: first-party bin/engine\.dll [0-9a-f]{64}$').Count -eq 1) $detail
+Test-Check 'the client message is there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: client .+ \(development build\), binaries [0-9a-f]{8}$').Count -eq 1) $detail
+Test-Check 'the mode and run status are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: mode ').Count -eq 1 -and (Find-Lines '^\[p2sr\]   start, tick -?\d+: run status ').Count -eq 1) $detail
+Test-Check 'the feature rows are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: \w+ = -?\d+ (active|off|unavailable) ').Count -ge 10) $detail
 Test-Check 'the setting changes during the demo are there' ((Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 1').Count -eq 1 -and (Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 0').Count -eq 1) $detail
 Test-Check 'game file sums are there, relative to the game folder' ((Find-Lines '^\[p2sr\]   .*: file [0-9a-f]{8} portal2/pak01_dir\.vpk$').Count -eq 1) $detail
-Test-Check 'the timer''s finish is there' ((Find-Lines '^\[p2sr\]   .*p2sr_timer = finish ').Count -eq 1) $detail
+Test-Check 'the timer''s finish is there' ((Find-Lines '^\[p2sr\]   .*: timer finish ').Count -eq 1) $detail
 Test-Check 'the frames read to the end' ((Find-Lines 'couldn''t be read to the end').Count -eq 0) $detail
 $changes = (Find-Lines '^\[p2sr\]   change at tick').Count
 Test-Check 'the game''s own setting changes stay few' ($changes -le 20) "$changes change lines"

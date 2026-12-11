@@ -190,6 +190,11 @@ add_executable(triggers_import tools/triggers_import/main.cpp)
 p2sr_configure_target(triggers_import)
 target_link_libraries(triggers_import PRIVATE p2sr_core_lib)
 
+# checks demos against the moderators' Plugin Demo Data format (docs/verification.md).
+add_executable(demo_validator tools/demo_validator/main.cpp)
+p2sr_configure_target(demo_validator)
+target_link_libraries(demo_validator PRIVATE p2sr_core_lib)
+
 enable_testing()
 # one file per area, all listed up front, so a task adds tests without editing this list.
 add_executable(p2sr_tests

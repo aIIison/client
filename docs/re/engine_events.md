@@ -290,6 +290,38 @@ minute each. "Verified in game" below means the run printed the event or state d
   the search path the same start failed with the open error above.
 - **Confidence:** observed. **Status:** verified in game (Windows).
 
+### The recorder's files and the game directory (#1018)
+
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41...d713f`).
+- **Function:** `CDemoRecorder` (vtable `0x10356124`). Slot 2 `StartRecording` (`0x1007da20`)
+  copies the name as given (a `MAX_PATH` buffer at `+0x540`, extension already cut by
+  `DemoRecord`), sets recording (`+0x646`) and the file number (`+0x648`) to 1, and opens
+  nothing. Slot 3 `SetSignonState` (`0x1007f950`): at state 3 (`SIGNONSTATE_NEW`), if a file is
+  open it closes it (`0x1007d800`) and adds 1 to the number; at state 6 (`SIGNONSTATE_FULL`)
+  while recording it calls `0x1007f530`, which opens `"%s.dem"` for number 1 and `"%s_%i.dem"`
+  after, relative to the game directory. So one recording that goes through level changes is
+  one file per level, closed at the next level's sign-on, not at `StopRecording`.
+  `IVEngineClient` (`VEngineClient015`, vtable `0x10355474`) slot 35 is `GetGameDirectory`
+  (`0x10002640`: `mov eax, 0x1067e098; ret`), the buffer `0x1007f530` copies (`0x104` bytes)
+  in front of a relative name. Slot 34 is `Sound_ExtraUpdate`, as in the public SDK order.
+- **Used by:** `DemoRecorderData` (`engine/demo_recorder_data.*`) follows the files from the
+  hooked slots 2, 3 and 7 and tells `DemoStamps` when a file is ready and when it closed, with its
+  path (game directory + name for a relative one), so each file gets its own record and its own
+  signature. `ClientShutdown` stops a recording before the game quits, so the last file closes
+  while the client is still there to sign it.
+- **Signature (Windows):** n/a, vtable slots: `IVEngineClient` 35 (`interfaces/engine.h`) and the
+  recorder slots above.
+- **Signature (Linux):** the same slots by the public SDK order; not checked in a Linux binary
+  (Linux ports are PortalRex's).
+- **How found:** REA (Ghidra) on `engine.dll`: the decompiled slots 2 and 3 and `0x1007f530`
+  with its format strings, the vtable slot 35 bytes and the global's xrefs. Evidence bundles
+  `research/rea/demo_recorder_segments.json` and `game_directory_slot.json` (not committed).
+- **Evidence:** in the game (hidden test, Windows, `tests/game/plugin_demo_data.ps1`):
+  `record pdd_level` in a level, then `changelevel`, gave `pdd_level.dem` and
+  `pdd_level_2.dem` in the test profile's game folder, each signed when it closed; `stop` and a
+  `quit` while recording each gave one signed file.
+- **Confidence:** observed. **Status:** verified in game (Windows).
+
 ### Recorder slot 14 `RecordCustomData` (#583)
 
 - **Module:** `engine.dll`.

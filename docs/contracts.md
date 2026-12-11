@@ -371,3 +371,16 @@ to nothing there.
   unique in the program.
 
 Any other compiler, or a non-x86 target, is a build error.
+
+## `sdk/p2sr_mod.h`
+
+The public mod API: append-only within a major version (plan section 4, docs/modding.md). Each
+append is approved by the maintainer for its issue:
+- 1.1 (#169): the client's timers (`TIMER_*` events, `timer_ticks`, `set_status`).
+- 1.2 (#1018, approved for that issue): demo data in the speedrun moderators' Plugin Demo Data
+  format. `register_demo_data( mod, name, version )` claims a PLUGIN_DATA name (1 to 16
+  printable ASCII, not `SAR` or `P2SR`, one per library, unique), `write_demo_data( mod, data,
+  size )` writes one message (at most `P2SR_DEMO_DATA_MAX` bytes; refused when not recording or
+  when Run mode keeps the mod off), `set_demo_data_callback( mod, callback, context )` is called
+  at each demo file's start, where a mod writes its state, and `demo_recording( mod )`. The
+  client signs every demo; mods never write the signature or another name's data.

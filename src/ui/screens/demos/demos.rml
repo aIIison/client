@@ -328,7 +328,7 @@
 			<div class="column verification swap" data-class-hidden="missing">
 				<span class="eyebrow">Verification</span>
 				<div class="stat-line"><span>Signature</span><span class="body-s text verdict" data-class-ahead="stamp_signed == 3" data-class-behind="stamp_signed == 4" data-class-empty="stamp_signed == 0">{{ stamp_signature }}</span></div>
-				<div class="stat-line"><span>Checksum</span><span class="body-s text verdict" data-class-ahead="stamp_verdict == 2" data-class-behind="stamp_verdict == 3" data-class-empty="stamp_checksum == '—' || stamp_checksum == 'Checking…'">{{ stamp_checksum }}</span></div>
+				<div class="stat-line"><span>Plugins</span><span class="body-s text verdict" data-class-ahead="stamp_verdict == 2" data-class-behind="stamp_verdict == 3" data-class-empty="stamp_plugins == '—' || stamp_plugins == 'Checking…'">{{ stamp_plugins }}</span></div>
 				<div class="stat-line"><span>Client</span><span class="body-s text verdict" data-class-empty="stamp_client == '—' || stamp_client == 'Checking…'">{{ stamp_client }}</span></div>
 				<div class="stat-line"><span>Settings</span><span class="body-s text verdict" data-class-empty="stamp_settings == '—' || stamp_settings == 'Checking…'">{{ stamp_settings }}</span></div>
 				<div class="stat-line"><span>Game files</span><span class="body-s text verdict" data-class-empty="stamp_files == '—' || stamp_files == 'Checking…'">{{ stamp_files }}</span></div>
