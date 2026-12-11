@@ -230,6 +230,7 @@ namespace p2sr::game {
 			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
 			signatures.engine_vgui_get_panel_slot          = 1;
 			signatures.engine_vgui_is_game_ui_visible_slot = 2;
+			signatures.engine_vgui_activate_game_ui_slot   = 3;
 			signatures.engine_vgui_show_console_slot       = 16;
 			signatures.engine_vgui_load_started_slot       = 21;
 			signatures.engine_vgui_load_finished_slot      = 22;

@@ -58,10 +58,11 @@ namespace p2sr::game {
 
 		// vgui's interfaces, whose slots are one later on Linux: GCC gives
 		// their virtual destructor two. VEngineVGui001's GetPanel and
-		// IsGameUIVisible, its loading screen methods, and ShowConsole
-		// (docs/re/frontend.md, docs/re/console.md).
+		// IsGameUIVisible, ActivateGameUI, its loading screen methods, and
+		// ShowConsole (docs/re/frontend.md, docs/re/console.md).
 		std::size_t engine_vgui_get_panel_slot{ };
 		std::size_t engine_vgui_is_game_ui_visible_slot{ };
+		std::size_t engine_vgui_activate_game_ui_slot{ };
 		std::size_t engine_vgui_show_console_slot{ };
 		std::size_t engine_vgui_load_started_slot{ };
 		std::size_t engine_vgui_load_finished_slot{ };

@@ -508,6 +508,48 @@ namespace p2sr::tests {
 			return ok && events.listener_count( event_t::frame ) == 0;
 		}
 
+		// #1016: in a running level the console key's press goes to the
+		// game, whose bind opens the console through the takeover and pauses
+		// at the stock console's moment; elsewhere the shortcut opens it. a
+		// console that couldn't open paused nothing.
+		bool test_key_to_game( ) {
+			Ui                         ui;
+			Events                     events;
+			Config                     config;
+			fake_game_t                game;
+			console::Console           console;
+			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
+			static bool                in_level{ };
+			static int                 pauses{ };
+			in_level              = true;
+			pauses                = 0;
+			sources.m_key_to_game = []( void* ) {
+				return in_level;
+			};
+			sources.m_pause = []( void* ) {
+				++pauses;
+				return true;
+			};
+			game_state_t           state{ };
+			constexpr std::int32_t ui_grave{ 44 };  // RmlUi's KI_OEM_3
+			bool                   ok = console.install( sources );
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true ) && console::Console::on_shortcut( &console, ui_grave, false );
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			ok = ok && !console.showing( ) && pauses == 0;
+
+			// at the menu: the shortcut takes the key and toggles it (no UI
+			// here, so it doesn't open, and nothing pauses).
+			in_level = false;
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			ok = ok && console::Console::on_shortcut( &console, ui_grave, true ) && console::Console::on_shortcut( &console, ui_grave, false );
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			ok = ok && !console.showing( ) && !console.holding_pause( ) && pauses == 0;
+
+			console.remove( );
+			return ok;
+		}
+
 		// what Enter runs joins the history, which the user data keeps.
 		bool test_history_file( ) {
 			TempFolder        folder{ "console" };
@@ -657,6 +699,7 @@ namespace p2sr::tests {
 		    { "console filter setting", &test_filter_setting },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
+		    { "console key to game", &test_key_to_game },
 		    { "console history file", &test_history_file },
 		    { "console takeover waits for the client", &test_takeover },
 		};

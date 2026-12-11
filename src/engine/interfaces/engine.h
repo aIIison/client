@@ -277,6 +277,13 @@ namespace p2sr::sdk {
 			return call_virtual< bool >( this, game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot );
 		}
 
+		// the GameUI's activation, the first thing ShowConsole( ) does: it shows
+		// the GameUI and has the game's UI pause a level (setpause nomsg),
+		// then open its menu (docs/re/console.md, #1016).
+		void ActivateGameUI( ) {
+			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot );
+		}
+
 		// ShowConsole( ) activates the GameUI (which pauses a level) and then
 		// the console panel; showconsole and toggleconsole run it.
 		void** ShowConsoleSlot( ) noexcept {
