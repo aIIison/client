@@ -252,11 +252,19 @@ namespace p2sr {
 	// one of the server's entities as a feature sees it: its class name
 	// (the server's, prop_weighted_cube; it lives as long as the entity),
 	// where it is and how it moves.
+	// a portal's own fields (#1026, docs/re/portal_placement.md): the
+	// linkage group of its pair (the one its portal gun has), and whether
+	// it is the pair's second and placed; a portal gun's linkage group; a
+	// player's active weapon. -1 where the entity has none.
 	struct server_entity_t {
-		const char* m_class;
-		vector_t    m_position;
-		vector_t    m_angles;
-		vector_t    m_velocity;
+		const char*  m_class;
+		vector_t     m_position;
+		vector_t     m_angles;
+		vector_t     m_velocity;
+		std::int32_t m_linkage{ -1 };  // prop_portal m_iLinkageGroupID, weapon_portalgun m_iPortalLinkageGroupID
+		bool         m_second{ };      // prop_portal m_bIsPortal2
+		bool         m_placed{ };      // prop_portal m_bActivated
+		std::int32_t m_weapon{ -1 };   // a player's m_hActiveWeapon, as an entity index
 	};
 
 	// ---- game options (#154) ----------------------------------------------------

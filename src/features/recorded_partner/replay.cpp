@@ -371,6 +371,7 @@ namespace p2sr::recorded_partner {
 		held.clear( );
 		for( const demos::carried_t& one : carried ) {
 			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
+			span.m_moved = one.m_moved;
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
 					span.m_path.push_back( point );
@@ -958,6 +959,15 @@ namespace p2sr::recorded_partner {
 			} );
 			if( !held )
 				stop = std::min( stop, gate.m_open - skip_lead );
+		}
+		// what it picks up later: the world's clock doesn't skip, so an
+		// object the run took while it had only just stopped moving (a
+		// dropper's cube that the partner's own press made, #1026) would
+		// still be on its way. the skip gains at most the time it lay still
+		// before the pickup, less the lead.
+		for( const partner_held_t& held : demo.m_held ) {
+			if( held.m_from > from && held.m_moved > demo.m_run_start )
+				stop = std::min( stop, from + ( held.m_from - held.m_moved ) - skip_lead );
 		}
 		// on the ground there.
 		auto moment = std::upper_bound( demo.m_moments.begin( ), demo.m_moments.end( ), stop, []( std::int32_t wanted, const demos::demo_moment_t& one ) {

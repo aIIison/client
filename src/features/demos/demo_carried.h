@@ -19,6 +19,11 @@ namespace p2sr::demos {
 		std::int32_t m_held;         // and of the last one
 		std::int32_t m_dropped;      // of the first it isn't held in; -1 when held to the end
 		std::int32_t m_rest;         // of its path's end: at rest, taken by the other player or the demo's end
+		// the server's tick of the last packet that moved it before the
+		// pickup; -1 when none did. an object still moving on the world's
+		// clock until then (a dropper's cube falling) isn't where the run
+		// took it when the partner's clock runs ahead (#1026).
+		std::int32_t m_moved;
 		// where it was in each packet that moved it, from the pickup to the
 		// end, as moments on the server's clock (m_tick): position and
 		// angles; the rest is zero.

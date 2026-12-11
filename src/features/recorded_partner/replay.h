@@ -244,8 +244,9 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_from;
 		std::int32_t                        m_to;
 		std::vector< demos::demo_moment_t > m_path;
-		std::int32_t                        m_ours{ -2 };  // our index; -1 none, -2 not looked for yet
-		std::int32_t                        m_off{ };      // ticks in a row ours was away from the player's hands
+		std::int32_t                        m_ours{ -2 };   // our index; -1 none, -2 not looked for yet
+		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
+		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
 	};
 
 	// the spans the demo's player held something, in pickup order.
@@ -289,7 +290,6 @@ namespace p2sr::recorded_partner {
 		vector_t       m_position;         // the button's, the object's or the portal's place in the run
 		std::int32_t   m_portal;           // a portal's 1 or 2
 		vector_t       m_angles;           // a portal's facing in the run (#1007)
-		std::int32_t   m_pair_step{ };     // a portal's: the run's index step to the other of its pair; 0 not known
 		std::int32_t   m_landed{ -1 };     // our server tick it happened on in our game; -1 not yet
 		std::int32_t   m_delivered{ -1 };  // our server tick it was done for the player; -1 not
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
@@ -378,25 +378,27 @@ namespace p2sr::recorded_partner {
 		bool     m_known;
 	};
 
-	// the index step between the two portals a portal gun makes for its
-	// pair when the level starts, both at the world's origin until first
-	// placed: the same in every world record run's demo and in our game
-	// (943 and 946 in the run of Vertical Flings, 944 and 947 in ours).
-	inline constexpr std::int32_t portal_pair_step{ 3 };
+	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2 (#1026):
+	// the one whose linkage group is the player's portal gun's, with that
+	// number (m_bIsPortal2), the first by index; -1 for none, or when the
+	// game doesn't say (docs/re/portal_placement.md). a pair's portals
+	// exist from the level's start, at the world's origin until first
+	// placed, and one of them may be the map's own (Bridge Testing's
+	// orange portal 1).
+	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal );
 
 	// what becomes of a portal of the run's once its turn is past
 	// (outcome_late): its own shot landed it, or the player's own portal of
-	// that pair is moved to the run's place and facing. one our game never
-	// placed yet is found beside the other of its pair (unplaced), when that
-	// one was placed in our game and the run's two are portal_pair_step
-	// apart; else nothing can be moved and it is missed.
+	// that pair is moved to the run's place and facing: the one of its
+	// linkage group (linked, from linked_portal), else the one where our
+	// game last placed it (place); with neither it is missed.
 	enum class portal_fallback_t : std::uint8_t {
 		landed,
+		linked,
 		place,
-		unplaced,
 		no_portal,
 	};
-	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, const own_portal_t& other ) noexcept;
+	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, std::int32_t linked ) noexcept;
 
 	// how near where our game last placed it, in units, the player's own
 	// portal is looked for.
@@ -404,10 +406,9 @@ namespace p2sr::recorded_partner {
 	// the console line that moves the player's own portal to the run's place
 	// and facing with its NewLocation input: the same step that ends a
 	// placement by a shot, without the shot (docs/re/portal_placement.md).
-	// place: the prop_portal at ours; unplaced: the one m_pair_step from the
-	// prop_portal at other, only while it is a prop_portal still at the
-	// world's origin. false for any other outcome or fallback.
-	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, const own_portal_t& other, std::string& command );
+	// linked: the prop_portal of that index; place: the prop_portal at
+	// ours. false for any other outcome or fallback.
+	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command );
 
 	// ---- one demo, one player ---------------------------------------------------------
 
@@ -627,8 +628,10 @@ namespace p2sr::recorded_partner {
 	// lands on: the last moment on the ground at or before to, and skip_lead
 	// before the first thing on the way the partner does itself, a shot or
 	// use (syncs) or the opening of a door, fizzler or mover no hold waits
-	// for (its own button may open it). -1 when that gains less than
-	// skip_least.
+	// for (its own button may open it). an object it picks up later lay
+	// still for some time before the run took it: the skip gains no more
+	// than that, less skip_lead, as the world's clock doesn't skip (#1026).
+	// -1 when that gains less than skip_least.
 	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept;
 
 	// the engine's side of a replay: the command source and teleport for

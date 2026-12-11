@@ -26,6 +26,7 @@ namespace p2sr::demos {
 			std::int64_t    m_attached;
 			bool            m_attached_changed;
 			char            m_name[ 64 ];  // m_iName
+			std::int32_t    m_last_moved;  // the tick of the last packet before this one that moved it; -1 none
 		};
 
 		struct reading_t {
@@ -168,6 +169,7 @@ namespace p2sr::demos {
 				copy_text( picked.m_class, sizeof( picked.m_class ), class_name ? class_name : "" );
 				picked.m_picked = picked.m_held = reading.m_tick;
 				picked.m_dropped = picked.m_rest = -1;
+				picked.m_moved                   = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
 				reading.m_held                   = static_cast< std::int32_t >( carried.size( ) );
 				carried.push_back( std::move( picked ) );
 				add_point( reading, carried.back( ) );
@@ -194,8 +196,11 @@ namespace p2sr::demos {
 				if( state.m_asleep || reading.m_tick - dropped.m_dropped >= longest_settle )
 					settle( reading, index );
 			}
-			for( entity_state_t& state : reading.m_states )
+			for( entity_state_t& state : reading.m_states ) {
+				if( state.m_moved )
+					state.m_last_moved = reading.m_tick;
 				state.m_moved = state.m_asleep = false;
+			}
 		}
 	}
 
@@ -207,8 +212,10 @@ namespace p2sr::demos {
 		reading->m_carried = &carried;
 		reading->m_others  = others;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
-		for( entity_state_t& state : reading->m_states )
-			state.m_attached = static_cast< std::int64_t >( no_handle );
+		for( entity_state_t& state : reading->m_states ) {
+			state.m_attached   = static_cast< std::int64_t >( no_handle );
+			state.m_last_moved = -1;
+		}
 
 		demo_header_t header{ };
 		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {

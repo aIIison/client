@@ -361,7 +361,10 @@ namespace p2sr {
 
 		// one of the server's entities by its index (its edict), as a
 		// teleport of it needs to find it (#914): false for none, or when the
-		// server doesn't run in this process (a coop guest). game thread only.
+		// server doesn't run in this process (a coop guest). a portal's
+		// linkage group, number and state, a portal gun's linkage group and
+		// a player's weapon come with it (#1026), from the fields' names in
+		// their data maps. game thread only.
 		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
 
 		// moves one of the server's entities as ent_teleport does
@@ -889,8 +892,24 @@ namespace p2sr {
 		bool                                  m_alive[ 2 ]{ };
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
 		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
-		bool                                  m_flags_touched[ 2 ]{ };
-		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
+
+		// server_entity's portal and portal gun fields (#1026), looked for in
+		// the first one's data map.
+		struct portal_fields_t {
+			bool                                m_looked{ };
+			sdk::entity_field_t< std::uint8_t > m_linkage;  // CProp_Portal m_iLinkageGroupID
+			sdk::entity_field_t< std::uint8_t > m_second;   // CProp_Portal m_bIsPortal2
+			sdk::entity_field_t< std::uint8_t > m_placed;   // CProp_Portal m_bActivated
+		};
+		struct gun_fields_t {
+			bool                                m_looked{ };
+			sdk::entity_field_t< std::uint8_t > m_linkage;  // CWeaponPortalgun m_iPortalLinkageGroupID
+		};
+		void                    portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+		mutable portal_fields_t m_portal_fields;
+		mutable gun_fields_t    m_gun_fields;
+		bool                    m_flags_touched[ 2 ]{ };
+		std::uint32_t           m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
 			void*               m_context;

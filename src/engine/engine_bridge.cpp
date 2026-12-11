@@ -639,8 +639,56 @@ namespace p2sr {
 		if( !found )
 			return false;
 
-		entity = { found->m_iClassname( ), found->m_vecAbsOrigin( ), found->m_angAbsRotation( ), found->m_vecAbsVelocity( ) };
-		return entity.m_class != nullptr;
+		entity            = { };
+		entity.m_class    = found->m_iClassname( );
+		entity.m_position = found->m_vecAbsOrigin( );
+		entity.m_angles   = found->m_angAbsRotation( );
+		entity.m_velocity = found->m_vecAbsVelocity( );
+		if( !entity.m_class )
+			return false;
+		portal_fields( found, entity );
+		return true;
+	}
+
+	// a portal's pair and number, a portal gun's pair and a player's weapon
+	// (#1026, docs/re/portal_placement.md): the fields are found by name in
+	// the class's data map, once, on both OSes.
+	void EngineBridge::portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
+		const game::engine_signatures_t* names = m_signatures;
+		if( !names || names->base_entity_get_data_desc_map_slot == 0 )
+			return;
+		const sdk::server_globals_t* globals = m_server_globals;
+		for( std::int32_t number = 0; number < 2; ++number ) {
+			if( player_entity( number ) == entity ) {
+				const std::uint32_t weapon = static_cast< sdk::CBasePlayer* >( entity )->m_hActiveWeapon( );
+				if( globals && sdk::edict_entity( *globals, handle_index( weapon ) ) )
+					found.m_weapon = handle_index( weapon );
+				return;
+			}
+		}
+		if( std::strcmp( found.m_class, "prop_portal" ) == 0 ) {
+			portal_fields_t& fields = m_portal_fields;
+			if( !fields.m_looked ) {
+				fields.m_looked           = true;
+				const sdk::datamap_t* map = entity->GetDataDescMap( );
+				fields.m_linkage          = field_offset( map, "m_iLinkageGroupID", sdk::field_type_t::character_type );
+				fields.m_second           = field_offset( map, "m_bIsPortal2", sdk::field_type_t::boolean_type );
+				fields.m_placed           = field_offset( map, "m_bActivated", sdk::field_type_t::boolean_type );
+			}
+			if( fields.m_linkage.known( ) && fields.m_second.known( ) && fields.m_placed.known( ) ) {
+				found.m_linkage = fields.m_linkage.of( entity );
+				found.m_second  = fields.m_second.of( entity ) != 0;
+				found.m_placed  = fields.m_placed.of( entity ) != 0;
+			}
+		} else if( std::strcmp( found.m_class, "weapon_portalgun" ) == 0 ) {
+			gun_fields_t& fields = m_gun_fields;
+			if( !fields.m_looked ) {
+				fields.m_looked  = true;
+				fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID", sdk::field_type_t::character_type );
+			}
+			if( fields.m_linkage.known( ) )
+				found.m_linkage = fields.m_linkage.of( entity );
+		}
 	}
 
 	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
