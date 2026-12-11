@@ -123,9 +123,7 @@ namespace p2sr {
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
 		// the client's own detail lines in the console (#1036), before any
 		// feature prints one.
-		m_console_details = m_config.add( { "console_details", "client", "Console", "Show client details",
-		                                    "Shows the client's status lines and traces in the console. Errors, features that turn off and the answers to commands always show.",
-		                                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		m_console_details = m_config.add( console::details_setting_info( ) );
 		set_console_details( m_config.toggle( m_console_details ) );
 		require( m_console_details != invalid_setting && m_config.add_listener( &follow_console_details, this ), "Show client details couldn't be added: the client's detail lines stay out of the console" );
 		// cl_fov, cl_viewmodelfov and fps_max aren't archived by the game; the

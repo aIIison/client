@@ -67,6 +67,19 @@ namespace p2sr::console {
 		}
 	}
 
+	setting_info_t details_setting_info( ) noexcept {
+		return { "console_details",
+		         "client",
+		         "Console",
+		         "Show client details",
+		         "Shows the client's status lines and traces in the console. Errors, features that turn off and the answers to commands always show.",
+		         setting_type_t::toggle,
+		         0.0,
+		         0.0,
+		         1.0,
+		         nullptr };
+	}
+
 	Console::~Console( ) {
 		remove( );
 	}

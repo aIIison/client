@@ -87,6 +87,11 @@ namespace p2sr::console {
 		bool m_selected;
 	};
 
+	// Console > Show client details (#1036): the client's status lines and
+	// traces in the console. The core adds it before any feature prints, as
+	// it gates engine/console.h's console_detail.
+	setting_info_t details_setting_info( ) noexcept;
+
 	class Console {
 	public:
 		static constexpr const char* screen_id  = "console";

@@ -812,7 +812,7 @@ namespace p2sr {
 			game_options::move_old_commands( binds );
 			const std::size_t moved = game_options::move_old_keys( m_config, binds );
 			if( moved > 0 )
-				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
+				console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
 		}
 		// Practice's Edit triggers started this map: its editor opens now (#877).
 		if( m_edit_triggers_map[ 0 ] ) {
