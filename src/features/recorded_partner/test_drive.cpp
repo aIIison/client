@@ -454,6 +454,9 @@ namespace p2sr::recorded_partner {
 				test_drive.compare( drive, state.m_tick, player );
 				drive.m_last_compared = state.m_tick;
 			}
+			// its shots wait for the other player going into their pair, as
+			// the partner's do (#1026).
+			replay.watch( test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, 1 - replay.slot( ) ) );
 			const follow_t followed = replay.follow( state.m_tick, player, default_reach, true );
 			test_drive.sample( drive, state.m_tick, player, followed == follow_t::pulled_back );
 			drive.m_drawn = replay.view( state.m_tick, event.m_frame_time );

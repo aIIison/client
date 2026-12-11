@@ -95,6 +95,30 @@ namespace p2sr::recorded_partner {
 	// back into the portal it came out of, and its shot fired from there
 	// (#1007, Doors' orange portal at 545). false: leave it where it is.
 	bool sync_side( const path_t& path, const vector_t& player ) noexcept;
+	// the other way round: the run came out of a portal at most
+	// crossing_late ticks before tick, and the player is still at its near
+	// side, within portal_slack of where the run went in (near_side). the
+	// sync follows the path through the portal, a step from there, not a
+	// leap of thousands of units (#1026: Fling Crushers' orange at 963,
+	// at blue's wall portal while the run's packets put it through at 960).
+	inline constexpr std::int32_t portal_slack{ 64 };
+	bool                          sync_through( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& player, vector_t& near_side ) noexcept;
+
+	// a shot of the player's own moves a portal of its pair; with the other
+	// player going into that pair, the run had them through before the
+	// shot (#1026: Doors' orange portal 2 at 564, Infinifling's orange
+	// portal 1 at 761). our shot can come a tick or two early, and they
+	// would come out where the pair no longer leads. the shot waits for
+	// them to be through, for at most shot_wait_most ticks (within
+	// outcome_late, so it still counts as the run's portal).
+	inline constexpr std::int32_t shot_wait_most{ 4 };
+	// the other player is going into a portal at portal: closing on it,
+	// from no further than shot_wait_reach, fast enough to be within
+	// portal_mouth of it in shot_wait_most ticks (feet to head, the point
+	// of them nearest it). at it already, they are in it or coming out.
+	inline constexpr float shot_wait_reach{ 128.0f };
+	inline constexpr float portal_mouth{ 32.0f };
+	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
 
 	// the player is further than reach from where the demo had it; with
 	// reach 0 always, so it follows the recorded positions.
@@ -949,6 +973,16 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                m_outcomes_missed{ };
 		bool                         m_outcomes_reported{ };
 		own_portal_t                 m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
+		// a shot waiting for the other player to be through its pair
+		// (going_into): the run's tick of its command, the command, and the
+		// run's tick it is fired at (-1 still waiting); the run's tick last
+		// decided for, as a batch's older commands come again.
+		std::int32_t     m_shot_from{ -1 };
+		player_command_t m_shot{ };
+		std::int32_t     m_shot_fire{ -1 };
+		std::int32_t     m_shot_decided{ -1 };
+		bool             shot_waits( ) const noexcept;
+		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

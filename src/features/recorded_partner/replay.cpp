@@ -23,7 +23,6 @@ namespace p2sr::recorded_partner {
 		constexpr float fastest{ 6100.0f };
 		// across a portal the player is on its run this near either side, in
 		// units (#965).
-		constexpr std::int32_t portal_slack{ 64 };
 
 		// which robot's demo saw a gate change.
 		std::uint8_t seen_by( robot_t robot ) noexcept {
@@ -807,25 +806,26 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::start( std::int32_t level_tick ) {
-		m_start_tick     = level_tick;
-		m_last_tick      = -1;
-		m_last_sync      = -1;
-		m_command_tick   = -1;
-		m_steered_up     = 0.0f;
-		m_view_tick      = -1;
-		m_signal_tick    = -1;
-		m_next_signal    = 0;
-		m_drop_tick      = -1;
-		m_next_drop      = 0;
-		m_shift          = 0;
-		m_skipped        = 0;
-		m_skip_from      = -1;
-		m_clock_tick     = -1;
-		m_idling         = false;
-		m_idle_easing    = 0;
-		m_clearing       = false;
-		m_aside          = false;
-		m_run_pull_backs = 0;
+		m_start_tick = level_tick;
+		m_last_tick  = -1;
+		m_last_sync  = -1;
+		m_shot_from = m_shot_fire = m_shot_decided = -1;
+		m_command_tick                             = -1;
+		m_steered_up                               = 0.0f;
+		m_view_tick                                = -1;
+		m_signal_tick                              = -1;
+		m_next_signal                              = 0;
+		m_drop_tick                                = -1;
+		m_next_drop                                = 0;
+		m_shift                                    = 0;
+		m_skipped                                  = 0;
+		m_skip_from                                = -1;
+		m_clock_tick                               = -1;
+		m_idling                                   = false;
+		m_idle_easing                              = 0;
+		m_clearing                                 = false;
+		m_aside                                    = false;
+		m_run_pull_backs                           = 0;
 		for( replay_hold_t& hold : m_holds ) {
 			hold.m_opened  = -1;
 			hold.m_waited  = 0;
@@ -1150,7 +1150,8 @@ namespace p2sr::recorded_partner {
 		m_demo         = { };
 		m_last_command = 0;
 		m_last_tick = m_last_sync = m_signal_tick = m_drop_tick = m_command_tick = m_view_tick = -1;
-		m_steered_up                                                                           = 0.0f;
+		m_shot_from = m_shot_fire = m_shot_decided = -1;
+		m_steered_up                               = 0.0f;
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
 		m_relayed.clear( );
@@ -1446,6 +1447,10 @@ namespace p2sr::recorded_partner {
 		m_move_failed = true;
 	}
 
+	bool sync_through( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& player, vector_t& near_side ) noexcept {
+		return just_crossed( moments, tick, near_side ) && !drifted( player, near_side, portal_slack );
+	}
+
 	// before a recorded shot or use: where the run had the player after the
 	// command before it, with the command's own view.
 	void Replay::sync( const demos::demo_usercmd_t& recorded ) {
@@ -1457,14 +1462,74 @@ namespace p2sr::recorded_partner {
 			console_print( "[p2sr] %s: through the portal its run crosses at run tick %d already, so it is left there for the shot or use\n", m_name, recorded.m_tick );
 			return;
 		}
+		vector_t   near_side{ };
+		const bool through = !path.m_portal && sync_through( m_demo.m_moments, recorded.m_tick - 1, m_player_at, near_side );
 		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &recorded.m_command.m_angles, &path.m_velocity ) )
 			return;
 		m_steered_up = 0.0f;
 
 		++m_syncs;
+		if( through )
+			console_print( "[p2sr] %s: at the portal its run came out of before run tick %d, it follows the run through it\n", m_name, recorded.m_tick );
 		console_print( "[p2sr] %s: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f, %.1f units from where it was), %u so far\n", m_name, recorded.m_tick,
 		               static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ),
-		               static_cast< double >( apart( m_player_at, path.m_position ) ), m_syncs );
+		               static_cast< double >( apart( m_player_at, through ? near_side : path.m_position ) ), m_syncs );
+	}
+
+	bool going_into( const player_state_t& other, const vector_t& portal ) noexcept {
+		if( !other.m_known )
+			return false;
+		// from the point of them nearest it, feet to head: a floor portal
+		// takes them in at their feet, a wall's at its own height.
+		vector_t nearest        = other.m_position;
+		nearest.m_z             = std::clamp( portal.m_z, other.m_position.m_z, other.m_position.m_z + player_height );
+		const vector_t to       = { portal.m_x - nearest.m_x, portal.m_y - nearest.m_y, portal.m_z - nearest.m_z };
+		const float    distance = std::sqrt( to.m_x * to.m_x + to.m_y * to.m_y + to.m_z * to.m_z );
+		// at it already they are in it, or coming out of it.
+		if( distance < 1.0f || distance > shot_wait_reach )
+			return false;
+		const float closing = ( other.m_velocity.m_x * to.m_x + other.m_velocity.m_y * to.m_y + other.m_velocity.m_z * to.m_z ) / distance;
+		return closing > 0.0f && closing * static_cast< float >( shot_wait_most ) / ticks_per_second >= distance - portal_mouth;
+	}
+
+	// the other player is going into the pair, both of its portals placed
+	// in our game.
+	bool Replay::shot_waits( ) const noexcept {
+		const own_portal_t& one = m_own_portals[ 0 ];
+		const own_portal_t& two = m_own_portals[ 1 ];
+		return one.m_known && two.m_known && ( going_into( m_watched, one.m_position ) || going_into( m_watched, two.m_position ) );
+	}
+
+	// a new shot with the other player going into its pair waits (off the
+	// command's shot buttons) until they are through, or shot_wait_most
+	// ticks; then it is fired with its own view.
+	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command ) {
+		constexpr std::uint32_t shot = button_attack | button_attack2;
+		if( tick > m_shot_decided ) {
+			m_shot_decided = tick;
+			if( m_shot_from < 0 ) {
+				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
+				if( pressed != 0 && shot_waits( ) ) {
+					m_shot_from = tick;
+					m_shot      = command;
+					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits for them to be through\n", m_name, tick );
+				}
+			} else if( m_shot_fire < 0 && ( tick - m_shot_from >= shot_wait_most || !shot_waits( ) ) ) {
+				m_shot_fire = tick;
+				console_print( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
+			}
+		}
+		if( m_shot_from < 0 )
+			return;
+		if( m_shot_fire >= 0 && tick > m_shot_fire ) {
+			m_shot_from = m_shot_fire = -1;
+			return;
+		}
+		if( tick == m_shot_fire ) {
+			command.m_buttons |= m_shot.m_buttons & shot;
+			command.m_angles = m_shot.m_angles;
+		} else if( tick >= m_shot_from )
+			command.m_buttons &= ~shot;
 	}
 
 	// the command the player made for the run's tick the engine asks
@@ -1502,6 +1567,7 @@ namespace p2sr::recorded_partner {
 		if( recorded->m_tick > replay.m_last_sync && syncs( recorded->m_command, before ) )
 			replay.sync( *recorded );
 		command_from( recorded->m_command, command );
+		replay.wait_shot( recorded->m_command, before, run_tick, command );
 		// a shot or use aims as in the run and ends the easing back (#965: a
 		// portal fired right after a wait landed elsewhere).
 		if( ( command.m_buttons & ( button_attack | button_attack2 | button_use ) ) != 0 )

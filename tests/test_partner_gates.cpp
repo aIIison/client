@@ -1157,6 +1157,16 @@ namespace p2sr::tests {
 				return false;
 			}
 
+			// #1026: its use at 963 is at blue's wall portal, which the run's
+			// packets have it come out of at 960 (in at 958): from there the
+			// sync follows the path through it; not once crossing_late is
+			// past, nor for a player away from the portal.
+			const vector_t mouth{ 3645.6f, -497.0f, -217.6f };
+			vector_t       near_side{ };
+			const bool     through = sync_through( demo.m_moments, 962, mouth, near_side ) && !drifted( near_side, mouth, 3 ) &&
+			                     !sync_through( demo.m_moments, 963 + crossing_late, mouth, near_side ) &&
+			                     !sync_through( demo.m_moments, 962, { 3339.0f, 1938.9f, -96.1f }, near_side ) && !sync_through( demo.m_moments, 950, mouth, near_side );
+
 			// played: our game makes the first press and nothing more.
 			outcome_world_t        world;
 			Replay                 replay;
@@ -1194,10 +1204,10 @@ namespace p2sr::tests {
 			}
 			const bool played = armed && presses[ 0 ]->m_landed == server( 683 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
 			                    presses[ 1 ]->m_delivered == server( 685 + outcome_late ) && presses[ 2 ]->m_delivered == server( 688 + outcome_late ) &&
-			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1;
+			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1 && through;
 			if( !played )
-				std::printf( "    fling crushers outcomes: armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", armed,
-				             presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
+				std::printf( "    fling crushers outcomes: through %d, armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", through,
+				             armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
 				             replay.outcomes_delivered( ), replay.outcomes_missed( ) );
 			return played;
 		}
@@ -1710,10 +1720,68 @@ namespace p2sr::tests {
 			} else
 				std::printf( "    skip keeps world time: Vertical Flings skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 			const bool good = short_gain && before_run && still_long && capped && world_record;
-			if( !good || moved >= -1 )
+			if( !good )
 				std::printf( "    skip keeps world time: short %d before %d long %d capped %d (%d); Vertical Flings' cube still from %d, landing from 1008 %d\n", short_gain, before_run,
 				             still_long, capped, skip_landing( run, holds, 831, 1300 ), moved, landing );
 			return good;
+		}
+
+		// #1026: a shot of its own waits while the other player is going into
+		// its pair (Doors' orange portal 2 at 564: our shot a tick early, blue
+		// falling into the floor portal it moves), until they are through or
+		// shot_wait_most ticks; then fired with the run's view. a shot with
+		// the other player clear, or with a pair not both placed, goes at
+		// once.
+		bool test_shot_waits( ) {
+			using namespace recorded_partner;
+			const vector_t floor{ 0.0f, 0.0f, 0.0f };
+			player_state_t falling{ };
+			falling.m_known       = true;
+			falling.m_position    = { 0.0f, 0.0f, 60.0f };
+			falling.m_velocity    = { 0.0f, 0.0f, -600.0f };
+			player_state_t rising = falling;
+			rising.m_velocity     = { 0.0f, 0.0f, 600.0f };
+			player_state_t far    = falling;
+			far.m_position        = { 0.0f, 0.0f, 200.0f };
+			player_state_t inside = falling;
+			inside.m_position     = { 0.0f, 0.0f, -30.0f };
+			const bool judged     = going_into( falling, floor ) && !going_into( rising, floor ) && !going_into( far, floor ) && !going_into( inside, floor ) &&
+			                    !going_into( player_state_t{ }, floor );
+
+			// a run with orange's portal 2 shot at its 650 (a tick's press).
+			const auto shot_run = [] {
+				replay_demo_t demo = walking_run( );
+				demo.m_commands[ 50 ].m_command.m_buttons |= button_attack2;
+				return demo;
+			};
+			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired ) {
+				hold_rig_t rig( shot_run( ) );
+				rig.m_replay.start( 1000 );
+				if( placed )
+					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
+				rig.m_replay.portal( { 0, 1, floor, 1001 } );
+				player_state_t gone = other;
+				gone.m_position     = { 500.0f, 0.0f, 0.0f };
+				for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
+					rig.m_replay.watch( tick < through ? other : gone );
+					const player_command_t made = rig.command( tick );
+					// a batch's older command again
+					const player_command_t again = rig.command( tick );
+					if( ( made.m_buttons & button_attack2 ) != 0 && ( again.m_buttons & button_attack2 ) != 0 && made.m_angles.m_y == 50.0f )
+						fired.push_back( tick );
+				}
+			};
+			std::vector< std::int32_t > through, capped, clear, unplaced;
+			played( falling, true, 1052, through );
+			played( falling, true, 1100, capped );
+			played( far, true, 1100, clear );
+			played( falling, false, 1100, unplaced );
+			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
+			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 };
+			if( !( judged && waited ) )
+				std::printf( "    shot waits: judged %d, fired at %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
+				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ] );
+			return judged && waited;
 		}
 
 		bool test_portal_moved_opens( ) {
@@ -1767,6 +1835,7 @@ namespace p2sr::tests {
 		    { "partner gates wall repulsion doors", test_wall_repulsion_doors },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates portal moved opens", test_portal_moved_opens },
+		    { "partner gates shot waits", test_shot_waits },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
 		    { "partner gates skip keeps world time", test_skip_keeps_world_time },
 		};
