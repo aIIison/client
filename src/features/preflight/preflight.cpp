@@ -181,7 +181,7 @@ namespace p2sr::preflight {
 		}
 		// a development build's demos can't be verified: nothing to fix here.
 		if( badge.has( reason_t::development_build ) ) {
-			line_t* line = writer.add( fix_t::none, true, "Development build", "", "" );
+			line_t* line = writer.add( fix_t::none, false, "Development build", "", "" );
 			wait( line, "This is a development build, whose demos carry the development key verifiers don't accept. Use a release build for runs.", next_start );
 			if( line )
 				line->m_holds = false;
