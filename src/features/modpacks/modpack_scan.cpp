@@ -568,8 +568,10 @@ namespace p2sr::modpacks {
 					info.m_bytes += file.m_size;
 				result.m_mounts.push_back( std::move( mount ) );
 			}
-			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index )
-				result.m_mounts[ index ].m_approved = info.m_approved;
+			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
+				result.m_mounts[ index ].m_approved      = info.m_approved;
+				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
+			}
 			result.m_packs.push_back( std::move( info ) );
 		}
 		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ), []( const hashed_file_t& left, const hashed_file_t& right ) {

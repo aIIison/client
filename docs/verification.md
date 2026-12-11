@@ -197,6 +197,8 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
 | `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |
 | `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
+| `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte SHA-256 | at the start; each change of what is mounted |
+| `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -222,6 +224,14 @@ are feature rows (`0x23`). The rules' other limits on settings fall on console v
 or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
 the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
 now would record, with each picture's hash (`demos/setting_stamps.*`).
+
+*Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
+at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,
+moved, or taken out by Run mode). A modpack's manifest hash is the SHA-256 of its manifest's
+lines, `<path> <file SHA-256>\n` for each of its files in path order
+(`modpacks/modpack_approval.h`); it is the value the moderators' approved list is checked by, and
+`p2sr_modpacks` prints it for each mounted modpack. A modpack mounted in Run mode that isn't on
+the list also shows in the badge (`0x25`).
 
 *Files.* A recording that goes through level changes is one file per level: the engine closes
 `<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update
@@ -310,7 +320,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
-| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg` | any in Practice; in Run mode only those on the moderators' approved list, by content (#1013); one that isn't approved still mounted makes the run not legal | approved list only |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any in Practice; in Run mode only those on the moderators' approved list, by content (#1013); one that isn't approved still mounted makes the run not legal | approved list only |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |

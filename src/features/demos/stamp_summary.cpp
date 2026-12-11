@@ -117,6 +117,7 @@ namespace p2sr::demos {
 			// their changes count.
 			case stamp::message_setting:
 			case stamp::message_picture:
+			case stamp::message_modpacks:
 				changes += entry.m_change ? 1 : 0;
 				break;
 			case stamp::message_mode:
@@ -194,6 +195,19 @@ namespace p2sr::demos {
 				break;
 			case stamp::message_file:
 				print_line( print, context, "%s: file %s", where.c_str( ), ( entry.m_value + " " + entry.m_name ).c_str( ) );
+				break;
+			// a line per mounted modpack: "modpack <name> <manifest SHA-256>",
+			// or "modpacks none".
+			case stamp::message_modpacks:
+				if( entry.m_value == "none" ) {
+					print_line( print, context, "%s: modpacks %s", where.c_str( ), "none" );
+					break;
+				}
+				for( std::size_t start = 0; start < entry.m_value.size( ); ) {
+					const std::size_t end = std::min( entry.m_value.find( "; ", start ), entry.m_value.size( ) );
+					print_line( print, context, "%s: modpack %s", where.c_str( ), entry.m_value.substr( start, end - start ).c_str( ) );
+					start = end + 2;
+				}
 				break;
 			default:
 				print_line( print, context, "%s: %s", where.c_str( ), ( entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value ) ).c_str( ) );

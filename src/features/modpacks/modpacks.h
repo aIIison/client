@@ -119,6 +119,11 @@ namespace p2sr::modpacks {
 		// what Run mode's badge checks, whatever the rest does (#1013).
 		std::string unapproved_mounted( ) const;
 
+		// each modpack mounted right now, once, first wins, with its
+		// manifest's hash (manifest_hash): what the demos record (#1013).
+		using mounted_fn_t = void ( * )( void* context, const std::string& name, const std::string& manifest_hash );
+		void visit_mounted( mounted_fn_t visit, void* context ) const;
+
 		// p2sr_modpacks_manifest: a mounted modpack's manifest as an entry of
 		// the approved list (approved_modpacks.cpp). false for a modpack that
 		// isn't listed or whose files weren't read (it isn't on).
