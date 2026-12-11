@@ -361,6 +361,7 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
 			// the rows' menus (#609), with one row limited to where it acts; a
 			// bind opens the sample Controls page at its row, waiting for a key.
 			settings::RowMenu::source_t row_menu{ };

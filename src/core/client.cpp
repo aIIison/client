@@ -152,6 +152,7 @@ namespace p2sr {
 		};
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
 		// each row's menu (#609): its "only in…" conditions, and a bind that
 		// opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };

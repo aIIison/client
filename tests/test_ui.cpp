@@ -1837,7 +1837,7 @@ namespace p2sr::tests {
 			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
 
 			// a section locked while a map is loaded (#1012): its feature rows
-			// and plain options are locked with the note, a bind can't hold
+			// and plain options are locked, the note is the heading's once, a bind can't hold
 			// them, the other rows stay free, and unlocking frees them again.
 			const setting_info_t arm{ "test_arm", "client", "Crosshair", "Arm length", "", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr };
 			const setting_id_t   arm_id    = config.add( arm );
@@ -1848,8 +1848,12 @@ namespace p2sr::tests {
 			model.reveal( arm_id );
 			const settings::row_t* crosshair_row = settings_row( model, "Custom crosshair" );
 			const settings::row_t* arm_row       = settings_row( model, "Arm length" );
-			ok                                   = ok && crosshair_row && crosshair_row->m_locked && std::strcmp( crosshair_row->m_note, note ) == 0 && arm_row && arm_row->m_locked &&
-			     std::strcmp( arm_row->m_note, note ) == 0 && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 6 &&
+			char                   heading_note[ 96 ]{ };
+			char                   other_note[ 96 ]{ };
+			settings::FeatureSettings::heading_state( &rows, "Crosshair", heading_note, sizeof( heading_note ) );
+			settings::FeatureSettings::heading_state( &rows, "HUD", other_note, sizeof( other_note ) );
+			ok = ok && crosshair_row && crosshair_row->m_locked && !crosshair_row->m_note[ 0 ] && arm_row && arm_row->m_locked && !arm_row->m_note[ 0 ] &&
+			     std::strcmp( heading_note, note ) == 0 && !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 6 &&
 			     rows.section_lock( feature_t::custom_crosshair ) == note && rows.section_lock( feature_t::crosshair_scale ) == note && !rows.section_lock( feature_t::pb_ghost ) &&
 			     !rows.hold( crosshair, settings::hold_t::on ) && model.toggle( ghost );
 			rows.lock_section( nullptr, nullptr );

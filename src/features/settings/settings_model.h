@@ -54,7 +54,7 @@ namespace p2sr::settings {
 		char         m_description[ 192 ];
 		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
 		char         m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
-		char         m_note[ 160 ];   // conflict or row state note
+		char         m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
 		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
@@ -242,6 +242,15 @@ namespace p2sr::settings {
 		// whether the row state locks a setting.
 		bool locked( setting_id_t setting ) const;
 
+		// a heading's note, shown once under it for the whole section
+		// (#1012: the Crosshair section is locked while a map is loaded):
+		// written to note, left empty for none. null for no notes.
+		using heading_state_fn_t = void ( * )( void* context, const char* section, char* note, std::size_t size );
+		void set_heading_state( heading_state_fn_t heading_state, void* context ) noexcept {
+			m_heading_state         = heading_state;
+			m_heading_state_context = context;
+		}
+
 		// a row's menu (#609): what it offers (row_offer bits, 0 for no
 		// menu) and the tag it shows. null for no menus.
 		using row_menu_fn_t = std::uint32_t ( * )( void* context, setting_id_t setting, char* tag, std::size_t size );
@@ -316,6 +325,8 @@ namespace p2sr::settings {
 		bool                                         m_focus_shown{ };
 		row_state_fn_t                               m_row_state{ };
 		void*                                        m_row_state_context{ };
+		heading_state_fn_t                           m_heading_state{ };
+		void*                                        m_heading_state_context{ };
 		row_menu_fn_t                                m_row_menu{ };
 		void*                                        m_row_menu_context{ };
 

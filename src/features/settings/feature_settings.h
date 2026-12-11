@@ -144,6 +144,10 @@ namespace p2sr::settings {
 		// note under a row and whether it is locked. context is this.
 		static bool row_state( void* context, setting_id_t setting, char* note, std::size_t size );
 
+		// the settings model's heading state (SettingsModel::set_heading_state):
+		// a locked section's note, once under its heading; its rows only fade.
+		static void heading_state( void* context, const char* section, char* note, std::size_t size );
+
 		// whether a player gets a setting for this row: every row but the
 		// ones that switch off the client's own way into its menus.
 		static bool listed( feature_t which ) noexcept;

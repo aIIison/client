@@ -396,6 +396,12 @@ namespace p2sr::settings {
 		return info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 ? m_locked_note : nullptr;
 	}
 
+	void FeatureSettings::heading_state( void* context, const char* section, char* note, std::size_t size ) {
+		const auto& self = *static_cast< const FeatureSettings* >( context );
+		if( self.m_locked_section && section && std::strcmp( section, self.m_locked_section ) == 0 )
+			copy_text( note, size, self.m_locked_note );
+	}
+
 	const char* FeatureSettings::section_lock( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
 		return index < feature_count ? section_lock( m_ids[ index ] ) : nullptr;
@@ -565,12 +571,10 @@ namespace p2sr::settings {
 			return true;
 		};
 
-		// a locked section (#1012): the row keeps the value it has.
+		// a locked section (#1012): the row keeps the value it has and only
+		// fades; the note is once under the heading (heading_state).
 		const auto section_locked = [ & ] {
-			const char* lock = self.section_lock( setting );
-			if( lock )
-				copy_text( note, size, lock );
-			return lock != nullptr;
+			return self.section_lock( setting ) != nullptr;
 		};
 
 		const feature_t which = self.feature_of( setting );
