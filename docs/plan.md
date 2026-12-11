@@ -153,6 +153,12 @@ patched binaries, no swapped DLLs, no edited `.cfg`, `gameinfo.txt` or VPK files
 ours dropped into the game folders. Everything the client changes, it changes **at runtime, in
 memory**, and it is gone when the game closes. Uninstalling means removing the client's folder and its shortcuts.
 
+One exception (maintainer, 2026-12-11, #1018): a demo the player records with the game's own
+`record` command lands where the engine puts it, usually the game folder. Once the engine has
+closed that file, the client appends the file's Plugin Demo Data signature to it, finishing a file
+the engine itself just wrote. The client never creates, replaces or deletes anything else in the
+install, and never touches any other existing file there.
+
 | What | Where |
 |---|---|
 | Binaries (`p2sr`, `p2sr_core`) | The client folder, wherever the user puts it. `scripts/install.ps1` defaults to `%LOCALAPPDATA%\Programs\P2SR Client` / `~/.local/share/p2sr-client` |

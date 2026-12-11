@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · A player's own `record` demo is signed where the engine wrote it
+**Decision:** The maintainer allows one narrow exception to the rule that the game install is
+never modified: the client may finish a demo file the engine itself just wrote, by appending its
+signature, even when the player's `record` put it in the game folder. Nothing else in the game
+folder is ever written, replaced or deleted. The client's PLUGIN_DATA name stays "P2SR".
+**Means:** #1018: the signing of `record` files in place stays; AGENTS.md ("Never modify the
+game install") and plan section 2 name the exception.
+
 ### 2026-12-11 · maintainer · Demos follow the moderators' Plugin Demo Data format
 **Decision:** The client's demo data moves to the speedrun moderators' Plugin Demo Data format,
 with the client as the one writer and signer that format gives SourceAutoRecord: it writes the
@@ -230,7 +238,7 @@ replaced decision appears only in its current form.
 - The adaptive partner plan is approved, Skip ahead to me on by default; fixes go on until ten maps play clean. [12-11](decisions-archive.md#2026-12-11--maintainer--the-recorded-partner-gets-fixed-until-it-works-perfectly) (also 12-10)
 
 ### Demos
-- Demos carry the client's data in the moderators' Plugin Demo Data format, every file signed by the client. [12-11](#2026-12-11--maintainer--demos-follow-the-moderators-plugin-demo-data-format) (also 12-10, 12-02)
+- Demos carry the client's data in the moderators' Plugin Demo Data format, every file signed by the client. A player's `record` file is signed in place (the one write into the game folder). [12-11](#2026-12-11--maintainer--demos-follow-the-moderators-plugin-demo-data-format) (also 12-10, 12-02)
 - A demo's setup-changing commands are blocked; SP demos start tick-aligned; CM demos show the CM timer, nothing saved. [12-02](decisions-archive.md#2026-12-02--maintainer--demos-cant-change-the-players-setup-as-they-play) (also 12-02)
 - Leaving a demo leaves no button held and menus usable; rewinding keeps the bar; names have no dot. [12-01](decisions-archive.md#2026-12-01--maintainer--rewinding-keeps-the-playback-bar-watch-demo-has-to-really-work) (also 12-01)
 
