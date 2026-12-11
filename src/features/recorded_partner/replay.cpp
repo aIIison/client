@@ -852,6 +852,7 @@ namespace p2sr::recorded_partner {
 			hold.m_waited  = 0;
 			hold.m_open    = false;
 			hold.m_waiting = false;
+			hold.m_mover   = { };
 		}
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_ours    = -2;
@@ -891,6 +892,7 @@ namespace p2sr::recorded_partner {
 		hold.m_ticks = -1;
 		hold.m_after = std::max( after, 0 );
 		hold.m_gate  = gate;
+		hold.m_twin  = gate.m_kind == demos::gate_kind_t::mover && has_twin( m_demo, gate );
 		insert_hold( hold );
 	}
 
@@ -1243,6 +1245,7 @@ namespace p2sr::recorded_partner {
 		place_drops( tick );
 		fly( tick );
 		press_together( tick, server_tick );
+		watch_movers( tick, server_tick );
 		outcomes( tick, server_tick );
 		hold_objects( tick, player );
 

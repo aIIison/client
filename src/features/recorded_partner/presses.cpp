@@ -75,6 +75,12 @@ namespace p2sr::recorded_partner {
 		return use;
 	}
 
+	bool has_twin( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
+		return std::any_of( demo.m_gates.begin( ), demo.m_gates.end( ), [ & ]( const demos::gate_t& other ) {
+			return &other != &gate && std::strcmp( other.m_name, gate.m_name ) != 0 && twins( other, gate ) && std::abs( other.m_open - gate.m_open ) <= pair_window;
+		} );
+	}
+
 	void press_pairs( const replay_demo_t& demo, std::vector< press_pair_t >& pairs ) {
 		pairs.clear( );
 		for( const demos::gate_t& own : demo.m_gates ) {
@@ -153,6 +159,13 @@ namespace p2sr::recorded_partner {
 		watched.m_moving = moving;
 	}
 
+	void Replay::watch_movers( std::int32_t tick, std::int32_t server_tick ) {
+		for( replay_hold_t& hold : m_holds ) {
+			if( hold.m_twin && !hold.m_open && hold.m_opened < 0 && tick >= hold.m_gate.m_open - pair_watch )
+				watch( hold.m_mover, hold.m_gate.m_name, server_tick );
+		}
+	}
+
 	// before its press, the other's mover is watched; after it, its own
 	// mover that didn't move is pressed again, and pressed again when the
 	// other's moves later than the run's lead and slack allow.
@@ -166,7 +179,10 @@ namespace p2sr::recorded_partner {
 				continue;
 			if( pair.m_pressed_from < 0 )
 				pair.m_pressed_from = server_tick;
-			if( tick < pair.m_own.m_open + press_late || ( pair.m_pressed_at >= 0 && server_tick - pair.m_pressed_at < press_gap ) )
+			// counted on the server's clock: a hold for its own mover stops
+			// the run's.
+			if( server_tick - pair.m_pressed_from < pair.m_own.m_open - pair.m_use + press_late ||
+			    ( pair.m_pressed_at >= 0 && server_tick - pair.m_pressed_at < press_gap ) )
 				continue;
 			const watched_t& own   = pair.m_own_mover;
 			const watched_t& other = pair.m_other_mover;

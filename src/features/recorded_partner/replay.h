@@ -599,7 +599,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_tick;
 		demos::gate_t m_gate;
 		std::int32_t  m_after;
-		bool          m_step;  // before its own portal shot, not at the gate
+		bool          m_step;  // before its own portal shot or press, not at the gate
 	};
 	// every hold of a run (#963 to #965), by tick:
 	// - each door, fizzler and mover that opened during the run and the
@@ -609,10 +609,22 @@ namespace p2sr::recorded_partner {
 	// - before each of its own portal shots, each of the other robot's
 	//   portals and named pickups depends_window before the shot, at the
 	//   last moment on the ground since then.
+	// - before each of its presses the run made after the other robot's
+	//   press of its twin (press_pairs), for the twin, at the last moment
+	//   on the ground depends_window before it (#1032).
 	void run_holds( const replay_demo_t& demo, std::vector< run_hold_t >& holds );
 	// a run tick the run waits at: until its gate opened in our game as
 	// long before as it had in the run (a door takes a while to open), or
 	// for a number of server ticks (the test mode's slower drive).
+	// one of our movers watched; m_index -2 before it is looked up, -1 for
+	// none of that name.
+	struct watched_t {
+		std::int32_t m_index{ -2 };
+		vector_t     m_rest{ };
+		vector_t     m_rest_angle{ };
+		bool         m_moving{ };
+		std::int32_t m_moved{ -1 };  // our server tick it last started moving
+	};
 	struct replay_hold_t {
 		std::int32_t  m_tick;
 		std::int32_t  m_ticks;    // -1: for the gate
@@ -622,6 +634,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_waited;   // server ticks waited there
 		bool          m_open;     // done with: let go, or passed without waiting
 		bool          m_waiting;  // the run got there before it was done with
+		bool          m_twin{ };    // a mover with a twin (has_twin): watched
+		watched_t     m_mover{ };
 	};
 
 	// a hold whose gate hasn't opened in our game lets go this long past the
@@ -695,15 +709,6 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t press_most{ 3 };
 	inline constexpr std::int32_t press_gap{ 10 };
 	inline constexpr float        moved_least{ 1.0f };
-	// one of our movers watched; m_index -2 before it is looked up, -1 for
-	// none of that name.
-	struct watched_t {
-		std::int32_t m_index{ -2 };
-		vector_t     m_rest{ };
-		vector_t     m_rest_angle{ };
-		bool         m_moving{ };
-		std::int32_t m_moved{ -1 };  // our server tick it last started moving
-	};
 	struct press_pair_t {
 		demos::gate_t m_own{ };
 		demos::gate_t m_other{ };
@@ -716,6 +721,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_pressed_at{ -1 };    // and last pressed again
 		std::int32_t m_presses{ };
 	};
+	// a mover with a twin opened within pair_window ticks of it, pressed by
+	// either player: a hold for it is ended by watching it start to move
+	// (Replay::watch_movers), as its first input can come ~30 ticks later.
+	bool has_twin( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept;
 	// the run's tick of the use that opened gate, a mover; -1 when this
 	// player didn't.
 	std::int32_t own_press( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept;
@@ -1029,6 +1038,7 @@ namespace p2sr::recorded_partner {
 		void fly( std::int32_t tick );
 		// presses made together with the other player's (press_pairs).
 		void press_together( std::int32_t tick, std::int32_t server_tick );
+		void watch_movers( std::int32_t tick, std::int32_t server_tick );
 		void watch( watched_t& watched, const char* name, std::int32_t server_tick );
 		// holds for the mover named name: it started moving (watch).
 		void gate_moved( const char* name, std::int32_t server_tick );

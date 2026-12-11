@@ -1987,8 +1987,9 @@ namespace p2sr::tests {
 				std::int32_t               m_other_at{ -1 };  // the run tick the other's swings at
 				std::int32_t               m_now{ };
 				std::vector< std::int32_t > m_presses;  // run ticks
+				std::int32_t                m_last{ };  // the last run tick it got to
 			};
-			const auto play = [ & ]( std::int32_t other_at, bool own_moves, lever_world_t& world ) {
+			const auto play = [ & ]( std::int32_t other_at, bool own_moves, lever_world_t& world, bool held = false, const replay_demo_t* run = nullptr ) {
 				world.m_other_at = other_at;
 				replay_sources_t sources{ };
 				sources.m_context    = &world;
@@ -2017,10 +2018,12 @@ namespace p2sr::tests {
 					return true;
 				};
 				Replay replay;
-				replay_demo_t played = demo;
+				replay_demo_t played = run ? *run : demo;
 				replay.set_sources( sources, "test" );
 				replay.use( played, 0 );
 				replay.clear_holds( );
+				if( held )
+					replay.hold( 645, own, 2 );
 				replay.start( 1000 );
 				for( std::int32_t at = 1000; at <= 1000 + 99; ++at ) {
 					world.m_now = replay.player_tick( at );
@@ -2035,6 +2038,7 @@ namespace p2sr::tests {
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( world.m_now - 600 ), 0.0f, 0.0f };
 					replay.follow( at, partner, 0, false );
+					world.m_last = std::max( world.m_last, world.m_now );
 				}
 			};
 			lever_world_t in_step;
@@ -2043,8 +2047,21 @@ namespace p2sr::tests {
 			play( 650, false, stuck );
 			lever_world_t late;
 			play( 680, true, late );
+			// waiting at 645 for its own lever, the run's clock stops; it is
+			// pressed again all the same, its clock stopped there.
+			lever_world_t waiting;
+			play( 650, false, waiting, true );
+			// with no press of its own (the other robot's levers), a hold on a
+			// twin lever ends when it starts to move, no input heard.
+			replay_demo_t unpressed = demo;
+			for( demos::demo_usercmd_t& recorded : unpressed.m_commands )
+				recorded.m_command.m_buttons &= ~button_use;
+			lever_world_t watched;
+			play( 650, true, watched, true, &unpressed );
 			const bool played = in_step.m_presses.empty( ) && stuck.m_presses.size( ) == 1 && stuck.m_presses[ 0 ] == 647 && late.m_presses.size( ) == 1 &&
-			                    late.m_presses[ 0 ] >= 680 && late.m_presses[ 0 ] <= 682;
+			                    late.m_presses[ 0 ] >= 680 && late.m_presses[ 0 ] <= 682 &&
+			                    waiting.m_presses.size( ) == 1 && waiting.m_presses[ 0 ] >= 645 && waiting.m_presses[ 0 ] <= 646 &&
+			                    watched.m_presses.empty( ) && watched.m_last >= 690;
 
 			// the WR runs (P2SR_TEST_DEMOS): Bridge Testing's two end levers
 			// pair up in orange's demo, and nothing else does.
@@ -2093,6 +2110,9 @@ namespace p2sr::tests {
 				std::printf( "    press together: paired %d line %d waits %d played %d (%zu, %zu at %d, %zu at %d) runs %d\n", paired, line, waits, played,
 				             in_step.m_presses.size( ), stuck.m_presses.size( ), stuck.m_presses.empty( ) ? -1 : stuck.m_presses[ 0 ], late.m_presses.size( ),
 				             late.m_presses.empty( ) ? -1 : late.m_presses[ 0 ], runs );
+			if( !all )
+				std::printf( "    press together: waiting %zu at %d, watched to %d\n", waiting.m_presses.size( ), waiting.m_presses.empty( ) ? -1 : waiting.m_presses[ 0 ],
+				             watched.m_last );
 			return all;
 		}
 
