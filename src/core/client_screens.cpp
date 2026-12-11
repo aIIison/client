@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "os.h"
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -206,9 +207,14 @@ namespace p2sr {
 		update.m_about       = &m_about_page;
 		update.m_user_data   = m_user_data.c_str( );
 		update.m_version     = version( );
-		update.m_test_mode   = m_test_mode;
-		update.m_now         = unix_time( );
-		update.m_log         = &console_print_line;
+		// the client folder p2sr and the core run from, where an update is
+		// staged (#1028), and the package of the OS the core was built for.
+		const std::string client_folder = core_folder( );
+		update.m_client_folder          = client_folder.c_str( );
+		update.m_package                = &update_check::package_for( os::module_path( os::module_containing( reinterpret_cast< const void* >( &core_folder ) ) ) );
+		update.m_test_mode              = m_test_mode;
+		update.m_now                    = unix_time( );
+		update.m_log                    = &console_print_line;
 		require( m_update_check.install( update ), "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
 	}
 

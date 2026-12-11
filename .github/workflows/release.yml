@@ -1,8 +1,9 @@
 name: Release
 
 # The release packages (docs/releasing.md). A pushed tag vX.Y.Z builds version X.Y.Z on Windows
-# and Linux, runs the tests, packages both and makes a draft GitHub release with the packages and
-# SHA256SUMS.txt, for a maintainer to check and publish. Run by hand (workflow_dispatch) it is a
+# and Linux, runs the tests, packages both and makes a draft GitHub release with the packages,
+# SHA256SUMS.txt and its signature (SHA256SUMS.txt.sig, which the client's automatic updates
+# check, #1028), for a maintainer to check and publish. Run by hand (workflow_dispatch) it is a
 # dry run: the same builds and the release's files as one workflow artifact, nothing published.
 # It runs on nothing else, so it costs no CI minutes on PRs.
 on:
@@ -186,6 +187,42 @@ jobs:
           **Checksums:** \`sha256sum -c SHA256SUMS.txt\` (or \`Get-FileHash\` on Windows) checks the downloads.
           EOF
           ls -l
+
+      # the committed release public key, to check the signature below with.
+      - name: Check out the release public key
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@v6
+        with:
+          path: source
+          sparse-checkout: src/features/demos/demo_signature.cpp
+          sparse-checkout-cone-mode: false
+
+      # the update signature (#1028, docs/releasing.md): the release key signs
+      # SHA256SUMS.txt, so a client installs only packages this workflow made.
+      # The signed message is "p2sr-update-v1 " and the file's SHA-256 in hex,
+      # never something a demo signature covers. The key exists only in this
+      # step, as a file in the runner's temp folder; a dry run has no key and
+      # its release would be announced, never installed.
+      - name: Sign the checksums
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          P2SR_DEMO_SIGNING_KEY: ${{ secrets.P2SR_DEMO_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/update-key.der"
+          public="$RUNNER_TEMP/update-public.der"
+          message="$RUNNER_TEMP/update-message"
+          trap 'rm -f "$key"' EXIT
+          # the 32-byte seed in an Ed25519 PKCS#8 key, and the committed public key in its SPKI form.
+          printf '302e020100300506032b657004220420%s' "$P2SR_DEMO_SIGNING_KEY" | xxd -r -p > "$key"
+          committed=$(grep -o 'release_public_key\[\]{ "[0-9a-f]\{64\}" }' source/src/features/demos/demo_signature.cpp | grep -o '[0-9a-f]\{64\}')
+          printf '302a300506032b6570032100%s' "$committed" | xxd -r -p > "$public"
+          printf 'p2sr-update-v1 %s' "$(sha256sum dist/SHA256SUMS.txt | cut -d' ' -f1)" > "$message"
+          openssl pkeyutl -sign -rawin -inkey "$key" -keyform DER -in "$message" -out "$RUNNER_TEMP/update.sig"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$public" -keyform DER -in "$message" -sigfile "$RUNNER_TEMP/update.sig"
+          xxd -p -c 64 "$RUNNER_TEMP/update.sig" > dist/SHA256SUMS.txt.sig
+          cat dist/SHA256SUMS.txt.sig
 
       - name: Draft the release
         if: startsWith(github.ref, 'refs/tags/v')

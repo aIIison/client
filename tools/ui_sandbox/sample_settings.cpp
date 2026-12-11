@@ -93,7 +93,9 @@ namespace p2sr::sandbox {
 		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 45.0, 20.0, 90.0 ),
 		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
-		    toggle( "update_check", "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so. Nothing is downloaded or installed.", true ),
+		    toggle( "update_check", "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so.", true ),
+		    toggle( "update_prereleases", "client", "Updates", "Include pre-releases", "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", true ),
+		    toggle( "update_install", "client", "Updates", "Install updates automatically", "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", true ),
 		    // a HUD element's settings as HudRegistry adds them: its placement
 		    // belongs to the HUD layout editor, so no row lists them.
 		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true ),

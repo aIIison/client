@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-11 · maintainer · The client updates itself, pre-releases included until the first full release
+**Decision:** The client should download a newer release by itself and install it, instead of
+only saying that one is out. Pre-releases count as updates by default for now, since there is no
+full release yet; that default may change once there is. Both are settings the player can turn
+off. The maintainer approved working on this without interruption.
+**Means:** #1028: the update check reads the list of releases; Settings > General > Updates gains
+"Include pre-releases" and "Install updates automatically" (both on). The release workflow signs
+`SHA256SUMS.txt` with the release key (`SHA256SUMS.txt.sig`, a `p2sr-update-v1` message); the
+client downloads only a signed release's package from its GitHub assets, checks it and stages it
+in `<client>/update/`, and the boot binary swaps it in at the next start with rollback
+(`boot/boot_update.h`). v0.1.0-beta.1, which has no signature, is only announced. No `os/http.h`
+change was needed: `http_get` already streams the body to a sink and follows redirects.
+docs/releasing.md, "How players get a release"; the wiki's Settings page.
+
 ### 2026-12-11 · maintainer · The recorded partner gets fixed until it works perfectly
 **Decision:** The maintainer approved working through every partner problem that is left, without
 stopping to ask in between, until the partner plays all ten WR-demo coop maps through cleanly

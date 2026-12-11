@@ -54,7 +54,7 @@ namespace p2sr::settings {
 		ui_model_t      m_model{ invalid_model };
 		char            m_version[ 48 ]{ };
 		char            m_folder[ 260 ]{ };
-		char            m_update[ 128 ]{ };
+		char            m_update[ 320 ]{ };
 		char            m_page[ 256 ]{ };
 		bool            m_has_page{ };
 		bool            m_has_update{ };

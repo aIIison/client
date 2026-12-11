@@ -857,6 +857,8 @@ namespace p2sr::tests {
 			    { "console_notify_lines", "Console" },
 			    { "chat_line_seconds", "Chat" },
 			    { "update_check", "Updates" },
+			    { "update_prereleases", "Updates" },
+			    { "update_install", "Updates" },
 			    // a section the layout doesn't know yet, and settings kept off the list.
 			    { "brand_new", "Something new" },
 			    { "leaderboards.steam_id", "Leaderboards" },

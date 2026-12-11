@@ -28,6 +28,7 @@ crashing.
 | `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), without `dxvk/` (#389), with `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
 | `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
+| `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
 
 `Install.cmd` runs `install.ps1` from the extracted package: it copies the client into
 `%LOCALAPPDATA%\Programs\P2SR Client` (an update replaces the old files in place), unblocks the
@@ -40,22 +41,61 @@ inside the Portal 2 install. The same `install.ps1` installs a build from the re
 
 `scripts/package.ps1` makes the packages from a build into `out/`; nothing it makes is committed.
 
-## How players hear about a release
+## How players get a release
 
-The client checks for a newer release itself (#385, `features/update_check/`). At most once a day,
-on the leaderboard's network worker, it reads `update_check::releases_url` (GitHub's
-`releases/latest` for this repository), sending only the `P2SR-Client/<version>` User-Agent, and
-compares the release's `tag_name` with its own version by semver precedence. A newer one shows
-one quiet toast per version and a line in *Settings > About* with a button that opens the
-release's `html_url` in the browser. It never downloads or installs anything. The answer is kept
-in `<user data>/update_check.json`, so the line still shows offline. A request that fails
-(offline, or the 404 GitHub answers while the repository is private) counts as the day's check,
-shows no toast, and the About line says the releases couldn't be reached. `releases/latest`
-skips pre-releases, so only published releases are announced. A development build (`0.0.0-dev…`)
-never asks, and *Settings > General > Updates > Check for updates* turns the check off. When releases move
-to a public endpoint, change `releases_url`; the answer needs `tag_name` and `html_url`.
+The client updates itself (#385, #1028, `features/update_check/`). At most once a day, on the
+leaderboard's network worker, it reads `update_check::releases_url` (GitHub's list of this
+repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
+release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
+Updates > Include pre-releases* is on, which it is by default until there is a full release. The
+answer is kept in `<user data>/update_check.json`, so the About line still shows offline. A
+request that fails (offline, or the 404 GitHub answers while the repository is private) counts as
+the day's check and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
+installs, and *Check for updates* turns all of it off.
+
+When the newest release is newer than the client and *Install updates automatically* is on (the
+default):
+
+1. **Download.** The same worker fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
+   package, only from the release's own asset URLs under
+   `https://github.com/aIIison/client/releases/download/` (`os::http_get` follows GitHub's
+   redirect to its asset host). Nothing runs per frame.
+2. **Checks.** The signature must be the release key's (below) over the message
+   `p2sr-update-v1 <SHA-256 of SHA256SUMS.txt as 64 lowercase hex digits>`, stored as 128 hex
+   digits. The prefix keeps an update signature and a demo signature from passing for each
+   other, and the development key's signature never counts. Then the package's SHA-256 must be
+   the one `SHA256SUMS.txt` lists, its entries' CRC-32s must hold, no path in it may leave the
+   folder, and its `version.txt` must be the release's version with the boot binary and core in
+   it. A release without `SHA256SUMS.txt.sig` (v0.1.0-beta.1 and anything before #1028) is
+   announced as before, never installed.
+3. **Staging.** The package is unpacked into `<client folder>/update/staging/`, renamed to
+   `update/staged/` and marked with `update/staged.txt` (its version) last. A toast says
+   "Update <version> downloaded: it installs the next time you start", and *Settings > About*
+   says so too. Closing the game mid-download makes the next start try again.
+4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
+   files in before it loads anything: each top-level item of the package replaces the client
+   folder's item of that name (a whole folder at once), except `mods/` and `triggers/`, where each
+   item inside replaces its namesake so the player's own files there stay. Old items move to
+   `update/backup/` first, under a journal (`update/applying.txt`); any failure moves everything
+   back, and a start after a crash mid-swap puts the old files back first. The boot binary then
+   starts the new `p2sr` with the same command line (Windows: a child process it waits for,
+   tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
+   outcome goes into `update/result.txt`: the new client's toast says "Updated to version
+   <version>.", or *Settings > About* says why it couldn't be installed (it tries again at the
+   next start). The game is never restarted for the player, and the Portal 2 folder is never
+   touched.
+
+With *Install updates automatically* off, a newer release shows one quiet toast per version and a
+line in *Settings > About* with a button that opens the release's `html_url` in the browser, as
+before #1028. When releases move to a public endpoint, change `releases_url`; each release needs
+`tag_name`, `html_url`, `draft`, `prerelease` and `assets` (`name`, `browser_download_url`).
 
 ## The demo signing key
+
+The release key also signs every release's `SHA256SUMS.txt` for automatic updates (#1028,
+above): the release workflow's *Sign the checksums* step writes `SHA256SUMS.txt.sig` with it and
+checks the signature against the committed public key before the release is drafted. Nothing more
+is needed for that than the secret below.
 
 Every demo the client records ends with a seal (#980, `src/features/demos/stamp_format.h`): the
 stamp fields (the build, the run badge's worst level and its reasons, test mode, the native
@@ -123,8 +163,9 @@ key. Demos signed with the old key then read "invalid"; keep a list of old publi
    git push origin v0.2.0
    ```
 4. The *Release* workflow builds, tests and packages both OSes and makes a **draft** release for
-   the tag with the packages, `SHA256SUMS.txt` and install notes (a pre-release when the version
-   has a suffix).
+   the tag with the packages, `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` and install
+   notes (a pre-release when the version has a suffix). Clients see it, and install it, only once
+   it is published; a published pre-release reaches every client that includes pre-releases.
 5. Open the draft under *Releases*, download the Windows zip, install it and boot the game once.
    Edit the notes if needed, then *Publish release*.
 

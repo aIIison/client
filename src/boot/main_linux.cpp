@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "boot_update.h"
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
@@ -98,6 +99,20 @@ namespace p2sr::boot {
 
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
+
+			// a staged update (#1028) goes in before anything else; the new
+			// p2sr then starts over with the same arguments, so the new boot
+			// step runs with the new core.
+			std::string   update_version, update_problem;
+			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr", core_name, update_version, update_problem );
+			if( update == apply_t::applied ) {
+				write_log( "[p2sr] update %s installed; starting it", update_version.c_str( ) );
+				const std::string updated = client_folder + "/p2sr";
+				execv( updated.c_str( ), argv );
+				return fail( "the update to " + update_version + " was installed, but its p2sr couldn't start: " + std::strerror( errno ) + ". Start P2SR Client again." );
+			}
+			if( update == apply_t::failed )
+				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", update_version.c_str( ), update_problem.c_str( ) );
 			if( !file_exists( core_path ) )
 				return fail( std::string( core_name ) + " is missing from " + client_folder + ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
 

@@ -29,7 +29,11 @@ param(
     # Windows: a folder of the test's own copied into the game's test
     # profile, its first search path, before the game starts (a plugin's
     # addons/*.vdf, tests/game/plugin_block.ps1)
-    [string]$ProfileFiles = ''
+    [string]$ProfileFiles = '',
+    # Windows: run on a desktop of its own that is never shown, instead of
+    # with the game's focus calls blocked. Processes the boot binary starts
+    # (an updated p2sr.exe, tests/game/auto_update.ps1) stay on it too.
+    [switch]$OwnDesktop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,7 +97,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles -OwnDesktop:$OwnDesktop
     } catch {
         Write-Error $_.Exception.Message
         exit 2
