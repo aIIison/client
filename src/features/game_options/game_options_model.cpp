@@ -1451,14 +1451,23 @@ namespace p2sr::game_options {
 	}
 
 	std::string GameOptionsModel::keys_of( const char* command ) const {
+		return key_names_of( command, settings::engine_key_name );
+	}
+
+	std::string GameOptionsModel::key_labels_of( const char* command ) const {
+		return key_names_of( command, settings::key_display_name );
+	}
+
+	std::string GameOptionsModel::key_names_of( const char* command, const char* ( *name )( std::int32_t ) noexcept ) const {
 		std::string keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			if( !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
+			const char* key = name( code );
+			if( !key || !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
 				continue;
 
 			if( !keys.empty( ) )
 				keys += ", ";
-			keys += settings::engine_key_name( code );
+			keys += key;
 		}
 
 		return keys;

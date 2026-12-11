@@ -324,7 +324,7 @@ namespace p2sr::tests {
 				return { };
 			};
 			ok = ok && bench->options.begin_capture( option ) && bench->options.capture_key( settings::key_named( "f" ) ) && bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_label( option ) == "Zoom|F";
+			     row_label( option ) == "Zoom|F" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
 
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );

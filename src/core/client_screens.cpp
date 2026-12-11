@@ -144,19 +144,19 @@ namespace p2sr {
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 
-		// Custom actions, after Controls, where they are bound (#1061).
+		// the Custom actions page (#1061); its actions are bound on Controls.
 		custom_actions::page_sources_t actions{ };
 		actions.m_ui       = &m_ui;
 		actions.m_settings = &m_settings;
 		actions.m_actions  = &m_custom_actions;
 		actions.m_context  = this;
 		actions.m_rows     = []( void* context ) {
-            auto& options = static_cast< Client* >( context )->m_game_options.model( );
-            options.refresh( );
-            return custom_actions::step_rows( static_cast< Client* >( context )->m_config, options );
+            auto& client = *static_cast< Client* >( context );
+            client.m_game_options.model( ).refresh( );
+            return custom_actions::step_rows( client.m_config, client.m_game_options.model( ) );
 		};
 		actions.m_keys = []( void* context, const char* command ) {
-			return static_cast< Client* >( context )->m_game_options.model( ).keys_of( command );
+			return static_cast< Client* >( context )->m_game_options.model( ).key_labels_of( command );
 		};
 		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
 		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;

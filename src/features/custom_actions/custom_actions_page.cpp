@@ -60,14 +60,16 @@ namespace p2sr::custom_actions {
 			return *static_cast< CustomActionsPage* >( context );
 		}
 
-		// "While held · 3 steps · Only in Coop".
+		// "While held · 2 settings and a game action · Only in Coop".
 		std::string summary_of( const action_t& action ) {
 			std::string summary = mode_label( action.m_mode );
 			const auto  steps   = action.m_steps.size( ) - game_action_count( action );
+			const bool  held    = game_action_count( action ) > 0;
 			summary += " \xC2\xB7 ";
-			summary += steps == 0 ? std::string{ "no settings" } : std::to_string( steps ) + ( steps == 1 ? " setting" : " settings" );
-			if( game_action_count( action ) > 0 )
-				summary += " and a game action";
+			if( steps > 0 )
+				summary += std::to_string( steps ) + ( steps == 1 ? " setting" : " settings" ) + ( held ? " and a game action" : "" );
+			else
+				summary += held ? "a game action" : "no steps yet";
 			char tag[ 96 ]{ };
 			settings::condition_tag( action.m_condition, tag, sizeof( tag ) );
 			if( tag[ 0 ] )
@@ -108,7 +110,7 @@ namespace p2sr::custom_actions {
 		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_toggle( m_model, "more", &m_more ) && ui.bind_toggle( m_model, "full", &m_full ) &&
 		             ui.bind_text( m_model, "name", m_name, sizeof( m_name ) ) && ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_text( m_model, "keys", m_keys, sizeof( m_keys ) ) && ui.bind_text( m_model, "note", m_note, sizeof( m_note ) ) &&
-		             ui.bind_text( m_model, "query", m_query, sizeof( m_query ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
+		             ui.bind_text( m_model, "pick_query", m_query, sizeof( m_query ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );

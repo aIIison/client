@@ -351,7 +351,7 @@
 								</div>
 								<div class="picker reveal" data-class-hidden="!picking">
 									<div class="picker-bar">
-										<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="query" data-event-change="pick_search(ev.value)"/>
+										<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
 										<div class="button small" data-event-click="pick_close()">Cancel</div>
 									</div>
 									<div class="picker-list">

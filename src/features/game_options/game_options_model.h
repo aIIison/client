@@ -347,6 +347,10 @@ namespace p2sr::game_options {
 		// between them), for p2sr_options and the tests.
 		std::string keys_of( const char* command ) const;
 
+		// the same keys named for people ("Mouse 4, C"), as their chips show
+		// them; empty when none is.
+		std::string key_labels_of( const char* command ) const;
+
 		static std::size_t option_count( ) noexcept;
 
 		const option_row_t* rows( ) const noexcept {
@@ -415,6 +419,7 @@ namespace p2sr::game_options {
 		// page's own key rows, Setting binds and Custom actions alike.
 		const char* key_command( std::size_t option ) const noexcept;
 		const char* key_label_of( std::size_t option ) const noexcept;
+		std::string key_names_of( const char* command, const char* ( *name )( std::int32_t ) noexcept ) const;
 		bool        key_option( std::size_t option ) const noexcept;
 
 		// every option id in order, the page's own, then Setting binds, then

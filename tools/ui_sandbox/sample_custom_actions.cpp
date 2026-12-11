@@ -43,7 +43,7 @@ namespace p2sr::sandbox {
             return step_rows( self.m_config, model );
 		};
 		sources.m_keys = []( void* context, const char* command ) {
-			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).keys_of( command );
+			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).key_labels_of( command );
 		};
 		sources.m_capture = []( void* context, const char* command ) {
 			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).capture_setting_bind( command );
@@ -56,8 +56,11 @@ namespace p2sr::sandbox {
 
 		// Controls, scrolled to the actions' keys.
 		if( state == "controls" ) {
-			const std::int32_t section = options.model( ).find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section );
-			return options.open( game_options::page_t::controls ) && options.select_section( section );
+			options.model( ).refresh( );
+			if( !options.open( game_options::page_t::controls ) )
+				return false;
+
+			return options.select_section( options.model( ).find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section ) );
 		}
 
 		m_page.refresh( );
