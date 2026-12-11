@@ -199,6 +199,9 @@ namespace p2sr::settings {
 		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
 			m_model.set_row_state( row_state, context );
 		}
+		void set_heading_state( SettingsModel::heading_state_fn_t heading_state, void* context ) noexcept {
+			m_model.set_heading_state( heading_state, context );
+		}
 
 		// the rows' menus (#609): each row's offers and tag
 		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu

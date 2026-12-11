@@ -33,6 +33,27 @@ The maintainer wants it as the only behaviour, with no Settings option.
 console key's own bind in a running level), no menu shows over it, and closing the console
 resumes. No Settings row. `docs/re/console.md` and the wiki's The-menus page say so.
 
+### 2026-12-11 · maintainer · A player Steam reports as not logged on is dropped
+**Decision:** At the speedrun moderators' request, which the maintainer approved, the Steam logon
+fix no longer keeps a player Steam reports as not logged on. The moderators can't approve anything
+that might help a copy of the game without a valid Steam logon. It still keeps a player through
+the server's Steam connection failing and through Steam answering too late.
+**Means:** #1015: `keep_steam_logon` ignores deny reasons 11, 12 and 13 only, on the host and the
+guest; reason 3 drops as in the game. `docs/re/server_fixes.md` and the wiki's Settings and
+What-counts-as-a-legal-run pages say so.
+
+### 2026-12-11 · maintainer · The crosshair settings lock while a map is loaded
+**Decision:** The speedrun moderators asked that the crosshair can't change during a run. The
+maintainer chose a wider rule than Run mode only: in every mode the crosshair and portal
+indicator settings are locked while a map is loaded and are changed only from the main menu. The
+Settings rows show as locked with a note saying so, a bind or command that would change one is
+refused with one console line, the pictures folder isn't read again in a map, and what was in
+force when the map loaded stays until it unloads.
+**Means:** #1012: `FeatureSettings::lock_section` locks the Crosshair section from map load to
+level end; `p2sr_feature`, the setting binds and the hold binds are refused with the note; the
+crosshair lists its folder only at the menu. Game tests that change the crosshair in a map turn
+the lock off with the test-only `p2sr_test_crosshair_lock 0`. Wiki: Settings.
+
 ### 2026-12-11 · maintainer · Only approved modpacks load in Run mode
 **Decision:** The maintainer approved working on the speedrun moderators' modpack request: any
 modpack keeps loading in Practice mode, but Run mode loads only modpacks the moderators
@@ -217,4 +238,4 @@ replaced decision appears only in its current form.
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
 - Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)
-- Heavy entities sent when hosting coop; Steam logon kept; slot serials practice only. [12-02](decisions-archive.md#2026-12-02--maintainer--heavy-entities-are-always-sent-when-hosting-coop-as-blue) (also 12-02)
+- Heavy entities sent when hosting coop; Steam logon kept, except a player not logged on ([12-11](#2026-12-11--maintainer--a-player-steam-reports-as-not-logged-on-is-dropped)); slot serials practice only. [12-02](decisions-archive.md#2026-12-02--maintainer--heavy-entities-are-always-sent-when-hosting-coop-as-blue) (also 12-02)

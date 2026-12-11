@@ -197,7 +197,8 @@ namespace p2sr::crosshair {
 			add( info );
 		}
 		m_listening = sources.m_config->add_listener( &on_setting, this );
-		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this ) &&
+		     sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
 		m_installed = true;
 		if( !ok ) {
 			remove( );
@@ -265,6 +266,7 @@ namespace p2sr::crosshair {
 
 		m_installed      = false;
 		m_listening      = false;
+		m_in_map         = false;
 		m_shown          = false;
 		m_preview        = -1;
 		m_element        = false;
@@ -290,7 +292,7 @@ namespace p2sr::crosshair {
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
 		const bool shown = os::open_folder( m_folder.c_str( ) );
-		if( m_installed && scan( ) )
+		if( m_installed && !m_in_map && scan( ) )
 			load_pictures( true );
 		return shown;
 	}
@@ -428,6 +430,14 @@ namespace p2sr::crosshair {
 		}
 	}
 
+	void Crosshair::on_map_loaded( void* context, const map_loaded_event_t& ) {
+		static_cast< Crosshair* >( context )->m_in_map = true;
+	}
+
+	void Crosshair::on_level_end( void* context, const level_end_event_t& ) {
+		static_cast< Crosshair* >( context )->m_in_map = false;
+	}
+
 	void Crosshair::on_frame( void* context, const frame_event_t& event ) {
 		auto* self = static_cast< Crosshair* >( context );
 		// both off, or the crosshair off and the portal indicator hidden:
@@ -438,8 +448,8 @@ namespace p2sr::crosshair {
 			return;
 
 		// a picture put in the folder shows in Settings' lists within a
-		// second while Settings is open.
-		if( ( self->m_crosshair || quickhud ) && self->m_sources.m_settings_open && self->m_sources.m_settings_open( self->m_sources.m_context ) &&
+		// second while Settings is open, from the main menu only (#1012).
+		if( ( self->m_crosshair || quickhud ) && !self->m_in_map && self->m_sources.m_settings_open && self->m_sources.m_settings_open( self->m_sources.m_context ) &&
 		    seconds( ) - self->m_last_scan >= scan_interval && self->scan( ) ) {
 			self->load_pictures( true );
 			self->build_preview( );

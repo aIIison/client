@@ -15,7 +15,9 @@
 		A number is typed, applied on Enter or on leaving the field (a commit
 		field, ui/commit_field.h), or stepped with - and + (row.step). A locked row
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
-		why in its note and has no Reset. Reset (and each heading's Reset
+		why in its note and has no Reset; a section locked as a whole (#1012:
+		the Crosshair section in a map) says why once, in its heading's note,
+		which fades in and out. Reset (and each heading's Reset
 		section) fades in only when it would change something (row.changed).
 		A row with a menu (#609: where it acts and its binds,
 		features/settings/row_menu.h) opens it, "Key & conditions", on a
@@ -134,6 +136,7 @@
 							<div class="button small" data-if="row.button != ''" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 						</div>
 					</div>
+					<div class="empty-state reveal" data-if="row.kind != 2" data-class-hidden="row.note == ''">{{ row.note }}</div>
 					<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
 					<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 						<div class="setting-text">

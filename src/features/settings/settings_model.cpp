@@ -131,6 +131,8 @@ namespace p2sr::settings {
 			if( image.m_source[ 0 ] && std::strcmp( image.m_section, name ) == 0 )
 				copy_text( row.m_image, image.m_source );
 		}
+		if( m_heading_state )
+			m_heading_state( m_heading_state_context, name, row.m_note, sizeof( row.m_note ) );
 	}
 
 	bool SettingsModel::set_heading_button( const char* section, const char* label ) {

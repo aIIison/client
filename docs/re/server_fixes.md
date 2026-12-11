@@ -48,8 +48,10 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **keep_steam_logon.** When Steam reports that it couldn't confirm a player's logon (not
   logged on, connection lost or failed) the host drops the player with "No Steam logon", and
   the guest's own game disconnects on the same reasons. With the row on, both answers are
-  ignored for reasons 3, 11 and 12, and for 13 (Steam's answer timed out); every other deny
-  (a ban, a VAC failure, a duplicate logon) still drops.
+  ignored for reasons 11 and 12 (the server's Steam connection lost or failed) and for 13
+  (Steam's answer timed out); every other deny (not logged on, a ban, a VAC failure, a
+  duplicate logon) still drops. Reason 3, not logged on, was kept until #1015: the speedrun
+  moderators can't allow anything that could help a copy without a valid Steam logon.
 - **prevent_ehm / custom_ehm.** Every entity slot carries a 15-bit serial that goes up by one
   each time the slot's entity is removed. A handle with serial 16384 (bit 14) is misread by the
   game as a different kind of handle: entity handle misinterpretation, EHM. prevent_ehm stores
