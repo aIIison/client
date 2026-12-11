@@ -87,7 +87,7 @@ namespace p2sr::practice {
 		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
 		// #1040: the host's say over its coop guest's bookmarks.
 		m_guest_bookmarks_setting = find_or_add( { guest_bookmarks_setting, "client", "Practice", "Guest bookmarks",
-		                                           "Lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", setting_type_t::toggle,
+		                                           "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", setting_type_t::toggle,
 		                                           1.0, 0.0, 1.0, nullptr } );
 		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting,
 		                               m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_guest_bookmarks_setting };

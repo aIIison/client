@@ -194,6 +194,15 @@ host with a stock guest: nothing new on either console with `developer 1`. Both 
   PB for the partner comparison), send it once per change by updating a second userinfo
   setting, staying well under the 1000-pair budget, or by `cmd` once both sides know each other
   (the host's own server then handles it; adding that hook is engine/ work and needs an issue).
+  A guest's bookmark load (#1040, coop protocol 4) is one such setting: `p2sr_coop_teleport`
+  = `<session>.<request> <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>`, one pair per load.
+  The host reads it every 6 frames only from a protocol-4 guest (which set it to `"0"` before
+  connecting, so the read never prints), moves the guest's player with the same
+  `CBaseEntity::Teleport` slot the host's own bookmarks use (player 1, no new signature) and
+  answers `p2sr_coop_sync teleport <session>.<request> <done|refused|run|off|busy|failed>`. A
+  guest asks at most 500 times per connection, so the link's other settings keep their share of
+  the 1000-pair budget; that the count starts over with a new connection is inferred from the
+  counter living in the connection's `CGameClient`, not traced.
 - **What the guest shows:** the host's times as soon as they arrive; until then its own local
   timer, then corrected to the host's tick when the command arrives (about one round trip).
 - **The official time** is still `ScoreboardTempUpdate`, which both players get from the game
