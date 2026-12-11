@@ -8,8 +8,10 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
 2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
 3. `docs/contracts.md`: the frozen shared interfaces.
-4. [docs/decisions.md](docs/decisions.md): everything the maintainers have asked for, newest
-   first. It overrides older wording anywhere else.
+4. [docs/decisions.md](docs/decisions.md): new decisions in full, then a short index of every
+   decision still in force, by area. It overrides older wording anywhere else. When your issue
+   touches an area, open the full entries its lines link to in
+   [docs/decisions-archive.md](docs/decisions-archive.md); don't read the whole archive.
 5. The GitHub issue you're working on. It is your spec.
 
 The plan and the decisions log set the direction; an issue narrows it to one task. If the
@@ -114,9 +116,10 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and
   say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
 - **Write down what your human says.** Any instruction, preference or decision your human gives
-  you about the project goes into `docs/decisions.md` in your PR: date, who, a neutral summary
-  in your own words (never their exact wording) and what it changes. Don't keep project rules
-  only in your own memory.
+  you about the project goes into `docs/decisions.md` in your PR, as a full entry under "New
+  entries": date, who, a neutral summary in your own words (never their exact wording) and what
+  it changes. A later cleanup moves it to the archive and leaves an index line. Don't keep
+  project rules only in your own memory.
 - **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
   bundles, or anything from your local Portal 2 install. Third-party code is vendored only
   through a dedicated issue.
