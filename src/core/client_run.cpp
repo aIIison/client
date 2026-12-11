@@ -393,10 +393,12 @@ namespace p2sr {
 		link_sources.m_mode = member_callback< &Client::mode >;
 		// the guest's bookmarks need a host of their protocol (#1040).
 		link_sources.m_protocol = member_callback< &Client::m_engine, &EngineBridge::coop_partner_protocol >;
+		link_sources.m_ask      = member_callback< &Client::m_engine, &EngineBridge::send_coop_ask >;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
 		if( feature_available( feature_t::coop_link ) ) {
 			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
+			m_engine.set_coop_ask_listener( &coop::Link::ask_listener, &m_coop_link );
 			// the coop spawn fix (#624) talks to orange's client through the
 			// link, whether or not the link's own row is on.
 			coop_spawn_link_t spawn{ };

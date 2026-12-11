@@ -80,20 +80,17 @@ namespace p2sr::coop {
 	bool        parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept;
 
 	// a guest's bookmark load (#1040), which only the host's server can carry
-	// out. the guest sets its teleport_setting to "<session>.<request> <x>
-	// <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>", its own session and a
-	// count, one setting per load; the host reads it every
-	// restart_poll_frames frames while its guest runs coop_teleport_protocol
-	// or later (an older guest never set it, so reading it would print the
-	// engine's "unknown" line), acts on a new value once and answers
-	// "teleport <session>.<request> <answer>". a value the host finds when
-	// the guest becomes known is an older connection's and is only noted.
-	// each load spends one of the connection's 1000 userinfo pairs
-	// (docs/re/coop.md), so a guest asks at most max_teleport_requests times
-	// per connection and keeps the rest for the link's other settings.
-	inline constexpr const char*   teleport_setting{ "p2sr_coop_teleport" };
+	// out. the guest sends a request its host's server runs
+	// (link_sources_t::m_ask, coop_ask_command): "teleport <session>.<request>
+	// <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>", its own session and a
+	// count, and only to a host of coop_teleport_protocol or later. it is a
+	// string command on the connection's reliable stream, so there is no cap
+	// per connection; a server drops a client that sends more than 40 string
+	// commands in a second (docs/re/coop.md), so a guest asks at most
+	// max_teleports_per_second times a second. the host acts on each request
+	// once and answers "teleport <session>.<request> <answer>".
 	inline constexpr const char*   teleport_line_kind{ "teleport" };
-	inline constexpr std::uint32_t max_teleport_requests{ 500 };
+	inline constexpr std::uint32_t max_teleports_per_second{ 10 };
 	// no coordinate, angle or speed in a request is larger than this.
 	inline constexpr float max_teleport_value{ 1000000.0f };
 
@@ -108,14 +105,14 @@ namespace p2sr::coop {
 	const char* teleport_answer_name( coop_teleport_answer_t answer ) noexcept;
 	bool        parse_teleport_answer( const char* text, coop_teleport_answer_t& answer ) noexcept;
 
-	// the guest's teleport_setting for the request with id "<session>.<request>";
-	// 0 when it doesn't fit.
-	std::size_t format_teleport_setting( const char* id, const teleport_request_t& request, char* buffer, std::size_t size ) noexcept;
+	// the guest's request line with id "<session>.<request>"; 0 when it
+	// doesn't fit max_coop_line.
+	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer, std::size_t size ) noexcept;
 
-	// the host's reading of it. strict: false unless it is an id of digits
-	// around one dot and nine numbers, each finite and within
-	// max_teleport_value.
-	bool parse_teleport_setting( const char* value, char* id, std::size_t id_size, teleport_request_t& request ) noexcept;
+	// the host's reading of it, the words after its kind. strict: false
+	// unless they are an id of digits around one dot and nine numbers, each
+	// finite and within max_teleport_value.
+	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size, teleport_request_t& request ) noexcept;
 
 	// ---- sync lines ----------------------------------------------------------
 
@@ -239,6 +236,10 @@ namespace p2sr::coop {
 		// the partner's coop protocol, 0 unless it runs P2SR (#1040); null:
 		// 0, so a guest's bookmarks never go through the link.
 		std::int32_t ( *m_protocol )( void* context ){ };
+
+		// the guest's half of its requests (#1040): one line its P2SR host's
+		// server runs (send_coop_ask). null: the guest asks nothing.
+		bool ( *m_ask )( void* context, const char* line ){ };
 	};
 
 	class Link {
@@ -364,12 +365,22 @@ namespace p2sr::coop {
 		const char* teleport_problem( ) const;
 
 		// the guest's half: asks the host to move this player; false when
-		// teleport_problem says why not or the setting didn't go out. each
-		// call is a new request.
+		// teleport_problem says why not or the line didn't go out. each call
+		// is a new request.
 		bool request_teleport( const teleport_request_t& request );
 
-		// the host's half: what a new request does, on the host's frame. null
-		// answers every request with off.
+		// the host's half: one request line of its guest, its arguments after
+		// the command name (EngineBridge's coop ask listener). false when it
+		// wasn't taken: not the host of a guest of the teleport protocol, or
+		// a bad line.
+		bool receive_ask( std::int32_t count, const char* const* arguments );
+
+		static void ask_listener( void* context, std::int32_t count, const char* const* arguments ) {
+			static_cast< Link* >( context )->receive_ask( count, arguments );
+		}
+
+		// the host's half: what a request does. null answers every request
+		// with off.
 		using teleport_fn_t = coop_teleport_answer_t ( * )( void* context, const teleport_request_t& request );
 		void set_teleport_listener( teleport_fn_t listener, void* context ) noexcept {
 			m_teleport_listener = listener;
@@ -383,7 +394,8 @@ namespace p2sr::coop {
 			m_teleport_answer_context  = context;
 		}
 
-		// requests the host carried out (host), or asked on this connection (guest).
+		// requests the host carried out (host), or asked on this connection
+		// (guest).
 		std::uint32_t teleports( ) const noexcept {
 			return m_teleports;
 		}
@@ -435,11 +447,9 @@ namespace p2sr::coop {
 		void host_poll_restart( );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 
-		// the guest's bookmark (#1040): a new connection starts the guest's
-		// count over; the host reads requests on its frames, the guest takes
-		// the answer line.
+		// the guest's bookmark (#1040): a new connection starts the counts
+		// over; the guest takes the answer line.
 		void         teleport_follow_role( );
-		void         host_poll_teleport( );
 		bool         guest_take_teleport( std::int32_t count, const char* const* arguments );
 		std::int32_t partner_protocol( ) const;
 
@@ -503,18 +513,16 @@ namespace p2sr::coop {
 		char                m_restart_pending[ 32 ]{ };
 		std::uint32_t       m_restarts{ };
 
-		// the guest's bookmark (#1040). the host: whether it noted the value
-		// the guest came with, the guest's value last seen, frames to the next
-		// read. the guest: the connection's role, its request count (never
-		// reset, so an id is never used twice) and the id it waits an answer
-		// for. both: m_teleports.
+		// the guest's bookmark (#1040). the connection's role; the guest: its
+		// request count (never reset, so an id is never used twice), the id it
+		// waits an answer for, and its requests in the second that runs (the
+		// window's seconds so far). both: m_teleports.
 		teleport_fn_t        m_teleport_listener{ };
 		void*                m_teleport_context{ };
 		teleport_answer_fn_t m_teleport_answer_listener{ };
 		void*                m_teleport_answer_context{ };
-		bool                 m_teleport_known{ };
-		char                 m_teleport_seen[ max_coop_line + 1 ]{ };
-		std::uint32_t        m_teleport_wait{ };
+		float                m_teleport_window{ };
+		std::uint32_t        m_teleport_window_count{ };
 		coop_role_t          m_teleport_role{ coop_role_t::none };
 		std::uint32_t        m_teleport_request{ };
 		char                 m_teleport_pending[ 32 ]{ };

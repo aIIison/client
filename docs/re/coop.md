@@ -194,15 +194,8 @@ host with a stock guest: nothing new on either console with `developer 1`. Both 
   PB for the partner comparison), send it once per change by updating a second userinfo
   setting, staying well under the 1000-pair budget, or by `cmd` once both sides know each other
   (the host's own server then handles it; adding that hook is engine/ work and needs an issue).
-  A guest's bookmark load (#1040, coop protocol 4) is one such setting: `p2sr_coop_teleport`
-  = `<session>.<request> <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>`, one pair per load.
-  The host reads it every 6 frames only from a protocol-4 guest (which set it to `"0"` before
-  connecting, so the read never prints), moves the guest's player with the same
-  `CBaseEntity::Teleport` slot the host's own bookmarks use (player 1, no new signature) and
-  answers `p2sr_coop_sync teleport <session>.<request> <done|refused|run|off|busy|failed>`. A
-  guest asks at most 500 times per connection, so the link's other settings keep their share of
-  the 1000-pair budget; that the count starts over with a new connection is inferred from the
-  counter living in the connection's `CGameClient`, not traced.
+  A guest's bookmark load (#1040, coop protocol 4) uses the `cmd` route, with no new hook:
+  [A guest's requests to its host](#a-guests-requests-to-its-host-p2sr_coop_ask-1040).
 - **What the guest shows:** the host's times as soon as they arrive; until then its own local
   timer, then corrected to the host's tick when the command arrives (about one round trip).
 - **The official time** is still `ScoreboardTempUpdate`, which both players get from the game
@@ -494,6 +487,43 @@ yes|no` for the current session.
 ---
 
 ## Windows: the engine's side of the connection
+
+### A guest's requests to its host: `p2sr_coop_ask` (#1040)
+
+- **Module:** `engine.dll` (Windows, SHA-256 `a9c3aa41…713f`, the build #1035 rechecked), a copy
+  opened in REA (Ghidra); nothing was written to the game folder.
+- **The server's handling of a client's string command:** `0x101298f0` (the connected client's
+  string command handler; it reads `sv_quota_stringcmdspersecond`). Per client it counts the
+  commands in the current second and, past the quota, disconnects the client with
+  `#GameUI_Disconnect_TooManyCommands`. Otherwise it looks the name up in the process's `ICvar`
+  (`[0x106d463c]` vtable `+0x38`). A **ConCommand with flag `0x4` (`FCVAR_GAMEDLL`)** that isn't
+  a cheat (`0x4000`) without `sv_cheats`, `0x40` or `0x2` is run by the engine itself: it sets
+  the server's command client to this client's slot (`[0x10436bf4]` vtable `+0x2c`, with
+  `[this+0x24]`) and dispatches the command (`0x10158880`, the command's vtable `+0x38`). Any
+  other name goes to `server.dll`'s `ClientCommand`, which prints `Unknown command` back
+  ([client commands](#client-commands-to-a-stock-server-are-not-silent)).
+- **`sv_quota_stringcmdspersecond`:** registered at `0x10332c00` with default `"40"`
+  (`0x1034b964`) and flags 0; help "How many string commands per second clients are allowed to
+  submit, 0 to disallow all string commands". This is a rate, not a count per connection.
+- **Means:** a command the P2SR host's own code registers with `FCVAR_GAMEDLL` is a channel from
+  its guest to the host with no cap per connection. The client registers `p2sr_coop_ask` that way
+  (`cvar_flag_game_dll`). The guest sends `cmd p2sr_coop_ask teleport <session>.<request> <x> <y>
+  <z> <pitch> <yaw> <roll> <vx> <vy> <vz>` (`EngineBridge::send_coop_ask`), and only to a host
+  whose hello said protocol 4 or later, so a stock host never gets it and never prints `Unknown
+  command`. The host checks the request and answers on the sync channel (`teleport <id> <answer>`).
+  The guest sends at most 10 requests a second (`max_teleports_per_second`), well under the
+  quota. The host's own console also reaches the command (the local console runs `FCVAR_GAMEDLL`
+  commands with the host as command client, `0x10158f70`); it gets the same checks, so it can only
+  do what the host's practice tools already can.
+- **Evidence:** REA `ev_d531074f…` (`0x101298f0`), `ev_9c88ecf6…` (`0x10158880`),
+  `ev_ae7a0ec4…` (`0x10158f70`, the console's executor and its `FCVAR_GAMEDLL` forwarding),
+  `ev_24e3b7e9…`, `ev_bda6c3af…`, `ev_4db4b61a…`, `ev_2f504c48…`, `ev_6452da0f…` (the quota cvar).
+- **Seen in game:** `tests/game/coop_guest_bookmarks_*.cfg` (Windows, two copies on one computer):
+  602 loads of bookmark 1 in one connection, every one answered `bookmark 1 loaded`, about 8 a
+  second; after two noclip flights (z 910 and 888) the guest was back at `-9760 -1216 64.03`; no
+  `Unknown command` for the request and no `GetUserSetting` line on either side.
+- **Confidence:** observed (static), verified in game. **Status:** Windows. Linux: not read; the
+  client uses only the engine's own flag value and command by name.
 
 ### Userinfo settings: what a server does with a key it doesn't know
 

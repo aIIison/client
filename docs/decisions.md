@@ -31,9 +31,11 @@ host on a P2SR client new enough to take the request (an older or stock host lea
 bookmarks unavailable with the reason shown), a host Settings row that refuses its guest's
 loads, and no console spam (link settings read only from a guest that set them, detail lines
 behind Console > Show client details).
-**Means:** #1040: coop protocol 4 adds the guest's `p2sr_coop_teleport` request and the host's
-`teleport` answer line (docs/re/coop.md); Settings > Practice tools > Guest bookmarks on the
-host; the wiki's Practice and Settings pages.
+In review the maintainer also ruled out any limit on how many bookmarks a guest can load in one
+connection, so the request can't spend the per-connection userinfo budget.
+**Means:** #1040: coop protocol 4 adds the guest's requests, a command the host's server runs
+(`p2sr_coop_ask`, docs/re/coop.md), and the host's `teleport` answer line; Settings > Practice
+tools > Guest bookmarks on the host; the wiki's Practice, Coop and Settings pages.
 
 ### 2026-12-11 · maintainer · The client's console chatter goes behind one Settings row
 **Decision:** The client keeps printing what a player needs: errors, a feature that failed or

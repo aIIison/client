@@ -87,6 +87,10 @@ namespace p2sr {
 
 	// Source's public flag values are stable across the Portal 2 branch.
 	constexpr int cvar_flag_development_only{ 1 << 1 };
+	// a command the server runs when a client sends it (FCVAR_GAMEDLL): the
+	// engine dispatches a connected client's string command of such a name
+	// itself (docs/re/coop.md, "A guest's requests to its host").
+	constexpr int cvar_flag_game_dll{ 1 << 2 };
 	constexpr int cvar_flag_hidden{ 1 << 4 };
 	constexpr int cvar_flag_cheat{ 1 << 14 };
 	// a ConVar the engine sends to the server with the player's settings

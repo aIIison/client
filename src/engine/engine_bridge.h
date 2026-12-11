@@ -535,6 +535,20 @@ namespace p2sr {
 			m_coop_sync_context  = context;
 		}
 
+		// the guest's half of the request channel (#1040): one line for its
+		// P2SR host's p2sr_coop_ask, sent as "cmd p2sr_coop_ask <line>".
+		// false unless this is a guest of a host known to run P2SR and the
+		// line is coop_line_safe. game thread only.
+		bool send_coop_ask( const char* line );
+
+		// the host's half: every request line its guest sent, its arguments
+		// after the command name; the host's own console reaches it too.
+		// null stops. game thread only.
+		void set_coop_ask_listener( coop_sync_fn_t listener, void* context ) noexcept {
+			m_coop_ask_listener = listener;
+			m_coop_ask_context  = context;
+		}
+
 		// a userinfo setting of this player for its P2SR partner (#104, the
 		// coop link's PB): setinfo, which the engine sends to the server on
 		// every change. false unless the partner is known to run P2SR, so a
@@ -674,6 +688,7 @@ namespace p2sr {
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL CoopAskCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
@@ -942,6 +957,8 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_coop_epoch{ };
 		coop_sync_fn_t                        m_coop_sync_listener{ };
 		void*                                 m_coop_sync_context{ };
+		coop_sync_fn_t                        m_coop_ask_listener{ };
+		void*                                 m_coop_ask_context{ };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IClientEntityList*               m_entity_list{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
