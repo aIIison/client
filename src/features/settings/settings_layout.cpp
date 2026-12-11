@@ -51,7 +51,8 @@ namespace p2sr::settings {
 		};
 
 		// rows that split a feature's long section into ones a player scans:
-		// the splits with the timer, and the practice tools by what they do.
+		// the splits with the timer, and the practice tools by what they do
+		// (Prevent EHM is an EHM row, not a fix).
 		constexpr moved_t moved_settings[]{
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
@@ -59,6 +60,7 @@ namespace p2sr::settings {
 		    { "split_loop_start", "Segment loops" },
 		    { "split_loop_end", "Segment loops" },
 		    { "feature_custom_ehm", "EHM" },
+		    { "feature_prevent_ehm", "EHM" },
 		    { "ehm_slot", "EHM" },
 		    { "ehm_serial", "EHM" },
 		    { "feature_recorded_partner", "Recorded partner" },
@@ -78,6 +80,15 @@ namespace p2sr::settings {
 
 			return nullptr;
 		}
+	}
+
+	std::size_t nav_rank( const char* id ) noexcept {
+		for( std::size_t rank = 0; id && rank < nav_count; ++rank ) {
+			if( std::strcmp( id, nav_order[ rank ] ) == 0 )
+				return rank;
+		}
+
+		return nav_count - 1;
 	}
 
 	const char* shown_section( const setting_info_t& info ) noexcept {

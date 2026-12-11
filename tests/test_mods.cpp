@@ -1006,9 +1006,10 @@ namespace p2sr::tests {
 			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
 
-			// Page Up goes to the page before: the settings list.
+			// Mods is the only page here: Page Up and Page Down find no page before or after it.
 			screen.key( ui_key::page_up );
-			const bool turned = ui.showing( settings::SettingsScreen::screen_id ) && !ui.showing( mods::ModsScreen::screen_id );
+			screen.key( ui_key::page_down );
+			const bool turned = ui.showing( mods::ModsScreen::screen_id ) && !ui.showing( settings::SettingsScreen::screen_id );
 			screen.remove( );
 
 			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on && found && turned;
