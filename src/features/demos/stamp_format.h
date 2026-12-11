@@ -2,6 +2,7 @@
 
 #include "blake3.h"
 #include "demo_signature.h"
+#include "sha256.h"
 
 #include <array>
 #include <cstddef>
@@ -47,23 +48,25 @@ namespace p2sr::demos::stamp {
 
 	// the client's messages: their type byte, first in its data.
 	enum message_t : std::uint8_t {
-		message_record      = 0x00,  // u8 count, then entries: the loaded-plugin record from here on
-		message_record_more = 0x01,  // u8 count, then entries: more of the record just before
-		message_variable    = 0x02,  // name, value: a console variable at the start, then each change (SAR's 0x02)
-		message_pause       = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08)
-		message_speedrun    = 0x0a,  // a finished run's splits (SAR's 0x0a)
-		message_timestamp   = 0x0b,  // u16 year, u8 month (0-11), day, hour, minute, second; UTC (SAR's 0x0b)
-		message_file        = 0x0c,  // u32 CRC-32, path: a game file runs depend on (SAR's 0x0c)
-		message_reset       = 0x12,  // a run that didn't finish, as 0x0a (SAR's 0x12)
-		message_client      = 0x20,  // u32 the binaries' CRC-32, build ("release" or "development"), version
-		message_mode        = 0x21,  // "run" or "practice"
-		message_run_status  = 0x22,  // run_status_name( )
-		message_feature     = 0x23,  // row name, "<value> <active|off|unavailable> <run status>"
-		message_timer       = 0x24,  // "<event> <UTC time> <fields>", see timer_text
-		message_badge       = 0x25,  // the run badge's level class, its reasons ("; " between them, or "none")
-		message_test_mode   = 0x26,  // "on" or "off": the session is a game test run (-p2sr_test)
-		message_setting     = 0x27,  // name, value: a client setting outside the console, every one at the start, then each change
-		message_picture     = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
+		message_record        = 0x00,  // u8 count, then entries: the loaded-plugin record from here on
+		message_record_more   = 0x01,  // u8 count, then entries: more of the record just before
+		message_variable      = 0x02,  // name, value: a console variable at the start, then each change (SAR's 0x02)
+		message_pause         = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08)
+		message_speedrun      = 0x0a,  // a finished run's splits (SAR's 0x0a)
+		message_timestamp     = 0x0b,  // u16 year, u8 month (0-11), day, hour, minute, second; UTC (SAR's 0x0b)
+		message_file          = 0x0c,  // u32 CRC-32, path: a game file runs depend on (SAR's 0x0c)
+		message_reset         = 0x12,  // a run that didn't finish, as 0x0a (SAR's 0x12)
+		message_client        = 0x20,  // u32 the binaries' CRC-32, build ("release" or "development"), version
+		message_mode          = 0x21,  // "run" or "practice"
+		message_run_status    = 0x22,  // run_status_name( )
+		message_feature       = 0x23,  // row name, "<value> <active|off|unavailable> <run status>"
+		message_timer         = 0x24,  // "<event> <UTC time> <fields>", see timer_text
+		message_badge         = 0x25,  // the run badge's level class, its reasons ("; " between them, or "none")
+		message_test_mode     = 0x26,  // "on" or "off": the session is a game test run (-p2sr_test)
+		message_setting       = 0x27,  // name, value: a client setting outside the console, every one at the start, then each change
+		message_picture       = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
+		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's SHA-256): every one mounted from here on, first wins
+		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 	};
 
 	// what a loaded-plugin entry is.
@@ -151,6 +154,22 @@ namespace p2sr::demos::stamp {
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
 	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept;
+
+	// a mounted modpack (#1013): its name and the SHA-256 of its manifest
+	// (modpacks/modpack_approval.h, manifest_hash), the value the approved
+	// list is checked by. on disk: the name with its terminator, 32 bytes.
+	struct modpack_t {
+		std::string     m_name;
+		sha256_digest_t m_manifest{ };
+
+		bool operator==( const modpack_t& other ) const noexcept {
+			return m_name == other.m_name && m_manifest == other.m_manifest;
+		}
+	};
+
+	// the mounted modpacks as messages: message_modpacks (a count of 0 for
+	// none), then as many message_modpacks_more as they need.
+	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs );
 
 	// a run's result: each segment a split of its own with one segment, as
 	// SAR writes a run without subsplits, and no category rules.

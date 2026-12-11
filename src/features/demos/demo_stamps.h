@@ -24,8 +24,9 @@
 // (a recording that goes through level changes has one per level) the
 // client writes the loaded-plugin record, itself and its binaries'
 // checksum, run or practice mode, the run status and badge, every feature
-// row, test mode, the console variables, the game files that matter for
-// runs, and then each change; the timer's events with wall-clock times and
+// row, test mode, the console variables, the client settings outside the
+// console, the mounted modpacks, the game files that matter for runs, and
+// then each change; the timer's events with wall-clock times and
 // pauses as they come. The record is written again whenever a library
 // loads, unloads or registers a name. Native mods write their own data
 // through it (PluginDataHost). Once the engine closed a file, its signature
@@ -115,6 +116,10 @@ namespace p2sr::demos {
 		// the client settings outside the console the demos record (#1020);
 		// without a Config, none.
 		recorded_settings_t m_settings{ };
+
+		// the modpacks mounted now, first wins, with m_context (#1013). null:
+		// none.
+		void ( *m_modpacks )( void* context, std::vector< stamp::modpack_t >& packs ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -192,6 +197,11 @@ namespace p2sr::demos {
 			demos::print_settings( m_sources.m_settings, print, context );
 		}
 
+		// what is mounted of the modpacks may have changed: a recording
+		// writes the list again when it did (#1013). Called on the modpacks'
+		// changes, never per frame.
+		void modpacks_changed( );
+
 		// the checksum of the client's binaries; 0 until the worker has it.
 		std::uint32_t binaries_checksum( ) const noexcept {
 			return m_binaries_crc.load( std::memory_order_acquire );
@@ -236,6 +246,8 @@ namespace p2sr::demos {
 		void write_state( bool all );
 		void write_files( );
 		void write_settings( );
+		// the mounted modpacks, when they changed (or always).
+		void write_modpacks( bool always );
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );
@@ -275,6 +287,9 @@ namespace p2sr::demos {
 		bool                    m_badge_written{ };
 		run_mode::badge_level_t m_badge_level{ };
 		std::uint32_t           m_badge_reasons{ };
+
+		// the modpacks last written into this file.
+		std::vector< stamp::modpack_t > m_modpacks;
 
 		// a pause going: when it started.
 		bool         m_paused{ };

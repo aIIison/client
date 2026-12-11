@@ -787,8 +787,11 @@ ones they approved in Run mode.
   modpacks leave the badge alone. `Client::run_status( )` is `practice_only` while one that
   isn't approved is mounted in Run mode. The `modpacks` row stays `pending_approval` in the
   table and active in both modes; the badge never reads it (#464).
-- **Left:** the demos recording every mounted modpack and its manifest hash waits for the
-  signed demo data (#1018).
+- **Demos record what is mounted.** Every demo file lists each mounted modpack, first wins, with
+  its manifest hash (`mount_t::m_manifest_hash`, from the scan that mounted it) in the client's
+  signed demo data: the list at the file's start and again whenever it changes
+  (`Modpacks::visit_mounted`, written by `DemoStamps::modpacks_changed` from the same change
+  callback the badge follows). Message `0x29` in `docs/verification.md`.
 
 ### Collision is refused (#517)
 

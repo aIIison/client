@@ -98,6 +98,8 @@ namespace p2sr {
             auto& client = *static_cast< Client* >( context );
             client.m_modpacks_page.refresh( );
             client.m_run_mode.set_unapproved_modpack( client.m_modpacks.unapproved_mounted( ) );
+            // a recording writes what is mounted when that changed (#1013).
+            client.m_demo_stamps.modpacks_changed( );
 		};
 		modpacks.m_changed_context = this;
 		// a change applied in a map loads the level again (#503): a chamber
@@ -183,6 +185,16 @@ namespace p2sr {
 		// whether this session is a game test run (#978).
 		stamp_sources.m_test_mode = []( void* context ) {
 			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
+		};
+		// the modpacks mounted, each with its manifest's hash (#1013).
+		stamp_sources.m_modpacks = []( void* context, std::vector< demos::stamp::modpack_t >& packs ) {
+			static_cast< const Client* >( context )->m_modpacks.visit_mounted(
+			    []( void* out, const std::string& name, const std::string& manifest_hash ) {
+				    demos::stamp::modpack_t pack{ name, {} };
+				    parse_hex( manifest_hash.c_str( ), manifest_hash.size( ), pack.m_manifest.data( ), pack.m_manifest.size( ) );
+				    static_cast< std::vector< demos::stamp::modpack_t >* >( out )->push_back( std::move( pack ) );
+			    },
+			    &packs );
 		};
 		// the crosshair's and the portal indicator's options, kept outside
 		// the console, and the pictures they draw (#1020).

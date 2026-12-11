@@ -39,7 +39,9 @@ namespace p2sr::modpacks {
 		bool m_streams{ };
 		// its modpack was on the approved list when the scan that made it
 		// read it (#1013): what Run mode's badge checks of what is mounted.
-		bool                        m_approved{ };
+		bool m_approved{ };
+		// that scan's manifest_hash of its modpack: what the demos record.
+		std::string                 m_manifest_hash;
 		std::vector< file_state_t > m_files;  // sorted by path
 	};
 

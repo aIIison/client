@@ -2094,11 +2094,11 @@ namespace p2sr::tests {
 			const bool waited = sink.m_writes == 0;
 
 			// the file opens: the record, the snapshot (time, client, mode,
-			// status, badge, features, test mode, variables), the timer entry
-			// that waited and the mod's start.
+			// status, badge, features, test mode, variables, modpacks: none),
+			// the timer entry that waited and the mod's start.
 			sink.m_tick = 2;
 			sink.open( );
-			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener && sink.m_writes == 1 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 1;
+			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener && sink.m_writes == 1 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 1 + 1;
 
 			// a frame that changes nothing writes nothing.
 			sink.m_tick              = 3;
@@ -2298,6 +2298,97 @@ namespace p2sr::tests {
 				std::printf( "  installed=%d listed=%d recorded=%d (%d, %u %u %d %d %d) refused=%d\n%s", installed, listed, recorded, read, static_cast< unsigned >( start ),
 				             static_cast< unsigned >( changes ), size_change, picture_start, picture_change, refused, printed.c_str( ) );
 			return installed && listed && recorded && refused;
+		}
+
+		// #1013: the mounted modpacks go into every demo file with their
+		// manifests' hashes: the list at the start, again at a change's tick
+		// and never when nothing changed; a list longer than one message
+		// reads back whole; none reads "none".
+		bool test_modpack_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder folder{ "modpack_stamps" };
+
+			static std::vector< stamp::modpack_t > mounted;
+			const auto                             pack = []( const std::string& name, std::uint8_t fill ) {
+                stamp::modpack_t made{ name, {} };
+                made.m_manifest.fill( fill );
+                return made;
+			};
+			mounted = { pack( "first", 0x11 ) };
+
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources{ };
+			sources.m_events         = &events;
+			sources.m_sink           = &sink;
+			sources.m_version        = "test";
+			sources.m_client_library = os::executable_path( );
+			sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+			};
+			sources.m_modpacks = []( void*, std::vector< stamp::modpack_t >& packs ) {
+				packs = mounted;
+			};
+			const bool installed = stamps.install( sources );
+
+			// before a recording, a change writes nothing.
+			stamps.modpacks_changed( );
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick = 10;
+			stamps.modpacks_changed( );  // nothing changed
+			sink.m_tick = 20;
+			mounted     = { pack( "second", 0x22 ), pack( "first", 0x11 ) };
+			stamps.modpacks_changed( );
+			// more than one message holds: 30 of the longest names.
+			sink.m_tick = 25;
+			mounted.clear( );
+			for( int index = 0; index < 30; ++index )
+				mounted.push_back( pack( std::string( 46, 'm' ) + std::to_string( 10 + index ), static_cast< std::uint8_t >( index ) ) );
+			stamps.modpacks_changed( );
+			sink.m_tick = 28;
+			mounted.clear( );
+			stamps.modpacks_changed( );
+			const std::string path = folder.file( "demo.dem" );
+			sink.m_tick            = 30;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			stamp::report_t                      report;
+			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
+			std::vector< const stamp::entry_t* > lists;
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type == stamp::message_modpacks )
+					lists.push_back( &entry );
+			}
+			const std::string first_hash = sha256_hex( pack( "", 0x11 ).m_manifest );
+			std::string       long_list;
+			for( int index = 0; index < 30; ++index )
+				long_list += ( index ? "; " : "" ) + std::string( 46, 'm' ) + std::to_string( 10 + index ) + " " + sha256_hex( pack( "", static_cast< std::uint8_t >( index ) ).m_manifest );
+			const bool recorded = read && lists.size( ) == 4 && !lists[ 0 ]->m_change && lists[ 0 ]->m_value == "first " + first_hash && lists[ 1 ]->m_tick == 20 &&
+			                      lists[ 1 ]->m_change && lists[ 1 ]->m_value == "second " + sha256_hex( pack( "", 0x22 ).m_manifest ) + "; first " + first_hash &&
+			                      lists[ 2 ]->m_tick == 25 && lists[ 2 ]->m_value == long_list && lists[ 3 ]->m_tick == 28 && lists[ 3 ]->m_value == "none";
+
+			// the report prints a line per modpack.
+			std::string printed;
+			demos::print_report(
+			    report,
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &printed );
+			const bool lines = printed.find( "start, tick 2: modpack first " + first_hash + "\n" ) != std::string::npos &&
+			                   printed.find( "change at tick 20: modpack second " ) != std::string::npos && printed.find( "change at tick 28: modpacks none\n" ) != std::string::npos;
+
+			// none mounted at the start reads "none".
+			const std::vector< stamp::MessageWriter > empty = stamp::modpacks( { } );
+			const bool                                none  = empty.size( ) == 1 && empty[ 0 ].ok( );
+
+			if( !( installed && recorded && lines && none ) )
+				std::printf( "  installed=%d read=%d lists=%u lines=%d none=%d\n%s", installed, read, static_cast< unsigned >( lists.size( ) ), lines, none, printed.c_str( ) );
+			return installed && recorded && lines && none;
 		}
 
 		// #717: what the recording player did, from the packets and the user
@@ -2513,6 +2604,7 @@ namespace p2sr::tests {
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
 		    { "demos setting stamps", test_setting_stamps },
+		    { "demos modpack stamps", test_modpack_stamps },
 		};
 	}
 

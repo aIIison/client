@@ -249,6 +249,7 @@ namespace p2sr::demos {
 		m_bindings.clear( );
 		m_record.clear( );
 		m_seen.clear( );
+		m_modpacks.clear( );
 		m_files.clear( );
 		m_files_ready = false;
 		const std::lock_guard lock{ m_hash_mutex };
@@ -505,6 +506,7 @@ namespace p2sr::demos {
 		    },
 		    this );
 		write_settings( );
+		write_modpacks( true );
 		m_files_written = false;
 		if( m_files_ready.load( std::memory_order_acquire ) )
 			write_files( );
@@ -635,6 +637,23 @@ namespace p2sr::demos {
 		all_setting_messages( m_sources.m_settings, messages );
 		for( const stamp::MessageWriter& message : messages )
 			write( message );
+	}
+
+	void DemoStamps::write_modpacks( bool always ) {
+		std::vector< stamp::modpack_t > packs;
+		if( m_sources.m_modpacks )
+			m_sources.m_modpacks( m_sources.m_context, packs );
+		if( !always && packs == m_modpacks )
+			return;
+
+		m_modpacks = std::move( packs );
+		for( const stamp::MessageWriter& message : stamp::modpacks( m_modpacks ) )
+			write( message );
+	}
+
+	void DemoStamps::modpacks_changed( ) {
+		if( m_recording )
+			write_modpacks( false );
 	}
 
 	void DemoStamps::on_setting( void* context, setting_id_t setting ) {

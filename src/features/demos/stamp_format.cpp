@@ -40,6 +40,44 @@ namespace p2sr::demos::stamp {
 			return 1 + 1 + std::min< std::size_t >( entry.m_name.size( ), 255 ) + 1 + std::min< std::size_t >( entry.m_file.size( ), 255 ) + entry.m_hash.size( );
 		}
 
+		void put_modpack( MessageWriter& message, const modpack_t& pack ) noexcept {
+			message.text( pack.m_name.c_str( ) );
+			message.bytes( pack.m_manifest.data( ), pack.m_manifest.size( ) );
+		}
+
+		std::size_t modpack_size( const modpack_t& pack ) noexcept {
+			return pack.m_name.size( ) + 1 + pack.m_manifest.size( );
+		}
+
+		// items as a message of type first, then of type more, each with a
+		// count byte and as many items as fit; an item too big for any
+		// message is left out rather than loop.
+		template < typename item_t >
+		std::vector< MessageWriter > counted_messages( message_t first_type, message_t more_type, const std::vector< item_t >& items,
+		                                               std::size_t ( *size_of )( const item_t& ) noexcept, void ( *put )( MessageWriter&, const item_t& ) noexcept ) {
+			std::vector< MessageWriter > messages;
+			std::size_t                  next = 0;
+			do {
+				MessageWriter     out   = message( messages.empty( ) ? first_type : more_type );
+				std::size_t       count = 0;
+				std::size_t       room  = max_message - out.size( ) - 1;
+				const std::size_t first = next;
+				while( next < items.size( ) && count < 255 && size_of( items[ next ] ) <= room ) {
+					room -= size_of( items[ next ] );
+					++next;
+					++count;
+				}
+				out.byte( static_cast< std::uint8_t >( count ) );
+				for( std::size_t index = first; index < next; ++index )
+					put( out, items[ index ] );
+				messages.push_back( out );
+				if( count == 0 && next < items.size( ) )
+					++next;
+			} while( next < items.size( ) );
+
+			return messages;
+		}
+
 		std::string hex( std::uint32_t value ) {
 			char text[ 12 ]{ };
 			std::snprintf( text, sizeof( text ), "%08x", static_cast< unsigned >( value ) );
@@ -168,6 +206,25 @@ namespace p2sr::demos::stamp {
 				if( !reader.text( entry.m_name ) || !reader.text( file ) || !reader.bytes( digest.data( ), digest.size( ) ) )
 					return false;
 				entry.m_value = file + " " + ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
+				return true;
+			}
+			case message_modpacks:
+			case message_modpacks_more: {
+				// "<name> <manifest SHA-256>" each, "; " between them (a
+				// modpack's name has no ';'), or "none".
+				std::uint8_t count{ };
+				if( !reader.byte( count ) )
+					return false;
+				for( std::uint8_t index = 0; index < count; ++index ) {
+					std::string     name;
+					sha256_digest_t digest{ };
+					if( !reader.text( name ) || name.empty( ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+						return false;
+					entry.m_value += ( entry.m_value.empty( ) ? "" : "; " ) + name + " " + sha256_hex( digest );
+				}
+				entry.m_name = "modpacks";
+				if( entry.m_value.empty( ) )
+					entry.m_value = "none";
 				return true;
 			}
 			case message_mode:
@@ -427,29 +484,11 @@ namespace p2sr::demos::stamp {
 	}
 
 	std::vector< MessageWriter > record( const std::vector< plugin_entry_t >& entries ) {
-		std::vector< MessageWriter > messages;
-		std::size_t                  next = 0;
-		do {
-			// as many entries as fit, the count first.
-			MessageWriter     out   = message( messages.empty( ) ? message_record : message_record_more );
-			std::size_t       count = 0;
-			std::size_t       room  = max_message - out.size( ) - 1;
-			const std::size_t first = next;
-			while( next < entries.size( ) && count < 255 && entry_size( entries[ next ] ) <= room ) {
-				room -= entry_size( entries[ next ] );
-				++next;
-				++count;
-			}
-			out.byte( static_cast< std::uint8_t >( count ) );
-			for( std::size_t index = first; index < next; ++index )
-				put_entry( out, entries[ index ] );
-			messages.push_back( out );
-			// an entry too big for any message is left out rather than loop.
-			if( count == 0 && next < entries.size( ) )
-				++next;
-		} while( next < entries.size( ) );
+		return counted_messages( message_record, message_record_more, entries, &entry_size, &put_entry );
+	}
 
-		return messages;
+	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs ) {
+		return counted_messages( message_modpacks, message_modpacks_more, packs, &modpack_size, &put_modpack );
 	}
 
 	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds, const char* fields ) noexcept {
@@ -630,6 +669,15 @@ namespace p2sr::demos::stamp {
 			entry_t entry{ frame.m_tick, static_cast< message_t >( type ), { }, { }, false };
 			if( !client_entry( type, reader, entry ) ) {
 				problem( report, frame.m_tick, "a client message of type " + std::to_string( type ) + " that doesn't read" );
+				continue;
+			}
+			// more of the modpacks just listed: their entry goes on.
+			if( type == message_modpacks_more ) {
+				entry_t* list = report.m_entries.empty( ) || report.m_entries.back( ).m_type != message_modpacks ? nullptr : &report.m_entries.back( );
+				if( !list || list->m_value == "none" )
+					problem( report, frame.m_tick, "more modpacks without a list of them just before" );
+				else if( entry.m_value != "none" )
+					list->m_value += "; " + entry.m_value;
 				continue;
 			}
 			if( !started ) {

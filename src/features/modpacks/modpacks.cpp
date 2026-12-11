@@ -197,6 +197,16 @@ namespace p2sr::modpacks {
 		return { };
 	}
 
+	void Modpacks::visit_mounted( mounted_fn_t visit, void* context ) const {
+		for( auto mount = m_mounted.begin( ); mount != m_mounted.end( ); ++mount ) {
+			const bool seen = std::any_of( m_mounted.begin( ), mount, [ & ]( const mount_t& before ) {
+				return before.m_pack == mount->m_pack;
+			} );
+			if( !seen )
+				visit( context, mount->m_pack, mount->m_manifest_hash );
+		}
+	}
+
 	bool Modpacks::print_manifest( const std::string& name, print_fn_t print, void* context ) const {
 		for( const pack_info_t& pack : m_packs ) {
 			if( pack.m_name != name || pack.m_manifest.empty( ) )
