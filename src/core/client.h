@@ -203,6 +203,9 @@ namespace p2sr {
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
 
+		// client.cpp: Console > Show client details (#1036) follows its row.
+		static void follow_console_details( void* client, setting_id_t setting );
+
 		// client.cpp: the switch itself; the host's mode line (#844) comes
 		// in through follow_host_mode.
 		void        apply_mode( run_mode_t mode );
@@ -391,16 +394,17 @@ namespace p2sr {
 		// mode, no map, switched off; a toast says why), and the menus stay.
 		bool open_trigger_editor( );
 
-		std::string m_user_data;
-		bool        m_safe_mode{ };
-		bool        m_test_mode{ };
-		bool        m_crosshair_lock{ true };  // the Crosshair section locks while a map is loaded (#1012); off only for game tests
-		bool        m_old_keys_moved{ };       // the old key settings became game binds this session (#424)
-		Events      m_events;
-		Config      m_config;
-		Store       m_store;
-		Ui          m_ui;
-		RenderHook  m_render;
+		std::string  m_user_data;
+		bool         m_safe_mode{ };
+		bool         m_test_mode{ };
+		bool         m_crosshair_lock{ true };  // the Crosshair section locks while a map is loaded (#1012); off only for game tests
+		bool         m_old_keys_moved{ };       // the old key settings became game binds this session (#424)
+		Events       m_events;
+		Config       m_config;
+		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details (#1036)
+		Store        m_store;
+		Ui           m_ui;
+		RenderHook   m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
 		// (#497); its passes run from the render hook's Present.
 		DisplayAdjustments m_display;

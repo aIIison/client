@@ -111,7 +111,7 @@ namespace p2sr {
 			return;
 		}
 		++self->m_forwarded;
-		console_print( "[p2sr] map from challenge mode: leaving the challenge mode map first\n" );
+		console_detail( "[p2sr] map from challenge mode: leaving the challenge mode map first\n" );
 	}
 
 }

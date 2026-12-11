@@ -145,7 +145,7 @@ namespace p2sr {
 		// one line when the drawn scale changes; the game tests read it.
 		if( m_reported != scale ) {
 			m_reported = scale;
-			console_print( "[p2sr] crosshair_scale: drawn at %.3fx on a %d px high window (dots %d px from the centre)\n", scale, height, sizes.m_dot_gap );
+			console_detail( "[p2sr] crosshair_scale: drawn at %.3fx on a %d px high window (dots %d px from the centre)\n", scale, height, sizes.m_dot_gap );
 		}
 	}
 

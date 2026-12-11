@@ -76,7 +76,7 @@ namespace p2sr {
 			return false;
 		}
 
-		console_print( "[p2sr] chat: the client's chat shows the game's chat\n" );
+		console_detail( "[p2sr] chat: the client's chat shows the game's chat\n" );
 		return true;
 	}
 

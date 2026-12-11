@@ -107,7 +107,7 @@ namespace p2sr {
 		const bool show = step == menu_cursor_step_t::show;
 		cursor->enable( show );
 		cursor->m_shown = show;
-		console_print( show ? "[p2sr] menu cursor: shown\n" : "[p2sr] menu cursor: back to the game\n" );
+		console_detail( show ? "[p2sr] menu cursor: shown\n" : "[p2sr] menu cursor: back to the game\n" );
 	}
 
 }

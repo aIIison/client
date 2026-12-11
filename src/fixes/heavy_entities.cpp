@@ -74,7 +74,7 @@ namespace p2sr {
 			// one line for the game's whole session, the first time; the
 			// game tests read it.
 			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )
-				console_print( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
+				console_detail( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
 			return true;
 		}
 

@@ -689,7 +689,7 @@ namespace p2sr {
 		cm::build_finish( input, view );
 		// the attempt's demo was filed at the game's finish, just before this (#350).
 		const bool can_watch = !m_demos.finished_demo( ).empty( );
-		console_print( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
+		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status, view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 		m_cm_finish.open( view, can_watch );
 	}
 
@@ -790,7 +790,7 @@ namespace p2sr {
 			return;
 
 		if( m_engine.clear_cheats_flagged( ) && m_match_lobby.clear_cheat_mark( ) )
-			console_print( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
+			console_detail( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
 		else
 			console_print( "[p2sr] coop: the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
 	}

@@ -378,7 +378,7 @@ namespace p2sr {
 		if( !bridge->m_hooks_removed && bridge->m_coop_level.transition( bridge->coop_level_timed( ) ) )
 			bridge->m_events->dispatch( coop_level_transition_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
 		if( !bridge->m_hooks_removed && command.ArgC( ) > 1 && coop_loading_video( command.Arg( 1 ) ) ) {
-			console_print( "[p2sr] coop: kept the loading video %s off\n", command.Arg( 1 ) );
+			console_detail( "[p2sr] coop: kept the loading video %s off\n", command.Arg( 1 ) );
 			return;
 		}
 		bridge->m_transition_video.call_original( command );

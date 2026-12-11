@@ -124,10 +124,10 @@ namespace p2sr {
 		// rare: one line each, for the player and the game tests.
 		if( custom ) {
 			++m_customized;
-			console_print( "[p2sr] custom_ehm: entity slot %d's serial becomes %d instead of %d\n", slot, custom_serial, ( before + 1 ) & entity_serial_mask );
+			console_detail( "[p2sr] custom_ehm: entity slot %d's serial becomes %d instead of %d\n", slot, custom_serial, ( before + 1 ) & entity_serial_mask );
 		} else {
 			++m_prevented;
-			console_print( "[p2sr] prevent_ehm: entity slot %d's serial would have reached %d; it goes to %d\n", slot, ehm_serial, ( stored + 1 ) & entity_serial_mask );
+			console_detail( "[p2sr] prevent_ehm: entity slot %d's serial would have reached %d; it goes to %d\n", slot, ehm_serial, ( stored + 1 ) & entity_serial_mask );
 		}
 	}
 

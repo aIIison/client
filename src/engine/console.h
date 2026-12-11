@@ -24,6 +24,21 @@ namespace p2sr {
 	// command output go through (context unused).
 	void console_print_line( void* context, const char* line );
 
+	// the Console > Show client details row (#1036), off by default: whether
+	// the client's own status chatter, per-event traces and debug detail
+	// reach the console. errors, a feature that went off and why, and the
+	// answer to a command the player ran always print.
+	void set_console_details( bool shown ) noexcept;
+	bool console_details( ) noexcept;
+
+	// console_print for a detail line: while the row is off it costs one
+	// flag read, no formatting. a caller that formats a line itself first
+	// checks console_details( ).
+	void console_detail( const char* format, ... );
+
+	// console_print_line's shape, for a print callback whose lines are details.
+	void console_detail_line( void* context, const char* line );
+
 	// print through tier0's spew from now on, and make the calling thread the
 	// main thread: text printed from any other thread is queued and printed
 	// by console_flush, because tier0's spew interleaves when two threads

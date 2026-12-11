@@ -567,7 +567,7 @@ namespace p2sr::practice {
 		std::snprintf( line, sizeof( line ), "Segment %s", time );
 		if( practice.m_sources.m_toast )
 			practice.m_sources.m_toast( practice.m_sources.m_context, line );
-		console_print( "[p2sr] segment: %s\n", time );
+		console_detail( "[p2sr] segment: %s\n", time );
 		if( practice.to_segment_start( ) )
 			practice.m_loop.restart( state.m_tick );
 		else

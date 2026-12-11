@@ -58,7 +58,7 @@ namespace p2sr {
 
 		// a deny is rare: one line each, for the player and the tests.
 		m_kept.fetch_add( 1, std::memory_order_relaxed );
-		console_print( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n", reason, where );
+		console_detail( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n", reason, where );
 		return true;
 	}
 

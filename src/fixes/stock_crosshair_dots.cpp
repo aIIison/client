@@ -46,7 +46,7 @@ namespace p2sr {
 			// one line for the session, the first time; the game tests read it.
 			if( !dots->m_reported ) {
 				dots->m_reported = true;
-				console_print( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
+				console_detail( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
 			}
 			return;
 		}

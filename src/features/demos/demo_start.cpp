@@ -205,7 +205,7 @@ namespace p2sr::demos {
 		m_prior = prior;
 		begin_start_fix( m_fix, first_tick );
 		block( true );
-		console_print( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map, static_cast< int >( first_tick ) );
+		console_detail( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map, static_cast< int >( first_tick ) );
 	}
 
 	void DemoStart::end( ) {
@@ -259,19 +259,19 @@ namespace p2sr::demos {
 			block( starting( ) );
 			break;
 		case start_action_t::finish:
-			console_print( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
+			console_detail( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
 			started( tick );
 			break;
 		case start_action_t::realigned:
-			console_print( "[p2sr] demo: aligned again by tick %d\n", static_cast< int >( tick ) );
+			console_detail( "[p2sr] demo: aligned again by tick %d\n", static_cast< int >( tick ) );
 			break;
 		case start_action_t::unaligned:
-			console_print( "[p2sr] demo: started unaligned at tick %d: the held tick didn't show in %u frames\n", static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
+			console_detail( "[p2sr] demo: started unaligned at tick %d: the held tick didn't show in %u frames\n", static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
 			started( tick );
 			break;
 		case start_action_t::abandon:
 			end( );
-			console_print( "[p2sr] demo: stopped before its start was aligned\n" );
+			console_detail( "[p2sr] demo: stopped before its start was aligned\n" );
 			break;
 		default:
 			break;

@@ -48,7 +48,7 @@ namespace p2sr {
 			// panel asks; the game tests read it.
 			if( !hide->m_reported.load( std::memory_order_relaxed ) ) {
 				hide->m_reported.store( true, std::memory_order_relaxed );
-				console_print( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
+				console_detail( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
 			}
 			return false;
 		}

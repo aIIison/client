@@ -86,7 +86,7 @@ namespace p2sr {
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
 			if( !guard->m_paused_logged ) {
-				console_print( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't download while the client runs\n" );
+				console_detail( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't download while the client runs\n" );
 				guard->m_paused_logged = true;
 			}
 			return;
@@ -106,7 +106,7 @@ namespace p2sr {
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && ugc_drop_finished( guard->mode( ), guard->m_enabled.load( std::memory_order_relaxed ), io_failure ) ) {
 			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
-			console_print( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are paused while the client runs\n" );
+			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are paused while the client runs\n" );
 			io_failure = true;
 		}
 

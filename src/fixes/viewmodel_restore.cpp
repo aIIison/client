@@ -67,7 +67,7 @@ namespace p2sr {
 		if( weapon )
 			static_cast< sdk::CBaseCombatWeapon* >( weapon )->SetViewModel( );
 
-		console_print( "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );
+		console_detail( "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );
 	}
 
 }

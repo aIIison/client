@@ -892,8 +892,8 @@ namespace p2sr::recorded_partner {
 			    !( opens( hold.m_gate.m_name, hold.m_gate.m_kind, target, class_name, input, parameter ) || moved_to( hold.m_gate, class_name, input, parameter ) ) )
 				continue;
 			hold.m_opened = server_tick;
-			console_print( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
-			               server_tick, input, target, hold.m_tick, hold.m_after );
+			console_detail( "[p2sr] %s: %s opened at server tick %d (%s on %s); the run waits for it at run tick %d, %d ticks after it opens\n", m_name, hold.m_gate.m_name,
+			                server_tick, input, target, hold.m_tick, hold.m_after );
 		}
 	}
 
@@ -1046,20 +1046,20 @@ namespace p2sr::recorded_partner {
 			if( done ) {
 				hold.m_open = true;
 				if( hold.m_waiting )
-					console_print( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
+					console_detail( "[p2sr] %s: goes on from run tick %d after waiting %d ticks there (%d in all)\n", m_name, hold.m_tick, hold.m_waited, m_shift );
 				continue;
 			}
 			// the safety net: a gate that doesn't open in our game is given up on.
 			if( hold.m_ticks < 0 && hold.m_waited > hold.m_after + ( catches ? catch_give_up : hold_give_up ) ) {
 				hold.m_open = true;
-				console_print( "[p2sr] %s: gives up waiting for %s %s at run tick %d: it didn't open in %d ticks (the run got there %d ticks after it opened); goes on (%d "
-				               "waited in all)\n",
-				               m_name, demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name, hold.m_tick, hold.m_waited, hold.m_after, m_shift );
+				console_detail( "[p2sr] %s: gives up waiting for %s %s at run tick %d: it didn't open in %d ticks (the run got there %d ticks after it opened); goes on (%d "
+				                "waited in all)\n",
+				                m_name, demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name, hold.m_tick, hold.m_waited, hold.m_after, m_shift );
 				continue;
 			}
 			if( !hold.m_waiting ) {
 				hold.m_waiting = true;
-				console_print( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate.m_name[ 0 ] ? hold.m_gate.m_name : "its time" );
+				console_detail( "[p2sr] %s: waits at run tick %d for %s\n", m_name, hold.m_tick, hold.m_gate.m_name[ 0 ] ? hold.m_gate.m_name : "its time" );
 			}
 			const std::int32_t more = tick - hold.m_tick;
 			m_shift += more;
@@ -1139,7 +1139,7 @@ namespace p2sr::recorded_partner {
 		m_clock_tick = to;
 		m_player_at  = path.m_position;
 		m_steered_up = 0.0f;
-		console_print( "[p2sr] %s: the other player waits at %s ahead: it skips from run tick %d to %d (%d ticks, %d in all)\n", m_name, gate, tick, to, to - tick, m_skipped );
+		console_detail( "[p2sr] %s: the other player waits at %s ahead: it skips from run tick %d to %d (%d ticks, %d in all)\n", m_name, gate, tick, to, to - tick, m_skipped );
 		return true;
 	}
 
@@ -1153,8 +1153,8 @@ namespace p2sr::recorded_partner {
 		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
 			return;
 
-		console_print( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
-		               m_demo.m_run_start, m_start_tick );
+		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
+		                m_demo.m_run_start, m_start_tick );
 		m_start_tick = tick;
 	}
 
@@ -1253,8 +1253,8 @@ namespace p2sr::recorded_partner {
 					const bool was = m_clearing;
 					m_clearing     = clear_spot( m_demo.m_moments, held->m_tick, m_watched.m_position, m_clear_at );
 					if( m_clearing && !was )
-						console_print( "[p2sr] %s: the other player is at its spot at run tick %d; it waits %.0f units back along its run, clear of them\n", m_name,
-						               held->m_tick, static_cast< double >( apart( m_clear_at, path.m_position ) ) );
+						console_detail( "[p2sr] %s: the other player is at its spot at run tick %d; it waits %.0f units back along its run, clear of them\n", m_name,
+						                held->m_tick, static_cast< double >( apart( m_clear_at, path.m_position ) ) );
 				} else if( m_clearing && apart( m_watched.m_position, path.m_position ) >= 2.0f * player_clearance )
 					m_clearing = false;
 			}
@@ -1305,7 +1305,7 @@ namespace p2sr::recorded_partner {
 		++m_pull_backs;
 		++m_run_pull_backs;
 		m_pulled_by = apart( player.m_position, path.m_position );
-		console_print( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
+		console_detail( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
 		return follow_t::pulled_back;
 	}
 
@@ -1355,16 +1355,16 @@ namespace p2sr::recorded_partner {
 				if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || !opens( hold.m_gate, event, m_slot ) )
 					continue;
 				hold.m_opened = event.m_tick;
-				console_print( "[p2sr] %s: %s placed at server tick %d (%.1f %.1f %.1f); the run waits for it at run tick %d, %d ticks after it is placed\n", m_name,
-				               hold.m_gate.m_name, event.m_tick, static_cast< double >( event.m_position.m_x ), static_cast< double >( event.m_position.m_y ),
-				               static_cast< double >( event.m_position.m_z ), hold.m_tick, hold.m_after );
+				console_detail( "[p2sr] %s: %s placed at server tick %d (%.1f %.1f %.1f); the run waits for it at run tick %d, %d ticks after it is placed\n", m_name,
+				                hold.m_gate.m_name, event.m_tick, static_cast< double >( event.m_position.m_x ), static_cast< double >( event.m_position.m_y ),
+				                static_cast< double >( event.m_position.m_z ), hold.m_tick, hold.m_after );
 			}
 			return;
 		}
 
 		const std::int32_t tick = run_tick( event.m_tick );
-		console_print( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
-		               static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ), tick );
+		console_detail( "[p2sr] %s: portal %d at %.1f %.1f %.1f, run tick %d\n", m_name, event.m_portal, static_cast< double >( event.m_position.m_x ),
+		                static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ), tick );
 		if( event.m_portal == 0 || event.m_portal == 1 )
 			m_own_portals[ event.m_portal ] = { event.m_position, true };
 		// the run's portal it is (#1004): the same one, near its place, near its time.
@@ -1380,8 +1380,8 @@ namespace p2sr::recorded_partner {
 			partner_outcome_t& outcome = list[ index ];
 			if( outcome.m_landed < 0 && outcome.m_delivered < 0 && !outcome.m_missed && !outcome.m_misplaced && misplaced( outcome, event.m_portal, event.m_position, tick ) ) {
 				outcome.m_misplaced = true;
-				console_print( "[p2sr] %s: its shot put %s %.0f units from the run's place; it is placed for it at run tick %d\n", m_name, outcome.m_name,
-				               static_cast< double >( apart( event.m_position, outcome.m_position ) ), outcome.m_tick );
+				console_detail( "[p2sr] %s: its shot put %s %.0f units from the run's place; it is placed for it at run tick %d\n", m_name, outcome.m_name,
+				                static_cast< double >( apart( event.m_position, outcome.m_position ) ), outcome.m_tick );
 				return;
 			}
 		}
@@ -1401,7 +1401,7 @@ namespace p2sr::recorded_partner {
 			if( !on || tick - played.m_tick > signal_late_ticks )
 				continue;
 			m_sources.m_run( m_sources.m_context, played.m_command.c_str( ) );
-			console_print( "[p2sr] %s: signal at run tick %d: %.40s\n", m_name, played.m_tick, played.m_command.c_str( ) );
+			console_detail( "[p2sr] %s: signal at run tick %d: %.40s\n", m_name, played.m_tick, played.m_command.c_str( ) );
 		}
 	}
 
@@ -1443,11 +1443,11 @@ namespace p2sr::recorded_partner {
 			server_entity_t ours{ };
 			if( drop.m_ours >= 0 && m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) ) {
 				++m_placed;
-				console_print( "[p2sr] %s: the dropped %s (the run's entity %d, ours %d, %.1f units off) goes on the run's path from run tick %d to %d\n", m_name,
-				               ours.m_class, drop.m_entity, drop.m_ours, static_cast< double >( apart( ours.m_position, path.m_position ) ), drop.m_from, drop.m_to );
+				console_detail( "[p2sr] %s: the dropped %s (the run's entity %d, ours %d, %.1f units off) goes on the run's path from run tick %d to %d\n", m_name,
+				                ours.m_class, drop.m_entity, drop.m_ours, static_cast< double >( apart( ours.m_position, path.m_position ) ), drop.m_from, drop.m_to );
 			} else
-				console_print( "[p2sr] %s: nothing of ours near what the run dropped at run tick %d (its entity %d), so it stays where it is\n", m_name, drop.m_from,
-				               drop.m_entity );
+				console_detail( "[p2sr] %s: nothing of ours near what the run dropped at run tick %d (its entity %d), so it stays where it is\n", m_name, drop.m_from,
+				                drop.m_entity );
 		}
 
 		server_entity_t ours{ };
@@ -1455,10 +1455,10 @@ namespace p2sr::recorded_partner {
 		if( tick >= drop.m_check ) {
 			drop.m_checked = true;
 			if( there )
-				console_print( "[p2sr] %s: at run tick %d the dropped %s rests at %.1f %.1f %.1f, %.1f units from the run's at %.1f %.1f %.1f\n", m_name, tick, ours.m_class,
-				               static_cast< double >( ours.m_position.m_x ), static_cast< double >( ours.m_position.m_y ), static_cast< double >( ours.m_position.m_z ),
-				               static_cast< double >( apart( ours.m_position, path.m_position ) ), static_cast< double >( path.m_position.m_x ),
-				               static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ) );
+				console_detail( "[p2sr] %s: at run tick %d the dropped %s rests at %.1f %.1f %.1f, %.1f units from the run's at %.1f %.1f %.1f\n", m_name, tick, ours.m_class,
+				                static_cast< double >( ours.m_position.m_x ), static_cast< double >( ours.m_position.m_y ), static_cast< double >( ours.m_position.m_z ),
+				                static_cast< double >( apart( ours.m_position, path.m_position ) ), static_cast< double >( path.m_position.m_x ),
+				                static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ) );
 			return;
 		}
 		if( !there || tick > drop.m_to )
@@ -1487,7 +1487,7 @@ namespace p2sr::recorded_partner {
 		if( !path_at( m_demo.m_moments, recorded.m_tick - 1, path ) || apart( m_player_at, path.m_position ) <= sync_reach )
 			return;
 		if( !sync_side( path, m_player_at ) ) {
-			console_print( "[p2sr] %s: through the portal its run crosses at run tick %d already, so it is left there for the shot or use\n", m_name, recorded.m_tick );
+			console_detail( "[p2sr] %s: through the portal its run crosses at run tick %d already, so it is left there for the shot or use\n", m_name, recorded.m_tick );
 			return;
 		}
 		vector_t   near_side{ };
@@ -1498,10 +1498,10 @@ namespace p2sr::recorded_partner {
 
 		++m_syncs;
 		if( through )
-			console_print( "[p2sr] %s: at the portal its run came out of before run tick %d, it follows the run through it\n", m_name, recorded.m_tick );
-		console_print( "[p2sr] %s: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f, %.1f units from where it was), %u so far\n", m_name, recorded.m_tick,
-		               static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ),
-		               static_cast< double >( apart( m_player_at, through ? near_side : path.m_position ) ), m_syncs );
+			console_detail( "[p2sr] %s: at the portal its run came out of before run tick %d, it follows the run through it\n", m_name, recorded.m_tick );
+		console_detail( "[p2sr] %s: put on its run for a shot or use at run tick %d (%.1f %.1f %.1f, %.1f units from where it was), %u so far\n", m_name, recorded.m_tick,
+		                static_cast< double >( path.m_position.m_x ), static_cast< double >( path.m_position.m_y ), static_cast< double >( path.m_position.m_z ),
+		                static_cast< double >( apart( m_player_at, through ? near_side : path.m_position ) ), m_syncs );
 	}
 
 	bool going_into( const player_state_t& other, const vector_t& portal ) noexcept {
@@ -1571,12 +1571,12 @@ namespace p2sr::recorded_partner {
 				if( pressed != 0 && shot_until( pressed, tick ) > tick ) {
 					m_shot_from = tick;
 					m_shot      = command;
-					console_print( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick,
-					               shot_until( pressed, tick ) );
+					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick,
+					                shot_until( pressed, tick ) );
 				}
 			} else if( const std::int32_t until = shot_until( m_shot.m_buttons & shot, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
-				console_print( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
+				console_detail( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
 			}
 		}
 		if( m_shot_from < 0 )

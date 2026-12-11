@@ -109,7 +109,7 @@ namespace p2sr {
 		// one line when the shown robot changes; the game tests read it.
 		if( self->m_reported != controlled ) {
 			self->m_reported = controlled;
-			console_print( "[p2sr] ss_fullscreen_active: robot %d fills the screen\n", controlled + 1 );
+			console_detail( "[p2sr] ss_fullscreen_active: robot %d fills the screen\n", controlled + 1 );
 		}
 		return result;
 	}
@@ -127,7 +127,7 @@ namespace p2sr {
 		char command[ 128 ]{ };
 		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ), m_local_split ? relayout_command : "" );
 		engine_client->ExecuteClientCmd( command );
-		console_print( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
+		console_detail( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
 	}
 
 	void SplitscreenFullscreen::release( sdk::IVEngineClient* engine_client ) {
