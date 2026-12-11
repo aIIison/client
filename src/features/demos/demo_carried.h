@@ -12,6 +12,12 @@
 // packets (demo_entities.h). docs/re/coop.md ("What a coop player carries,
 // in its demo") has where each value comes from.
 namespace p2sr::demos {
+	// how far back before a pickup an object's flight is kept, in ticks, and
+	// the longest gap between two packets that moved it for it to have kept
+	// moving (a guest's packets come every 3 or 4 ticks).
+	inline constexpr std::int32_t catch_window{ 90 };
+	inline constexpr std::int32_t catch_gap{ 8 };
+
 	struct carried_t {
 		std::int32_t m_entity;       // its index (edict) in the run's game
 		char         m_class[ 64 ];  // its server class: CPropWeightedCube
@@ -19,10 +25,20 @@ namespace p2sr::demos {
 		std::int32_t m_held;         // and of the last one
 		std::int32_t m_dropped;      // of the first it isn't held in; -1 when held to the end
 		std::int32_t m_rest;         // of its path's end: at rest, taken by the other player or the demo's end
+		// the server's tick of the last packet that moved it before the
+		// pickup; -1 when none did. an object still moving on the world's
+		// clock until then (a dropper's cube falling) isn't where the run
+		// took it when the partner's clock runs ahead (#1026).
+		std::int32_t m_moved;
 		// where it was in each packet that moved it, from the pickup to the
 		// end, as moments on the server's clock (m_tick): position and
 		// angles; the rest is zero.
 		std::vector< demo_moment_t > m_path;
+		// caught in flight: where it was in each packet that moved it in the
+		// catch_window ticks before the pickup, while it kept moving up to it
+		// (a ball flung across the room on the world's clock, Bridge
+		// Testing's at 1724, #1026). empty for one at rest.
+		std::vector< demo_moment_t > m_coming{ };
 	};
 
 	// what the other player picked up, as the recording player's demo saw it

@@ -202,12 +202,6 @@ namespace p2sr::recorded_partner {
 			partner_outcome_t portal = make_outcome( gate.m_open, outcome_kind_t::portal, -1, gate.m_name, gate.m_position );
 			portal.m_portal          = gate.m_portal;
 			portal.m_angles          = gate.m_angles;
-			for( const demos::gate_t& pair : demo.m_gates ) {
-				if( pair.m_kind == demos::gate_kind_t::portal && pair.m_owner == own && pair.m_portal != gate.m_portal && pair.m_entity >= 0 && gate.m_entity >= 0 ) {
-					portal.m_pair_step = pair.m_entity - gate.m_entity;
-					break;
-				}
-			}
 			outcomes.push_back( portal );
 		}
 		std::stable_sort( outcomes.begin( ), outcomes.end( ), []( const partner_outcome_t& left, const partner_outcome_t& right ) {
@@ -307,44 +301,55 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) > portal_reach;
 	}
 
-	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, const own_portal_t& other ) noexcept {
-		if( outcome.m_landed >= 0 )
-			return portal_fallback_t::landed;
-		if( ours.m_known )
-			return portal_fallback_t::place;
-		const std::int32_t step = outcome.m_portal == 2 ? portal_pair_step : -portal_pair_step;
-		return other.m_known && outcome.m_pair_step == -step ? portal_fallback_t::unplaced : portal_fallback_t::no_portal;
+	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal ) {
+		server_entity_t found{ };
+		// the players are the entities after the world.
+		if( !entity || ( slot != 0 && slot != 1 ) || ( portal != 1 && portal != 2 ) || !entity( context, slot + 1, found ) || found.m_weapon < 0 ||
+		    !entity( context, found.m_weapon, found ) || !found.m_class || std::strcmp( found.m_class, "weapon_portalgun" ) != 0 || found.m_linkage < 0 )
+			return -1;
+		const std::int32_t linkage = found.m_linkage;
+		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+			if( entity( context, index, found ) && found.m_class && std::strcmp( found.m_class, "prop_portal" ) == 0 && found.m_linkage == linkage &&
+			    found.m_second == ( portal == 2 ) )
+				return index;
+		}
+		return -1;
 	}
 
-	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, const own_portal_t& other, std::string& command ) {
+	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, std::int32_t linked ) noexcept {
+		if( outcome.m_landed >= 0 )
+			return portal_fallback_t::landed;
+		if( linked >= 0 )
+			return portal_fallback_t::linked;
+		return ours.m_known ? portal_fallback_t::place : portal_fallback_t::no_portal;
+	}
+
+	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command ) {
 		command.clear( );
 		if( outcome.m_kind != outcome_kind_t::portal || ( outcome.m_portal != 1 && outcome.m_portal != 2 ) ||
-		    ( fallback != portal_fallback_t::place && fallback != portal_fallback_t::unplaced ) )
+		    ( fallback != portal_fallback_t::linked && fallback != portal_fallback_t::place ) || ( fallback == portal_fallback_t::linked && linked < 0 ) )
 			return false;
 
 		const auto number = []( float value ) {
 			return static_cast< double >( value );
 		};
-		const bool      unplaced = fallback == portal_fallback_t::unplaced;
-		const vector_t& at       = unplaced ? other.m_position : ours.m_position;
-		// the other of the pair, then the prop_portal beside its index if it
-		// is still unplaced at the world's origin (the console splits a line
-		// at semicolons, so the walk is a function calling itself).
-		char beside[ 320 ]{ };
-		if( unplaced )
-			std::snprintf( beside, sizeof( beside ),
+		// the prop_portal of that index (the console splits a line at
+		// semicolons, so the walk is a function calling itself; Portal 2's
+		// VScript has no EntIndexToHScript), or the one at ours.
+		char find[ 256 ]{ };
+		if( fallback == portal_fallback_t::linked )
+			std::snprintf( find, sizeof( find ),
 			               R"({::p2sr_f<-function(p,i){return(!p||p.entindex()==i)?p:p2sr_f(Entities.FindByClassname(p,"prop_portal"),i)}} )"
-			               R"({if(p2sr_o)::p2sr_o=p2sr_f(Entities.FindByClassname(null,"prop_portal"),p2sr_o.entindex()%+d)} )"
-			               R"({if(p2sr_o&&p2sr_o.GetOrigin().Length()>1)::p2sr_o=null} )",
-			               outcome.m_portal == 2 ? portal_pair_step : -portal_pair_step );
+			               R"({::p2sr_o<-p2sr_f(Entities.FindByClassname(null,"prop_portal"),%d)} )",
+			               linked );
+		else
+			std::snprintf( find, sizeof( find ), R"({::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} )", number( ours.m_position.m_x ),
+			               number( ours.m_position.m_y ), number( ours.m_position.m_z ), number( portal_find_reach ) );
 		// the console takes lines up to 511 characters; a longer one isn't run.
 		char      line[ 512 ];
-		const int written = std::snprintf( line, sizeof( line ),
-		                                   R"(cmd1 script {::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} %s)"
-		                                   R"({if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","%.3f %.3f %.3f %.3f %.3f %.3f",0,null,null)})",
-		                                   number( at.m_x ), number( at.m_y ), number( at.m_z ), number( portal_find_reach ), beside, number( outcome.m_position.m_x ),
-		                                   number( outcome.m_position.m_y ), number( outcome.m_position.m_z ), number( outcome.m_angles.m_x ), number( outcome.m_angles.m_y ),
-		                                   number( outcome.m_angles.m_z ) );
+		const int written = std::snprintf( line, sizeof( line ), R"(cmd1 script %s{if(p2sr_o)EntFireByHandle(p2sr_o,"NewLocation","%.3f %.3f %.3f %.3f %.3f %.3f",0,null,null)})", find,
+		                                   number( outcome.m_position.m_x ), number( outcome.m_position.m_y ), number( outcome.m_position.m_z ), number( outcome.m_angles.m_x ),
+		                                   number( outcome.m_angles.m_y ), number( outcome.m_angles.m_z ) );
 		if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( line ) )
 			return false;
 		command = line;
@@ -483,17 +488,18 @@ namespace p2sr::recorded_partner {
 		               name, outcome.m_tick, run_tick( server_tick ) );
 	}
 
-	// its own portal of that pair, where our game last placed it or beside
-	// the other of the pair, goes to the run's place and facing (#1007).
-	// without one to find, or without a way to run the line, it is missed.
+	// its own portal of that pair, the one of its portal gun's linkage group
+	// or where our game last placed it, goes to the run's place and facing
+	// (#1007, #1026). without one to find, or without a way to run the
+	// line, it is missed.
 	void Replay::place_portal( partner_outcome_t& outcome, std::int32_t server_tick ) {
 		const char*             name     = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
 		own_portal_t&           ours     = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
-		const own_portal_t&     other    = m_own_portals[ outcome.m_portal == 2 ? 0 : 1 ];
-		const portal_fallback_t fallback = portal_fallback( outcome, ours, other );
-		const bool              known    = fallback == portal_fallback_t::place || fallback == portal_fallback_t::unplaced;
+		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, outcome.m_portal );
+		const portal_fallback_t fallback = portal_fallback( outcome, ours, linked );
+		const bool              known    = fallback == portal_fallback_t::linked || fallback == portal_fallback_t::place;
 		std::string             command;
-		if( !known || !m_sources.m_run || !place_portal_command( outcome, fallback, ours, other, command ) ) {
+		if( !known || !m_sources.m_run || !place_portal_command( outcome, fallback, ours, linked, command ) ) {
 			outcome.m_missed = true;
 			++m_outcomes_missed;
 			console_print( "[p2sr] %s: its %s at run tick %d (%.0f %.0f %.0f) didn't land in our game, and %s\n", m_name, name, outcome.m_tick,
@@ -504,9 +510,9 @@ namespace p2sr::recorded_partner {
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
 		++m_outcomes_delivered;
-		char from[ 48 ];
-		if( fallback == portal_fallback_t::unplaced )
-			copy_text( from, sizeof( from ), "its first of that pair in our game" );
+		char from[ 64 ];
+		if( fallback == portal_fallback_t::linked )
+			std::snprintf( from, sizeof( from ), "its prop_portal %d (its portal gun's pair)", linked );
 		else
 			std::snprintf( from, sizeof( from ), "%.0f units from ours", static_cast< double >( apart( ours.m_position, outcome.m_position ) ) );
 		console_print( "[p2sr] %s: its %s at run tick %d didn't land in our game by run tick %d, so it is placed for it at %.1f %.1f %.1f (%.1f %.1f %.1f), %s\n", m_name,

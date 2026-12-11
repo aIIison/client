@@ -15,6 +15,7 @@
 #include "game_state.h"
 #include "robot.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -95,6 +96,31 @@ namespace p2sr::recorded_partner {
 	// back into the portal it came out of, and its shot fired from there
 	// (#1007, Doors' orange portal at 545). false: leave it where it is.
 	bool sync_side( const path_t& path, const vector_t& player ) noexcept;
+	// the other way round: the run came out of a portal at most
+	// crossing_late ticks before tick, and the player is still at its near
+	// side, within portal_slack of where the run went in (near_side). the
+	// sync follows the path through the portal, a step from there, not a
+	// leap of thousands of units (#1026: Fling Crushers' orange at 963,
+	// at blue's wall portal while the run's packets put it through at 960).
+	inline constexpr std::int32_t portal_slack{ 64 };
+	bool                          sync_through( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, const vector_t& player, vector_t& near_side ) noexcept;
+
+	// a shot of the player's own moves a portal of its pair; with the other
+	// player going into that pair, our shot can come a tick or two off the
+	// run's order (#1026: Doors' orange portal 2 at 564, Infinifling's
+	// orange portal 1 at 761). the shot waits, as Replay::shot_until has
+	// it, for at most shot_wait_most ticks (within outcome_late, so it
+	// still counts as the run's portal).
+	inline constexpr std::int32_t shot_wait_most{ 4 };
+	// the other player is going into a portal at portal: their middle
+	// closing on it, from no further than shot_wait_reach, fast enough to
+	// be within portal_mouth (half a portal's height) of it in
+	// shot_wait_most ticks. moving away, they are coming out of it.
+	// (Doors' blue at 562 has its feet 34 units below the floor portal, its
+	// middle 10 units from the portal's.)
+	inline constexpr float shot_wait_reach{ 128.0f };
+	inline constexpr float portal_mouth{ 56.0f };
+	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
 
 	// the player is further than reach from where the demo had it; with
 	// reach 0 always, so it follows the recorded positions.
@@ -244,8 +270,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_from;
 		std::int32_t                        m_to;
 		std::vector< demos::demo_moment_t > m_path;
-		std::int32_t                        m_ours{ -2 };  // our index; -1 none, -2 not looked for yet
-		std::int32_t                        m_off{ };      // ticks in a row ours was away from the player's hands
+		std::int32_t                        m_ours{ -2 };   // our index; -1 none, -2 not looked for yet
+		std::int32_t                        m_off{ };       // ticks in a row ours was away from the player's hands
+		std::int32_t                        m_moved{ -1 };  // the run's last tick it moved before the pickup (carried_t::m_moved)
+		std::vector< demos::demo_moment_t > m_coming{ };    // caught in flight: its places before the pickup (carried_t::m_coming)
 	};
 
 	// the spans the demo's player held something, in pickup order.
@@ -289,7 +317,6 @@ namespace p2sr::recorded_partner {
 		vector_t       m_position;         // the button's, the object's or the portal's place in the run
 		std::int32_t   m_portal;           // a portal's 1 or 2
 		vector_t       m_angles;           // a portal's facing in the run (#1007)
-		std::int32_t   m_pair_step{ };     // a portal's: the run's index step to the other of its pair; 0 not known
 		std::int32_t   m_landed{ -1 };     // our server tick it happened on in our game; -1 not yet
 		std::int32_t   m_delivered{ -1 };  // our server tick it was done for the player; -1 not
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
@@ -378,25 +405,27 @@ namespace p2sr::recorded_partner {
 		bool     m_known;
 	};
 
-	// the index step between the two portals a portal gun makes for its
-	// pair when the level starts, both at the world's origin until first
-	// placed: the same in every world record run's demo and in our game
-	// (943 and 946 in the run of Vertical Flings, 944 and 947 in ours).
-	inline constexpr std::int32_t portal_pair_step{ 3 };
+	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2 (#1026):
+	// the one whose linkage group is the player's portal gun's, with that
+	// number (m_bIsPortal2), the first by index; -1 for none, or when the
+	// game doesn't say (docs/re/portal_placement.md). a pair's portals
+	// exist from the level's start, at the world's origin until first
+	// placed, and one of them may be the map's own (Bridge Testing's
+	// orange portal 1).
+	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal );
 
 	// what becomes of a portal of the run's once its turn is past
 	// (outcome_late): its own shot landed it, or the player's own portal of
-	// that pair is moved to the run's place and facing. one our game never
-	// placed yet is found beside the other of its pair (unplaced), when that
-	// one was placed in our game and the run's two are portal_pair_step
-	// apart; else nothing can be moved and it is missed.
+	// that pair is moved to the run's place and facing: the one of its
+	// linkage group (linked, from linked_portal), else the one where our
+	// game last placed it (place); with neither it is missed.
 	enum class portal_fallback_t : std::uint8_t {
 		landed,
+		linked,
 		place,
-		unplaced,
 		no_portal,
 	};
-	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, const own_portal_t& other ) noexcept;
+	portal_fallback_t portal_fallback( const partner_outcome_t& outcome, const own_portal_t& ours, std::int32_t linked ) noexcept;
 
 	// how near where our game last placed it, in units, the player's own
 	// portal is looked for.
@@ -404,10 +433,9 @@ namespace p2sr::recorded_partner {
 	// the console line that moves the player's own portal to the run's place
 	// and facing with its NewLocation input: the same step that ends a
 	// placement by a shot, without the shot (docs/re/portal_placement.md).
-	// place: the prop_portal at ours; unplaced: the one m_pair_step from the
-	// prop_portal at other, only while it is a prop_portal still at the
-	// world's origin. false for any other outcome or fallback.
-	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, const own_portal_t& other, std::string& command );
+	// linked: the prop_portal of that index; place: the prop_portal at
+	// ours. false for any other outcome or fallback.
+	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command );
 
 	// ---- one demo, one player ---------------------------------------------------------
 
@@ -600,6 +628,29 @@ namespace p2sr::recorded_partner {
 	// something it doesn't hear of, or doesn't open in our game at all.
 	inline constexpr std::int32_t hold_give_up{ 3600 };
 
+	// ---- catching an object in flight (#1026) ----------------------------------------
+
+	// an object the run caught in flight comes on the world's clock (Bridge
+	// Testing's ball_fake, flung across the room every 300 ticks): the
+	// partner's run reaches the catch out of step with it when our run
+	// started at another point of the world's cycle than the run's did.
+	// before such a catch the replay waits, standing, until one of our
+	// objects that can be carried is within catch_reach of where the run's
+	// object was there, then goes on: the object and the partner come to the
+	// catch together. a catch is one that moved catch_travel units or more
+	// in its flight (demos::carried_t::m_coming), far from the player
+	// (catch_apart) where the wait is. the wait is at the last moment on the
+	// ground from catch_window to catch_lead ticks before the catch, and
+	// gives up after catch_give_up ticks (two of Bridge Testing's cycles).
+	inline constexpr std::int32_t catch_lead{ 30 };
+	inline constexpr float        catch_travel{ 256.0f };
+	inline constexpr float        catch_apart{ 128.0f };
+	inline constexpr float        catch_reach{ 48.0f };
+	inline constexpr std::int32_t catch_give_up{ 600 };
+	// the run's tick to wait at before the catch of held, and where its
+	// object was then; false when held isn't a catch.
+	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick, vector_t& place ) noexcept;
+
 	// ---- skipping ahead to the player (#967) ----------------------------------
 
 	// the player waits at a gate ahead of the partner while they stay this
@@ -627,8 +678,10 @@ namespace p2sr::recorded_partner {
 	// lands on: the last moment on the ground at or before to, and skip_lead
 	// before the first thing on the way the partner does itself, a shot or
 	// use (syncs) or the opening of a door, fizzler or mover no hold waits
-	// for (its own button may open it). -1 when that gains less than
-	// skip_least.
+	// for (its own button may open it). an object it picks up later lay
+	// still for some time before the run took it: the skip gains no more
+	// than that, less skip_lead, as the world's clock doesn't skip (#1026).
+	// -1 when that gains less than skip_least.
 	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept;
 
 	// the engine's side of a replay: the command source and teleport for
@@ -765,8 +818,14 @@ namespace p2sr::recorded_partner {
 		const replay_hold_t* waiting_at( ) const noexcept;
 		// no holds any more (Wait for me turned off, #966): a wait in
 		// progress ends, the time waited stays.
+		// a catch's wait (catch_hold) stays: it is the world's, not the
+		// player's.
 		void clear_holds( ) noexcept {
-			m_holds.clear( );
+			m_holds.erase( std::remove_if( m_holds.begin( ), m_holds.end( ),
+			                               []( const replay_hold_t& hold ) {
+				                               return hold.m_gate.m_kind != demos::gate_kind_t::catches;
+			                               } ),
+			               m_holds.end( ) );
 		}
 		// Skip ahead to me (#967): with the other player waiting at a gate
 		// ahead (skip_hold) for skip_after ticks, follow moves the player
@@ -946,6 +1005,17 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                m_outcomes_missed{ };
 		bool                         m_outcomes_reported{ };
 		own_portal_t                 m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
+		// a shot waiting for the other player to be through its pair
+		// (going_into): the run's tick of its command, the command, and the
+		// run's tick it is fired at (-1 still waiting); the run's tick last
+		// decided for, as a batch's older commands come again.
+		std::int32_t     m_shot_from{ -1 };
+		player_command_t m_shot{ };
+		std::int32_t     m_shot_fire{ -1 };
+		std::int32_t     m_shot_decided{ -1 };
+		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
+		bool             coming( const vector_t& place ) const;
+		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

@@ -882,9 +882,9 @@ namespace p2sr::tests {
 			// again at 200 and let go at 230, then taken by the other player
 			// at 240 (its rest); a third held to the demo's end.
 			std::vector< demos::carried_t > carried( 3 );
-			carried[ 0 ] = { 104, "CPropWeightedCube", 100, 130, 133, 145, { point( 100, 0.0f, 0.0f ), point( 127, 50.0f, 30.0f ), point( 130, 60.0f, 30.0f ), point( 133, 60.0f, 27.0f ), point( 136, 60.0f, 18.0f ), point( 145, 60.0f, 18.0f ) } };
-			carried[ 1 ] = { 104, "CPropWeightedCube", 200, 230, 233, 240, { point( 200, 60.0f, 18.0f ), point( 230, 90.0f, 30.0f ), point( 233, 90.0f, 28.0f ) } };
-			carried[ 2 ] = { 67, "CPropWeightedCube", 300, 400, -1, 400, { point( 300, 0.0f, 0.0f ), point( 400, 9.0f, 0.0f ) } };
+			carried[ 0 ] = { 104, "CPropWeightedCube", 100, 130, 133, 145, -1, { point( 100, 0.0f, 0.0f ), point( 127, 50.0f, 30.0f ), point( 130, 60.0f, 30.0f ), point( 133, 60.0f, 27.0f ), point( 136, 60.0f, 18.0f ), point( 145, 60.0f, 18.0f ) } };
+			carried[ 1 ] = { 104, "CPropWeightedCube", 200, 230, 233, 240, -1, { point( 200, 60.0f, 18.0f ), point( 230, 90.0f, 30.0f ), point( 233, 90.0f, 28.0f ) } };
+			carried[ 2 ] = { 67, "CPropWeightedCube", 300, 400, -1, 400, -1, { point( 300, 0.0f, 0.0f ), point( 400, 9.0f, 0.0f ) } };
 			std::vector< partner_drop_t > drops;
 			drops_from( carried, drops );
 			// the first is checked before its next pickup's packet, less the margin.

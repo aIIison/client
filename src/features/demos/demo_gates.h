@@ -25,7 +25,8 @@ namespace p2sr::demos {
 		fizzler,
 		mover,
 		portal,
-		pickup,  // an object the other robot picked up (#965), from demo_carried.h; never a change
+		pickup,   // an object the other robot picked up (#965), from demo_carried.h; never a change
+		catches,  // an object the player catches in flight (#1026), from demo_carried.h; never a change
 	};
 
 	enum class gate_prop_t : std::uint8_t {
