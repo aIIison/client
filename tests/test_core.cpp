@@ -500,6 +500,23 @@ namespace p2sr::tests {
 			return read_text( temp.file( config_file_name ) ).find( "feature_newer_dxvk = 1" ) != std::string::npos;
 		}
 
+		// #1068: the client's chat has no row; a saved file that still has the
+		// old switch off loads, and the chat is the client's all the same.
+		bool test_client_chat_always( ) {
+			const TempFolder temp{ "client_chat_always" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_chat_takeover = 0\n" );
+
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			const bool ok = !settings::FeatureSettings::listed( feature_t::chat_takeover ) && client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
+			                client.feature( feature_t::chat_takeover ) == 1 && client.feature_active( feature_t::chat_takeover );
+			client.shutdown( );
+			return ok;
+		}
+
 		// #424: Settings lists player choices only. what the client keeps for
 		// itself (the menu's last chamber, the Practice screen's last map, the
 		// Steam ID the boards follow, the kept FPS cap) and the boards'
@@ -1278,6 +1295,7 @@ namespace p2sr::tests {
 		    { "client_lifecycle", test_client_lifecycle },
 		    { "client_feature_command", test_client_feature_command },
 		    { "client_newer_dxvk", test_client_newer_dxvk },
+		    { "client_chat_always", test_client_chat_always },
 		    { "client_settings_rows", test_client_settings_rows },
 		    { "client_console_details", test_client_console_details },
 		    { "client_trigger_view_default", test_client_trigger_view_default },

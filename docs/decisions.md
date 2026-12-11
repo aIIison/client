@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · maintainer · The client's chat is the only chat, with no switch
+**Decision:** the client's chat feed and chat box always replace the game's; there is no
+Client chat row and no way back to the game's own chat. Where the client can't hook the game's
+chat (a signature missing) or the HUD is off, the game's chat stays and `p2sr_status` says why,
+as before. A saved settings file that still has the old value loads without complaint and the
+value is ignored.
+**Means:** the General > Chat section and its row are gone, with the on/off code behind it; the
+`chat_takeover` feature table entry stays. Wiki pages updated to match (#1068).
+
 ### 2026-12-11 · maintainer · Settings reads from the game's own settings to the client's
 **Decision:** Settings is regrouped so the basic game settings come first (Video, Audio,
 Controls), then the client's own pages in the order a runner reaches for them, then the mods,
@@ -283,7 +292,7 @@ replaced decision appears only in its current form.
 - Both fields of view held across restarts (portal gun FOV with no switch); portal visibility and save screenshot rows off; Render scale, Brightness, Intensity rows. [12-01](decisions-archive.md#2026-12-01--maintainer--the-client-remembers-both-fields-of-view-across-restarts) (also 11-30, 12-02)
 - Our own console replaces the game's: a top bar, selectable, paste, completion, arrows walk suggestions; in a level it pauses like the stock console ([12-11](#2026-12-11--maintainer--the-clients-console-pauses-like-the-stock-console-always)). [12-01](decisions-archive.md#2026-12-01--maintainer--our-own-console-replaces-the-games) (also 12-01, 12-08)
 - `developer 1` always on, no penetration boxes; console rows in Settings, top left lines 0, filter kept. [12-08](decisions-archive.md#2026-12-08--maintainer--the-console-developer-always-on-no-penetration-error-boxes-its-display-settings-in-settings) (also 12-08)
-- The client draws its own chat feed and box, without key hints or the client's and mods' own lines. [12-10](decisions-archive.md#2026-12-10--maintainer--the-client-draws-its-own-chat) (also 12-10)
+- The client's chat is the only chat, with no switch ([12-11](#2026-12-11--maintainer--the-clients-chat-is-the-only-chat-with-no-switch)); it draws its own feed and box, without key hints or the client's and mods' own lines. [12-10](decisions-archive.md#2026-12-10--maintainer--the-client-draws-its-own-chat) (also 12-10)
 
 ### HUD and crosshair
 - Elements stay at their anchor at any size; one layout per mode, picked automatically. [12-01](decisions-archive.md#2026-12-01--maintainer--a-hud-layout-per-mode-picked-automatically) (also 11-30)
