@@ -35,14 +35,19 @@ namespace p2sr::console {
 		struct engine_setting_t {
 			setting_info_t m_info;
 			const char*    m_variable;
+			// added to a non-zero value: the game shows `contimes` minus two
+			// lines, so 4 lines needs `contimes 6`.
+			std::int32_t m_offset;
 		};
 		constexpr engine_setting_t engine_settings[]{
 		    { { Console::notify_lines_setting, "client", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.",
 		        setting_type_t::integer, Console::default_notify_lines, 0.0, Console::max_notify_lines, nullptr },
-		      "contimes" },
+		      "contimes",
+		      2 },
 		    { { Console::notify_time_setting, "client", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.",
 		        setting_type_t::integer, Console::default_notify_time, 1.0, Console::max_notify_time, nullptr },
-		      "con_notifytime" },
+		      "con_notifytime",
+		      0 },
 		};
 
 		// the binds that open the stock console.
@@ -936,8 +941,9 @@ namespace p2sr::console {
 			if( !( pending & ( 1u << index ) ) || setting == invalid_setting )
 				continue;
 
-			char line[ 48 ];
-			std::snprintf( line, sizeof( line ), "%s %d", engine_settings[ index ].m_variable, static_cast< int >( config.integer( setting ) ) );
+			char               line[ 48 ];
+			const std::int32_t value = config.integer( setting );
+			std::snprintf( line, sizeof( line ), "%s %d", engine_settings[ index ].m_variable, static_cast< int >( value > 0 ? value + engine_settings[ index ].m_offset : value ) );
 			run( m_sources.m_context, line );
 		}
 	}

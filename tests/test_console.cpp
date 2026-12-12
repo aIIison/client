@@ -435,7 +435,8 @@ namespace p2sr::tests {
 		// #847, #897: developer 1 and no penetration error boxes once at the
 		// start, with no setting; contimes and con_notifytime follow their
 		// settings, at the first frame and on a change (only the one that
-		// changed), without echoing.
+		// changed), without echoing; contimes gets two more than the lines
+		// asked for, since the game shows two fewer.
 		bool test_engine_settings( ) {
 			Ui                         ui;
 			Events                     events;
@@ -457,7 +458,7 @@ namespace p2sr::tests {
 			ok = ok && game.m_applied == start;
 			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 4 );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && game.m_applied == start + "contimes 4;";
+			ok = ok && game.m_applied == start + "contimes 6;";
 
 			game.m_applied.clear( );
 			ok = ok && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
