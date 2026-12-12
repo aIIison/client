@@ -69,10 +69,10 @@ namespace p2sr::recorded_partner {
 	// partner waits for (#966).
 	inline constexpr std::int32_t wait_cue_ticks{ 600 };
 
-	// Wait for me (#966), on by default: the Settings row, and the Practice
+	// Wait for me (#966), off by default until it is reliable: the Settings row, and the Practice
 	// screen's while the partner has added it.
 	setting_info_t wait_setting_info( ) noexcept;
-	// Skip ahead to me (#967), off by default: the same rows. with the
+	// Skip ahead to me (#967), off by default until it is reliable: the same rows. with the
 	// player waiting at a gate the partner hasn't got to, it skips ahead
 	// along its run (Replay::set_skip).
 	setting_info_t skip_setting_info( ) noexcept;
