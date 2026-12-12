@@ -22,6 +22,7 @@ namespace p2sr::custom_actions {
 		number,
 		choice,
 		game_action,  // no value: the action is held
+		key_remap,    // "Key does...": a key and a game action, picked in two steps (#1072)
 	};
 
 	struct row_choice_t {
@@ -44,7 +45,9 @@ namespace p2sr::custom_actions {
 		std::string                 m_value;  // the row's value now: a new step starts at it
 	};
 
-	// every row a step can set, in the pages' order: Settings' listed on/off,
+	// every row a step can set, in the pages' order: "Key does..." first (a
+	// row with no m_row, which the page turns into a key and a game action),
+	// then Settings' listed on/off,
 	// number and choice rows, then the game options' on/off and number rows
 	// (options refreshed first) and the game's actions on Controls (+duck).
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options );

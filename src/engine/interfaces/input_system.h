@@ -6,7 +6,9 @@ namespace p2sr::sdk {
 
 	// one thing the input system heard (InputEvent_t).
 	struct InputEvent {
+		static constexpr int button_pressed{ 0 };
 		static constexpr int button_released{ 1 };
+		static constexpr int button_double_clicked{ 2 };
 
 		int m_nType;
 		int m_nTick;

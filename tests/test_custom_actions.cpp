@@ -32,7 +32,9 @@ namespace p2sr::tests {
 			CustomActions                         actions;
 			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
-			std::string                           commands;  // the game actions sent, ';' after each
+			std::string                           commands;          // the game actions sent, ';' after each
+			int                                   remap_changes{ };  // how often the key hook was told a remap came on or went off
+			bool                                  remapping{ };
 			run_mode_t                            mode{ run_mode_t::run };
 			settings::condition_t                 possible{ settings::only_in::single_player | settings::only_in::practice };
 
@@ -108,6 +110,11 @@ namespace p2sr::tests {
 				targets.m_command = []( void* context, const char* command ) {
 					static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
 					return true;
+				};
+				targets.m_remapping = []( void* context, bool active ) {
+					auto& self     = *static_cast< bench_t* >( context );
+					self.remapping = active;
+					++self.remap_changes;
 				};
 				targets.m_possible = []( void* context ) {
 					return static_cast< bench_t* >( context )->possible;
@@ -359,6 +366,156 @@ namespace p2sr::tests {
 			       value_label( choice, "blue" ) == "Blue" && value_label( toggle, "1" ) == "On" && value_label( number, "60" ) == "60";
 		}
 
+		// "Key does...": while the action is on, the key runs the game action
+		// and its release lets go, in each mode; a release mid-press lets go.
+		bool test_key_remap( ) {
+			bool       ok     = false;
+			const auto bench  = make_bench( ok );
+			auto&      list   = bench->actions;
+			auto&      remap  = list.remaps( );
+			const auto expect = [ &ok ]( bool value ) {
+				ok = ok && value;
+			};
+			const auto sent = [ & ]( const char* expected ) {
+				const bool same = bench->commands == expected;
+				bench->commands.clear( );
+				return same;
+			};
+
+			const std::int32_t  wheel = settings::key_wheel_up;
+			const std::uint32_t id    = list.add( "Scroll jump" );
+			expect( list.set_mode( id, mode_t::hold ) );
+			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+
+			// off: the key is the game's.
+			expect( !remap.event( wheel, true ) );
+			expect( !remap.event( wheel, false ) );
+			expect( !bench->remapping );
+			expect( sent( "" ) );
+
+			// on: the key does the action, its release lets go of it.
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( bench->remapping );
+			expect( remap.event( wheel, true ) );
+			expect( sent( "+jump 112;" ) );
+			expect( remap.event( wheel, true ) );
+			expect( sent( "" ) );
+			expect( remap.event( wheel, false ) );
+			expect( sent( "-jump 112;" ) );
+			expect( !remap.event( settings::key_named( "k" ), true ) );
+			expect( sent( "" ) );
+
+			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the game's.
+			expect( remap.event( wheel, true ) );
+			expect( sent( "+jump 112;" ) );
+			expect( list.press( id, false ) == pressed_t::restored );
+			expect( sent( "-jump 112;" ) );
+			expect( !bench->remapping );
+			expect( !remap.event( wheel, false ) );
+			expect( !remap.event( wheel, true ) );
+			expect( sent( "" ) );
+
+			// a key already down when the remap starts still ends its own bind.
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( !remap.event( wheel, false ) );
+			expect( list.press( id, false ) == pressed_t::restored );
+			expect( sent( "" ) );
+
+			// toggle: on at one press, off at the next.
+			expect( list.set_mode( id, mode_t::toggle ) );
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( list.press( id, false ) == pressed_t::nothing );
+			expect( remap.event( wheel, true ) );
+			expect( sent( "+jump 112;" ) );
+			expect( list.press( id, true ) == pressed_t::restored );
+			expect( sent( "-jump 112;" ) );
+			expect( !remap.active( ) );
+			expect( !remap.event( wheel, true ) );
+
+			// each press: the remap lasts as long as the key is down.
+			expect( list.set_mode( id, mode_t::press ) );
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( remap.event( wheel, true ) );
+			expect( sent( "+jump 112;" ) );
+			expect( list.press( id, false ) == pressed_t::released );
+			expect( sent( "-jump 112;" ) );
+			expect( !remap.active( ) );
+
+			// the hook was told on and off in pairs, and nothing is ever bound.
+			expect( bench->remap_changes % 2 == 0 );
+			expect( !bench->remapping );
+			expect( bench->binds.empty( ) );
+			return ok;
+		}
+
+		// several remaps in one action, beside the action's one game action;
+		// a key twice, Escape and an unknown key are refused; where it acts.
+		bool test_key_remap_steps( ) {
+			bool       ok     = false;
+			const auto bench  = make_bench( ok );
+			auto&      list   = bench->actions;
+			auto&      remap  = list.remaps( );
+			const auto expect = [ &ok ]( bool value ) {
+				ok = ok && value;
+			};
+
+			const std::uint32_t id  = list.add( "Wheel" );
+			const char*         why = nullptr;
+			expect( list.set_mode( id, mode_t::hold ) );
+			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+			expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELDOWN", "+duck" } ) );
+			expect( list.add_step( id, { step_kind_t::game_action, "+use", "" } ) );
+			expect( game_action_count( *list.find( id ) ) == 1 );
+			expect( !list.add_step( id, { step_kind_t::game_action, "+duck", "" }, &why ) );
+			expect( why == CustomActions::one_game_action );
+			expect( !list.add_step( id, { step_kind_t::key_remap, "mwheelup", "+use" }, &why ) );
+			expect( why == CustomActions::same_key );
+			expect( !list.add_step( id, { step_kind_t::key_remap, "ESCAPE", "+use" }, &why ) );
+			expect( why == CustomActions::no_such_key );
+			expect( !list.add_step( id, { step_kind_t::key_remap, "nokey", "+use" } ) );
+			expect( !list.add_step( id, { step_kind_t::key_remap, "k", "jump" } ) );
+			expect( !list.set_step_value( id, 0, "+use" ) );
+
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( remap.event( settings::key_wheel_up, true ) );
+			expect( remap.event( settings::key_wheel_down, true ) );
+			expect( bench->commands == "+use;+jump 112;+duck 113;" );
+			bench->commands.clear( );
+			expect( list.press( id, false ) == pressed_t::restored );
+			expect( bench->commands == "-jump 112;-duck 113;-use;" );
+			expect( !remap.active( ) );
+			bench->commands.clear( );
+
+			// not where it acts: no remap at all.
+			expect( list.set_condition( id, settings::only_in::coop ) );
+			expect( list.press( id, true ) == pressed_t::elsewhere );
+			expect( !remap.active( ) );
+			expect( !remap.event( settings::key_wheel_up, true ) );
+			expect( list.set_condition( id, settings::only_in::anywhere ) );
+
+			// the steps are kept with the list; a step with a key the game doesn't name isn't.
+			CustomActions again;
+			expect( again.install( bench->config ) );
+			const action_t* found = again.find( id );
+			expect( found && found->m_steps.size( ) == 3 );
+			expect( found && found->m_steps[ 0 ].m_kind == step_kind_t::key_remap && found->m_steps[ 0 ].m_row == "MWHEELUP" && found->m_steps[ 0 ].m_value == "+jump" );
+			again.remove( );
+			std::vector< action_t > parsed;
+			constexpr const char*   text = R"([{ "id": 1, "name": "x", "mode": "hold", "steps": [ { "kind": "key_remap", "row": "nokey", "value": "+jump" }, )"
+			                               R"({ "kind": "key_remap", "row": "k", "value": "jump" }, { "kind": "key_remap", "row": "k", "value": "+jump" } ] }])";
+			expect( parse_actions( text, parsed ) );
+			expect( parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 1 && parsed[ 0 ].m_steps[ 0 ].m_row == "k" );
+
+			// deleting an action that is on lets go of its keys.
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( remap.event( settings::key_wheel_down, true ) );
+			bench->commands.clear( );
+			expect( list.erase( id ) );
+			expect( bench->commands.find( "-duck 113;" ) != std::string::npos );
+			expect( !remap.active( ) );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
@@ -367,6 +524,8 @@ namespace p2sr::tests {
 		    { "custom actions rows rules", &test_rows_rules },
 		    { "custom actions controls section", &test_controls_section },
 		    { "custom actions step values", &test_step_values },
+		    { "custom actions key remap", &test_key_remap },
+		    { "custom actions key remap steps", &test_key_remap_steps },
 		};
 	}
 

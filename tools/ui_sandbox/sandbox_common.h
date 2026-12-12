@@ -87,7 +87,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		bool                                                 m_modpacks{ };
 		bool                                                 m_custom_actions{ };
-		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|controls]
+		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
