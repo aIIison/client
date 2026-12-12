@@ -36,12 +36,6 @@
 			max-width: 94%;
 		}
 
-		.finish-name {
-			font-size: 30dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
 		.new-pb {
 			opacity: 0;
 			transition: opacity 0.12s quadratic-out;
@@ -121,7 +115,7 @@
 		<div class="row spread" style="align-items: flex-start; gap: 24dp;">
 			<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
 				<span class="eyebrow swap" data-class-hidden="!has_eyebrow">{{ eyebrow }}</span>
-				<span class="finish-name">{{ name }}</span>
+				<span class="card-title finish-name">{{ name }}</span>
 			</div>
 			<div class="column finish-status">
 				<div class="tag" data-class-not-saved="!saved"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!saved"/>{{ status }}</div>

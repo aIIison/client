@@ -24,14 +24,7 @@
 			z-index: 100;
 		}
 
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-		}
-
 		.main {
-			padding: 0dp 96dp;
 			justify-content: flex-end;
 		}
 
@@ -40,13 +33,14 @@
 		}
 
 		.map-name {
-			font-size: 44dp;
+			font-size: 36dp;
 			font-weight: 600;
 			color: #ECEDEF;
 		}
 
 		.progress {
-			padding: 48dp 96dp 72dp 96dp;
+			padding-top: 40dp;
+			padding-bottom: 48dp;
 			gap: 12dp;
 			flex-shrink: 0;
 		}
@@ -67,12 +61,12 @@
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
 	</div>
-	<div class="row spread header">
+	<div class="row spread screen-header">
 		<span class="eyebrow">Loading</span>
 		<div class="run-badge-at large static"><template src="p2sr-run-badge"/></div>
 	</div>
 
-	<div class="column grow main">
+	<div class="column grow main screen-body">
 		<div class="column map">
 			<span class="eyebrow" data-if="where != ''">{{ where }}</span>
 			<span class="map-name">{{ name }}</span>
@@ -80,7 +74,7 @@
 		</div>
 	</div>
 
-	<div class="column progress">
+	<div class="column progress screen-body">
 		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>
 		<span class="percent mono">{{ progress }}%</span>
 	</div>

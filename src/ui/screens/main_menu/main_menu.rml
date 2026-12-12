@@ -18,43 +18,51 @@
 	<style>
 		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
 		.logo {
-			width: 32dp;
-			height: 32dp;
+			width: 28dp;
+			height: 28dp;
+		}
+
+		.brand {
+			gap: 10dp;
+			align-items: baseline;
+		}
+
+		.brand-name {
+			font-size: 18dp;
+			font-weight: 700;
 		}
 
 		.main {
-			padding: 24dp 64dp 0dp;
-			width: 100%;
-			max-width: 1680dp;
-			box-sizing: border-box;
-			align-self: center;
-			gap: 64dp;
+			gap: 48dp;
 			justify-content: space-between;
 		}
 
 		.destinations {
-			width: 36%;
-			max-width: 520dp;
-			gap: 6dp;
+			width: 280dp;
+			gap: 2dp;
 			flex-shrink: 0;
 		}
 
 		.summary {
-			max-width: 780dp;
+			max-width: 880dp;
 			gap: 20dp;
 		}
 
 		/* only the chamber takes Resume focus. The records below open their own chambers. */
 		.continue-card {
-			gap: 24dp;
-			margin: -28dp -28dp 0dp;
-			padding: 28dp 28dp 0dp 24dp;
-			border-left: 4dp transparent;
+			gap: 20dp;
+			margin: -24dp -24dp 0dp;
+			padding: 24dp 24dp 0dp 21dp;
+			border-left: 3dp transparent;
 			transition: border-color opacity 0.12s quadratic-out;
 		}
 
 		.continue-card.focused {
 			border-left-color: #5B9DFF;
+		}
+
+		.continue-head {
+			gap: 24dp;
 		}
 
 		.resume {
@@ -66,19 +74,18 @@
 		.resume .kbd {
 			position: absolute;
 			right: 100%;
-			top: 14dp;
-			margin-right: 12dp;
+			top: 10dp;
+			margin-right: 10dp;
 		}
 
 		.times {
-			gap: 28dp;
+			gap: 24dp;
 			align-items: flex-end;
 			white-space: nowrap;
 		}
 
 		.recent-row {
-			height: 46dp;
-			margin: 0dp -17dp;
+			margin: 0dp -15dp;
 			tab-index: none;
 		}
 
@@ -99,7 +106,11 @@
 		/* keep the time columns intact on narrow displays. */
 		@media (max-aspect-ratio: 3/2) {
 			.main {
-				gap: 32dp;
+				gap: 28dp;
+			}
+
+			.destinations {
+				width: 240dp;
 			}
 
 			.times {
@@ -111,14 +122,8 @@
 			}
 		}
 
-		@media (max-aspect-ratio: 5/4) {
-			.main {
-				padding: 24dp 40dp 0dp;
-			}
-
-			.footer .hints {
-				gap: 12dp;
-			}
+		.status-items {
+			gap: 20dp;
 		}
 
 		/* a status item opens its setting. */
@@ -130,12 +135,6 @@
 			color: #ECEDEF;
 		}
 
-		.ask {
-			margin-left: 12dp;
-			font-size: 13dp;
-			color: #F2C14E;
-		}
-
 		.backdrop-label {
 			color: #868C96;
 			margin-right: 8dp;
@@ -143,7 +142,7 @@
 
 		/* the theme's empty state, inside the card's own padding. */
 		.empty-note {
-			margin-top: 12dp;
+			margin-top: 8dp;
 			padding: 0dp;
 		}
 	</style>
@@ -156,13 +155,13 @@
 		<div class="backdrop-caption" data-class-shown="backdrop_front == 0"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
 		<div class="backdrop-caption" data-class-shown="backdrop_front == 1"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
 	</div>
-	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
-		<div class="row" style="gap: 14dp;">
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 12dp;">
 			<img class="logo" src="../../theme/icons/p2sr.tga"/>
-			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 18dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
+			<div class="row brand"><span class="brand-name">P2SR</span><span class="screen-subtitle">Speedrun client</span></div>
 		</div>
-		<div class="row" style="gap: 16dp;">
-			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
@@ -170,7 +169,7 @@
 		</div>
 	</div>
 
-	<div class="row grow main">
+	<div class="row grow main screen-body">
 		<div class="column destinations">
 			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
@@ -203,7 +202,7 @@
 
 		<div class="card grow summary">
 			<div class="column continue-card swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
-				<div class="row spread" style="gap: 76dp;">
+				<div class="row spread continue-head">
 					<div class="card-head grow">
 						<div class="eyebrow">Continue</div>
 						<div class="card-title">{{ continue_name }}</div>
@@ -230,7 +229,7 @@
 			<div class="divider"/>
 			<div class="column" style="gap: 4dp;">
 				<div class="eyebrow">Recent PBs</div>
-				<div class="table-row recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
+				<div class="table-row dense recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
 					<span class="body-s text-4">{{ row.ago }}</span>
@@ -250,8 +249,8 @@
 		</div>
 	</div>
 
-	<div class="row spread footer" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
-		<div class="row" style="gap: 24dp;">
+	<div class="row spread footer screen-footer">
+		<div class="row status-items">
 			<span class="status text-5">{{ version }}</span>
 			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
 		</div>

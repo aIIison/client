@@ -63,12 +63,6 @@
 			align-self: flex-start;
 		}
 
-		.lobby-map {
-			font-size: 28dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
 		.status-line {
 			font-size: 14dp;
 			color: #B4B9C1;
@@ -210,12 +204,12 @@
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
 	</div>
-	<div class="row spread header">
-		<div class="row" style="gap: 20dp;">
-			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
-			<div class="column" style="gap: 2dp;">
-				<span class="title-m">Coop lobby</span>
-				<span class="body-s text-4">{{ campaign ? 'A full game run with a friend' : 'Challenge mode chambers with a friend' }}</span>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+			<div class="screen-heading">
+				<span class="screen-title">Coop lobby</span>
+				<span class="screen-subtitle">{{ campaign ? 'A full game run with a friend' : 'Challenge mode chambers with a friend' }}</span>
 			</div>
 		</div>
 		<div class="segmented">
@@ -224,7 +218,7 @@
 		</div>
 	</div>
 
-	<div class="row spread browser-tools">
+	<div class="row spread browser-tools screen-body">
 		<span class="eyebrow swap" data-class-hidden="!campaign">Full game</span>
 		<div class="chapters swap" data-class-hidden="campaign">
 			<span class="eyebrow">Course</span>
@@ -233,9 +227,9 @@
 		</div>
 	</div>
 
-	<div class="row grow main">
+	<div class="row grow main screen-body">
 		<div class="column grow campaign swap" data-class-hidden="!campaign">
-			<span class="title-m">{{ campaign_label }}</span>
+			<span class="card-title">{{ campaign_label }}</span>
 			<span class="body-m text-4">Start loads the run's first map for both of you, out of challenge mode.</span>
 			<div class="column reset">
 				<span class="eyebrow">Coop progress</span>
@@ -265,7 +259,7 @@
 		<div class="card lobby" data-class-guest="role == 2">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
-				<span class="lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
+				<span class="card-title lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
 				<span class="status-line">{{ status }}</span>
 			</div>
 
@@ -321,7 +315,7 @@
 		</div>
 	</div>
 
-	<div class="row footer">
+	<div class="row spread footer screen-footer">
 		<div class="hints">
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">←→</span>Course</span>

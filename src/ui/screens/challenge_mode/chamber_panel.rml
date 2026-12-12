@@ -45,7 +45,7 @@
 <body>
 	<div class="column" style="gap: 4dp; min-width: 0dp;">
 		<span class="eyebrow">{{ eyebrow }}</span>
-		<span class="detail-name">{{ name }}</span>
+		<span class="card-title detail-name">{{ name }}</span>
 	</div>
 	<div class="segmented tabs panel-tabs">
 		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>

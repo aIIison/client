@@ -40,42 +40,16 @@
 			decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
 		}
 
-		.header {
-			height: 88dp;
-			padding: 0dp 64dp;
-			flex-shrink: 0;
-		}
-
 		.entries {
-			width: 460dp;
-			padding: 24dp 64dp;
-			gap: 6dp;
-		}
-
-		.entries .menu-item {
-			min-height: 46dp;
-		}
-
-		.menu-item.disabled {
-			opacity: 0.45;
-		}
-
-		/* "Leave the run?": in place of a subtitle, or after a link's text. */
-		.ask {
-			color: #F2C14E;
-		}
-
-		.menu-item.selected .menu-subtitle .ask {
-			color: #F2C14E;
-		}
-
-		.menu-link .ask {
-			margin-left: 12dp;
-			font-size: 13dp;
+			width: 440dp;
+			box-sizing: border-box;
+			padding-top: 24dp;
+			padding-bottom: 24dp;
+			gap: 2dp;
 		}
 
 		.picker {
-			padding: 24dp 64dp 0dp 64dp;
+			padding-top: 24dp;
 			gap: 32dp;
 			align-items: stretch;
 			min-height: 0dp;
@@ -90,28 +64,17 @@
 		.chambers {
 			overflow-y: auto;
 		}
-
-		.chambers .table-row {
-			height: 48dp;
-		}
-
-		.footer {
-			height: 64dp;
-			padding: 0dp 64dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
-	<div class="row spread header">
-		<div class="column" style="gap: 2dp;">
-			<span class="title-m">Paused</span>
-			<span class="body-s text-4 swap" data-class-hidden="confirm_switch">{{ map }} · {{ detail }}</span>
-			<span class="body-s ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
+	<div class="row spread screen-header">
+		<div class="screen-heading">
+			<span class="screen-title">Paused</span>
+			<span class="screen-subtitle swap" data-class-hidden="confirm_switch">{{ map }} · {{ detail }}</span>
+			<span class="screen-subtitle ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
 		</div>
-		<div class="row" style="gap: 16dp;">
-			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
@@ -119,7 +82,7 @@
 		</div>
 	</div>
 
-	<div class="column grow entries swap" data-class-hidden="picking">
+	<div class="column grow entries screen-body swap" data-class-hidden="picking">
 		<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Resume</div></div>
@@ -160,7 +123,7 @@
 		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="ask swap" data-class-hidden="confirm != 4">Leave the run? Enter again to confirm</span></div>
 	</div>
 
-	<div class="row grow picker swap" data-class-hidden="!picking">
+	<div class="row grow picker screen-body swap" data-class-hidden="!picking">
 		<div class="column grow picker-list">
 			<div class="row spread">
 				<div class="column" style="gap: 2dp;">
@@ -175,7 +138,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Attempts</span>
 			</div>
-			<div class="table grow chambers">
+			<div class="table dense grow chambers">
 				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -194,7 +157,7 @@
 		</div>
 	</div>
 
-	<div class="row spread footer">
+	<div class="row spread footer screen-footer">
 		<span class="status text-5">The game is paused</span>
 		<div class="hints swap" data-class-hidden="picking">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
@@ -204,7 +167,7 @@
 			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
-		<div class="hints swap" data-class-hidden="!picking || panel_focus &gt;= 0" style="gap: 20dp;">
+		<div class="hints swap" data-class-hidden="!picking || panel_focus &gt;= 0">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint"><span class="kbd">Enter</span>Load</span>
@@ -215,7 +178,7 @@
 			<span class="hint"><span class="kbd">C</span>vs PB or WR</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
-		<div class="hints swap" data-class-hidden="!picking || panel_focus &lt; 0" style="gap: 20dp;">
+		<div class="hints swap" data-class-hidden="!picking || panel_focus &lt; 0">
 			<span class="hint"><span class="kbd">↑↓</span>Move</span>
 			<span class="hint"><span class="kbd">←→</span>Change</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>

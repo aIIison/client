@@ -257,12 +257,6 @@
 	flex: 1 0 auto;
 }
 
-.detail-name {
-	font-size: 28dp;
-	font-weight: 600;
-	color: #ECEDEF;
-}
-
 .history {
 	display: flex;
 	flex-direction: column;

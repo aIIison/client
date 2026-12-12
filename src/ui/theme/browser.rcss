@@ -1,5 +1,6 @@
-/* Shared by the mode and demo browsers. Keep the table over the dark
-   part of the picture and reserve space below it for keyboard hints. */
+/* Shared by the mode and demo browsers, inside the theme's screen frame
+   (.screen-header, .screen-body, .screen-footer). Keep the table over the
+   dark part of the picture. */
 body {
 	background-color: #0E0F11;
 }
@@ -8,75 +9,39 @@ body {
 	background-color: #0E0F1199;
 }
 
-.header,
-.browser-tools,
-.main,
-.footer {
-	padding: 0dp 64dp;
-}
-
-.header,
-.browser-tools,
-.footer {
+.browser-tools {
+	height: 56dp;
+	gap: 12dp;
 	flex-shrink: 0;
 }
 
-.header {
-	height: 96dp;
-	border-bottom: 1dp #FFFFFF12;
-}
-
-.header .title-m {
-	font-size: 30dp;
-}
-
-/* Back is part of the navigation, separate from the primary action. */
-.header .button.small {
-	background-color: transparent;
-	border-color: transparent;
-	margin-left: -12dp;
-	color: #C9CDD3;
-}
-
-.header .button.small:hover {
-	background-color: #FFFFFF0A;
-	color: #FFFFFF;
-}
-
-.browser-tools {
-	height: 72dp;
-	gap: 14dp;
-}
-
 .group-label {
-	margin-left: 22dp;
+	margin-left: 18dp;
 }
 
 .search-box {
 	position: relative;
-	width: 300dp;
-	height: 44dp;
+	width: 280dp;
+	height: 36dp;
 }
 
 .search-icon {
 	position: absolute;
-	left: 14dp;
-	top: 13dp;
-	width: 18dp;
-	height: 18dp;
+	left: 12dp;
+	top: 10dp;
+	width: 16dp;
+	height: 16dp;
 	image-color: #9BA1AB;
 }
 
 .search-field {
-	width: 300dp;
-	height: 44dp;
-	padding: 12dp 14dp 0dp 42dp;
+	width: 280dp;
+	padding-left: 36dp;
 }
 
 .main {
-	gap: 36dp;
+	gap: 32dp;
 	align-items: stretch;
-	min-height: 0dp;
 }
 
 .main .table-head {
@@ -90,44 +55,11 @@ body {
 	margin-bottom: 12dp;
 }
 
-.main .table.dense .table-row {
-	height: 48dp;
-}
-
-.main .table-row .col-name {
-	font-size: 18dp;
-}
-
 .main .table-row.selected .col-num {
 	color: #5B9DFF;
 }
 
-.footer {
-	height: 56dp;
-	border-top: 1dp #FFFFFF12;
-}
-
-.footer .hints {
-	flex: 1 1 0dp;
-	gap: 22dp;
-	flex-wrap: wrap;
-	row-gap: 4dp;
-}
-
-.footer .hint {
-	white-space: nowrap;
-	flex-shrink: 0;
-}
-
 @media (max-aspect-ratio: 3/2) {
-	.header,
-	.browser-tools,
-	.main,
-	.footer {
-		padding-left: 28dp;
-		padding-right: 28dp;
-	}
-
 	.main {
 		gap: 20dp;
 	}
@@ -139,14 +71,5 @@ body {
 	.main .col-count,
 	.main .col-time {
 		flex-basis: 88dp;
-	}
-
-	.main .table-row .col-name {
-		font-size: 16dp;
-	}
-
-	.footer .hints {
-		gap: 14dp;
-		row-gap: 4dp;
 	}
 }

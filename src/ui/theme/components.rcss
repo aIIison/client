@@ -117,6 +117,106 @@
 }
 
 /* ---------------------------------------------------------------------
+   Screen frame: the header, body and footer every full-window screen
+   shares, so titles, gutters and hints sit in the same place everywhere.
+   <div class="row spread screen-header">
+     <div class="column screen-heading"><span class="screen-title">..</span><span class="screen-subtitle">..</span></div>
+     ..the screen's own controls, 36dp high..
+   </div>
+   <div class="row grow screen-body">..</div>
+   <div class="row spread screen-footer"><span class="status">..</span><div class="hints">..</div></div>
+   The gutter is 40dp, 28dp on narrower than 3:2. Hints sit at the right
+   and wrap to a second line before they would overlap.
+   --------------------------------------------------------------------- */
+.screen-header {
+	height: 64dp;
+	padding: 0dp 40dp;
+	flex-shrink: 0;
+	gap: 16dp;
+	border-bottom: 1dp #FFFFFF12;
+}
+
+.screen-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+	min-width: 0dp;
+}
+
+.screen-title {
+	font-size: 20dp;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.screen-subtitle {
+	font-size: 13dp;
+	color: #9BA1AB;
+	white-space: nowrap;
+}
+
+/* the right side of the header: a search, the run badge, a mode switch. */
+.screen-actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	flex-shrink: 0;
+}
+
+.screen-body {
+	padding: 0dp 40dp;
+	min-height: 0dp;
+}
+
+.screen-footer {
+	height: 48dp;
+	padding: 0dp 40dp;
+	flex-shrink: 0;
+	gap: 24dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+.screen-footer .hints {
+	flex: 1 1 auto;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	row-gap: 4dp;
+}
+
+.screen-footer .hint,
+.screen-footer .status {
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+/* Back sits in the header as navigation, not as an action. */
+.screen-header .button.small.back {
+	margin-left: -8dp;
+	border-color: transparent;
+	background-color: transparent;
+}
+
+.screen-header .button.small.back:hover,
+.screen-header .button.small.back.is-hover {
+	background-color: #FFFFFF0A;
+	color: #FFFFFF;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.screen-header,
+	.screen-body,
+	.screen-footer {
+		padding-left: 28dp;
+		padding-right: 28dp;
+	}
+
+	.screen-footer .hints {
+		gap: 14dp;
+	}
+}
+
+/* ---------------------------------------------------------------------
    Menu item: a main menu entry with an icon, title and optional subtitle.
    <div class="menu-item">
      <div class="menu-icon"><img src="icons/timer.tga"/></div>
@@ -128,9 +228,11 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 18dp;
-	padding: 14dp 20dp;
-	border-left: 4dp transparent;
+	gap: 12dp;
+	min-height: 40dp;
+	padding: 6dp 12dp;
+	box-sizing: border-box;
+	border-left: 3dp transparent;
 	color: #C9CDD3;
 	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
@@ -141,13 +243,13 @@
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 24dp;
-	height: 24dp;
+	width: 20dp;
+	height: 20dp;
 }
 
 .menu-icon img {
-	width: 24dp;
-	height: 24dp;
+	width: 20dp;
+	height: 20dp;
 	image-color: #9BA1AB;
 	transition: image-color 0.12s quadratic-out;
 }
@@ -156,31 +258,27 @@
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 0dp;
-	gap: 3dp;
+	gap: 1dp;
 }
 
 .menu-title {
-	font-size: 22dp;
+	font-size: 16dp;
 	font-weight: 600;
 }
 
 /* top-level destinations stand alone, with the same hit area on every row. */
 .menu-item.large {
-	padding: 20dp;
+	min-height: 48dp;
+	padding: 8dp 14dp;
+	gap: 14dp;
 }
 
 .menu-item.large .menu-title {
-	font-size: 30dp;
-}
-
-@media (max-aspect-ratio: 3/2) {
-	.menu-item.large .menu-title {
-		font-size: 26dp;
-	}
+	font-size: 18dp;
 }
 
 .menu-subtitle {
-	font-size: 14dp;
+	font-size: 13dp;
 	color: #9BA1AB;
 	transition: color 0.12s quadratic-out;
 }
@@ -188,8 +286,8 @@
 /* the chevron only shows on the selected item; it fades, so it keeps
    its place on every item. */
 .menu-chevron {
-	width: 20dp;
-	height: 20dp;
+	width: 16dp;
+	height: 16dp;
 	image-color: #FFFFFF;
 	opacity: 0;
 	transition: opacity 0.12s quadratic-out;
@@ -241,8 +339,8 @@
 /* a plain text entry under the menu, like "Quit to desktop". */
 .menu-link {
 	display: block;
-	padding: 10dp 20dp;
-	font-size: 15dp;
+	padding: 8dp 15dp;
+	font-size: 14dp;
 	font-weight: 500;
 	color: #9BA1AB;
 	tab-index: auto;
@@ -269,9 +367,21 @@
 	tab-index: none;
 }
 
+/* a choice that waits for a second press ("Leave the run? Enter again to
+   confirm"): in place of a subtitle, or after a link's text. */
+.ask,
+.menu-item.selected .menu-subtitle .ask {
+	color: #F2C14E;
+}
+
+.menu-link .ask {
+	margin-left: 12dp;
+	font-size: 13dp;
+}
+
 .menu-separator {
 	height: 1dp;
-	margin: 14dp 20dp;
+	margin: 8dp 15dp;
 	background-color: #FFFFFF12;
 }
 
@@ -283,8 +393,8 @@
 .card {
 	display: flex;
 	flex-direction: column;
-	gap: 24dp;
-	padding: 28dp;
+	gap: 20dp;
+	padding: 24dp;
 	box-sizing: border-box;
 	border-radius: 8dp;
 	border: 1dp #FFFFFF12;
@@ -300,18 +410,18 @@
 }
 
 .card.compact {
-	gap: 16dp;
-	padding: 24dp 28dp;
+	gap: 14dp;
+	padding: 16dp 20dp;
 }
 
 .card-head {
 	display: flex;
 	flex-direction: column;
-	gap: 6dp;
+	gap: 4dp;
 }
 
 .card-title {
-	font-size: 30dp;
+	font-size: 24dp;
 	font-weight: 600;
 	color: #ECEDEF;
 }
@@ -325,7 +435,7 @@
 	display: flex;
 	flex-direction: row;
 	gap: 16dp;
-	padding-top: 22dp;
+	padding-top: 20dp;
 	border-top: 1dp #FFFFFF12;
 }
 
@@ -350,7 +460,7 @@
 .stat-value {
 	font-family: "JetBrains Mono";
 	line-height: 1.32;
-	font-size: 26dp;
+	font-size: 22dp;
 	font-weight: 600;
 	color: #ECEDEF;
 }
@@ -361,7 +471,7 @@
 }
 
 .stat.medium .stat-value {
-	font-size: 44dp;
+	font-size: 36dp;
 	line-height: 1;
 }
 
@@ -372,7 +482,7 @@
 }
 
 .stat.large .stat-value {
-	font-size: 56dp;
+	font-size: 44dp;
 	line-height: 1;
 	letter-spacing: -1dp;
 }
@@ -384,7 +494,7 @@
 }
 
 .stat.small .stat-value {
-	font-size: 18dp;
+	font-size: 16dp;
 }
 
 .stat-value.ahead {
@@ -406,13 +516,13 @@
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 12dp;
-	font-size: 15dp;
+	font-size: 14dp;
 	color: #B4B9C1;
 }
 
 .stat-line-value {
 	font-family: "JetBrains Mono";
-	font-size: 18dp;
+	font-size: 16dp;
 	font-weight: 600;
 	line-height: 1.32;
 	color: #ECEDEF;
@@ -432,21 +542,22 @@
 
 /* ---------------------------------------------------------------------
    Button: .primary for the one main action, .secondary for the rest.
-   .medium (48dp) and .small (44dp) are for headers and toolbars. A kbd hint
+   40dp by default; .medium (36dp, the control height every field, dropdown
+   and chip shares) and .small (32dp) are for headers and toolbars. A kbd hint
    inside a primary button takes .kbd.on-accent.
    --------------------------------------------------------------------- */
 .button {
 	display: inline-block;
-	height: 52dp;
-	line-height: 50dp;
-	padding: 0dp 18dp;
+	height: 40dp;
+	line-height: 38dp;
+	padding: 0dp 16dp;
 	text-align: center;
 	box-sizing: border-box;
 	border-radius: 6dp;
 	border: 1dp #FFFFFF1A;
 	background-color: #1D2026;
 	color: #ECEDEF;
-	font-size: 15dp;
+	font-size: 14dp;
 	font-weight: 500;
 	white-space: nowrap;
 	tab-index: auto;
@@ -457,14 +568,14 @@
 .button img {
 	width: 16dp;
 	height: 16dp;
-	margin-right: 12dp;
+	margin-right: 8dp;
 	vertical-align: middle;
 	image-color: #ECEDEF;
 	transition: image-color 0.12s quadratic-out;
 }
 
 .button .kbd {
-	margin-left: 12dp;
+	margin-left: 10dp;
 	vertical-align: middle;
 }
 
@@ -484,7 +595,7 @@
 	border-color: #5B9DFF;
 	background-color: #5B9DFF;
 	color: #0B0C0E;
-	font-size: 16dp;
+	font-size: 14dp;
 	font-weight: 600;
 }
 
@@ -505,45 +616,44 @@
 }
 
 .button.medium {
-	height: 48dp;
-	line-height: 46dp;
-	padding: 0dp 12dp 0dp 20dp;
-	font-size: 15dp;
+	height: 36dp;
+	line-height: 34dp;
+	padding: 0dp 10dp 0dp 14dp;
 }
 
 .button.small {
-	height: 44dp;
-	line-height: 42dp;
-	padding: 0dp 14dp 0dp 10dp;
+	height: 32dp;
+	line-height: 30dp;
+	padding: 0dp 12dp 0dp 8dp;
 	border-color: #FFFFFF14;
 	background-color: #15171B;
 	color: #C9CDD3;
-	font-size: 14dp;
+	font-size: 13dp;
 	font-weight: 500;
 }
 
 /* a button inside a toolbar or bar: it sits inside the bar's padding
    instead of filling its height. */
 .button.compact {
-	height: 30dp;
-	line-height: 28dp;
+	height: 28dp;
+	line-height: 26dp;
 	padding: 0dp 12dp;
 	border-radius: 4dp;
 	font-size: 13dp;
 }
 
 .button.compact .kbd {
-	height: 20dp;
-	line-height: 18dp;
+	height: 18dp;
+	line-height: 16dp;
 	padding: 0dp 5dp;
 	margin-left: 0dp;
 	margin-right: 6dp;
 }
 
 .button.small img {
-	width: 18dp;
-	height: 18dp;
-	margin-right: 8dp;
+	width: 16dp;
+	height: 16dp;
+	margin-right: 6dp;
 	image-color: #C9CDD3;
 }
 
@@ -600,8 +710,8 @@
 	flex-direction: row;
 	/* keeps its width next to long text; its labels never wrap. */
 	flex-shrink: 0;
-	gap: 4dp;
-	padding: 4dp;
+	gap: 2dp;
+	padding: 3dp;
 	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
@@ -610,13 +720,13 @@
 .segment {
 	display: block;
 	white-space: nowrap;
-	height: 40dp;
-	line-height: 40dp;
+	height: 28dp;
+	line-height: 28dp;
 	text-align: center;
-	padding: 0dp 18dp;
+	padding: 0dp 14dp;
 	border-radius: 4dp;
 	color: #9BA1AB;
-	font-size: 14dp;
+	font-size: 13dp;
 	font-weight: 600;
 	tab-index: auto;
 	transition: background-color color 0.12s quadratic-out;
@@ -651,9 +761,11 @@
 
 .tabs .segment {
 	flex: 1 1 0dp;
+	height: 36dp;
+	line-height: 36dp;
 	padding: 0dp;
 	border-radius: 0dp;
-	border-bottom: 3dp transparent;
+	border-bottom: 2dp transparent;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -740,7 +852,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 16dp;
-	height: 48dp;
+	height: 40dp;
 	padding: 0dp 4dp;
 	tab-index: auto;
 }
@@ -752,7 +864,7 @@
 }
 
 .setting-label {
-	font-size: 15dp;
+	font-size: 14dp;
 	font-weight: 500;
 	color: #ECEDEF;
 }
@@ -765,14 +877,15 @@
 /* ---------------------------------------------------------------------
    Table: the chamber list. A .table-head and .table-row share the column
    classes, so headers line up with the cells.
-   .col-num 48dp, .col-name fills, .col-time 120dp, .col-count 120dp: room
+   Rows are 40dp, .dense 36dp. .col-num 48dp, .col-name fills, .col-time
+   120dp, .col-count 120dp: room
    for an hour-long time or gap (+1:23:45.67), so times never touch. A name
    that doesn't fit ends in an ellipsis first.
    --------------------------------------------------------------------- */
 .table {
 	display: flex;
 	flex-direction: column;
-	gap: 4dp;
+	gap: 2dp;
 }
 
 .table-head,
@@ -785,8 +898,8 @@
 }
 
 .table-head {
-	height: 36dp;
-	padding: 0dp 17dp;
+	height: 32dp;
+	padding: 0dp 15dp;
 	font-size: 12dp;
 	font-weight: 600;
 	letter-spacing: 1dp;
@@ -794,12 +907,12 @@
 	color: #868C96;
 }
 
-/* Match the header's 17dp insets including the selection mark. */
+/* Match the header's 15dp insets including the selection mark. */
 .table-row {
-	height: 56dp;
-	padding: 0dp 17dp 0dp 13dp;
+	height: 40dp;
+	padding: 0dp 15dp 0dp 12dp;
 	box-sizing: border-box;
-	border-left: 4dp transparent;
+	border-left: 3dp transparent;
 	color: #ECEDEF;
 	tab-index: auto;
 	transition: background-color border-color 0.12s quadratic-out;
@@ -840,14 +953,14 @@
 }
 
 .table-row .col-name {
-	font-size: 16dp;
+	font-size: 14dp;
 	font-weight: 500;
 }
 
 .table-row .col-time,
 .table-row .col-count {
 	font-family: "JetBrains Mono";
-	font-size: 15dp;
+	font-size: 14dp;
 	font-weight: 500;
 	color: #B4B9C1;
 }
@@ -891,6 +1004,11 @@
 	background-color: #5B9DFF2E;
 }
 
+.table.dense .table-row,
+.table-row.dense {
+	height: 36dp;
+}
+
 .table-row.disabled {
 	opacity: 0.4;
 	pointer-events: none;
@@ -904,7 +1022,7 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 6dp;
+	gap: 4dp;
 }
 
 .chapters .eyebrow {
@@ -913,15 +1031,15 @@
 
 .chapter {
 	display: block;
-	width: 44dp;
-	height: 40dp;
-	line-height: 38dp;
+	width: 36dp;
+	height: 32dp;
+	line-height: 30dp;
 	text-align: center;
 	box-sizing: border-box;
 	border-bottom: 2dp #FFFFFF24;
 	color: #C9CDD3;
 	font-family: "JetBrains Mono";
-	font-size: 14dp;
+	font-size: 13dp;
 	font-weight: 600;
 	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
@@ -957,11 +1075,11 @@
    --------------------------------------------------------------------- */
 .kbd {
 	display: inline-block;
-	height: 24dp;
-	line-height: 22dp;
-	padding: 0dp 7dp;
+	height: 20dp;
+	line-height: 18dp;
+	padding: 0dp 6dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
+	border-radius: 4dp;
 	border: 1dp #FFFFFF24;
 	color: #C9CDD3;
 	font-family: "JetBrains Mono";
@@ -983,7 +1101,7 @@
 }
 
 .hint .kbd {
-	margin-right: 8dp;
+	margin-right: 6dp;
 	vertical-align: middle;
 }
 
@@ -991,7 +1109,7 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 20dp;
+	gap: 18dp;
 }
 
 /* ---------------------------------------------------------------------
@@ -1001,7 +1119,7 @@
 .badge {
 	display: inline-block;
 	padding: 3dp 7dp;
-	border-radius: 5dp;
+	border-radius: 4dp;
 	background-color: #FFFFFF14;
 	color: #C9CDD3;
 	font-size: 11dp;
@@ -1022,14 +1140,14 @@
 
 .tag {
 	display: inline-block;
-	height: 40dp;
-	line-height: 40dp;
-	padding: 0dp 14dp;
+	height: 32dp;
+	line-height: 32dp;
+	padding: 0dp 12dp;
 	box-sizing: border-box;
 	border-radius: 6dp;
 	background-color: #5B9DFF1F;
 	color: #5B9DFF;
-	font-size: 14dp;
+	font-size: 13dp;
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -1048,8 +1166,8 @@
 }
 
 .tag.large {
-	height: 44dp;
-	line-height: 44dp;
+	height: 36dp;
+	line-height: 36dp;
 }
 
 /* the run badge (template p2sr-run-badge in run_badge.rml): a dark chip,
@@ -1061,15 +1179,15 @@
    element, .large is the 44dp size and .static neither clicks nor shows
    the chevron. */
 .tag.run-badge {
-	line-height: 38dp;
+	line-height: 30dp;
 	border: 1dp #5B9DFF59;
 	background-color: #15171BEB;
 	transition: color border-color background-color 0.12s quadratic-out;
 }
 
 .run-badge-at.large .tag.run-badge {
-	height: 44dp;
-	line-height: 42dp;
+	height: 36dp;
+	line-height: 34dp;
 }
 
 .tag.run-badge:hover,
@@ -1469,9 +1587,9 @@
 	gap: 12dp;
 	min-width: 280dp;
 	max-width: 420dp;
-	padding: 14dp 16dp;
+	padding: 12dp 14dp;
 	box-sizing: border-box;
-	border-radius: 12dp;
+	border-radius: 8dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
 	color: #ECEDEF;
@@ -1667,7 +1785,7 @@
    list's rows.
    --------------------------------------------------------------------- */
 .empty-state {
-	padding: 16dp 17dp;
+	padding: 12dp 15dp;
 	font-size: 14dp;
 	color: #868C96;
 }

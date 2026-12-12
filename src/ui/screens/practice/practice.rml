@@ -38,12 +38,6 @@
 			overflow-y: auto;
 		}
 
-		.detail-name {
-			font-size: 28dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
 		.note {
 			font-size: 13dp;
 			color: #B4B9C1;
@@ -111,18 +105,18 @@
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
 	</div>
-	<div class="row spread header">
-		<div class="row" style="gap: 20dp;">
-			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
-			<div class="column" style="gap: 2dp;">
-				<span class="title-m">Practice</span>
-				<span class="body-s text-4">{{ subtitle }}</span>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="screen-heading">
+				<span class="screen-title">Practice</span>
+				<span class="screen-subtitle">{{ subtitle }}</span>
 			</div>
 		</div>
 		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
-	<div class="row browser-tools">
+	<div class="row browser-tools screen-body">
 		<div class="chapters">
 			<span class="eyebrow">Chapter</span>
 			<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
@@ -131,7 +125,7 @@
 		</div>
 	</div>
 
-	<div class="row grow main">
+	<div class="row grow main screen-body">
 		<div class="column grow">
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-file">File</span>
@@ -148,7 +142,7 @@
 		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ where }}</span>
-				<span class="detail-name">{{ name }}</span>
+				<span class="card-title detail-name">{{ name }}</span>
 				<span class="body-s text-4 mono">{{ file }}</span>
 			</div>
 			<span class="note">Savestates and noclip are enabled. Attempts don’t count as runs.</span>
@@ -198,7 +192,7 @@
 		</div>
 	</div>
 
-	<div class="row footer">
+	<div class="row spread footer screen-footer">
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
