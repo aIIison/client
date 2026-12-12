@@ -142,9 +142,14 @@ namespace p2sr::sandbox {
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "feed" || state == "box" || state == "select" || state == "fade" )
 					options.m_chat_state = arguments[ ++index ];
-			} else if( argument == "--session" )
+			} else if( argument == "--session" ) {
 				options.m_session = true;
-			else if( argument == "--pause" )
+				options.m_pause   = true;  // the menu shows beside the panel
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "practice" ) {
+					options.m_session_practice = true;
+					++index;
+				}
+			} else if( argument == "--pause" )
 				options.m_pause = true;
 			else if( argument == "--preflight" ) {
 				options.m_pause     = true;
@@ -359,7 +364,7 @@ namespace p2sr::sandbox {
 			// sample settings, with the row menus the client gives them.
 			m_feature_settings.use_session( &m_session_rows );
 			m_settings.set_session( &m_session_rows );
-			add_sample_feature_settings( m_config, m_feature_settings );
+			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice );
 			add_sample_settings( m_config );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -388,6 +393,14 @@ namespace p2sr::sandbox {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The trigger editor would open for this map", toast_t::success );
 				return true;
 			};
+			panel.m_run_mode = []( void* context ) {
+				return !static_cast< Sandbox* >( context )->m_options.m_session_practice;
+			};
+			panel.m_practice = []( void* context ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now", toast_t::info );
+			};
+			if( !m_pause.start( m_options.m_badge, false, false ) )
+				std::printf( "the pause menu couldn't start\n" );
 			if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 				std::printf( "the Session settings panel couldn't start\n" );
 		} else if( m_options.m_pause ) {

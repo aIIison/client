@@ -11,5 +11,5 @@ namespace p2sr::sandbox {
 
 	// the feature table's rows (#263) over made-up states: run mode, with
 	// hold_fov and shadow_depth_reuse unavailable.
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows );
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice = false );
 }

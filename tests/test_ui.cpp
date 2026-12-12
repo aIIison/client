@@ -1910,7 +1910,7 @@ namespace p2sr::tests {
 			session.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			session.show_page( settings::session_page_id );
 			const settings::row_t* noclip = settings_row( session, "Noclip" );
-			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
+			ok                            = ok && noclip && noclip->m_locked;
 			client.mode                   = run_mode_t::practice;
 			session.rebuild( );
 			noclip = settings_row( session, "Noclip" );

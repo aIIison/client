@@ -340,6 +340,12 @@ namespace p2sr {
 				panel.m_active        = []( void* context ) {
                     return static_cast< const Client* >( context )->m_pause.showing( );
 				};
+				panel.m_run_mode = []( void* context ) {
+					return static_cast< const Client* >( context )->m_mode == run_mode_t::run;
+				};
+				panel.m_practice = []( void* context ) {
+					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+				};
 				if( !client.m_session_panel.install( panel ) )
 					return false;
 			}

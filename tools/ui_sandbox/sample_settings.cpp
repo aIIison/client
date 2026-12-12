@@ -116,7 +116,10 @@ namespace p2sr::sandbox {
 			config.add( sample );
 	}
 
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows ) {
+	// the sandbox rows' mode is the Practice mode this stands for (--session practice).
+	static bool sample_practice = true;
+
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice ) {
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
 		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at the speed below instead of the game's: slower, never faster.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
@@ -134,8 +137,9 @@ namespace p2sr::sandbox {
 		sources.m_reason = []( void*, feature_t which ) {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
 		};
-		sources.m_mode = []( void* ) {
-			return run_mode_t::run;
+		sources.m_context = practice ? &sample_practice : nullptr;
+		sources.m_mode    = []( void* context ) {
+            return context ? run_mode_t::practice : run_mode_t::run;
 		};
 		sources.m_set_performance = []( void*, bool ) {};
 		rows.install( config, sources );

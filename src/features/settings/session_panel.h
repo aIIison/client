@@ -34,6 +34,10 @@ namespace p2sr::settings {
 			// the pause menu is still up under the panel; null: always. The
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
+			// the run mode, and the switch to Practice (the pause menu's, which
+			// asks first in a run); null: no note on the panel.
+			bool ( *m_run_mode )( void* context ){ };
+			void ( *m_practice )( void* context ){ };
 		};
 
 		SessionPanel( ) = default;
@@ -58,9 +62,11 @@ namespace p2sr::settings {
 
 	private:
 		static void on_frame( void* context, const frame_event_t& event );
+		void        refresh_mode( bool rebuild );
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
+		bool       m_run_locked{ };  // bound: Run mode, where the practice tools are locked
 		bool       m_open{ };
 	};
 }

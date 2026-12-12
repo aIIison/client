@@ -657,7 +657,7 @@ namespace p2sr::settings {
 		const run_status_t status = feature_info( which ).m_run_status;
 		const run_mode_t   mode   = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
 		if( status == run_status_t::practice_only && mode == run_mode_t::run ) {
-			copy_text( note, size, "Practice mode only: switch with Run / Practice in the pause menu" );
+			// locked; the Session settings panel says why once (#1079).
 			return true;
 		}
 		if( section_locked( ) )
