@@ -1218,13 +1218,15 @@ namespace p2sr::tests {
 			if( !partner.install( sources ) )
 				return false;
 			partner.set_enabled( true );
-			// Skip ahead to me (#967) is there, on by default; this test
-			// checks plain waiting, so it turns it off.
-			const setting_id_t skip    = config.find( recorded_partner::skip_setting );
-			const bool         skip_on = skip != invalid_setting && config.toggle( skip );
-			if( skip_on )
-				config.set_toggle( skip, false );
-			const bool drives = skip_on && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			// Wait for me (#966) and Skip ahead to me (#967) are there, both
+			// off by default; this test checks plain waiting, so it turns
+			// Wait for me on.
+			const setting_id_t skip     = config.find( recorded_partner::skip_setting );
+			const setting_id_t wait     = config.find( recorded_partner::wait_setting );
+			const bool         defaults = skip != invalid_setting && !config.toggle( skip ) && wait != invalid_setting && !config.toggle( wait );
+			if( defaults )
+				config.set_toggle( wait, true );
+			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
 
 			// the run starts at the server's 540: it waits at 542, our 1002.
 			game_state_t state{ };
@@ -1245,7 +1247,7 @@ namespace p2sr::tests {
 			play( 1501, 1700 );
 			const bool cued = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Partner waiting for the test door";
 
-			config.set_toggle( config.find( recorded_partner::wait_setting ), false );
+			config.set_toggle( wait, false );
 			play( 1701, 1702 );
 			const bool goes = forward( 1703 ) == 175.0f && rig.m_toasts.size( ) == 1;
 			partner.remove( );

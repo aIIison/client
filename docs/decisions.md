@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Recorded partner waits and skips are off by default
+**Decision:** Wait for me and Skip ahead to me are too unreliable to be on for every player, so
+both start off until they work well. The default partner playback should instead follow how
+PortalRex's p2-practice plays a run back, learned from its behaviour, not copied.
+**Means:** both settings default to off (`recorded_partner.cpp`); players can still switch them on.
+The playback rework is #1108, which is left for others to pick up.
+
 ### 2026-12-12 · maintainer · A friend badge on the picture, not a tinted row
 **Decision:** A Steam friend on a board is marked by a small badge on the corner of their
 picture (about 40% of its size, with a tooltip "Steam friend"), per player on coop rows, not by
@@ -148,7 +155,7 @@ overrides and puts the rows back to their defaults at start-up, and a "Saved" ta
 that persist. Binds, conditions and Run mode behave as before. The coop spawn fix stays an
 always-on fix with no row (decision of 2026-12-03) until the maintainer says otherwise.
 
-### 2026-12-12 � maintainer � The CM finish screen: level select, run summary and boards in one window
+### 2026-12-12 · maintainer · The CM finish screen: level select, run summary and boards in one window
 **Decision:** The challenge mode finish screen does three jobs at once: choosing the next
 chamber, summing up the run and comparing with the boards. It is one opaque window with a shared
 header, three columns split by dividers (level select, run summary, board) and an action bar
@@ -266,7 +273,7 @@ those paused ticks.
 **Means:** #1062: the fullgame timer adds Wakeup's paused frame time and reports it in
 `p2sr_status` and the log; `docs/verification.md` lists the case.
 
-### 2026-12-11 � maintainer � A HUD element keeps no room for a part an option hides
+### 2026-12-11 · maintainer · A HUD element keeps no room for a part an option hides
 **Decision:** when an option hides a label, a row, a column or another part of a HUD element, the
 element's natural size, and so the smallest size the editor allows, shrinks to what is still shown.
 Changing the option still tweens the element to its new size.

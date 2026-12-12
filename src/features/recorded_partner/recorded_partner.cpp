@@ -39,7 +39,7 @@ namespace p2sr::recorded_partner {
 		         "The recorded partner waits for you where its run needed you: at doors, airlocks, fizzlers and moving parts, for your portals and for what you pick up. "
 		         "Off, it keeps to its run's time.",
 		         setting_type_t::toggle,
-		         1.0,
+		         0.0,
 		         0.0,
 		         1.0,
 		         nullptr };
@@ -53,7 +53,7 @@ namespace p2sr::recorded_partner {
 		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
 		         "Works with Wait for me.",
 		         setting_type_t::toggle,
-		         1.0,
+		         0.0,
 		         0.0,
 		         1.0,
 		         nullptr };
