@@ -99,7 +99,7 @@ namespace p2sr::cm {
 			// browser's own sources. both may be empty: no times, and the
 			// board column says why.
 			const Store* m_store = nullptr;
-			cm_actions_t m_browser;
+			cm_actions_t m_browser{ };
 		};
 
 		CmFinishScreen( ) = default;
