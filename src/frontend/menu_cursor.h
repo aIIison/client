@@ -19,6 +19,7 @@ namespace p2sr {
 	menu_cursor_step_t menu_cursor_step( bool wanted, bool shown ) noexcept;
 
 	namespace sdk {
+		class IBaseClientDLL;
 		class IInputStackSystem;
 	}
 
@@ -71,6 +72,7 @@ namespace p2sr {
 		wanted_fn_t             m_wanted{ };
 		void*                   m_wanted_context{ };
 		sdk::IInputStackSystem* m_input_stack{ };    // the input system's IInputStackSystem
+		sdk::IBaseClientDLL*    m_client{ };         // for IN_ClearStates, or null
 		void*                   m_input_context{ };  // our context on its stack
 		const char*             m_problem{ };        // set once connecting failed: stays off
 		bool                    m_shown{ };

@@ -294,6 +294,14 @@ test run; hiding its parent covers it whenever it opens.
 - **Used by:** `src/frontend/menu_cursor.cpp` (#177), installed by `Client`. `p2sr_status`
   shows `menu cursor: shown for a client screen`, `the game's`, or `unavailable, <why>`, and
   each change logs `[p2sr] menu cursor: shown` or `[p2sr] menu cursor: back to the game`.
+- **Handing the mouse back (#1080):** the game's mouse look doesn't know the cursor was free: it
+  counted the cursor's distance from the window's centre as turning and applied it once the
+  mouse came back, so the view snapped on close. `MenuCursor` now runs the client's
+  `IN_ClearStates` (`client_clear_input_slot`, which resets the accumulated mouse movement and
+  recentres the cursor while the mouse is active, `docs/re/savestates.md`) every time it enables
+  or disables its context, so every screen that takes the cursor gets it. A hidden run
+  (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test
+  mode sets `cl_mouseenable 0`, so the snap itself needs a hand test.
 
 #### `IInputStackSystem` in `src/engine/interfaces/input_stack.h`: push (8), enable (10), set cursor visible (11), set mouse capture (13)
 
