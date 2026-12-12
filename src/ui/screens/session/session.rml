@@ -104,7 +104,7 @@
 		<div class="row spread screen-header">
 			<div class="screen-heading">
 				<span class="screen-title">Session settings</span>
-				<span class="screen-subtitle">They last until the game restarts</span>
+				<span class="screen-subtitle">Run options and in-play tools. Tools reset when the game restarts</span>
 			</div>
 			<div class="screen-actions">
 				<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
