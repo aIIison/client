@@ -27,23 +27,18 @@ namespace p2sr {
 		}
 
 		timer::format_delta_centiseconds( centiseconds, view.m_text, sizeof( view.m_text ) );
-		view.m_ahead  = centiseconds < 0;
-		view.m_behind = centiseconds > 0;
 	}
 
 	void pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept {
-		constexpr const char* names[ 2 ][ 6 ]{ { "blue", "blue_shown", "blue_reached", "blue_ahead", "blue_behind", "blue_gold" },
-		                                       { "orange", "orange_shown", "orange_reached", "orange_ahead", "orange_behind", "orange_gold" } };
+		constexpr const char* names[ 2 ][ 4 ]{ { "blue", "blue_shown", "blue_reached", "blue_gold" }, { "orange", "orange_shown", "orange_reached", "orange_gold" } };
 		const std::size_t     offsets[ 2 ]{ blue_offset, orange_offset };
 		for( std::size_t player = 0; fields && player < 2; ++player ) {
-			ui_field_t* out = fields + player * 6;
+			ui_field_t* out = fields + player * 4;
 			const auto  at  = offsets[ player ];
 			out[ 0 ]        = { names[ player ][ 0 ], ui_value_t::text, at + offsetof( pill_view_t, m_text ), sizeof( pill_view_t::m_text ) };
 			out[ 1 ]        = { names[ player ][ 1 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_shown ), 0 };
 			out[ 2 ]        = { names[ player ][ 2 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_reached ), 0 };
-			out[ 3 ]        = { names[ player ][ 3 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_ahead ), 0 };
-			out[ 4 ]        = { names[ player ][ 4 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_behind ), 0 };
-			out[ 5 ]        = { names[ player ][ 5 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_gold ), 0 };
+			out[ 3 ]        = { names[ player ][ 3 ], ui_value_t::toggle, at + offsetof( pill_view_t, m_gold ), 0 };
 		}
 	}
 }

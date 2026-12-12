@@ -31,6 +31,11 @@
 			width: 340dp;
 		}
 
+		/* with the coop players' pills (#1101) the names keep their room. */
+		.pills .width-floor {
+			width: 400dp;
+		}
+
 		/* with no pace and no splits shown there is nothing to spill over, so
 		   the floor goes and the panel is as wide as its time. */
 		.lean .width-floor {
@@ -81,7 +86,7 @@
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel" data-for="view : timer_view" data-class-coop="partner_column" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
+	<div id="hud-content" class="hud-panel" data-for="view : timer_view" data-class-coop="partner_column" data-class-pills="pill_column" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
 		<div class="width-floor"/>
 		<div class="row spread swap" data-class-hidden="!view.chamber"><span class="hud-title">{{ chamber }}</span><span class="badge swap" data-class-hidden="!challenge_mode">CM</span></div>
 		<div class="row spread" style="align-items: baseline; gap: 16dp;"><span class="hud-time">{{ time }}</span><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta swap" data-class-hidden="!partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
@@ -96,7 +101,7 @@
 				<span class="split-save swap" data-class-hidden="!view.time_save">Save</span>
 			</div>
 			<div class="split" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
-				<span class="split-label"><span class="split-name">{{ split.name }}</span><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-player">B</span><span class="pill-value" data-class-ahead="split.blue_ahead" data-class-behind="split.blue_behind" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-player">O</span><span class="pill-value" data-class-ahead="split.orange_ahead" data-class-behind="split.orange_behind" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span>
+				<span class="split-label"><span class="split-name">{{ split.name }}</span><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span>
 				<span class="split-time">{{ split.time }}</span>
 				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
 				<span class="split-delta split-partner swap" data-class-hidden="!partner_column" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>

@@ -1669,58 +1669,40 @@
 	flex: 0 1 auto;
 }
 
-/* one coop player at a split (#1101): the player's letter in their robot's
-   colour, blue (Atlas) or .orange (P-body), then their delta against the
-   same player in the comparison, coloured like .split-delta. It is no taller
-   than the row's text. .muted is a player who hasn't reached it yet: the
-   comparison's time, dimmed. Colours tween when the player gets there. */
+/* one coop player at a split (#1101): a pill in their robot's colour, blue
+   (Atlas) or .orange (P-body), with no letter; blue always comes first. It
+   holds their delta against the same player in the comparison, sign kept,
+   in a light tint of the same colour (.gold for a new best segment). It is
+   no taller than the row's text. .muted is a player who hasn't reached it
+   yet: the comparison's time, dimmed but still tinted. Colours tween when
+   the player gets there. */
 .player-pill {
 	display: inline-block;
 	flex-shrink: 0;
 	height: 17dp;
-	line-height: 17dp;
+	line-height: 15dp;
 	padding: 0dp 6dp;
 	box-sizing: border-box;
 	border-radius: 4dp;
-	border: 1dp #5B9DFF33;
-	background-color: #5B9DFF1A;
+	border: 1dp #5B9DFF66;
+	background-color: #5B9DFF2E;
 	font-family: "JetBrains Mono";
 	font-size: 12dp;
-	font-weight: 500;
+	font-weight: 600;
 	white-space: nowrap;
-	color: #ECEDEF;
+	color: #A9CBFF;
 	/* opacity too: a .swap pill keeps its fade. */
 	transition: opacity color border-color background-color 0.12s quadratic-out;
 }
 
-.player-pill .pill-player {
-	margin-right: 5dp;
-	font-family: Inter;
-	font-weight: 700;
-	font-size: 11dp;
-	color: #5B9DFF;
-	transition: color 0.12s quadratic-out;
-}
-
 .player-pill.orange {
-	border-color: #FF9A4D33;
-	background-color: #FF9A4D1A;
-}
-
-.player-pill.orange .pill-player {
-	color: #FF9A4D;
+	border-color: #FF9A4D66;
+	background-color: #FF9A4D2E;
+	color: #FFC59A;
 }
 
 .player-pill .pill-value {
 	transition: color 0.12s quadratic-out;
-}
-
-.player-pill .pill-value.ahead {
-	color: #5B9DFF;
-}
-
-.player-pill .pill-value.behind {
-	color: #FF9A4D;
 }
 
 .player-pill .pill-value.gold {
@@ -1728,13 +1710,15 @@
 }
 
 .player-pill.muted {
-	border-color: #FFFFFF0F;
-	background-color: #FFFFFF08;
+	border-color: #5B9DFF2E;
+	background-color: #5B9DFF12;
 	color: #868C96;
+	font-weight: 500;
 }
 
-.player-pill.muted .pill-player {
-	color: #868C96;
+.player-pill.orange.muted {
+	border-color: #FF9A4D2E;
+	background-color: #FF9A4D12;
 }
 
 /* the possible time save (#613): how much the segment could still lose to

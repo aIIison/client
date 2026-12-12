@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Coop splits compare each player, shown as colour-only pills
+**Decision:** In coop, each split row compares every player against the same player's split in
+the comparison (PB, WR, best segments or a chosen board run). The row's time and delta are for
+when both have reached it. Each player's delta sits in a small pill after the split's name, told
+apart by colour alone: a blue pill for Blue and an orange one for Orange, never a letter, always
+blue first. The pills are tinted, their delta keeps its sign and stays legible. A split only one
+player has shows that player's pill only. Before a player reaches a split, their pill shows the
+comparison's time dimmed, or a dash.
+**Means:** #1101: `timer::build_player_comparison` and `timer::row_players`, a player's own
+segment from the last checkpoint both passed (`player_segment_start`, golds included), the
+`.player-pill` theme component, the HUD's split rows and the finish screen's Splits tab. The
+wiki's Timer and Coop pages say so.
+
 ### 2026-12-12 · maintainer · A friend badge on the picture, not a tinted row
 **Decision:** A Steam friend on a board is marked by a small badge on the corner of their
 picture (about 40% of its size, with a tooltip "Steam friend"), per player on coop rows, not by

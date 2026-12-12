@@ -710,8 +710,8 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const cm::finish_split_t& ground = view.m_splits[ 0 ];
 			const cm::finish_split_t& button = view.m_splits[ 2 ];
-			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached && ground.m_blue.m_ahead && ground.m_blue.m_gold &&
-			                   text_is( ground.m_blue.m_text, "-0.05" ) && ground.m_orange.m_behind && !ground.m_orange.m_gold && text_is( ground.m_orange.m_text, "+0.05" ) &&
+			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached && ground.m_blue.m_gold &&
+			                   text_is( ground.m_blue.m_text, "-0.05" ) && ground.m_orange.m_reached && !ground.m_orange.m_gold && text_is( ground.m_orange.m_text, "+0.05" ) &&
 			                   !view.m_splits[ 1 ].m_blue.m_shown && !view.m_splits[ 1 ].m_orange.m_shown;
 			// no PB split for the button: Orange's own time.
 			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown && button.m_orange.m_shown && text_is( button.m_orange.m_text, "4.93" );
@@ -719,7 +719,7 @@ namespace p2sr::tests {
 			// not saved: no gold pills.
 			input.m_saved = false;
 			cm::build_finish( input, view );
-			const bool unsaved = !view.m_splits[ 0 ].m_blue.m_gold && view.m_splits[ 0 ].m_blue.m_ahead;
+			const bool unsaved = !view.m_splits[ 0 ].m_blue.m_gold && text_is( view.m_splits[ 0 ].m_blue.m_text, "-0.05" );
 			if( !( pills && single && unsaved ) )
 				std::printf( "  pills=%d single=%d unsaved=%d blue=%s orange=%s button=%s\n", pills, single, unsaved, ground.m_blue.m_text, ground.m_orange.m_text, button.m_orange.m_text );
 

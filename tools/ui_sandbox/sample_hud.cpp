@@ -215,6 +215,9 @@ namespace p2sr::sandbox {
 			const bool    done = layout == "coop-done";
 			for( std::size_t index = 0; index < ( done ? 8u : 5u ); ++index )
 				m_timer.split( live[ index ].m_name, 1000 + live[ index ].m_ticks );
+			// the HUD sees the run going before it ends, as in the game.
+			m_state.m_tick = 1370;
+			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 			if( done )
 				m_events.dispatch( cm_timer_stop_event_t{ 1377, 377, true } );
 			m_state.m_tick = done ? 1377 : 1345;

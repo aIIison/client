@@ -818,7 +818,7 @@ namespace p2sr::hud {
 		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
 		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
-		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
+		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "pill_column", &m_pill_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
 		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
@@ -1187,6 +1187,14 @@ namespace p2sr::hud {
 		bool partner = false;
 		for( std::size_t index = 0; index < m_row_count; ++index )
 			partner = partner || m_rows[ index ].m_partner;
+		// the panel makes room for the players' pills while any row has them.
+		bool pills = false;
+		for( std::size_t index = 0; index < m_row_count; ++index )
+			pills = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
+		if( pills != m_pill_column ) {
+			m_pill_column = pills;
+			push( "pill_column" );
+		}
 		if( partner != m_partner_column ) {
 			m_partner_column = partner;
 			push( "partner_column" );

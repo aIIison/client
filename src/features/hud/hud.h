@@ -744,6 +744,7 @@ namespace p2sr::hud {
 		// the splits' partner column, and the partner's robot: orange while
 		// this player hosts (#875).
 		bool m_partner_column{ };
+		bool m_pill_column{ };  // a split row shows coop players' pills (#1101): the panel is wider
 		bool m_partner_orange{ };
 
 		// status: the badge as the client handed it, and as shown (with

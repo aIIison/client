@@ -1209,9 +1209,13 @@ namespace p2sr::timer {
 			hits[ index ] = m_splits[ index ].m_split;
 		copy_text( hits[ m_split_count ].m_name, name );
 		hits[ m_split_count ].m_ticks = ticks;
-		const char*       names[ max_store_splits ]{ };
-		const std::size_t name_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits ) : 0;
-		player_split_t    player{ };
+		// the pairs still to come: the trigger set's, and the comparison's
+		// players without a set, as update_checkpoints waits for them.
+		const char* names[ 2 * max_store_splits ]{ };
+		std::size_t name_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits ) : 0;
+		for( std::size_t index = 0; index < m_compare_player_count; ++index )
+			names[ name_count++ ] = m_compare_players[ index ].m_name;
+		player_split_t player{ };
 		if( player_split( name, player ) && paired_split( player, hits.data( ), m_split_count + 1, names, name_count ) )
 			previous = player_segment_start( hits.data( ), m_split_count + 1, m_split_count, names, name_count );
 		measure( name, ticks, previous, m_pb_splits.data( ), m_pb_split_count, m_splits[ m_split_count ] );
@@ -1248,10 +1252,11 @@ namespace p2sr::timer {
 			                             [ & ]( const live_split_t& live ) {
                                      return is_partner( live.m_split.m_name );
                                  } ) &&
-                   std::any_of( names, names + name_count, is_partner );
+                   ( std::any_of( names, names + name_count, is_partner ) || find_split( m_compare_players.data( ), m_compare_player_count, partner ) );
 		};
 
-		// a checkpoint only one player has reached isn't one yet.
+		// a checkpoint only one player has reached isn't one yet: its other
+		// half is in the trigger set, or in the comparison without a set.
 		std::array< split_t, max_store_splits > hits{ };
 		std::size_t                             count{ };
 		for( std::size_t index = 0; index < m_split_count; ++index ) {
