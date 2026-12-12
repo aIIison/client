@@ -226,7 +226,12 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     }
 
     $profileFolder = New-LinuxTestProfile -GameRoot $GameRoot -Job $Job -ProfileFiles $ProfileFiles
-    $runtime = Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh'
+    # Steam's scout runtime, the one Portal 2 runs in. Steam has moved it into
+    # the SteamLinuxRuntime tool; its old place is now a stub that runs the
+    # game on the host's libraries.
+    $runtime = @((Join-Path $HOME '.local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime/run.sh'),
+        (Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
     $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug', '-nosound',
         '-windowed', '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList
     if ($Boot) {
@@ -243,7 +248,10 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     $env:SDL_AUDIODRIVER = 'dummy'
     # DXVK would write its log into the game folder.
     $env:DXVK_LOG_PATH = 'none'
-    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $command[1..($command.Length - 1)] -PassThru
+    # Start-Process joins the arguments with spaces, so one with a space
+    # ("Portal 2") is quoted to stay one argument.
+    $arguments = @($command[1..($command.Length - 1)] | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $arguments -PassThru
     return [pscustomobject]@{ Id = 0; Root = $wrapper.Id; Profile = $profileFolder; Job = $Job }
 }
 
