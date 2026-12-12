@@ -48,10 +48,10 @@ namespace p2sr {
 		struct sources_t {
 			Events*      m_events;
 			open_fn_t    m_open;
-			failed_fn_t  m_failed;   // may be null
-			holding_fn_t m_holding;  // may be null: toggleconsole doesn't close the client's console
-			hide_fn_t    m_hide;     // may be null, as m_holding
-			void*        m_context;
+			failed_fn_t  m_failed  = nullptr;  // may be null
+			holding_fn_t m_holding = nullptr;  // may be null: toggleconsole doesn't close the client's console
+			hide_fn_t    m_hide    = nullptr;  // may be null, as m_holding
+			void*        m_context = nullptr;
 		};
 
 		// how many frames apart the client module is looked for until it's loaded.
