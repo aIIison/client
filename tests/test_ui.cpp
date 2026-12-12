@@ -1708,16 +1708,17 @@ namespace p2sr::tests {
 				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
 				return std::string( settings::shown_section( info ) );
 			};
-			const bool moved = shown( "feature_noclip", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			const bool moved = shown( "feature_noclip", "Practice" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
 			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
-			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "Crosshair" ) == 2 &&
+			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "EHM" ) == settings::session_page && settings::section_page( "Trigger tools" ) == settings::session_page && settings::section_page( "Gameplay" ) == settings::session_page && settings::section_page( "Crosshair" ) == 2 &&
 			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
 			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mod_settings";
 			// the navigation: the game's pages first, the client's by use, About last,
-			// a page nobody named just before it, and every list page in it.
+			// a page nobody named just before it, and every list page in it; the
+			// Session settings panel's page (#1079) is in no navigation.
 			const auto rank = []( const char* id ) { return settings::nav_rank( id ); };
 			const bool nav  = rank( "video" ) < rank( "audio" ) && rank( "audio" ) < rank( "controls" ) && rank( "controls" ) < rank( "hud" ) && rank( "hud" ) < rank( "timer" ) &&
 			                 rank( "timer" ) < rank( "demos" ) && rank( "demos" ) < rank( "practice" ) && rank( "practice" ) < rank( "triggers" ) && rank( "triggers" ) < rank( "custom_actions" ) &&
@@ -1726,7 +1727,7 @@ namespace p2sr::tests {
 			                 rank( "unknown page" ) == rank( "about" ) && rank( nullptr ) == rank( "about" );
 			bool listed = true;
 			for( const settings::layout_page_t& page : settings::layout_pages )
-				listed = listed && settings::nav_rank( page.m_id ) < settings::nav_count - 1;
+				listed = listed && ( std::strcmp( page.m_id, settings::session_page_id ) == 0 || settings::nav_rank( page.m_id ) < settings::nav_count - 1 );
 			return moved && paged && order && nav && listed;
 		}
 
@@ -1905,13 +1906,15 @@ namespace p2sr::tests {
 			ok                           = ok && demos && demos->m_locked && std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 && !model.toggle( config.find( "feature_auto_demos" ) );
 
 			// a practice tool: locked in run mode, free in practice mode.
-			model.reveal( config.find( "feature_noclip" ) );
-			const settings::row_t* noclip = settings_row( model, "Noclip" );
+			settings::SettingsModel session( config, true );
+			session.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			session.show_page( settings::session_page_id );
+			const settings::row_t* noclip = settings_row( session, "Noclip" );
 			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
 			client.mode                   = run_mode_t::practice;
-			model.rebuild( );
-			noclip = settings_row( model, "Noclip" );
-			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
+			session.rebuild( );
+			noclip = settings_row( session, "Noclip" );
+			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && session.toggle( config.find( "feature_noclip" ) );
 
 			// rows approved for runs have no note: the portal gun's shadow
 			// (#769, on Video since #1064) and the performance fixes (#580).

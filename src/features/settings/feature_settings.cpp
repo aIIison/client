@@ -208,6 +208,21 @@ namespace p2sr::settings {
 		return value;
 	}
 
+	void FeatureSettings::use_session( SessionRows* session ) noexcept {
+		m_session = session;
+		if( m_session )
+			m_session->set_arbiter( []( void* context, setting_id_t setting ) { static_cast< FeatureSettings* >( context )->apply_session( setting ); }, this );
+	}
+
+	// a session row's value changed: a plain row's stand-in is worked out with
+	// its hold and its condition, a feature's row is read as it is.
+	void FeatureSettings::apply_session( setting_id_t setting ) {
+		if( m_installed && plain_row( setting ) )
+			apply_plain( setting );
+		else
+			m_session->restore( setting );
+	}
+
 	FeatureSettings::~FeatureSettings( ) {
 		remove( );
 	}
@@ -272,6 +287,9 @@ namespace p2sr::settings {
 			// added, where its condition lets it act.
 			if( conditional_row( label.m_feature ) )
 				m_conditions[ index ] = find_condition( config.text( m_conditions_id ), setting_names[ index ] );
+			// a session row starts at its default, whatever an older file saved.
+			if( m_session )
+				m_session->start( );
 			apply( index, true );
 		}
 
@@ -286,6 +304,8 @@ namespace p2sr::settings {
 			return;
 
 		m_config->remove_listener( &on_change, this );
+		if( m_session )
+			m_session->set_arbiter( nullptr, nullptr );
 		m_installed = false;
 	}
 
@@ -365,7 +385,7 @@ namespace p2sr::settings {
 			m_config->set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
 		else if( !condition_holds( condition( setting ), plain_possible( info ) ) )
 			m_config->set_override( setting, info.m_type == setting_type_t::toggle ? 0.0 : info.m_default );
-		else
+		else if( !m_session || !m_session->restore( setting ) )
 			m_config->clear_override( setting );
 	}
 
@@ -375,6 +395,8 @@ namespace p2sr::settings {
 	}
 
 	void FeatureSettings::rows_added( ) {
+		if( m_session )
+			m_session->start( );
 		if( m_installed )
 			apply_plain_rows( );
 	}
@@ -524,11 +546,15 @@ namespace p2sr::settings {
 		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
 			return false;
 
-		m_writing     = true;
-		const bool ok = feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], value != 0 ) : m_config->set_integer( m_ids[ index ], value );
-		m_writing     = false;
+		// a session row is this session's, never saved (session_rows.h).
+		const bool session = m_session && m_session->session( m_ids[ index ] );
+		m_writing          = true;
+		const bool ok      = session                                 ? m_session->set( m_ids[ index ], value )
+		                     : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], value != 0 )
+		                                                             : m_config->set_integer( m_ids[ index ], value );
+		m_writing          = false;
 		follow_performance( );
-		if( ok )
+		if( ok && !session )
 			m_config->save( );
 		// the client took the value as it is; where the row's condition or a
 		// hold says otherwise, it gets the effective one.

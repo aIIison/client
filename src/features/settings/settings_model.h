@@ -3,6 +3,7 @@
 #include "config.h"
 #include "settings_layout.h"
 #include "settings_search.h"
+#include "session_rows.h"
 
 #include <array>
 #include <cstddef>
@@ -45,6 +46,7 @@ namespace p2sr::settings {
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
 		bool         m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
 		bool         m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't (and can be reset)
+		bool         m_kept;       // on the Session settings panel, and saved: it keeps its value after a restart (session_rows.h)
 		bool         m_focused;    // the keyboard's row (focus), while the keyboard is in use
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
@@ -224,6 +226,16 @@ namespace p2sr::settings {
 		// false for a row that is no heading, or when nothing changed.
 		bool reset_section( std::size_t heading );
 
+		// the Session settings panel's rows (#1079) read and write through this:
+		// a row that is not saved keeps its value there (SessionRows). null: every
+		// row is the config's own.
+		void set_session( SessionRows* session ) noexcept {
+			m_session = session;
+		}
+
+		// what a number or switch row stands at: this session's value, else the saved one.
+		double stored( setting_id_t setting ) const noexcept;
+
 		// the keyboard (#872): one setting row has the focus, kept by its
 		// setting across rebuilds. move_focus goes to the previous (< 0) or
 		// next setting row, staying at the ends; with none focused (or the
@@ -327,12 +339,14 @@ namespace p2sr::settings {
 		const char*                  owner_label( const std::string& owner ) const;
 		bool                         in_section( const setting_info_t& info, const section_key_t& key ) const;
 		bool                         changed( bool result );
+		bool                         put( setting_id_t setting, double value );  // a switch or number row's new value, saved unless it is a session row
 		void                         jump( std::int32_t section, std::int32_t row, bool instant );
 		void                         mark_focus( );                                          // each row's m_focused
 		void                         blank_rows( );                                          // the listed rows after the page's
 		std::int32_t                 row_of_setting( setting_id_t setting ) const noexcept;  // -1 for none
 
 		Config&                                      m_config;
+		SessionRows*                                 m_session{ };
 		bool                                         m_game_pages{ };
 		std::array< row_t, max_rows >                m_rows{ };
 		std::size_t                                  m_count{ };

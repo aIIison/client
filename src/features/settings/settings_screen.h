@@ -46,6 +46,10 @@ namespace p2sr::settings {
 		static constexpr const char* screen_id = "settings";
 		static constexpr const char* document  = "screens/settings/settings.rml";
 
+		// the Session settings panel's screen (session_panel.h), which shows
+		// its rows as a game page does (show_page_rows with session_page_id).
+		static constexpr const char* session_screen_id = "session";
+
 		static constexpr std::size_t max_pages{ 12 };
 
 		// Settings > General > Interface scale (#1075): Auto or a percent,
@@ -245,6 +249,21 @@ namespace p2sr::settings {
 		// a focused row.
 		bool page_row_key( std::int32_t key, bool shift );
 
+		// the Session settings panel (session_panel.h) moves the focus over its
+		// rows (the page rows), which it shows with the keyboard's ring: the
+		// previous (< 0) or next row, or the first or last (edge). false at an
+		// end or without rows.
+		bool move_page_focus( std::int32_t direction );
+		bool page_focus_edge( std::int32_t direction );
+
+		// the panel's rows keep their values in this (session_rows.h): the list's
+		// model too, which binds and custom actions edit rows through. null: every
+		// row is saved.
+		void set_session( SessionRows* session ) noexcept {
+			m_model.set_session( session );
+			m_page_model.set_session( session );
+		}
+
 		using page_press_fn_t = void ( * )( void* context, setting_id_t setting );
 		void set_page_press( page_press_fn_t press, void* context ) noexcept {
 			m_page_press         = press;
@@ -337,6 +356,9 @@ namespace p2sr::settings {
 		// the list's model, or the game page's rows' while a game page shows.
 		SettingsModel& shown_model( ) noexcept;
 
+		// a page's own screen shows the page rows (show_page_rows).
+		bool page_shown( ) const;
+
 		Config&       m_config;
 		Ui&           m_ui;
 		SettingsModel m_model;
@@ -363,9 +385,10 @@ namespace p2sr::settings {
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 
-		// the game page whose rows show (its place in m_pages; -1 for none),
+		// the screen that shows the page rows (a game page, or the Session
+		// settings panel; empty for none),
 		// and its press.
-		std::int32_t    m_page_rows{ -1 };
+		char            m_page_screen[ 48 ]{ };
 		page_press_fn_t m_page_press{ };
 		void*           m_page_press_context{ };
 

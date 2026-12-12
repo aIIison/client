@@ -187,14 +187,14 @@ namespace p2sr::settings {
 
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
-			row.m_on = m_config.saved( setting ) != 0.0;
+			row.m_on = stored( setting ) != 0.0;
 			copy_text( row.m_value, row.m_on ? "On" : "Off" );
 			break;
 
 		case setting_type_t::integer:
 		case setting_type_t::decimal: {
 			const bool whole = info.m_type == setting_type_t::integer;
-			row.m_number     = static_cast< float >( m_config.saved( setting ) );
+			row.m_number     = static_cast< float >( stored( setting ) );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
 			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
@@ -252,6 +252,7 @@ namespace p2sr::settings {
 
 		// Reset shows only where it does something; a heading's Reset section
 		// does when a row under it would.
+		row.m_kept    = m_session && m_session->kept( setting );
 		row.m_changed = !row.m_locked && changed_from_default( setting );
 		bool section  = false;
 		for( std::size_t index = m_count - 1; row.m_changed && index-- > 0; ) {
@@ -279,9 +280,9 @@ namespace p2sr::settings {
 		case setting_type_t::key:
 			return m_config.key( setting ) != static_cast< std::int32_t >( info->m_default );
 		case setting_type_t::decimal:
-			return static_cast< float >( m_config.saved( setting ) ) != static_cast< float >( info->m_default );
+			return static_cast< float >( stored( setting ) ) != static_cast< float >( info->m_default );
 		default:
-			return m_config.saved( setting ) != info->m_default;
+			return stored( setting ) != info->m_default;
 		}
 	}
 
@@ -583,7 +584,7 @@ namespace p2sr::settings {
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
-		return changed( m_config.set_toggle( setting, m_config.saved( setting ) == 0.0 ) );
+		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );
 	}
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
@@ -605,9 +606,9 @@ namespace p2sr::settings {
 			return false;
 
 		if( info->m_type == setting_type_t::integer )
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( std::clamp( number, info->m_minimum, info->m_maximum ) ) ) ) );
+			return put( setting, std::round( std::clamp( number, info->m_minimum, info->m_maximum ) ) );
 
-		return changed( m_config.set_decimal( setting, decimal_in_range( number, *info ) ) );
+		return put( setting, decimal_in_range( number, *info ) );
 	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
@@ -657,16 +658,16 @@ namespace p2sr::settings {
 		std::size_t         listed{ };
 		const double* const values = row_steps( info->m_name, listed );
 		if( whole && values ) {
-			const double next = std::clamp( listed_step( m_config.saved( setting ), steps, values, listed ), info->m_minimum, info->m_maximum );
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
+			const double next = std::clamp( listed_step( stored( setting ), steps, values, listed ), info->m_minimum, info->m_maximum );
+			return put( setting, std::round( next ) );
 		}
 
 		const double size = number_step( info->m_minimum, info->m_maximum, whole );
-		const double next = std::clamp( stepped( m_config.saved( setting ), steps, info->m_minimum, size, whole ? 1.0 : finest_decimal ), info->m_minimum, info->m_maximum );
+		const double next = std::clamp( stepped( stored( setting ), steps, info->m_minimum, size, whole ? 1.0 : finest_decimal ), info->m_minimum, info->m_maximum );
 		if( whole )
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
+			return put( setting, std::round( next ) );
 
-		return changed( m_config.set_decimal( setting, decimal_in_range( next, *info ) ) );
+		return put( setting, decimal_in_range( next, *info ) );
 	}
 
 	bool SettingsModel::reset( setting_id_t setting ) {
@@ -675,7 +676,35 @@ namespace p2sr::settings {
 		if( m_capturing == setting )
 			m_capturing = invalid_setting;
 
+		// a session row's value is only in this session: nothing to save.
+		if( m_session && m_session->session( setting ) ) {
+			const bool done = m_session->reset( setting );
+			rebuild( );
+			return done;
+		}
+
 		return changed( m_config.reset( setting ) );
+	}
+
+	double SettingsModel::stored( setting_id_t setting ) const noexcept {
+		return m_session ? m_session->value( setting ) : m_config.saved( setting );
+	}
+
+	bool SettingsModel::put( setting_id_t setting, double value ) {
+		if( m_session && m_session->session( setting ) ) {
+			const bool done = m_session->set( setting, value );
+			rebuild( );
+			return done;
+		}
+
+		switch( m_config.info( setting )->m_type ) {
+		case setting_type_t::toggle:
+			return changed( m_config.set_toggle( setting, value != 0.0 ) );
+		case setting_type_t::integer:
+			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( value ) ) ) );
+		default:
+			return changed( m_config.set_decimal( setting, static_cast< float >( value ) ) );
+		}
 	}
 
 	bool SettingsModel::reset_section( std::size_t heading ) {
@@ -693,11 +722,20 @@ namespace p2sr::settings {
 		if( settings.empty( ) )
 			return false;
 
-		m_capturing = invalid_setting;
-		bool reset  = false;
-		for( const setting_id_t setting : settings )
-			reset = m_config.reset( setting ) || reset;
-		return changed( reset );
+		m_capturing  = invalid_setting;
+		bool reset   = false;
+		bool session = false;
+		for( const setting_id_t setting : settings ) {
+			if( m_session && m_session->session( setting ) )
+				session = m_session->reset( setting ) || session;
+			else
+				reset = m_config.reset( setting ) || reset;
+		}
+		if( session && !reset ) {
+			rebuild( );
+			return true;
+		}
+		return changed( reset || session );
 	}
 
 	std::int32_t SettingsModel::row_of_setting( setting_id_t setting ) const noexcept {

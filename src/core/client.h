@@ -46,6 +46,7 @@
 #include "settings/feature_settings.h"
 #include "settings/about_page.h"
 #include "settings/menu_sounds.h"
+#include "settings/session_panel.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "practice/practice.h"
@@ -452,7 +453,9 @@ namespace p2sr {
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
 		hud::Hud                 m_hud;
+		settings::SessionRows    m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen m_settings{ m_config, m_ui };
+		settings::SessionPanel   m_session_panel;
 		settings::MenuSounds     m_menu_sounds;
 		// the switchable feature rows as settings rows (#263), saved with the config.
 		settings::FeatureSettings m_feature_settings;

@@ -142,7 +142,9 @@ namespace p2sr::sandbox {
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "feed" || state == "box" || state == "select" || state == "fade" )
 					options.m_chat_state = arguments[ ++index ];
-			} else if( argument == "--pause" )
+			} else if( argument == "--session" )
+				options.m_session = true;
+			else if( argument == "--pause" )
 				options.m_pause = true;
 			else if( argument == "--preflight" ) {
 				options.m_pause     = true;
@@ -352,6 +354,42 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
 				std::printf( "the Triggers page or the trigger editor couldn't start\n" );
+		} else if( m_options.m_session ) {
+			// the Session settings panel (#1079) over the feature rows and the
+			// sample settings, with the row menus the client gives them.
+			m_feature_settings.use_session( &m_session_rows );
+			m_settings.set_session( &m_session_rows );
+			add_sample_feature_settings( m_config, m_feature_settings );
+			add_sample_settings( m_config );
+			m_feature_settings.rows_added( );
+			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
+			settings::RowMenu::source_t row_menu{ };
+			row_menu.m_context = this;
+			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
+			};
+			row_menu.m_condition = []( void* context, setting_id_t setting ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
+			};
+			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
+			};
+			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+				auto& sandbox = *static_cast< Sandbox* >( context );
+				if( settings::number_bind( kind ) )
+					sandbox.m_settings.edit_values( setting, kind );
+				else
+					sandbox.m_ui.toast( "The Controls page would wait for a key now", toast_t::info );
+			};
+			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+			settings::SessionPanel::sources_t panel{ &m_ui, nullptr, &m_settings, this };
+			panel.m_edit_triggers = []( void* context ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "The trigger editor would open for this map", toast_t::success );
+				return true;
+			};
+			if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
+				std::printf( "the Session settings panel couldn't start\n" );
 		} else if( m_options.m_pause ) {
 			if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite ) )
 				std::printf( "the pause menu couldn't start\n" );

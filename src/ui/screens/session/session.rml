@@ -1,0 +1,72 @@
+<rml>
+<head>
+	<title>Session settings</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Session settings panel (#1079), which the pause menu opens: the
+		in-play tools a player switches while playing (funnel into portals,
+		EHM, the PB ghost, the trigger tools, noclip, timescale, savestates
+		and bookmarks, the coop spawn fix). Their values last until the game
+		restarts; a row marked Saved (row.kept) keeps its value. The rows are
+		Settings' own (features/settings/session_panel.h): the "session"
+		page of its layout, bound into the settings model as page_rows and
+		shown in the list's own row markup (settings_row.rml), with its
+		menu, binds, conditions, dropdown and value bar. The panel's own
+		model has only the keyboard (key) and close. The Edit triggers button
+		is the heading button of the Trigger tools section.
+	-->
+	<style>
+		.session-body {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			gap: 12dp;
+			padding-top: 14dp;
+			padding-bottom: 0dp;
+		}
+
+		.session-note {
+			flex: 1 1 auto;
+			color: #868C96;
+			font-size: 13dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="row spread screen-header">
+		<div class="screen-heading">
+			<span class="screen-title">Session settings</span>
+			<span class="screen-subtitle">In-play tools. They last until the game restarts</span>
+		</div>
+		<div class="screen-actions">
+			<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
+		</div>
+	</div>
+
+	<div class="session-body screen-body">
+		<div class="settings-bar" data-model="settings">
+			<span class="session-note">Rows marked Saved keep their value after a restart; every other row starts at its default.</span>
+			<template src="p2sr-value-bind"/>
+		</div>
+		<div class="settings-list" data-model="settings">
+			<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3"><template src="p2sr-settings-row"/></div>
+		</div>
+	</div>
+
+	<div class="row spread footer screen-footer">
+		<span class="status text-5">Binds on these rows work the same and also last until the restart</span>
+		<div class="hints">
+			<span class="hint"><span class="kbd">↑↓</span>Move</span>
+			<span class="hint"><span class="kbd">←→</span>Change</span>
+			<span class="hint"><span class="kbd">Enter</span>Select</span>
+			<span class="hint"><span class="kbd">Del</span>Reset</span>
+			<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>
