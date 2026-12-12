@@ -11,6 +11,8 @@ namespace p2sr {
 	ConsoleTakeover*                            ConsoleTakeover::m_instance{ };
 	std::atomic< ConsoleTakeover::method_fn_t > ConsoleTakeover::m_original_show_console{ };
 	std::atomic< ConsoleTakeover::method_fn_t > ConsoleTakeover::m_original_activate{ };
+	std::atomic< ConsoleTakeover::method_fn_t > ConsoleTakeover::m_original_hide_console{ };
+	std::atomic< ConsoleTakeover::query_fn_t >  ConsoleTakeover::m_original_is_console_visible{ };
 
 	bool ConsoleTakeover::supported( ) noexcept {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
@@ -36,6 +38,8 @@ namespace p2sr {
 	void ConsoleTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		m_is_console_visible.remove( );
+		m_hide_console.remove( );
 		m_activate.remove( );
 		m_show_console.remove( );
 		if( m_instance == this )
@@ -54,6 +58,14 @@ namespace p2sr {
 		return m_engine_vgui->IsGameUIVisible( );
 	}
 
+	bool ConsoleTakeover::resume_game( ) {
+		if( !m_engine_vgui || !game::portal2_engine_signatures( ).engine_vgui_hide_game_ui_slot )
+			return false;
+
+		m_engine_vgui->HideGameUI( );
+		return true;
+	}
+
 	void ConsoleTakeover::fail( const char* why ) {
 		console_print( "[p2sr] console: %s\n", why );
 		if( m_sources.m_failed )
@@ -62,6 +74,31 @@ namespace p2sr {
 
 	bool ConsoleTakeover::take( ) const {
 		return m_enabled.load( std::memory_order_relaxed ) && m_sources.m_open && m_sources.m_open( m_sources.m_context );
+	}
+
+	bool ConsoleTakeover::holding( ) const {
+		return m_sources.m_holding && m_sources.m_hide && m_sources.m_holding( m_sources.m_context );
+	}
+
+	// optional: without these slots toggleconsole leaves the client's console
+	// open, as before #1062, and its own close still ends the pause.
+	bool ConsoleTakeover::hook_close( sdk::IEngineVGui* engine_vgui ) {
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		if( !names.engine_vgui_hide_console_slot || !names.engine_vgui_is_console_visible_slot )
+			return false;
+
+		void** hide    = engine_vgui->HideConsoleSlot( );
+		void** visible = engine_vgui->IsConsoleVisibleSlot( );
+		m_original_hide_console.store( reinterpret_cast< method_fn_t >( *hide ), std::memory_order_release );
+		m_original_is_console_visible.store( reinterpret_cast< query_fn_t >( *visible ), std::memory_order_release );
+		if( !m_hide_console.install( hide, reinterpret_cast< void* >( &HideConsole ) ) ||
+		    !m_is_console_visible.install( visible, reinterpret_cast< void* >( &IsConsoleVisible ) ) ) {
+			m_is_console_visible.remove( );
+			m_hide_console.remove( );
+			return false;
+		}
+
+		return true;
 	}
 
 	// VEngineVGui001 and GameConsole004 are one object each, with one vtable,
@@ -90,6 +127,8 @@ namespace p2sr {
 		}
 
 		m_engine_vgui = engine_vgui;
+		if( !hook_close( engine_vgui ) )
+			console_print( "[p2sr] console: toggleconsole can't close the client's console on this build; its key and Esc still do\n" );
 		// -console showed the panel before the hooks went in: the client's
 		// console takes its place.
 		if( panel->IsConsoleVisible( ) && take( ) )
@@ -131,6 +170,29 @@ namespace p2sr {
 			return;
 
 		if( const method_fn_t original = m_original_activate.load( std::memory_order_acquire ) )
+			original( self );
+	}
+
+	// toggleconsole's close: the client's console, while it holds the
+	// pause it made, counts as the visible console, so the command runs
+	// HideConsole( ) and then HideGameUI( ), the stock close.
+	bool P2SR_THISCALL_HOOK ConsoleTakeover::IsConsoleVisible( void* self P2SR_EDX ) {
+		const ConsoleTakeover* takeover = m_instance;
+		if( takeover && takeover->holding( ) )
+			return true;
+
+		const query_fn_t original = m_original_is_console_visible.load( std::memory_order_acquire );
+		return original && original( self );
+	}
+
+	void P2SR_THISCALL_HOOK ConsoleTakeover::HideConsole( void* self P2SR_EDX ) {
+		const ConsoleTakeover* takeover = m_instance;
+		if( takeover && takeover->holding( ) ) {
+			takeover->m_sources.m_hide( takeover->m_sources.m_context );
+			return;
+		}
+
+		if( const method_fn_t original = m_original_hide_console.load( std::memory_order_acquire ) )
 			original( self );
 	}
 

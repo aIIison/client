@@ -683,6 +683,8 @@ namespace p2sr {
 		static screen_frame_t* SceneFrame( void* context );
 		void                   add_debug_commands( );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugPauseTraceCommand( const sdk::CCommand& command );
+		static void            pause_trace_frame( void* context, const frame_event_t& event );
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
@@ -951,6 +953,7 @@ namespace p2sr {
 		bool          m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
 		bool          m_playing_demo{ };  // last frame's IsPlayingDemo
 		int           m_debug_events{ };
+		bool          m_pause_trace{ };  // p2sr_debug_pause_trace: one line per frame (#1062)
 
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;

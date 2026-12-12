@@ -15,7 +15,9 @@
 
 // the fullgame timer: one run across many maps, started and ended by its
 // category's rules, split on map changes (the autosplitter) and counted in
-// game ticks, so loads and pauses add nothing (load removal). Attempts go to
+// game ticks, so loads and pauses add nothing (load removal), except a pause
+// on sp_a1_wakeup in a single player run: the rules time that pause
+// (Betsrighter's console pause, #1062), so its frame time counts. Attempts go to
 // the store as category "fullgame:<id>" under the run's first map, so PBs,
 // golds and splits are kept per category. Demos come from the automatic demo
 // recorder, which already records every map, and the rules time a run by
@@ -59,6 +61,9 @@ namespace p2sr::fullgame {
 	}
 
 	inline constexpr std::size_t max_end_rules{ 2 };
+
+	// the one map whose paused time a single player run counts (#1062).
+	inline constexpr const char* wakeup_map{ "sp_a1_wakeup" };
 
 	// how a category's run is played: alone, with an online partner, or
 	// alone in splitscreen (Solo Co-op).
@@ -415,6 +420,10 @@ namespace p2sr::fullgame {
 			return m_ticks;
 		}
 
+		// the paused time on sp_a1_wakeup the running (or last) run counts,
+		// in ticks (#1062); verifiers see it in p2sr_status and the log.
+		std::int32_t wakeup_paused_ticks( ) const noexcept;
+
 		// every reason (m_not_legal's bits) the setup had at any point of the
 		// running (or last) run.
 		std::uint32_t not_legal( ) const noexcept {
@@ -600,8 +609,9 @@ namespace p2sr::fullgame {
 		// the run.
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };
 		std::int32_t         m_ticks{ };
-		std::int32_t         m_level_ticks{ };    // finished levels and the start time, in ticks
-		double               m_extra_seconds{ };  // loads (without load removal) and the menu (SLA), by frame time
+		std::int32_t         m_level_ticks{ };            // finished levels and the start time, in ticks
+		double               m_extra_seconds{ };          // loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
+		double               m_wakeup_paused_seconds{ };  // the part of m_extra_seconds paused on sp_a1_wakeup
 		std::int64_t         m_started_at{ };
 		bool                 m_practice{ };
 		std::uint32_t        m_not_legal{ };  // every reason this run had (counts( ))

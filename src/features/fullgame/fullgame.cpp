@@ -489,6 +489,9 @@ namespace p2sr::fullgame {
 		if( m_state == timer::timer_state_t::running && m_in_level ) {
 			m_level_ticks += elapsed( tick );
 			m_ticks = m_level_ticks + extra_ticks( );
+			// what the run counted paused on Wakeup, for verifiers (#1062).
+			if( m_wakeup_paused_seconds > 0.0 && std::strcmp( m_map, wakeup_map ) == 0 )
+				console_print( "[p2sr] fullgame: %d paused ticks on sp_a1_wakeup are timed (the run's time %d ticks)\n", static_cast< int >( wakeup_paused_ticks( ) ), static_cast< int >( m_ticks ) );
 		}
 		m_in_level = false;
 
@@ -612,6 +615,13 @@ namespace p2sr::fullgame {
 		const bool between = !m_in_level || m_load_tail;
 		if( between && ( !m_load_removal || ( menu && m_category->m_menu_timed ) ) && frame_time > 0.0f )
 			m_extra_seconds += frame_time;
+		// paused on sp_a1_wakeup in a single player run: the rules time it
+		// (#1062). paused ticks don't move the game's tick, so the frame
+		// time counts, as for a load; anywhere else a pause adds nothing.
+		else if( !between && state.m_paused && !state.m_loading && !m_category->m_coop && frame_time > 0.0f && std::strcmp( state.m_map, wakeup_map ) == 0 ) {
+			m_extra_seconds += frame_time;
+			m_wakeup_paused_seconds += frame_time;
+		}
 		m_load_tail = false;
 
 		// the live time holds still rather than step back when a level's
@@ -625,6 +635,10 @@ namespace p2sr::fullgame {
 
 	std::int32_t Timer::extra_ticks( ) const noexcept {
 		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_extra_seconds / static_cast< double >( m_interval ) ) ) : 0;
+	}
+
+	std::int32_t Timer::wakeup_paused_ticks( ) const noexcept {
+		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_wakeup_paused_seconds / static_cast< double >( m_interval ) ) ) : 0;
 	}
 
 	std::int32_t Timer::followed_ticks( std::int32_t tick ) const noexcept {
@@ -663,21 +677,22 @@ namespace p2sr::fullgame {
 
 		// the rules time a save start, and chapter 6, from a fixed time. the
 		// setups chosen now are the run's variant (#402).
-		const std::int32_t at = start_ticks( *m_category, *m_start_choice );
-		m_run_setup           = setup( );
-		m_state               = timer::timer_state_t::running;
-		m_ticks               = at;
-		m_level_ticks         = at;
-		m_extra_seconds       = 0.0;
-		m_in_level            = !coop_rules( ) || ( m_resumed && !m_transitioned );  // a coop level before its resume counts from it
-		m_level_base          = tick;
-		m_load_tail           = false;
-		m_split_count         = 0;
-		m_ends_fired          = 0;
-		m_started_at          = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
-		m_practice            = m_practice_mode;
-		m_not_legal           = 0;
-		m_run_coop            = m_coop;
+		const std::int32_t at   = start_ticks( *m_category, *m_start_choice );
+		m_run_setup             = setup( );
+		m_state                 = timer::timer_state_t::running;
+		m_ticks                 = at;
+		m_level_ticks           = at;
+		m_extra_seconds         = 0.0;
+		m_wakeup_paused_seconds = 0.0;
+		m_in_level              = !coop_rules( ) || ( m_resumed && !m_transitioned );  // a coop level before its resume counts from it
+		m_level_base            = tick;
+		m_load_tail             = false;
+		m_split_count           = 0;
+		m_ends_fired            = 0;
+		m_started_at            = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_practice              = m_practice_mode;
+		m_not_legal             = 0;
+		m_run_coop              = m_coop;
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
@@ -908,10 +923,14 @@ namespace p2sr::fullgame {
 		if( shown.any( ) )
 			std::snprintf( starts, sizeof( starts ), ", setups%s%s", shown.m_betsrighter ? " betsrighter" : "", shown.m_fly ? " crouch fly" : "" );
 
+		char paused[ 48 ]{ };
+		if( m_wakeup_paused_seconds > 0.0 )
+			std::snprintf( paused, sizeof( paused ), ", %d paused ticks on Wakeup", static_cast< int >( wakeup_paused_ticks( ) ) );
+
 		char line[ 448 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s", m_category->m_name, m_category->m_id, starts,
+		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s", m_category->m_name, m_category->m_id, starts,
 		               states[ static_cast< std::size_t >( m_state ) ], time, static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
-		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted" );
+		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted", paused );
 		print( context, line );
 		if( const char* why = problem( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );

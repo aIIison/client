@@ -143,6 +143,9 @@ namespace p2sr::console {
 		// can't show it; the stock console opens then.
 		bool open( );
 		void close( );
+		// game thread: the game ended the pause itself (toggleconsole, as it
+		// does for the stock panel, #1062): closes without m_resume.
+		void close_for_game( );
 		bool showing( ) const noexcept {
 			return m_open;
 		}
