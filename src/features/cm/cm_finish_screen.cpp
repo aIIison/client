@@ -10,12 +10,18 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr::cm {
 	namespace {
 		constexpr std::int32_t action_count = static_cast< std::int32_t >( finish_action_t::count );
 		constexpr std::int32_t column_count = static_cast< std::int32_t >( finish_column_t::count );
 		constexpr std::int32_t tab_count    = static_cast< std::int32_t >( finish_board_tab_t::count );
+
+		void chapter_label( std::size_t index, char ( &label )[ 64 ] ) {
+			const auto& chapter = cm_chapters[ index ];
+			std::snprintf( label, sizeof( label ), "%s%u \xC2\xB7 %s", chapter.m_mode == cm_mode_t::coop ? "Coop " : "", static_cast< unsigned >( chapter.m_number ), chapter.m_name );
+		}
 
 		const ui_field_t spark_fields[]{
 		    { "height", ui_value_t::integer, offsetof( finish_bar_t, m_height ), 0 },
@@ -24,13 +30,13 @@ namespace p2sr::cm {
 		};
 
 		const ui_field_t board_fields[]{
-		    { "row", ui_value_t::integer, offsetof( finish_board_row_t, m_row ), 0 },
+		    { "gap", ui_value_t::text, offsetof( finish_board_row_t, m_gap ), sizeof( finish_board_row_t::m_gap ) },
+		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatar ), sizeof( finish_board_row_t::m_avatar ) },
 		    { "rank", ui_value_t::text, offsetof( finish_board_row_t, m_rank ), sizeof( finish_board_row_t::m_rank ) },
 		    { "name", ui_value_t::text, offsetof( finish_board_row_t, m_name ), sizeof( finish_board_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( finish_board_row_t, m_time ), sizeof( finish_board_row_t::m_time ) },
+		    { "is_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friend ), 0 },
 		    { "you", ui_value_t::toggle, offsetof( finish_board_row_t, m_you ), 0 },
-		    { "run", ui_value_t::toggle, offsetof( finish_board_row_t, m_run ), 0 },
-		    { "gap_before", ui_value_t::toggle, offsetof( finish_board_row_t, m_gap_before ), 0 },
 		    { "has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_demo ), 0 },
 		    { "coop", ui_value_t::toggle, offsetof( finish_board_row_t, m_coop ), 0 },
 		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
@@ -51,10 +57,15 @@ namespace p2sr::cm {
 
 		remove( );
 		m_sources = sources;
-		build_tabs( m_tabs );
-		for( const cm_chapter_t& chapter : cm_chapters )
-			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
-		m_coop_count = chapter_count - m_single_player_count;
+		if( auto* config = sources.m_config ) {
+			const auto& info = board_start_setting( );
+			m_start          = config->find( info.m_name );
+			if( m_start == invalid_setting )
+				m_start = config->add( info );
+			if( m_start == invalid_setting )
+				return false;
+		}
+		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -64,13 +75,12 @@ namespace p2sr::cm {
 		finish_view_t& view  = m_view;
 		bool           bound = ui.bind_toggle( m_model, "can_next", &m_can_next ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
 		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix ) &&
-		             ui.bind_integer( m_model, "column", &m_column ) && ui.bind_integer( m_model, "chapter", &m_chapter ) &&
+		             ui.bind_integer( m_model, "column", &m_column ) && ui.bind_integer( m_model, "split_cursor", &m_split_cursor ) &&
 		             ui.bind_integer( m_model, "cursor", &m_cursor ) && ui.bind_integer( m_model, "current", &m_current ) &&
 		             ui.bind_integer( m_model, "board_tab", &m_board_tab ) && ui.bind_integer( m_model, "board_cursor", &m_board_cursor ) &&
 		             ui.bind_toggle( m_model, "has_board", &m_has_board ) && ui.bind_toggle( m_model, "has_spark", &m_has_spark ) &&
 		             ui.bind_list( m_model, "levels", chamber_row_fields, field_count( chamber_row_fields ), m_levels.data( ), sizeof( chamber_row_t ), &m_level_count ) &&
-		             ui.bind_list( m_model, "sp_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
-		             ui.bind_list( m_model, "coop_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count ) &&
+		             ui.bind_list( m_model, "chapters", choice_fields, field_count( choice_fields ), &m_choice, sizeof( choice_row_t ), &m_choice_count ) &&
 		             ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), m_board_rows.data( ), sizeof( finish_board_row_t ), &m_board_count ) &&
 		             ui.bind_list( m_model, "bars", spark_fields, field_count( spark_fields ), m_spark.data( ), sizeof( finish_bar_t ), &m_spark_count );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
@@ -79,7 +89,16 @@ namespace p2sr::cm {
 		const auto toggle = [ & ]( const char* name, bool* value ) {
 			bound = bound && ui.bind_toggle( m_model, name, value );
 		};
-		text( "board_head", m_board_head, sizeof( m_board_head ) );
+		toggle( "picking", &m_picking );
+		toggle( "details", &m_details );
+		text( "picked", m_picked, sizeof( m_picked ) );
+		toggle( "friends_only", &m_friends_only );
+		toggle( "has_pb", &m_has_pb );
+		toggle( "can_wr", &m_can_wr );
+		toggle( "steam", &m_steam );
+		toggle( "nearest", &m_nearest );
+		bound = bound && ui.bind_integer( m_model, "board_first", &m_first ) && ui.bind_integer( m_model, "board_total", &m_total ) &&
+		        ui.bind_integer( m_model, "board_serial", &m_serial ) && ui.bind_integer( m_model, "board_capacity", &m_capacity );
 		text( "board_note", m_board_note, sizeof( m_board_note ) );
 		text( "spark_note", m_spark_note, sizeof( m_spark_note ) );
 		text( "eyebrow", view.m_eyebrow, sizeof( view.m_eyebrow ) );
@@ -125,10 +144,46 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, column ) )
 				static_cast< CmFinishScreen* >( context )->set_column( column );
 		} );
-		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t chapter{ };
-			if( argument_number( arguments, count, chapter ) )
-				static_cast< CmFinishScreen* >( context )->select_chapter( chapter );
+		Dropdown::source_t dropdown{ };
+		dropdown.m_context = this;
+		dropdown.m_fill    = []( void* context, std::int32_t, Dropdown& list ) {
+            const auto* screen = static_cast< CmFinishScreen* >( context );
+            for( std::size_t index = 0; index < chapter_count; ++index ) {
+                char label[ 64 ];
+                chapter_label( index, label );
+                list.add( label, index == screen->chapter( ) );
+            }
+            return true;
+		};
+		dropdown.m_pick = []( void* context, std::int32_t, std::size_t index ) {
+			static_cast< CmFinishScreen* >( context )->select_chapter( static_cast< std::int32_t >( index ) );
+		};
+		bound = bound && m_dropdown.bind( ui, m_model, dropdown );
+		event( "details", []( void* context, const char* const*, std::size_t ) {
+			auto* screen      = static_cast< CmFinishScreen* >( context );
+			screen->m_details = !screen->m_details;
+			screen->publish( );
+		} );
+		event( "friends", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CmFinishScreen* >( context )->toggle_friends( );
+		} );
+		event( "jump", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t wr{ };
+			if( argument_number( arguments, count, wr ) )
+				static_cast< CmFinishScreen* >( context )->jump_board( wr != 0 );
+		} );
+		event( "scroll_board", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< CmFinishScreen* >( context );
+			std::int32_t first{ };
+			if( argument_number( arguments, count, first ) && screen->m_open && first != screen->m_first ) {
+				screen->show_window( first );
+				screen->publish( );
+			}
+		} );
+		event( "play_selected", []( void* context, const char* const*, std::size_t ) {
+			auto* screen     = static_cast< CmFinishScreen* >( context );
+			screen->m_column = static_cast< std::int32_t >( finish_column_t::levels );
+			screen->act_on_column( );
 		} );
 		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
@@ -182,6 +237,8 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::remove( ) {
+		m_dropdown.close( );
+		m_avatars.release( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_ui && m_model != invalid_model ) {
@@ -230,9 +287,23 @@ namespace p2sr::cm {
 		m_cursor  = view.m_index;
 		m_chapter = view.m_index >= 0 ? static_cast< std::int32_t >( chapter_of( cm_maps[ view.m_index ].m_file ) ) : 0;
 		m_column  = static_cast< std::int32_t >( finish_column_t::summary );
+		m_dropdown.close( );
+		m_details      = view.m_boards_problem;
+		m_split_cursor = 0;
+		m_run_rank     = 0;
+		m_friends.clear( );
+		const auto& callbacks = m_sources.m_actions;
+		m_steam               = m_sources.m_boards && callbacks.m_friend_ids && callbacks.m_friend_ids( callbacks.m_context, m_friends );
+		std::sort( m_friends.begin( ), m_friends.end( ) );
+		const char* start = m_sources.m_config ? m_sources.m_config->text( m_start ) : "pb";
+		m_start_wr        = std::strcmp( start, "wr" ) == 0;
+		m_friends_only    = m_steam && std::strcmp( start, "friends" ) == 0;
+		m_board_tab       = static_cast< std::int32_t >( finish_board_tab_t::leaderboard );
+		m_built_revision  = revision( );
 		build_levels( );
+		if( m_current < 0 )
+			m_cursor = -1;
 		build_board( );
-		m_built_revision = 0;
 		publish( );
 		if( m_open )
 			return true;
@@ -251,6 +322,13 @@ namespace p2sr::cm {
 
 	// closed by the player or an action: the game runs again.
 	void CmFinishScreen::close( ) {
+		m_dropdown.close( );
+		if( m_avatars.ready( ) ) {
+			for( auto& row : m_board_rows )
+				row.m_avatar[ 0 ] = '\0';
+			publish( );
+		}
+		m_avatars.release( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 		resume( );
@@ -279,11 +357,23 @@ namespace p2sr::cm {
 	// the chapter's chambers with their times, the cursor kept where it is
 	// listed, else on the chamber just run, else the first.
 	void CmFinishScreen::build_levels( ) {
+		chapter_label( chapter( ), m_choice.m_value );
 		m_levels.fill( { } );
-		m_level_count = m_sources.m_store ? build_rows( *m_sources.m_store, static_cast< std::size_t >( m_chapter ), nullptr, board( ), m_levels.data( ), m_levels.size( ) ) : 0;
+		m_level_count = m_sources.m_store ? build_rows( *m_sources.m_store, static_cast< std::size_t >( m_chapter ), nullptr, { }, m_levels.data( ), m_levels.size( ) ) : 0;
+		bool found    = false;
 		for( std::size_t row = 0; row < m_level_count; ++row ) {
-			if( m_levels[ row ].m_index == m_cursor )
-				return;
+			auto& level = m_levels[ row ];
+			if( level.m_index == m_current && m_view.m_new_pb ) {
+				level.m_has_pb = true;
+				copy_text( level.m_pb, m_view.m_time );
+			}
+			found = found || level.m_index == m_cursor;
+		}
+		if( found )
+			return;
+		if( !m_level_count ) {
+			m_cursor = m_current;
+			return;
 		}
 
 		m_cursor = -1;
@@ -293,99 +383,6 @@ namespace p2sr::cm {
 		}
 		if( m_cursor < 0 && m_level_count > 0 )
 			m_cursor = m_levels[ 0 ].m_index;
-	}
-
-	// the board of the chamber just run, in the view that is shown. its
-	// rows tell the run's place, which the summary's rank then shows.
-	void CmFinishScreen::build_board( ) {
-		const cm_actions_t& browser = m_sources.m_browser;
-		m_panel                     = { };
-		m_board_head[ 0 ]           = '\0';
-		m_board_note[ 0 ]           = '\0';
-		m_run_rank                  = 0;
-		m_board_count               = 0;
-		m_spark_count               = 0;
-		m_spark_note[ 0 ]           = '\0';
-		m_has_spark                 = false;
-		m_has_board                 = false;
-		if( m_view.m_index < 0 ) {
-			copy_text( m_board_note, "This chamber isn't on the boards" );
-			return;
-		}
-
-		const cm_map_t& map = cm_maps[ m_view.m_index ];
-		build_spark( map );
-		if( !browser.m_board_panel ) {
-			copy_text( m_board_note, "The boards are off" );
-			return;
-		}
-
-		browser.m_board_panel( browser.m_context, map.m_file, m_panel );
-		copy_text( m_board_head, m_panel.m_rank );
-
-		// the run's place, whichever view shows.
-		finish_board_row_t around[ max_finish_board_rows ];
-		build_around_rows( m_panel, m_view.m_ticks, m_view.m_new_pb, around, max_finish_board_rows, m_run_rank );
-		if( m_run_rank > 0 && m_view.m_saved && m_view.m_new_pb )
-			display::format_rank( m_run_rank, m_view.m_rank, sizeof( m_view.m_rank ) );
-
-		m_board_tab = static_cast< std::int32_t >( finish_board_tab_t::around );
-		fill_board_rows( );
-		if( m_panel.m_count == 0 )
-			copy_text( m_board_note, m_panel.m_loading ? "Loading the board" : m_panel.m_note[ 0 ] ? m_panel.m_note
-			                                                                                       : "The board has no runs for this chamber yet" );
-		else
-			copy_text( m_board_note, m_panel.m_note );
-	}
-
-	// the shown view's rows, with the cursor on this run (Around me) or the
-	// player's own place.
-	void CmFinishScreen::fill_board_rows( ) {
-		if( m_board_tab == static_cast< std::int32_t >( finish_board_tab_t::top ) )
-			m_board_count = build_top_rows( m_panel, m_board_rows.data( ), m_board_rows.size( ) );
-		else {
-			std::int32_t rank{ };
-			m_board_count = build_around_rows( m_panel, m_view.m_ticks, m_view.m_new_pb, m_board_rows.data( ), m_board_rows.size( ), rank );
-		}
-		m_has_board = m_board_count > 0;
-		reset_board_cursor( );
-	}
-
-	void CmFinishScreen::reset_board_cursor( ) {
-		m_board_cursor = 0;
-		for( std::size_t row = 0; row < m_board_count; ++row ) {
-			if( m_board_rows[ row ].m_you ) {
-				m_board_cursor = static_cast< std::int32_t >( row );
-				return;
-			}
-		}
-	}
-
-	// the sparkline: the chamber's PB history, local and board PBs merged.
-	void CmFinishScreen::build_spark( const cm_map_t& map ) {
-		if( !m_sources.m_store )
-			return;
-
-		std::array< pb_t, max_history_sources >        local{ };
-		std::array< pb_record_t, max_history_sources > from_board{ };
-		std::array< pb_record_t, max_pb_bars + 1 >     merged{ };
-		const board_source_t                           source      = board( );
-		const std::size_t                              local_count = m_sources.m_store->pb_history( map.m_file, timer::cm_category, local.data( ), local.size( ) );
-		const std::size_t                              board_count = source.m_history ? source.m_history( source.m_context, map.m_file, from_board.data( ), from_board.size( ) ) : 0;
-		std::size_t                                    records     = merge_history( local.data( ), local_count, from_board.data( ), board_count, merged.data( ) + 1, merged.size( ) - 1 );
-		// a new PB is the newest, whether or not the store has it yet.
-		if( m_view.m_new_pb && ( records == 0 || merged[ 1 ].m_ticks != m_view.m_ticks ) ) {
-			merged[ 0 ] = { m_view.m_ticks, 0, false, true };
-			++records;
-		} else {
-			std::copy( merged.begin( ) + 1, merged.begin( ) + 1 + static_cast< std::ptrdiff_t >( records ), merged.begin( ) );
-		}
-		m_spark_count = build_pb_bars( merged.data( ), records, m_spark.data( ), m_spark.size( ) );
-		m_has_spark   = m_spark_count > 1;
-		if( !m_has_spark )
-			return;
-
-		std::snprintf( m_spark_note, sizeof( m_spark_note ), "%u PBs \xC2\xB7 %s to %s", static_cast< unsigned >( m_spark_count ), m_spark[ 0 ].m_time, m_spark[ m_spark_count - 1 ].m_time );
 	}
 
 	void CmFinishScreen::set_column( std::int32_t column ) {
@@ -407,28 +404,34 @@ namespace p2sr::cm {
 		m_chapter = chapter;
 		m_cursor  = -1;
 		build_levels( );
+		select_level( m_cursor );
+	}
+
+	void CmFinishScreen::select_level( std::int32_t index ) {
+		m_cursor    = index;
+		m_column    = static_cast< std::int32_t >( finish_column_t::levels );
+		m_board_tab = static_cast< std::int32_t >( finish_board_tab_t::leaderboard );
+		build_board( );
 		publish( );
 	}
 
 	void CmFinishScreen::pick_level( std::int32_t index ) {
 		for( std::size_t row = 0; row < m_level_count; ++row ) {
-			if( m_levels[ row ].m_index == index && index != m_cursor ) {
-				m_cursor = index;
-				m_column = static_cast< std::int32_t >( finish_column_t::levels );
-				publish( );
+			if( m_levels[ row ].m_index == index ) {
+				select_level( index );
 				return;
 			}
 		}
-		if( index == m_cursor )
-			set_column( static_cast< std::int32_t >( finish_column_t::levels ) );
 	}
 
 	void CmFinishScreen::set_board_tab( std::int32_t tab ) {
 		if( tab < 0 || tab >= tab_count || tab == m_board_tab )
 			return;
 
-		m_board_tab = tab;
-		fill_board_rows( );
+		m_board_tab    = tab;
+		m_column       = static_cast< std::int32_t >( finish_column_t::board );
+		m_split_cursor = 0;
+		build_board( );
 		publish( );
 	}
 
@@ -436,7 +439,7 @@ namespace p2sr::cm {
 		if( row < 0 || static_cast< std::size_t >( row ) >= m_board_count )
 			return;
 
-		m_board_cursor = row;
+		m_board_cursor = m_first + row;
 		m_column       = static_cast< std::int32_t >( finish_column_t::board );
 		publish( );
 	}
@@ -447,17 +450,21 @@ namespace p2sr::cm {
 			for( std::size_t row = 0; row < m_level_count; ++row ) {
 				const std::size_t next = row + static_cast< std::size_t >( step );
 				if( m_levels[ row ].m_index == m_cursor && next < m_level_count ) {
-					m_cursor = m_levels[ next ].m_index;
-					publish( );
+					select_level( m_levels[ next ].m_index );
 					return;
 				}
 			}
 		} else if( m_column == static_cast< std::int32_t >( finish_column_t::board ) ) {
-			const std::int32_t next = m_board_cursor + step;
-			if( next >= 0 && static_cast< std::size_t >( next ) < m_board_count ) {
-				m_board_cursor = next;
-				publish( );
+			if( board_tab( ) == finish_board_tab_t::splits ) {
+				const auto next = m_split_cursor + step;
+				if( next >= 0 && static_cast< std::size_t >( next ) < m_view.m_split_count ) {
+					m_split_cursor = next;
+					publish( );
+				}
+				return;
 			}
+			focus_place( m_board_cursor + step, true );
+			publish( );
 		}
 	}
 
@@ -473,18 +480,18 @@ namespace p2sr::cm {
 				leave( m_cursor );
 			break;
 		case finish_column_t::board: {
-			if( m_board_cursor < 0 || static_cast< std::size_t >( m_board_cursor ) >= m_board_count )
+			if( m_board_cursor < m_first || static_cast< std::size_t >( m_board_cursor - m_first ) >= m_board_count )
 				break;
 
-			const finish_board_row_t& row = m_board_rows[ static_cast< std::size_t >( m_board_cursor ) ];
-			if( row.m_run )
+			const finish_board_row_t& row = m_board_rows[ static_cast< std::size_t >( m_board_cursor - m_first ) ];
+			if( row.m_run && runner < 0 )
 				activate( finish_action_t::watch );
-			else if( !row.m_has_demo || !m_sources.m_browser.m_watch_run )
+			else if( !row.m_has_demo || !m_sources.m_actions.m_watch_board )
 				notice( "This run has no demo to watch" );
 			else {
 				const bool own = runner >= 0 && runner < 2 && row.m_coop && row.m_has_runner_demo[ runner ];
-				m_watch_row    = row.m_row;
-				m_watch_runner = own ? runner : row.m_runner;
+				m_watch_map    = m_cursor;
+				m_watch_demo   = own ? row.m_runner_demo[ runner ] : row.m_demo;
 				leave( board_watch_after_leave );
 			}
 			break;
@@ -497,6 +504,13 @@ namespace p2sr::cm {
 
 	void CmFinishScreen::key( std::int32_t key ) {
 		switch( key ) {
+		case ui_key::space:
+			m_dropdown.open( m_choice.m_id );
+			break;
+		case ui_key::i:
+			m_details = !m_details;
+			publish( );
+			break;
 		case ui_key::r:
 			activate( finish_action_t::restart );
 			break;
@@ -600,23 +614,19 @@ namespace p2sr::cm {
 		}
 	}
 
-	// the boards' answers and the store's changes show in the columns once.
+	std::uint32_t CmFinishScreen::revision( ) const {
+		const auto& browser = m_sources.m_browser;
+		return ( browser.m_board_revision ? browser.m_board_revision( browser.m_context ) : 0 ) + ( m_sources.m_store ? m_sources.m_store->revision( ) : 0 );
+	}
+
 	void CmFinishScreen::refresh_boards( ) {
-		const cm_actions_t& browser  = m_sources.m_browser;
-		const std::uint32_t revision = ( browser.m_board_revision ? browser.m_board_revision( browser.m_context ) : 0 ) + ( m_sources.m_store ? m_sources.m_store->revision( ) : 0 );
-		if( revision == m_built_revision )
+		const auto current = revision( );
+		if( current == m_built_revision )
 			return;
 
-		const bool first = m_built_revision == 0;
-		m_built_revision = revision;
-		if( first )
-			return;
-
-		const std::int32_t tab = m_board_tab;
+		m_built_revision = current;
 		build_levels( );
-		build_board( );
-		m_board_tab = tab;
-		fill_board_rows( );
+		build_board( true );
 		publish( );
 	}
 
@@ -632,6 +642,10 @@ namespace p2sr::cm {
 			return;
 		}
 		screen->refresh_boards( );
+		if( screen->m_avatars.tick( event.m_frame_time ) ) {
+			screen->show_avatars( );
+			screen->publish( );
+		}
 		if( !screen->m_holding || !actions.m_paused )
 			return;
 
@@ -676,9 +690,9 @@ namespace p2sr::cm {
 			else
 				screen->notice( "The demo couldn't play" );
 		} else if( next == board_watch_after_leave ) {
-			const cm_actions_t& browser = screen->m_sources.m_browser;
-			const std::int32_t  index   = screen->m_view.m_index;
-			if( browser.m_watch_run && index >= 0 && browser.m_watch_run( browser.m_context, cm_maps[ index ].m_file, screen->m_watch_row, screen->m_watch_runner ) )
+			const char* map    = cm_maps[ screen->m_watch_map ].m_file;
+			const bool  played = actions.m_watch_board( actions.m_context, map, screen->m_watch_demo );
+			if( played )
 				screen->m_watch_list = screen->m_chamber_list;
 			else
 				screen->notice( "The demo couldn't play" );

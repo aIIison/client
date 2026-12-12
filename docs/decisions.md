@@ -24,6 +24,23 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · betsruner · Open layout for the challenge mode finish screen
+
+**Decision:** Keep the completed run visible while players compare friends' times and
+choose a chamber. Use one open layout with a shared header and action row.
+
+**Means:** The chamber list stays beside the Leaderboard and Splits tabs. Selecting a
+chamber updates the board and Play action. The header and Splits stay on the completed
+run. The chapter title aligns with the chamber numbers and the chevron with the PB
+times. The table shows gaps beside each time and omits the repeated comparison below it.
+
+**Decision:** Use one scrollable leaderboard with fixed column headings. Highlight
+friends, allow filtering to friends and provide jumps to the PB and world record.
+
+**Means:** Settings under Leaderboards offers Around my PB, World record and Friends
+only as starting views. The default centres the PB and falls back to the top when the
+player has no PB. Using the controls on the results screen leaves the preference intact.
+
 ### 2026-12-12 · maintainer · Screens fill the width again; a larger Settings nav; one-line coop board rows
 **Decision:** The width caps of the entry below went too far and left empty space. The scale and
 the fixed side panels stay, but the lists, the Settings page and the Fullgame card take the width

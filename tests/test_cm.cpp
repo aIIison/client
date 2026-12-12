@@ -1,4 +1,5 @@
 #include "attempts/attempts.h"
+#include "boards/boards.h"
 #include "chamber_backdrop.h"
 #include "cm/chamber_panel.h"
 #include "cm/cm_finish_board.h"
@@ -21,7 +22,9 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <vector>
 #include <thread>
 
 namespace p2sr::tests {
@@ -944,110 +947,167 @@ namespace p2sr::tests {
 			return all;
 		}
 
-		// a board row of a made-up board: its place, time in ticks and demo.
-		boards::board_row_t fake_row( std::int32_t place, std::int32_t ticks, const char* name, bool demo, bool you, bool gap_before ) {
-			boards::board_row_t row{ };
-			row.m_entry = place - 1;
-			row.m_place = place;
-			row.m_ticks = ticks;
-			copy_text( row.m_name, name );
-			std::snprintf( row.m_time, sizeof( row.m_time ), "%d", ticks );
-			row.m_you           = you;
-			row.m_gap_before    = gap_before;
-			row.m_has_demo[ 0 ] = demo;
-			return row;
-		}
-
-		// the top ten (places 1 to 10, 1000 to 1090 ticks), then the player's
-		// place 74 (1464 ticks) with two places either side after a gap.
-		boards::board_panel_t fake_panel( ) {
-			boards::board_panel_t panel{ };
-			for( std::int32_t place = 1; place <= 10; ++place )
-				panel.m_rows[ panel.m_count++ ] = fake_row( place, 1000 + ( place - 1 ) * 10, "top", place != 3, false, false );
-			panel.m_rows[ panel.m_count++ ] = fake_row( 72, 1450, "near", true, false, true );
-			panel.m_rows[ panel.m_count++ ] = fake_row( 73, 1457, "near", true, false, false );
-			panel.m_rows[ panel.m_count++ ] = fake_row( 74, 1464, "you", true, true, false );
-			panel.m_rows[ panel.m_count++ ] = fake_row( 75, 1470, "near", true, false, false );
-			panel.m_rows[ panel.m_count++ ] = fake_row( 76, 1480, "near", true, false, false );
-			for( std::size_t row = 0; row < panel.m_count; ++row )
-				panel.m_rows[ row ].m_row = static_cast< std::int32_t >( row );
-			return panel;
-		}
-
-		// the finish board's views: Top is the first places; Around me puts the
-		// run at its rank among its neighbours, in place of the player's old
-		// place for a new PB, beside it for a slower run, and says nothing
-		// where the board's rows don't reach.
 		bool test_cm_finish_board( ) {
-			const boards::board_panel_t panel = fake_panel( );
-
-			cm::finish_board_row_t top[ cm::max_finish_board_rows ];
-			const std::size_t      top_count = cm::build_top_rows( panel, top, cm::max_finish_board_rows );
-			const bool             top_ok    = top_count == 10 && text_is( top[ 0 ].m_rank, "#1" ) && text_is( top[ 9 ].m_rank, "#10" ) && top[ 3 ].m_has_demo && !top[ 2 ].m_has_demo;
-
-			// a new PB of 1460 takes the old place 74 (1464) and the rows below stay.
-			cm::finish_board_row_t rows[ cm::max_finish_board_rows ];
-			std::int32_t           rank  = -1;
-			std::size_t            count = cm::build_around_rows( panel, 1460, true, rows, cm::max_finish_board_rows, rank );
-			const bool             pb    = rank == 74 && count == 5 && text_is( rows[ 0 ].m_rank, "#72" ) && !rows[ 0 ].m_gap_before && text_is( rows[ 2 ].m_rank, "#74" ) && rows[ 2 ].m_run && rows[ 2 ].m_row == -1 &&
-			                text_is( rows[ 3 ].m_rank, "#75" ) && !rows[ 3 ].m_you && text_is( rows[ 4 ].m_rank, "#76" );
-
-			// the same time not being a PB: it is placed beside the old place, which stays.
-			count             = cm::build_around_rows( panel, 1460, false, rows, cm::max_finish_board_rows, rank );
-			const bool slower = rank == 74 && count == 6 && rows[ 2 ].m_run && text_is( rows[ 2 ].m_rank, "#74" ) && text_is( rows[ 3 ].m_rank, "#75" ) && rows[ 3 ].m_you && text_is( rows[ 4 ].m_rank, "#76" );
-
-			// a time in the top places pushes the others down; one between the
-			// top and the player's place isn't placed.
-			count          = cm::build_around_rows( panel, 995, true, rows, cm::max_finish_board_rows, rank );
-			const bool win = rank == 1 && count == 4 && rows[ 0 ].m_run && text_is( rows[ 0 ].m_rank, "#1" ) && text_is( rows[ 1 ].m_rank, "#2" ) && text_is( rows[ 3 ].m_rank, "#4" );
-			count          = cm::build_around_rows( panel, 1300, true, rows, cm::max_finish_board_rows, rank );
-			const bool gap = rank == 0 && count == 4 && rows[ 0 ].m_run && text_is( rows[ 0 ].m_rank, dash ) && rows[ 1 ].m_gap_before && text_is( rows[ 1 ].m_rank, "#73" );
-
-			// a whole short board: a run slower than all is last.
-			boards::board_panel_t small{ };
-			small.m_rows[ small.m_count++ ] = fake_row( 1, 500, "a", true, false, false );
-			small.m_rows[ small.m_count++ ] = fake_row( 2, 520, "b", false, false, false );
-			count                           = cm::build_around_rows( small, 600, false, rows, cm::max_finish_board_rows, rank );
-			const bool            whole     = rank == 3 && count == 3 && rows[ 2 ].m_run && text_is( rows[ 2 ].m_rank, "#3" );
-			boards::board_panel_t empty{ };
-			count             = cm::build_around_rows( empty, 600, true, rows, cm::max_finish_board_rows, rank );
-			const bool nobody = rank == 1 && count == 1 && rows[ 0 ].m_run;
-
 			// the sparkline: oldest first, the newest PB marked, the fastest the shortest.
 			const cm::pb_record_t records[]{ { 1400, 300, true, false }, { 1450, 200, true, false }, { 1500, 100, true, false } };
 			cm::finish_bar_t      bars[ cm::max_pb_bars ];
 			const std::size_t     bar_count = cm::build_pb_bars( records, 3, bars, cm::max_pb_bars );
 			const bool            spark     = bar_count == 3 && bars[ 0 ].m_height > bars[ 1 ].m_height && bars[ 1 ].m_height > bars[ 2 ].m_height && bars[ 2 ].m_pb && !bars[ 0 ].m_pb;
 
-			const bool results[]{ top_ok, pb, slower, win, gap, whole, nobody, spark };
-			bool       all = true;
-			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
-				if( !results[ index ] )
-					std::printf( "  finish board check %zu failed\n", index );
-				all = all && results[ index ];
-			}
-			return all;
+			return spark;
 		}
 
-		// what the level select and board columns asked for.
-		struct finish_browser_t {
-			std::string m_log;
-		};
+		leaderboard::board_entry_t finish_entry( const char* id, std::int32_t score, std::int32_t rank ) {
+			leaderboard::board_entry_t entry{ };
+			entry.m_rank         = rank;
+			entry.m_score        = score;
+			entry.m_runner_count = 1;
+			copy_text( entry.m_runners[ 0 ].m_profile, id );
+			copy_text( entry.m_runners[ 0 ].m_name, "Same name" );
+			entry.m_runners[ 0 ].m_demo_id = 500 + rank;
+			return entry;
+		}
 
-		// the screen's columns: the level select lists the chapter with
-		// its times, the cursor moves with the arrows and Enter loads the
-		// chamber from the menu; the chapter changes with Page Down; Around me
-		// opens with the run at its rank and Tab shows Top; Enter on a row
-		// with a demo watches it from the menu; with no boards it says why.
+		bool test_cm_finish_friends( ) {
+			std::vector< leaderboard::board_entry_t > entries;
+			for( int i = 1; i <= 20; ++i )
+				entries.push_back( finish_entry( std::to_string( i ).c_str( ), 1000 + 100 * i, i ) );
+
+			// Local PB replaces the slower board PB. Ties share a friend rank.
+			const std::vector< std::uint64_t > ids{ 11, 12, 13, 14, 15, 16, 17, 18, 19 };
+			cm::finish_list_t                  list;
+			const auto&                        rows = list.m_places;
+			cm::build_finish_list( list, entries, "20", ids, 1320, true );
+			if( rows.size( ) != 10 || list.m_global_rank != 12 || rows[ 0 ].m_profile != 11 || list.m_own != 1 || rows[ 1 ].m_entry >= 0 ||
+			    rows[ 1 ].m_ticks != 1320 || rows[ 2 ].m_rank != 2 || rows[ 3 ].m_rank != 4 || !list.m_has_friends )
+				return false;
+			cm::build_finish_list( list, entries, "20", ids, no_time, false );
+			if( rows.size( ) != 20 || rows[ 0 ].m_friend || !rows[ 18 ].m_friend || list.m_own != 19 ||
+			    cm::finish_row( rows.back( ), entries, no_time ).m_demo != 520 || rows.back( ).m_rank != 20 )
+				return false;
+
+			// Both partners qualify, but a team appears once. Prefer the friend's demo when available.
+			entries             = { finish_entry( "11", 1200, 1 ) };
+			auto& team          = entries.front( );
+			team.m_runner_count = 2;
+			copy_text( team.m_runners[ 1 ].m_profile, "12" );
+			copy_text( team.m_runners[ 1 ].m_name, "Partner" );
+			cm::build_finish_list( list, entries, "", { 12 }, no_time, true );
+			if( rows.size( ) != 1 || rows[ 0 ].m_profile != 12 || cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 501 )
+				return false;
+			team.m_runners[ 1 ].m_demo_id = 888;
+			cm::build_finish_list( list, entries, "", ids, no_time, true );
+			if( rows.size( ) != 1 )
+				return false;
+			const auto pair = cm::finish_row( rows[ 0 ], entries, no_time );
+			if( !pair.m_coop || pair.m_demo != 501 || pair.m_runner_demo[ 0 ] != 501 || pair.m_runner_demo[ 1 ] != 888 ||
+			    !pair.m_has_runner_demo[ 0 ] || !pair.m_has_runner_demo[ 1 ] || !text_is( pair.m_runners[ 1 ], "Partner" ) )
+				return false;
+			cm::build_finish_list( list, entries, "12", ids, no_time, true );
+			if( rows.size( ) != 1 || list.m_has_friends || !rows[ 0 ].m_you || cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 888 )
+				return false;
+			cm::build_finish_list( list, { finish_entry( "11bad", 1300, 1 ) }, "", ids, no_time, true );
+			return rows.empty( ) && !list.m_has_friends;
+		}
+
+		bool test_cm_finish_tabs( ) {
+			cm_store_t store;
+			auto       boards = std::make_unique< boards::Boards >( );
+			if( !store.fill( ) || !boards->install( { } ) )
+				return false;
+			boards->set_steam_id( 10 );
+			const auto set = [ & ]( const char* map, const char* id ) {
+				boards->set_board( map, { finish_entry( id, 2300, 1 ) }, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+			};
+			set( "sp_a1_intro3", "11" );
+			set( "sp_a1_intro4", "12" );
+			Ui                 ui;
+			Events             events;
+			cm::CmFinishScreen screen;
+			cm::cm_actions_t   browser{ };
+			browser.m_context     = boards.get( );
+			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+				static_cast< boards::Boards* >( context )->panel( map, panel );
+			};
+			browser.m_board_revision = []( void* context ) {
+				return static_cast< boards::Boards* >( context )->revision( );
+			};
+			cm::finish_actions_t actions{ };
+			actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
+				ids = { 12, 11 };
+				return true;
+			};
+			Config config;
+			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ), &config } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 1320;
+			input.m_previous_pb = 1464;
+			input.m_saved       = false;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			if( !screen.open( view, true ) || screen.board_tab( ) != cm::finish_board_tab_t::leaderboard || screen.friends_only( ) || screen.board_cursor( ) != 1 || screen.board_count( ) != 2 ||
+			    screen.board_rows( )[ 0 ].m_profile != 11 || screen.board_rows( )[ 1 ].m_ticks != input.m_previous_pb )
+				return false;
+
+			const auto setting = config.find( cm::board_start_setting( ).m_name );
+			if( !config.set_text( setting, "wr" ) || !screen.open( view, true ) || screen.board_cursor( ) != 0 )
+				return false;
+			screen.jump_board( false );
+			if( screen.board_cursor( ) != 1 || !config.set_text( setting, "friends" ) || !screen.open( view, true ) || !screen.friends_only( ) )
+				return false;
+			screen.jump_board( true );
+			if( screen.friends_only( ) || screen.board_cursor( ) != 0 || !text_is( config.text( setting ), "friends" ) )
+				return false;
+			screen.toggle_friends( );
+			screen.pick_level( 3 );
+			if( screen.board_cursor( ) != 0 || screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_profile != 12 )
+				return false;
+			set( "sp_a1_intro4", "11" );
+			game_state_t state{ };
+			copy_text( state.m_map, input.m_map );
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			if( screen.cursor( ) != 3 || screen.board_rows( )[ 0 ].m_profile != 11 )
+				return false;
+			screen.key( ui_key::tab );
+			if( screen.board_tab( ) != cm::finish_board_tab_t::splits || screen.board_count( ) || !text_is( screen.view( ).m_name, "Portal Gun" ) || screen.view( ).m_ticks != input.m_ticks )
+				return false;
+			screen.key( ui_key::tab );
+			if( screen.board_tab( ) != cm::finish_board_tab_t::leaderboard || !screen.friends_only( ) || screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_run )
+				return false;
+
+			// No PB or matching friends here. WR still opens the full board.
+			set( "sp_a1_intro5", "77" );
+			screen.pick_level( 4 );
+			if( screen.board_count( ) != 0 )
+				return false;
+			screen.jump_board( true );
+			if( screen.friends_only( ) || screen.board_count( ) != 1 )
+				return false;
+			screen.close( );
+			return screen.open( view, true ) && screen.friends_only( ) && screen.board_cursor( ) == 1;
+		}
+
+		// Selection, scrolling a full board and watching a demo on another chamber.
 		bool test_cm_finish_columns( ) {
 			cm_store_t store;
 			if( !store.fill( ) )
 				return false;
 
-			Ui                   ui;
-			Events               events;
-			finish_log_t         log;
-			finish_browser_t     browser_log;
+			Ui           ui;
+			Events       events;
+			finish_log_t log;
+			auto         boards = std::make_unique< boards::Boards >( );
+			if( !boards->install( { } ) )
+				return false;
+			std::vector< leaderboard::board_entry_t > entries;
+			for( int rank = 1; rank <= 120; ++rank )
+				entries.push_back( finish_entry( std::to_string( rank ).c_str( ), 1695 + rank * 10, rank ) );
+			entries[ 2 ].m_runners[ 0 ].m_demo_id = 0;
+			for( const char* map : { "sp_a1_intro3", "sp_a1_intro4" } )
+				boards->set_board( map, entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
 			actions.m_context = &log;
@@ -1061,15 +1121,15 @@ namespace p2sr::tests {
 				return finish_action( context, "leave" );
 			};
 			cm::cm_actions_t browser{ };
-			browser.m_context     = &log;
 			browser.m_board       = fake_board;
-			browser.m_board_panel = []( void*, const char*, boards::board_panel_t& panel ) {
-				panel = fake_panel( );
+			browser.m_context     = boards.get( );
+			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+				static_cast< boards::Boards* >( context )->panel( map, panel );
 			};
-			browser.m_watch_run = []( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-				return finish_action( context, ( std::string( "watch " ) + map + " " + std::to_string( row ) + " " + std::to_string( runner ) ).c_str( ) );
+			actions.m_watch_board = []( void* context, const char* map, std::int64_t demo ) {
+				return finish_action( context, ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
 			};
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser } ) )
+			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
 				return false;
 
 			cm::finish_input_t input{ };
@@ -1098,7 +1158,7 @@ namespace p2sr::tests {
 			// where there are any, and the run at its place on the board.
 			const bool opened = screen.open( view, true ) && screen.chapter( ) == 0 && screen.level_count( ) == 9 && screen.cursor( ) == 2 &&
 			                    text_is( screen.levels( )[ 1 ].m_pb, "9.41" ) && text_is( screen.levels( )[ 3 ].m_pb, dash ) && screen.run_rank( ) == 74 &&
-			                    screen.board_tab( ) == cm::finish_board_tab_t::around && screen.board_count( ) == 5 && screen.board_rows( )[ screen.board_cursor( ) ].m_run &&
+			                    screen.board_tab( ) == cm::finish_board_tab_t::leaderboard && screen.board_total( ) == 121 && screen.board_count( ) == cm::max_finish_board_rows && screen.board_rows( )[ screen.board_cursor( ) - screen.board_first( ) ].m_run &&
 			                    text_is( screen.view( ).m_rank, "#74" );
 
 			// the cursor moves in the level select only while it has the focus.
@@ -1131,11 +1191,15 @@ namespace p2sr::tests {
 			screen.key( ui_key::page_up );
 			const bool back = screen.chapter( ) == 0 && screen.cursor( ) == 2;
 
-			// the board: Tab shows the top places; Enter on a row with a demo
-			// leaves the map and watches it from the menu, one without says so.
 			screen.open( view, true );
-			screen.key( ui_key::tab );
-			const bool top = screen.board_tab( ) == cm::finish_board_tab_t::top && screen.board_count( ) == 10;
+			screen.jump_board( true );
+			for( int i = 0; i < 80; ++i )
+				screen.key( ui_key::down );
+			const bool scrolled = screen.board_cursor( ) == 80 && screen.board_first( ) > 0;
+			screen.jump_board( false );
+			const bool centred = screen.board_cursor( ) == 73;
+			screen.pick_level( 3 );
+			const bool top = scrolled && centred && screen.board_cursor( ) == 0 && screen.board_total( ) == 120;
 			screen.key( ui_key::right );
 			screen.key( ui_key::right );
 			screen.key( ui_key::down );
@@ -1149,7 +1213,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool watch_leaves = !screen.showing( ) && log.m_log == "leave;";
 			to_menu( );
-			const bool watched = log.m_log == "leave;watch sp_a1_intro3 3 0;" && screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			const bool watched = log.m_log == "leave;watch sp_a1_intro4 504;" && screen.take_watch_list( ) == cm::chamber_list_t::browser;
 
 			// a coop guest can't pick a chamber: its host does.
 			input.m_map        = "mp_coop_doors";
@@ -1382,6 +1446,8 @@ namespace p2sr::tests {
 		    { "cm finish screen", test_cm_finish_screen },
 		    { "cm finish pause", test_cm_finish_pause },
 		    { "cm finish board", test_cm_finish_board },
+		    { "cm finish friends", test_cm_finish_friends },
+		    { "cm finish tabs", test_cm_finish_tabs },
 		    { "cm finish columns", test_cm_finish_columns },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },

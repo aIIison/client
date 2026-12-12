@@ -1,5 +1,6 @@
 #include "sample_settings.h"
 
+#include "cm/cm_finish_board.h"
 #include "console/console.h"
 #include "game_options/cvar_rows.h"
 #include "recorded_partner/recorded_partner.h"
@@ -45,6 +46,7 @@ namespace p2sr::sandbox {
 	}
 
 	void add_sample_settings( Config& config ) {
+		config.add( cm::board_start_setting( ) );
 		// the client's own settings besides the feature rows, as its features
 		// add them (labels, sections, types), so Settings' pages look as in
 		// the game. key codes are the engine's: 29 is S. the client's own

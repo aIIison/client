@@ -206,6 +206,10 @@ namespace p2sr::boards {
 		// a demo, or while another download runs.
 		bool watch( const char* map, std::int32_t row, std::int32_t runner );
 
+		// The finish screen filters the full answer locally. Borrowed until the next poll.
+		const std::vector< leaderboard::board_entry_t >* entries( const char* map );
+		bool                                             watch_demo( const char* map, std::int64_t demo );
+
 		// Watch PB demo (#718): the player's own run on the board, where it is
 		// faster than the local PB demo (no_time without one) and has a demo.
 		// plays like watch( ); when the download fails, the local one plays

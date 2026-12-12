@@ -97,6 +97,13 @@ namespace p2sr::cm {
 		std::int32_t m_attempts;
 	};
 
+	// one shared dropdown row (chapter selection or split comparison).
+	struct choice_row_t {
+		std::int32_t m_id;           // the dropdown owner
+		char         m_value[ 64 ];  // its current entry's label
+		std::int32_t m_entry;        // its current entry; -1 for none
+	};
+
 	// one chapter pill.
 	struct chapter_tab_t {
 		std::int32_t m_index;  // into cm_chapters

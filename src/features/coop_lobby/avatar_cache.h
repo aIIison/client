@@ -87,7 +87,7 @@ namespace p2sr::coop_lobby {
 		images_t                        m_images{ ui_images( ) };
 		std::array< entry_t, capacity > m_entries{ };
 		std::size_t                     m_count{ };
-		std::uint32_t                   m_serial{ };  // a new image name per picture, so a freed name is never shown again
+		inline static std::uint32_t     m_serial{ };  // image names are shared across screens on the game thread
 		float                           m_wait{ };
 		lobby_avatar_t                  m_scratch{ };  // what Steam copies a picture into
 	};
