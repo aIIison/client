@@ -37,6 +37,7 @@
 #include "viewmodel_restore.h"
 #include "viewmodel_shadow.h"
 #include "viewmodel_sway.h"
+#include "mixgroup_mute.h"
 #include "xinput_throttle.h"
 
 #include <cstddef>
@@ -57,7 +58,7 @@ namespace p2sr {
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
 	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
 	// frametime_uncap (#579), coop_spawn_fix (#624) and
-	// ss_fullscreen_active (#772), crosshair_scale (#773), fixes
+	// ss_fullscreen_active (#772), crosshair_scale (#773), dialogue_mute (#1060), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -69,7 +70,7 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
 		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
 		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
-		       index == static_cast< std::size_t >( feature_t::crosshair_scale );
+		       index == static_cast< std::size_t >( feature_t::crosshair_scale ) || index == static_cast< std::size_t >( feature_t::dialogue_mute );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -259,6 +260,9 @@ namespace p2sr {
 
 		// the input system's wait for input while the window isn't focused (#563).
 		NoFocusSleep m_no_focus_sleep;
+
+		// the voice lines' mix groups, silenced at the mixer (#1060).
+		MixgroupMute m_dialogue_mute;
 
 		// the engine's 1 ms frame time floor, skipped while a level runs (#579).
 		FrametimeUncap m_frametime_uncap;

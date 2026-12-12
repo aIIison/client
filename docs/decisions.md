@@ -48,6 +48,20 @@ placed in a box as tall as the board. Vendored RmlUi gains layout boundaries
 (`third_party/rmlui/P2SR_PATCHES.md`), so a rebound row lays out alone. `<icon-button tip="...">`
 (`ui/icon_button.*`) replaces the per-button `.icon-tip` markup on every screen.
 
+### 2026-12-11 · maintainer · Dialogue mute is a native Settings row
+**Decision:** Muting the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and
+the potato) is a row in Settings, done inside the engine's mixer rather than through
+`snd_setmixer` and `snd_disable_mixer_duck` commands wherever that's possible. It changes only
+what is heard: scenes, captions and their timing stay as they are, and switching it off mid-line
+brings back the rest of the line. It counts as `allowed` only if it does exactly what the
+approved console route does; otherwise it is `pending_approval`.
+**Means:** #1060: the `dialogue_mute` row (Audio page, Volume section), `engine/mixgroup_mute`
+(the voice channels painted at volume 0 and left out of ducking) and
+[re/dialogue_mute.md](re/dialogue_mute.md). It doesn't equal the console route (which leaves the lines
+faintly audible at 1% and turns off all ducking, including the tractor beam, gel and music
+layers), so it is `pending_approval` and listed for the verifiers in [verification.md](verification.md). The
+wiki's Audio page names it.
+
 ### 2026-12-12 · maintainer · Coop splits compare each player, shown as colour-only pills
 **Decision:** In coop, each split row compares every player against the same player's split in
 the comparison (PB, WR, best segments or a chosen board run). The row's time and delta are for

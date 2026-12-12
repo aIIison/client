@@ -2,6 +2,7 @@
 
 #include "client.h"
 #include "console.h"
+#include "dialogue_mute/dialogue_mute.h"
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
 #include "game_profile.h"
@@ -165,6 +166,11 @@ namespace p2sr {
 		require( m_no_focus_sleep.install( m_modules ), ported.sleep_until_input_slot
 		                                                    ? "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an unfocused game still slows down"
 		                                                    : "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" );
+		// the voice lines' mix groups at the mixer (#1060).
+		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
+		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),
+		         game::portal2_engine_signatures( ).sound_mix_channels ? "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found on this build; voice lines play as the game has them"
+		                                                               : "dialogue_mute: not ported to this OS yet; voice lines play as the game has them" );
 		// the frame time floor above 1000 fps (#579, Linux #581).
 		require( m_frametime_uncap.install( m_modules ), ported.frametime_floor
 		                                                     ? "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps game time runs ahead of real time"
@@ -308,6 +314,7 @@ namespace p2sr {
 		m_viewmodel_shadow.remove( );
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );
+		m_dialogue_mute.remove( );
 		m_frametime_uncap.remove( );
 		m_ugc_download_guard.remove( );
 		m_heavy_entities.remove( );
@@ -393,6 +400,8 @@ namespace p2sr {
 			return m_entity_serials.installed( );
 		case feature_t::no_focus_sleep:
 			return m_no_focus_sleep.installed( );
+		case feature_t::dialogue_mute:
+			return m_dialogue_mute.installed( );
 		case feature_t::frametime_uncap:
 			return m_frametime_uncap.installed( );
 		case feature_t::coop_spawn_fix:
@@ -442,6 +451,11 @@ namespace p2sr {
 		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
+		const bool dialogue_muted = m_dialogue_mute.enabled( );
+		m_dialogue_mute.set_enabled( on( feature_t::dialogue_mute ) );
+		if( m_dialogue_mute.enabled( ) != dialogue_muted )
+			console_detail( "[p2sr] dialogue_mute %s, %llu channel paints silenced so far\n", m_dialogue_mute.enabled( ) ? "on" : "off",
+			                static_cast< unsigned long long >( m_dialogue_mute.silenced_count( ) ) );
 		m_frametime_uncap.set_enabled( on( feature_t::frametime_uncap ) );
 		// shadows already on the portal gun come off at the next rebuild,
 		// which the cache would skip while nothing else changed.

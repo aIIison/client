@@ -181,6 +181,21 @@ namespace p2sr::game {
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
 
+			// dialogue_mute (#1060): MIX_PaintChannels' paint of one channel
+			// list, the mix groups' duck and layer trigger update and
+			// S_GetMixGroupIndex (docs/re/dialogue_mute.md).
+			signatures.sound_mix_channels             = "55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75 10 1B 35 ? ? ? ? 99 52 50 56 51 E8";
+			signatures.sound_mix_channels_prologue    = 6;
+			signatures.sound_duck_update              = "55 8B EC A1 ? ? ? ? 81 EC 98 01 00 00 83 78 30 00 0F 85";
+			signatures.sound_duck_update_prologue     = 8;
+			signatures.sound_mixgroup_index           = "55 8B EC 56 8B 75 08 56 E8 ? ? ? ? 83 C4 04 83 F8 7F 76 ? 56 68";
+			signatures.xref_sound_mixgroup_index_find = 0x08;
+			signatures.channel_volumes                = 0x18;
+			signatures.channel_volume_count           = 24;
+			signatures.channel_mixgroups              = 0xbc;
+			signatures.channel_mixgroup_count         = 8;
+			signatures.channel_duck_volume            = 0xe0;
+
 			// docs/re/world_overlay.md: the screen-space effects, then the
 			// DrawViewModels call at 31, then the post-processing.
 			signatures.view_models_call      = "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8";

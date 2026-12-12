@@ -226,6 +226,21 @@ namespace p2sr::game {
 			signatures.xref_emit_ambient_sound_find = 0x35;
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
+
+			// dialogue_mute (#1060): MIX_PaintChannels' paint of one channel
+			// list, the mix groups' duck and layer trigger update and
+			// S_GetMixGroupIndex (docs/re/dialogue_mute.md).
+			signatures.sound_mix_channels             = "55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3 0F 7E 45 0C 89 45 CC 85 C0 0F 85 ? ? ? ? F3 0F 7E 0D ? ? ? ? B8 44 AC 00 00 99 F7 7D 1C";
+			signatures.sound_mix_channels_prologue    = 9;
+			signatures.sound_duck_update              = "A1 ? ? ? ? 8B 40 30 85 C0 0F 85 ? ? ? ? 55 57 56 53 81 EC B8 01 00 00";
+			signatures.sound_duck_update_prologue     = 8;
+			signatures.sound_mixgroup_index           = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3";
+			signatures.xref_sound_mixgroup_index_find = 0x09;
+			signatures.channel_volumes                = 0x18;
+			signatures.channel_volume_count           = 24;
+			signatures.channel_mixgroups              = 0xbc;
+			signatures.channel_mixgroup_count         = 8;
+			signatures.channel_duck_volume            = 0xe0;
 			// instant savestates, docs/re/savestates.md "Linux".
 			signatures.game_modules =
 			    " engine.so client.so server.so matchmaking.so libvstdlib.so materialsystem.so shaderapivk.so datacache.so "

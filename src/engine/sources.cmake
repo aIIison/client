@@ -19,6 +19,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/key_releases.cpp
   src/engine/key_values.cpp
   src/engine/map_entities.cpp
+  src/engine/mixgroup_mute.cpp
   src/engine/mod_console.cpp
   src/engine/model_reload.cpp
   src/engine/player_model.cpp
