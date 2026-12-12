@@ -11,8 +11,8 @@
 		pause menu opens, with the menu still showing beside it. It holds the
 		in-play tools a player switches while playing (funnel into portals,
 		EHM, the PB ghost, the trigger tools, noclip, timescale, savestates
-		and bookmarks). Their values last until the game restarts; a row marked
-		Saved (row.kept) keeps its value. The rows are Settings' own
+		and bookmarks). Tool values last until the game restarts; a run option
+		keeps its value. The rows are Settings' own
 		(features/settings/session_panel.h): the "session" page of its layout,
 		bound into the settings model as page_rows and shown in the list's own
 		row markup (settings_row.rml), with its menu, binds, conditions,

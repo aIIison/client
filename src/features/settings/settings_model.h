@@ -46,7 +46,6 @@ namespace p2sr::settings {
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
 		bool         m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
 		bool         m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't (and can be reset)
-		bool         m_kept;       // on the Session settings panel, and saved: it keeps its value after a restart (session_rows.h)
 		bool         m_focused;    // the keyboard's row (focus), while the keyboard is in use
 		float        m_number;     // integer and decimal value
 		float        m_minimum;

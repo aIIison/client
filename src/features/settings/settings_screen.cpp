@@ -26,7 +26,6 @@ namespace p2sr::settings {
 		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
 		    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
 		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
-		    { "kept", ui_value_t::toggle, offsetof( row_t, m_kept ), 0 },
 		    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },

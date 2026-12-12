@@ -252,7 +252,6 @@ namespace p2sr::settings {
 
 		// Reset shows only where it does something; a heading's Reset section
 		// does when a row under it would.
-		row.m_kept    = m_session && m_session->kept( setting );
 		row.m_changed = !row.m_locked && changed_from_default( setting );
 		bool section  = false;
 		for( std::size_t index = m_count - 1; row.m_changed && index-- > 0; ) {
