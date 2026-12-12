@@ -130,9 +130,11 @@ namespace p2sr::cm {
 		std::size_t                                        count{ };
 		std::uint32_t                                      scripts{ };
 		for( std::size_t i = 0; i < m_board_count; ++i ) {
-			const auto& place = m_list.m_places[ static_cast< std::size_t >( m_first ) + i ];
-			auto&       row   = m_board_rows[ i ];
+			const auto  at    = m_first + static_cast< std::int32_t >( i );
+			const auto& place = m_list.m_places[ static_cast< std::size_t >( at ) ];
+			auto&       row   = m_board_rows[ row_window_slot( at, m_capacity ) ];
 			row               = finish_row( place, *entries, m_pb );
+			row.m_place       = at;
 			if( row.m_you && !m_picking && m_view.m_new_pb && row.m_ticks == m_view.m_ticks && m_can_watch ) {
 				row.m_run      = true;
 				row.m_has_demo = true;

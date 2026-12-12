@@ -106,7 +106,7 @@
 
 /* RmlUi has no user-agent stylesheet: every element is inline until a rule
    says otherwise. */
-body, div, section, header, footer, main, nav, aside, article, p, h1, h2, h3, h4, ul, li, form, table {
+body, div, section, header, footer, main, nav, aside, article, p, h1, h2, h3, h4, ul, li, form, table, icon-button {
 	display: block;
 }
 

@@ -337,8 +337,8 @@
 }
 
 /* the board fills the rest of the body, and its list scrolls in it (#1097):
-   its rows are 34dp apart (32dp and their borders), the pitch the spacers
-   in chamber_panel.rml count with. */
+   its rows are 34dp apart (board.rcss), the pitch its row-window counts
+   with in chamber_panel.rml. */
 .board {
 	display: flex;
 	flex-direction: column;

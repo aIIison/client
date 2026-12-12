@@ -2,6 +2,7 @@
 
 #include "cm_bind.h"
 #include "display_format.h"
+#include "row_window.h"
 #include "screen_input.h"
 #include "screen_shared.h"
 #include "text.h"
@@ -46,6 +47,7 @@ namespace p2sr::cm {
 		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ), sizeof( finish_board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 1 ] ), sizeof( finish_board_row_t::m_runners[ 1 ] ) },
+		    { "place", ui_value_t::integer, offsetof( finish_board_row_t, m_place ), 0 },
 		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
 		};
@@ -213,8 +215,8 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, row ) )
 				static_cast< CmFinishScreen* >( context )->pick_board( row );
 		} );
-		// watch_board(row) plays the row's demo; a coop row's players pass
-		// their own runner, watch_board(row, runner).
+		// watch_board(place) plays the place's demo; a coop row's players
+		// pass their own runner, watch_board(place, runner).
 		event( "watch_board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			std::int32_t runner{ -1 };
@@ -450,11 +452,11 @@ namespace p2sr::cm {
 		publish( );
 	}
 
-	void CmFinishScreen::pick_board( std::int32_t row ) {
-		if( row < 0 || static_cast< std::size_t >( row ) >= m_board_count )
+	void CmFinishScreen::pick_board( std::int32_t place ) {
+		if( place < m_first || place >= m_first + static_cast< std::int32_t >( m_board_count ) )
 			return;
 
-		m_board_cursor = m_first + row;
+		m_board_cursor = place;
 		m_column       = static_cast< std::int32_t >( finish_column_t::board );
 		publish( );
 	}
@@ -498,7 +500,7 @@ namespace p2sr::cm {
 			if( m_board_cursor < m_first || static_cast< std::size_t >( m_board_cursor - m_first ) >= m_board_count )
 				break;
 
-			const finish_board_row_t& row = m_board_rows[ static_cast< std::size_t >( m_board_cursor - m_first ) ];
+			const finish_board_row_t& row = m_board_rows[ row_window_slot( m_board_cursor, m_capacity ) ];
 			if( row.m_run && runner < 0 )
 				activate( finish_action_t::watch );
 			else if( !row.m_has_demo || !m_sources.m_actions.m_watch_board )

@@ -400,7 +400,7 @@ namespace p2sr::cm {
 
 	const boards::board_row_t* ChamberPanel::bound_row( std::int32_t place ) const noexcept {
 		const std::int32_t at = place - m_panel.m_first;
-		return at >= 0 && static_cast< std::size_t >( at ) < m_panel.m_count ? &m_panel.m_rows[ static_cast< std::size_t >( at ) ] : nullptr;
+		return at >= 0 && static_cast< std::size_t >( at ) < m_panel.m_count ? &m_panel.m_rows[ row_window_slot( place, static_cast< std::int32_t >( boards::max_window_rows ) ) ] : nullptr;
 	}
 
 	// the stats are read only while their tab shows.

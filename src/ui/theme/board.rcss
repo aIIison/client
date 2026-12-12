@@ -6,8 +6,9 @@
    of ghost icon buttons) and the .list-time at the right. .you marks the
    player's place, .compared the run the splits race, .focused the
    keyboard's row. Every board's rows scroll through the whole board in a
-   row window (ui/row_window.h, #1097): .board-spacer elements hold the
-   height of the places that aren't bound. */
+   row window (ui/row_window.h, #1097): a .board-rows box is as tall as
+   every place, and each bound row sits in it at its own place, so a row
+   the window binds again is laid out alone. */
 
 /* Compare against this run (#304): the compared row and its button take
    the accent, fading in and out rather than switching. */
@@ -39,8 +40,21 @@
 	border-color: #5B9DFF59;
 }
 
-.board-spacer {
+.board-rows {
+	position: relative;
 	flex-shrink: 0;
+}
+
+/* a placed row is a layout boundary (p2sr-layout-boundary): its size
+   never depends on what is in it, nor on its place, so moving it lays
+   nothing out. 34dp is the pitch row-window counts with. */
+.board-rows .board-row {
+	position: absolute;
+	top: 0dp;
+	left: 0dp;
+	width: 100%;
+	height: 34dp;
+	box-sizing: border-box;
 }
 
 /* a row's buttons and parts change only when the row window binds

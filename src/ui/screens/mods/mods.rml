@@ -114,7 +114,7 @@
 		<div class="settings-main">
 			<div class="settings-bar">
 				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
-				<div class="button small icon-button ghost" data-event-click="open_folder()"><img src="../../theme/icons/folder.tga"/><span class="icon-tip"><span>Open mods folder</span></span></div>
+				<icon-button class="button small icon-button ghost" data-event-click="open_folder()" tip="Open mods folder"><img src="../../theme/icons/folder.tga"/></icon-button>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
 

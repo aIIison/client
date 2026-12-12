@@ -1,6 +1,7 @@
 #include "board_panel.h"
 
 #include "display_format.h"
+#include "row_window.h"
 #include "text.h"
 #include "ticks.h"
 #include "timer/timer.h"
@@ -110,7 +111,7 @@ namespace p2sr::boards {
 		std::size_t        built = 0;
 		for( ; built < capacity && start + built < count; ++built ) {
 			const auto index = static_cast< std::int32_t >( start + built );
-			fill_row( entries[ start + built ], index, index == you, rows[ built ] );
+			fill_row( entries[ start + built ], index, index == you, rows[ row_window_slot( index, static_cast< std::int32_t >( capacity ) ) ] );
 		}
 
 		return built;

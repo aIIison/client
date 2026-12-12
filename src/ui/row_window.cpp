@@ -19,12 +19,25 @@ namespace p2sr {
 				Rml::Element::OnAttributeChange( changed );
 				if( changed.count( "serial" ) )
 					m_jump = true;
+				if( changed.count( "rows" ) || changed.count( "pitch" ) )
+					size_rows( );
 			}
 
+		private:
+			// the box after this one is as tall as every row: set only when
+			// the count changes, since its height lays the document out.
+			void size_rows( ) {
+				Rml::Element* const rows  = GetNextSibling( );
+				const float         count = static_cast< float >( std::max( 0, GetAttribute< int >( "rows", 0 ) ) );
+				if( rows )
+					rows->SetProperty( Rml::PropertyId::Height, Rml::Property( count * GetAttribute< float >( "pitch", 0.0f ), Rml::Unit::DP ) );
+			}
+
+		protected:
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
 				auto* list = GetParentNode( );
-				if( !list || ( !m_jump && list->GetScrollTop( ) == m_top && list->GetClientHeight( ) == m_height ) )
+				if( !list || ( !m_jump && !m_chasing && list->GetScrollTop( ) == m_top && list->GetClientHeight( ) == m_height ) )
 					return;
 
 				const int count    = GetAttribute< int >( "rows", 0 );
@@ -32,7 +45,7 @@ namespace p2sr {
 				m_height           = list->GetClientHeight( );
 				if( count <= 0 || capacity <= 0 || m_height <= 0 )
 					return;
-				// A new data-for list and the surrounding spacers have separate
+				// A new data-for list and the box its rows sit in have separate
 				// layout passes. An existing list can jump immediately.
 				if( count != m_count ) {
 					m_count = count;
@@ -55,6 +68,9 @@ namespace p2sr {
 				const int visible = static_cast< int >( m_top / pitch );
 				const int end     = static_cast< int >( ( m_top + m_height ) / pitch ) + 1;
 				const int next    = row_window_first( count, capacity, first, visible, end );
+				// the window slides a few rows a frame: it keeps asking until
+				// it is centred on the view.
+				m_chasing = next != row_window_first( count, capacity, next, visible, end );
 				if( next != first )
 					DispatchEvent( "windowchange", { { "first", Rml::Variant( next ) } } );
 			}
@@ -62,6 +78,7 @@ namespace p2sr {
 		private:
 			int   m_wait{ };
 			bool  m_jump{ };
+			bool  m_chasing{ };
 			int   m_count{ };
 			float m_top{ -1 };
 			float m_height{ };
@@ -69,14 +86,16 @@ namespace p2sr {
 	}
 
 	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible, std::int32_t end ) noexcept {
-		// spare rows on both sides before the window moves.
-		constexpr std::int32_t spare = 3;
 		if( count <= 0 || capacity <= 0 )
 			return 0;
-		if( ( first == 0 || visible >= first + spare ) && ( first + capacity >= count || end <= first + capacity - spare ) )
-			return first;
 
-		return std::clamp( ( visible + end - capacity ) / 2, 0, std::max( 0, count - capacity ) );
+		const std::int32_t centred = std::clamp( ( visible + end - capacity ) / 2, 0, std::max( 0, count - capacity ) );
+		// a view the window no longer covers at all (a drag of the scrollbar,
+		// a jump) binds the window there at once.
+		if( end <= first || visible >= first + capacity )
+			return centred;
+
+		return std::clamp( centred, first - row_window_step, first + row_window_step );
 	}
 
 	std::int32_t row_window_around( std::int32_t count, std::int32_t capacity, std::int32_t row ) noexcept {

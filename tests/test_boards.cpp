@@ -136,21 +136,25 @@ namespace p2sr::tests {
 
 			const std::size_t none = boards::build_window( entries.data( ), entries.size( ), "", first, rows.data( ), rows.size( ) );
 
-			// a long board: the window from first on, the player's place where it falls.
+			// a long board: the window from first on, each place in its slot (place % 24), so a
+			// window that slides keeps the rows it still holds where they are.
 			const auto board         = long_board( 500 );
 			first                    = 130;
 			const std::size_t middle = boards::build_window( board.data( ), board.size( ), "1000142", first, rows.data( ), rows.size( ) );
-			const bool        window = middle == boards::max_window_rows && first == 130 && std::strcmp( rows[ 0 ].m_rank, "#131" ) == 0 && rows[ 11 ].m_you && rows[ 11 ].m_entry == 141 &&
-			                    !rows[ 10 ].m_you && rows[ 31 ].m_entry == 161;
+			const bool        window = middle == boards::max_window_rows && first == 130 && std::strcmp( rows[ 10 ].m_rank, "#131" ) == 0 && rows[ 21 ].m_you && rows[ 21 ].m_entry == 141 &&
+			                    !rows[ 20 ].m_you && rows[ 9 ].m_entry == 153;
+			first = 134;
+			boards::build_window( board.data( ), board.size( ), "1000142", first, rows.data( ), rows.size( ) );
+			const bool slid = rows[ 21 ].m_entry == 141 && rows[ 10 ].m_entry == 154 && rows[ 14 ].m_entry == 134 && rows[ 13 ].m_entry == 157;
 
 			// past the end: the last full window; before the start: the top.
 			first                  = 490;
 			const std::size_t last = boards::build_window( board.data( ), board.size( ), "1000500", first, rows.data( ), rows.size( ) );
-			const bool        ends = last == boards::max_window_rows && first == 500 - static_cast< std::int32_t >( boards::max_window_rows ) && rows[ 31 ].m_you && std::strcmp( rows[ 31 ].m_rank, "#500" ) == 0;
+			const bool        ends = last == boards::max_window_rows && first == 500 - static_cast< std::int32_t >( boards::max_window_rows ) && rows[ 19 ].m_you && std::strcmp( rows[ 19 ].m_rank, "#500" ) == 0;
 			first                  = -4;
 			const bool starts      = boards::build_window( board.data( ), board.size( ), "", first, rows.data( ), rows.size( ) ) == boards::max_window_rows && first == 0 && rows[ 0 ].m_entry == 0;
 
-			return own && ids && none == 8 && window && ends && starts && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
+			return own && ids && none == 8 && window && slid && ends && starts && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
 			       boards::find_entry( board.data( ), board.size( ), "" ) == -1;
 		}
 
@@ -303,14 +307,19 @@ namespace p2sr::tests {
 
 		// the row window (#1092, #1097): which window of a long list stays bound as it scrolls.
 		bool test_row_window( ) {
-			// in view with spare rows: the window stays; scrolled near its edge: it moves to centre the view.
-			const bool stays  = row_window_first( 500, 32, 0, 0, 12 ) == 0 && row_window_first( 500, 32, 15, 20, 32 ) == 15;
-			const bool moves  = row_window_first( 500, 32, 0, 25, 37 ) == 15 && row_window_first( 500, 32, 0, 300, 312 ) == 290;
+			// centred on the view: the window stays; else it slides toward the centre a few rows
+			// a frame, and binds the view's window at once only when it no longer covers the view.
+			const bool stays  = row_window_first( 500, 32, 0, 0, 12 ) == 0 && row_window_first( 500, 32, 10, 20, 32 ) == 10;
+			const bool slides = row_window_first( 500, 32, 20, 20, 32 ) == 20 - row_window_step && row_window_first( 500, 32, 0, 25, 37 ) == row_window_step &&
+			                    row_window_first( 500, 32, 13, 25, 37 ) == 15;
+			const bool jumps  = row_window_first( 500, 32, 0, 300, 312 ) == 290;
 			const bool ends   = row_window_first( 500, 32, 468, 490, 500 ) == 468 && row_window_first( 500, 32, 0, 495, 501 ) == 468;
 			const bool short_ = row_window_first( 10, 32, 0, 0, 10 ) == 0 && row_window_first( 0, 32, 0, 0, 0 ) == 0;
+			// a row keeps its slot however the window slides.
+			const bool slots = row_window_slot( 141, 32 ) == 13 && row_window_slot( 173, 32 ) == 13 && row_window_slot( 5, 32 ) == 5 && row_window_slot( -1, 32 ) == 0;
 			// a jump binds the window centred on its row, kept on the list.
 			const bool around = row_window_around( 500, 32, 141 ) == 125 && row_window_around( 500, 32, 0 ) == 0 && row_window_around( 500, 32, 499 ) == 468 && row_window_around( 10, 32, 5 ) == 0;
-			return stays && moves && ends && short_ && around;
+			return stays && slides && jumps && ends && short_ && slots && around;
 		}
 
 		bool test_panel_text( ) {
@@ -1796,7 +1805,7 @@ namespace p2sr::tests {
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
 			// the whole board scrolls (#1097): it opens with the window around the player's place.
 			const bool shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_window_rows && panel.m_total == 300 && panel.m_own == 141 &&
-			                   panel.m_first == row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) && panel.m_rows[ static_cast< std::size_t >( 141 - panel.m_first ) ].m_you &&
+			                   panel.m_first == row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) && panel.m_rows[ row_window_slot( 141, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_you &&
 			                   std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
 
 			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
@@ -1835,11 +1844,11 @@ namespace p2sr::tests {
 			keys.jump_board( true );
 			const bool at_top = panel.m_first == 0 && panel.m_rows[ 0 ].m_entry == 0;
 			keys.show_window( 250 );
-			const bool scrolled = panel.m_first == 250 && panel.m_rows[ 0 ].m_entry == 250;
+			const bool scrolled = panel.m_first == 250 && panel.m_rows[ row_window_slot( 250, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_entry == 250;
 			screen.key( ui_key::enter );
 			const bool rebound = panel.m_first <= 141 && 141 < panel.m_first + static_cast< std::int32_t >( panel.m_count ) && log.m_log.find( "compare:sp_a1_intro1:141;" ) != std::string::npos;
 			keys.jump_board( false );
-			const bool own_place = panel.m_rows[ static_cast< std::size_t >( 141 - panel.m_first ) ].m_you;
+			const bool own_place = panel.m_rows[ row_window_slot( 141, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_you;
 			screen.key( ui_key::tab, true );
 			const bool left_rows = keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
 			screen.key( ui_key::tab );

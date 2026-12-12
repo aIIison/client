@@ -16,7 +16,7 @@
 namespace p2sr::boards {
 	// the places bound at once: the row window's capacity, the rows in view
 	// and spare rows on both sides.
-	inline constexpr std::size_t max_window_rows{ 32 };
+	inline constexpr std::size_t max_window_rows{ 24 };
 
 	// one place on the panel, as RML binds it.
 	struct board_row_t {
@@ -72,8 +72,10 @@ namespace p2sr::boards {
 	// shows them.
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept;
 
-	// the panel's rows: the places from first on, as many as capacity holds.
-	// first is clamped so the window stays on the board. returns the row count.
+	// the panel's rows: the places from first on, as many as capacity holds,
+	// each in its row_window_slot, so a sliding window rebinds only the rows
+	// that come into it. first is clamped so the window stays on the board.
+	// returns the row count.
 	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept;
 
 	// the runner a comparison reads: the first with a demo, else the first
