@@ -4,9 +4,10 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Practice screen (task 3.2), bound to the 'practice' data model from
-		features/practice_screen. chapter is the selected pill (single player
+		features/practice_screen. chapter is the selected tab (single player
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
 		sits behind it all (backdrop, #243). On a coop map with a recorded
@@ -19,44 +20,9 @@
 		each shown while the partner has its setting.
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.chapter-bar {
-			height: 72dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-		}
-
-		.group-label {
-			margin-left: 22dp;
-		}
-
-		.main {
-			padding: 0dp 48dp;
-			gap: 32dp;
-			align-items: stretch;
-			min-height: 0dp;
-		}
-
-		.maps {
-			overflow-y: auto;
-		}
-
-		.maps.dense .table-row {
-			height: 48dp;
-		}
-
 		.col-file {
-			width: 280dp;
+			width: 240dp;
+			text-align: right;
 			flex-shrink: 0;
 			font-size: 13dp;
 			color: #868C96;
@@ -65,8 +31,11 @@
 		.detail {
 			width: 540dp;
 			flex-shrink: 0;
-			gap: 22dp;
-			margin-bottom: 20dp;
+			gap: 14dp;
+			padding: 22dp 28dp;
+			align-self: flex-start;
+			max-height: 100%;
+			overflow-y: auto;
 		}
 
 		.detail-name {
@@ -81,7 +50,8 @@
 		}
 
 		.actions {
-			margin-top: auto;
+			padding-top: 12dp;
+			border-top: 1dp #FFFFFF12;
 			gap: 10dp;
 		}
 
@@ -89,16 +59,20 @@
 			flex: 1 1 0dp;
 		}
 
+		.detail > * {
+			flex-shrink: 0;
+		}
+
 		.partner {
-			gap: 6dp;
+			gap: 4dp;
 		}
 
 		.partner .setting {
 			margin: 0dp;
 		}
 
-		.partner-retry {
-			align-self: flex-start;
+		.partner-status {
+			gap: 12dp;
 		}
 
 		.partner-value {
@@ -129,13 +103,6 @@
 		.partner-demo.trouble {
 			color: #FF9A4D;
 		}
-
-		.footer {
-			height: 56dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="practice" data-event-keydown="key(ev.key_identifier)">
@@ -155,7 +122,7 @@
 		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
-	<div class="row chapter-bar">
+	<div class="row browser-tools">
 		<div class="chapters">
 			<span class="eyebrow">Chapter</span>
 			<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
@@ -169,7 +136,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-file">File</span>
 			</div>
-			<div class="table grow maps" data-class-dense="rows.size &gt; 9">
+			<div class="table grow" data-class-dense="rows.size &gt; 9">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -184,9 +151,9 @@
 				<span class="detail-name">{{ name }}</span>
 				<span class="body-s text-4 mono">{{ file }}</span>
 			</div>
-			<span class="note">Practice mode: savestates, noclip and the other practice tools are on, and nothing is timed as a run.</span>
+			<span class="note">Savestates and noclip are enabled. Attempts don’t count as runs.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Starts it in challenge mode, with its timer and the Restart key</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Enable the chamber timer and the Restart key</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 			<div class="column partner swap" data-class-hidden="!partner">
@@ -215,9 +182,14 @@
 				</div>
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
-				<div class="stat-line"><span>Demo</span><span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span></div>
-				<div class="button small partner-retry swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
-				<span class="note">It starts in Solo Co-op and challenge mode; the other robot replays the run.</span>
+				<div class="stat-line">
+					<span>Demo</span>
+					<div class="row partner-status">
+						<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
+						<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+					</div>
+				</div>
+				<span class="note">In Solo Co-op challenge mode, the other robot replays the run.</span>
 			</div>
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
@@ -227,7 +199,7 @@
 	</div>
 
 	<div class="row footer">
-		<div class="hints" style="gap: 22dp;">
+		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint swap" data-class-hidden="partner == 0"><span class="kbd">Tab</span>Alone or with partner</span>

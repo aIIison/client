@@ -175,11 +175,7 @@
 			align-items: center;
 			gap: 8dp;
 			min-height: 46dp;
-			padding: 4dp 8dp 4dp 8dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #0E0F11F2;
+			padding: 6dp 8dp;
 			white-space: nowrap;
 		}
 
@@ -195,7 +191,6 @@
 			.bar {
 				flex-direction: column;
 				gap: 6dp;
-				padding: 6dp 8dp;
 			}
 
 			.bar-join {
@@ -254,7 +249,7 @@
 
 		.bar-gap {
 			width: 1dp;
-			height: 20dp;
+			height: 26dp;
 			background-color: #FFFFFF1F;
 		}
 
@@ -265,14 +260,14 @@
 		.segmented.compact {
 			gap: 2dp;
 			padding: 3dp;
-			border-radius: 10dp;
+			border-radius: 6dp;
 		}
 
 		.segmented.compact .segment {
 			height: 28dp;
 			line-height: 28dp;
 			padding: 0dp 12dp;
-			border-radius: 7dp;
+			border-radius: 4dp;
 			font-size: 13dp;
 		}
 
@@ -378,15 +373,11 @@
 			pointer-events: auto;
 			width: 300dp;
 			padding: 14dp 16dp 16dp 16dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #0E0F11F2;
 		}
 
 		.options-title {
 			display: block;
-			font-size: 15dp;
+			font-size: 18dp;
 			font-weight: 600;
 			color: #ECEDEF;
 		}
@@ -407,7 +398,9 @@
 
 		.options-heading {
 			display: block;
-			margin-top: 14dp;
+			margin-top: 12dp;
+			padding-top: 10dp;
+			border-top: 1dp #FFFFFF1F;
 			margin-bottom: 2dp;
 		}
 
@@ -472,10 +465,6 @@
 			pointer-events: auto;
 			width: 320dp;
 			padding: 14dp 16dp 16dp 16dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #0E0F11F2;
 		}
 
 		.picker-head {
@@ -510,13 +499,19 @@
 			align-items: flex-end;
 			justify-content: space-between;
 			height: 36dp;
-			padding: 0dp 4dp 6dp 4dp;
+			padding: 0dp 0dp 6dp 0dp;
+			border-bottom: 1dp #FFFFFF1F;
 			box-sizing: border-box;
 		}
 
 		.picker .setting {
 			height: 36dp;
 			gap: 12dp;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.picker .setting:hover {
+			background-color: #FFFFFF0A;
 		}
 
 		.picker-label {
@@ -549,7 +544,7 @@
 	</div>
 
 	<div class="bar-track">
-		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar" data-class-passive="bar_passive">
+		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar tool-panel" data-class-passive="bar_passive">
 			<div class="bar-part">
 				<div class="segmented compact">
 					<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
@@ -581,7 +576,7 @@
 	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
 
 	<div class="picker-track">
-		<div class="picker reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
+		<div class="picker tool-panel reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
 			<div class="picker-head">
 				<span class="options-title">Add element</span>
 				<span class="mono caption text-4">{{ picker_total }} on</span>
@@ -600,7 +595,7 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left"><div class="options reveal" data-class-hidden="!options_shown">
+		<div class="options-row" data-class-left="options_left"><div class="options tool-panel reveal" data-class-hidden="!options_shown">
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">

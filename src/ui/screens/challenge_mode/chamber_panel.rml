@@ -47,7 +47,7 @@
 		<span class="eyebrow">{{ eyebrow }}</span>
 		<span class="detail-name">{{ name }}</span>
 	</div>
-	<div class="segmented panel-tabs">
+	<div class="segmented tabs panel-tabs">
 		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
 		<div class="segment" data-class-selected="panel_tab == 1" data-event-click="history_tab(1)">PB history</div>
 		<div class="segment" data-class-selected="panel_tab == 2" data-event-click="stats_tab(1)">Stats</div>

@@ -3,16 +3,17 @@
 	<title>Coop lobby</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The coop lobby (#143), bound to the 'coop_lobby' data model from
 		features/coop_lobby. It follows the challenge mode browser
-		(docs/mockups/challengemode.png): the course pills, the chamber
+		(docs/mockups/challengemode.png): the course tabs, the chamber
 		table, and a card with both players, the invites and the actions.
 		role is 0 without a session, 1 the host, 2 a guest; phase 0 none,
 		1 joining, 2 the lobby, 3 starting, 4 failed. selected is the
 		chamber's index in the map list; mode 0 challenge mode, 1 practice.
 		campaign is set for a campaign run (#390): the run's name takes the
-		place of the course pills and the chamber table, with the run's
+		place of the course tabs and the chamber table, with the run's
 		Reset progress step (#399). partner_reset is 0 not reset, 1 reset,
 		2 reset by the host's game but not confirmed by the partner's.
 		confirm_reset: Reset progress was pressed once and asks before it
@@ -22,36 +23,8 @@
 		a toast, so one never sits on its buttons.
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.course-bar {
-			height: 72dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-		}
-
 		.course-name {
 			margin-left: 14dp;
-		}
-
-		.main {
-			padding: 0dp 48dp;
-			gap: 32dp;
-			align-items: stretch;
-			min-height: 0dp;
-		}
-
-		.chambers {
-			overflow-y: auto;
 		}
 
 		.campaign {
@@ -70,7 +43,7 @@
 		.confirm {
 			gap: 12dp;
 			padding: 16dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FF5C5C59;
 			background-color: #FF5C5C14;
 		}
@@ -84,6 +57,10 @@
 			flex-shrink: 0;
 			gap: 12dp;
 			margin-bottom: 44dp;
+		}
+
+		.lobby.guest {
+			align-self: flex-start;
 		}
 
 		.lobby-map {
@@ -108,10 +85,9 @@
 			flex-direction: row;
 			align-items: center;
 			height: 42dp;
-			padding: 0dp 14dp;
+			padding: 0dp;
 			gap: 12dp;
-			border-radius: 10dp;
-			background-color: #1A1D22;
+			border-top: 1dp #FFFFFF0F;
 			font-size: 15dp;
 			color: #ECEDEF;
 		}
@@ -160,10 +136,10 @@
 			flex-direction: row;
 			flex-shrink: 0;
 			align-items: center;
-			height: 38dp;
-			padding: 0dp 10dp;
+			height: 46dp;
+			padding: 0dp 4dp;
 			gap: 12dp;
-			border-radius: 10dp;
+			border-radius: 4dp;
 			transition: background-color 0.12s quadratic-out;
 		}
 
@@ -226,13 +202,6 @@
 		.actions .primary {
 			flex: 1 1 0dp;
 		}
-
-		.footer {
-			height: 56dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="coop_lobby" data-event-keydown="key(ev.key_identifier)">
@@ -255,7 +224,7 @@
 		</div>
 	</div>
 
-	<div class="row spread course-bar">
+	<div class="row spread browser-tools">
 		<span class="eyebrow swap" data-class-hidden="!campaign">Full game</span>
 		<div class="chapters swap" data-class-hidden="campaign">
 			<span class="eyebrow">Course</span>
@@ -285,7 +254,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span>
 			</div>
-			<div class="table grow chambers">
+			<div class="table grow">
 				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -293,7 +262,7 @@
 			</div>
 		</div>
 
-		<div class="card lobby">
+		<div class="card lobby" data-class-guest="role == 2">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
 				<span class="lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
@@ -353,7 +322,7 @@
 	</div>
 
 	<div class="row footer">
-		<div class="hints" style="gap: 22dp;">
+		<div class="hints">
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">←→</span>Course</span>
 			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Enter</span>{{ role == 1 &amp;&amp; phase != 4 ? 'Start' : 'Create lobby' }}</span>

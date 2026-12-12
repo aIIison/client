@@ -5,6 +5,7 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Demos screen (task 3.16), bound to the 'demos' data model from
 		features/demos_screen. selected is the demo's index in the screen's
@@ -18,45 +19,6 @@
 		(backdrop, #243).
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.filter-bar {
-			height: 72dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			gap: 14dp;
-		}
-
-		.search-box {
-			position: relative;
-			width: 280dp;
-			height: 36dp;
-		}
-
-		.search-icon {
-			position: absolute;
-			left: 12dp;
-			top: 9dp;
-			width: 18dp;
-			height: 18dp;
-			image-color: #868C96;
-		}
-
-		/* the theme's text field, with room for the icon. */
-		.search-field {
-			width: 280dp;
-			padding-left: 38dp;
-		}
-
 		.map-choice .dropdown {
 			width: 260dp;
 		}
@@ -90,17 +52,6 @@
 
 		.sorted.ascending .sort-arrow {
 			transform: rotate(180deg);
-		}
-
-		.main {
-			padding: 0dp 48dp;
-			gap: 32dp;
-			align-items: stretch;
-			min-height: 0dp;
-		}
-
-		.demos {
-			overflow-y: auto;
 		}
 
 		.col-category {
@@ -163,11 +114,13 @@
 		}
 
 		.facts {
-			gap: 28dp;
+			justify-content: space-between;
 		}
 
 		.verification {
-			gap: 6dp;
+			gap: 12dp;
+			padding-top: 18dp;
+			border-top: 1dp #FFFFFF1F;
 		}
 
 		/* checking, or nothing to say: the theme's empty value colour. */
@@ -192,36 +145,20 @@
 		.confirm {
 			gap: 12dp;
 			padding: 16dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FF5C5C59;
 			background-color: #FF5C5C14;
 		}
 
 		.actions {
 			margin-top: auto;
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
 			gap: 10dp;
 		}
 
 		.actions .primary {
 			flex: 1 1 0dp;
-		}
-
-
-		.footer {
-			height: 56dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
-
-		.footer .hints {
-			gap: 22dp;
-		}
-
-		/* a hint never breaks over two lines. */
-		.footer .hint {
-			flex-shrink: 0;
-			white-space: nowrap;
 		}
 
 		/* a 4:3 window is 1200dp wide: a narrower card leaves the names room,
@@ -231,12 +168,12 @@
 				width: 440dp;
 			}
 
-			.col-category {
-				width: 104dp;
+			.col-size {
+				width: 72dp;
 			}
 
-			.col-time {
-				flex: 0 0 84dp;
+			.col-category {
+				width: 104dp;
 			}
 
 			.col-date {
@@ -245,7 +182,7 @@
 			}
 
 			.footer .hints {
-				gap: 14dp;
+				column-gap: 8dp;
 			}
 
 			.footer .wide-only {
@@ -271,7 +208,7 @@
 		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
-	<div class="row spread filter-bar">
+	<div class="row spread browser-tools">
 		<div class="row" style="gap: 14dp; align-items: center;">
 			<div class="search-box">
 				<input type="text" find-field="" class="text-field search-field" placeholder="Search demos" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
@@ -295,7 +232,7 @@
 				<span class="col-date sort-head" data-class-sorted="sort == 3" data-class-ascending="!descending" data-event-click="sort(3)">Date<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
 				<span class="col-size sort-head" data-class-sorted="sort == 4" data-class-ascending="!descending" data-event-click="sort(4)"><img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/>Size</span>
 			</div>
-			<div class="table grow demos">
+			<div class="table grow">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.map }}<span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span></span>
 					<span class="col-category">{{ row.category }}</span>
@@ -336,7 +273,7 @@
 			</div>
 
 			<span class="note warning swap" data-class-hidden="!missing">The file isn't in the demos folder any more. Delete removes it from this list.</span>
-			<span class="note swap" data-class-hidden="missing">Play watches it in the game; this screen comes back when it ends.</span>
+			<span class="note swap" data-class-hidden="missing">You’ll return here after playback.</span>
 
 			<div class="column confirm swap" data-class-hidden="confirm == 0">
 				<span class="body-s text swap" data-class-hidden="confirm != 1">Delete this demo? The file is removed for good.</span>

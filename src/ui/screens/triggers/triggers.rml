@@ -30,14 +30,6 @@
 			gap: 16dp;
 		}
 
-		.triggers-notice {
-			padding: 12dp 16dp;
-			border-radius: 12dp;
-			background-color: #15171B;
-			font-size: 14dp;
-			color: #B4B9C1;
-		}
-
 
 		.trigger-set {
 			display: flex;
@@ -81,7 +73,7 @@
 			gap: 16dp;
 			margin: -7dp 0dp;
 			padding: 6dp 6dp 6dp 16dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FF5C5C59;
 			background-color: #FF5C5C14;
 		}
@@ -114,8 +106,8 @@
 					<div class="button small" data-event-click="close()">Close</div>
 				</div>
 			</div>
-			<div class="triggers-notice" data-if="notice != ''">{{ notice }}</div>
-			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Edit opens the trigger editor on the map you are playing (Practice mode). Reverting deletes only your file.</div>
+			<div class="settings-notice" data-if="notice != ''"><span>{{ notice }}</span></div>
+			<div class="settings-notice" data-if="notice == ''"><span>Your own set for a map always wins over the base set. Edit opens the trigger editor on the map you are playing (Practice mode). Reverting deletes only your file.</span></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>

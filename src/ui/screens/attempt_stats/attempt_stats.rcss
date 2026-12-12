@@ -36,9 +36,9 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 24dp;
+	height: 28dp;
 	gap: 12dp;
-	font-size: 13dp;
+	font-size: 14dp;
 	color: #B4B9C1;
 }
 
@@ -55,14 +55,14 @@
 .reset-map-track {
 	flex: 1 1 0dp;
 	height: 8dp;
-	border-radius: 4dp;
+	border-radius: 2dp;
 	background-color: #FFFFFF0A;
 }
 
 .reset-map-bar {
 	height: 8dp;
-	border-radius: 4dp;
-	background-color: #2C3038;
+	border-radius: 2dp;
+	background-color: #868C96;
 }
 
 /* the segment attempts end in most takes the behind colour: it is where

@@ -10,8 +10,8 @@ body {
 	display: flex;
 	flex-direction: row;
 	flex: 1 1 auto;
-	padding: 48dp 64dp;
-	gap: 48dp;
+	padding-right: 52dp;
+	gap: 40dp;
 	box-sizing: border-box;
 	height: 100%;
 }
@@ -20,7 +20,10 @@ body {
 	display: flex;
 	flex-direction: column;
 	flex: 0 0 240dp;
-	gap: 8dp;
+	padding: 32dp 20dp 24dp 44dp;
+	background-color: #15171B;
+	border-right: 1dp #FFFFFF0F;
+	gap: 16dp;
 	min-width: 0dp;
 }
 
@@ -30,7 +33,8 @@ body {
 	font-size: 26dp;
 	font-weight: 600;
 	color: #FFFFFF;
-	margin-bottom: 16dp;
+	padding-left: 16dp;
+	line-height: 44dp;
 }
 
 /* the pages and the sections under the open one: one line each, never
@@ -53,9 +57,8 @@ body {
 
 .nav-page {
 	margin-bottom: 2dp;
-	padding: 8dp 16dp;
-	border-radius: 10dp;
-	border: 1dp transparent;
+	padding: 8dp 12dp;
+	border-left: 4dp transparent;
 	font-size: 16dp;
 	font-weight: 600;
 	color: #C9CDD3;
@@ -63,8 +66,7 @@ body {
 
 .nav-page:hover {
 	color: #FFFFFF;
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
+	background-color: #FFFFFF0A;
 }
 
 /* the game options pages' document picks its own entry by its screen
@@ -75,11 +77,11 @@ body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-page,
 body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-page {
 	color: #FFFFFF;
 	background-color: #5B9DFF1F;
-	border-color: #5B9DFF59;
+	border-left-color: #5B9DFF;
 }
 
 .nav-section {
-	margin-left: 16dp;
+	margin-left: 18dp;
 	padding: 6dp 14dp;
 	border-left: 2dp #FFFFFF14;
 	font-size: 14dp;
@@ -97,9 +99,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 .nav-section.selected {
-	color: #FFFFFF;
+	color: #5B9DFF;
 	border-left-color: #5B9DFF;
-	background-color: #5B9DFF14;
 }
 
 /* the keys under the list, outside its scrolling. */
@@ -107,6 +108,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	flex-shrink: 0;
 	flex-wrap: wrap;
 	row-gap: 8dp;
+	padding-top: 16dp;
+	border-top: 1dp #FFFFFF12;
 }
 
 /* the page takes the width the navigation leaves: sized from that, not
@@ -116,7 +119,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 0dp;
-	gap: 20dp;
+	gap: 16dp;
+	padding: 32dp 0dp 24dp 0dp;
 	min-width: 0dp;
 }
 
@@ -126,7 +130,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 16dp;
+	gap: 12dp;
+	min-height: 44dp;
 }
 
 /* the list takes the room the bar and the hints leave: sized from that,
@@ -152,6 +157,9 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 .search {
 	flex: 1 1 auto;
 	width: auto;
+	height: 44dp;
+	padding: 12dp 14dp 0dp 14dp;
+	nav-down: auto;
 }
 
 /* the sub-section shown, over its rows; while searching, each sub-section
@@ -160,7 +168,9 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	font-size: 22dp;
 	font-weight: 600;
 	color: #FFFFFF;
-	margin: 24dp 0dp 4dp 0dp;
+	margin: 16dp 0dp 6dp 0dp;
+	padding-bottom: 10dp;
+	border-bottom: 1dp #FFFFFF1F;
 }
 
 .section-heading {
@@ -221,7 +231,7 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	gap: 12dp;
 	padding: 0dp 6dp 0dp 16dp;
 	box-sizing: border-box;
-	border-radius: 12dp;
+	border-radius: 6dp;
 	border: 1dp #5B9DFF59;
 	background-color: #15171B;
 	font-size: 14dp;
@@ -276,17 +286,10 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 /* the search (#610): Down from the field reaches the first match; a
    match is a row that opens its page (Enter or a click), Up and Down move
-   between matches. it shares the focus ring and the nav's hover. */
-.search {
-	nav-down: auto;
-}
-
+   between matches. It shares the selection mark and the nav's hover. */
 .search-result {
-	border-radius: 10dp;
-	border: 1dp transparent;
 	nav-up: auto;
 	nav-down: auto;
-	transition: background-color border-color 0.12s quadratic-out;
 }
 
 /* a match lays out as plain blocks, no flex boxes: every key lays the
@@ -329,12 +332,12 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 .search-result:hover {
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
+	background-color: #FFFFFF0A;
 }
 
 .search-result:focus {
-	border-color: #5B9DFF;
+	border-left-color: #5B9DFF;
+	background-color: #5B9DFF1F;
 }
 
 .search-result-go {
@@ -353,15 +356,15 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 /* a setting row: its text grows, its controls keep their size. A row
    opened from the search is highlighted until the page shows something
-   else; the keyboard's row (#872) has the focus ring. The row itself never
+   else; the keyboard's row (#872) has the selection mark. The row itself never
    takes RmlUi's focus or its Enter: the screen's keys act on the
    keyboard's row, so nothing is pressed twice. */
 .setting {
 	height: auto;
 	min-height: 56dp;
-	padding: 6dp 10dp;
-	border-radius: 10dp;
-	border: 1dp transparent;
+	padding: 8dp 10dp 8dp 12dp;
+	border-bottom: 1dp #FFFFFF0A;
+	border-left: 4dp transparent;
 	tab-index: none;
 	transition: background-color border-color 0.12s quadratic-out;
 }
@@ -371,13 +374,10 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	tab-index: none;
 }
 
-.setting.highlighted {
-	background-color: #5B9DFF1F;
-}
-
+.setting.highlighted,
 .setting.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	border-left-color: #5B9DFF;
+	background-color: #5B9DFF1F;
 }
 
 /* a row's text stacks as plain blocks, not the theme's flex column, with
@@ -492,7 +492,7 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	margin-right: 11dp;
+	margin-right: 10dp;
 }
 
 /* a stepper's - and +: square, the sign centred. */
@@ -571,9 +571,43 @@ scroll-spy {
 	color: #9BA1AB;
 }
 
+/* Status and pending actions stay above the scroll area. */
+.settings-notice {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 16dp;
+	min-height: 48dp;
+	padding: 6dp 8dp 6dp 16dp;
+	box-sizing: border-box;
+	background-color: #15171B;
+	font-size: 14dp;
+	color: #B4B9C1;
+}
+
+.settings-notice .status {
+	margin-right: 12dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.settings-page {
+		padding-right: 24dp;
+		gap: 24dp;
+	}
+
+	.settings-nav {
+		flex-basis: 210dp;
+		padding-left: 12dp;
+		padding-right: 12dp;
+	}
+}
+
 /* small screens (#872): the UI scales with the window's height, so below
    900 pixels the small text is set larger to stay at least 13 pixels. */
 @media (max-height: 860px) {
+	.settings-notice,
 	.setting-description,
 	.setting-range,
 	.setting-note,
@@ -612,7 +646,7 @@ scroll-spy {
 
 	.nav-page {
 		margin-bottom: 2dp;
-		padding: 7dp 16dp;
+		padding: 7dp 12dp;
 		font-size: 17dp;
 	}
 }

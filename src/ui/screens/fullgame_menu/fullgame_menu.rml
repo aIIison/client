@@ -5,6 +5,7 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../attempt_stats/attempt_stats.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="../attempt_stats/attempt_stats.rcss"/>
 	<!--
 		The Full game screen (task 3.2, #397), bound to the 'fullgame_menu' data
@@ -15,25 +16,12 @@
 		full game and chapter 1. The picture of the selected category's chapter
 		sits behind it all (backdrop, #243). Stats shows the selected
 		category's attempt stats (the p2sr-attempt-stats template, #614) in
-		place of both cards while stats_shown.
+		place of the category card while stats_shown.
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
 		.main {
-			padding: 32dp 48dp;
-			gap: 32dp;
-			align-items: stretch;
-			min-height: 0dp;
+			padding-top: 28dp;
+			padding-bottom: 28dp;
 		}
 
 		/* wider on a wide screen, so a long category name fits on one line;
@@ -64,7 +52,6 @@
 		}
 
 		.side {
-			gap: 24dp;
 			min-height: 0dp;
 		}
 
@@ -81,6 +68,12 @@
 			overflow-y: auto;
 			margin-right: -18dp;
 			padding-right: 18dp;
+		}
+
+		.save {
+			gap: 16dp;
+			padding-top: 22dp;
+			border-top: 1dp #FFFFFF1F;
 		}
 
 		.stats {
@@ -108,13 +101,6 @@
 			font-size: 13dp;
 			color: #868C96;
 		}
-
-		.footer {
-			height: 56dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="fullgame_menu" data-event-keydown="key(ev.key_identifier)">
@@ -136,14 +122,13 @@
 
 	<div class="row grow main">
 		<div class="column picker">
-			<div class="segmented">
+			<div class="segmented tabs">
 				<div class="segment" data-class-selected="group == 0" data-event-click="group(0)">Full game</div>
 				<div class="segment" data-class-selected="group == 1" data-event-click="group(1)">Chapters</div>
 				<div class="segment" data-class-selected="group == 2" data-event-click="group(2)">Courses</div>
 			</div>
 			<div class="column grow categories">
 				<div class="menu-item" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)" data-event-dblclick="play()">
-					<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
 					<div class="menu-text"><div class="menu-title">{{ row.name }}</div><div class="menu-subtitle">{{ row.pb }}</div></div>
 					<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 				</div>
@@ -153,7 +138,6 @@
 		<div class="column grow side">
 			<div class="card swap" data-class-hidden="stats_shown">
 				<div class="card-head">
-					<span class="eyebrow">Selected category</span>
 					<span class="card-title">{{ name }}</span>
 				</div>
 				<div class="row stats">
@@ -173,6 +157,13 @@
 					<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
 					<div class="button" data-event-click="stats()">Stats<span class="kbd">S</span></div>
 				</div>
+				<div class="row spread save">
+					<div class="card-head">
+						<span class="body-s text-4">Latest save in this mode</span>
+						<span class="body">{{ continue }}</span>
+					</div>
+					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
+				</div>
 			</div>
 
 			<div class="card stats-card swap" data-class-hidden="!stats_shown">
@@ -185,22 +176,11 @@
 				</div>
 				<div class="stats-body"><template src="p2sr-attempt-stats"/></div>
 			</div>
-
-			<div class="card swap" data-class-hidden="stats_shown">
-				<div class="card-head">
-					<span class="eyebrow">Continue</span>
-					<span class="body-s text-4">Loads the game's newest save in the current mode</span>
-				</div>
-				<div class="row actions">
-					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
-				</div>
-				<span class="note">{{ continue }}</span>
-			</div>
 		</div>
 	</div>
 
 	<div class="row footer">
-		<div class="hints" style="gap: 22dp;">
+		<div class="hints">
 			<span class="hint"><span class="kbd">←→</span>Group</span>
 			<span class="hint"><span class="kbd">↑↓</span>Category</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>

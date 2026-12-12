@@ -32,6 +32,7 @@
 
 		.finish {
 			width: 940dp;
+			gap: 20dp;
 			max-width: 94%;
 		}
 
@@ -80,7 +81,19 @@
 			color: #FF9A4D;
 		}
 
+		.finish-splits {
+			gap: 10dp;
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.finish-splits .split {
+			font-size: 16dp;
+		}
+
 		.actions {
+			padding-top: 18dp;
+			border-top: 1dp #FFFFFF12;
 			gap: 12dp;
 			flex-wrap: wrap;
 		}
@@ -97,7 +110,7 @@
 		.finish-splits .split-time,
 		.finish-splits .split-save,
 		.finish-splits .column-head {
-			min-width: 88dp;
+			min-width: 116dp;
 			text-align: right;
 			white-space: nowrap;
 		}
@@ -123,7 +136,7 @@
 				<div class="stat-value">{{ time }}</div>
 				<div class="caption text-5 swap" data-class-hidden="!coop_guest">Your host's time</div>
 			</div>
-			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
+			<div class="row" style="gap: 36dp; padding-bottom: 4dp;">
 				<div class="stat small"><div class="stat-label">Gap to PB</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!saved || !has_delta">{{ delta }}</div></div>
 				<div class="stat small"><div class="stat-label">{{ pb_label }}</div><div class="stat-value">{{ pb }}</div></div>
 			</div>
@@ -136,7 +149,7 @@
 			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value" data-class-empty="!saved || !board_known">{{ rank }}</div></div>
 		</div>
 
-		<div class="column finish-splits swap" style="gap: 8dp;" data-class-hidden="splits.size == 0">
+		<div class="column finish-splits swap" data-class-hidden="splits.size == 0">
 			<div class="split"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Time save</span></div>
 			<div class="split" data-for="split : splits" data-class-gold-flash="split.gold"><span class="split-name">{{ split.name }}</span><span class="split-time">{{ split.time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span></div>
 		</div>

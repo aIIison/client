@@ -24,26 +24,6 @@
 		focus_shown; the hints under the list name its keys.
 	-->
 	<style>
-		.modpacks-notice {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-shrink: 0;
-			min-height: 48dp;
-			padding: 0dp 16dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			background-color: #15171B;
-			font-size: 14dp;
-			color: #B4B9C1;
-		}
-
-		.modpacks-notice .status {
-			margin-right: 12dp;
-			font-size: 14dp;
-			color: #ECEDEF;
-		}
-
 		.modpack-error {
 			font-size: 13dp;
 			color: #FF5C5C;
@@ -59,8 +39,6 @@
 
 		/* small screens (#872): the small text stays readable. */
 		@media (max-height: 860px) {
-			.modpacks-notice,
-			.modpacks-notice .status,
 			.modpack-error,
 			.modpack-place {
 				font-size: 16.5dp;
@@ -90,7 +68,7 @@
 				<div class="button small" data-event-click="open_folder()">Open folder</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
-			<div class="modpacks-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>
+			<div class="settings-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>

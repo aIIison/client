@@ -14,6 +14,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
+| `browser.rcss` | Shared header, filters, list layout and footer for the mode and demo browsers |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
@@ -94,7 +95,8 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium` and `.small` |
-| Segmented control | `.segmented`, `.segment` |
+| Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
+| Floating tools | `.tool-panel` for controls over an editor or game viewport |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table`, `.table-head`, `.table-row`; columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |

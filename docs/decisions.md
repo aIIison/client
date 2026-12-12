@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · betsruner · Extend the menu refresh locally
+
+**Decision:** Apply the main and pause menu design to the remaining menus. Keep this pass local for review.
+
+**Means:** Share navigation, selection and spacing across the mode browsers, Settings pages and editors. Preserve their controls, shortcuts and behavior. Do not open a pull request for this pass.
+
 ### 2026-12-11 · betsruner · Simplify the menus and coordinate game tests
 **Decision:** The contributor wants the menus to feel more specific to speedrunning and less
 cluttered. Coordinate any Portal 2 launch for this work with the renderer overseer so the game

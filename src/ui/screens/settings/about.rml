@@ -22,8 +22,8 @@
 		.about-row {
 			display: flex;
 			flex-direction: column;
-			gap: 4dp;
-			padding: 16dp 4dp;
+			gap: 8dp;
+			padding: 22dp 0dp;
 			border-bottom: 1dp #FFFFFF0F;
 		}
 
@@ -41,7 +41,7 @@
 
 		.about-value {
 			font-family: "JetBrains Mono";
-			font-size: 13dp;
+			font-size: 14dp;
 			color: #B4B9C1;
 		}
 	</style>

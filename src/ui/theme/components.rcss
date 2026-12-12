@@ -291,6 +291,14 @@
 	background-color: #15171B;
 }
 
+/* Floating controls above a game or editor viewport. */
+.tool-panel {
+	box-sizing: border-box;
+	border-radius: 8dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #0E0F11F2;
+}
+
 .card.compact {
 	gap: 16dp;
 	padding: 24dp 28dp;
@@ -628,6 +636,31 @@
 .segment.selected {
 	background-color: #ECEDEF;
 	color: #0B0C0E;
+}
+
+/* Tabs navigate between views. Keep the solid selected segment for
+   controls that set a value. */
+.segmented.tabs {
+	padding: 0dp;
+	gap: 0dp;
+	background-color: transparent;
+	border: 0dp transparent;
+	border-bottom: 1dp #FFFFFF1F;
+	border-radius: 0dp;
+}
+
+.tabs .segment {
+	flex: 1 1 0dp;
+	padding: 0dp;
+	border-radius: 0dp;
+	border-bottom: 3dp transparent;
+	transition: background-color border-color color 0.12s quadratic-out;
+}
+
+.tabs .segment.selected {
+	background-color: transparent;
+	border-bottom-color: #5B9DFF;
+	color: #FFFFFF;
 }
 
 .segment.disabled {
@@ -1555,14 +1588,14 @@
 	display: block;
 	height: 32dp;
 	line-height: 32dp;
-	padding: 0dp 10dp;
+	padding: 0dp 10dp 0dp 6dp;
 	margin-right: 8dp;
-	border-radius: 6dp;
+	border-left: 4dp transparent;
 	color: #C9CDD3;
 	font-size: 14dp;
 	white-space: nowrap;
 	overflow: hidden;
-	transition: background-color color 0.12s quadratic-out;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .dropdown-item.current {
@@ -1571,6 +1604,7 @@
 }
 
 .dropdown-item.highlighted {
+	border-left-color: #5B9DFF;
 	background-color: #5B9DFF1F;
 	color: #FFFFFF;
 }
