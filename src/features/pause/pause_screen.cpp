@@ -332,9 +332,9 @@ namespace p2sr::pause {
 		if( !picking( ) || !known || !m_sources.m_store )
 			return false;
 
-		const auto index = static_cast< std::size_t >( chapter );
-		m_chapter        = chapter;
-		m_row_count      = cm::build_rows( *m_sources.m_store, index, "", m_panel.board( ), m_rows.data( ), m_rows.size( ) );
+		const auto index       = static_cast< std::size_t >( chapter );
+		m_chapter              = chapter;
+		m_row_count            = cm::build_rows( *m_sources.m_store, index, "", m_panel.board( ), m_rows.data( ), m_rows.size( ) );
 		m_built_board_revision = m_panel.board_revision( );
 		cm::format_subtitle( index, "", m_row_count, m_chapter_title, sizeof( m_chapter_title ) );
 		bool kept{ };

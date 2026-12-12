@@ -24,6 +24,30 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · One design pass over every screen, led by UX
+**Decision:** The menus are reworked in one consistent pass instead of piecemeal fixes: one
+system of scale, type, rows, buttons, tables, panels, cards, icon buttons, empty states and the
+screen frame, applied to every screen, judged by what the player comes to each screen to do, how
+fast the primary action is reached by keyboard and mouse, and what they need at a glance. Every
+screen has to look right at every common resolution (720p to 4K, 16:10 and ultrawide), and a
+screen that shows the same thing as another shares its component.
+**Means:** #1087 writes the rules and a per-screen rationale in `src/ui/theme/README.md` (Layout
+and UX rules), adds the shared `board.rcss` and the `.icon-slot` icon buttons, makes the pause
+menu's Select chamber the CM browser's table and panel, and caps every screen at 2048dp on an
+ultrawide.
+
+### 2026-12-12 · maintainer · The menus grow fully with the height; fixed-width side panels
+**Decision:** At 1440p the menus from the 1080p-based scale felt too small, and the CM browser's
+detail panel took about half the screen with its table and board rows spread apart. The scale
+now grows with the height above 1080p (1440p 1.33, 2160p 2; unchanged below, and the HUD keeps
+its own), replacing the half-rate growth of the entry below. Side panels get a fixed width
+instead of taking the rest of the screen, lists and settings pages are capped, and a table's
+name column takes the spare room so numbers stay together. The board's icon buttons are
+identical squares on one line. The main menu and pause menu are one composed block rather than
+items at opposite edges.
+**Means:** #1087 changes `ui_scale.h`, `browser.rcss` (600dp detail panel, list up to 1080dp),
+the main menu, pause, Fullgame, coop lobby and Settings layouts, and the board rows.
+
 ### 2026-12-12 · maintainer · Interface scale from 1080p, big primary navigation, quiet board rows
 **Decision:** The UI's scale is based on a 1080-pixel-high screen (1 px per dp) instead of 900.
 Above it the UI grows at half the height's rate (1440p about 1.17, 2160p 1.5); below it it shrinks
