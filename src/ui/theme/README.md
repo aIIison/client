@@ -84,8 +84,10 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 Lines are white at low alpha: `#FFFFFF0F` dividers, `#FFFFFF12` card borders, `#FFFFFF14`
 control borders, `#FFFFFF1A` secondary buttons, `#FFFFFF1F` keys, `#FFFFFF24` kbd.
 
-Segments, compact buttons, badges and key hints use a 4dp radius, controls 6dp, keys, cards,
-toasts and dialogs 8dp, and HUD panels 14dp. Menu and table rows have square corners. The
+Segments, compact buttons, badges and key hints use a 4dp radius; controls, chips (the run
+badge and the HUD's status chips) and input keys 6dp; cards, toasts, dialogs and HUD panels
+8dp. An outline set off a surface by n dp rounds by its radius plus n, so the corners stay
+concentric (the HUD editor's frame: 3dp off, 11dp). A focused control has a 1dp accent border. Menu and table rows have square corners. The
 selected row has a 3dp accent line on the left. Chapter tabs and `.tabs` use an underline.
 
 The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280x720 and
@@ -104,7 +106,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a card's or dialog's title, as `.card-ti
 | Component | Classes |
 |---|---|
 | Screen frame | `.screen-header` (`.screen-heading`, `.screen-title`, `.screen-subtitle`, `.screen-actions`; `.button.small.back` for Back), `.screen-body`, `.screen-footer` (also `.footer`, which the toast stack keeps clear of) |
-| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator`, `.ask` for a choice that waits for a second press |
+| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-tag` (`.ask`) for a row's state at its right, `.menu-link`, `.menu-separator`. Menu rows have one line; what a row does goes in the footer for the focused row |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |

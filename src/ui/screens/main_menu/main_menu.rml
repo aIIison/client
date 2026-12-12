@@ -197,7 +197,7 @@
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-separator"/>
-			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="ask swap" data-class-hidden="!confirm_quit">Press again to quit</span></div>
+			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
 		<div class="card grow summary">

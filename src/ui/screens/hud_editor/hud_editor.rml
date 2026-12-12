@@ -55,29 +55,41 @@
 		}
 
 		/* the frame fades in and out with its element (.reveal), so the
-		   transition names its opacity too. */
+		   transition names its opacity too. The box is the element's own;
+		   its outline sits 3dp outside it, rounded 11dp: the HUD panel's 8dp
+		   plus the 3dp, so the corners are concentric. It is 1dp wide, the
+		   width of every focus ring, in the accent when selected. */
 		.item {
 			position: absolute;
 			box-sizing: border-box;
-			border: 1dp #FFFFFF59;
-			border-radius: 14dp;
-			background-color: #5B9DFF0F;
-			transition: opacity display background-color border-color 0.12s quadratic-out;
+			transition: opacity display 0.12s quadratic-out;
 		}
 
-		.item:hover {
+		.item-outline {
+			position: absolute;
+			left: -3dp;
+			top: -3dp;
+			right: -3dp;
+			bottom: -3dp;
+			border: 1dp #FFFFFF59;
+			border-radius: 11dp;
+			background-color: #5B9DFF0F;
+			transition: background-color border-color 0.12s quadratic-out;
+		}
+
+		.item:hover .item-outline {
 			border-color: #FFFFFFA6;
 		}
 
-		.item.selected {
-			border: 2dp #5B9DFF;
+		.item.selected .item-outline {
+			border-color: #5B9DFF;
 			background-color: #5B9DFF1F;
 		}
 
 		.item-label {
 			position: absolute;
-			left: 0dp;
-			top: -24dp;
+			left: -3dp;
+			top: -27dp;
 			height: 20dp;
 			line-height: 20dp;
 			padding: 0dp 8dp;
@@ -98,8 +110,8 @@
 		   corner, which a drag moves (HudEditor::press). */
 		.handle {
 			position: absolute;
-			right: -7dp;
-			bottom: -7dp;
+			right: -9dp;
+			bottom: -9dp;
 			width: 12dp;
 			height: 12dp;
 			box-sizing: border-box;
@@ -520,6 +532,7 @@
 	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
 		<div class="slot" data-for="item : items">
 			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
+				<div class="item-outline"/>
 				<span class="item-label">{{ item.label }}</span>
 				<div class="handle"/>
 			</div>

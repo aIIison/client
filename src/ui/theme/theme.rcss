@@ -46,9 +46,11 @@
 	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
 	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
 
-	Radii: 4 segments, compact buttons, badges and kbd; 6 controls; 8 keys,
-	cards, toasts and dialogs; 14 HUD panels. Menu and table rows are square,
-	with a 3dp accent line on the left when selected.
+	Radii: 4 segments, compact buttons, badges and kbd; 6 controls, chips
+	and input keys; 8 cards, toasts, dialogs and HUD panels. An outline set
+	off a surface by n dp rounds by its radius plus n, so the corners stay
+	concentric. Menu and table rows are square, with a 3dp accent line on
+	the left when selected; a focused control has a 1dp accent border.
 
 	Density (desktop, #1075): 40dp buttons, 36dp controls (fields,
 	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a

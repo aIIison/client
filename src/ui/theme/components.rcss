@@ -220,7 +220,8 @@
    Menu item: a main menu entry with an icon, title and optional subtitle.
    <div class="menu-item">
      <div class="menu-icon"><img src="icons/timer.tga"/></div>
-     <div class="menu-text"><div class="menu-title">..</div><div class="menu-subtitle">..</div></div>
+     <div class="menu-text"><div class="menu-title">..</div></div>
+     <span class="menu-tag">Practice only</span>
      <img class="menu-chevron" src="icons/chevron-right.tga"/>
    </div>
    --------------------------------------------------------------------- */
@@ -277,6 +278,8 @@
 	font-size: 18dp;
 }
 
+/* a second line is only for check lists such as the pre-run check, whose
+   lines explain themselves; menu rows use .menu-tag instead. */
 .menu-subtitle {
 	font-size: 13dp;
 	color: #9BA1AB;
@@ -367,16 +370,43 @@
 	tab-index: none;
 }
 
-/* a choice that waits for a second press ("Leave the run? Enter again to
-   confirm"): in place of a subtitle, or after a link's text. */
-.ask,
-.menu-item.selected .menu-subtitle .ask {
+/* a menu row's state ("Practice only", "Unavailable", a PB) as a short
+   muted tag at its right; .ask is a choice waiting for a second press.
+   Menu rows have one line, the label: what a row does goes in the
+   screen's footer for the focused row, never under the label. */
+.menu-tag {
+	display: inline-block;
+	flex-shrink: 0;
+	height: 22dp;
+	line-height: 22dp;
+	padding: 0dp 8dp;
+	border-radius: 4dp;
+	background-color: #FFFFFF0A;
+	color: #868C96;
+	font-size: 12dp;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.menu-tag.ask,
+.ask {
 	color: #F2C14E;
 }
 
-.menu-link .ask {
-	margin-left: 12dp;
-	font-size: 13dp;
+.menu-tag.ask {
+	background-color: #F2C14E1F;
+}
+
+/* in a text link the tag sits at the row's right too. */
+.menu-link {
+	position: relative;
+}
+
+.menu-link .menu-tag {
+	position: absolute;
+	right: 15dp;
+	top: 50%;
+	margin-top: -11dp;
 }
 
 .menu-separator {
@@ -1322,7 +1352,7 @@
 	gap: 12dp;
 	padding: 18dp 20dp;
 	box-sizing: border-box;
-	border-radius: 14dp;
+	border-radius: 8dp;
 	border: 1dp #FFFFFF14;
 	background-color: #0C0D0FCC;
 	color: #ECEDEF;
@@ -1496,7 +1526,7 @@
 	line-height: 42dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 8dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF1F;
 	background-color: #FFFFFF0F;
 	color: #C9CDD3;

@@ -90,17 +90,21 @@
 		</div>
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/restart.tga"/></div>
-			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div><div class="menu-subtitle"><span class="swap" data-class-hidden="confirm == 1">{{ restart_note }}</span><span class="ask swap" data-class-hidden="confirm != 1">Leave the run? Enter again to confirm</span></div></div>
+			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div></div>
+			<span class="menu-tag swap" data-class-hidden="can_restart">Unavailable</span>
+			<span class="menu-tag ask swap" data-class-hidden="confirm != 1">Press again</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
 			<div class="menu-icon"><img src="../../theme/icons/chambers.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Select chamber</div><div class="menu-subtitle">{{ select_note }}</div></div>
+			<div class="menu-text"><div class="menu-title">Select chamber</div></div>
+			<span class="menu-tag swap" data-class-hidden="can_select">Unavailable</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
 			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
-			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div><div class="menu-subtitle">{{ swap_note }}</div></div>
+			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div></div>
+			<span class="menu-tag swap" data-class-hidden="swap_can_act">Waiting</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
@@ -115,12 +119,13 @@
 		</div>
 		<div class="menu-item" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
 			<div class="menu-icon"><img src="../../theme/icons/trigger.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Edit triggers</div><div class="menu-subtitle">Available in Practice mode</div></div>
+			<div class="menu-text"><div class="menu-title">Edit triggers</div></div>
+			<span class="menu-tag swap" data-class-hidden="mode != 0">Practice only</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-separator"/>
-		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu<span class="ask swap" data-class-hidden="confirm != 3">Leave the run? Enter again to confirm</span></div>
-		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="ask swap" data-class-hidden="confirm != 4">Leave the run? Enter again to confirm</span></div>
+		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu<span class="menu-tag ask swap" data-class-hidden="confirm != 3">Press again</span></div>
+		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="confirm != 4">Press again</span></div>
 	</div>
 
 	<div class="row grow picker screen-body swap" data-class-hidden="!picking">
@@ -158,7 +163,7 @@
 	</div>
 
 	<div class="row spread footer screen-footer">
-		<span class="status text-5">The game is paused</span>
+		<span class="status text-5 focus-note">{{ confirm &gt;= 0 ? 'Leave the run? Press it again to confirm' : picking ? 'The game is paused' : focus == 1 ? restart_note : focus == 6 ? select_note : focus == 7 ? swap_note : focus == 8 ? 'Opens the trigger editor in Practice mode' : 'The game is paused' }}</span>
 		<div class="hints swap" data-class-hidden="picking">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>
