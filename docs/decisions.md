@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · The UI is a desktop app: one set of theme tokens, desktop density
+**Decision:** The menus target a desktop player at 1920×1080 and above, not a tablet: compact
+rows and buttons, less empty padding and a layout that uses a wide screen, with a clear
+hierarchy. Every screen takes its sizes, radii, borders, type and selection style from the
+theme's tokens instead of its own values; a missing token is added to the theme once. Lower
+resolutions (1280×720, 1024×768) still fit and stay readable through the dp scale, without a
+separate layout.
+**Means:** #1076 adds the shared screen frame (`.screen-header`, `.screen-body`,
+`.screen-footer`) and desktop sizes to `src/ui/theme` (40dp buttons, 36dp controls, 40dp rows,
+a 3dp selection line, a 20 / 24 / 18dp title scale) and moves the main menu, pause menu, loading
+screen, mode browsers, demos, coop lobby, Settings and the detail panels onto them.
+`src/ui/theme/README.md` lists the tokens. Motion and behavior are unchanged.
+
 ### 2026-12-11 · betsruner · Extend the menu refresh across the client
 **Decision:** After reviewing the second pass locally, the contributor approved including it
 in the existing menu pull request while it is open.

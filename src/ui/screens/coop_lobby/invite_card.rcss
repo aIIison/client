@@ -23,7 +23,7 @@
 	gap: 8dp;
 	width: 320dp;
 	padding: 16dp 20dp;
-	border-left: 4dp #5B9DFF;
+	border-left: 3dp #5B9DFF;
 }
 
 .invite-text {

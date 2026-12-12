@@ -44,7 +44,7 @@
 			margin: 4dp 0dp 16dp 0dp;
 			padding: 12dp 20dp 16dp 20dp;
 			border-radius: 6dp;
-			border-left: 4dp #5B9DFF;
+			border-left: 3dp #5B9DFF;
 			background-color: #15171B;
 		}
 
@@ -53,7 +53,7 @@
 			flex-direction: row;
 			align-items: center;
 			gap: 16dp;
-			min-height: 52dp;
+			min-height: 44dp;
 			border-bottom: 1dp #FFFFFF0F;
 		}
 

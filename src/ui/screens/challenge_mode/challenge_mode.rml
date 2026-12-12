@@ -42,11 +42,11 @@
 			}
 
 			.main .table-row {
-				padding: 0dp 10dp 0dp 6dp;
+				padding: 0dp 10dp 0dp 7dp;
 			}
 
 			.main .col-count {
-				flex-basis: 72dp;
+				flex-basis: 84dp;
 			}
 
 			.main .col-gap {

@@ -14,7 +14,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
-| `browser.rcss` | Shared header, filters, list layout and footer for the mode and demo browsers |
+| `browser.rcss` | Shared filters and list layout for the mode and demo browsers, inside the screen frame |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
@@ -47,6 +47,12 @@ A HUD element does the same with `hud.rml` and `template="p2sr-hud"`; its conten
 The host sets the context's dp ratio to window height / 900, so the 1600x900 mockups map 1:1 and
 the UI scales with the game's resolution. Every size in the theme is in `dp`.
 
+Every full-window screen sits in the same frame: a `.screen-header` (64dp, the title as
+`.screen-title` and `.screen-subtitle` in a `.screen-heading`, its controls in `.screen-actions`),
+`.screen-body` for the content and a `.screen-footer` (48dp) with the status on the left and the
+key hints on the right. All three share the 40dp gutter, 28dp narrower than 3:2. A screen sets
+only its own content's layout; sizes, gutters and type come from the theme.
+
 ## Tokens
 
 RCSS has no custom properties, so the tokens are the values below, used as-is in
@@ -78,28 +84,35 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 Lines are white at low alpha: `#FFFFFF0F` dividers, `#FFFFFF12` card borders, `#FFFFFF14`
 control borders, `#FFFFFF1A` secondary buttons, `#FFFFFF1F` keys, `#FFFFFF24` kbd.
 
-Segments and compact buttons use a 4dp radius, badges 5dp, controls and key hints 6dp,
-keys and cards 8dp, toasts 12dp and HUD panels 14dp. Menu and table rows have square corners.
-The selected row has a 4dp accent line on the left. Chapter tabs use an underline.
+Segments, compact buttons, badges and key hints use a 4dp radius, controls 6dp, keys, cards,
+toasts and dialogs 8dp, and HUD panels 14dp. Menu and table rows have square corners. The
+selected row has a 3dp accent line on the left. Chapter tabs and `.tabs` use an underline.
+
+The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280x720 and
+1024x768 through the dp scale: buttons are 40dp, `.medium` 36dp and `.small` 32dp; text fields,
+dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp); menu items at
+least 40dp (`.large` 48dp, the main menu's destinations).
 
 Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
-(`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56. Classes:
-`.title-xl` 30, `.title-l` 28, `.title-m` 26, `.title-s` 22, `.body-l` 16, `.body-m` 15,
-`.body-s` 14, `.caption` 13, `.eyebrow` 12 uppercase.
+(`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 30, 36, 44, 56.
+Classes: `.title-xl` 30, `.title-l` 24 (a card's or dialog's title, as `.card-title`), `.title-m`
+20 (a screen's title, as `.screen-title`), `.title-s` 18 (a section heading), `.body-l` 16,
+`.body-m` 15, `.body-s` 14, `.caption` 13, `.eyebrow` 12 uppercase.
 
 ## Components
 
 | Component | Classes |
 |---|---|
-| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator` |
+| Screen frame | `.screen-header` (`.screen-heading`, `.screen-title`, `.screen-subtitle`, `.screen-actions`; `.button.small.back` for Back), `.screen-body`, `.screen-footer` (also `.footer`, which the toast stack keeps clear of) |
+| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator`, `.ask` for a choice that waits for a second press |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
-| Button | `.button.primary`, `.button.secondary`, sizes `.medium` and `.small` |
+| Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
-| Table row | `.table`, `.table-head`, `.table-row`; columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
+| Table row | `.table` (`.dense`), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
 | Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |

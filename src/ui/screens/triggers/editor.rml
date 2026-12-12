@@ -115,7 +115,7 @@
 			align-items: center;
 			gap: 10dp;
 			padding: 7dp 10dp 7dp 6dp;
-			border-left: 4dp transparent;
+			border-left: 3dp transparent;
 			font-size: 14dp;
 			color: #ECEDEF;
 			transition: background-color border-color 0.12s quadratic-out;

@@ -184,8 +184,6 @@
 
 		.friend-row .button.small {
 			flex-shrink: 0;
-			height: 32dp;
-			line-height: 30dp;
 			padding: 0dp 16dp;
 		}
 		.actions {

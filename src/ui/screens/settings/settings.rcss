@@ -263,13 +263,6 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	align-self: flex-start;
 }
 
-.value-bind .segment {
-	height: 30dp;
-	line-height: 30dp;
-	padding: 0dp 14dp;
-	font-size: 13dp;
-}
-
 .value-bind .text-field {
 	width: 72dp;
 	height: 30dp;
@@ -612,7 +605,9 @@ scroll-spy {
 	.setting-note,
 	.row-menu-about,
 	.hint,
-	.search-more {
+	.search-more,
+	.search,
+	.setting .dropdown-button {
 		font-size: 16.5dp;
 	}
 

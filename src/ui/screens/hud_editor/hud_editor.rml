@@ -253,25 +253,12 @@
 			background-color: #FFFFFF1F;
 		}
 
-		/* the layout picker (#336): the theme's segmented control at the
+		/* the layout picker (#336) is the theme's segmented control, the
 		   bar's height. the dot marks the layout the mode uses now. it shows by its colour,
 		   not opacity: RmlUi hands opacity down instead of multiplying it, so
-		   a dot with its own would stay when the bar fades (#804). */
-		.segmented.compact {
-			gap: 2dp;
-			padding: 3dp;
-			border-radius: 6dp;
-		}
+		   a dot with its own would stay when the bar fades (#804).
 
-		.segmented.compact .segment {
-			height: 28dp;
-			line-height: 28dp;
-			padding: 0dp 12dp;
-			border-radius: 4dp;
-			font-size: 13dp;
-		}
-
-		/* Edit all layouts (#803): the other layouts an edit lands in are
+		   Edit all layouts (#803): the other layouts an edit lands in are
 		   lit too, fainter than the one edited. */
 		.segmented.compact .segment.affected {
 			background-color: #ECEDEF2E;

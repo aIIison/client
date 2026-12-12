@@ -1708,7 +1708,7 @@
 	line-height: 32dp;
 	padding: 0dp 10dp 0dp 6dp;
 	margin-right: 8dp;
-	border-left: 4dp transparent;
+	border-left: 3dp transparent;
 	color: #C9CDD3;
 	font-size: 14dp;
 	white-space: nowrap;

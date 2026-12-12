@@ -46,11 +46,17 @@
 	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
 	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
 
-	Radii: 4 segments and compact buttons, 5 badges, 6 controls and kbd,
-	8 keys and cards, 12 toasts, 14 HUD panels. Menu and table rows are square.
+	Radii: 4 segments, compact buttons, badges and kbd; 6 controls; 8 keys,
+	cards, toasts and dialogs; 14 HUD panels. Menu and table rows are square,
+	with a 3dp accent line on the left when selected.
+
+	Density (desktop, #1075): 40dp buttons, 36dp controls (fields,
+	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a
+	64dp screen header, a 48dp footer and a 40dp gutter (28dp below 3:2).
 
 	Type: Inter for everything except times and numbers, which use
-	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56.
+	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 30, 36, 44,
+	56: 20 a screen's title, 24 a card's, 18 a section's.
 */
 
 /* static TrueType instances, one file per weight the design uses (OFL,
@@ -316,18 +322,21 @@ scrollbarcorner {
 	font-weight: 600;
 }
 
+/* a card's or dialog's title (.card-title). */
 .title-l {
-	font-size: 28dp;
+	font-size: 24dp;
 	font-weight: 600;
 }
 
+/* a screen's title (.screen-title). */
 .title-m {
-	font-size: 26dp;
+	font-size: 20dp;
 	font-weight: 600;
 }
 
+/* a section's heading. */
 .title-s {
-	font-size: 22dp;
+	font-size: 18dp;
 	font-weight: 600;
 }
 

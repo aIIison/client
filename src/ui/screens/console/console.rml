@@ -217,7 +217,7 @@
 			align-items: center;
 			height: 30dp;
 			padding: 0dp 10dp 0dp 6dp;
-			border-left: 4dp transparent;
+			border-left: 3dp transparent;
 			font-size: 13dp;
 			line-height: 18dp;
 			white-space: nowrap;

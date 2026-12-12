@@ -127,9 +127,9 @@
 		</div>
 		<div class="g-row">
 			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
-			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 28</div></div>
-			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 26</div></div>
-			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 22</div></div>
+			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 24</div></div>
+			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 20</div></div>
+			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 18</div></div>
 			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
 			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
 			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>

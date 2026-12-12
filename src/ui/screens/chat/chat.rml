@@ -77,7 +77,7 @@
 			padding: 0dp 8dp 0dp 6dp;
 			box-sizing: border-box;
 			border-radius: 6dp;
-			border-left: 4dp #5B9DFF;
+			border-left: 3dp #5B9DFF;
 			background-color: #15171BF2;
 			line-height: 40dp;
 			font-size: 15dp;

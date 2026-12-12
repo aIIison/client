@@ -173,7 +173,7 @@
 
 .run-compare {
 	gap: 12dp;
-	height: 44dp;
+	height: 36dp;
 	padding: 0dp 8dp;
 }
 
@@ -181,19 +181,6 @@
 	font-size: 14dp;
 	color: #B4B9C1;
 	white-space: nowrap;
-}
-
-.compare-quick .segment {
-	height: 30dp;
-	line-height: 30dp;
-	padding: 0dp 12dp;
-	font-size: 13dp;
-}
-
-.compare-quick {
-	padding: 3dp;
-	gap: 2dp;
-	border-radius: 6dp;
 }
 
 .run-toggles {
@@ -345,12 +332,6 @@
 
 .compare-choice .dropdown {
 	width: 100%;
-}
-
-.panel-tabs .segment {
-	height: 32dp;
-	line-height: 32dp;
-	font-size: 14dp;
 }
 
 .board {
