@@ -824,12 +824,39 @@
 	transition: opacity 0.12s 0.25s quadratic-out;
 }
 
+/* every ghost icon button is the same 24dp square with its 16dp icon in
+   the middle, whatever its state: only the tint behind it changes, never
+   its size or place (#1087). A row of them sits in .icon-slot boxes, so
+   a missing one keeps its place and the rest stay in line. */
 .button.small.icon-button.ghost {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 24dp;
 	width: 24dp;
 	height: 24dp;
-	line-height: 22dp;
+	padding: 0dp;
 	border-color: transparent;
 	background-color: transparent;
+}
+
+.icon-slot {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 24dp;
+	width: 24dp;
+	height: 24dp;
+}
+
+.icon-slots {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 4dp;
+	flex-shrink: 0;
 }
 
 .button.small.icon-button.ghost img {

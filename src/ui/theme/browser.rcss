@@ -44,15 +44,31 @@ body {
 	align-items: stretch;
 }
 
-/* the list hugs its columns; the detail panel beside it takes the rest of
-   a wide screen, so nothing is spread across empty width. */
+/* the list beside a fixed-width detail panel (#1087). The panel is the
+   same width on every browser (and the pause menu's chamber list) and
+   never more than 40% of the screen; the list takes the rest, its name
+   column absorbing the room so the numbers stay together at its right,
+   and past 1080dp the list stops growing and the space goes between it
+   and the panel, never into the rows. */
+.main {
+	justify-content: space-between;
+}
+
 .main .list {
-	flex: 0 1 880dp;
+	flex: 1 1 0dp;
 	min-width: 0dp;
+	max-width: 1080dp;
 }
 
 .main .detail {
-	flex-grow: 1;
+	flex: 0 0 600dp;
+	max-width: 40%;
+}
+
+/* the numbers sit close: room for an hour-long time, no more. */
+.main .col-time,
+.main .col-count {
+	flex-basis: 104dp;
 }
 
 .main .table-head {
@@ -70,9 +86,19 @@ body {
 	color: #5B9DFF;
 }
 
+/* a narrow window: the columns leave room for a signed hour-long gap. */
 @media (max-aspect-ratio: 3/2) {
 	.main {
 		gap: 20dp;
+	}
+
+	.main .table-head {
+		padding: 0dp 10dp;
+		letter-spacing: 0dp;
+	}
+
+	.main .table-row {
+		padding: 0dp 10dp 0dp 7dp;
 	}
 
 	.main .col-num {
@@ -82,5 +108,14 @@ body {
 	.main .col-count,
 	.main .col-time {
 		flex-basis: 88dp;
+	}
+
+	.main .col-gap {
+		flex-basis: 104dp;
+	}
+
+	.main .table-row .col-count,
+	.main .table-row .col-time {
+		font-size: 14dp;
 	}
 }

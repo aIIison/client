@@ -45,8 +45,10 @@ A HUD element does the same with `hud.rml` and `template="p2sr-hud"`; its conten
 `components.rcss` itself.
 
 The host sets the context's dp ratio from `ui/ui_scale.h`: 1 px per dp on a 1080-pixel-high screen,
-growing at half the height's rate above it (1440p 1.17, 2160p 1.5) and shrinking with it below, never
-under 0.8, so a big screen shows more rather than the same layout blown up. Settings > General >
+growing with the height above it (1440p 1.33, 2160p 2) and shrinking with it below, never under 0.8,
+so a 16:9 screen is always 1920dp wide (#1087). Side panels and content blocks have fixed widths
+(`max-width` or a fixed `width`, never `flex-grow` across a wide screen), so an ultrawide screen
+leaves room around them instead of stretching rows and spreading columns apart. Settings > General >
 Interface scale picks a fixed 80% to 150% instead of Auto; either way a screen keeps at least 900dp of
 height. The HUD elements live in their own context at the old height / 900 (`ui_hud_dp_ratio`), so
 players' HUD layouts and sizes never change, and the HUD editor's frames over them use `vh` at that

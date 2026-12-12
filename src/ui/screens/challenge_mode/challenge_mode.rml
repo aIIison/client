@@ -34,43 +34,6 @@
 			color: #ECEDEF;
 		}
 
-		/* Leave room for a signed hour-long gap in a narrow window. */
-		@media (max-aspect-ratio: 3/2) {
-			.main .table-head {
-				padding: 0dp 10dp;
-				letter-spacing: 0dp;
-			}
-
-			.main .table-row {
-				padding: 0dp 10dp 0dp 7dp;
-			}
-
-			.main .col-count {
-				flex-basis: 84dp;
-			}
-
-			.main .col-gap {
-				flex-basis: 104dp;
-			}
-
-			.main .table-row .col-count,
-			.main .table-row .col-time {
-				font-size: 14dp;
-			}
-
-			.chapter {
-				width: 36dp;
-			}
-		}
-
-		@media (max-aspect-ratio: 5/4) {
-			.main .detail {
-				width: 512dp;
-				padding-left: 14dp;
-				padding-right: 14dp;
-			}
-		}
-
 		.partner-line {
 			flex-shrink: 0;
 		}

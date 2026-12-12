@@ -287,6 +287,7 @@ namespace p2sr::pause {
 		std::size_t                                        m_tab_count{ };
 		std::array< cm::chamber_row_t, cm::max_rows >      m_rows{ };
 		std::size_t                                        m_row_count{ };
-		cm::ChamberPanel                                   m_panel;  // the picked chamber's
+		std::uint32_t                                      m_built_board_revision{ };  // the boards' answer the rows were built with
+		cm::ChamberPanel                                   m_panel;                    // the picked chamber's
 	};
 }

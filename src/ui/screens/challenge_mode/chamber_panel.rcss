@@ -11,9 +11,8 @@
 	tab-index: none;
 }
 
+/* its width is every browser's detail panel's (theme/browser.rcss). */
 .detail {
-	width: 540dp;
-	flex-shrink: 0;
 	gap: 16dp;
 	margin-bottom: 20dp;
 }
@@ -216,8 +215,7 @@
 }
 
 .run-compare.focused,
-.run-toggle.focused,
-.board-row.focused {
+.run-toggle.focused {
 	border-color: #5B9DFF;
 	background-color: #5B9DFF0F;
 }
@@ -244,9 +242,12 @@
 	flex: 1 0 auto;
 }
 
+/* the runs fill the tab (#1087): the bars take the height the panel has,
+   from 96dp up to 200dp, so the tab isn't half empty on a tall screen. */
 .history {
 	display: flex;
 	flex-direction: column;
+	flex: 1 0 auto;
 	gap: 10dp;
 	padding-top: 18dp;
 	border-top: 1dp #FFFFFF12;
@@ -256,7 +257,8 @@
 	display: flex;
 	flex-direction: row;
 	align-items: flex-end;
-	height: 96dp;
+	flex: 1 0 96dp;
+	max-height: 200dp;
 	gap: 6dp;
 }
 
@@ -341,175 +343,6 @@
 	flex-shrink: 0;
 	padding-top: 14dp;
 	border-top: 1dp #FFFFFF12;
-}
-
-/* Compare against this run (#304): the compared row and its button take
-   the accent, fading in and out rather than switching. */
-.board-row {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	height: 30dp;
-	padding: 0dp 10dp;
-	gap: 10dp;
-	border-radius: 8dp;
-	border-width: 1dp;
-	border-color: #FFFFFF00;
-	font-size: 14dp;
-	color: #B4B9C1;
-	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.board-row:hover {
-	background-color: #FFFFFF0A;
-}
-
-.board-row.you {
-	background-color: #5B9DFF1F;
-	color: #ECEDEF;
-}
-
-.board-row.compared {
-	border-color: #5B9DFF59;
-}
-
-.board-gap {
-	height: 14dp;
-	line-height: 10dp;
-	padding-left: 10dp;
-	font-size: 13dp;
-	color: #5E646E;
-}
-
-.board-head {
-	align-items: baseline;
-}
-
-.board-row .list-time {
-	flex-basis: 56dp;
-}
-
-/* room for "#999" in the mono face. */
-.board-rank {
-	width: 40dp;
-	flex-shrink: 0;
-	color: #868C96;
-}
-
-.board-name {
-	flex: 1 1 0dp;
-	min-width: 0dp;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-/* a row's actions (Compare, Watch, Video) are small icons at its right,
-   as on the finish screen's board (#1085); each keeps its slot, so the
-   columns line up when a run has no demo or video. */
-.board-buttons {
-	display: flex;
-	flex-direction: row;
-	gap: 2dp;
-}
-
-.board-compare,
-.board-link {
-	width: 24dp;
-}
-
-/* a coop run (#714): its players under each other, each on a strip of their
-   robot's colour with the button for their own demo, then the time they share. */
-.board-row.coop {
-	height: 70dp;
-	padding: 0dp 4dp 0dp 10dp;
-}
-
-.board-row.coop .board-buttons {
-	align-items: center;
-}
-
-/* with Practice with this partner (#857): the buttons go on a line of their
-   own under the players, so the names keep their width. */
-.board-row.coop.practice {
-	flex-wrap: wrap;
-	align-content: center;
-	height: 104dp;
-	gap: 6dp 10dp;
-}
-
-.board-row.coop.practice .board-players {
-	flex: 1 1 0dp;
-}
-
-.board-row.coop.practice .board-buttons {
-	width: 100%;
-	flex-direction: row;
-	align-items: center;
-	padding-left: 46dp;
-	box-sizing: border-box;
-	gap: 8dp;
-}
-
-.board-row.coop .board-rank {
-	width: 36dp;
-}
-
-.board-players {
-	display: flex;
-	flex-direction: column;
-	flex: 1 1 0dp;
-	min-width: 0dp;
-	gap: 2dp;
-}
-
-.board-player {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	height: 30dp;
-	gap: 8dp;
-	padding: 0dp 2dp 0dp 10dp;
-	border-radius: 6dp;
-	border-left: 3dp #5E646E;
-	background-color: #FFFFFF0A;
-	color: #ECEDEF;
-}
-
-.board-player.atlas {
-	border-left-color: #7FB2FF;
-	background-color: #7FB2FF14;
-}
-
-.board-player.pbody {
-	border-left-color: #F0A35E;
-	background-color: #F0A35E14;
-}
-
-.no-demo {
-	padding-right: 8dp;
-	font-size: 12dp;
-	color: #868C96;
-}
-
-.board-roles {
-	display: flex;
-	flex-direction: row;
-	gap: 14dp;
-	padding: 4dp 0dp 4dp 57dp;
-	font-size: 12dp;
-}
-
-.board-roles .atlas {
-	color: #7FB2FF;
-}
-
-.board-roles .pbody {
-	color: #F0A35E;
-}
-
-.board-row .button.small.compare.on {
-	background-color: #5B9DFF1F;
 }
 
 .compare-run {

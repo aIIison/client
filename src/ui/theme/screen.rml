@@ -10,11 +10,17 @@
 	<link type="text/rcss" href="theme.rcss"/>
 	<link type="text/rcss" href="components.rcss"/>
 	<style>
+		/* a 16:9 or narrower window is at most 1920dp wide (ui_scale.h);
+		   a wider one (21:9, 32:9) keeps the screen at 2048dp in its
+		   middle, so no layout spreads across an ultrawide (#1087). The
+		   backdrops are placed against the window, so they still fill it. */
 		#screen-content {
 			display: flex;
 			flex-direction: column;
 			width: 100%;
+			max-width: 2048dp;
 			height: 100%;
+			margin: 0dp auto;
 			box-sizing: border-box;
 		}
 	</style>

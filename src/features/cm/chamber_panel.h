@@ -167,6 +167,13 @@ namespace p2sr::cm {
 		bool          update( );
 		std::uint32_t board_revision( ) const;
 
+		// the boards' times as the chamber table reads them, so a screen
+		// beside the panel (the pause menu's chamber list) shows the same
+		// WR and gap columns as the CM browser (#1087).
+		board_source_t board( ) const noexcept {
+			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
+		}
+
 		// the panel's keys (#876); true when the key was the panel's. 1 to 4
 		// open the tabs, B switches between the runs and the board, G
 		// toggles the ghost, C switches between vs PB and vs WR, and Tab
@@ -278,10 +285,6 @@ namespace p2sr::cm {
 
 		// the comparison setting's info and id; null without it.
 		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
-
-		board_source_t board( ) const noexcept {
-			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
-		}
 
 		sources_t     m_sources{ };
 		ui_model_t    m_model{ invalid_model };

@@ -6,10 +6,14 @@ body {
 	background-color: #0E0F11;
 }
 
+/* like every screen's frame (theme/screen.rml), the page stays 2048dp
+   wide in the middle of an ultrawide window (#1087). */
 .settings-page {
 	display: flex;
 	flex-direction: row;
 	flex: 1 1 auto;
+	max-width: 2048dp;
+	margin: 0dp auto;
 	padding-right: 40dp;
 	gap: 32dp;
 	box-sizing: border-box;
@@ -115,11 +119,14 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 /* the page takes the width the navigation leaves: sized from that, not
    from its content, which a flex box would lay out once more, the whole
-   list with it, only to measure it (#941). */
+   list with it, only to measure it (#941). It stops at 1200dp (#1087), so
+   on a wide screen a row's label and its control stay close enough to
+   read as one line; the room past it stays empty beside the page. */
 .settings-main {
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 0dp;
+	max-width: 1200dp;
 	gap: 12dp;
 	padding: 14dp 0dp 16dp 0dp;
 	min-width: 0dp;

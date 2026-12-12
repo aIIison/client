@@ -27,6 +27,17 @@
 			margin-left: 14dp;
 		}
 
+		/* the chamber names have no columns beside them: a short list and
+		   the lobby beside it, as one block at the left (#1087). */
+		.main {
+			justify-content: flex-start;
+			gap: 40dp;
+		}
+
+		.main .list {
+			max-width: 640dp;
+		}
+
 		.campaign {
 			gap: 10dp;
 			padding-top: 8dp;
@@ -52,10 +63,8 @@
 			color: #868C96;
 		}
 
+		/* the browsers' detail panel width (browser.rcss, #1087). */
 		.lobby {
-			width: 540dp;
-			flex-shrink: 0;
-			flex-grow: 1;
 			gap: 12dp;
 			margin-bottom: 44dp;
 		}
@@ -255,7 +264,7 @@
 			</div>
 		</div>
 
-		<div class="card lobby" data-class-guest="role == 2">
+		<div class="card detail lobby" data-class-guest="role == 2">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
 				<span class="card-title lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>

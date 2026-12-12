@@ -30,6 +30,8 @@
 		#screen-content {
 			flex-direction: row;
 			justify-content: flex-end;
+			/* an overlay over the whole window, even an ultrawide one. */
+			max-width: none;
 		}
 
 		.session-panel {

@@ -2,6 +2,7 @@
 <head>
 	<title>Run finished</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/board.rcss"/>
 	<!--
 		The run-finished screen (#326, #1078), in place of the game's own
 		scoreboard, over the finished chamber, bound to the 'cm_finish' data
@@ -26,7 +27,7 @@
 
 		Board: board_tab picks Top or Around me; board_rows are that view's
 		places, each with the player's own place or this run marked (you,
-		run) and a play icon for one with a demo. With no rows, board_note
+		run) and a Watch icon button for one with a demo, the shared board rows (theme/board.rcss). With no rows, board_note
 		says why. bars is the chamber's PB history as a sparkline, each bar
 		with its time, the newest PB (this run, for a new one) in accent.
 
@@ -44,6 +45,8 @@
 			align-items: center;
 			justify-content: center;
 			background-color: #0E0F11C8;
+			/* an overlay over the whole window, even an ultrawide one. */
+			max-width: none;
 		}
 
 		/* the window sizes to its content. */
@@ -271,53 +274,12 @@
 			flex-shrink: 0;
 		}
 
-		.col-board .table {
-			flex: 0 0 auto;
-		}
-
-		.col-board .col-num {
-			flex: 0 0 52dp;
-		}
-
-		.col-board .col-time {
-			flex: 0 0 84dp;
-		}
-
-		.col-board .table-row {
-			padding-right: 12dp;
-		}
-
-		.col-board .table-row.you .col-name,
-		.col-board .table-row.you .col-num {
-			color: #5B9DFF;
-		}
-
-		/* a play icon marks a run with a demo; Enter or a click watches it. */
-		.board-watch {
-			flex: 0 0 28dp;
-			height: 16dp;
-			margin-left: 8dp;
-			text-align: right;
-		}
-
-		.board-watch img {
-			width: 16dp;
-			height: 16dp;
-			image-color: #868C96;
-			transition: image-color 0.12s quadratic-out;
-		}
-
-		.table-row.selected .board-watch img,
-		.board-watch:hover img {
-			image-color: #5B9DFF;
-		}
-
-		.board-gap {
-			height: 20dp;
-			line-height: 20dp;
-			padding-left: 15dp;
-			font-size: 13dp;
-			color: #868C96;
+		/* the board's rows are the shared component (theme/board.rcss),
+		   the same as the chamber panel's Board tab. */
+		.board-rows {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
 		}
 
 		.board-list {
@@ -550,14 +512,16 @@
 							<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Around me</div>
 						</div>
 						<div class="board-list">
-							<div class="table swap" data-class-hidden="!has_board">
+							<div class="board-rows swap" data-class-hidden="!has_board">
 								<div data-for="entry : board_rows">
 									<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
-									<div class="table-row" data-class-selected="column == 2 &amp;&amp; board_cursor == it_index" data-class-you="entry.you" data-event-click="pick_board(it_index)">
-										<span class="col-num">{{ entry.rank }}</span>
-										<span class="col-name">{{ entry.name }}</span>
-										<span class="col-time lead">{{ entry.time }}</span>
-										<span class="board-watch"><img class="reveal" src="../../theme/icons/demo.tga" data-class-hidden="!entry.has_demo &amp;&amp; !entry.run" data-event-click="watch_board(it_index)"/></span>
+									<div class="board-row" data-class-focused="column == 2 &amp;&amp; board_cursor == it_index" data-class-you="entry.you" data-event-click="pick_board(it_index)">
+										<span class="mono board-rank">{{ entry.rank }}</span>
+										<span class="board-name">{{ entry.name }}</span>
+										<span class="mono list-time">{{ entry.time }}</span>
+										<div class="board-buttons icon-slots">
+											<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo &amp;&amp; !entry.run" data-class-is-hover="column == 2 &amp;&amp; board_cursor == it_index" data-event-click="watch_board(it_index)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+										</div>
 									</div>
 								</div>
 							</div>

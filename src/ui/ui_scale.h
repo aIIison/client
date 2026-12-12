@@ -6,10 +6,12 @@
 
 // the interface scale (#1075): how many pixels one dp takes on the menus,
 // the screens and the HUD editor's own panels. A 1080-pixel-high screen is the
-// base, 1 px per dp. Above it the UI grows at half the height's rate
-// (1440p 1.17, 2160p 1.5), so a big screen shows more instead of the same
-// layout blown up; below it the UI shrinks with the height down to 0.8 and
-// the layouts make room instead of the text getting smaller. The player's
+// base, 1 px per dp. Above it the UI grows with the height (1440p 1.33,
+// 2160p 2), so a 16:9 screen always has the same 1920 dp of width and a menu
+// looks the same size at any resolution (#1087); the screens keep their side
+// panels and content at fixed widths, so a wider screen doesn't stretch them.
+// Below it the UI shrinks with the height down to 0.8 and the layouts make
+// room instead of the text getting smaller. The player's
 // Interface scale (Settings > General) picks a fixed 80% to 150% in place
 // of Auto. Either way a screen keeps at least the 900 dp of height the
 // layouts are built for. The HUD keeps its own scale (ui_hud_dp_ratio), so
@@ -30,8 +32,7 @@ namespace p2sr {
 			return 1.0f;
 
 		const float ratio = height / ui_base_height;
-		const float scale = percent > 0 ? static_cast< float >( percent ) / 100.0f : ratio >= 1.0f ? 1.0f + 0.5f * ( ratio - 1.0f )
-		                                                                                           : std::max( ui_min_scale, ratio );
+		const float scale = percent > 0 ? static_cast< float >( percent ) / 100.0f : std::max( ui_min_scale, ratio );
 		return std::min( scale, height / ui_layout_height );
 	}
 
