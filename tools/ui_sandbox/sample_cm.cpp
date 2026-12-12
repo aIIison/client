@@ -323,11 +323,12 @@ namespace p2sr::sandbox {
 	}
 
 	// each chamber's board: the real WR first, made-up runners spread up to
-	// the board's time 40 places below the player, quickly at first as on
-	// the real boards, and the player at their rank with their PB.
+	// the board's time over 500 places (or 40 below the player), quickly at
+	// first as on the real boards, and the player at their rank with their
+	// PB. 500 runs show the row window scrolling a whole board (#1097).
 	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers ) {
-			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
+			const std::int32_t                        places  = std::max( chamber.m_rank + 40, 500 );
 			const double                              pb      = chamber.m_pb > 0.0 ? chamber.m_pb + m_longer : 0.0;
 			const double                              record  = chamber.m_world_record + m_longer * 0.2;
 			const double                              slowest = chamber.m_tail + m_longer;
@@ -479,28 +480,35 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
+	// row is the place on the board, as in the client.
 	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-		auto*                 sample = static_cast< SampleChambers* >( context );
-		boards::board_panel_t panel{ };
-		sample->m_boards.panel( map, panel );
-		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_has_demo[ runner ] )
+		auto*       sample  = static_cast< SampleChambers* >( context );
+		const auto* entries = sample->m_boards.entries( map );
+		if( !entries || row < 0 || static_cast< std::size_t >( row ) >= entries->size( ) || runner < 0 || runner > 1 )
+			return false;
+
+		const boards::board_row_t picked = boards::entry_row( ( *entries )[ static_cast< std::size_t >( row ) ], row );
+		if( !picked.m_has_demo[ runner ] )
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_runners[ runner ] );
+		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", picked.m_runners[ runner ] );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}
 
 	bool SampleChambers::watch_video( void* context, const char* map, std::int32_t row ) {
-		auto*                 sample = static_cast< SampleChambers* >( context );
-		boards::board_panel_t panel{ };
-		sample->m_boards.panel( map, panel );
-		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_has_video )
+		auto*       sample  = static_cast< SampleChambers* >( context );
+		const auto* entries = sample->m_boards.entries( map );
+		if( !entries || row < 0 || static_cast< std::size_t >( row ) >= entries->size( ) )
+			return false;
+
+		const boards::board_row_t picked = boards::entry_row( ( *entries )[ static_cast< std::size_t >( row ) ], row );
+		if( !picked.m_has_video )
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
+		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", picked.m_name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}

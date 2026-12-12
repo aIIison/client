@@ -2,6 +2,7 @@
 
 #include "ui_images.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p2sr {
@@ -21,14 +22,14 @@ namespace p2sr {
 		release( );
 	}
 
-	bool AvatarCache::request( const std::uint64_t* ids, std::size_t count ) {
+	void AvatarCache::request( const std::uint64_t* ids, std::size_t count ) {
 		if( !ids )
 			count = 0;
 
-		// keep the pictures of users still listed, in the list's order.
+		// the users listed now first, in the list's order.
+		const std::uint32_t             now = ++m_requests;
 		std::array< entry_t, capacity > kept{ };
 		std::size_t                     kept_count = 0;
-		bool                            arrived    = false;
 		for( std::size_t row = 0; row < count && kept_count < capacity; ++row ) {
 			const std::uint64_t id = ids[ row ];
 			if( id == 0 )
@@ -51,37 +52,67 @@ namespace p2sr {
 			if( found ) {
 				entry       = *found;
 				found->m_id = 0;  // moved: not freed below
-				continue;
+			} else {
+				// a new user: Steam is asked on the next tick; without Steam
+				// the placeholder stays.
+				entry          = { };
+				entry.m_id     = id;
+				entry.m_status = m_load ? avatar_status_t::pending : avatar_status_t::none;
 			}
-
-			// a new user: Steam is asked now, once.
-			entry      = { };
-			entry.m_id = id;
-			arrived    = load( entry ) || arrived;
+			entry.m_listed = now;
 		}
 
+		// then the answered users no longer listed, the latest listed first,
+		// while there is room; a user Steam is still to answer is dropped.
+		std::array< std::uint16_t, capacity > rest{ };
+		std::size_t                           rest_count = 0;
 		for( std::size_t at = 0; at < m_count; ++at ) {
-			if( m_entries[ at ].m_id != 0 )
-				drop( m_entries[ at ] );
+			entry_t& entry = m_entries[ at ];
+			if( entry.m_id == 0 )
+				continue;
+			if( entry.m_status == avatar_status_t::pending )
+				drop( entry );
+			else
+				rest[ rest_count++ ] = static_cast< std::uint16_t >( at );
+		}
+		std::sort( rest.begin( ), rest.begin( ) + static_cast< std::ptrdiff_t >( rest_count ), [ this ]( std::uint16_t left, std::uint16_t right ) {
+			return m_entries[ left ].m_listed > m_entries[ right ].m_listed;
+		} );
+		for( std::size_t at = 0; at < rest_count; ++at ) {
+			entry_t& entry = m_entries[ rest[ at ] ];
+			if( kept_count < capacity )
+				kept[ kept_count++ ] = entry;
+			else
+				drop( entry );
 		}
 
 		m_entries = kept;
 		m_count   = kept_count;
-		return arrived;
+		m_waiting = pending( );
 	}
 
 	bool AvatarCache::tick( float seconds ) {
-		bool arrived = false;
+		if( m_waiting == 0 )
+			return false;
+
+		bool        arrived = false;
+		std::size_t loads   = 0;
+		std::size_t waiting = 0;
 		for( std::size_t at = 0; at < m_count; ++at ) {
 			entry_t& entry = m_entries[ at ];
 			if( entry.m_status != avatar_status_t::pending )
 				continue;
 
+			// a due picture past the tick's budget waits for the next tick.
 			entry.m_due -= seconds;
-			if( entry.m_due <= 0.0f )
+			if( entry.m_due <= 0.0f && loads < loads_per_tick ) {
+				++loads;
 				arrived = load( entry ) || arrived;
+			}
+			waiting += entry.m_status == avatar_status_t::pending ? 1 : 0;
 		}
 
+		m_waiting = waiting;
 		return arrived;
 	}
 
@@ -97,7 +128,8 @@ namespace p2sr {
 	void AvatarCache::release( ) {
 		for( std::size_t at = 0; at < m_count; ++at )
 			drop( m_entries[ at ] );
-		m_count = 0;
+		m_count   = 0;
+		m_waiting = 0;
 	}
 
 	std::size_t AvatarCache::pending( ) const noexcept {

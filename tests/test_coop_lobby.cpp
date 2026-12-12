@@ -457,7 +457,8 @@ namespace p2sr::tests {
 			                    std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_fling_1" ) == 0 && screen.friend_count( ) == 2 && screen.invite_count( ) == 1 &&
 			                    events.listener_count( event_t::frame ) == 1;
 
-			// the rows show Atlas's picture and P-body's placeholder.
+			// the first frame asks Steam: the rows show Atlas's picture and P-body's placeholder.
+			events.dispatch( frame_event_t{ 0, 0.0f, &game } );
 			const bool pictures = std::strncmp( screen.friend_avatar( 0 ), "?p2sr/image/", 12 ) == 0 && screen.friend_avatar( 1 )[ 0 ] == '\0' && ui_image_count( ) == images + 1;
 
 			// a single player map is no coop chamber.
@@ -930,10 +931,12 @@ namespace p2sr::tests {
 			}
 		};
 
-		// Steam is asked once per friend; a picture still on its way shows the
-		// placeholder and is asked for again only when due (quickly at first, then every few seconds); one
-		// that never comes stops being asked for; a friend who leaves the
-		// list and closing the lobby free their images.
+		// Steam is asked once per friend, on the first frame; a picture still
+		// on its way shows the placeholder and is asked for again only when
+		// due (quickly at first, then every few seconds); one that never
+		// comes stops being asked for; a friend who leaves the list keeps
+		// their picture while there is room; closing the lobby frees every
+		// image.
 		bool test_avatar_cache( ) {
 			avatar_log_t log;
 			log.m_ready_after = 3;
@@ -942,11 +945,13 @@ namespace p2sr::tests {
 			cache.set_images( log.images( ) );
 
 			const std::uint64_t friends[]{ 1, 2, 3 };
-			const bool          first = cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 1 && cache.pending( ) == 1 &&
+			cache.request( friends, 3 );
+			const bool first = log.m_asks[ 1 ] == 0 && cache.tick( 0.0f ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 1 && cache.pending( ) == 1 &&
 			                   log.m_images.size( ) == 1 && std::strncmp( cache.source( 1 ), "?p2sr/image/", 12 ) == 0 && cache.source( 2 )[ 0 ] == '\0' && cache.source( 3 )[ 0 ] == '\0';
 
 			// the list built again (Refresh): nobody is asked again.
-			const bool again = !cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && log.m_images.size( ) == 1;
+			cache.request( friends, 3 );
+			const bool again = !cache.tick( 0.0f ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && log.m_images.size( ) == 1;
 
 			// frames: P-body's picture is asked for when due only.
 			bool waited = true;
@@ -958,18 +963,20 @@ namespace p2sr::tests {
 			                     std::strcmp( cache.source( 1 ), cache.source( 2 ) ) != 0;
 			const bool quiet = !cache.tick( AvatarCache::longest_retry_seconds ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 3 && log.m_asks[ 3 ] == 1;
 
-			// Atlas leaves the list: his image goes, P-body's stays.
+			// Atlas leaves the list: his picture stays while there is room.
 			const std::uint64_t rest[]{ 2, 3 };
-			const bool          left = !cache.request( rest, 2 ) && log.m_images.size( ) == 1 && log.m_removed == 1 && cache.source( 1 )[ 0 ] == '\0' && cache.ready( ) == 1;
+			cache.request( rest, 2 );
+			const bool left = !cache.tick( 0.0f ) && log.m_images.size( ) == 2 && log.m_removed == 0 && cache.source( 1 )[ 0 ] == '?' && cache.ready( ) == 2;
 
 			// the lobby closes: every image goes.
 			cache.release( );
 			const bool released = log.m_images.empty( ) && log.m_removed == 2 && cache.ready( ) == 0 && cache.source( 2 )[ 0 ] == '\0';
 
 			// a picture that never arrives stops being asked for.
-			log                = { };
-			log.m_ready_after  = 1000;
-			const bool   asked = !cache.request( rest, 1 ) && log.m_asks[ 2 ] == 1;
+			log               = { };
+			log.m_ready_after = 1000;
+			cache.request( rest, 1 );
+			const bool   asked = !cache.tick( 0.0f ) && log.m_asks[ 2 ] == 1;
 			std::int32_t ticks = 0;
 			for( ; ticks < 100 && cache.pending( ) > 0; ++ticks )
 				cache.tick( AvatarCache::longest_retry_seconds );
@@ -978,7 +985,8 @@ namespace p2sr::tests {
 			// no Steam: placeholders, nothing kept.
 			AvatarCache plain;
 			plain.set_images( log.images( ) );
-			const bool none = !plain.request( friends, 3 ) && plain.pending( ) == 0 && plain.ready( ) == 0 && log.m_images.empty( );
+			plain.request( friends, 3 );
+			const bool none = !plain.tick( 0.0f ) && plain.pending( ) == 0 && plain.ready( ) == 0 && log.m_images.empty( );
 
 			return first && again && waited && retried && quiet && left && released && asked && gave_up && none;
 		}
@@ -1015,7 +1023,8 @@ namespace p2sr::tests {
 			cache.set_source( &stranger_t::load, &fake );
 			cache.set_images( log.images( ) );
 			const std::uint64_t stranger[]{ 9 };
-			bool                arrived = cache.request( stranger, 1 );
+			cache.request( stranger, 1 );
+			bool arrived = false;
 
 			// frames of a sixtieth of a second: nothing is asked between the due times.
 			for( int frame = 0; frame < 60 * 30 && !arrived; ++frame ) {

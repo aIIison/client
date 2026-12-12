@@ -5,6 +5,7 @@
 #include "ticks.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -47,7 +48,7 @@ namespace p2sr::boards {
 			return false;
 		}
 
-		void fill_row( const leaderboard::board_entry_t& entry, std::int32_t index, bool you, bool gap_before, board_row_t& row ) noexcept {
+		void fill_row( const leaderboard::board_entry_t& entry, std::int32_t index, bool you, board_row_t& row ) noexcept {
 			row         = { };
 			row.m_entry = index;
 			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
@@ -62,9 +63,8 @@ namespace p2sr::boards {
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			char url[ 160 ];
-			row.m_you        = you;
-			row.m_gap_before = gap_before;
-			row.m_has_video  = video_url( entry, url, sizeof( url ) );
+			row.m_you       = you;
+			row.m_has_video = video_url( entry, url, sizeof( url ) );
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
 				row.m_has_demo[ runner ] = entry.m_runners[ runner ].m_demo_id > 0;
@@ -83,7 +83,7 @@ namespace p2sr::boards {
 
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept {
 		board_row_t row;
-		fill_row( entry, index, false, false, row );
+		fill_row( entry, index, false, row );
 		return row;
 	}
 
@@ -99,32 +99,18 @@ namespace p2sr::boards {
 		return -1;
 	}
 
-	std::size_t build_rows( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, board_row_t* rows, std::size_t capacity ) noexcept {
+	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept {
+		const auto total = static_cast< std::int32_t >( entries ? count : 0 );
+		first            = std::clamp( first, 0, std::max( 0, total - static_cast< std::int32_t >( capacity ) ) );
 		if( !entries || !rows )
 			return 0;
 
-		const std::int32_t you = find_entry( entries, count, profile );
-		std::size_t        built{ };
-		const auto         add = [ & ]( std::size_t index, bool gap_before ) {
-            if( built >= capacity )
-                return;
-
-            fill_row( entries[ index ], static_cast< std::int32_t >( index ), static_cast< std::int32_t >( index ) == you, gap_before, rows[ built ] );
-            rows[ built ].m_row = static_cast< std::int32_t >( built );
-            ++built;
-		};
-
-		const std::size_t top = count < top_rows ? count : top_rows;
-		for( std::size_t index = 0; index < top; ++index )
-			add( index, false );
-
-		// further down: the places around the player's, after a gap unless
-		// they follow on from the top.
-		if( you >= static_cast< std::int32_t >( top ) ) {
-			const std::size_t first = static_cast< std::size_t >( you ) >= top + around_rows ? static_cast< std::size_t >( you ) - around_rows : top;
-			const std::size_t last  = static_cast< std::size_t >( you ) + around_rows < count ? static_cast< std::size_t >( you ) + around_rows : count - 1;
-			for( std::size_t index = first; index <= last; ++index )
-				add( index, index == first && first > top );
+		const std::int32_t you   = find_entry( entries, count, profile );
+		const std::size_t  start = static_cast< std::size_t >( first );
+		std::size_t        built = 0;
+		for( ; built < capacity && start + built < count; ++built ) {
+			const auto index = static_cast< std::int32_t >( start + built );
+			fill_row( entries[ start + built ], index, index == you, rows[ built ] );
 		}
 
 		return built;

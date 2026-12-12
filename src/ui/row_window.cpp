@@ -50,14 +50,11 @@ namespace p2sr {
 						target = std::clamp( list->GetScrollTop( ), centre + pitch * 0.5f - std::max( m_height, pitch ), centre - pitch * 0.5f );
 					list->ScrollTo( { 0.0f, std::max( 0.0f, target ) }, Rml::ScrollBehavior::Instant );
 				}
-				m_top = list->GetScrollTop( );
-				// Keep spare rows on both sides so ordinary wheel steps need no rebinding.
+				m_top             = list->GetScrollTop( );
 				const int first   = GetAttribute< int >( "first", 0 );
 				const int visible = static_cast< int >( m_top / pitch );
 				const int end     = static_cast< int >( ( m_top + m_height ) / pitch ) + 1;
-				if( ( first == 0 || visible >= first + 3 ) && ( first + capacity >= count || end <= first + capacity - 3 ) )
-					return;
-				const int next = std::clamp( ( visible + end - capacity ) / 2, 0, std::max( 0, count - capacity ) );
+				const int next    = row_window_first( count, capacity, first, visible, end );
 				if( next != first )
 					DispatchEvent( "windowchange", { { "first", Rml::Variant( next ) } } );
 			}
@@ -69,6 +66,21 @@ namespace p2sr {
 			float m_top{ -1 };
 			float m_height{ };
 		};
+	}
+
+	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible, std::int32_t end ) noexcept {
+		// spare rows on both sides before the window moves.
+		constexpr std::int32_t spare = 3;
+		if( count <= 0 || capacity <= 0 )
+			return 0;
+		if( ( first == 0 || visible >= first + spare ) && ( first + capacity >= count || end <= first + capacity - spare ) )
+			return first;
+
+		return std::clamp( ( visible + end - capacity ) / 2, 0, std::max( 0, count - capacity ) );
+	}
+
+	std::int32_t row_window_around( std::int32_t count, std::int32_t capacity, std::int32_t row ) noexcept {
+		return std::clamp( row - capacity / 2, 0, std::max( 0, count - capacity ) );
 	}
 
 	void register_row_window_element( ) {

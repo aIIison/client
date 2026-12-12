@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Every board scrolls the whole board, pictures paced
+**Decision:** Every board list scrolls through all the runs the client has cached, through the
+same row window the finish screen uses; no screen keeps a top ten plus the player's neighbours.
+Every runner's picture loads as rows come near the view, without ever hitching the game: Steam
+asks, picture copies and texture uploads are spread over frames with a small fixed budget, the
+picture cache has a hard cap and frees pictures far from the view first, and nothing runs per
+frame while idle.
+**Means:** #1097: the chamber panel's Board tab (browser and pause menu) binds a window of the
+board through `ui/row_window.*` with My PB and WR jumps; board actions take a place on the board
+instead of a panel row; `ui/avatar_cache.*` loads at most `loads_per_tick` pictures a frame and
+keeps up to `capacity`.
+
 ### 2026-12-12 · maintainer · A friend badge on the picture, not a tinted row
 **Decision:** A Steam friend on a board is marked by a small badge on the corner of their
 picture (about 40% of its size, with a tooltip "Steam friend"), per player on coop rows, not by

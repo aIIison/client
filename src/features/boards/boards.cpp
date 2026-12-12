@@ -441,8 +441,11 @@ namespace p2sr::boards {
 	}
 
 	void Boards::panel( const char* map, board_panel_t& panel, timer::comparison_t comparison ) {
-		panel              = { };
-		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		const std::int32_t first = panel.m_first;
+		panel                    = { };
+		panel.m_first            = first;
+		panel.m_own              = -1;
+		map_board_t* board       = m_enabled ? find_board( map ) : nullptr;
 		if( !board ) {
 			copy_text( panel.m_note, m_enabled ? "This chamber has no board" : "The boards are switched off (Settings, leaderboards)" );
 			return;
@@ -471,8 +474,10 @@ namespace p2sr::boards {
 
 		const leaderboard::board_entry_t* entries = board->m_entries.data( );
 		const std::size_t                 count   = board->m_entries.size( );
-		panel.m_count                             = build_rows( entries, count, m_profile, panel.m_rows.data( ), panel.m_rows.size( ) );
+		panel.m_count                             = build_window( entries, count, m_profile, panel.m_first, panel.m_rows.data( ), panel.m_rows.size( ) );
+		panel.m_total                             = static_cast< std::int32_t >( count );
 		const std::int32_t you                    = find_entry( entries, count, m_profile );
+		panel.m_own                               = you;
 		format_rank( you >= 0 ? entries[ static_cast< std::size_t >( you ) ].m_rank : 0, count, m_profile[ 0 ] != '\0', panel.m_rank, sizeof( panel.m_rank ) );
 		format_note( board->m_status, board->m_source, count > 0, now( ) - board->m_fetched_at, panel.m_note, sizeof( panel.m_note ) );
 		if( count == 0 && board->m_status == board_status_t::ok )
@@ -485,10 +490,7 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || row < 0 || runner < 0 || runner > 1 )
 			return false;
 
-		std::array< board_row_t, max_panel_rows > rows{ };
-		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
-		return static_cast< std::size_t >( row ) < count &&
-		       start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), rows[ static_cast< std::size_t >( row ) ].m_entry, static_cast< std::size_t >( runner ), false );
+		return static_cast< std::size_t >( row ) < board->m_entries.size( ) && start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), row, static_cast< std::size_t >( runner ), false );
 	}
 
 	const std::vector< leaderboard::board_entry_t >* Boards::entries( const char* map ) {
@@ -644,13 +646,11 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || row < 0 || !m_sources.m_actions.m_open_url )
 			return false;
 
-		std::array< board_row_t, max_panel_rows > rows{ };
-		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
-		if( static_cast< std::size_t >( row ) >= count )
+		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
 			return false;
 
 		char url[ 160 ];
-		if( !video_url( board->m_entries[ static_cast< std::size_t >( rows[ static_cast< std::size_t >( row ) ].m_entry ) ], url, sizeof( url ) ) )
+		if( !video_url( board->m_entries[ static_cast< std::size_t >( row ) ], url, sizeof( url ) ) )
 			return false;
 
 		return m_sources.m_actions.m_open_url( m_sources.m_actions.m_context, url );

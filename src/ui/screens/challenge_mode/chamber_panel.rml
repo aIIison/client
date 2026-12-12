@@ -11,9 +11,14 @@
 	PB history, 2 the stats, 3 the board). The PB, WR, gap and rank head the
 	runs and the PB history; on the stats and the board they fold into one
 	compact line, so more rows fit (#876). The board is the chamber's (task
-	3.11): board_rows are its top places and the ones around the player's,
-	one line each (theme/board.rcss) with the run's date, Watch (its demo)
-	and Video (its page in the browser); a coop run's players sit side by
+	3.11), all of it in one scrolling list (#1097): a row-window element
+	(ui/row_window.h) binds board_rows, the places from the window's first
+	on, and spacers stand in for the rest of its total; its jump and serial
+	scroll it to a place (My PB, WR, the keyboard's row). panel_window is
+	one row of those values (cm::board_window_t), repeated once by each
+	element that reads it.
+	Each place is one line (theme/board.rcss) with Watch (its demo) and
+	Video (its page in the browser); a coop run's players sit side by
 	side, each with their own Watch (#714), and board_coop shows the robots'
 	key.
 	The PB is the better of the player's board time and their local PB;
@@ -33,7 +38,7 @@
 	(#857). panel_focus is the keyboard's focus (cm::panel_focus_t: -1 none,
 	0 Compare against, 1 to 3 the toggles, 4 and up a board row by its row)
 	with the focus ring, and board_button the focused row's button
-	(cm::board_button_t). The stats are the chamber's attempt stats (#614),
+	(cm::board_button_t); entry.row is the row's place on the board. The stats are the chamber's attempt stats (#614),
 	the p2sr-attempt-stats template; this template's head links it and its
 	style sheet, so the documents need nothing more. Keep markup out of this
 	comment: RmlUi finds the template's head and body by searching for their
@@ -88,6 +93,10 @@
 			<div class="row spread board-head">
 				<span class="session-line">{{ board_rank }}</span>
 				<span class="caption text-5">{{ board_note }}</span>
+				<div class="row board-jumps">
+					<div class="board-tool jump" data-for="win : panel_window" data-class-disabled="!win.has_pb" data-event-click="panel_jump_to(0)">My PB</div>
+					<div class="board-tool jump" data-for="win : panel_window" data-class-disabled="win.total == 0" data-event-click="panel_jump_to(1)">WR</div>
+				</div>
 			</div>
 			<div class="compare-run swap" data-class-hidden="!can_compare" data-class-comparing="comparing">
 				<span class="board-line">{{ compare_line }}</span>
@@ -97,9 +106,10 @@
 				<span class="atlas">Atlas (blue)</span>
 				<span class="pbody">P-body (orange)</span>
 			</div>
-			<div data-for="entry : board_rows">
-				<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
-				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
+			<div class="board-list">
+				<row-window data-for="win : panel_window" data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-attrif-nearest="win.nearest" data-event-windowchange="scroll_panel(ev.first)"/>
+				<div class="board-spacer" data-for="win : panel_window" data-style-height="(win.first * 34) + 'dp'"/>
+				<div data-for="entry : board_rows" class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/check.tga"/></div></div><span class="board-name">{{ entry.name }}</span></div>
 					<div class="board-players swap" data-class-hidden="!entry.coop">
@@ -122,6 +132,7 @@
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 				</div>
+				<div class="board-spacer" data-for="win : panel_window" data-style-height="((win.total - win.first - board_rows.size) * 34) + 'dp'"/>
 			</div>
 		</div>
 

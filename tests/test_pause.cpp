@@ -184,9 +184,9 @@ namespace p2sr::tests {
 				cm::cm_actions_t chamber{ };
 				chamber.m_context     = &m_log;
 				chamber.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-					panel                   = { };
-					panel.m_count           = 1;
-					panel.m_rows[ 0 ].m_row = static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
+					panel                     = { };
+					panel.m_count             = 1;
+					panel.m_rows[ 0 ].m_entry = static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
 					copy_text( panel.m_rows[ 0 ].m_name, map );
 				};
 				chamber.m_board_revision = []( void* context ) {
@@ -485,10 +485,10 @@ namespace p2sr::tests {
 
 			// a frame without news builds nothing; the boards answering rebuild it.
 			rig.frame( );
-			const bool quiet           = panel.board_panel( ).m_rows[ 0 ].m_row == 0;
+			const bool quiet           = panel.board_panel( ).m_rows[ 0 ].m_entry == 0;
 			rig.m_log.m_board_revision = 4;
 			rig.frame( );
-			const bool rebuilt = panel.board_panel( ).m_rows[ 0 ].m_row == 4 && panel.board_shown( );
+			const bool rebuilt = panel.board_panel( ).m_rows[ 0 ].m_entry == 4 && panel.board_shown( );
 
 			screen.key( ui_key::escape );
 			const bool back = screen.showing( ) && !screen.picking( );

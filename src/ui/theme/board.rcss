@@ -5,7 +5,9 @@
    .board-players), its .board-buttons (an .icon-slots row
    of ghost icon buttons) and the .list-time at the right. .you marks the
    player's place, .compared the run the splits race, .focused the
-   keyboard's row. */
+   keyboard's row. Every board's rows scroll through the whole board in a
+   row window (ui/row_window.h, #1097): .board-spacer elements hold the
+   height of the places that aren't bound. */
 
 /* Compare against this run (#304): the compared row and its button take
    the accent, fading in and out rather than switching. */
@@ -37,12 +39,32 @@
 	border-color: #5B9DFF59;
 }
 
-.board-gap {
-	height: 14dp;
-	line-height: 10dp;
-	padding-left: 10dp;
-	font-size: 13dp;
-	color: #5E646E;
+.board-spacer {
+	flex-shrink: 0;
+}
+
+/* a board's tools above its list: My PB and WR jump there. */
+.board-tool {
+	padding: 0dp 10dp;
+	line-height: 32dp;
+	font-size: 14dp;
+	color: #B4B9C1;
+	border-radius: 5dp;
+	transition: color background-color 0.12s quadratic-out;
+}
+
+.board-tool.jump {
+	background-color: #FFFFFF09;
+	font-weight: 600;
+}
+
+.board-tool:hover {
+	background-color: #FFFFFF0D;
+	color: #ECEDEF;
+}
+
+.board-tool.disabled {
+	color: #606671;
 }
 
 .board-head {

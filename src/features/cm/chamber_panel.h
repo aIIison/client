@@ -52,15 +52,15 @@ namespace p2sr::cm {
 		int ( *m_feature )( void* context, feature_t which, bool& available );
 		// set a row (Client::set_feature); false when it can't be.
 		bool ( *m_set_feature )( void* context, feature_t which, int value );
-		// the chamber's board panel (boards::Boards::panel); null hides the
-		// Board tab.
+		// the chamber's board panel (boards::Boards::panel): its places from
+		// panel.m_first on, which it keeps (clamped); null hides the Board tab.
 		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
-		// Watch and Watch video on a row of that panel, and stopping a
-		// download; false when it can't.
+		// Watch and Watch video on a place of that board (a row's m_entry),
+		// and stopping a download; false when it can't.
 		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
 		void ( *m_cancel_download )( void* context );
-		// Compare against this run on a row of that panel (#304): the
+		// Compare against this run on a place of that board (#304): the
 		// timer's splits compare against that run from now on; false when
 		// it can't. null hides the button.
 		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
@@ -80,7 +80,7 @@ namespace p2sr::cm {
 		bool ( *m_board_pending )( void* context, const char* map, bool changes );
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
-		// Practice with this partner on a coop row of the board (#857): the
+		// Practice with this partner on a coop place of the board (#857): the
 		// run becomes the chamber's chosen one and the chamber starts with
 		// a recorded partner from it; false when it can't. null, or
 		// m_partner_offered false, hides the button.
@@ -112,7 +112,8 @@ namespace p2sr::cm {
 
 	// where the panel's keyboard focus is (#876), bound as panel_focus: none
 	// (the screen's list has the keys), the run settings, or a board row,
-	// board_row and up (board_row + the row's place in the panel).
+	// board_row and up (board_row + the row's place on the board, which the
+	// list scrolls into view).
 	enum class panel_focus_t : std::int32_t {
 		none = -1,
 		compare,
@@ -131,6 +132,17 @@ namespace p2sr::cm {
 		video,
 		practice,  // Practice with this partner (#857)
 		count
+	};
+
+	// the board list's row window (ui/row_window.h), bound as panel_window.
+	struct board_window_t {
+		std::int32_t m_first;     // the first place bound
+		std::int32_t m_total;     // the places on the board
+		std::int32_t m_capacity;  // the places bound at once
+		std::int32_t m_jump;      // the place the list last scrolled to
+		std::int32_t m_serial;    // bumped to scroll there
+		bool         m_nearest;   // just into view, not centred
+		bool         m_has_pb;    // the player has a place: My PB
 	};
 
 	class ChamberPanel {
@@ -181,7 +193,7 @@ namespace p2sr::cm {
 		// the panel's keys (#876); true when the key was the panel's. 1 to 4
 		// open the tabs, B switches between the runs and the board, G
 		// toggles the ghost, C switches between vs PB and vs WR, and Tab
-		// (Shift for back) walks the focus through the board's rows and the
+		// (Shift for back) walks the focus through the board's places and the
 		// run settings and back out to the screen's list. While the panel
 		// has the focus, Up and Down move it too, Left and Right change a
 		// setting or pick a row's button, Enter and Space act and Escape
@@ -197,10 +209,17 @@ namespace p2sr::cm {
 		void show_board( bool board );
 		void show_history( bool history );
 		void show_stats( bool stats );
+		// a row's buttons, on a place of the board (a row's m_entry).
 		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row );
 		bool compare_run( std::int32_t row );
 		bool practice_partner( std::int32_t row );
+
+		// My PB and WR (#1097): the board's list scrolls to the player's
+		// place or the top.
+		void jump_board( bool wr );
+		// the list scrolled: the row window binds the places from first on.
+		void show_window( std::int32_t first );
 
 		// picks the comparison's entry (in the setting's order), as the
 		// dropdown does; false without the setting or for a bad index.
@@ -266,9 +285,15 @@ namespace p2sr::cm {
 	private:
 		void build( );
 		void build_board( );
-		// the focus's stops in order: the board's rows, then the run settings
-		// that can change. returns how many.
-		std::size_t focus_stops( std::array< std::int32_t, boards::max_panel_rows + 4 >& stops ) const;
+		void fill_board( std::int32_t first );
+		void show_window_values( ) noexcept;
+		void jump_to( std::int32_t place, bool nearest );
+		// the bound row of a place on the board; null outside the window.
+		const boards::board_row_t* bound_row( std::int32_t place ) const noexcept;
+		const boards::board_row_t* focused_row( );
+		// the run settings that can change, the focus's stops after the
+		// board's places. returns how many.
+		std::size_t setting_stops( std::array< std::int32_t, 4 >& stops ) const;
 		// steps the focus along its stops; past either end it leaves the
 		// panel when leave, else stays.
 		void move_focus( std::int32_t step, bool leave );
@@ -286,6 +311,7 @@ namespace p2sr::cm {
 		void         read_comparison( );
 		void         publish( );
 		void         show_avatars( );
+		void         read_friends( );
 		void         mark_friends( );
 		void         notice( const char* text );
 
@@ -312,6 +338,10 @@ namespace p2sr::cm {
 		std::int32_t                                                      m_waiting{ };       // for the boards: 1 the PB history, 2 the numbers too
 		attempts::StatsView                                               m_stats;            // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };
+		board_window_t                                                    m_window{ };
+		std::size_t                                                       m_window_count{ 1 };
+		bool                                                              m_fresh{ true };  // the board opens anew: around the player's place
+		std::vector< std::uint64_t >                                      m_friends;        // sorted; read as the board opens
 		choice_row_t                                                      m_compare{ };
 		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
 		Dropdown                                                          m_dropdown;

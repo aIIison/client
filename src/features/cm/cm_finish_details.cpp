@@ -2,6 +2,7 @@
 
 #include "boards/boards.h"
 #include "display_format.h"
+#include "row_window.h"
 #include "text.h"
 #include "timer/timer.h"
 #include "ui_fonts.h"
@@ -169,7 +170,7 @@ namespace p2sr::cm {
 		m_nearest      = nearest;
 		++m_serial;
 		if( !nearest || index < m_first || index >= m_first + static_cast< std::int32_t >( m_board_count ) )
-			show_window( index - m_capacity / 2 );
+			show_window( row_window_around( m_total, m_capacity, index ) );
 	}
 
 	void CmFinishScreen::jump_board( bool wr ) {

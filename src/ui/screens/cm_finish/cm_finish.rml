@@ -109,15 +109,10 @@
 		.watch-slot:hover img { image-color: #78AFFF; }
 		.board .note, .split-info { margin-top: 14dp; }
 		.board-tools { margin-left: auto; gap: 8dp; }
-		.board-tool { padding: 0dp 10dp; line-height: 32dp; font-size: 14dp; color: #B4B9C1; border-radius: 5dp; transition: color background-color 0.12s quadratic-out; }
 		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
 		.filter .toggle { tab-index: none; }
-		.board-tool.jump { background-color: #FFFFFF09; font-weight: 600; }
-		.board-tool:hover { background-color: #FFFFFF0D; color: #ECEDEF; }
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
-		.board-tool.disabled { color: #606671; }
 		.board .table { gap: 0dp; }
-		.board-spacer { flex-shrink: 0; }
 		.finish-splits .split { margin: 0dp; height: 42dp; flex-shrink: 0; align-items: center; padding: 0dp; }
 		.finish-splits .split.selected { background-color: #FFFFFF0A; }
 		.finish-splits .split-time, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head {
