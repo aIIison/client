@@ -44,7 +44,7 @@
 			margin: 4dp 0dp 16dp 0dp;
 			padding: 12dp 20dp 16dp 20dp;
 			border-radius: 6dp;
-			border-left: 3dp #5B9DFF;
+			border: 1dp #5B9DFF;
 			background-color: #15171B;
 		}
 

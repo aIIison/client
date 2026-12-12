@@ -74,10 +74,10 @@
 			width: 600dp;
 			height: 42dp;
 			margin-top: 8dp;
-			padding: 0dp 8dp 0dp 6dp;
+			padding: 0dp 8dp 0dp 8dp;
 			box-sizing: border-box;
 			border-radius: 6dp;
-			border-left: 3dp #5B9DFF;
+			border: 1dp #5B9DFF;
 			background-color: #15171BF2;
 			line-height: 40dp;
 			font-size: 15dp;

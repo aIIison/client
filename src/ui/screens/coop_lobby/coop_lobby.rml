@@ -55,6 +55,7 @@
 		.lobby {
 			width: 540dp;
 			flex-shrink: 0;
+			flex-grow: 1;
 			gap: 12dp;
 			margin-bottom: 44dp;
 		}
@@ -242,11 +243,11 @@
 				</div>
 			</div>
 		</div>
-		<div class="column grow swap" data-class-hidden="campaign">
+		<div class="column grow list swap" data-class-hidden="campaign">
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span>
 			</div>
-			<div class="table grow">
+			<div class="table roomy grow">
 				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>

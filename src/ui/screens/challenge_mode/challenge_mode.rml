@@ -123,11 +123,11 @@
 	</div>
 
 	<div class="row grow main screen-body">
-		<div class="column grow">
+		<div class="column grow list">
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
 			</div>
-			<div class="table grow" data-class-waiting="waiting" data-class-dense="rows.size &gt; 9">
+			<div class="table grow" data-class-waiting="waiting" data-class-roomy="rows.size &lt;= 10" data-class-dense="rows.size &gt; 13">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>

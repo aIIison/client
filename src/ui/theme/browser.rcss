@@ -44,6 +44,17 @@ body {
 	align-items: stretch;
 }
 
+/* the list hugs its columns; the detail panel beside it takes the rest of
+   a wide screen, so nothing is spread across empty width. */
+.main .list {
+	flex: 0 1 880dp;
+	min-width: 0dp;
+}
+
+.main .detail {
+	flex-grow: 1;
+}
+
 .main .table-head {
 	border-bottom: 1dp #FFFFFF1F;
 	color: #B4B9C1;

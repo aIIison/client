@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Menu rows, focus on rounded surfaces and short lists
+**Decision:** Menu-style rows show one line, the label. A row's state is a short muted tag at
+its right, and what a row does goes in the footer for the focused row. Rounded surfaces (cards,
+panels, the Continue card) show focus as their own border in the accent, following their radius;
+only square list rows use the left line. HUD panels, chips and the HUD editor's frame use the
+menus' radius tokens, with outlines concentric to what they surround. Short lists that can't fill
+the screen get taller rows and larger type and hug their columns, with the detail panel taking
+the freed width; long lists such as Demos keep the dense rows. Table headers share their
+column's alignment.
+**Means:** #1076 adds `.menu-tag`, `.focus-area` / `.card.focused` and `.table.roomy` to the
+theme, and the browsers' `.list` / `.detail` split in `browser.rcss`.
+
 ### 2026-12-12 · maintainer · The UI is a desktop app: one set of theme tokens, desktop density
 **Decision:** The menus target a desktop player at 1920×1080 and above, not a tablet: compact
 rows and buttons, less empty padding and a layout that uses a wide screen, with a clear

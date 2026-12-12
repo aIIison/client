@@ -431,6 +431,26 @@
 	background-color: #15171B;
 }
 
+/* Focus on a rounded surface (a card's focusable part, a panel, an
+   editor block): its own 1dp border turns accent and follows its radius,
+   over a faint accent fill. Square list rows use the 3dp left line
+   instead; a rounded surface never does. .focus-area is an inset part of a
+   card, 12dp inside the card's padding:
+   <div class="focus-area" data-class-focused="..">..</div> */
+.focus-area {
+	margin: -12dp;
+	padding: 11dp;
+	border: 1dp transparent;
+	border-radius: 6dp;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.focus-area.focused,
+.card.focused {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF0F;
+}
+
 /* Floating controls above a game or editor viewport. */
 .tool-panel {
 	box-sizing: border-box;
@@ -907,7 +927,7 @@
 /* ---------------------------------------------------------------------
    Table: the chamber list. A .table-head and .table-row share the column
    classes, so headers line up with the cells.
-   Rows are 40dp, .dense 36dp. .col-num 48dp, .col-name fills, .col-time
+   Rows are 40dp, .dense 36dp, .roomy 56dp for a short list. .col-num 48dp, .col-name fills, .col-time
    120dp, .col-count 120dp: room
    for an hour-long time or gap (+1:23:45.67), so times never touch. A name
    that doesn't fit ends in an ellipsis first.
@@ -1037,6 +1057,26 @@
 .table.dense .table-row,
 .table-row.dense {
 	height: 36dp;
+}
+
+/* a short list that can't fill the screen (a chapter's chambers): taller
+   rows and larger type, so the list looks intended rather than sparse. A
+   long list (the demos) keeps the default rows. */
+.table.roomy .table-row {
+	height: 56dp;
+}
+
+.table.roomy .table-row .col-name {
+	font-size: 16dp;
+}
+
+.table.roomy .table-row .col-time,
+.table.roomy .table-row .col-count {
+	font-size: 15dp;
+}
+
+.table.roomy .table-row .col-num {
+	font-size: 14dp;
 }
 
 .table-row.disabled {

@@ -218,7 +218,7 @@
 	</div>
 
 	<div class="row grow main screen-body">
-		<div class="column grow">
+		<div class="column grow list">
 			<div class="table-head">
 				<span class="col-name sort-head" data-class-sorted="sort == 0" data-class-ascending="!descending" data-event-click="sort(0)">Map<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
 				<span class="col-category sort-head" data-class-sorted="sort == 1" data-class-ascending="!descending" data-event-click="sort(1)">Category<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>

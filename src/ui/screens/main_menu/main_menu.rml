@@ -48,17 +48,10 @@
 			gap: 20dp;
 		}
 
-		/* only the chamber takes Resume focus. The records below open their own chambers. */
+		/* only the chamber takes Resume focus (the theme's .focus-area). The
+		   records below open their own chambers. */
 		.continue-card {
 			gap: 20dp;
-			margin: -24dp -24dp 0dp;
-			padding: 24dp 24dp 0dp 21dp;
-			border-left: 3dp transparent;
-			transition: border-color opacity 0.12s quadratic-out;
-		}
-
-		.continue-card.focused {
-			border-left-color: #5B9DFF;
 		}
 
 		.continue-head {
@@ -201,7 +194,7 @@
 		</div>
 
 		<div class="card grow summary">
-			<div class="column continue-card swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
+			<div class="column continue-card focus-area swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
 				<div class="row spread continue-head">
 					<div class="card-head grow">
 						<div class="eyebrow">Continue</div>

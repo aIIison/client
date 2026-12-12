@@ -128,7 +128,7 @@
 				<div class="segment" data-class-selected="group == 2" data-event-click="group(2)">Courses</div>
 			</div>
 			<div class="column grow categories">
-				<div class="menu-item" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)" data-event-dblclick="play()">
+				<div class="menu-item large" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)" data-event-dblclick="play()">
 					<div class="menu-text"><div class="menu-title">{{ row.name }}</div></div>
 					<span class="menu-tag mono">{{ row.pb }}</span>
 					<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>

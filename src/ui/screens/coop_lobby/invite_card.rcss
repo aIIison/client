@@ -23,7 +23,11 @@
 	gap: 8dp;
 	width: 320dp;
 	padding: 16dp 20dp;
-	border-left: 3dp #5B9DFF;
+}
+
+/* the card's own border in the accent, over the tool panel's. */
+.invite-card.tool-panel {
+	border-color: #5B9DFF;
 }
 
 .invite-text {
