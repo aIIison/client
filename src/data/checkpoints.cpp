@@ -72,6 +72,25 @@ namespace p2sr {
 		return folded;
 	}
 
+	bool paired_split( const player_split_t& player, const split_t* hits, std::size_t count, const char* const* names, std::size_t name_count ) noexcept {
+		return ( hits && find_hit( hits, count, player.m_partner ) ) || std::any_of( names, names + ( names ? name_count : 0 ), [ &player ]( const char* name ) {
+			       return name && std::strcmp( name, player.m_partner ) == 0;
+		       } );
+	}
+
+	std::int32_t player_segment_start( const split_t* hits, std::size_t count, std::size_t index, const char* const* names, std::size_t name_count ) noexcept {
+		std::int32_t start{ };
+		for( std::size_t at = 0; hits && at < index && at < count; ++at ) {
+			player_split_t player{ };
+			const bool     half  = player_split( hits[ at ].m_name, player ) && paired_split( player, hits, count, names, name_count );
+			const split_t* other = half ? find_hit( hits, index, player.m_partner ) : &hits[ at ];
+			if( other && hits[ at ].m_ticks != no_time && other->m_ticks != no_time )
+				start = std::max( { start, hits[ at ].m_ticks, other->m_ticks } );
+		}
+
+		return start;
+	}
+
 	std::size_t run_segments( const split_t* hits, std::size_t count, const split_t& finish, split_t* segments, std::size_t capacity ) noexcept {
 		std::size_t  written{ };
 		std::int32_t previous{ };
@@ -91,10 +110,10 @@ namespace p2sr {
 			add( checkpoints[ index ], true );
 		add( finish, true );
 
-		previous = 0;
 		for( std::size_t index = 0; hits && index < count; ++index ) {
 			player_split_t player{ };
-			add( hits[ index ], player_split( hits[ index ].m_name, player ) );
+			previous = player_segment_start( hits, count, index );
+			add( hits[ index ], player_split( hits[ index ].m_name, player ) && paired_split( player, hits, count ) );
 		}
 
 		return written;

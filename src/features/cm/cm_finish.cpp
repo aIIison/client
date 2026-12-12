@@ -169,6 +169,16 @@ namespace p2sr::cm {
 			display::format_time( timer::time_save( live.m_segment, live.m_gold ), row.m_save, sizeof( row.m_save ) );
 			display::format_time( live.m_new_gold ? live.m_segment : live.m_gold, row.m_gold_time, sizeof( row.m_gold_time ) );
 			row.m_gold = live.m_new_gold && counts && input.m_saved;
+			if( !input.m_players )
+				continue;
+
+			// the players' pills, named as the HUD names the row.
+			const timer::row_players_t& players = input.m_players[ index ];
+			copy_text( row.m_name, players.m_name );
+			pill_view( players.m_players[ 0 ], row.m_blue );
+			pill_view( players.m_players[ 1 ], row.m_orange );
+			row.m_blue.m_gold   = row.m_blue.m_gold && counts && input.m_saved;
+			row.m_orange.m_gold = row.m_orange.m_gold && counts && input.m_saved;
 		}
 
 		// what the boards know: their WR and the player's place before this run.

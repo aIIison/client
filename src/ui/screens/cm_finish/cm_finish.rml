@@ -255,7 +255,7 @@
 					<span class="card-title swap" data-class-hidden="!picking">{{ name }}</span>
 					<div class="split swap" data-class-hidden="splits.size == 0"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Gold</span><span class="column-head eyebrow">Time save</span></div>
 					<div class="split" data-for="split : splits" data-class-selected="column == 2 &amp;&amp; split_cursor == it_index" data-class-gold-flash="split.gold">
-						<span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span>
+						<span class="split-label"><span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span>
 						<span class="split-time">{{ split.time }}</span><span class="split-gold" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span>
 					</div>
 					<div class="row split-info note">

@@ -784,7 +784,7 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return false;
 
-		const ui_field_t split_fields[]{
+		ui_field_t split_fields[ 13 + pill_field_count ]{
 		    { "name", ui_value_t::text, offsetof( split_row_t, m_name ), sizeof( split_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( split_row_t, m_time ), sizeof( split_row_t::m_time ) },
 		    { "delta", ui_value_t::text, offsetof( split_row_t, m_delta ), sizeof( split_row_t::m_delta ) },
@@ -798,8 +798,8 @@ namespace p2sr::hud {
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
 		    { "save", ui_value_t::text, offsetof( split_row_t, m_save ), sizeof( split_row_t::m_save ) },
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
-		    { "players", ui_value_t::text, offsetof( split_row_t, m_players ), sizeof( split_row_t::m_players ) },
 		};
+		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 13 );
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
@@ -818,7 +818,7 @@ namespace p2sr::hud {
 		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
 		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
-		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
+		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "pill_column", &m_pill_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
 		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
@@ -1062,29 +1062,21 @@ namespace p2sr::hud {
 		const char*       rules[ max_splits ];
 		const std::size_t rule_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_splits ) : 0;
 
-		// each player's time at a coop checkpoint, also one only one of them
-		// has reached; both show "-" before, so the row keeps its height.
-		const auto players = [ & ]( const char* name, char* text, std::size_t size ) {
-			char times[ 2 ][ 16 ];
-			copy_text( times[ 0 ], display::missing_text );
-			copy_text( times[ 1 ], display::missing_text );
-			bool pair = std::any_of( rules, rules + rule_count, [ name ]( const char* rule ) {
-				player_split_t player{ };
-				return player_split( rule, player ) && std::strcmp( player.m_checkpoint, name ) == 0;
-			} );
-			for( std::size_t index = 0; !m_hits_stale && index < timer.split_count( ); ++index ) {
-				const split_t& hit = timer.splits( )[ index ].m_split;
-				player_split_t player{ };
-				if( !player_split( hit.m_name, player ) || std::strcmp( player.m_checkpoint, name ) != 0 )
-					continue;
-
-				pair       = true;
-				char* time = times[ player.m_orange ? 1 : 0 ];
-				timer::format_time( hit.m_ticks, time, sizeof( times[ 0 ] ), interval );
-				trim_decimals( time, decimals( ) );
+		// a coop checkpoint's players, each against the same player in the
+		// comparison (#1101); a row of one player's only is named without
+		// its colour, which its pill shows.
+		const auto players = [ & ]( const char* name, split_row_t& out ) {
+			timer::row_players_t row{ };
+			timer.players( name, row );
+			if( m_hits_stale ) {
+				for( timer::player_pill_t& pill : row.m_players ) {
+					pill.m_ticks = no_time;
+					pill.m_gold  = false;
+				}
 			}
-			if( pair )
-				std::snprintf( text, size, "Blue %s, Orange %s", times[ 0 ], times[ 1 ] );
+			copy_text( out.m_name, row.m_name );
+			pill_view( row.m_players[ 0 ], out.m_blue, interval );
+			pill_view( row.m_players[ 1 ], out.m_orange, interval );
 		};
 
 		// one row: a split this attempt reached (live) or one ahead, against
@@ -1096,8 +1088,7 @@ namespace p2sr::hud {
                 return;
             split_row_t& out = m_rows[ count++ ];
             out              = { };
-            copy_text( out.m_name, name );
-            players( name, out.m_players, sizeof( out.m_players ) );
+            players( name, out );
             if( !live ) {
                 out.m_current = running && !current;
                 current       = current || out.m_current;
@@ -1186,6 +1177,8 @@ namespace p2sr::hud {
 			trim_decimals( row.m_delta, keep );
 			trim_decimals( row.m_partner_delta, keep );
 			trim_decimals( row.m_save, keep );
+			trim_decimals( row.m_blue.m_text, keep );
+			trim_decimals( row.m_orange.m_text, keep );
 		}
 		m_split_count = shown;
 		push( "splits" );
@@ -1194,6 +1187,14 @@ namespace p2sr::hud {
 		bool partner = false;
 		for( std::size_t index = 0; index < m_row_count; ++index )
 			partner = partner || m_rows[ index ].m_partner;
+		// the panel makes room for the players' pills while any row has them.
+		bool pills = false;
+		for( std::size_t index = 0; index < m_row_count; ++index )
+			pills = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
+		if( pills != m_pill_column ) {
+			m_pill_column = pills;
+			push( "pill_column" );
+		}
 		if( partner != m_partner_column ) {
 			m_partner_column = partner;
 			push( "partner_column" );
