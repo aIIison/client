@@ -74,12 +74,14 @@ Found in `server.dll` (Windows, SHA-256 `012cfbc85e21797237a585d5e89050bf63f45a2
 with REA, from the classes' datamaps (each datamap's builder fills a `typedescription_t`
 array: name, type, offset, key):
 
-| Class | Field | Type | Windows offset | Key |
-| --- | --- | --- | --- | --- |
-| `CProp_Portal` | `m_iLinkageGroupID` | `FIELD_CHARACTER` (8) | 0x2b44 | `LinkageGroupID` |
-| `CProp_Portal` | `m_bIsPortal2` | `FIELD_BOOLEAN` | 0x504 | `PortalTwo` |
-| `CProp_Portal` | `m_bActivated` | `FIELD_BOOLEAN` | 0x2b0c | `Activated` |
-| `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | `FIELD_CHARACTER` (8) | 0x604 | - |
+| Class | Field | Type | Windows offset | Linux offset | Key |
+| --- | --- | --- | --- | --- | --- |
+| `CProp_Portal` | `m_iLinkageGroupID` | `FIELD_CHARACTER` (8) | 0x2b44 | 0x2b5c | `LinkageGroupID` |
+| `CProp_Portal` | `m_bIsPortal2` | `FIELD_BOOLEAN` | 0x504 | 0x51c | `PortalTwo` |
+| `CProp_Portal` | `m_bActivated` | `FIELD_BOOLEAN` | 0x2b0c | 0x2b24 | `Activated` |
+| `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | `FIELD_CHARACTER` (8) | 0x604 | 0x61c | - |
+
+The Linux offsets are for reference only; the client doesn't use them (see below).
 
 `CProp_Portal`'s datamap (13 fields, builder 0x10390d40, fields at 0x1078ec1c) also has
 `m_hFiredByPlayer` (an ehandle, 0x2b4c), and its inputs `SetActivatedState`, `Fizzle`,
@@ -93,6 +95,26 @@ The client reads them by **name and type** from the entity's datamap at run time
 signature or fixed offset. `GetDataDescMap`'s vtable slot is already known for both OSes
 (`base_entity_get_data_desc_map_slot`). A field not found leaves `m_linkage` at -1, and the
 partner falls back to where our game last placed the portal.
+
+### On Linux (#1029)
+
+Checked in `server.so` (Linux, SHA-256 `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f`,
+the build installed on 2026-12-09; the older `cf5326a7…` in coop_spawn.md has the same
+datamaps at the same addresses) with IDA 9 (idalib) on a copy. Image base 0, stripped.
+
+- **`CProp_Portal`'s datamap:** builder at 0x9b6340 (the string `CProp_Portal`),
+  13 fields at 0x11e6060, `datamap_t` at 0x11e63a0. Its base map is `CPortal_Base2D`'s,
+  at 0x11e4380. Each `typedescription_t` is 0x40 bytes:
+  - `fieldType` at +0, `fieldName` at +4, `fieldOffset` at +8;
+  - `fieldSize` at +0xc (a short), `flags` at +0xe, `externalName` at +0x10.
+- **`CWeaponPortalgun`'s datamap:** builder at 0x9c4fc0, 24 fields at 0x11e71e0,
+  `datamap_t` at 0x11e77e0.
+- **The four fields:** same names and types as on Windows. Each `CProp_Portal` field is
+  0x18 bytes further in than on Windows, and so is the portal gun's.
+- **`NewLocation`:** it is also in `CProp_Portal`'s datamap on Linux. It is a `FIELD_STRING`
+  input (flags 8, internal name `InputNewLocation`) whose handler is at 0x9b42f0.
+
+The client's lookup by name and type is unchanged.
 
 ## Evidence
 
@@ -113,10 +135,8 @@ partner falls back to where our game last placed the portal.
 - **Observed** (static): the input's name, its parameter's format and that it ends in the
   virtual the shot's placement calls last.
 - **Observed in the game** (Windows): see docs/recorded_partner.md, "The run's portals".
-- **Linux:** not checked. The input is found by its name in the entity's datamap at run time,
-  so the line needs no per-OS signature; `server.so` wasn't at hand to confirm the same
-  handler. The same goes for the linkage fields (#1026): looked up by name, they need no
-  Linux offset, but nobody has run them on Linux yet (#1029).
+- **Linux:** `server.so` has the same input and the same four linkage fields, with the same
+  names and types (#1029, above).
 - A portal of the run's on a moving surface has its origin and angles relative to that
   surface in the demo (`m_vecOrigin` is the local origin); placed with them it would land
   elsewhere. None of the ten WR maps' partner portals checked so far is on one.
