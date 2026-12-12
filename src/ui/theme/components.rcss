@@ -876,6 +876,18 @@
 	image-color: #5B9DFF;
 }
 
+/* a destructive action (Delete, Remove) turns the danger colour on hover;
+   its confirm step stays. */
+.button.small.icon-button.ghost.danger:hover,
+.button.small.icon-button.ghost.danger.is-hover {
+	background-color: #FF5C5C1F;
+}
+
+.button.small.icon-button.ghost.danger:hover img,
+.button.small.icon-button.ghost.danger.is-hover img {
+	image-color: #FF5C5C;
+}
+
 .icon-button.ghost .icon-tip {
 	right: 30dp;
 	line-height: 24dp;

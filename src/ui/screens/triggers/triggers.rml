@@ -63,7 +63,7 @@
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 12dp;
+			gap: 4dp;
 			flex-shrink: 0;
 		}
 
@@ -131,9 +131,10 @@
 							<div class="setting-description">{{ set.detail }}</div>
 						</div>
 						<div class="trigger-controls swap" data-class-hidden="confirm == set.index">
-							<div class="button small" data-event-click="edit(set.index)">Edit</div>
-							<div class="button small" data-if="set.user" data-event-click="export(set.index)">Export for SAR</div>
-							<div class="button small" data-if="set.user" data-event-click="revert(set.index)">{{ set.revert }}</div>
+							<div class="button small icon-button ghost" data-event-click="edit(set.index)"><img src="../../theme/icons/edit.tga"/><span class="icon-tip"><span>Edit</span></span></div>
+							<div class="button small icon-button ghost" data-if="set.user" data-event-click="export(set.index)"><img src="../../theme/icons/export.tga"/><span class="icon-tip"><span>Export for SAR</span></span></div>
+							<div class="button small icon-button ghost danger" data-if="set.user" data-event-click="revert(set.index)"><img data-attr-src="set.revert == 'Delete' ? '../../theme/icons/delete.tga' : '../../theme/icons/reset.tga'"/><span class="icon-tip"><span>{{ set.revert }}</span></span></div>
+							<div class="icon-slot" data-if="!set.user"></div><div class="icon-slot" data-if="!set.user"></div>
 						</div>
 						<div class="trigger-controls trigger-confirm swap" data-class-hidden="confirm != set.index">
 							<span class="body-s text">{{ set.confirm }}</span>

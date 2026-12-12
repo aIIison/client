@@ -23,8 +23,14 @@ Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` full
 practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
 host swap, `warning` something that keeps an attempt from counting, `info` something that only
-keeps it from showing as verified, `reset` a setting back to its default. A new meaning gets a
-new icon.
+keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend,
+`edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder` and
+`chevron-up` / `chevron-down` (move) a row's action. A new meaning gets a new icon.
+
+A row's plain-verb actions are ghost icon buttons (`.button.small.icon-button.ghost`, 24dp with
+a 16dp icon, see the board rows) with a tip naming the action and its key; a destructive one adds
+`.danger` (the danger colour on hover) and keeps its confirm step. A screen's main action keeps
+its text.
 
 ## Using it
 
