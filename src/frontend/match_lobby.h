@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace p2sr {
 
@@ -102,6 +103,9 @@ namespace p2sr {
 
 		// invite one friend to the hosted lobby through Steam.
 		bool invite( std::uint64_t friend_id );
+
+		// All direct friends, including offline players, for local board comparisons.
+		bool friend_ids( std::vector< std::uint64_t >& ids ) const;
 
 		// the online friends, those playing Portal 2 first, then by name.
 		std::size_t friends( lobby_friend_t* out, std::size_t capacity ) const;

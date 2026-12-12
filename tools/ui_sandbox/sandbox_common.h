@@ -120,7 +120,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_chat{ };
 		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
 		bool                                                 m_cm_finish{ };
-		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|noboard|cheated|unguarded|guest|partner]
+		std::string                                          m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|browse|slower|noboard|cheated|unguarded|guest|partner]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
 		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 

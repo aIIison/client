@@ -78,6 +78,7 @@ namespace p2sr::cm {
 		char           m_name[ 48 ];
 		std::int32_t   m_ticks;        // the final time
 		char           m_time[ 16 ];   // "9.42"
+		std::int32_t   m_previous_pb;  // comparison while the store is catching up
 		char           m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
 		bool           m_has_delta;
 		bool           m_behind;             // slower than the PB

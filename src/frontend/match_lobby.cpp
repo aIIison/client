@@ -58,6 +58,26 @@ namespace p2sr {
 			return module ? Module{ module }.export_function< function_t >( name ) : nullptr;
 		}
 
+		// The finish screen can compare times even when the lobby is disabled.
+		void* steam_interface( const char* name ) {
+			using interface_fn_t = void*(P2SR_CDECL*)( );
+			const auto get       = steam_export< interface_fn_t >( name );
+			return get ? get( ) : nullptr;
+		}
+
+		struct friend_list_t {
+			using index_fn_t = std::uint64_t( P2SR_CDECL* )( void* self, int index, int flags );
+			int        m_count;
+			index_fn_t m_index;
+		};
+
+		friend_list_t friend_list( void* friends ) {
+			using count_fn_t = int( P2SR_CDECL* )( void* self, int flags );
+			const auto count = steam_export< count_fn_t >( "SteamAPI_ISteamFriends_GetFriendCount" );
+			const auto index = steam_export< friend_list_t::index_fn_t >( "SteamAPI_ISteamFriends_GetFriendByIndex" );
+			return { friends && count && index ? count( friends, friend_flag_immediate ) : -1, index };
+		}
+
 		// the game's KeyValues symbol table, for sdk::key_symbols_t.
 		std::int32_t game_symbol( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
 			auto* keys     = static_cast< sdk::IKeyValuesSystem* >( context );
@@ -514,27 +534,39 @@ namespace p2sr {
 		return send( m_matchmaking, m_state.m_lobby, friend_id );
 	}
 
+	bool MatchLobby::friend_ids( std::vector< std::uint64_t >& ids ) const {
+		ids.clear( );
+		void*      friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
+		const auto list    = friend_list( friends );
+		if( list.m_count < 0 )
+			return false;
+
+		ids.reserve( static_cast< std::size_t >( list.m_count ) );
+		for( int at = 0; at < list.m_count; ++at ) {
+			const std::uint64_t id = list.m_index( friends, at, friend_flag_immediate );
+			if( id )
+				ids.push_back( id );
+		}
+		return true;
+	}
+
 	std::size_t MatchLobby::friends( lobby_friend_t* out, std::size_t capacity ) const {
-		using count_fn_t  = int( P2SR_CDECL* )( void* self, int flags );
-		using index_fn_t  = std::uint64_t( P2SR_CDECL* )( void* self, int index, int flags );
 		using state_fn_t  = int( P2SR_CDECL* )( void* self, std::uint64_t id );
 		using name_fn_t   = const char*(P2SR_CDECL*)( void* self, std::uint64_t id );
 		using played_fn_t = bool( P2SR_CDECL* )( void* self, std::uint64_t id, void* info );
-		const auto count  = steam_export< count_fn_t >( "SteamAPI_ISteamFriends_GetFriendCount" );
-		const auto index  = steam_export< index_fn_t >( "SteamAPI_ISteamFriends_GetFriendByIndex" );
 		const auto state  = steam_export< state_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaState" );
 		const auto name   = steam_export< name_fn_t >( "SteamAPI_ISteamFriends_GetFriendPersonaName" );
 		const auto played = steam_export< played_fn_t >( "SteamAPI_ISteamFriends_GetFriendGamePlayed" );
-		if( !out || !capacity || !m_friends || !count || !index || !state || !name || !played )
+		const auto list   = friend_list( m_friends );
+		if( !out || !capacity || !state || !name || !played || list.m_count < 0 )
 			return 0;
 
 		// online friends only (persona state 0 is offline), Portal 2 players
 		// first: a full list keeps them.
 		std::size_t found = 0;
-		const int   total = count( m_friends, friend_flag_immediate );
 		for( int pass = 0; pass < 2; ++pass ) {
-			for( int at = 0; at < total && found < capacity; ++at ) {
-				const std::uint64_t id = index( m_friends, at, friend_flag_immediate );
+			for( int at = 0; at < list.m_count && found < capacity; ++at ) {
+				const std::uint64_t id = list.m_index( m_friends, at, friend_flag_immediate );
 				if( !id || state( m_friends, id ) == 0 )
 					continue;
 
@@ -567,27 +599,29 @@ namespace p2sr {
 	}
 
 	avatar_status_t MatchLobby::avatar( std::uint64_t friend_id, lobby_avatar_t& out ) const {
-		using avatar_fn_t = int( P2SR_CDECL* )( void* self, std::uint64_t id );
-		using size_fn_t   = bool( P2SR_CDECL* )( void* self, int image, std::uint32_t* width, std::uint32_t* height );
-		using rgba_fn_t   = bool( P2SR_CDECL* )( void* self, int image, std::uint8_t* buffer, int size );
-		const auto small  = steam_export< avatar_fn_t >( "SteamAPI_ISteamFriends_GetSmallFriendAvatar" );
-		const auto size   = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
-		const auto rgba   = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
-		if( !friend_id || !m_friends || !m_utils || !small || !size || !rgba )
+		using avatar_fn_t  = int( P2SR_CDECL* )( void* self, std::uint64_t id );
+		using size_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint32_t* width, std::uint32_t* height );
+		using rgba_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint8_t* buffer, int size );
+		const auto small   = steam_export< avatar_fn_t >( "SteamAPI_ISteamFriends_GetSmallFriendAvatar" );
+		const auto size    = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
+		const auto rgba    = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
+		void*      friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
+		void*      utils   = m_utils ? m_utils : steam_interface( "SteamAPI_SteamUtils_v010" );
+		if( !friend_id || !friends || !utils || !small || !size || !rgba )
 			return avatar_status_t::none;
 
 		// 0 until Steam has the picture (it fetches it on this call), -1
 		// while a large one loads; small ones are usually there at once.
-		const int image = small( m_friends, friend_id );
+		const int image = small( friends, friend_id );
 		if( image <= 0 )
 			return avatar_status_t::pending;
 
 		constexpr auto side = static_cast< std::uint32_t >( lobby_avatar_t::max_side );
 		std::uint32_t  width{ };
 		std::uint32_t  height{ };
-		if( !size( m_utils, image, &width, &height ) || width == 0 || height == 0 || width > side || height > side )
+		if( !size( utils, image, &width, &height ) || width == 0 || height == 0 || width > side || height > side )
 			return avatar_status_t::none;
-		if( !rgba( m_utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
+		if( !rgba( utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
 			return avatar_status_t::none;
 
 		out.m_width  = static_cast< std::int32_t >( width );

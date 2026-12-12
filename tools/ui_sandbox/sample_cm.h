@@ -45,6 +45,10 @@ namespace p2sr::sandbox {
 			return m_store;
 		}
 
+		boards::Boards& boards( ) noexcept {
+			return m_boards;
+		}
+
 		Config& config( ) noexcept {
 			return m_config;
 		}

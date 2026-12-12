@@ -55,12 +55,6 @@ namespace p2sr::cm {
 		    { "source", ui_value_t::text, offsetof( history_row_t, m_source ), sizeof( history_row_t::m_source ) },
 		};
 
-		const ui_field_t choice_fields[]{
-		    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
-		    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
-		    { "entry", ui_value_t::integer, offsetof( choice_row_t, m_entry ), 0 },
-		};
-
 		// the focus on the board's first row; the others follow it.
 		constexpr auto first_row = static_cast< std::int32_t >( panel_focus_t::board_row );
 

@@ -135,6 +135,7 @@ namespace p2sr::cm {
 		const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
 		const bool  counts = reason == nullptr;
 		view.m_ticks       = input.m_ticks;
+		view.m_previous_pb = input.m_previous_pb;
 		timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
 		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
 		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );

@@ -86,14 +86,6 @@ namespace p2sr::cm {
 		bool ( *m_partner_offered )( void* context ){ };
 	};
 
-	// the panel's choice row (a dropdown): what the timer's splits compare
-	// against, the timer's timer_compare setting.
-	struct choice_row_t {
-		std::int32_t m_id;           // the setting
-		char         m_value[ 64 ];  // its current entry's label
-		std::int32_t m_entry;        // its current entry (a timer::comparison_t); -1 for none
-	};
-
 	// the panel's toggles, in the order the template shows them.
 	enum class toggle_t : std::int32_t {
 		pb_ghost,
