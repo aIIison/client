@@ -181,6 +181,13 @@ namespace p2sr::sandbox {
 		actions.m_partner_offered  = []( void* ) {
             return true;
 		};
+		// a few runners on each board are Steam friends (the first places,
+		// the players of the sample finish screen's friends, and some partners).
+		actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
+			ids = { 76561198000100001ull, 76561198000100003ull, 76561198000100005ull, 76561198000100014ull, 76561198000100055ull, 76561198000100080ull,
+			        76561198000200002ull, 76561198000200003ull, 76561198000200007ull, 76561198000200064ull };
+			return true;
+		};
 		// every runner has a picture but the ninth, whose Steam has none.
 		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& out ) {
 			if( id % 9 == 0 )

@@ -42,6 +42,7 @@ namespace p2sr::cm {
 		std::uint64_t m_profile;
 		std::int64_t  m_demo;
 		char          m_avatar[ 48 ];
+		bool          m_friends[ 2 ];        // coop: each player is a Steam friend
 		std::uint64_t m_ids[ 2 ];            // coop: each player's SteamID64; 0 when unknown
 		char          m_avatars[ 2 ][ 48 ];  // coop: each player's picture (ui_images source); empty until it loads
 		bool          m_you;                 // the player's own board run, or this run

@@ -34,9 +34,20 @@ namespace p2sr {
 	class AvatarCache {
 	public:
 		static constexpr std::size_t capacity{ 64 };
-		// how often, and how many times, a picture Steam is fetching is asked for.
-		static constexpr float        retry_seconds{ 0.5f };
-		static constexpr std::int32_t max_tries{ 10 };
+		// a picture Steam is fetching is asked for again after retry_delay( tries
+		// so far ) seconds: quickly at first, then every few seconds (a cold
+		// fetch of many strangers' pictures takes Steam a while), and given up
+		// on after max_tries asks, about two minutes.
+		static constexpr float        first_retry_seconds{ 0.5f };
+		static constexpr float        longest_retry_seconds{ 4.0f };
+		static constexpr std::int32_t max_tries{ 32 };
+
+		static constexpr float retry_delay( std::int32_t tries ) noexcept {
+			float delay = first_retry_seconds;
+			for( std::int32_t step = 1; step < tries && delay < longest_retry_seconds; ++step )
+				delay *= 2.0f;
+			return delay < longest_retry_seconds ? delay : longest_retry_seconds;
+		}
 
 		// a user's picture from Steam (MatchLobby::avatar).
 		using load_fn_t = avatar_status_t ( * )( void* context, std::uint64_t id, avatar_t& out );
@@ -71,7 +82,7 @@ namespace p2sr {
 		bool request( const std::uint64_t* ids, std::size_t count );
 
 		// seconds since the last call, while the list shows: asks again for
-		// the pictures Steam is fetching, every retry_seconds. true when a
+		// the pictures Steam is fetching, when each is due. true when a
 		// picture became ready.
 		bool tick( float seconds );
 
@@ -92,6 +103,7 @@ namespace p2sr {
 			std::uint64_t   m_id;
 			avatar_status_t m_status;
 			std::int32_t    m_tries;
+			float           m_due;  // seconds until it is asked for again
 			char            m_name[ 32 ];
 			char            m_source[ 48 ];
 		};
@@ -104,8 +116,7 @@ namespace p2sr {
 		images_t                        m_images{ ui_images( ) };
 		std::array< entry_t, capacity > m_entries{ };
 		std::size_t                     m_count{ };
-		inline static std::uint32_t     m_serial{ };  // image names are shared across screens on the game thread
-		float                           m_wait{ };
+		inline static std::uint32_t     m_serial{ };   // image names are shared across screens on the game thread
 		avatar_t                        m_scratch{ };  // what Steam copies a picture into
 	};
 

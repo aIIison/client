@@ -104,6 +104,9 @@ namespace p2sr::cm {
 				row.m_runner_demo[ side ]     = runner.m_demo_id;
 				row.m_has_runner_demo[ side ] = runner.m_demo_id > 0;
 			}
+			// a runner who is not a friend has a picture too: the row's is the first runner's.
+			if( !row.m_profile && !row.m_coop )
+				row.m_profile = row.m_ids[ 0 ];
 			row.m_demo     = row.m_has_runner_demo[ place.m_side ] ? row.m_runner_demo[ place.m_side ] : row.m_runner_demo[ 1 - place.m_side ];
 			row.m_has_demo = row.m_demo > 0;
 			copy_text( row.m_name, row.m_runners[ 0 ] );

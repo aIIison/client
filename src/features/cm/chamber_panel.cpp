@@ -37,6 +37,8 @@ namespace p2sr::cm {
 		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ), sizeof( boards::board_row_t::m_runners[ 1 ] ) },
+		    { "runner_friend", ui_value_t::toggle, offsetof( boards::board_row_t, m_friends[ 0 ] ), 0 },
+		    { "partner_friend", ui_value_t::toggle, offsetof( boards::board_row_t, m_friends[ 1 ] ), 0 },
 		    { "avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 0 ] ), sizeof( boards::board_row_t::m_avatars[ 0 ] ) },
 		    { "partner_avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 1 ] ), sizeof( boards::board_row_t::m_avatars[ 1 ] ) },
 		    { "has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 0 ] ), 0 },
@@ -281,6 +283,7 @@ namespace p2sr::cm {
 		}
 
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+		mark_friends( );
 		// Steam is asked for new runners' pictures now; the rest are kept.
 		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
 		show_avatars( );
@@ -313,6 +316,22 @@ namespace p2sr::cm {
 
 		build( );
 		return true;
+	}
+
+	// the rows' runners who are Steam friends get their badge.
+	void ChamberPanel::mark_friends( ) {
+		const cm_actions_t&          actions = m_sources.m_actions;
+		std::vector< std::uint64_t > friends;
+		if( !actions.m_friend_ids || !actions.m_friend_ids( actions.m_context, friends ) )
+			return;
+
+		std::sort( friends.begin( ), friends.end( ) );
+		for( std::size_t row = 0; row < m_panel.m_count; ++row ) {
+			for( std::size_t runner = 0; runner < 2; ++runner ) {
+				const std::uint64_t id                    = m_panel.m_rows[ row ].m_ids[ runner ];
+				m_panel.m_rows[ row ].m_friends[ runner ] = id != 0 && std::binary_search( friends.begin( ), friends.end( ), id );
+			}
+		}
 	}
 
 	bool ChamberPanel::tick( float seconds ) {

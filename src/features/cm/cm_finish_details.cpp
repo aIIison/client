@@ -136,6 +136,8 @@ namespace p2sr::cm {
 				row.m_run      = true;
 				row.m_has_demo = true;
 			}
+			for( std::size_t side = 0; m_steam && row.m_coop && side < 2; ++side )
+				row.m_friends[ side ] = row.m_ids[ side ] && std::binary_search( m_friends.begin( ), m_friends.end( ), row.m_ids[ side ] );
 			if( m_steam ) {
 				if( !row.m_coop && row.m_profile && count < portraits.size( ) )
 					portraits[ count++ ] = row.m_profile;
