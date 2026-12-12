@@ -1014,7 +1014,7 @@ namespace p2sr::hud {
 
 		// the selected element's resize handle, over everything.
 		const std::int32_t selected = m_selected >= 0 ? slot( static_cast< std::size_t >( m_selected ) ) : -1;
-		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_dp * ui_dp_ratio( m_screen_height ) ) ) {
+		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_dp * ui_hud_dp_ratio( m_screen_height ) ) ) {
 			const box_t& box = boxes[ static_cast< std::size_t >( selected ) ];
 			m_dragging       = true;
 			m_resizing       = true;

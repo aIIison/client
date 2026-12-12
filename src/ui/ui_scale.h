@@ -4,15 +4,17 @@
 #include <atomic>
 #include <cstdint>
 
-// the interface scale (#1075): how many pixels one dp takes, the same for
-// every screen, the HUD and the HUD editor. A 1080-pixel-high screen is the
+// the interface scale (#1075): how many pixels one dp takes on the menus,
+// the screens and the HUD editor's own panels. A 1080-pixel-high screen is the
 // base, 1 px per dp. Above it the UI grows at half the height's rate
 // (1440p 1.17, 2160p 1.5), so a big screen shows more instead of the same
 // layout blown up; below it the UI shrinks with the height down to 0.8 and
 // the layouts make room instead of the text getting smaller. The player's
 // Interface scale (Settings > General) picks a fixed 80% to 150% in place
 // of Auto. Either way a screen keeps at least the 900 dp of height the
-// layouts are built for. Portable, no state but the player's choice.
+// layouts are built for. The HUD keeps its own scale (ui_hud_dp_ratio), so
+// the layouts and sizes players tuned stay as they were. Portable, no state
+// but the player's choice.
 namespace p2sr {
 	inline constexpr float ui_base_height{ 1080.0f };
 	inline constexpr float ui_min_scale{ 0.8f };
@@ -36,5 +38,12 @@ namespace p2sr {
 	// the RmlUi context's dp ratio on a screen this high: pixels per dp.
 	inline float ui_dp_ratio( float height ) noexcept {
 		return ui_scale_for( height, ui_scale_percent.load( std::memory_order_relaxed ) );
+	}
+
+	// the HUD's dp ratio, in its own RmlUi context: the screen height / 900
+	// it has always had, whatever the Interface scale, so a player's HUD
+	// elements and the HUD editor's frames over them never change size.
+	inline float ui_hud_dp_ratio( float height ) noexcept {
+		return height > 0.0f ? height / ui_layout_height : 1.0f;
 	}
 }

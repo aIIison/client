@@ -435,7 +435,8 @@ namespace p2sr {
 			std::atomic< std::size_t >              m_variable_count{ };
 			std::array< variable_t, max_variables > m_variables;
 			std::string                             m_name;
-			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
+			void*                                   m_handle{ };      // Rml::DataModelConstructor, render thread only
+			void*                                   m_hud_handle{ };  // the same model in the HUD's context (m_hud_context)
 
 			// what RmlUi reads bound lists through; kept until the model goes.
 			// render thread only.
@@ -595,24 +596,27 @@ namespace p2sr {
 		std::unique_ptr< D3d9RenderInterface > m_render;
 		WorldLabels                            m_world_labels;
 		Rml::Context*                          m_context{ };
-		Rml::ElementDocument*                  m_toast_document{ };
-		style_t                                m_toast_style;
-		std::vector< stylesheet_t >            m_stylesheets;
-		std::vector< screen_t >                m_screens;
-		std::size_t                            m_fading{ };      // screens fading in or out
-		std::size_t                            m_hud_fading{ };  // HUD elements fading in or out
-		double                                 m_fade_now{ };    // seconds, read by fade_opacity( )
-		double                                 m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
-		std::vector< std::string >             m_preload;        // screens to load ahead (preload), first first
-		double                                 m_busy_at{ };     // RmlUi seconds: the last frame with a command, input or fade
-		std::vector< hud_t >                   m_hud;
-		std::vector< toast_t >                 m_toasts;
-		float                                  m_toast_bottom{ };  // the stack's bottom offset, in pixels
-		std::string                            m_folder;
-		void*                                  m_window{ };
-		std::int32_t                           m_width{ };
-		std::int32_t                           m_height{ };
-		bool                                   m_rml_started{ };
+		// the HUD elements' own context, drawn under m_context at the HUD's
+		// fixed scale (ui_hud_dp_ratio); every data model is in both.
+		Rml::Context*               m_hud_context{ };
+		Rml::ElementDocument*       m_toast_document{ };
+		style_t                     m_toast_style;
+		std::vector< stylesheet_t > m_stylesheets;
+		std::vector< screen_t >     m_screens;
+		std::size_t                 m_fading{ };      // screens fading in or out
+		std::size_t                 m_hud_fading{ };  // HUD elements fading in or out
+		double                      m_fade_now{ };    // seconds, read by fade_opacity( )
+		double                      m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
+		std::vector< std::string >  m_preload;        // screens to load ahead (preload), first first
+		double                      m_busy_at{ };     // RmlUi seconds: the last frame with a command, input or fade
+		std::vector< hud_t >        m_hud;
+		std::vector< toast_t >      m_toasts;
+		float                       m_toast_bottom{ };  // the stack's bottom offset, in pixels
+		std::string                 m_folder;
+		void*                       m_window{ };
+		std::int32_t                m_width{ };
+		std::int32_t                m_height{ };
+		bool                        m_rml_started{ };
 
 		// a screen opened or the size changed while one is open: the next
 		// frame copies and blurs the game's frame for documents that show

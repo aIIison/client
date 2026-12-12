@@ -63,7 +63,8 @@ namespace p2sr::hud {
 	};
 
 	// the strip the editor's info bar takes at the top or bottom edge, in
-	// dp (ui_dp_ratio): the bar's height and its gap from the edge. On a
+	// the screens' dp (ui_dp_ratio, the Interface scale): the bar's height
+	// and its gap from the edge. On a
 	// screen narrower than editor_bar_wrap_aspect (4:3, 5:4) the bar takes
 	// two rows (#875; the document's @media rule).
 	inline constexpr float editor_bar_dp{ 64.0f };
@@ -84,8 +85,8 @@ namespace p2sr::hud {
 	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept;
 
 	// the resize handle at a box's bottom-right corner (#875): size pixels
-	// across (editor_handle_dp in dp), centred on the corner; whether a
-	// press at x, y takes it.
+	// across (editor_handle_dp at the HUD's scale, ui_hud_dp_ratio, as the
+	// frames are), centred on the corner; whether a press at x, y takes it.
 	inline constexpr float editor_handle_dp{ 18.0f };
 	bool                   editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept;
 

@@ -17,7 +17,8 @@
 
 	Units: everything is in dp. The host sets the context's dp ratio from
 	ui/ui_scale.h: 1 px per dp at 1080p, half the height's rate above it,
-	the height's below down to 0.8, or the player's Interface scale.
+	the height's below down to 0.8, or the player's Interface scale. The
+	HUD keeps height / 900 in its own context (ui_hud_dp_ratio).
 
 	Ground       #0E0F11   screen background
 	Surface      #15171B   cards and controls

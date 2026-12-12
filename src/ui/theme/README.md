@@ -48,7 +48,9 @@ The host sets the context's dp ratio from `ui/ui_scale.h`: 1 px per dp on a 1080
 growing at half the height's rate above it (1440p 1.17, 2160p 1.5) and shrinking with it below, never
 under 0.8, so a big screen shows more rather than the same layout blown up. Settings > General >
 Interface scale picks a fixed 80% to 150% instead of Auto; either way a screen keeps at least 900dp of
-height. Every size in the theme is in `dp`; primary navigation (`.menu-item.large`) stays big, and
+height. The HUD elements live in their own context at the old height / 900 (`ui_hud_dp_ratio`), so
+players' HUD layouts and sizes never change, and the HUD editor's frames over them use `vh` at that
+scale. Every size in the theme is in `dp`; primary navigation (`.menu-item.large`) stays big, and
 panels and tables keep the denser sizes.
 
 Every full-window screen sits in the same frame: a `.screen-header` (64dp, the title as
@@ -116,6 +118,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
+| Icon button | `.button.small.icon-button` with an `img` and an `.icon-tip` label shown on hover; `.ghost` for a row's actions (no fill until hovered, muted icon, accent when hovered, focused or `.on`) |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table` (`.dense`), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |

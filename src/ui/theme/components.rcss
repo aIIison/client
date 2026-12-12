@@ -765,6 +765,108 @@
 }
 
 /* ---------------------------------------------------------------------
+   Icon button: a small button with only an icon, its label in a tip that
+   fades in left of it on hover. .ghost has no fill or border until the
+   pointer or the keyboard is on it: a row's actions (the boards), muted,
+   in the accent when hovered, focused or on.
+   <div class="button small icon-button ghost"><img src="icons/demo.tga"/>
+     <span class="icon-tip"><span>Watch</span></span></div>
+   --------------------------------------------------------------------- */
+.icon-button {
+	position: relative;
+	width: 32dp;
+	padding: 0dp;
+	text-align: center;
+}
+
+.button.small.icon-button img {
+	margin: 0dp;
+	transition: image-color 0.12s quadratic-out;
+}
+
+.button.small.icon-button:hover img {
+	image-color: #FFFFFF;
+}
+
+/* the tip is a wide see-through strip ending left of the button, with its
+   label right-aligned in it, so the label's box fits the text. */
+.icon-tip {
+	position: absolute;
+	top: 0dp;
+	left: -400dp;
+	right: 40dp;
+	z-index: 2;
+	height: 100%;
+	line-height: 32dp;
+	text-align: right;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.icon-tip span {
+	display: inline-block;
+	vertical-align: middle;
+	height: 32dp;
+	line-height: 30dp;
+	padding: 0dp 10dp;
+	box-sizing: border-box;
+	white-space: nowrap;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #1A1D22;
+	font-size: 13dp;
+	color: #ECEDEF;
+}
+
+.icon-button:hover .icon-tip {
+	opacity: 1;
+	transition: opacity 0.12s 0.25s quadratic-out;
+}
+
+.button.small.icon-button.ghost {
+	width: 24dp;
+	height: 24dp;
+	line-height: 22dp;
+	border-color: transparent;
+	background-color: transparent;
+}
+
+.button.small.icon-button.ghost img {
+	width: 16dp;
+	height: 16dp;
+	image-color: #868C96;
+}
+
+.button.small.icon-button.ghost:hover,
+.button.small.icon-button.ghost.is-hover {
+	background-color: #FFFFFF0F;
+}
+
+.button.small.icon-button.ghost:hover img,
+.button.small.icon-button.ghost.is-hover img,
+.button.small.icon-button.ghost.on img {
+	image-color: #5B9DFF;
+}
+
+.icon-button.ghost .icon-tip {
+	right: 30dp;
+	line-height: 24dp;
+}
+
+.icon-button.ghost .icon-tip span {
+	height: 24dp;
+	line-height: 22dp;
+	padding: 0dp 8dp;
+	font-size: 12dp;
+}
+
+/* the keyboard's button shows its tip at once. */
+.icon-button.ghost.is-hover .icon-tip {
+	opacity: 1;
+}
+
+/* ---------------------------------------------------------------------
    Segmented control: two or more exclusive options (Run / Practice).
    <div class="segmented"><div class="segment selected">Run</div><div class="segment">Practice</div></div>
    --------------------------------------------------------------------- */

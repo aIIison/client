@@ -498,58 +498,6 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 /* a row's icon button (#898): Reset, square like the steppers. Its name
    shows in a tip to its left while the mouse is over it; the hints under
    the list name its key. */
-.icon-button {
-	position: relative;
-	width: 32dp;
-	padding: 0dp;
-	text-align: center;
-}
-
-.button.small.icon-button img {
-	margin: 0dp;
-	transition: image-color 0.12s quadratic-out;
-}
-
-.button.small.icon-button:hover img {
-	image-color: #FFFFFF;
-}
-
-/* the tip is a wide see-through strip ending left of the button, with its
-   label right-aligned in it, so the label's box fits the text. */
-.icon-tip {
-	position: absolute;
-	top: 0dp;
-	left: -400dp;
-	right: 40dp;
-	z-index: 2;
-	height: 100%;
-	line-height: 32dp;
-	text-align: right;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.12s quadratic-out;
-}
-
-.icon-tip span {
-	display: inline-block;
-	vertical-align: middle;
-	height: 32dp;
-	line-height: 30dp;
-	padding: 0dp 10dp;
-	box-sizing: border-box;
-	white-space: nowrap;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #1A1D22;
-	font-size: 13dp;
-	color: #ECEDEF;
-}
-
-.icon-button:hover .icon-tip {
-	opacity: 1;
-	transition: opacity 0.12s 0.25s quadratic-out;
-}
-
 /* the list's scroll spy (ui/scroll_spy.h) takes no place. */
 scroll-spy {
 	display: none;

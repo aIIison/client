@@ -58,7 +58,10 @@
 		   transition names its opacity too. The box is the element's own;
 		   its outline sits 3dp outside it, rounded 11dp: the HUD panel's 8dp
 		   plus the 3dp, so the corners are concentric. It is 1dp wide, the
-		   width of every focus ring, in the accent when selected. */
+		   width of every focus ring, in the accent when selected. The frames are
+		   in vh at the HUD's own scale (a dp is 1/900 of the height,
+		   ui_hud_dp_ratio: 3dp is 0.3333vh), so they stay concentric with the
+		   elements at any Interface scale. */
 		.item {
 			position: absolute;
 			box-sizing: border-box;
@@ -67,12 +70,12 @@
 
 		.item-outline {
 			position: absolute;
-			left: -3dp;
-			top: -3dp;
-			right: -3dp;
-			bottom: -3dp;
-			border: 1dp #FFFFFF59;
-			border-radius: 11dp;
+			left: -0.3333vh;
+			top: -0.3333vh;
+			right: -0.3333vh;
+			bottom: -0.3333vh;
+			border: 0.1111vh #FFFFFF59;
+			border-radius: 1.2222vh;
 			background-color: #5B9DFF0F;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
@@ -88,14 +91,14 @@
 
 		.item-label {
 			position: absolute;
-			left: -3dp;
-			top: -27dp;
-			height: 20dp;
-			line-height: 20dp;
-			padding: 0dp 8dp;
-			border-radius: 6dp;
+			left: -0.3333vh;
+			top: -3vh;
+			height: 2.2222vh;
+			line-height: 2.2222vh;
+			padding: 0vh 0.8889vh;
+			border-radius: 0.6667vh;
 			background-color: #0E0F11D9;
-			font-size: 12dp;
+			font-size: 1.3333vh;
 			color: #C9CDD3;
 			white-space: nowrap;
 		}
@@ -110,13 +113,13 @@
 		   corner, which a drag moves (HudEditor::press). */
 		.handle {
 			position: absolute;
-			right: -9dp;
-			bottom: -9dp;
-			width: 12dp;
-			height: 12dp;
+			right: -1vh;
+			bottom: -1vh;
+			width: 1.3333vh;
+			height: 1.3333vh;
 			box-sizing: border-box;
-			border-radius: 3dp;
-			border: 1dp #ECEDEF;
+			border-radius: 0.3333vh;
+			border: 0.1111vh #ECEDEF;
 			background-color: #5B9DFF;
 			opacity: 0;
 			transition: opacity 0.12s quadratic-out;

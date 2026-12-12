@@ -78,7 +78,7 @@ namespace p2sr::settings {
 		                                               "client",
 		                                               "Interface",
 		                                               "Interface scale",
-		                                               "How big the client's screens and overlays are. Auto sizes them to the window.",
+		                                               "How big the menus and screens are. Auto sizes them to the window.",
 		                                               setting_type_t::choice,
 		                                               0.0,
 		                                               0.0,
