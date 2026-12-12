@@ -711,12 +711,10 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || row < 0 )
 			return false;
 
-		std::array< board_row_t, max_panel_rows > rows{ };
-		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
-		if( static_cast< std::size_t >( row ) >= count )
+		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
 			return false;
 
-		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( rows[ static_cast< std::size_t >( row ) ].m_entry ) ];
+		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( row ) ];
 		copy_text( m_profile, entry.m_runners[ 0 ].m_profile );
 		forget_player( );
 		ask_scores( );
@@ -732,14 +730,12 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || row < 0 )
 			return false;
 
-		std::array< board_row_t, max_panel_rows > rows{ };
-		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
-		if( static_cast< std::size_t >( row ) >= count )
+		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
 			return false;
 
 		const std::size_t                 index  = static_cast< std::size_t >( board - m_boards.data( ) );
-		const board_row_t&                picked = rows[ static_cast< std::size_t >( row ) ];
-		const leaderboard::board_entry_t& entry  = board->m_entries[ static_cast< std::size_t >( picked.m_entry ) ];
+		const leaderboard::board_entry_t& entry  = board->m_entries[ static_cast< std::size_t >( row ) ];
+		const board_row_t                 picked = entry_row( entry, row );
 		chosen_run_t&                     chosen = m_chosen[ index ];
 		chosen.m_key                             = entry_key( index, entry, board->m_source );
 		chosen.m_row                             = picked;

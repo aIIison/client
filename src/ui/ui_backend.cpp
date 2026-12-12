@@ -5,6 +5,7 @@
 #include "find_field.h"
 #include "frame_recorder.h"
 #include "graph_element.h"
+#include "icon_button.h"
 #include "keep_in_view.h"
 #include "label_tween.h"
 #include "os.h"
@@ -408,6 +409,7 @@ namespace p2sr {
 				g_events = new TextHitEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_graph_element( );
+			register_icon_button_element( );
 			register_keep_in_view_element( );
 			register_label_tween_element( );
 			register_row_window_element( );

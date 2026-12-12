@@ -54,6 +54,7 @@ namespace p2sr::cm {
 		char          m_runners[ 2 ][ leaderboard::max_name ];
 		bool          m_has_runner_demo[ 2 ];
 		std::int64_t  m_runner_demo[ 2 ];
+		std::int32_t  m_place;  // its place in the list, as the board cursor counts
 	};
 
 	// one bar of the PB history's sparkline.
@@ -63,7 +64,7 @@ namespace p2sr::cm {
 		char         m_time[ 16 ];
 	};
 
-	inline constexpr std::size_t max_finish_board_rows{ 32 };
+	inline constexpr std::size_t max_finish_board_rows{ 24 };
 
 	finish_board_row_t finish_row( const finish_place_t& place, const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept;
 

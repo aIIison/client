@@ -14,6 +14,7 @@
 #include "config.h"
 #include "events.h"
 #include "leaderboard.h"
+#include "row_window.h"
 #include "store.h"
 #include "store_schema.h"
 #include "test_demo_files.h"
@@ -116,38 +117,44 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the recorded board: the top ten, the player marked; further down,
-		// a gap and the places around them.
+		// a window of the board (#1097): the places from first on, the player
+		// marked, first kept on the board; a short board shows whole.
 		bool test_panel_rows( ) {
 			const auto entries = sp_board( );
 			if( entries.size( ) != 8 )
 				return false;
 
-			// the recorded board is short: every place shows.
-			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
-			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
-			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			// the recorded board is short: every place shows, whatever first asks.
+			std::array< boards::board_row_t, boards::max_window_rows > rows{ };
+			std::int32_t                                               first = 5;
+			const std::size_t                                          top   = boards::build_window( entries.data( ), entries.size( ), "76561198254956991", first, rows.data( ), rows.size( ) );
+			const bool                                                 own   = top == 8 && first == 0 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
+			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_entry == 7;
 
 			// each runner's SteamID64, as a number the avatar cache asks for.
 			const bool ids = rows[ 3 ].m_ids[ 0 ] == 76561198254956991ull && rows[ 3 ].m_ids[ 1 ] == 0 && rows[ 0 ].m_avatars[ 0 ][ 0 ] == '\0';
 
-			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
+			const std::size_t none = boards::build_window( entries.data( ), entries.size( ), "", first, rows.data( ), rows.size( ) );
 
-			const auto        board  = long_board( 300 );
-			const std::size_t far    = boards::build_rows( board.data( ), board.size( ), "1000142", rows.data( ), rows.size( ) );
-			const bool        around = far == boards::top_rows + 2 * boards::around_rows + 1 && rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#140" ) == 0 &&
-			                    rows[ 12 ].m_you && std::strcmp( rows[ 14 ].m_rank, "#144" ) == 0 && !rows[ 11 ].m_gap_before && rows[ 14 ].m_entry == 143;
+			// a long board: the window from first on, each place in its slot (place % 24), so a
+			// window that slides keeps the rows it still holds where they are.
+			const auto board         = long_board( 500 );
+			first                    = 130;
+			const std::size_t middle = boards::build_window( board.data( ), board.size( ), "1000142", first, rows.data( ), rows.size( ) );
+			const bool        window = middle == boards::max_window_rows && first == 130 && std::strcmp( rows[ 10 ].m_rank, "#131" ) == 0 && rows[ 21 ].m_you && rows[ 21 ].m_entry == 141 &&
+			                    !rows[ 20 ].m_you && rows[ 9 ].m_entry == 153;
+			first = 134;
+			boards::build_window( board.data( ), board.size( ), "1000142", first, rows.data( ), rows.size( ) );
+			const bool slid = rows[ 21 ].m_entry == 141 && rows[ 10 ].m_entry == 154 && rows[ 14 ].m_entry == 134 && rows[ 13 ].m_entry == 157;
 
-			// just below the top: no gap, nothing shown twice.
-			const std::size_t close  = boards::build_rows( board.data( ), board.size( ), "100012", rows.data( ), rows.size( ) );
-			const bool        joined = close == 14 && !rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#11" ) == 0 && rows[ 11 ].m_you;
+			// past the end: the last full window; before the start: the top.
+			first                  = 490;
+			const std::size_t last = boards::build_window( board.data( ), board.size( ), "1000500", first, rows.data( ), rows.size( ) );
+			const bool        ends = last == boards::max_window_rows && first == 500 - static_cast< std::int32_t >( boards::max_window_rows ) && rows[ 19 ].m_you && std::strcmp( rows[ 19 ].m_rank, "#500" ) == 0;
+			first                  = -4;
+			const bool starts      = boards::build_window( board.data( ), board.size( ), "", first, rows.data( ), rows.size( ) ) == boards::max_window_rows && first == 0 && rows[ 0 ].m_entry == 0;
 
-			// the last place: nothing after it.
-			const std::size_t last  = boards::build_rows( board.data( ), board.size( ), "1000300", rows.data( ), rows.size( ) );
-			const bool        ended = last == 13 && rows[ 12 ].m_you && rows[ 10 ].m_gap_before;
-
-			return own && ids && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
+			return own && ids && none == 8 && window && slid && ends && starts && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
 			       boards::find_entry( board.data( ), board.size( ), "" ) == -1;
 		}
 
@@ -180,6 +187,8 @@ namespace p2sr::tests {
 			rows[ 2 ].m_ids[ 0 ]     = 3;
 			const std::size_t images = ui_image_count( );
 			request_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool waits = log.m_asks[ 1 ] == 0 && cache.pending( ) == 3;  // Steam is asked on the frames, not here
+			cache.tick( 0.0f );
 			show_row_avatars( cache, rows.data( ), rows.size( ) );
 			const bool asked = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 2 && ui_image_count( ) == images + 2;
 			const bool shown = rows[ 0 ].m_avatars[ 0 ][ 0 ] == '?' && std::strcmp( rows[ 0 ].m_avatars[ 1 ], rows[ 1 ].m_avatars[ 0 ] ) == 0 && rows[ 2 ].m_avatars[ 0 ][ 0 ] == '\0' &&
@@ -190,7 +199,127 @@ namespace p2sr::tests {
 			const bool kept = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1;
 
 			cache.release( );
-			return asked && shown && kept && ui_image_count( ) == images && cache.ready( ) == 0;
+			return waits && asked && shown && kept && ui_image_count( ) == images && cache.ready( ) == 0;
+		}
+
+		// a board's pictures, paced and capped (#1097): every id but 0 has
+		// one; the fake counts Steam's asks and keeps the images it was given.
+		struct paced_log_t {
+			std::array< std::int32_t, 512 > m_asks{ };
+			std::size_t                     m_images{ };
+			std::size_t                     m_most{ };
+			bool                            m_pending{ };  // Steam is still fetching every picture
+
+			static avatar_status_t load( void* context, std::uint64_t id, avatar_t& out ) {
+				auto& log = *static_cast< paced_log_t* >( context );
+				++log.m_asks[ static_cast< std::size_t >( id ) ];
+				if( log.m_pending )
+					return avatar_status_t::pending;
+
+				out.m_width  = 1;
+				out.m_height = 1;
+				return avatar_status_t::ready;
+			}
+
+			AvatarCache::images_t images( ) {
+				AvatarCache::images_t out{ };
+				out.m_context = this;
+				out.m_add     = []( void* context, const char*, std::int32_t, std::int32_t, const std::uint8_t* ) {
+                    auto& log  = *static_cast< paced_log_t* >( context );
+                    log.m_most = std::max( log.m_most, ++log.m_images );
+                    return true;
+				};
+				out.m_remove = []( void* context, const char* ) {
+					--static_cast< paced_log_t* >( context )->m_images;
+				};
+				return out;
+			}
+
+			std::int32_t asks( ) const {
+				std::int32_t total = 0;
+				for( const std::int32_t each : m_asks )
+					total += each;
+				return total;
+			}
+		};
+
+		bool test_avatar_pacing( ) {
+			paced_log_t log;
+			AvatarCache cache;
+			cache.set_source( &paced_log_t::load, &log );
+			cache.set_images( log.images( ) );
+
+			// a window of 64 new runners: no frame asks Steam for more than the budget.
+			std::array< std::uint64_t, 256 > ids{ };
+			for( std::size_t at = 0; at < ids.size( ); ++at )
+				ids[ at ] = at + 1;
+			cache.request( ids.data( ), 64 );
+			bool        paced  = log.asks( ) == 0;
+			std::size_t frames = 0;
+			for( ; cache.pending( ) > 0 && frames < 100; ++frames ) {
+				const std::int32_t before = log.asks( );
+				cache.tick( 1.0f / 60.0f );
+				paced = paced && log.asks( ) - before <= static_cast< std::int32_t >( AvatarCache::loads_per_tick );
+			}
+			paced = paced && frames == 64 / AvatarCache::loads_per_tick && cache.ready( ) == 64 && log.m_images == 64;
+
+			// the list shows the burst once it settled, in one update.
+			const bool shown = cache.take_arrivals( ) && !cache.take_arrivals( );
+
+			// idle: nothing waits, nothing is asked.
+			const std::int32_t settled = log.asks( );
+			const bool         idle    = !cache.tick( 1.0f ) && log.asks( ) == settled;
+
+			// the in-view runners are asked for first, in the list's order.
+			cache.request( ids.data( ) + 100, 8 );
+			cache.tick( 0.0f );
+			// a list just bound shows them later, with its next rows or once it settles.
+			const bool order = log.m_asks[ 101 ] == 1 && log.m_asks[ 104 ] == 1 && log.m_asks[ 105 ] == 0 && !cache.take_arrivals( );
+
+			// scrolled on: the next window's pictures, the earlier ones kept
+			// while there is room; never more than capacity, the longest
+			// unlisted freed first.
+			for( std::size_t window = 0; window < 4; ++window ) {
+				cache.request( ids.data( ) + 64 + window * 48, 48 );
+				for( std::size_t frame = 0; frame < 20; ++frame )
+					cache.tick( 1.0f / 60.0f );
+			}
+			const bool capped = cache.size( ) == AvatarCache::capacity && log.m_most <= AvatarCache::capacity && log.m_images == cache.ready( ) && cache.source( 64 + 3 * 48 + 1 )[ 0 ] == '?' &&
+			                    cache.source( 1 )[ 0 ] == '\0';
+
+			// scrolling back to a kept picture shows it without asking Steam.
+			const std::int32_t asked = log.m_asks[ 64 + 2 * 48 + 1 ];
+			cache.request( ids.data( ) + 64 + 2 * 48, 1 );
+			const bool kept = cache.source( 64 + 2 * 48 + 1 )[ 0 ] == '?' && cache.pending( ) == 0 && log.m_asks[ 64 + 2 * 48 + 1 ] == asked;
+
+			// a runner Steam is still fetching who scrolls away is dropped.
+			log.m_pending = true;
+			const std::uint64_t far[]{ 401, 402, 403 };
+			cache.request( far, 2 );
+			cache.tick( 0.0f );
+			const bool waiting = cache.pending( ) == 2;
+			cache.request( far + 2, 1 );
+			const bool dropped = cache.source( 401 )[ 0 ] == '\0' && cache.pending( ) == 1;
+
+			cache.release( );
+			return paced && shown && idle && order && capped && kept && waiting && dropped && log.m_images == 0;
+		}
+
+		// the row window (#1092, #1097): which window of a long list stays bound as it scrolls.
+		bool test_row_window( ) {
+			// centred on the view: the window stays; else it slides toward the centre a few rows
+			// a frame, and binds the view's window at once only when it no longer covers the view.
+			const bool stays  = row_window_first( 500, 32, 0, 0, 12 ) == 0 && row_window_first( 500, 32, 10, 20, 32 ) == 10;
+			const bool slides = row_window_first( 500, 32, 20, 20, 32 ) == 20 - row_window_step && row_window_first( 500, 32, 0, 25, 37 ) == row_window_step &&
+			                    row_window_first( 500, 32, 13, 25, 37 ) == 15;
+			const bool jumps  = row_window_first( 500, 32, 0, 300, 312 ) == 290;
+			const bool ends   = row_window_first( 500, 32, 468, 490, 500 ) == 468 && row_window_first( 500, 32, 0, 495, 501 ) == 468;
+			const bool short_ = row_window_first( 10, 32, 0, 0, 10 ) == 0 && row_window_first( 0, 32, 0, 0, 0 ) == 0;
+			// a row keeps its slot however the window slides.
+			const bool slots = row_window_slot( 141, 32 ) == 13 && row_window_slot( 173, 32 ) == 13 && row_window_slot( 5, 32 ) == 5 && row_window_slot( -1, 32 ) == 0;
+			// a jump binds the window centred on its row, kept on the list.
+			const bool around = row_window_around( 500, 32, 141 ) == 125 && row_window_around( 500, 32, 0 ) == 0 && row_window_around( 500, 32, 499 ) == 468 && row_window_around( 10, 32, 5 ) == 0;
+			return stays && slides && jumps && ends && short_ && slots && around;
 		}
 
 		bool test_panel_text( ) {
@@ -1674,7 +1803,10 @@ namespace p2sr::tests {
 			                   !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 			screen.key( ui_key::b );
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
-			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
+			// the whole board scrolls (#1097): it opens with the window around the player's place.
+			const bool shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_window_rows && panel.m_total == 300 && panel.m_own == 141 &&
+			                   panel.m_first == row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) && panel.m_rows[ row_window_slot( 141, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_you &&
+			                   std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
 
 			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
 			                         screen.panel( ).practice_partner( 4 ) &&
@@ -1689,26 +1821,41 @@ namespace p2sr::tests {
 			log.m_offered          = true;
 
 			// the keyboard reaches the rows' buttons (#876): Tab focuses the
-			// first row on its first button, Right moves to the next, Enter
-			// presses it; Down goes to a row without a demo, where only Compare
-			// is left; Shift+Tab from the first row and Escape give the keys back.
+			// player's row (no demo: Compare only); Down goes to the next, where
+			// Right moves to Watch and Enter presses it; Up goes back, where
+			// only Compare is left; Shift+Tab from the board and Escape give
+			// the keys back.
+			const auto row_focus = []( std::int32_t place ) {
+				return static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + place;
+			};
 			cm::ChamberPanel& keys = screen.panel( );
 			screen.key( ui_key::tab );
-			const bool on_row = keys.focus( ) == cm::panel_focus_t::board_row && keys.board_button( ) == cm::board_button_t::compare;
-			screen.key( ui_key::right );
-			screen.key( ui_key::enter );
-			const bool pressed = keys.board_button( ) == cm::board_button_t::watch && log.m_log == "watch:sp_a1_intro1:0;";
+			const bool on_row = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) && keys.board_button( ) == cm::board_button_t::compare;
 			screen.key( ui_key::down );
 			screen.key( ui_key::right );
-			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + 1 && keys.board_button( ) == cm::board_button_t::compare;
+			screen.key( ui_key::enter );
+			const bool pressed = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 142 ) && keys.board_button( ) == cm::board_button_t::watch && log.m_log == "watch:sp_a1_intro1:142;";
 			screen.key( ui_key::up );
+			screen.key( ui_key::right );
+			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) && keys.board_button( ) == cm::board_button_t::compare;
+
+			// WR, a scroll far down and My PB: the window follows; a focused
+			// row scrolled away is bound again before its button acts.
+			keys.jump_board( true );
+			const bool at_top = panel.m_first == 0 && panel.m_rows[ 0 ].m_entry == 0;
+			keys.show_window( 250 );
+			const bool scrolled = panel.m_first == 250 && panel.m_rows[ row_window_slot( 250, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_entry == 250;
+			screen.key( ui_key::enter );
+			const bool rebound = panel.m_first <= 141 && 141 < panel.m_first + static_cast< std::int32_t >( panel.m_count ) && log.m_log.find( "compare:sp_a1_intro1:141;" ) != std::string::npos;
+			keys.jump_board( false );
+			const bool own_place = panel.m_rows[ row_window_slot( 141, static_cast< std::int32_t >( boards::max_window_rows ) ) ].m_you;
 			screen.key( ui_key::tab, true );
 			const bool left_rows = keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
 			screen.key( ui_key::tab );
 			screen.key( ui_key::escape );
-			const bool row_keys = on_row && pressed && no_demo && left_rows && keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
+			const bool row_keys = on_row && pressed && no_demo && at_top && scrolled && rebound && own_place && left_rows && keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
 			if( !row_keys )
-				std::printf( "  on_row=%d pressed=%d no_demo=%d left_rows=%d log=%s\n", on_row, pressed, no_demo, left_rows, log.m_log.c_str( ) );
+				std::printf( "  on_row=%d pressed=%d no_demo=%d at_top=%d scrolled=%d rebound=%d own=%d left_rows=%d log=%s\n", on_row, pressed, no_demo, at_top, scrolled, rebound, own_place, left_rows, log.m_log.c_str( ) );
 			log.m_log.clear( );
 
 			// a newer answer is picked up at the next frame.
@@ -2062,6 +2209,8 @@ namespace p2sr::tests {
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
 		    { "boards row avatars", test_row_avatars },
+		    { "boards avatar pacing", test_avatar_pacing },
+		    { "boards row window", test_row_window },
 		    { "boards panel text", test_panel_text },
 		    { "boards requests", test_boards_requests },
 		    { "boards offline and cache", test_boards_offline },

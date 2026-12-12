@@ -37,6 +37,10 @@ enum class ScrollFlag {
 
 class RMLUICORE_API ElementDocument : public Element {
 public:
+	/// p2sr patch (#1097, third_party/rmlui/P2SR_PATCHES.md): lays out only this layout boundary at the next update,
+	/// unless the whole document is laid out then.
+	void P2srDirtyLayoutBoundary(Element* boundary);
+
 	RMLUI_RTTI_DeclareWithParent(ElementDocument, Element)
 
 	ElementDocument(const String& tag);
@@ -171,6 +175,9 @@ private:
 
 	bool layout_dirty;
 	bool position_dirty;
+
+	// p2sr patch (#1097): the layout boundaries to lay out at the next update.
+	Vector<ObserverPtr<Element>> p2sr_dirty_boundaries;
 
 	friend class Rml::Context;
 	friend class Rml::Factory;

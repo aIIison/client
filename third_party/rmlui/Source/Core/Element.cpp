@@ -72,7 +72,7 @@ RMLUI_RTTI_Define(Element)
 Element::Element(const String& tag) :
 	local_stacking_context(false), local_stacking_context_forced(false), stacking_context_dirty(false), computed_values_are_default_initialized(true),
 	visible(true), offset_fixed(false), absolute_offset_dirty(true), rounded_main_padding_size_dirty(true), dirty_definition(false),
-	dirty_child_definitions(false), dirty_animation(false), dirty_transition(false), dirty_transform(false), dirty_perspective(false), tag(tag),
+	dirty_child_definitions(false), dirty_animation(false), dirty_transition(false), dirty_transform(false), dirty_perspective(false), p2sr_layout_boundary(false), tag(tag),
 	relative_offset_base(0, 0), relative_offset_position(0, 0), absolute_offset(0, 0), scroll_offset(0, 0)
 {
 	RMLUI_ASSERT(tag == StringUtilities::ToLower(tag));
@@ -1725,6 +1725,11 @@ void Element::OnAttributeChange(const ElementAttributes& changed_attributes)
 		{
 			id = value.Get<String>();
 		}
+		// p2sr patch (#1097, third_party/rmlui/P2SR_PATCHES.md).
+		else if (attribute == "p2sr-layout-boundary")
+		{
+			p2sr_layout_boundary = HasAttribute(attribute);
+		}
 		else if (attribute == "class")
 		{
 			meta->style.SetClassNames(value.Get<String>());
@@ -1997,8 +2002,22 @@ void Element::OnChildRemove(Element* /*child*/) {}
 
 void Element::DirtyLayout()
 {
-	if (Element* document = GetOwnerDocument())
-		document->DirtyLayout();
+	Element* document = GetOwnerDocument();
+	if (!document)
+		return;
+
+	// p2sr patch (#1097, third_party/rmlui/P2SR_PATCHES.md): a change inside a layout boundary, a box whose size
+	// doesn't depend on what is in it, lays out only that box. A change to the boundary itself lays out the document.
+	for (Element* ancestor = parent; ancestor && ancestor != document; ancestor = ancestor->parent)
+	{
+		if (ancestor->p2sr_layout_boundary)
+		{
+			static_cast<ElementDocument*>(document)->P2srDirtyLayoutBoundary(ancestor);
+			return;
+		}
+	}
+
+	document->DirtyLayout();
 }
 
 bool Element::IsLayoutDirty()

@@ -307,7 +307,7 @@
 							<span class="friend-name">{{ entry.name }}</span>
 							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
 						</div>
-						<div class="icon-slot"><div class="button small icon-button ghost" data-event-click="invite(entry.index)"><img src="../../theme/icons/chevron-right.tga"/><span class="icon-tip"><span>Invite</span></span></div></div>
+						<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/chevron-right.tga"/></icon-button></div>
 					</div>
 				</div>
 				<span class="caption text-5 swap" data-class-hidden="friends.size != 0">No friend online: invite through the Steam overlay</span>

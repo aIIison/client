@@ -142,15 +142,16 @@ namespace p2sr::boards {
 		// changes under the player; false lets them in.
 		void hold( bool hold );
 
-		// the board panel of a chamber; asks like lookup. while comparison
+		// the board panel of a chamber: its places from panel.m_first on
+		// (kept, clamped to the board); asks like lookup. while comparison
 		// is the WR or a chosen board run, the panel says which run the
 		// timer compares against and how far its splits got.
 		void panel( const char* map, board_panel_t& panel, timer::comparison_t comparison = timer::comparison_t::personal_best );
 
-		// Compare against this run on a panel row (#304): the row's run
+		// Compare against this run on a board place (a row's m_entry, #304): its run
 		// becomes the chamber's chosen run, and its splits are fetched (the
 		// boards' segments, else worked out from its demo on a worker)
-		// unless they are known. false for a bad row.
+		// unless they are known. false for a bad place.
 		bool compare( const char* map, std::int32_t row );
 
 		// the board run a comparison measures against on a map: the WR for
@@ -195,12 +196,12 @@ namespace p2sr::boards {
 		// runs_revision( ) moves. nothing while none failed.
 		void retry_partner_demo( );
 
-		// tests (-p2sr_test only): the runner of a panel row of a loaded
-		// board becomes "you", as if the game ran as them; not saved. false
-		// for a bad row.
+		// tests (-p2sr_test only): the runner of a place (into the entries)
+		// of a loaded board becomes "you", as if the game ran as them; not
+		// saved. false for a bad place.
 		bool be_row( const char* map, std::int32_t row );
 
-		// Watch on a panel row: downloads a runner's demo (0, or 1 for a coop
+		// Watch on a board place (a row's m_entry): downloads a runner's demo (0, or 1 for a coop
 		// run's second) into the demo cache, then plays it, while the coop
 		// partner's demo follows it into the cache. false for a runner without
 		// a demo, or while another download runs.
@@ -229,7 +230,7 @@ namespace p2sr::boards {
 		// other demo.
 		std::int32_t watched_ticks( const char* path ) const;
 
-		// Watch video on a panel row: opens its page in the browser.
+		// Watch video on a board place: opens its page in the browser.
 		bool watch_video( const char* map, std::int32_t row );
 
 		void cancel_download( );

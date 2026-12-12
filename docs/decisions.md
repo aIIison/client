@@ -24,6 +24,30 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Every board scrolls the whole board, pictures paced
+**Decision:** Every board list scrolls through all the runs the client has cached, through the
+same row window the finish screen uses; no screen keeps a top ten plus the player's neighbours.
+Every runner's picture loads as rows come near the view, without ever hitching the game: Steam
+asks, picture copies and texture uploads are spread over frames with a small fixed budget, the
+picture cache has a hard cap and frees pictures far from the view first, and nothing runs per
+frame while idle.
+**Means:** #1097: the chamber panel's Board tab (browser and pause menu) binds a window of the
+board through `ui/row_window.*` with My PB and WR jumps; board actions take a place on the board
+instead of a panel row; `ui/avatar_cache.*` loads at most `loads_per_tick` pictures a frame and
+keeps up to `capacity`.
+
+### 2026-12-12 Â· maintainer Â· Board scrolling must not hitch: rows recycled, tips shared
+**Decision:** A frame that moves the board's window may not hitch the game. During a fast scroll
+through 500 runs no frame should cost much more than idle (about 2 ms over it at p95, under about
+8 ms at worst) on any board view. Rows are recycled rather than rebuilt, the window slides a few
+rows a frame, and icon button tips become one shared element per document instead of a hidden
+tip in every button; that is an implementation change, their look stays the same.
+**Means:** #1097: `ui/row_window.*` slides the window `row_window_step` rows a frame and binds each
+place in a fixed slot (`row_window_slot`), so only rows coming into view change; rows sit absolutely
+placed in a box as tall as the board. Vendored RmlUi gains layout boundaries
+(`third_party/rmlui/P2SR_PATCHES.md`), so a rebound row lays out alone. `<icon-button tip="...">`
+(`ui/icon_button.*`) replaces the per-button `.icon-tip` markup on every screen.
+
 ### 2026-12-11 · maintainer · Dialogue mute is a native Settings row
 **Decision:** Muting the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and
 the potato) is a row in Settings, done inside the engine's mixer rather than through

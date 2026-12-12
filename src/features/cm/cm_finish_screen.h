@@ -179,6 +179,7 @@ namespace p2sr::cm {
 
 		void set_board_tab( std::int32_t tab );
 
+		// the bound places, each in its row_window_slot.
 		const finish_board_row_t* board_rows( ) const noexcept {
 			return m_board_rows.data( );
 		}
@@ -191,7 +192,8 @@ namespace p2sr::cm {
 			return m_board_cursor;
 		}
 
-		void pick_board( std::int32_t row );
+		// focuses a bound place of the board.
+		void pick_board( std::int32_t place );
 		void jump_board( bool wr );
 		void toggle_friends( );
 		bool friends_only( ) const noexcept {
@@ -235,6 +237,7 @@ namespace p2sr::cm {
 
 	private:
 		void          publish( );
+		void          publish_rows( );
 		void          notice( const char* text );
 		void          resume( );
 		void          move_column( std::int32_t step );

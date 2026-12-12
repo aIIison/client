@@ -336,13 +336,32 @@
 	width: 100%;
 }
 
+/* the board fills the rest of the body, and its list scrolls in it (#1097):
+   its rows are 34dp apart (board.rcss), the pitch its row-window counts
+   with in chamber_panel.rml. */
 .board {
 	display: flex;
 	flex-direction: column;
 	gap: 2dp;
-	flex-shrink: 0;
+	flex: 1 0 auto;
 	padding-top: 14dp;
 	border-top: 1dp #FFFFFF12;
+}
+
+.board-list {
+	flex: 1 1 0dp;
+	min-height: 170dp;
+	overflow-y: auto;
+}
+
+.board-jumps {
+	gap: 6dp;
+}
+
+.board-jumps .board-tool {
+	line-height: 26dp;
+	font-size: 13dp;
+	padding: 0dp 8dp;
 }
 
 .compare-run {

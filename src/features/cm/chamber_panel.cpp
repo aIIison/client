@@ -2,6 +2,7 @@
 
 #include "cm_bind.h"
 #include "cm_maps.h"
+#include "row_window.h"
 #include "screen_input.h"
 #include "text.h"
 #include "timer/timer.h"
@@ -27,12 +28,11 @@ namespace p2sr::cm {
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ), "one row per toggle" );
 
 		const ui_field_t board_fields[]{
-		    { "row", ui_value_t::integer, offsetof( boards::board_row_t, m_row ), 0 },
+		    { "row", ui_value_t::integer, offsetof( boards::board_row_t, m_entry ), 0 },
 		    { "rank", ui_value_t::text, offsetof( boards::board_row_t, m_rank ), sizeof( boards::board_row_t::m_rank ) },
 		    { "name", ui_value_t::text, offsetof( boards::board_row_t, m_name ), sizeof( boards::board_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( boards::board_row_t, m_time ), sizeof( boards::board_row_t::m_time ) },
 		    { "you", ui_value_t::toggle, offsetof( boards::board_row_t, m_you ), 0 },
-		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
 		    { "coop", ui_value_t::toggle, offsetof( boards::board_row_t, m_coop ), 0 },
 		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
@@ -45,6 +45,16 @@ namespace p2sr::cm {
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 1 ] ), 0 },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
+		};
+
+		const ui_field_t window_fields[]{
+		    { "first", ui_value_t::integer, offsetof( board_window_t, m_first ), 0 },
+		    { "total", ui_value_t::integer, offsetof( board_window_t, m_total ), 0 },
+		    { "capacity", ui_value_t::integer, offsetof( board_window_t, m_capacity ), 0 },
+		    { "jump", ui_value_t::integer, offsetof( board_window_t, m_jump ), 0 },
+		    { "serial", ui_value_t::integer, offsetof( board_window_t, m_serial ), 0 },
+		    { "nearest", ui_value_t::toggle, offsetof( board_window_t, m_nearest ), 0 },
+		    { "has_pb", ui_value_t::toggle, offsetof( board_window_t, m_has_pb ), 0 },
 		};
 
 		const ui_field_t reset_fields[]{
@@ -136,6 +146,11 @@ namespace p2sr::cm {
 		        toggle( "comparing", &panel.m_comparing ) &&
 		        text( "compare_line", panel.m_compare, sizeof( panel.m_compare ) ) && text( "compare_note", panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
+		// the board's row window (#1097): the whole board scrolls, a window
+		// of it bound at a time, and My PB and WR jump. one row of one list,
+		// to spare the model's variables.
+		bound = bound && ui.bind_list( model, "panel_window", window_fields, field_count( window_fields ), &m_window, sizeof( board_window_t ), &m_window_count );
+
 		// the keyboard's focus (#876).
 		bound = bound && ui.bind_integer( model, "panel_focus", &m_focus ) && ui.bind_integer( model, "board_button", &m_board_button );
 
@@ -223,6 +238,17 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, row ) )
 				static_cast< ChamberPanel* >( context )->practice_partner( row );
 		} );
+		event( "scroll_panel", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        panel = static_cast< ChamberPanel* >( context );
+			std::int32_t first{ };
+			if( argument_number( arguments, count, first ) && first != panel->m_panel.m_first )
+				panel->show_window( first );
+		} );
+		event( "panel_jump_to", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t wr{ };
+			if( argument_number( arguments, count, wr ) )
+				static_cast< ChamberPanel* >( context )->jump_board( wr != 0 );
+		} );
 		event( "cancel_download", []( void* context, const char* const*, std::size_t ) {
 			const cm_actions_t& actions = static_cast< ChamberPanel* >( context )->m_sources.m_actions;
 			if( actions.m_cancel_download )
@@ -241,6 +267,8 @@ namespace p2sr::cm {
 		m_focus   = static_cast< std::int32_t >( panel_focus_t::none );
 		m_detail  = { };
 		m_panel   = { };
+		m_window  = { };
+		m_fresh   = true;
 		m_avatars.release( );
 		m_avatars.set_source( nullptr, nullptr );
 		m_stats.unbind( );
@@ -248,9 +276,13 @@ namespace p2sr::cm {
 
 	void ChamberPanel::select( std::int32_t index ) {
 		const std::int32_t chamber = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? index : -1;
-		// another chamber's board has other rows: a row's focus goes back to the list.
-		if( chamber != m_index && m_focus >= first_row )
-			m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+		// another chamber's board has other rows: a row's focus goes back to
+		// the list, and the board opens anew.
+		if( chamber != m_index ) {
+			if( m_focus >= first_row )
+				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+			m_fresh = true;
+		}
 		m_index = chamber;
 		build( );
 	}
@@ -270,38 +302,105 @@ namespace p2sr::cm {
 		build_stats( );
 	}
 
-	// the board is asked for only while its tab shows.
+	// the board is asked for only while its tab shows: the window of it
+	// the list binds, kept as the boards answer again.
 	void ChamberPanel::build_board( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		if( !board_shown( ) || !actions.m_board_panel || m_index < 0 ) {
 			m_panel      = { };
 			m_board_coop = false;
+			m_fresh      = true;
+			show_window_values( );
 			m_avatars.release( );
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 			return;
 		}
 
-		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
-		mark_friends( );
-		// Steam is asked for new runners' pictures now; the rest are kept.
-		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
-		show_avatars( );
+		// a board opened anew starts around the player's place, else at the
+		// top, once the boards know it.
+		if( m_fresh )
+			read_friends( );
+		fill_board( m_fresh ? 0 : m_panel.m_first );
+		if( m_fresh && m_panel.m_total > 0 ) {
+			m_fresh = false;
+			jump_to( m_panel.m_own >= 0 ? m_panel.m_own : 0, false );
+		}
 		m_can_practice = actions.m_practice_partner && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
 		m_board_coop   = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
 
-		// a focused row the board no longer has goes to its last, and its
+		// a focused place the board no longer has goes to its last, and its
 		// button to one the row has.
 		if( m_focus >= first_row ) {
-			if( m_panel.m_count == 0 ) {
+			if( m_panel.m_total == 0 ) {
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 				return;
 			}
-			m_focus                        = std::min( m_focus, first_row + static_cast< std::int32_t >( m_panel.m_count ) - 1 );
-			const boards::board_row_t& row = m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ];
-			if( !has_button( row, static_cast< board_button_t >( m_board_button ) ) )
-				m_board_button = std::max( 0, next_button( row, -1, 1 ) );
+			m_focus                        = std::min( m_focus, first_row + m_panel.m_total - 1 );
+			const boards::board_row_t* row = bound_row( m_focus - first_row );
+			if( row && !has_button( *row, static_cast< board_button_t >( m_board_button ) ) )
+				m_board_button = std::max( 0, next_button( *row, -1, 1 ) );
 		}
+	}
+
+	// the board's places from first on, their friends' badges and pictures.
+	void ChamberPanel::fill_board( std::int32_t first ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		m_panel.m_first             = first;
+		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+		show_window_values( );
+		mark_friends( );
+		// the pictures of the bound rows, which reach past the view on both
+		// sides, are asked for over the next frames; the rest are kept.
+		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
+		show_avatars( );
+	}
+
+	// the row window bound from first on, as the list scrolled.
+	void ChamberPanel::show_window( std::int32_t first ) {
+		if( !board_shown( ) || m_index < 0 || !m_sources.m_actions.m_board_panel )
+			return;
+
+		fill_board( first );
+		publish_rows( );
+	}
+
+	// the list scrolls to the place (centred, or just into view when
+	// nearest), and binds the window around it first when it is outside.
+	void ChamberPanel::jump_to( std::int32_t place, bool nearest ) {
+		if( place < 0 || place >= m_panel.m_total )
+			return;
+
+		m_window.m_jump    = place;
+		m_window.m_nearest = nearest;
+		++m_window.m_serial;
+		if( nearest && bound_row( place ) )
+			return;
+
+		const std::int32_t first = row_window_around( m_panel.m_total, static_cast< std::int32_t >( boards::max_window_rows ), place );
+		if( first != m_panel.m_first )
+			fill_board( first );
+	}
+
+	void ChamberPanel::jump_board( bool wr ) {
+		if( !board_shown( ) || ( wr ? m_panel.m_total == 0 : m_panel.m_own < 0 ) )
+			return;
+
+		jump_to( wr ? 0 : m_panel.m_own, false );
+		publish( );
+	}
+
+	// the row window's values, from the panel the boards filled.
+	void ChamberPanel::show_window_values( ) noexcept {
+		m_window.m_first    = m_panel.m_first;
+		m_window.m_total    = m_panel.m_total;
+		m_window.m_capacity = static_cast< std::int32_t >( boards::max_window_rows );
+		m_window.m_has_pb   = m_panel.m_own >= 0;
+	}
+
+	const boards::board_row_t* ChamberPanel::bound_row( std::int32_t place ) const noexcept {
+		const std::int32_t at = place - m_panel.m_first;
+		return at >= 0 && static_cast< std::size_t >( at ) < m_panel.m_count ? &m_panel.m_rows[ row_window_slot( place, static_cast< std::int32_t >( boards::max_window_rows ) ) ] : nullptr;
 	}
 
 	// the stats are read only while their tab shows.
@@ -318,28 +417,35 @@ namespace p2sr::cm {
 		return true;
 	}
 
+	// the player's Steam friends, sorted, read as the board opens.
+	void ChamberPanel::read_friends( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		m_friends.clear( );
+		if( actions.m_friend_ids && actions.m_friend_ids( actions.m_context, m_friends ) )
+			std::sort( m_friends.begin( ), m_friends.end( ) );
+		else
+			m_friends.clear( );
+	}
+
 	// the rows' runners who are Steam friends get their badge.
 	void ChamberPanel::mark_friends( ) {
-		const cm_actions_t&          actions = m_sources.m_actions;
-		std::vector< std::uint64_t > friends;
-		if( !actions.m_friend_ids || !actions.m_friend_ids( actions.m_context, friends ) )
-			return;
-
-		std::sort( friends.begin( ), friends.end( ) );
 		for( std::size_t row = 0; row < m_panel.m_count; ++row ) {
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				const std::uint64_t id                    = m_panel.m_rows[ row ].m_ids[ runner ];
-				m_panel.m_rows[ row ].m_friends[ runner ] = id != 0 && std::binary_search( friends.begin( ), friends.end( ), id );
+				m_panel.m_rows[ row ].m_friends[ runner ] = id != 0 && std::binary_search( m_friends.begin( ), m_friends.end( ), id );
 			}
 		}
 	}
 
-	bool ChamberPanel::tick( float seconds ) {
-		if( !m_avatars.tick( seconds ) )
-			return false;
+	// the pictures that arrived show with the next rows the list binds, or
+	// once it settles: one update of the rows, never one a frame.
+	void ChamberPanel::tick( float seconds ) {
+		m_avatars.tick( seconds );
+		if( !m_avatars.take_arrivals( ) )
+			return;
 
 		show_avatars( );
-		return true;
+		publish_rows( );
 	}
 
 	void ChamberPanel::show_avatars( ) {
@@ -402,6 +508,16 @@ namespace p2sr::cm {
 	void ChamberPanel::publish( ) {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// a scroll or an arrived picture changes the board's rows and window
+	// only: the rest of the screen's model isn't read again (#1097).
+	void ChamberPanel::publish_rows( ) {
+		if( !m_sources.m_ui || m_model == invalid_model )
+			return;
+
+		m_sources.m_ui->dirty( m_model, "board_rows" );
+		m_sources.m_ui->dirty( m_model, "panel_window" );
 	}
 
 	void ChamberPanel::notice( const char* text ) {
@@ -485,10 +601,8 @@ namespace p2sr::cm {
 		publish( );
 	}
 
-	std::size_t ChamberPanel::focus_stops( std::array< std::int32_t, boards::max_panel_rows + 4 >& stops ) const {
+	std::size_t ChamberPanel::setting_stops( std::array< std::int32_t, 4 >& stops ) const {
 		std::size_t count{ };
-		for( std::size_t row = 0; board_shown( ) && row < m_panel.m_count; ++row )
-			stops[ count++ ] = first_row + static_cast< std::int32_t >( row );
 		if( m_compare_count > 0 )
 			stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::compare );
 		for( std::size_t which = 0; which < m_toggles_available.size( ); ++which ) {
@@ -500,32 +614,58 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::move_focus( std::int32_t step, bool leave ) {
-		std::array< std::int32_t, boards::max_panel_rows + 4 > stops{ };
-		const std::size_t                                      count = focus_stops( stops );
+		// the stops: the board's places, then the run settings. Tab (leave)
+		// takes the whole board as one stop, so it reaches the settings at
+		// once however long the board is.
+		std::array< std::int32_t, 4 > settings{ };
+		const auto                    setting_count = static_cast< std::int32_t >( setting_stops( settings ) );
+		const std::int32_t            places        = board_shown( ) ? m_panel.m_total : 0;
+		const std::int32_t            rows          = leave ? std::min( places, 1 ) : places;
+		const std::int32_t            count         = rows + setting_count;
 		if( count == 0 )
 			return;
 
-		// from the list, Tab enters at the first stop and Shift+Tab at the last.
-		std::int32_t at = -1;
-		for( std::size_t stop = 0; stop < count; ++stop ) {
-			if( stops[ stop ] == m_focus )
-				at = static_cast< std::int32_t >( stop );
+		const bool   on_row = m_focus >= first_row && m_focus - first_row < places;
+		std::int32_t at     = on_row ? ( leave ? 0 : m_focus - first_row ) : -1;
+		for( std::int32_t stop = 0; at < 0 && stop < setting_count; ++stop ) {
+			if( settings[ static_cast< std::size_t >( stop ) ] == m_focus )
+				at = rows + stop;
 		}
-		std::int32_t next = at < 0 ? ( step > 0 ? 0 : static_cast< std::int32_t >( count ) - 1 ) : at + step;
-		if( next < 0 || next >= static_cast< std::int32_t >( count ) ) {
+		std::int32_t next = at < 0 ? ( step > 0 ? 0 : count - 1 ) : at + step;
+		if( next < 0 || next >= count ) {
 			if( !leave )
 				return;
 			next = -1;
 		}
 
-		const std::int32_t focus = next < 0 ? static_cast< std::int32_t >( panel_focus_t::none ) : stops[ static_cast< std::size_t >( next ) ];
-		// on a row, the button in the same place if the row has it, else its first.
-		if( focus >= first_row ) {
-			const boards::board_row_t& row = m_panel.m_rows[ static_cast< std::size_t >( focus - first_row ) ];
-			if( m_focus < first_row || !has_button( row, static_cast< board_button_t >( m_board_button ) ) )
-				m_board_button = std::max( 0, next_button( row, -1, 1 ) );
+		// the board entered from outside it: the place the list last
+		// scrolled to (the player's, the top, or the row focused last).
+		std::int32_t place = -1;
+		if( next >= 0 && next < rows )
+			place = leave || !on_row ? std::clamp( m_window.m_jump, 0, places - 1 ) : next;
+		const std::int32_t focus = next < 0 ? static_cast< std::int32_t >( panel_focus_t::none ) : place >= 0 ? first_row + place
+		                                                                                                      : settings[ static_cast< std::size_t >( next - rows ) ];
+		// on a row, the list scrolls it into view, and the button in the same
+		// place stays if the row has it, else its first.
+		if( place >= 0 ) {
+			jump_to( place, true );
+			const boards::board_row_t* row = bound_row( place );
+			if( row && ( !on_row || !has_button( *row, static_cast< board_button_t >( m_board_button ) ) ) )
+				m_board_button = std::max( 0, next_button( *row, -1, 1 ) );
 		}
-		set_focus( focus );
+		m_focus = focus;
+		publish( );
+	}
+
+	// the focused row, bound again when the list scrolled it away; null
+	// when the focus isn't on a row.
+	const boards::board_row_t* ChamberPanel::focused_row( ) {
+		if( m_focus < first_row )
+			return nullptr;
+		if( !bound_row( m_focus - first_row ) )
+			jump_to( m_focus - first_row, true );
+
+		return bound_row( m_focus - first_row );
 	}
 
 	void ChamberPanel::change_focus( std::int32_t direction ) {
@@ -544,7 +684,8 @@ namespace p2sr::cm {
 			break;
 		}
 		case panel_focus_t::board_row: {
-			const std::int32_t button = next_button( m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ], m_board_button, direction );
+			const boards::board_row_t* row    = focused_row( );
+			const std::int32_t         button = row ? next_button( *row, m_board_button, direction ) : -1;
 			if( button >= 0 && button != m_board_button ) {
 				m_board_button = button;
 				publish( );
@@ -568,9 +709,9 @@ namespace p2sr::cm {
 			toggle( static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) ) );
 			break;
 		case panel_focus_t::board_row: {
-			const boards::board_row_t row = m_panel.m_rows[ static_cast< std::size_t >( m_focus - first_row ) ];
-			if( has_button( row, static_cast< board_button_t >( m_board_button ) ) )
-				press( row, static_cast< board_button_t >( m_board_button ) );
+			const boards::board_row_t* row = focused_row( );
+			if( row && has_button( *row, static_cast< board_button_t >( m_board_button ) ) )
+				press( *row, static_cast< board_button_t >( m_board_button ) );
 			break;
 		}
 		default:
@@ -612,23 +753,24 @@ namespace p2sr::cm {
 		return -1;
 	}
 
-	// a row's copy, as the action rebuilds the board it came from.
+	// the row's place is read first, as the action rebuilds the board it came from.
 	void ChamberPanel::press( const boards::board_row_t& row, board_button_t button ) {
+		const std::int32_t place = row.m_entry;
 		switch( button ) {
 		case board_button_t::compare:
-			compare_run( row.m_row );
+			compare_run( place );
 			break;
 		case board_button_t::watch:
-			watch_run( row.m_row, 0 );
+			watch_run( place, 0 );
 			break;
 		case board_button_t::watch_partner:
-			watch_run( row.m_row, 1 );
+			watch_run( place, 1 );
 			break;
 		case board_button_t::video:
-			watch_video( row.m_row );
+			watch_video( place );
 			break;
 		case board_button_t::practice:
-			practice_partner( row.m_row );
+			practice_partner( place );
 			break;
 		default:
 			break;

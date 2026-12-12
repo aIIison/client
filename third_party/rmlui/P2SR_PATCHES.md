@@ -78,3 +78,23 @@ number of characters has the same width, and nothing around it moves.
 
 Any other change (a different width, more lines, white space, an entity, a text transform, a text
 not drawn yet) dirties the layout as before.
+
+## A change inside a layout boundary lays out only that box (#1097)
+
+`Include/RmlUi/Core/Element.h` and `Source/Core/Element.cpp`: an element with the
+`p2sr-layout-boundary` attribute is a layout boundary. `Element::DirtyLayout`: a change inside a
+boundary (a text, an image, an element added or removed, a property that forces layout) marks that
+boundary instead of the whole document; a change to the boundary itself, or outside every boundary,
+marks the document as before. `Include/RmlUi/Core/ElementDocument.h` and
+`Source/Core/ElementDocument.cpp`, `ElementDocument::UpdateLayout`: when the document isn't laid
+out, each marked boundary is laid out alone, in the box the last layout gave it, and keeps its
+place. `Source/Core/Layout/LayoutEngine.cpp`, `LayoutEngine::FormatElement`: takes that box.
+
+Why: every board list scrolls through the whole board (#1097) by binding a window of rows again
+as it scrolls. Each rebind changed a few texts and pictures, and laying out the chamber browser's
+document for it took about 22 ms, a hitch on every window move. A board row is absolutely placed
+with a fixed size, so its content can't move anything around it; laid out alone it costs a
+fraction of a millisecond. The shared icon button tip (ui/icon_button.h) is one too.
+
+Only a box whose size doesn't depend on what is in it may be a boundary: fixed width and height
+(or set by its absolute place), so laying it out alone gives what a full layout would.

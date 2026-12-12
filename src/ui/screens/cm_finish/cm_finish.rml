@@ -94,7 +94,7 @@
 		.col-num { flex: 0 0 40dp; }
 		.col-time, .col-count { flex: 0 0 94dp; }
 		.board .col-num { flex-basis: 54dp; }
-		.board .board-row { height: 48dp; gap: 0dp; border-top-width: 0dp; border-bottom-width: 0dp; border-right-width: 0dp; }
+		.board .board-rows .board-row { height: 48dp; gap: 0dp; border-top-width: 0dp; border-bottom-width: 0dp; border-right-width: 0dp; }
 		.table-row.picked { background-color: #5B9DFF1F; }
 		.table-row.picked .col-num, .table-row.picked .col-name, .table-row.picked .col-time { color: #78AFFF; }
 		.table-row.picked .col-name { font-weight: 600; }
@@ -109,15 +109,10 @@
 		.watch-slot:hover img { image-color: #78AFFF; }
 		.board .note, .split-info { margin-top: 14dp; }
 		.board-tools { margin-left: auto; gap: 8dp; }
-		.board-tool { padding: 0dp 10dp; line-height: 32dp; font-size: 14dp; color: #B4B9C1; border-radius: 5dp; transition: color background-color 0.12s quadratic-out; }
 		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
 		.filter .toggle { tab-index: none; }
-		.board-tool.jump { background-color: #FFFFFF09; font-weight: 600; }
-		.board-tool:hover { background-color: #FFFFFF0D; color: #ECEDEF; }
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
-		.board-tool.disabled { color: #606671; }
 		.board .table { gap: 0dp; }
-		.board-spacer { flex-shrink: 0; }
 		.finish-splits .split { margin: 0dp; height: 42dp; flex-shrink: 0; align-items: center; padding: 0dp; }
 		.finish-splits .split.selected { background-color: #FFFFFF0A; }
 		.finish-splits .split-time, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head {
@@ -225,9 +220,9 @@
 					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
 					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num">#</span><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span><span class="watch-slot"/></div>
 					<div class="table scroll swap" data-class-hidden="!has_board">
-						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)"/>
-						<div class="board-spacer" data-style-height="(board_first * 48) + 'dp'"/>
-						<div class="board-row table-row" data-for="entry : board_rows" data-class-selected="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-class-picked="entry.you" data-event-click="pick_board(it_index)">
+						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="48"/>
+						<div class="board-rows">
+						<div class="board-row table-row" data-for="entry : board_rows" p2sr-layout-boundary="1" data-style-top="(entry.place * 48) + 'dp'" data-class-selected="column == 2 &amp;&amp; board_cursor == entry.place" data-class-picked="entry.you" data-event-click="pick_board(entry.place)">
 							<span class="board-rank col-num">{{ entry.rank }}</span>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
@@ -235,19 +230,19 @@
 								<div class="board-player" data-class-atlas="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.runner_avatar != ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.runner }}</span>
-									<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-event-click="watch_board(it_index, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+									<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.partner_avatar != ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.partner }}</span>
-									<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-event-click="watch_board(it_index, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+									<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 								</div>
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
 							<span class="col-count">{{ entry.gap }}</span>
-							<div class="watch-slot"><div class="button small icon-button ghost reveal" data-class-hidden="entry.coop || !entry.has_demo" data-event-click="watch_board(it_index)"><img src="../../theme/icons/demo.tga"/><div class="icon-tip"><span>Watch demo</span></div></div></div>
+							<div class="watch-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.coop || !entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch demo"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 						</div>
-						<div class="board-spacer" data-style-height="((board_total - board_first - board_rows.size) * 48) + 'dp'"/>
+						</div>
 					</div>
 					<span class="note swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
 				</div>

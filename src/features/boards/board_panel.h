@@ -8,31 +8,28 @@
 #include <cstddef>
 #include <cstdint>
 
-// the board panel of the challenge mode browser: the top of a chamber's
-// board, the places around the player and their rank, as plain rows the
+// the board panel of the challenge mode browser: a window of a chamber's
+// whole board, which the panel's row window (ui/row_window.h) scrolls
+// through (#1097), the player's place and their rank, as plain rows the
 // browser binds. Portable and UI-free, so the tests check it with the
 // recorded boards; boards.h feeds it from the leaderboard.
 namespace p2sr::boards {
-	// the first places shown, and how many places above and below the
-	// player's own are shown when they are further down.
-	inline constexpr std::size_t top_rows{ 10 };
-	inline constexpr std::size_t around_rows{ 2 };
-	inline constexpr std::size_t max_panel_rows{ top_rows + around_rows * 2 + 1 };
+	// the places bound at once: the row window's capacity, the rows in view
+	// and spare rows on both sides.
+	inline constexpr std::size_t max_window_rows{ 24 };
 
 	// one place on the panel, as RML binds it.
 	struct board_row_t {
-		std::int32_t  m_row;                                    // its place in the panel, which watch takes
-		std::int32_t  m_entry;                                  // into the board's entries
+		std::int32_t  m_entry;                                  // into the board's entries, which watch takes
 		char          m_rank[ 8 ];                              // "#12"
 		char          m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
 		char          m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
 		std::uint64_t m_ids[ 2 ];                               // each runner's SteamID64; 0 when unknown
 		char          m_avatars[ 2 ][ 48 ];                     // each runner's picture (ui_images source); empty until it loads
 		char          m_time[ 16 ];
-		std::int32_t  m_ticks;       // the time, in ticks
-		std::int32_t  m_place;       // the board place, from 1
-		bool          m_you;         // the player's own place
-		bool          m_gap_before;  // places are left out above this one
+		std::int32_t  m_ticks;  // the time, in ticks
+		std::int32_t  m_place;  // the board place, from 1
+		bool          m_you;    // the player's own place
 		bool          m_coop;
 		bool          m_roles;          // coop: the first runner is blue, the second orange
 		bool          m_has_demo[ 2 ];  // each runner's own
@@ -43,14 +40,17 @@ namespace p2sr::boards {
 
 	// what the panel shows for one chamber.
 	struct board_panel_t {
-		std::array< board_row_t, max_panel_rows > m_rows;
-		std::size_t                               m_count;
-		char                                      m_rank[ 48 ];  // "2311 runs on the board", "2311 runs, none of them yours"
-		char                                      m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
-		bool                                      m_loading;     // nothing to show yet
-		bool                                      m_downloading;
-		std::int32_t                              m_download_percent;  // 0 to 100; 0 while the size is unknown
-		char                                      m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
+		std::array< board_row_t, max_window_rows > m_rows;        // the board's places from m_first on
+		std::size_t                                m_count;       // of m_rows
+		std::int32_t                               m_first;       // the caller asks for a window from here; kept, clamped to the board
+		std::int32_t                               m_total;       // the places on the board
+		std::int32_t                               m_own;         // the player's place (into the entries); -1 for none
+		char                                       m_rank[ 48 ];  // "2311 runs on the board", "2311 runs, none of them yours"
+		char                                       m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
+		bool                                       m_loading;     // nothing to show yet
+		bool                                       m_downloading;
+		std::int32_t                               m_download_percent;  // 0 to 100; 0 while the size is unknown
+		char                                       m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
 
 		// the board run the timer compares against (#304), while it compares
 		// against the WR or a chosen run: who it is, and how far its splits
@@ -72,9 +72,11 @@ namespace p2sr::boards {
 	// shows them.
 	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept;
 
-	// the panel's rows: the top places, then (a gap, and) the places around
-	// the player's when they are further down. returns the row count.
-	std::size_t build_rows( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, board_row_t* rows, std::size_t capacity ) noexcept;
+	// the panel's rows: the places from first on, as many as capacity holds,
+	// each in its row_window_slot, so a sliding window rebinds only the rows
+	// that come into it. first is clamped so the window stays on the board.
+	// returns the row count.
+	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept;
 
 	// the runner a comparison reads: the first with a demo, else the first
 	// the boards may have segments for. null for none.

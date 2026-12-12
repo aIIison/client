@@ -7,12 +7,17 @@
 #include <cstdint>
 
 // Steam profile pictures for the screens' lists: the coop lobby's invite
-// list (#314) and the boards' rows (#1091). Steam is asked once per user
-// when the list is built (a user who is not a friend is asked for first by
-// the loader); a picture Steam is still fetching is asked for again a few
+// list (#314) and the boards' rows (#1091, #1097). A list says which users
+// it shows (request); the frames then ask Steam for their pictures, a few
+// per frame at most (tick), so a list that fills with new runners never
+// hitches on one frame (a user who is not a friend is asked for first by
+// the loader). A picture Steam is still fetching is asked for again a few
 // times, never on every frame. A picture that arrives becomes a UI image
-// (ui_images.h), and the row shows a neutral square until then. Every image
-// is freed when the screen closes. Game thread.
+// (ui_images.h), and the row shows a neutral square until then. Pictures of
+// users no longer listed stay while there is room, so a list scrolled back
+// shows them at once, and the longest unlisted go first once a new user
+// needs the room: the cache never holds more than capacity. Every image is
+// freed when the screen closes. Game thread.
 namespace p2sr {
 
 	// where a user's Steam picture is.
@@ -33,7 +38,16 @@ namespace p2sr {
 
 	class AvatarCache {
 	public:
-		static constexpr std::size_t capacity{ 64 };
+		// the users kept at most: a board's bound rows (two runners each)
+		// and as many again of rows scrolled past.
+		static constexpr std::size_t capacity{ 128 };
+		// the pictures one tick asks Steam for at most: each copies the
+		// picture's RGBA, adds a UI image and has the renderer upload its
+		// texture on the next draw. measured in ui_sandbox (#1097), four
+		// pictures cost well under a millisecond, and a full board window
+		// (64 runners) loads in 16 frames.
+		static constexpr std::size_t loads_per_tick{ 4 };
+		static constexpr float       settle_seconds{ 0.1f };
 		// a picture Steam is fetching is asked for again after retry_delay( tries
 		// so far ) seconds: quickly at first, then every few seconds (a cold
 		// fetch of many strangers' pictures takes Steam a while), and given up
@@ -76,15 +90,26 @@ namespace p2sr {
 			m_images = images;
 		}
 
-		// the users listed now (SteamID64s; 0 and repeats are skipped):
-		// pictures of users still listed are kept, new users are asked for
-		// theirs, the rest are freed. true when a picture became ready.
-		bool request( const std::uint64_t* ids, std::size_t count );
+		// the users listed now (SteamID64s, the ones in view first; 0 and
+		// repeats are skipped): new users are asked for on the next ticks,
+		// in this order. Steam isn't asked here. users no longer listed keep
+		// a picture they have while there is room, the longest unlisted
+		// freed first; one still waiting for Steam is dropped.
+		void request( const std::uint64_t* ids, std::size_t count );
 
-		// seconds since the last call, while the list shows: asks again for
-		// the pictures Steam is fetching, when each is due. true when a
-		// picture became ready.
+		// seconds since the last call, while the list shows: asks Steam for
+		// at most loads_per_tick pictures that are due (new users, and the
+		// ones Steam is fetching when their retry is due), listed order
+		// first. true when a picture became ready. with nothing to wait
+		// for it returns at once.
 		bool tick( float seconds );
+
+		// true once when pictures arrived since the last request (or the
+		// last true), none is due now and the list wasn't requested for
+		// settle_seconds: the list shows them then. a list that scrolls
+		// shows its pictures as it binds new rows, and once it stops, a
+		// burst of pictures costs it one update, never one a frame.
+		bool take_arrivals( ) noexcept;
 
 		// the source a row's img shows ("?p2sr/image/..."); empty while the
 		// placeholder shows.
@@ -97,13 +122,17 @@ namespace p2sr {
 		// for the tests.
 		std::size_t pending( ) const noexcept;
 		std::size_t ready( ) const noexcept;
+		std::size_t size( ) const noexcept {
+			return m_count;
+		}
 
 	private:
 		struct entry_t {
 			std::uint64_t   m_id;
 			avatar_status_t m_status;
 			std::int32_t    m_tries;
-			float           m_due;  // seconds until it is asked for again
+			float           m_due;     // seconds until it is asked for again
+			std::uint32_t   m_listed;  // the request that last listed it
 			char            m_name[ 32 ];
 			char            m_source[ 48 ];
 		};
@@ -116,14 +145,19 @@ namespace p2sr {
 		images_t                        m_images{ ui_images( ) };
 		std::array< entry_t, capacity > m_entries{ };
 		std::size_t                     m_count{ };
+		std::size_t                     m_waiting{ };  // entries Steam is still to answer
+		std::size_t                     m_due_now{ };  // of them, due now
+		float                           m_quiet{ };    // seconds since the last request
+		bool                            m_arrived{ };  // pictures became ready since the last request or take_arrivals
+		std::uint32_t                   m_requests{ };
 		inline static std::uint32_t     m_serial{ };   // image names are shared across screens on the game thread
 		avatar_t                        m_scratch{ };  // what Steam copies a picture into
 	};
 
 	// board rows (anything with m_ids[ 2 ] and m_avatars[ 2 ][ ]): asks for
-	// the pictures of the runners listed now, and of extra (0: none). true when a picture became ready.
+	// the pictures of the runners listed now, and of extra (0: none).
 	template < typename row_t >
-	bool request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count, std::uint64_t extra = 0 ) {
+	void request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count, std::uint64_t extra = 0 ) {
 		std::array< std::uint64_t, AvatarCache::capacity > ids{ };
 		std::size_t                                        listed = 0;
 		for( std::size_t row = 0; row < count; ++row ) {
@@ -134,7 +168,7 @@ namespace p2sr {
 		if( listed < ids.size( ) )
 			ids[ listed++ ] = extra;
 
-		return cache.request( ids.data( ), listed );
+		cache.request( ids.data( ), listed );
 	}
 
 	// the sources the cache has, onto the rows (empty: the neutral square).

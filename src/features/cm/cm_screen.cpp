@@ -464,8 +464,10 @@ namespace p2sr::cm {
 		const bool store_changed = screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision;
 		if( store_changed || screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
-		// a quick run of selections shows its last chamber's picture once it settles.
-		if( screen->m_backdrop.tick( event.m_frame_time ) || screen->m_panel.tick( event.m_frame_time ) )
+		// a quick run of selections shows its last chamber's picture once it
+		// settles; the board's pictures arrive a few a frame.
+		screen->m_panel.tick( event.m_frame_time );
+		if( screen->m_backdrop.tick( event.m_frame_time ) )
 			screen->publish( );
 	}
 }

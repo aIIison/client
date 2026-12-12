@@ -9,6 +9,7 @@
 #include "config.h"
 #include "events.h"
 #include "menu/menu_screen.h"
+#include "row_window.h"
 #include "run_mode/run_mode.h"
 #include "screen_input.h"
 #include "store.h"
@@ -1205,7 +1206,7 @@ namespace p2sr::tests {
 			// where there are any, and the run at its place on the board.
 			const bool opened = screen.open( view, true ) && screen.chapter( ) == 0 && screen.level_count( ) == 9 && screen.cursor( ) == 2 &&
 			                    text_is( screen.levels( )[ 1 ].m_pb, "9.41" ) && text_is( screen.levels( )[ 3 ].m_pb, dash ) && screen.run_rank( ) == 74 &&
-			                    screen.board_tab( ) == cm::finish_board_tab_t::leaderboard && screen.board_total( ) == 121 && screen.board_count( ) == cm::max_finish_board_rows && screen.board_rows( )[ screen.board_cursor( ) - screen.board_first( ) ].m_run &&
+			                    screen.board_tab( ) == cm::finish_board_tab_t::leaderboard && screen.board_total( ) == 121 && screen.board_count( ) == cm::max_finish_board_rows && screen.board_rows( )[ row_window_slot( screen.board_cursor( ), static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ].m_run &&
 			                    text_is( screen.view( ).m_rank, "#74" );
 
 			// the cursor moves in the level select only while it has the focus.

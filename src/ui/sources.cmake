@@ -15,6 +15,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/dropdown.cpp
   src/ui/text_hit.cpp
   src/ui/graph_element.cpp
+  src/ui/icon_button.cpp
   src/ui/keep_in_view.cpp
   src/ui/label_tween.cpp
   src/ui/row_window.cpp
