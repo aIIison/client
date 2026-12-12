@@ -114,7 +114,6 @@
 							<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 2" data-event-click="watch_run(entry.row, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 						</div>
 					</div>
-					<span class="mono board-date">{{ entry.date }}</span>
 					<div class="board-buttons icon-slots">
 						<div class="icon-slot swap" data-class-hidden="!can_compare"><div class="button small icon-button ghost" data-class-on="entry.compared" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 0" data-event-click="compare_run(entry.row)"><img src="../../theme/icons/swap.tga"/><span class="icon-tip"><span>{{ entry.compared ? 'Comparing' : 'Compare' }}</span></span></div></div>
 						<div class="icon-slot swap" data-class-hidden="entry.coop"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>

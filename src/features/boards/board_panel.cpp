@@ -60,8 +60,6 @@ namespace p2sr::boards {
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
 			row.m_place = entry.m_rank;
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
-			// the timestamp's day, as the boards write it ("2026-06-12T17:42:44").
-			std::snprintf( row.m_date, sizeof( row.m_date ), "%.10s", entry.m_timestamp );
 
 			char url[ 160 ];
 			row.m_you        = you;

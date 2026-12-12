@@ -29,7 +29,6 @@ namespace p2sr::boards {
 		std::uint64_t m_ids[ 2 ];                               // each runner's SteamID64; 0 when unknown
 		char          m_avatars[ 2 ][ 48 ];                     // each runner's picture (ui_images source); empty until it loads
 		char          m_time[ 16 ];
-		char          m_date[ 12 ];  // the day the run was set, UTC: "2026-06-12"; empty when unknown
 		std::int32_t  m_ticks;       // the time, in ticks
 		std::int32_t  m_place;       // the board place, from 1
 		bool          m_you;         // the player's own place

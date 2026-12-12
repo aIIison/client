@@ -361,7 +361,9 @@ namespace p2sr::sandbox {
 						copy_text( entry.m_runners[ 1 ].m_name, coop_holder );
 					else
 						std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
-					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
+					// each player of a coop run has their own demo.
+					runner.m_demo_id               = 100000 + place;
+					entry.m_runners[ 1 ].m_demo_id = 200000 + place;
 					std::snprintf( entry.m_runners[ 1 ].m_profile, sizeof( entry.m_runners[ 1 ].m_profile ), "7656119800020%04d", static_cast< int >( place ) );
 				}
 				if( place % 3 == 0 )

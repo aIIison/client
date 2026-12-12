@@ -2,7 +2,7 @@
    shows, the chamber panel's Board tab (chamber_panel.rml) and the CM
    finish screen's board column. A .board-row is one line per run, as the
    boards website draws it: a .board-rank, a .board-name (or a coop run's
-   .board-players), a .board-date, its .board-buttons (an .icon-slots row
+   .board-players), its .board-buttons (an .icon-slots row
    of ghost icon buttons) and the .list-time at the right. .you marks the
    player's place, .compared the run the splits race, .focused the
    keyboard's row. */
@@ -51,14 +51,6 @@
 
 .board-row .list-time {
 	flex-basis: 56dp;
-}
-
-/* the day the run was set, quiet, between the names and the buttons. */
-.board-date {
-	flex: 0 0 74dp;
-	font-size: 12dp;
-	color: #868C96;
-	white-space: nowrap;
 }
 
 /* room for "#999" in the mono face. */

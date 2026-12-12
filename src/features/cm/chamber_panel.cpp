@@ -31,7 +31,6 @@ namespace p2sr::cm {
 		    { "rank", ui_value_t::text, offsetof( boards::board_row_t, m_rank ), sizeof( boards::board_row_t::m_rank ) },
 		    { "name", ui_value_t::text, offsetof( boards::board_row_t, m_name ), sizeof( boards::board_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( boards::board_row_t, m_time ), sizeof( boards::board_row_t::m_time ) },
-		    { "date", ui_value_t::text, offsetof( boards::board_row_t, m_date ), sizeof( boards::board_row_t::m_date ) },
 		    { "you", ui_value_t::toggle, offsetof( boards::board_row_t, m_you ), 0 },
 		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
 		    { "coop", ui_value_t::toggle, offsetof( boards::board_row_t, m_coop ), 0 },
