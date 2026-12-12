@@ -141,6 +141,13 @@ namespace p2sr {
 		return area;
 	}
 
+	RECT D3d9RenderInterface::view_rect( const screen_view_t& view ) noexcept {
+		const auto pixel = []( float value ) {
+			return static_cast< LONG >( std::lround( value ) );
+		};
+		return { pixel( view.m_x ), pixel( view.m_y ), pixel( view.m_x + view.m_width ), pixel( view.m_y + view.m_height ) };
+	}
+
 	void D3d9RenderInterface::mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept {
 		const RECT clipped = intersect( area, whole( ) );
 		if( layer == 0 || clipped.right <= clipped.left )
@@ -463,7 +470,7 @@ namespace p2sr {
 		return triangles;
 	}
 
-	void D3d9RenderInterface::draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture ) {
+	void D3d9RenderInterface::draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture, const screen_view_t* clip ) {
 		if( !m_in_frame || !vertices || triangles == 0 )
 			return;
 
@@ -472,7 +479,19 @@ namespace p2sr {
 		m_device->SetTexture( 0, reinterpret_cast< IDirect3DTexture9* >( texture ) );
 		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 		m_textured = texture != 0;
+		if( !clip ) {
+			draw_triangles( vertices, triangles );
+			return;
+		}
+
+		const RECT area = intersect( view_rect( *clip ), m_scissor_enabled ? m_scissor : whole( ) );
+		if( area.right <= area.left || area.bottom <= area.top )
+			return;
+		m_device->SetScissorRect( &area );
+		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
 		draw_triangles( vertices, triangles );
+		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, m_scissor_enabled ? TRUE : FALSE );
+		m_device->SetScissorRect( &m_scissor );
 	}
 
 	void D3d9RenderInterface::draw_triangles( const shape_vertex_t* vertices, std::size_t triangles ) {
@@ -506,29 +525,47 @@ namespace p2sr {
 		return true;
 	}
 
-	bool D3d9RenderInterface::draw_scene_shapes( const shape_vertex_t* vertices, std::size_t triangles ) {
+	bool D3d9RenderInterface::draw_scene_shapes( const screen_frame_t& frame ) {
 		if( !m_device || m_in_frame || !create_shaders( ) )
 			return false;
-		if( !vertices || triangles == 0 ) {
-			m_scene_shown = false;
+		// a split-screen view after the frame's first joins its picture.
+		const bool split = frame.m_view != 0;
+		const bool later = frame.m_view > 1;
+		if( !later )
+			m_scene_cleared = false;
+		if( frame.m_triangles == 0 ) {
+			m_scene_shown = later && m_scene_shown;
 			return true;
 		}
 
 		// the depth bound now is the scene's only when it covers the screen
-		// and the view does: one full-screen 3D view.
+		// and the view does: one full-screen 3D view, or in split screen
+		// the view's own rect.
 		com_ptr< IDirect3DSurface9 > depth;
 		com_ptr< IDirect3DSurface9 > back_buffer;
 		D3DSURFACE_DESC              depth_description{ };
 		D3DSURFACE_DESC              back_description{ };
 		D3DVIEWPORT9                 viewport{ };
-		if( FAILED( m_device->GetDepthStencilSurface( depth.put( ) ) ) || !depth || FAILED( depth->GetDesc( &depth_description ) ) ||
-		    FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &back_description ) ) ||
+		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &back_description ) ) ||
 		    FAILED( m_device->GetViewport( &viewport ) ) )
+			return false;
+		const bool has_depth = SUCCEEDED( m_device->GetDepthStencilSurface( depth.put( ) ) ) && depth && SUCCEEDED( depth->GetDesc( &depth_description ) );
+		if( !has_depth && !split )
 			return false;
 		const UINT width  = back_description.Width;
 		const UINT height = back_description.Height;
-		if( depth_description.Width != width || depth_description.Height != height || viewport.X != 0 || viewport.Y != 0 || viewport.Width != width ||
-		    viewport.Height != height || !scene_target( width, height, depth_description.MultiSampleType, depth_description.MultiSampleQuality ) )
+		const RECT area   = split ? view_rect( frame.m_area ) : RECT{ 0, 0, static_cast< LONG >( width ), static_cast< LONG >( height ) };
+		const bool tested = has_depth && depth_description.Width == width && depth_description.Height == height && static_cast< LONG >( viewport.X ) == area.left &&
+		                    static_cast< LONG >( viewport.Y ) == area.top && static_cast< LONG >( viewport.Width ) == area.right - area.left &&
+		                    static_cast< LONG >( viewport.Height ) == area.bottom - area.top;
+		if( !tested && !split )
+			return false;
+		// a target drawn with the depth takes its samples; without it, the
+		// picture keeps the ones it has.
+		const bool                kept_target = m_scene_texture && m_scene_width == width && m_scene_height == height;
+		const D3DMULTISAMPLE_TYPE samples     = tested ? depth_description.MultiSampleType : ( kept_target ? m_scene_samples : D3DMULTISAMPLE_NONE );
+		const DWORD               quality     = tested ? depth_description.MultiSampleQuality : ( kept_target ? m_scene_quality : 0 );
+		if( !scene_target( width, height, samples, quality ) )
 			return false;
 
 		if( !m_state_block && FAILED( m_device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
@@ -540,9 +577,24 @@ namespace p2sr {
 
 		IDirect3DSurface9* target = m_scene_multisampled ? m_scene_multisampled.get( ) : m_scene_level.get( );
 		m_device->SetRenderTarget( 0, target );
+		if( !tested && has_depth )
+			m_device->SetDepthStencilSurface( nullptr );
 		set_ui_state( );
 		m_device->SetTexture( 0, nullptr );
-		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+		// the frame's first view to draw clears the whole picture; a later
+		// split-screen view only its own rect, beside the earlier one's (or
+		// over it, a picture-in-picture inset).
+		if( !split || !m_scene_cleared ) {
+			m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+			m_scene_cleared = true;
+		} else {
+			const D3DRECT inset{ area.left, area.top, area.right, area.bottom };
+			m_device->Clear( 1, &inset, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+		}
+		if( split ) {
+			m_device->SetScissorRect( &area );
+			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
+		}
 
 		const D3DMATRIX projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
 		const float     offset[ 4 ]{ };
@@ -554,14 +606,16 @@ namespace p2sr {
 		m_device->SetPixelShaderConstantF( 0, look, 1 );
 
 		// what the scene hides first, then what it doesn't: each pixel is
-		// one or the other.
-		m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
-		m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
-		m_device->SetPixelShader( m_hidden_shader.get( ) );
-		draw_triangles( vertices, triangles );
-		m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+		// one or the other. without the depth, all of it as in view.
+		if( tested ) {
+			m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
+			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
+			m_device->SetPixelShader( m_hidden_shader.get( ) );
+			draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
+			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+		}
 		m_device->SetPixelShader( m_colour_shader.get( ) );
-		draw_triangles( vertices, triangles );
+		draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
 
 		if( m_scene_multisampled )
 			m_device->StretchRect( m_scene_multisampled.get( ), nullptr, m_scene_level.get( ), nullptr, D3DTEXF_NONE );
@@ -569,6 +623,8 @@ namespace p2sr {
 		// the target first: setting it resets the viewport and scissor rect,
 		// which the state block puts back.
 		m_device->SetRenderTarget( 0, saved_target.get( ) );
+		if( !tested && has_depth )
+			m_device->SetDepthStencilSurface( depth.get( ) );
 		m_state_block->Apply( );
 		m_scene_shown = true;
 

@@ -24,13 +24,17 @@ namespace p2sr {
 	// shapes there, with this view's own matrix, and a call queued in the
 	// material system's order has the render thread draw them against the
 	// depth the scene left, before the view model. The UI then shows that
-	// drawing when it presents (ScreenLines::show). Without the call the
-	// overlay is drawn whole over the picture; p2sr_status says why.
+	// drawing when it presents (ScreenLines::show). In split screen the call
+	// comes once per player's view, each projected into its own rect.
+	// Without the call the overlay is drawn whole over the picture;
+	// p2sr_status says why.
 	class SceneDepth {
 	public:
 		// the game thread, inside a 3D view: a frame of the world drawing
-		// (ScreenLines::begin) filled for this view, or null for none.
-		using project_fn_t = screen_frame_t* (*)( void* context );
+		// (ScreenLines::begin) filled for this view, or null for none. area:
+		// the view's rect on the screen, from its view setup (one player's
+		// part of the screen in split screen, #1081).
+		using project_fn_t = screen_frame_t* (*)( void* context, const screen_view_t& area );
 		// the render thread: frame drawn against the scene's depth; false
 		// when it couldn't be, and the UI draws it whole.
 		using draw_fn_t = bool ( * )( void* context, const screen_frame_t& frame );
@@ -92,7 +96,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK DrawViewModels( void* self P2SR_EDX, const void* view, bool draw );
 
 		// the game thread, in a view: project, then queue the draw.
-		void view( );
+		void view( const void* setup );
 
 		static SceneDepth* m_instance;
 

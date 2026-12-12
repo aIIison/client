@@ -132,5 +132,38 @@ to DrawViewModels, and that call is where the overlay is drawn.
     then `operator()`. So `engine/functor.h` puts `RunAfterDestructors` in slot 4; it
     forwards to `Run`, which stays in slot 3 for Windows.
 - **Status:** verified in game on Windows at 1280x720 with the test run's default video
-  settings (whether their depth was multisampled wasn't checked). Split screen falls back to
-  the whole overlay by the code's checks; it wasn't run in game.
+  settings (whether their depth was multisampled wasn't checked). Split screen: see below.
+
+### Split screen: one call per player's view (#1081)
+
+No new signature or slot; this is how the overlay uses the call above when two players share the
+screen.
+
+- **What happens.** With two local players RenderView runs once per player's view, so the patched
+  call to DrawViewModels comes twice a frame, in slot order, each time with that view's
+  `CViewSetup` (its first argument) and with `WorldToScreenMatrix` holding that view's matrix. The
+  bound viewport is the view's rect, and the depth holds that view's scene inside it.
+- **The rect.** `SceneDepth` reads the view's rect from the `CViewSetup` it is called with, the
+  unscaled fields: `m_nUnscaledX` `+0x04`, `m_nUnscaledY` `+0x0c`, `m_nUnscaledWidth` `+0x14`,
+  `m_nUnscaledHeight` `+0x1c` (the twins of x, y, width and height in [fixes.md](fixes.md);
+  `src/engine/interfaces/view.h` asserts the layout, the same on both OSes). These are the rect
+  before Render scale (`mat_viewportscale`) shrinks the view, so they are in the back buffer's
+  pixels.
+- **What the client does with it.** `EngineBridge::SceneFrame` projects each view on the screen
+  into its own frame (`WorldDraw::frame_view`) with that view's matrix; a view not on the screen
+  (the other robot's, past the corner, while `ss_fullscreen_active` holds one full screen,
+  [splitscreen.md](splitscreen.md)) is skipped, and one covering the screen is drawn as the only
+  view. The render thread draws each frame against the depth when the viewport is its rect,
+  scissored to it, into the one picture of the frame (`draw_scene_shapes`); a later view of the
+  frame clears only its own rect. Where the viewport doesn't match (Render scale below
+  100%), the view's shapes go in without the depth test, still kept to its rect (by the code's
+  checks; not run in game).
+  `ScreenLines::show` joins the second view's labels to the first's for the present, and the
+  labels are laid out per view and kept inside it.
+- **Status:** verified in game on Windows (`tests/game/world_overlay_split.cfg`, 1280x720 window,
+  horizontal split on `mp_coop_doors`): each half shows the debug box, line and label and the
+  trigger zones from its own robot's camera, against its own depth, cut at the split; the held
+  full-screen layout and the switched robot draw as one view; `p2sr_status` counted every frame
+  against the depth, none whole. Linux: the same code and layout; not run in game.
+- **Risks:** a picture-in-picture layout (`ss_pipsplit`) puts the second view over the first; its
+  rect is cleared before its shapes go in, so the inset shows only its own. Not run in game.

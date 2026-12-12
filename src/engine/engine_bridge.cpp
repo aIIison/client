@@ -711,22 +711,41 @@ namespace p2sr {
 		return true;
 	}
 
-	screen_frame_t* EngineBridge::SceneFrame( void* context ) {
-		// one projection a frame: a second view (split screen) adds none.
+	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
+		// one projection a frame, for its first 3D view; in split screen one
+		// per player's view, each into its own part of the screen (#1081).
 		auto* bridge = static_cast< EngineBridge* >( context );
-		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines || bridge->m_scene_frame == bridge->m_frame )
+		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines )
 			return nullptr;
+		const bool split_screen = bridge->m_game_state->m_splitscreen;
+		if( bridge->m_scene_frame != bridge->m_frame ) {
+			bridge->m_scene_frame = bridge->m_frame;
+			bridge->m_scene_view  = 0;
+		} else if( !split_screen || bridge->m_scene_view >= 2 ) {
+			return nullptr;
+		}
 
 		view_matrix_t matrix{ };
 		float         width = 0, height = 0;
 		if( !bridge->view( matrix, width, height ) )
 			return nullptr;
+		// in split screen a view not on the screen (the other robot's while
+		// one is held full screen, docs/re/splitscreen.md) draws nothing; one
+		// covering it is drawn as the only view.
+		const bool on_screen = area.m_x >= 0.0f && area.m_y >= 0.0f && area.m_width >= 2.0f && area.m_height >= 2.0f && area.m_x + area.m_width <= width &&
+		                       area.m_y + area.m_height <= height;
+		if( split_screen && !on_screen )
+			return nullptr;
+		const bool      split = split_screen && ( area.m_width < width || area.m_height < height );
 		screen_frame_t* frame = bridge->m_screen_lines->begin( );
 		if( !frame )
 			return nullptr;
 
-		bridge->m_world_draw.frame( *frame, matrix, width, height );
-		bridge->m_scene_frame = bridge->m_frame;
+		if( split )
+			bridge->m_world_draw.frame_view( *frame, matrix, area, bridge->m_scene_view, width, height );
+		else
+			bridge->m_world_draw.frame( *frame, matrix, width, height );
+		++bridge->m_scene_view;
 		return frame;
 	}
 

@@ -23,6 +23,15 @@ namespace p2sr {
 		float         m_v;
 	};
 
+	// a 3D view's rect on the back buffer, in pixels: the whole screen, or
+	// one player's part of it in split screen (#1081).
+	struct screen_view_t {
+		float m_x;
+		float m_y;
+		float m_width;
+		float m_height;
+	};
+
 	// a label in the world: a pill in the UI's font, standing on a screen
 	// point and drawn over everything. The UI lays labels out so they never
 	// overlap; nearer ones and the focused one get the space first.
@@ -37,17 +46,28 @@ namespace p2sr {
 		std::uint32_t m_key;                   // the same label from frame to frame
 		bool          m_focus;                 // drawn with the focus ring
 		char          m_text[ max_text + 1 ];  // UTF-8
+		// split screen: 1 + the index of the view it stands in, and that
+		// view's rect, which it stays inside; 0 for the only view.
+		std::uint8_t  m_view;
+		screen_view_t m_area;
 	};
 
-	// one frame of the world drawing: its triangles (three vertices each) and labels.
+	// one frame of the world drawing: its triangles (three vertices each) and
+	// labels, for one 3D view. In split screen each view has a frame of its
+	// own, projected into its rect and clipped to it (#1081).
 	struct screen_frame_t {
 		static constexpr std::size_t triangle_capacity{ 6144 };
-		static constexpr std::size_t label_capacity{ 32 };
+		// a view's labels, and room for two split-screen views' once shown
+		// together.
+		static constexpr std::size_t view_label_capacity{ 32 };
+		static constexpr std::size_t label_capacity{ view_label_capacity * 2 };
 
 		std::array< shape_vertex_t, triangle_capacity * 3 > m_vertices{ };
 		std::size_t                                         m_triangles{ };
 		std::array< screen_label_t, label_capacity >        m_labels{ };
 		std::size_t                                         m_label_count{ };
+		screen_view_t                                       m_area{ };  // the view it was projected for
+		std::uint8_t                                        m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
 	};
 
 	// the world drawing's frames from the game thread (the engine bridge
@@ -68,10 +88,11 @@ namespace p2sr {
 		static constexpr std::size_t triangle_capacity{ screen_frame_t::triangle_capacity };
 		static constexpr std::size_t label_capacity{ screen_frame_t::label_capacity };
 		// the game thread may run up to two frames ahead of the render
-		// thread (fixes/queued_frames.h), each with a frame queued to draw
-		// against the depth, one more being filled and one on the screen;
-		// two spare, so a slow frame never leaves the overlay out.
-		static constexpr std::size_t frame_count{ 6 };
+		// thread (fixes/queued_frames.h), each with a frame per split-screen
+		// view queued to draw against the depth, one more frame being filled
+		// and one on the screen; two spare, so a slow frame never leaves the
+		// overlay out.
+		static constexpr std::size_t frame_count{ 9 };
 
 		// the game thread: a frame to fill, or null when all are in use.
 		screen_frame_t* begin( ) noexcept {
@@ -117,9 +138,31 @@ namespace p2sr {
 		}
 
 		// the render thread: frame was drawn against the scene's depth
-		// (drawn), or couldn't be; the next present shows it.
+		// (drawn), or couldn't be; the next present shows it. A later
+		// split-screen view of the same frame drew into the same picture:
+		// the two views' labels show together, from the one frame kept.
 		void show( const screen_frame_t* frame, bool drawn ) noexcept {
-			hold( index_of( frame ) );
+			const std::uint32_t index = index_of( frame );
+			if( index != none && frame->m_view > 1 && m_scene_ready && m_held_scene && m_held != none && m_held != index ) {
+				// the labels go to the frame with triangles, which the UI
+				// composites by; the other frame goes back.
+				screen_frame_t* kept  = &m_frames[ m_held ];
+				screen_frame_t* other = &m_frames[ index ];
+				if( kept->m_triangles == 0 && other->m_triangles != 0 ) {
+					kept  = other;
+					other = &m_frames[ m_held ];
+				}
+				for( std::size_t label = 0; label < other->m_label_count && kept->m_label_count < label_capacity; ++label )
+					kept->m_labels[ kept->m_label_count++ ] = other->m_labels[ label ];
+				if( kept == &m_frames[ index ] )
+					hold( index );  // lets the one held go
+				else
+					release( other );
+				m_scene_drawn = m_scene_drawn && drawn;
+				return;
+			}
+
+			hold( index );
 			m_held_scene  = true;
 			m_scene_ready = true;
 			m_scene_drawn = drawn;

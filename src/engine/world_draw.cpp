@@ -409,8 +409,24 @@ namespace p2sr {
 	}
 
 	void WorldDraw::frame( screen_frame_t& out, const view_matrix_t& view, float width, float height, double now ) noexcept {
+		project( out, view, { 0.0f, 0.0f, width, height }, 0, width, height, now );
+	}
+
+	void WorldDraw::frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t index, float screen_width, float screen_height ) noexcept {
+		frame_view( out, view, area, index, screen_width, screen_height, clock_seconds( ) );
+	}
+
+	void WorldDraw::frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t index, float screen_width, float screen_height,
+	                            double now ) noexcept {
+		project( out, view, area, static_cast< std::uint8_t >( index + 1 ), screen_width, screen_height, now );
+	}
+
+	void WorldDraw::project( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t tag, float screen_width, float screen_height,
+	                         double now ) noexcept {
 		out.m_triangles   = 0;
 		out.m_label_count = 0;
+		out.m_area        = area;
+		out.m_view        = tag;
 		if( !busy( ) )
 			return;
 
@@ -426,7 +442,9 @@ namespace p2sr {
 		screen_label_t*          labels      = out.m_labels.data( );
 		std::size_t              label_count = 0;
 
-		const float       dp    = height > 0.0f ? height / 900.0f : 1.0f;
+		// projected into the view's rect from its corner, then moved there.
+		const float       width = area.m_width, height = area.m_height;
+		const float       dp    = screen_height > 0.0f ? screen_height / 900.0f : 1.0f;
 		const float       scale = pixel_scale( view, width, height );
 		const depth_map_t map   = depth_mapping( view );
 		const float       near  = std::fmax( near_depth( map ), 1.0f );
@@ -471,13 +489,15 @@ namespace p2sr {
 				break;
 			case shape_kind_t::label: {
 				screen_point_t at{ };
-				if( !world_to_screen( view, shape.m_a, width, height, at.m_x, at.m_y, at.m_w ) || at.m_w < near || label_count >= ScreenLines::label_capacity )
+				if( !world_to_screen( view, shape.m_a, width, height, at.m_x, at.m_y, at.m_w ) || at.m_w < near || label_count >= screen_frame_t::view_label_capacity )
 					break;
-				const float opacity = alpha * label_fade( at.m_w ) * label_shade( at.m_x, width, dp );
+				const float opacity = alpha * label_fade( at.m_w ) * label_shade( area.m_x + at.m_x, screen_width, dp );
 				if( opacity <= 0.004f )
 					break;
-				screen_label_t& label = labels[ label_count++ ];
-				label                 = { at.m_x, at.m_y, at.m_w, opacity, colour, ( shape.m_key ? shape.m_key : text_key( shape.m_text ) ) ^ static_cast< std::uint32_t >( shape.m_layer ), shape.m_focus, {} };
+				// a split-screen view's labels keyed apart from the other's.
+				const std::uint32_t key   = ( ( shape.m_key ? shape.m_key : text_key( shape.m_text ) ) ^ static_cast< std::uint32_t >( shape.m_layer ) ) + tag * 0x9E3779B9u;
+				screen_label_t&     label = labels[ label_count++ ];
+				label                     = { at.m_x, at.m_y, at.m_w, opacity, colour, key, shape.m_focus, { }, tag, area };
 				copy_text( label.m_text, shape.m_text );
 				break;
 			}
@@ -566,6 +586,17 @@ namespace p2sr {
 					sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
 				break;
 			}
+			}
+		}
+		// a view off the screen's corner: everything moves with it.
+		if( area.m_x != 0.0f || area.m_y != 0.0f ) {
+			for( std::size_t corner = 0; corner < sink.m_count * 3; ++corner ) {
+				out.m_vertices[ corner ].m_x += area.m_x;
+				out.m_vertices[ corner ].m_y += area.m_y;
+			}
+			for( std::size_t label = 0; label < label_count; ++label ) {
+				labels[ label ].m_x += area.m_x;
+				labels[ label ].m_y += area.m_y;
 			}
 		}
 		out.m_triangles   = sink.m_count;

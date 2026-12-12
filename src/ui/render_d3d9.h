@@ -72,18 +72,22 @@ namespace p2sr {
 		// the world overlay's triangles (#91, #388) between begin_frame and
 		// end_frame, in back buffer pixels over everything: the texture (0
 		// for none) modulated by their colours, m_u and m_v its coordinates.
-		// the vertices go through a buffer made once.
-		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture );
+		// the vertices go through a buffer made once. clip: only inside that
+		// rect (a split-screen view, #1081); null for anywhere.
+		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture, const screen_view_t* clip = nullptr );
 
 		// the world overlay against the scene's depth (#408), outside a
 		// frame, on the thread that renders, where the 3D view ended: the
-		// triangles go into a picture of their own, tested against the depth
-		// stencil bound now. What the depth hides is drawn dimmed with
-		// dashed edges (overlay::hidden_fill and the rest), the rest as
+		// frame's triangles go into a picture of their own, tested against
+		// the depth stencil bound now. What the depth hides is drawn dimmed
+		// with dashed edges (overlay::hidden_fill and the rest), the rest as
 		// draw_shapes draws it. The game's state and targets are put back.
-		// false, with nothing drawn, when the bound depth isn't the back
-		// buffer's size or the viewport doesn't cover it (split screen).
-		bool draw_scene_shapes( const shape_vertex_t* vertices, std::size_t triangles );
+		// One view: false, with nothing drawn, when the bound depth isn't the
+		// back buffer's size or the viewport doesn't cover it. A split-screen
+		// view's frame (#1081) is kept to its rect and joins the picture of
+		// the frame's earlier view; where the depth or viewport doesn't match
+		// the rect it is drawn without the depth.
+		bool draw_scene_shapes( const screen_frame_t& frame );
 
 		// between begin_frame and end_frame: the last draw_scene_shapes'
 		// picture over the back buffer. nothing when it drew no triangles.
@@ -172,9 +176,11 @@ namespace p2sr {
 		Rml::LayerHandle top_layer( ) const noexcept;
 		void             release_layers( ) noexcept;
 		// the back buffer's rect, the overlap of two rects (empty when they
-		// don't overlap) and area added to what a layer was drawn on.
+		// don't overlap), a view's rect and area added to what a layer was
+		// drawn on.
 		RECT        whole( ) const noexcept;
 		static RECT intersect( const RECT& a, const RECT& b ) noexcept;
+		static RECT view_rect( const screen_view_t& view ) noexcept;
 		void        mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
@@ -262,6 +268,7 @@ namespace p2sr {
 		UINT                         m_scene_height{ };
 		D3DMULTISAMPLE_TYPE          m_scene_samples{ };
 		DWORD                        m_scene_quality{ };
-		bool                         m_scene_shown{ };  // the texture holds triangles to composite
+		bool                         m_scene_shown{ };    // the texture holds triangles to composite
+		bool                         m_scene_cleared{ };  // split screen: an earlier view of this frame cleared it
 	};
 }

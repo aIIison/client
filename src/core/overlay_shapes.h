@@ -98,20 +98,21 @@ namespace p2sr {
 
 		// a label's box on the screen: m_x, m_y its top left where it wants
 		// to be. layout_labels sets m_shift (how far up it moved) and
-		// m_placed.
+		// m_placed. m_group: the split-screen view it is in (#1081).
 		struct label_box_t {
-			float m_x;
-			float m_y;
-			float m_width;
-			float m_height;
-			float m_shift;
-			bool  m_placed;
+			float        m_x;
+			float        m_y;
+			float        m_width;
+			float        m_height;
+			float        m_shift;
+			bool         m_placed;
+			std::uint8_t m_group = 0;
 		};
 
 		// lays boxes out in order, the first with the most say: each moves
-		// up just far enough to keep gap pixels from every box placed before
-		// it. One that would have to move more than max_shift isn't placed,
-		// so labels never overlap.
+		// up just far enough to keep gap pixels from every box of its group
+		// placed before it. One that would have to move more than max_shift
+		// isn't placed, so labels never overlap.
 		void layout_labels( label_box_t* boxes, std::size_t count, float gap, float max_shift ) noexcept;
 	}
 }
