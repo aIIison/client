@@ -1991,8 +1991,8 @@ namespace p2sr::tests {
 
 			// the game: our levers 70 and 71; a press (Open) swings ours.
 			struct lever_world_t {
-				float                       m_own{ };         // its pitch
-				float                       m_other{ };       // the other's
+				float                       m_own{ };    // its pitch
+				float                       m_other{ };  // the other's
 				std::int32_t                m_other_at{ -1 };  // the run tick the other's swings at
 				std::int32_t                m_now{ };
 				std::vector< std::int32_t > m_presses;  // run ticks
