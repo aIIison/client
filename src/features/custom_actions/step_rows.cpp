@@ -52,6 +52,13 @@ namespace p2sr::custom_actions {
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options ) {
 		std::vector< step_row_t > rows;
 
+		step_row_t remap;
+		remap.m_kind       = step_kind_t::key_remap;
+		remap.m_value_kind = value_kind_t::key_remap;
+		remap.m_label      = "Key does\xE2\x80\xA6";
+		remap.m_where      = "A key runs a game action instead of its own while this action is on";
+		rows.push_back( remap );
+
 		// Settings' rows a player sets with a switch, a number or a list.
 		for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
 			const setting_info_t* info = config.info( setting );
@@ -167,6 +174,7 @@ namespace p2sr::custom_actions {
 			}
 			return value;
 		case value_kind_t::game_action:
+		case value_kind_t::key_remap:
 			break;
 		}
 
@@ -196,6 +204,7 @@ namespace p2sr::custom_actions {
 			return row.m_choices[ index ].m_id;
 		}
 		case value_kind_t::game_action:
+		case value_kind_t::key_remap:
 			break;
 		}
 

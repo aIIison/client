@@ -2,6 +2,7 @@
 
 #include "number_steps.h"
 #include "screen_input.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
@@ -63,13 +64,24 @@ namespace p2sr::custom_actions {
 		// "While held · 2 settings and a game action · Only in Coop".
 		std::string summary_of( const action_t& action ) {
 			std::string summary = mode_label( action.m_mode );
-			const auto  steps   = action.m_steps.size( ) - game_action_count( action );
-			const bool  held    = game_action_count( action ) > 0;
+			const auto  remaps  = static_cast< std::size_t >( std::count_if( action.m_steps.begin( ), action.m_steps.end( ), []( const step_t& step ) {
+                return step.m_kind == step_kind_t::key_remap;
+            } ) );
+			const auto  steps   = action.m_steps.size( ) - game_action_count( action ) - remaps;
 			summary += " \xC2\xB7 ";
+			std::vector< std::string > parts;
 			if( steps > 0 )
-				summary += std::to_string( steps ) + ( steps == 1 ? " setting" : " settings" ) + ( held ? " and a game action" : "" );
-			else
-				summary += held ? "a game action" : "no steps yet";
+				parts.push_back( std::to_string( steps ) + ( steps == 1 ? " setting" : " settings" ) );
+			if( remaps > 0 )
+				parts.push_back( std::to_string( remaps ) + ( remaps == 1 ? " key remap" : " key remaps" ) );
+			if( game_action_count( action ) > 0 )
+				parts.push_back( "a game action" );
+			if( parts.empty( ) )
+				summary += "no steps yet";
+			for( std::size_t index = 0; index < parts.size( ); ++index )
+				summary += std::string{ index == 0 ? "" : index + 1 == parts.size( ) ? " and "
+				                                                                     : ", " } +
+				           parts[ index ];
 			char tag[ 96 ]{ };
 			settings::condition_tag( action.m_condition, tag, sizeof( tag ) );
 			if( tag[ 0 ] )
@@ -107,7 +119,7 @@ namespace p2sr::custom_actions {
 		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ), sizeof( step_view_t ), &m_step_count ) &&
 		             ui.bind_list( m_model, "picks", pick_fields, std::size( pick_fields ), m_picks.data( ), sizeof( pick_row_t ), &m_pick_count ) &&
 		             ui.bind_integer( m_model, "edit_index", &m_edit_index ) && ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_toggle( m_model, "more", &m_more ) && ui.bind_toggle( m_model, "full", &m_full ) &&
+		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_toggle( m_model, "remap_capture", &m_remap_capture ) && ui.bind_text( m_model, "prompt", m_prompt, sizeof( m_prompt ) ) && ui.bind_toggle( m_model, "more", &m_more ) && ui.bind_toggle( m_model, "full", &m_full ) &&
 		             ui.bind_text( m_model, "name", m_name, sizeof( m_name ) ) && ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_text( m_model, "keys", m_keys, sizeof( m_keys ) ) && ui.bind_text( m_model, "note", m_note, sizeof( m_note ) ) &&
 		             ui.bind_text( m_model, "pick_query", m_query, sizeof( m_query ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
@@ -183,6 +195,9 @@ namespace p2sr::custom_actions {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
 				page_of( context ).pick( index );
+		} );
+		event( "remap_captured", []( void* context, const char* const* arguments, std::size_t count ) {
+			page_of( context ).remap_captured( settings::key_from_capture( arguments, count ) );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -314,6 +329,7 @@ namespace p2sr::custom_actions {
 		const action_t* action = edited( );
 		m_step_count           = 0;
 		if( !action ) {
+			end_remap( );
 			m_picking   = false;
 			m_name[ 0 ] = '\0';
 			return;
@@ -331,9 +347,20 @@ namespace p2sr::custom_actions {
 			if( m_step_count >= m_steps.size( ) )
 				break;
 
-			step_view_t& view     = m_steps[ m_step_count ];
-			view                  = { };
-			view.m_index          = static_cast< std::int32_t >( m_step_count );
+			step_view_t& view = m_steps[ m_step_count ];
+			view              = { };
+			view.m_index      = static_cast< std::int32_t >( m_step_count );
+			if( step.m_kind == step_kind_t::key_remap ) {
+				// "Mouse wheel up does Jump": the key as people name it, the action as Controls does.
+				const char*       key   = settings::key_display_name( settings::key_named( step.m_row.c_str( ) ) );
+				const step_row_t* shown = find_row( m_step_rows, step_kind_t::game_action, step.m_value );
+				view.m_kind             = static_cast< std::int32_t >( value_kind_t::key_remap );
+				view.m_missing          = !key;
+				copy_text( view.m_label, std::string{ key ? key : step.m_row.c_str( ) } + " does " + ( shown ? shown->m_label : step.m_value ) );
+				copy_text( view.m_where, "Key remap while the action is on" );
+				++m_step_count;
+				continue;
+			}
 			const step_row_t* row = row_of( step );
 			view.m_missing        = !row;
 			if( !row ) {
@@ -373,6 +400,9 @@ namespace p2sr::custom_actions {
 		const bool has_game_action = game_action_count( *action ) > 0;
 		for( std::size_t index = 0; index < m_step_rows.size( ); ++index ) {
 			const step_row_t& row = m_step_rows[ index ];
+			// a "Key does..." step's second part: only what the key can do.
+			if( m_remap_key != 0 && row.m_kind != step_kind_t::game_action )
+				continue;
 			if( !contains_without_case( row.m_label.c_str( ), m_query ) && !contains_without_case( row.m_where.c_str( ), m_query ) )
 				continue;
 			if( m_pick_count >= m_picks.size( ) ) {
@@ -383,7 +413,7 @@ namespace p2sr::custom_actions {
 			pick_row_t& pick = m_picks[ m_pick_count++ ];
 			pick             = { };
 			pick.m_index     = static_cast< std::int32_t >( index );
-			pick.m_refused   = ( row.m_kind == step_kind_t::game_action && has_game_action ) || std::any_of( action->m_steps.begin( ), action->m_steps.end( ), [ &row ]( const step_t& step ) {
+			pick.m_refused   = ( row.m_kind == step_kind_t::game_action && has_game_action && m_remap_key == 0 ) || std::any_of( action->m_steps.begin( ), action->m_steps.end( ), [ &row ]( const step_t& step ) {
                                  return step.m_kind == row.m_kind && step.m_row == row.m_row;
                              } );
 			copy_text( pick.m_label, row.m_label );
@@ -409,7 +439,8 @@ namespace p2sr::custom_actions {
 		if( index >= actions.size( ) )
 			return false;
 
-		m_editing   = m_editing == actions[ index ].m_id ? 0 : actions[ index ].m_id;
+		m_editing = m_editing == actions[ index ].m_id ? 0 : actions[ index ].m_id;
+		end_remap( );
 		m_picking   = false;
 		m_confirm   = -1;
 		m_note[ 0 ] = '\0';
@@ -540,6 +571,7 @@ namespace p2sr::custom_actions {
 	}
 
 	void CustomActionsPage::close_picker( ) {
+		end_remap( );
 		m_picking   = false;
 		m_note[ 0 ] = '\0';
 		if( m_model != invalid_model )
@@ -559,16 +591,61 @@ namespace p2sr::custom_actions {
 
 		const step_row_t& row = m_step_rows[ index ];
 		const char*       why = nullptr;
-		if( !m_sources.m_actions->add_step( m_editing, { row.m_kind, row.m_row, row.m_value }, &why ) ) {
+		// "Key does...": wait for the key, then list what it can do.
+		if( row.m_kind == step_kind_t::key_remap ) {
+			m_picking       = false;
+			m_remap_capture = true;
+			m_remap_key     = 0;
+			m_note[ 0 ]     = '\0';
+			copy_text( m_prompt, "Press the key, mouse button or wheel to remap. Esc cancels." );
+			m_sources.m_ui->dirty_all( m_model );
+			return true;
+		}
+
+		const step_t step = m_remap_key != 0 ? step_t{ step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row } : step_t{ row.m_kind, row.m_row, row.m_value };
+		if( !m_sources.m_actions->add_step( m_editing, step, &why ) ) {
 			copy_text( m_note, why ? why : "" );
 			m_sources.m_ui->dirty( m_model, "note" );
 			return false;
 		}
 
+		end_remap( );
 		m_picking   = false;
 		m_note[ 0 ] = '\0';
 		publish( );
 		return true;
+	}
+
+	// the key a "Key does..." step waited for: Esc ends it, a key the
+	// engine can't remap says so, any other opens the search for its action.
+	bool CustomActionsPage::remap_captured( std::int32_t code ) {
+		if( !m_remap_capture )
+			return false;
+		if( code == settings::key_escape ) {
+			end_remap( );
+			m_sources.m_ui->dirty_all( m_model );
+			return false;
+		}
+
+		const char* name = code != settings::key_none ? settings::key_display_name( code ) : nullptr;
+		if( !name )
+			return false;
+
+		m_remap_capture = false;
+		m_remap_key     = code;
+		m_picking       = true;
+		m_query[ 0 ]    = '\0';
+		m_note[ 0 ]     = '\0';
+		copy_text( m_prompt, std::string{ "What should " } + name + " do instead?" );
+		publish_picks( );
+		m_sources.m_ui->dirty_all( m_model );
+		return true;
+	}
+
+	void CustomActionsPage::end_remap( ) {
+		m_remap_capture = false;
+		m_remap_key     = 0;
+		m_prompt[ 0 ]   = '\0';
 	}
 
 	bool CustomActionsPage::open( ) {
@@ -581,6 +658,7 @@ namespace p2sr::custom_actions {
 
 	void CustomActionsPage::close( ) {
 		m_menu.close( );
+		end_remap( );
 		m_picking = false;
 		m_confirm = -1;
 		if( m_model != invalid_model )
@@ -592,7 +670,7 @@ namespace p2sr::custom_actions {
 		if( key == ui_key::escape ) {
 			if( settings && settings->search( ).searching( ) )
 				settings->end_search( );
-			else if( m_picking )
+			else if( m_picking || m_remap_capture )
 				close_picker( );
 			else if( m_confirm >= 0 )
 				cancel_delete( );

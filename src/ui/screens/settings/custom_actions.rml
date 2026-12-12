@@ -14,7 +14,7 @@
 		edit_index): name (commit field), mode (0 each press, 1 toggle, 2
 		while held), where (the rows' "Only in" picker, menu_*: settings/row_menu.h),
 		keys with Set key (Controls at the action's row), and its steps (kind:
-		0 switch, 1 number, 2 choice, 3 game action). Add a step opens the
+		0 switch, 1 number, 2 choice, 3 game action, 4 key remap). Add a step opens the
 		search (picking) over every row a step can set: picks, with more when
 		it lists only the first ones; a refused one (a second game action, a
 		row the action has) is greyed, and picking it fills note with why.
@@ -190,6 +190,12 @@
 			color: #868C96;
 		}
 
+		.pick-prompt {
+			flex: 0 0 auto;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
 		.pick-where {
 			font-size: 13dp;
 			color: #9BA1AB;
@@ -342,6 +348,7 @@
 										<span class="choice-value" data-if="step.kind == 2">{{ step.value }}</span>
 										<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
 										<span class="badge accent" data-if="step.kind == 3">Held</span>
+										<span class="badge accent" data-if="step.kind == 4">Remap</span>
 										<div class="button small" data-event-click="step_remove(step.index)">Remove</div>
 									</div>
 								</div>
@@ -349,8 +356,15 @@
 								<div class="editor-buttons swap" data-class-hidden="picking">
 									<div class="button small" data-class-disabled="steps.size &gt;= 12" data-event-click="pick_open()">Add a step</div>
 								</div>
+								<div id="key-capture" class="picker reveal" data-class-hidden="!remap_capture" data-event-keycapture="remap_captured(ev.key_identifier, ev.button, ev.wheel)">
+									<div class="picker-bar">
+										<span class="pick-prompt">{{ prompt }}</span>
+										<div class="button small" data-event-click="pick_close()">Cancel<span class="kbd">Esc</span></div>
+									</div>
+								</div>
 								<div class="picker reveal" data-class-hidden="!picking">
 									<div class="picker-bar">
+										<span class="pick-prompt" data-if="prompt != ''">{{ prompt }}</span>
 										<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
 										<div class="button small" data-event-click="pick_close()">Cancel</div>
 									</div>
@@ -377,6 +391,12 @@
 						<div class="setting-text">
 							<div class="setting-label">One game action</div>
 							<div class="setting-description">An action holds one game action at most, because the rules allow one action command per key press.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Key does</div>
+							<div class="setting-description">A Key does step makes a key run a game action instead of its own while the action is on: Mouse wheel up does Jump, in a While held action, jumps with the wheel while you hold the action's key, and the wheel is Use again when you let go. It changes no bind, so nothing stays remapped after a crash or a quit, and it doesn't count as the action's one game action.</div>
 						</div>
 					</div>
 					<div class="setting">

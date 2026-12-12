@@ -18,7 +18,9 @@
 // RowMenu), its keys (Set key opens Controls at its row) and its steps, each
 // with the value control its row's kind has. Add a step opens a search over
 // every row a step can set (step_rows.h); a second game action is greyed,
-// and picking it says why. The "custom_actions" data model and screen
+// and picking it says why. "Key does..." (#1072) asks for a key (a capture
+// bar: press a key, a mouse button or the wheel), then lists the game's
+// actions for what it does. The "custom_actions" data model and screen
 // (screens/settings/custom_actions.rml). All calls on the game thread, when
 // the page opens or the player does something there; never per frame.
 namespace p2sr::custom_actions {
@@ -125,6 +127,10 @@ namespace p2sr::custom_actions {
 		void search( const char* query );
 		bool pick( std::size_t index );
 
+		// the key a "Key does..." step was waiting for (Esc cancels); the
+		// search then lists the game actions it can do.
+		bool remap_captured( std::int32_t code );
+
 		bool open( );
 		void close( );
 
@@ -175,6 +181,7 @@ namespace p2sr::custom_actions {
 		void              publish( );
 		void              publish_editor( );
 		void              publish_picks( );
+		void              end_remap( );
 		const action_t*   edited( ) const noexcept;
 		const step_row_t* row_of( const step_t& step ) const noexcept;
 		std::int32_t      page_index( ) const noexcept;
@@ -201,12 +208,15 @@ namespace p2sr::custom_actions {
 		std::int32_t m_confirm{ -1 };     // the row asking to delete
 		std::int32_t m_mode{ };           // the edited action's mode_t
 		bool         m_picking{ };
-		bool         m_more{ };  // the search found more than it lists
-		bool         m_full{ };  // the list can't take another action
+		bool         m_remap_capture{ };  // a "Key does..." step waits for its key
+		std::int32_t m_remap_key{ };      // the key it got; 0 for none yet
+		bool         m_more{ };           // the search found more than it lists
+		bool         m_full{ };           // the list can't take another action
 		char         m_name[ CustomActions::max_name + 1 ]{ };
 		char         m_where[ 96 ]{ };  // the action's condition, "Anywhere"
 		char         m_keys[ 64 ]{ };
 		char         m_note[ 160 ]{ };   // why a step wasn't added
+		char         m_prompt[ 96 ]{ };  // "What should Mouse wheel up do?"
 		char         m_query[ 64 ]{ };   // the step search's text
 		char         m_status[ 48 ]{ };  // "3 actions"
 	};

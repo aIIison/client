@@ -48,6 +48,19 @@ conditions and binds still load. On a game page, client sections come after the 
 sections; a client section with the same name as the page's last own section joins it under one
 heading, the game's rows first (`GameOptionsModel::joined`). The wiki's Settings page lists Portal gun under Video.
 
+### 2026-12-12 · maintainer · Temporary key remaps are a custom action step, done at runtime
+**Decision:** a key that should do something else for a while is a custom action step, "Key does…"
+(a key and a game action), never a rewrite of the game's binds. While the action is on, the client's
+key hook takes that key's press and release before the game reads them and runs the game action in
+their place; ending the action (a release, the next toggle press, an edit, a delete) lets go of
+a remapped key still held. Nothing is written to binds or `config.cfg`, so a crash, an alt-tab or a
+quit can't leave a key remapped. A remap is non-functional (`bind` is allowed in the rules), so it
+works in runs, and each remapped press still does one action. Several steps are fine in one action,
+and they are not the action's one game action.
+**Means:** #1072: `KeyRemaps` (`features/custom_actions/key_remaps.h`), the step kind `key_remap`,
+the editor's "Key does…" (a key capture, then the game actions), a filter on `KeyReleases`' input
+hook (`engine/key_releases.h`), the wiki's Custom-actions page; unit tests (`custom actions key remap`).
+
 ### 2026-12-11 � maintainer � A HUD element keeps no room for a part an option hides
 **Decision:** when an option hides a label, a row, a column or another part of a HUD element, the
 element's natural size, and so the smallest size the editor allows, shrinks to what is still shown.

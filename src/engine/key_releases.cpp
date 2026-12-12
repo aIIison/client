@@ -35,7 +35,8 @@ namespace p2sr {
 
 	void KeyReleases::remove( ) {
 		m_poll.remove( );
-		m_count = 0;
+		m_filter = nullptr;
+		m_count  = 0;
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -47,10 +48,16 @@ namespace p2sr {
 			return;
 
 		original( self );
-		auto*                  input  = static_cast< sdk::IInputSystem* >( self );
-		const int              count  = input->GetEventCount( );
-		const sdk::InputEvent* events = count > 0 ? input->GetEventData( ) : nullptr;
+		auto*            input  = static_cast< sdk::IInputSystem* >( self );
+		const int        count  = input->GetEventCount( );
+		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
+			// a taken key's press and release become those of no key, before
+			// anything else (the game, the releases below) reads them.
+			const int type = events[ index ].m_nType;
+			if( releases->m_filter && ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released ) &&
+			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData, type != sdk::InputEvent::button_released ) )
+				events[ index ].m_nData = 0;
 			if( events[ index ].m_nType == sdk::InputEvent::button_released && releases->m_count < releases->m_codes.size( ) )
 				releases->m_codes[ releases->m_count++ ] = events[ index ].m_nData;
 		}

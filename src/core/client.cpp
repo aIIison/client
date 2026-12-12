@@ -218,7 +218,15 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
 		};
-		targets.m_command  = member_callback< &Client::run_command >;
+		targets.m_command = member_callback< &Client::run_command >;
+		// a key remap (#1072) takes keys in the input hook only while one is on.
+		targets.m_remapping = []( void* context, bool active ) {
+			constexpr KeyReleases::filter_fn_t take = []( void* remap_context, std::int32_t code, bool pressed ) {
+				return static_cast< Client* >( remap_context )->m_custom_actions.remaps( ).event( code, pressed );
+			};
+			auto& client = *static_cast< Client* >( context );
+			client.m_engine.key_releases( ).set_filter( active ? take : nullptr, &client );
+		};
 		targets.m_possible = []( void* context ) {
 			return static_cast< const Client* >( context )->m_feature_settings.context( );
 		};
