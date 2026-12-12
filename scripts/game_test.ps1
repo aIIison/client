@@ -26,9 +26,9 @@ param(
     [switch]$Installed,
     # more of the client's switches for this run, e.g. -p2sr_file_savestates
     [string[]]$ExtraArguments = @(),
-    # Windows: a folder of the test's own copied into the game's test
-    # profile, its first search path, before the game starts (a plugin's
-    # addons/*.vdf, tests/game/plugin_block.ps1)
+    # a folder of the test's own copied into the game's test profile, its
+    # first search path, before the game starts (a plugin's addons/*.vdf,
+    # tests/game/plugin_block.ps1)
     [string]$ProfileFiles = '',
     # Windows: run on a desktop of its own that is never shown, instead of
     # with the game's focus calls blocked. Processes the boot binary starts
@@ -116,9 +116,9 @@ try {
     }
 } finally {
     # only the game this script started, then its profile and data.
-    if ($onWindows -and $started) {
+    if ($started) {
         # the game's own console log (-condebug) from the test profile, with -KeepData.
-        $console = Join-Path ([IO.Path]::GetTempPath()) "p2sr-test/$job/portal2/console.log"
+        $console = Join-Path $started.Profile 'console.log'
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
     }
     if ($started) { Stop-BackgroundGame $started }

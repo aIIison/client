@@ -256,9 +256,9 @@
 								<div class="setting-description">{{ action.summary }}</div>
 							</div>
 							<div class="setting-controls swap" data-class-hidden="confirm == action.index">
-								<div class="button small" data-event-click="edit(action.index)"><label-tween data-attr-text="action.editing ? 'Done' : 'Edit'"/></div>
-								<div class="button small" data-class-disabled="full" data-event-click="duplicate(action.index)">Duplicate</div>
-								<div class="button small" data-event-click="delete(action.index)">Delete</div>
+								<div class="button small icon-button ghost" data-class-on="action.editing" data-event-click="edit(action.index)"><img src="../../theme/icons/edit.tga"/><span class="icon-tip"><span>{{ action.editing ? 'Done editing' : 'Edit' }}</span></span></div>
+								<div class="button small icon-button ghost" data-class-disabled="full" data-event-click="duplicate(action.index)"><img src="../../theme/icons/duplicate.tga"/><span class="icon-tip"><span>Duplicate</span></span></div>
+								<div class="button small icon-button ghost danger" data-event-click="delete(action.index)"><img src="../../theme/icons/delete.tga"/><span class="icon-tip"><span>Delete</span></span></div>
 							</div>
 							<div class="setting-controls action-confirm swap" data-class-hidden="confirm != action.index">
 								<span class="body-s text">Delete {{ action.name }} and take it off its keys?</span>
@@ -327,7 +327,7 @@
 										<div class="button small stepper" data-if="step.kind == 2" data-event-click="step_step(step.index, 1, ev.shift_key, ev.alt_key)">+</div>
 										<span class="badge accent" data-if="step.kind == 3">Held</span>
 										<span class="badge accent" data-if="step.kind == 4">Remap</span>
-										<div class="button small" data-event-click="step_remove(step.index)">Remove</div>
+										<div class="button small icon-button ghost danger" data-event-click="step_remove(step.index)"><img src="../../theme/icons/remove.tga"/><span class="icon-tip"><span>Remove step</span></span></div>
 									</div>
 								</div>
 								<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>

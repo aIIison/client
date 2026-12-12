@@ -316,9 +316,9 @@
 				<div class="button small" data-event-click="crouch_fly()">Add crouch-fly split</div>
 			</div>
 			<div class="controls">
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="up()">Up</div>
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="down()">Down</div>
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>
+				<div class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="up()"><img src="../../theme/icons/chevron-up.tga"/><span class="icon-tip"><span>Move up</span></span></div>
+				<div class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="down()"><img src="../../theme/icons/chevron-down.tga"/><span class="icon-tip"><span>Move down</span></span></div>
+				<div class="button small icon-button ghost danger" data-class-disabled="!has_selection" data-event-click="remove()"><img src="../../theme/icons/delete.tga"/><span class="icon-tip"><span>Remove</span></span></div>
 				<div class="button small" data-class-disabled="!can_undo" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
 			</div>
 
