@@ -64,6 +64,7 @@ namespace p2sr::cm {
 		char m_name[ max_store_split_name ];
 		char m_time[ 16 ];
 		char m_save[ 16 ];
+		char m_gold_time[ 16 ];  // the chamber's gold for the segment, this attempt's when it set it
 		bool m_gold;
 	};
 
@@ -75,6 +76,7 @@ namespace p2sr::cm {
 		std::int32_t   m_index;          // into cm_maps; -1 for a map the browser doesn't list
 		char           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
 		char           m_name[ 48 ];
+		std::int32_t   m_ticks;        // the final time
 		char           m_time[ 16 ];   // "9.42"
 		char           m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
 		bool           m_has_delta;

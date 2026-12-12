@@ -1,5 +1,6 @@
 #include "chamber_panel.h"
 
+#include "cm_bind.h"
 #include "cm_maps.h"
 #include "screen_input.h"
 #include "text.h"
@@ -24,11 +25,6 @@ namespace p2sr::cm {
 		    { feature_t::auto_demos, "Record demo" },
 		};
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ), "one row per toggle" );
-
-		const ui_field_t bar_fields[]{
-		    { "height", ui_value_t::integer, offsetof( bar_t, m_height ), 0 },
-		    { "pb", ui_value_t::toggle, offsetof( bar_t, m_pb ), 0 },
-		};
 
 		const ui_field_t board_fields[]{
 		    { "row", ui_value_t::integer, offsetof( boards::board_row_t, m_row ), 0 },
@@ -89,11 +85,6 @@ namespace p2sr::cm {
 				if( value && std::strcmp( info.m_choices[ index ].m_id, value ) == 0 )
 					return index;
 			}
-			return count;
-		}
-
-		template < std::size_t count >
-		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
 			return count;
 		}
 	}

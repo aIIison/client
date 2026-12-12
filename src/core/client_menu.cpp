@@ -296,8 +296,7 @@ namespace p2sr {
 			client.m_cm_finish.set_chamber_list( list );
 			return started;
 		};
-		finish_actions.m_leave        = member_callback< &Client::leave_map >;
-		finish_actions.m_chamber_list = open_chamber_list;
+		finish_actions.m_leave = member_callback< &Client::leave_map >;
 		// the attempt's demo, filed at the finish (#350), through the
 		// browser's watch flow, which opens the session's list at the end;
 		// the panel asks from the menu, the map left (#426).
@@ -329,7 +328,7 @@ namespace p2sr {
 		};
 		finish_actions.m_resume = member_callback< &Client::resume_game >;
 		finish_actions.m_paused = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
-		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions } ) &&
+		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ) } ) &&
 		             m_events.add_listener< timer_finish_event_t >(
 		                 []( void* context, const timer_finish_event_t& event ) {
 			                 if( event.m_timer == timer_kind_t::challenge_mode )

@@ -134,6 +134,7 @@ namespace p2sr::cm {
 		// counts can be a new PB; one that doesn't still shows its delta.
 		const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
 		const bool  counts = reason == nullptr;
+		view.m_ticks       = input.m_ticks;
 		timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
 		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
 		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );
@@ -165,6 +166,7 @@ namespace p2sr::cm {
 			copy_text( row.m_name, live.m_split.m_name );
 			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
 			display::format_time( timer::time_save( live.m_segment, live.m_gold ), row.m_save, sizeof( row.m_save ) );
+			display::format_time( live.m_new_gold ? live.m_segment : live.m_gold, row.m_gold_time, sizeof( row.m_gold_time ) );
 			row.m_gold = live.m_new_gold && counts && input.m_saved;
 		}
 

@@ -10,7 +10,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleCmFinish::SampleCmFinish( Ui& ui )
-	    : m_ui( ui ) {
+	    : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SampleCmFinish::~SampleCmFinish( ) {
@@ -23,6 +23,9 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleCmFinish::start( const std::string& state ) {
+		if( !m_chambers.start( m_events ) )
+			return false;
+
 		const bool guest   = state == "guest";
 		const bool partner = state == "partner";  // with a recorded partner that waited 12 s (#974)
 		copy_text( m_state.m_map, guest || partner ? "mp_coop_doors" : "sp_a1_intro3" );
@@ -76,7 +79,7 @@ namespace p2sr::sandbox {
 		input.m_check          = { false, true, false, 0 };
 		input.m_saved          = true;
 		input.m_guarded        = true;
-		input.m_board_known    = state != "slower";
+		input.m_board_known    = state != "noboard";
 		input.m_board          = sample.m_board;
 		input.m_coop_guest     = guest;
 		input.m_partner_waited = partner ? 720 : 0;
@@ -96,13 +99,23 @@ namespace p2sr::sandbox {
 			return say( context, "The next chamber would start now" );
 		};
 		actions.m_leave = []( void* context ) {
-			return say( context, "The game would leave the chamber; the next chamber or the chamber list starts at the menu" );
+			return say( context, "The game would leave the chamber; the chamber picked starts at the menu" );
 		};
 		actions.m_watch = []( void* context, const char* ) {
 			return say( context, "This attempt's demo would play now" );
 		};
 		m_can_watch = !guest;
-		return m_screen.install( { &m_ui, &m_events, actions } ) && m_screen.open( m_view, m_can_watch );
+
+		// the level select's times and the board come from the sample
+		// chambers; without boards the board column says why.
+		cm::cm_actions_t browser = m_chambers.actions( );
+		if( state == "noboard" ) {
+			browser.m_board          = nullptr;
+			browser.m_board_history  = nullptr;
+			browser.m_board_panel    = nullptr;
+			browser.m_board_revision = nullptr;
+		}
+		return m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser } ) && m_screen.open( m_view, m_can_watch );
 	}
 
 	void SampleCmFinish::frame( ) {
