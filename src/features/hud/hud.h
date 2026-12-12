@@ -11,6 +11,7 @@
 #include "hud_performance.h"
 #include "hud_readouts.h"
 #include "screen_fade.h"
+#include "split_pills.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -296,9 +297,11 @@ namespace p2sr::hud {
 		char m_save[ 16 ];
 		bool m_flash;
 
-		// a coop checkpoint's two players and when each reached it (#723):
-		// "Blue 2.35, Orange -", "" for a split of both.
-		char m_players[ 48 ]{ };
+		// a coop checkpoint's players (#723, #1101): each one's pill against
+		// the same player in the comparison; neither shown for a split of
+		// no player's.
+		pill_view_t m_blue{ };
+		pill_view_t m_orange{ };
 	};
 
 	// how long a split that just set a gold keeps its highlight: the

@@ -131,13 +131,14 @@ namespace p2sr::cm {
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );
-		const ui_field_t split_fields[]{
+		ui_field_t split_fields[ 5 + pill_field_count ]{
 		    { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },
 		    { "save", ui_value_t::text, offsetof( finish_split_t, m_save ), sizeof( finish_split_t::m_save ) },
 		    { "gold_time", ui_value_t::text, offsetof( finish_split_t, m_gold_time ), sizeof( finish_split_t::m_gold_time ) },
 		    { "gold", ui_value_t::toggle, offsetof( finish_split_t, m_gold ), 0 },
 		};
+		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ), split_fields + 5 );
 		bound = bound && ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {

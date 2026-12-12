@@ -1675,12 +1675,18 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
 			rig.frame( );
-			const bool first = rig.rows( ) == "Ground -*, Portal -" && std::strcmp( rig.m_hud.splits( )[ 0 ].m_players, "Blue \xE2\x80\x94, Orange 1.66" ) == 0;
+			// a pill per player (#1101): Blue's muted, a dash without a PB.
+			const auto pill = []( const pill_view_t& view, bool reached, const char* text ) {
+				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
+			};
+			const hud::split_row_t& ground = rig.m_hud.splits( )[ 0 ];
+			const bool              first  = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "1.66" );
 			rig.m_timer.split( "Ground Blue", rig.m_tick + 119 );
 			rig.frame( );
-			const bool both = rig.rows( ) == "Ground x, Portal -*" && std::strcmp( rig.m_hud.splits( )[ 0 ].m_players, "Blue 2.00, Orange 1.66" ) == 0 && !rig.m_hud.splits( )[ 1 ].m_players[ 0 ];
+			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "2.00" ) && pill( ground.m_orange, true, "1.66" ) &&
+			                  !rig.m_hud.splits( )[ 1 ].m_blue.m_shown && !rig.m_hud.splits( )[ 1 ].m_orange.m_shown;
 			if( !( loaded && first && both ) )
-				std::printf( "  loaded=%d first=%d both=%d rows=%s players=%s\n", loaded, first, both, rig.rows( ).c_str( ), rig.m_hud.splits( )[ 0 ].m_players );
+				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both, rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
 
 			return loaded && first && both;
 		}

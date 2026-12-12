@@ -684,6 +684,48 @@ namespace p2sr::tests {
 			return reasons && fixes_named && legal && test && untimed && cheated && practice && unread;
 		}
 
+		// a coop run's Splits tab (#1101): each player's pill against the
+		// same player in the PB, golds only when the attempt counts, and
+		// Orange's own button named without its colour.
+		bool test_cm_finish_coop_splits( ) {
+			const char*               rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange" };
+			const timer::live_split_t hits[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true }, { { "Ground Orange", 152 }, 152, no_time, 149, false }, { { "Portal", 236 }, 84, no_time, 92, true }, { { "Button Orange", 296 }, 60, no_time, 49, false } };
+			const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 } };
+			timer::live_split_t       splits[ 3 ]{ { { "Ground", 152 }, 152, no_time, 149, false }, { { "Portal", 236 }, 84, no_time, 92, true }, { { "Button Orange", 296 }, 60, no_time, 49, false } };
+			timer::row_players_t      players[ 3 ]{ };
+			for( std::size_t index = 0; index < 3; ++index )
+				timer::row_players( splits[ index ].m_split.m_name, rules, 4, hits, 4, compare, 2, players[ index ] );
+
+			cm::finish_input_t input{ };
+			input.m_map         = "mp_coop_doors";
+			input.m_ticks       = 377;
+			input.m_previous_pb = 380;
+			input.m_splits      = splits;
+			input.m_split_count = 3;
+			input.m_players     = players;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			const cm::finish_split_t& ground = view.m_splits[ 0 ];
+			const cm::finish_split_t& button = view.m_splits[ 2 ];
+			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached && ground.m_blue.m_ahead && ground.m_blue.m_gold &&
+			                   text_is( ground.m_blue.m_text, "-0.05" ) && ground.m_orange.m_behind && !ground.m_orange.m_gold && text_is( ground.m_orange.m_text, "+0.05" ) &&
+			                   !view.m_splits[ 1 ].m_blue.m_shown && !view.m_splits[ 1 ].m_orange.m_shown;
+			// no PB split for the button: Orange's own time.
+			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown && button.m_orange.m_shown && text_is( button.m_orange.m_text, "4.93" );
+
+			// not saved: no gold pills.
+			input.m_saved = false;
+			cm::build_finish( input, view );
+			const bool unsaved = !view.m_splits[ 0 ].m_blue.m_gold && view.m_splits[ 0 ].m_blue.m_ahead;
+			if( !( pills && single && unsaved ) )
+				std::printf( "  pills=%d single=%d unsaved=%d blue=%s orange=%s button=%s\n", pills, single, unsaved, ground.m_blue.m_text, ground.m_orange.m_text, button.m_orange.m_text );
+
+			return pills && single && unsaved;
+		}
+
 		// the panel's model: a new PB or not, golds, missing board data, an
 		// attempt that wasn't saved and why, the boards line, the next chamber.
 		bool test_cm_finish_view( ) {
@@ -1448,6 +1490,7 @@ namespace p2sr::tests {
 		    { "chamber panel", test_chamber_panel },
 		    { "cm finish gate", test_cm_finish_gate },
 		    { "cm finish view", test_cm_finish_view },
+		    { "cm finish coop splits", test_cm_finish_coop_splits },
 		    { "cm finish screen", test_cm_finish_screen },
 		    { "cm finish pause", test_cm_finish_pause },
 		    { "cm finish board", test_cm_finish_board },

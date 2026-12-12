@@ -1654,6 +1654,89 @@
 	color: #F2C14E;
 }
 
+/* a split's name with the coop players' pills after it (#1101): the name
+   gives way (ellipsis) before the pills do. */
+.split-label {
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 6dp;
+}
+
+.split-label .split-name {
+	flex: 0 1 auto;
+}
+
+/* one coop player at a split (#1101): the player's letter in their robot's
+   colour, blue (Atlas) or .orange (P-body), then their delta against the
+   same player in the comparison, coloured like .split-delta. It is no taller
+   than the row's text. .muted is a player who hasn't reached it yet: the
+   comparison's time, dimmed. Colours tween when the player gets there. */
+.player-pill {
+	display: inline-block;
+	flex-shrink: 0;
+	height: 17dp;
+	line-height: 17dp;
+	padding: 0dp 6dp;
+	box-sizing: border-box;
+	border-radius: 4dp;
+	border: 1dp #5B9DFF33;
+	background-color: #5B9DFF1A;
+	font-family: "JetBrains Mono";
+	font-size: 12dp;
+	font-weight: 500;
+	white-space: nowrap;
+	color: #ECEDEF;
+	/* opacity too: a .swap pill keeps its fade. */
+	transition: opacity color border-color background-color 0.12s quadratic-out;
+}
+
+.player-pill .pill-player {
+	margin-right: 5dp;
+	font-family: Inter;
+	font-weight: 700;
+	font-size: 11dp;
+	color: #5B9DFF;
+	transition: color 0.12s quadratic-out;
+}
+
+.player-pill.orange {
+	border-color: #FF9A4D33;
+	background-color: #FF9A4D1A;
+}
+
+.player-pill.orange .pill-player {
+	color: #FF9A4D;
+}
+
+.player-pill .pill-value {
+	transition: color 0.12s quadratic-out;
+}
+
+.player-pill .pill-value.ahead {
+	color: #5B9DFF;
+}
+
+.player-pill .pill-value.behind {
+	color: #FF9A4D;
+}
+
+.player-pill .pill-value.gold {
+	color: #F2C14E;
+}
+
+.player-pill.muted {
+	border-color: #FFFFFF0F;
+	background-color: #FFFFFF08;
+	color: #868C96;
+}
+
+.player-pill.muted .pill-player {
+	color: #868C96;
+}
+
 /* the possible time save (#613): how much the segment could still lose to
    its gold. a value, so it changes at once like the delta. */
 .split-save {

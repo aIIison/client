@@ -1,4 +1,5 @@
 #include "bridge_logic.h"
+#include "checkpoints.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -1282,6 +1283,130 @@ namespace p2sr::tests {
 			return carried_on && restarted;
 		}
 
+		// Doors as a coop chamber's trigger set has it, with a button only
+		// Orange presses (#1101).
+		constexpr const char* doors_rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange", "Flags Blue", "Flags Orange" };
+
+		bool pill_is( const timer::player_pill_t& pill, const char* split, std::int32_t ticks, std::int32_t compare, bool gold ) {
+			return std::strcmp( pill.m_split, split ) == 0 && pill.m_ticks == ticks && pill.m_compare == compare && pill.m_gold == gold;
+		}
+
+		// each player's splits compare against the same player's in the PB,
+		// the WR, a board run and the best segments (#1101).
+		bool test_player_comparison( ) {
+			const split_t pb_hits[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+			const split_t pb[]{ { "Ground", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "Flags", 374 } };
+			// the board run lacks Blue's flags split, as one read with an older category.
+			const split_t              board_hits[]{ { "Ground Orange", 130 }, { "Ground Blue", 136 }, { "Portal", 230 }, { "Button Orange", 280 }, { "Flags Orange", 360 } };
+			const split_t              board[]{ { "Ground", 136 }, { "Portal", 230 }, { "Button Orange", 280 }, { "Flags Orange", 360 } };
+			const split_t              golds[]{ { "Ground", 140 }, { "Portal", 90 }, { "Button Orange", 45 }, { "Flags", 80 }, { "Ground Blue", 132 }, { "Ground Orange", 128 }, { "Flags Blue", 75 }, { "Flags Orange", 70 } };
+			timer::comparison_source_t source{ pb, 4, 380, golds, 8, 365, board, 4, pb, 4, no_time };
+			source.m_pb_hits             = pb_hits;
+			source.m_pb_hit_count        = 6;
+			source.m_board_run_hits      = board_hits;
+			source.m_board_run_hit_count = 5;
+
+			split_t      compare[ 8 ]{ };
+			split_t      players[ 16 ]{ };
+			std::int32_t final_ticks{ };
+			const auto   find = [ & ]( std::size_t count, const char* name ) {
+                const split_t* found = timer::find_split( players, count, name );
+                return found ? found->m_ticks : -2;
+			};
+			const auto build = [ & ]( timer::comparison_t comparison ) {
+				const std::size_t count = timer::build_comparison( comparison, source, compare, 8, final_ticks );
+				return timer::build_player_comparison( comparison, source, compare, count, players, 16 );
+			};
+
+			std::size_t count    = build( timer::comparison_t::personal_best );
+			const bool  personal = count == 5 && find( count, "Ground Blue" ) == 141 && find( count, "Ground Orange" ) == 149 && find( count, "Button Orange" ) == 290 &&
+			                      find( count, "Flags Blue" ) == 374 && find( count, "Portal" ) == -2;
+			count            = build( timer::comparison_t::world_record );
+			const bool world = count == 4 && find( count, "Ground Orange" ) == 130 && find( count, "Ground Blue" ) == 136 && find( count, "Flags Blue" ) == -2;
+			count            = build( timer::comparison_t::board_run );
+			const bool run   = count == 4 && find( count, "Flags Orange" ) == 360;
+			// best: the checkpoint before plus the player's gold; the button,
+			// Orange's own checkpoint, as the comparison has it.
+			count           = build( timer::comparison_t::best_segments );
+			const bool best = count == 5 && find( count, "Ground Blue" ) == 132 && find( count, "Ground Orange" ) == 128 && find( count, "Button Orange" ) == 275 &&
+			                  find( count, "Flags Blue" ) == 350 && find( count, "Flags Orange" ) == 345;
+
+			// against the board run, Blue's flags pill has nothing to compare with.
+			count = build( timer::comparison_t::world_record );
+			const timer::live_split_t hits[]{ { { "Ground Blue", 138 }, 138, no_time, 132, false }, { { "Ground Orange", 152 }, 152, no_time, 128, false }, { { "Flags Blue", 370 }, 75, no_time, 75, false } };
+			timer::row_players_t      flags{ };
+			timer::row_players( "Flags", doors_rules, 6, hits, 3, players, count, flags );
+			const bool lacking = pill_is( flags.m_players[ 0 ], "Flags Blue", 370, no_time, false ) && pill_is( flags.m_players[ 1 ], "Flags Orange", no_time, 360, false );
+			if( !( personal && world && run && best && lacking ) )
+				std::printf( "  personal=%d world=%d run=%d best=%d lacking=%d\n", personal, world, run, best, lacking );
+
+			return personal && world && run && best && lacking;
+		}
+
+		// a row's players: both reached against one reached, a split only
+		// one player has, and a solo chamber's split named after a colour,
+		// which has none (#1101).
+		bool test_row_players( ) {
+			const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 } };
+			const timer::live_split_t one[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true } };
+			const timer::live_split_t both[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true }, { { "Ground Orange", 152 }, 152, no_time, 149, false } };
+
+			timer::row_players_t row{ };
+			timer::row_players( "Ground", doors_rules, 6, one, 1, compare, 3, row );
+			const bool reached_one = std::strcmp( row.m_name, "Ground" ) == 0 && pill_is( row.m_players[ 0 ], "Ground Blue", 138, 141, true ) &&
+			                         pill_is( row.m_players[ 1 ], "Ground Orange", no_time, 149, false );
+			timer::row_players( "Ground", doors_rules, 6, both, 2, compare, 3, row );
+			const bool reached_both = pill_is( row.m_players[ 0 ], "Ground Blue", 138, 141, true ) && pill_is( row.m_players[ 1 ], "Ground Orange", 152, 149, false );
+
+			// Orange's button: one pill, the row named without the colour.
+			timer::row_players( "Button Orange", doors_rules, 6, both, 2, compare, 3, row );
+			const bool single = std::strcmp( row.m_name, "Button" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] && pill_is( row.m_players[ 1 ], "Button Orange", no_time, 290, false );
+			timer::row_players( "Portal", doors_rules, 6, both, 2, compare, 3, row );
+			const bool shared = std::strcmp( row.m_name, "Portal" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] && !row.m_players[ 1 ].m_split[ 0 ];
+
+			// Funnel Catapult's "Blue Gel" is a solo split: no pills, its name kept.
+			const char*               solo_rules[]{ "Blue Gel", "Exit" };
+			const timer::live_split_t solo_hits[]{ { { "Blue Gel", 300 }, 300, no_time, 290, false } };
+			timer::row_players( "Blue Gel", solo_rules, 2, solo_hits, 1, nullptr, 0, row );
+			const bool solo = std::strcmp( row.m_name, "Blue Gel" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] && !row.m_players[ 1 ].m_split[ 0 ];
+			if( !( reached_one && reached_both && single && shared && solo ) )
+				std::printf( "  one=%d both=%d single=%d shared=%d solo=%d\n", reached_one, reached_both, single, shared, solo );
+
+			return reached_one && reached_both && single && shared && solo;
+		}
+
+		// a player's own segment starts at the last checkpoint both passed,
+		// whoever got to the pair first; a solo chamber's colour-named split
+		// keeps the segment from the split before (#1101).
+		bool test_player_segments( ) {
+			constexpr split_t blue_first[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+			constexpr split_t orange_first[]{ { "Ground Orange", 120 }, { "Ground Blue", 139 }, { "Portal", 230 } };
+			const bool        starts = player_segment_start( blue_first, 5, 1 ) == 0 && player_segment_start( blue_first, 5, 3 ) == 241 && player_segment_start( blue_first, 5, 4 ) == 241 &&
+			                    player_segment_start( orange_first, 3, 1 ) == 0;
+
+			split_t           segments[ max_run_segments ]{ };
+			const split_t     finish{ "End", 380 };
+			const std::size_t count   = run_segments( blue_first, 5, finish, segments, max_run_segments );
+			const auto        segment = [ & ]( const char* name ) {
+                std::int32_t found = -2;
+                for( std::size_t index = 0; index < count; ++index ) {
+                    if( std::strcmp( segments[ index ].m_name, name ) == 0 )
+                        found = segments[ index ].m_ticks;
+                }
+                return found;
+			};
+			const bool per_player = count == 8 && segment( "Ground Blue" ) == 141 && segment( "Ground Orange" ) == 149 && segment( "Flags Orange" ) == 130 && segment( "Flags Blue" ) == 133;
+
+			// "Blue Gel" has no partner: a checkpoint of its own, once.
+			constexpr split_t solo[]{ { "Entry", 100 }, { "Blue Gel", 250 }, { "Exit", 400 } };
+			const std::size_t solo_count = run_segments( solo, 3, split_t{ "End", 420 }, segments, max_run_segments );
+			const bool        lone       = solo_count == 4 && std::strcmp( segments[ 1 ].m_name, "Blue Gel" ) == 0 && segments[ 1 ].m_ticks == 150 && player_segment_start( solo, 3, 2 ) == 250;
+			if( !( starts && per_player && lone ) )
+				std::printf( "  starts=%d per_player=%d (count %zu) lone=%d\n", starts, per_player, count, lone );
+
+			return starts && per_player && lone;
+		}
+
 		// a coop pair of splits is one checkpoint at the later hit (#723): for
 		// a run played here in both orders, compared against its PB, and for a
 		// guest that gets the host's splits by name.
@@ -1313,14 +1438,23 @@ namespace p2sr::tests {
 			                      rig.m_timer.chamber_sum_of_best( ) == 374 && rig.m_timer.follow_split( "Ground Orange", 120 ) && rig.m_timer.follow_split( "Ground Blue", 139 );
 			const bool guest = rig.m_timer.checkpoint_count( ) == 1 && is( rig.m_timer.checkpoints( )[ 0 ], "Ground", 139, 139 ) && rig.m_timer.checkpoints( )[ 0 ].m_pb_delta == -10 &&
 			                   rig.m_timer.checkpoints( )[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 364;
-			if( !( merged && best && followed && guest ) )
-				std::printf( "  merged=%d best=%d followed=%d guest=%d\n", merged, best, followed, guest );
+			// each player against the same player in the PB, with their own
+			// golds (#1101): each beats theirs at the ground, Orange arriving first.
+			timer::row_players_t ground{ };
+			rig.m_timer.players( "Ground", ground );
+			const bool players = pill_is( ground.m_players[ 0 ], "Ground Blue", 139, 141, true ) && pill_is( ground.m_players[ 1 ], "Ground Orange", 120, 149, true ) &&
+			                     rig.m_timer.compare_player_count( ) == 4;
+			if( !( merged && best && followed && guest && players ) )
+				std::printf( "  merged=%d best=%d followed=%d guest=%d players=%d\n", merged, best, followed, guest, players );
 
-			return merged && best && followed && guest;
+			return merged && best && followed && guest && players;
 		}
 
 		constexpr test_t tests[]{
 		    { "timer checkpoints", test_timer_checkpoints },
+		    { "timer player comparison", test_player_comparison },
+		    { "timer row players", test_row_players },
+		    { "timer player segments", test_player_segments },
 		    { "timer coop pause", test_timer_coop_pause },
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
