@@ -582,10 +582,14 @@ namespace p2sr {
 		set_ui_state( );
 		m_device->SetTexture( 0, nullptr );
 		// the frame's first view to draw clears the whole picture; a later
-		// split-screen view draws beside it.
+		// split-screen view only its own rect, beside the earlier one's (or
+		// over it, a picture-in-picture inset).
 		if( !split || !m_scene_cleared ) {
 			m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
 			m_scene_cleared = true;
+		} else {
+			const D3DRECT inset{ area.left, area.top, area.right, area.bottom };
+			m_device->Clear( 1, &inset, D3DCLEAR_TARGET, 0, 0.0f, 0 );
 		}
 		if( split ) {
 			m_device->SetScissorRect( &area );
