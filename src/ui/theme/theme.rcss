@@ -20,8 +20,8 @@
 	the game's resolution.
 
 	Ground       #0E0F11   screen background
-	Surface      #15171B   cards, controls, chapter pills
-	Raised       #1A1D22   icon tiles
+	Surface      #15171B   cards and controls
+	Raised       #1A1D22   hovered controls and dropdown lists
 	Control      #1D2026   secondary buttons
 	Track        #2C3038   toggle track off, chart bars
 	HUD          #0C0D0FCC   panels drawn over gameplay
@@ -46,8 +46,8 @@
 	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
 	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
 
-	Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls,
-	11 icon tiles, 12 buttons and rows, 14 menu items and HUD panels, 16 cards.
+	Radii: 4 segments and compact buttons, 5 badges, 6 controls and kbd,
+	8 keys and cards, 12 toasts, 14 HUD panels. Menu and table rows are square.
 
 	Type: Inter for everything except times and numbers, which use
 	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56.

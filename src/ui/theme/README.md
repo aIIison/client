@@ -54,8 +54,8 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 | Token | Value | Class | Used for |
 |---|---|---|---|
 | Ground | `#0E0F11` | `.bg-ground` | Screen background |
-| Surface | `#15171B` | `.bg-surface` | Cards, controls, chapter pills |
-| Raised | `#1A1D22` | `.bg-raised` | Icon tiles |
+| Surface | `#15171B` | `.bg-surface` | Cards and controls |
+| Raised | `#1A1D22` | `.bg-raised` | Hovered controls and dropdown lists |
 | Control | `#1D2026` | `.bg-control` | Secondary buttons |
 | Track | `#2C3038` | `.bg-track` | Toggle off, chart bars |
 | HUD | `#0C0D0FCC` | `.bg-hud` | Panels over gameplay |
@@ -77,8 +77,9 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 Lines are white at low alpha: `#FFFFFF0F` dividers, `#FFFFFF12` card borders, `#FFFFFF14`
 control borders, `#FFFFFF1A` secondary buttons, `#FFFFFF1F` keys, `#FFFFFF24` kbd.
 
-Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls, 11 icon tiles, 12 buttons
-and rows, 14 menu items and HUD panels, 16 cards.
+Segments and compact buttons use a 4dp radius, badges 5dp, controls and key hints 6dp,
+keys and cards 8dp, toasts 12dp and HUD panels 14dp. Menu and table rows have square corners.
+The selected row has a 4dp accent line on the left. Chapter tabs use an underline.
 
 Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
 (`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56. Classes:
@@ -89,15 +90,15 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 
 | Component | Classes |
 |---|---|
-| Menu item | `.menu-item` (`.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator` |
+| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator` |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
-| Stat | `.stat` (`.large`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
+| Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium` and `.small` |
 | Segmented control | `.segmented`, `.segment` |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table`, `.table-head`, `.table-row`; columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
-| Chapter pill | `.chapters`, `.chapter` |
+| Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
 | Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.unverified`, `.not-legal`, `.practice`), `.run-badge-check`, `.tag-chevron` |

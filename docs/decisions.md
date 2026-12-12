@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-11 · betsruner · Simplify the menus and coordinate game tests
+**Decision:** The contributor wants the menus to feel more specific to speedrunning and less
+cluttered. Coordinate any Portal 2 launch for this work with the renderer overseer so the game
+doesn't run alongside a capture.
+**Means:** #1075 gives the main menu shorter entries and groups the last chamber, recent times
+and session totals together. Menu and chamber rows share a selection mark. Check these changes
+in the standalone UI sandbox, which leaves the game's capture queue free.
+
 ### 2026-12-12 · maintainer · The game's pages show the client's rows; the portal gun rows go to Video
 **Decision:** a client row belongs on the page a player would look for it on, and that includes
 the game's own pages. Video, Audio and Controls can show client rows after the game's options,

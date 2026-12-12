@@ -29,9 +29,7 @@
 		/* the paused game behind the menu, blurred and darkened (#246). The
 		   backdrop is the game's frame, blurred once when the menu opens
 		   (render_d3d9: capture_backdrop), so it costs one textured quad per
-		   frame. The shade sits on the content above it. Without a capture
-		   the backdrop draws nothing and the two layers give the faint,
-		   unblurred view of before: 1 - (1 - 0.625) x (1 - 0.6) = 0.85. */
+		   frame. The left fade keeps the menu legible over a bright frame. */
 		body {
 			background-color: #0E0F11A0;
 			decorator: image( /p2sr/backdrop fill );
@@ -39,6 +37,7 @@
 
 		#screen-content {
 			background-color: #0E0F1199;
+			decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
 		}
 
 		.header {
@@ -53,12 +52,12 @@
 			gap: 6dp;
 		}
 
-		.menu-item.disabled {
-			opacity: 0.45;
+		.entries .menu-item {
+			min-height: 46dp;
 		}
 
-		.menu-link.focused {
-			color: #ECEDEF;
+		.menu-item.disabled {
+			opacity: 0.45;
 		}
 
 		/* "Leave the run?": in place of a subtitle, or after a link's text. */
@@ -123,7 +122,7 @@
 	<div class="column grow entries swap" data-class-hidden="picking">
 		<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Resume</div><div class="menu-subtitle">Back to the game</div></div>
+			<div class="menu-text"><div class="menu-title">Resume</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
@@ -143,17 +142,17 @@
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
+			<div class="menu-text"><div class="menu-title">Settings</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
 			<div class="menu-icon"><img src="../../theme/icons/layout.tga"/></div>
-			<div class="menu-text"><div class="menu-title">HUD layout</div><div class="menu-subtitle">Drag the HUD's elements into place</div></div>
+			<div class="menu-text"><div class="menu-title">HUD layout</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
 			<div class="menu-icon"><img src="../../theme/icons/trigger.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Edit triggers</div><div class="menu-subtitle">This map's split triggers, in Practice</div></div>
+			<div class="menu-text"><div class="menu-title">Edit triggers</div><div class="menu-subtitle">Available in Practice mode</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-separator"/>

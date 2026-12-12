@@ -117,7 +117,7 @@
 }
 
 /* ---------------------------------------------------------------------
-   Menu item: a main menu entry with an icon tile, title and subtitle.
+   Menu item: a main menu entry with an icon, title and optional subtitle.
    <div class="menu-item">
      <div class="menu-icon"><img src="icons/timer.tga"/></div>
      <div class="menu-text"><div class="menu-title">..</div><div class="menu-subtitle">..</div></div>
@@ -129,10 +129,9 @@
 	flex-direction: row;
 	align-items: center;
 	gap: 18dp;
-	padding: 16dp 20dp;
-	border-radius: 14dp;
-	border: 1dp transparent;
-	color: #ECEDEF;
+	padding: 14dp 20dp;
+	border-left: 4dp transparent;
+	color: #C9CDD3;
 	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
@@ -142,18 +141,14 @@
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 44dp;
-	height: 44dp;
-	border-radius: 11dp;
-	background-color: #1A1D22;
-	color: #C9CDD3;
-	transition: background-color color 0.12s quadratic-out;
+	width: 24dp;
+	height: 24dp;
 }
 
 .menu-icon img {
-	width: 22dp;
-	height: 22dp;
-	image-color: #C9CDD3;
+	width: 24dp;
+	height: 24dp;
+	image-color: #9BA1AB;
 	transition: image-color 0.12s quadratic-out;
 }
 
@@ -167,6 +162,21 @@
 .menu-title {
 	font-size: 22dp;
 	font-weight: 600;
+}
+
+/* top-level destinations stand alone, with the same hit area on every row. */
+.menu-item.large {
+	padding: 20dp;
+}
+
+.menu-item.large .menu-title {
+	font-size: 30dp;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.menu-item.large .menu-title {
+		font-size: 26dp;
+	}
 }
 
 .menu-subtitle {
@@ -187,20 +197,19 @@
 
 .menu-item:hover,
 .menu-item.is-hover {
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
+	background-color: #FFFFFF0A;
+	color: #FFFFFF;
 }
 
 .menu-item:active,
 .menu-item.is-active {
-	background-color: #FFFFFF0D;
-	border-color: #FFFFFF14;
+	background-color: #FFFFFF14;
 }
 
 .menu-item.selected {
 	color: #FFFFFF;
 	background-color: #5B9DFF1F;
-	border-color: #5B9DFF59;
+	border-left-color: #5B9DFF;
 }
 
 .menu-item.selected:active,
@@ -208,13 +217,8 @@
 	background-color: #5B9DFF2E;
 }
 
-.menu-item.selected .menu-icon {
-	background-color: #5B9DFF;
-	color: #0B0C0E;
-}
-
 .menu-item.selected .menu-icon img {
-	image-color: #0B0C0E;
+	image-color: #5B9DFF;
 }
 
 .menu-item.selected .menu-subtitle {
@@ -250,6 +254,10 @@
 	color: #ECEDEF;
 }
 
+.menu-link.focused {
+	color: #5B9DFF;
+}
+
 .menu-link:active,
 .menu-link.is-active {
 	color: #FFFFFF;
@@ -278,7 +286,7 @@
 	gap: 24dp;
 	padding: 28dp;
 	box-sizing: border-box;
-	border-radius: 16dp;
+	border-radius: 8dp;
 	border: 1dp #FFFFFF12;
 	background-color: #15171B;
 }
@@ -316,7 +324,7 @@
 /* ---------------------------------------------------------------------
    Stat: a label over a time or number.
    <div class="stat"><div class="stat-label">..</div><div class="stat-value">9.42</div></div>
-   .large is the chamber PB, .small the right-aligned WR / gap / rank trio.
+   .large is the chamber PB, .medium the menu PB, .small the comparison.
    Color the value with .ahead, .behind or .empty.
    --------------------------------------------------------------------- */
 .stat {
@@ -339,8 +347,20 @@
 	color: #ECEDEF;
 }
 
+.stat.medium,
 .stat.large {
 	gap: 4dp;
+}
+
+.stat.medium .stat-value {
+	font-size: 44dp;
+	line-height: 1;
+}
+
+@media (max-aspect-ratio: 5/4) {
+	.stat.medium .stat-value {
+		font-size: 30dp;
+	}
 }
 
 .stat.large .stat-value {
@@ -414,7 +434,7 @@
 	padding: 0dp 18dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 12dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF1A;
 	background-color: #1D2026;
 	color: #ECEDEF;
@@ -487,7 +507,6 @@
 	height: 44dp;
 	line-height: 42dp;
 	padding: 0dp 14dp 0dp 10dp;
-	border-radius: 10dp;
 	border-color: #FFFFFF14;
 	background-color: #15171B;
 	color: #C9CDD3;
@@ -501,7 +520,7 @@
 	height: 30dp;
 	line-height: 28dp;
 	padding: 0dp 12dp;
-	border-radius: 8dp;
+	border-radius: 4dp;
 	font-size: 13dp;
 }
 
@@ -575,7 +594,7 @@
 	flex-shrink: 0;
 	gap: 4dp;
 	padding: 4dp;
-	border-radius: 12dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
 }
@@ -587,7 +606,7 @@
 	line-height: 40dp;
 	text-align: center;
 	padding: 0dp 18dp;
-	border-radius: 9dp;
+	border-radius: 4dp;
 	color: #9BA1AB;
 	font-size: 14dp;
 	font-weight: 600;
@@ -742,12 +761,12 @@
 	color: #868C96;
 }
 
+/* Match the header's 17dp insets including the selection mark. */
 .table-row {
 	height: 56dp;
-	padding: 0dp 16dp;
+	padding: 0dp 17dp 0dp 13dp;
 	box-sizing: border-box;
-	border-radius: 12dp;
-	border: 1dp transparent;
+	border-left: 4dp transparent;
 	color: #ECEDEF;
 	tab-index: auto;
 	transition: background-color border-color 0.12s quadratic-out;
@@ -821,8 +840,7 @@
 
 .table-row:hover,
 .table-row.is-hover {
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
+	background-color: #FFFFFF0A;
 }
 
 .table-row:active,
@@ -832,7 +850,7 @@
 
 .table-row.selected {
 	background-color: #5B9DFF1F;
-	border-color: #5B9DFF59;
+	border-left-color: #5B9DFF;
 }
 
 .table-row.selected:active,
@@ -847,7 +865,7 @@
 }
 
 /* ---------------------------------------------------------------------
-   Chapter pill: one chapter tab in the CM browser.
+   Chapter selector: one tab in the CM browser.
    --------------------------------------------------------------------- */
 .chapters {
 	display: flex;
@@ -867,10 +885,8 @@
 	line-height: 38dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 10dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
-	color: #B4B9C1;
+	border-bottom: 2dp #FFFFFF24;
+	color: #C9CDD3;
 	font-family: "JetBrains Mono";
 	font-size: 14dp;
 	font-weight: 600;
@@ -880,7 +896,8 @@
 
 .chapter:hover,
 .chapter.is-hover {
-	border-color: #FFFFFF29;
+	background-color: #FFFFFF0A;
+	border-bottom-color: #ECEDEF;
 	color: #ECEDEF;
 }
 
@@ -890,9 +907,9 @@
 }
 
 .chapter.selected {
-	border-color: #ECEDEF;
-	background-color: #ECEDEF;
-	color: #0B0C0E;
+	border-bottom-color: #5B9DFF;
+	background-color: #5B9DFF1F;
+	color: #FFFFFF;
 }
 
 .chapter.disabled {
@@ -976,7 +993,7 @@
 	line-height: 40dp;
 	padding: 0dp 14dp;
 	box-sizing: border-box;
-	border-radius: 10dp;
+	border-radius: 6dp;
 	background-color: #5B9DFF1F;
 	color: #5B9DFF;
 	font-size: 14dp;
@@ -1480,7 +1497,7 @@
 	line-height: 34dp;
 	padding: 0dp 36dp 0dp 12dp;
 	box-sizing: border-box;
-	border-radius: 10dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
 	color: #ECEDEF;
@@ -1529,7 +1546,7 @@
 	z-index: 100;
 	clip: none;
 	padding: 4dp;
-	border-radius: 10dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF1F;
 	background-color: #1A1D22;
 }
@@ -1588,7 +1605,7 @@
 	height: 36dp;
 	padding: 8dp 12dp;
 	box-sizing: border-box;
-	border-radius: 10dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
 	color: #ECEDEF;
