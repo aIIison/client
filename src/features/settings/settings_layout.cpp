@@ -1,5 +1,7 @@
 #include "settings_layout.h"
 
+#include "session_rows.h"
+
 #include <cstring>
 #include <iterator>
 
@@ -38,12 +40,13 @@ namespace p2sr::settings {
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
 		    { "Movement", controls_page },
-		    // the Session settings panel's sections (#1079), in its order.
+		    // the Session settings panel's sections (#1079), in its order. Run
+		    // has the shortcuts to rows that stay in Settings (session_rows.h).
+		    { run_section, session_page },
 		    { "Gameplay", session_page },
 		    { "Savestates & bookmarks", session_page },
 		    { "EHM", session_page },
 		    { "Trigger tools", session_page },
-		    { "Ghost", session_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.
@@ -70,7 +73,6 @@ namespace p2sr::settings {
 		    { "practice_timescale", "Gameplay" },
 		    { "savestate_slot", "Savestates & bookmarks" },
 		    { "bookmark_slot", "Savestates & bookmarks" },
-		    { "feature_pb_ghost", "Ghost" },
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
 		    { "split_loop_start", "Segment loops" },

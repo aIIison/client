@@ -11,18 +11,30 @@
 // leave the Settings list for the panel (settings_layout.h) and a change to
 // one is never saved: it is a stand-in value (Config::set_override), so every
 // feature that reads the setting follows it, and the file keeps the default.
-// A row marked kept is on the panel but saved like any other. Portable, no
+// A row marked kept is on the panel but saved like any other. A shortcut is
+// a kept row that stays in the Settings list too: the panel's Run section
+// shows the run options of the chamber panel (Ghost, Auto-restart, Record
+// demo, Compare against) as the same settings, never copies. Portable, no
 // UI.
 namespace p2sr::settings {
 	// one row of the panel, by its setting's name.
 	struct session_row_t {
 		const char* m_name;
-		bool        m_kept;  // saved, not reset at the game's start
+		bool        m_kept;         // saved, not reset at the game's start
+		bool        m_shortcut{ };  // kept, and still in the Settings list: the panel's Run section shows it too
 	};
 
-	// every row of the panel: the in-play tools, then the rows that stay. a
-	// row that a stand-in can't hold (a choice, text) can't be here.
+	// the section at the panel's top with the shortcuts, in their order here.
+	inline constexpr const char* run_section{ "Run" };
+
+	// every row of the panel: the Run section's shortcuts, the in-play tools,
+	// then the rows that stay. a row that isn't kept is a stand-in, which
+	// can't hold a choice or text; a kept row is the config's own, so it can.
 	inline constexpr session_row_t session_rows[]{
+	    { "feature_pb_ghost", true, true },
+	    { "feature_auto_restart", true, true },
+	    { "feature_auto_demos", true, true },
+	    { "timer_compare", true, true },  // timer::compare_setting
 	    { "feature_funnel_into_portals", false },
 	    { "practice_timescale", true },
 	    { "savestate_slot", false },
@@ -32,7 +44,6 @@ namespace p2sr::settings {
 	    { "ehm_serial", false },
 	    { "feature_trigger_view", false },
 	    { "trigger_view_every_trigger", false },
-	    { "feature_pb_ghost", false },
 	};
 
 	// the panel's row for a setting's name; null for one that isn't on it.

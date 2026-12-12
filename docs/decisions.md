@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Run options in the Session settings panel
+**Decision:** The run options a chamber panel offers (Ghost, Auto-restart, Record demo and Compare
+against) should be changeable mid-session from the pause menu's Session settings, as a Run section
+at the panel's top. They share the chamber panel's settings: one setting shown in two places,
+never a copy, and they stay in the chamber screens. They are run preferences, so they are saved.
+**Means:** #1088 adds shortcut rows to `session_rows.h`: kept rows that stay in the Settings list
+(their one home, with the same label) and also show in the panel's Run section. The PB ghost row
+becomes kept and moves back to Settings under Challenge mode; the panel's Ghost section is gone.
+A kept row is the config's own, so a choice (Compare against) works on the panel. The wiki's
+Settings page describes the Run section.
+
 ### 2026-12-12 · maintainer · No on/off row for tools that only act when used
 **Decision:** A feature that does nothing until the player invokes it (a bind, a key or a button)
 gets no on/off switch in Settings or on the Session settings panel; switching it off would only
