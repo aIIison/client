@@ -28,10 +28,11 @@ each match.
 - **The low-volume check frees a quiet line.** Before painting, the mixer builds its channel list
   (Windows 0x10031df0 in the p2decompiled export). A channel whose 24 volumes are all at most 1
   (truncated to int) and whose sound isn't looping is freed (`S_FreeChannel`) unless its mixer asks
-  to keep it, and then it is skipped, not painted, so its position stands still. This is why
-  srconfigs' route (`snd_setmixer <group>VO vol 0.01`) can't bring a line back: the quiet channel is
-  gone, or paused, by the time the volume returns. Turning a group's volume down to silence can't
-  keep the line running.
+  to keep it, and then it is skipped, not painted, so its position stands still. So turning a
+  group's volume down to silence (0) can't keep the line running. srconfigs' route stops short of
+  that: at `snd_setmixer gladosVO vol 0.01` a GLaDOS line still plays at a level of 4 of 255
+  (`snd_print_channels` in `tests/game/dialogue_mute.cfg`), quiet but not silent, and comes back
+  when the volume does.
 - **Painting.** `MIX_PaintChannels` calls the paint of one channel list for each rate and kind
   (`sound_mix_channels`). For each listed channel it calls its mixer's MixDataToDevice (which reads
   the channel's volumes) or, for a channel the list marks inaudible, SkipSamples; either advances

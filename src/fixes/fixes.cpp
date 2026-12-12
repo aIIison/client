@@ -451,7 +451,11 @@ namespace p2sr {
 		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
+		const bool dialogue_muted = m_dialogue_mute.enabled( );
 		m_dialogue_mute.set_enabled( on( feature_t::dialogue_mute ) );
+		if( m_dialogue_mute.enabled( ) != dialogue_muted )
+			console_detail( "[p2sr] dialogue_mute %s, %llu channel paints silenced so far\n", m_dialogue_mute.enabled( ) ? "on" : "off",
+			                static_cast< unsigned long long >( m_dialogue_mute.silenced_count( ) ) );
 		m_frametime_uncap.set_enabled( on( feature_t::frametime_uncap ) );
 		// shadows already on the portal gun come off at the next rebuild,
 		// which the cache would skip while nothing else changed.
@@ -549,9 +553,6 @@ namespace p2sr {
 			break;
 		case feature_t::no_focus_sleep:
 			std::snprintf( out, size, "%llu waits skipped", static_cast< unsigned long long >( m_no_focus_sleep.skipped_count( ) ) );
-			break;
-		case feature_t::dialogue_mute:
-			std::snprintf( out, size, "%llu channel paints silenced", static_cast< unsigned long long >( m_dialogue_mute.silenced_count( ) ) );
 			break;
 		case feature_t::occlusion_skip:
 			std::snprintf( out, size, "%llu passes skipped", static_cast< unsigned long long >( m_occlusion_skip.skipped_count( ) ) );

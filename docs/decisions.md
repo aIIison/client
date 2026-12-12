@@ -33,9 +33,9 @@ brings back the rest of the line. It counts as `allowed` only if it does exactly
 approved console route does; otherwise it is `pending_approval`.
 **Means:** #1060: the `dialogue_mute` row (Audio page, Volume section), `engine/mixgroup_mute`
 (the voice channels painted at volume 0 and left out of ducking) and
-[re/dialogue_mute.md](re/dialogue_mute.md). It doesn't equal the console route (which frees a
-quiet line and turns off all ducking, including the tractor beam, gel and music layers), so it is
-`pending_approval` and listed for the verifiers in [verification.md](verification.md). The
+[re/dialogue_mute.md](re/dialogue_mute.md). It doesn't equal the console route (which leaves the lines
+faintly audible at 1% and turns off all ducking, including the tractor beam, gel and music
+layers), so it is `pending_approval` and listed for the verifiers in [verification.md](verification.md). The
 wiki's Audio page names it.
 
 ### 2026-12-12 · maintainer · Coop splits compare each player, shown as colour-only pills
