@@ -99,6 +99,7 @@ namespace p2sr::cm {
 			row.m_roles       = entry.m_roles;
 			for( int side = 0; side < entry.m_runner_count && side < 2; ++side ) {
 				const auto& runner = entry.m_runners[ side ];
+				row.m_ids[ side ]  = steam_id( runner.m_profile );
 				copy_text( row.m_runners[ side ], place.m_you && side == place.m_side ? "You" : runner.m_name );
 				row.m_runner_demo[ side ]     = runner.m_demo_id;
 				row.m_has_runner_demo[ side ] = runner.m_demo_id > 0;

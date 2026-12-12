@@ -125,9 +125,9 @@ namespace p2sr::cm {
 			return;
 		m_first       = std::clamp( first, 0, std::max( 0, m_total - m_capacity ) );
 		m_board_count = static_cast< std::size_t >( std::min( m_total - m_first, m_capacity ) );
-		std::array< lobby_friend_t, max_finish_board_rows > portraits{ };
-		std::size_t                                         count{ };
-		std::uint32_t                                       scripts{ };
+		std::array< std::uint64_t, AvatarCache::capacity > portraits{ };
+		std::size_t                                        count{ };
+		std::uint32_t                                      scripts{ };
 		for( std::size_t i = 0; i < m_board_count; ++i ) {
 			const auto& place = m_list.m_places[ static_cast< std::size_t >( m_first ) + i ];
 			auto&       row   = m_board_rows[ i ];
@@ -136,8 +136,12 @@ namespace p2sr::cm {
 				row.m_run      = true;
 				row.m_has_demo = true;
 			}
-			if( !row.m_coop && row.m_profile && m_steam )
-				portraits[ count++ ].m_id = row.m_profile;
+			if( m_steam ) {
+				if( !row.m_coop && row.m_profile && count < portraits.size( ) )
+					portraits[ count++ ] = row.m_profile;
+				for( std::size_t side = 0; row.m_coop && side < 2 && count < portraits.size( ); ++side )
+					portraits[ count++ ] = row.m_ids[ side ];
+			}
 			if( row.m_coop )
 				scripts |= missing_font_scripts( row.m_runners[ 0 ] ) | missing_font_scripts( row.m_runners[ 1 ] );
 			else
@@ -149,8 +153,11 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::show_avatars( ) {
-		for( std::size_t i = 0; i < m_board_count; ++i )
+		for( std::size_t i = 0; i < m_board_count; ++i ) {
 			copy_text( m_board_rows[ i ].m_avatar, m_avatars.source( m_board_rows[ i ].m_profile ) );
+			for( std::size_t side = 0; side < 2; ++side )
+				copy_text( m_board_rows[ i ].m_avatars[ side ], m_avatars.source( m_board_rows[ i ].m_ids[ side ] ) );
+		}
 	}
 
 	void CmFinishScreen::focus_place( std::int32_t index, bool nearest ) {

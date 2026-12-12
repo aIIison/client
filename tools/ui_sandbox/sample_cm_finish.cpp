@@ -115,7 +115,7 @@ namespace p2sr::sandbox {
 			ids = { 76561198000100014ull, 76561198000100055ull, 76561198000100080ull, 76561198000100092ull, 76561198000100103ull };
 			return true;
 		};
-		actions.m_avatar = []( void*, std::uint64_t id, lobby_avatar_t& avatar ) {
+		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& avatar ) {
 			draw_avatar( id, avatar );
 			return avatar_status_t::ready;
 		};

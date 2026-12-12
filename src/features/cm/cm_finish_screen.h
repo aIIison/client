@@ -3,7 +3,7 @@
 #include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
-#include "coop_lobby/avatar_cache.h"
+#include "avatar_cache.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
@@ -86,7 +86,7 @@ namespace p2sr::cm {
 		void* m_context;
 		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )   = nullptr;
 		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo ) = nullptr;
-		coop_lobby::AvatarCache::load_fn_t m_avatar                                  = nullptr;
+		AvatarCache::load_fn_t m_avatar                                              = nullptr;
 	};
 
 	class CmFinishScreen {
@@ -304,7 +304,7 @@ namespace p2sr::cm {
 		bool                                                    m_details{ };
 		std::int32_t                                            m_split_cursor{ };
 		std::vector< std::uint64_t >                            m_friends;
-		coop_lobby::AvatarCache                                 m_avatars;
+		AvatarCache                                             m_avatars;
 		bool                                                    m_steam{ };
 		setting_id_t                                            m_start{ invalid_setting };
 		finish_list_t                                           m_list;

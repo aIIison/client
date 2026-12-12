@@ -7,6 +7,7 @@
 #include "interfaces/match.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
+#include "avatar_cache.h"
 
 #include <atomic>
 #include <cstddef>
@@ -110,10 +111,11 @@ namespace p2sr {
 		// the online friends, those playing Portal 2 first, then by name.
 		std::size_t friends( lobby_friend_t* out, std::size_t capacity ) const;
 
-		// a friend's small Steam avatar: ready with the pixels in out,
+		// a user's small Steam avatar (a friend's, or anyone's: Steam is asked for
+		// a stranger's information first): ready with the pixels in out,
 		// pending while Steam still fetches it (it says 0 until then), none
 		// without Steam or for a picture larger than out holds.
-		avatar_status_t avatar( std::uint64_t friend_id, lobby_avatar_t& out ) const;
+		avatar_status_t avatar( std::uint64_t id, avatar_t& out ) const;
 
 		// the invites Steam announced since install, newest last.
 		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;

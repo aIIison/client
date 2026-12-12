@@ -1,4 +1,5 @@
 #include "board_maps.h"
+#include "avatar_cache.h"
 #include "boards/board_import.h"
 #include "boards/board_panel.h"
 #include "boards/boards.h"
@@ -18,6 +19,7 @@
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "ticks.h"
+#include "ui_images.h"
 #include "tests.h"
 #include "text.h"
 #include "screen_input.h"
@@ -126,8 +128,9 @@ namespace p2sr::tests {
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
 			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
-			// the run's day from its timestamp ("2026-06-12T17:42:44" to "2026-06-12").
-			const bool dated = std::strlen( entries[ 0 ].m_timestamp ) >= 10 && std::strlen( rows[ 0 ].m_date ) == 10 && std::strncmp( rows[ 0 ].m_date, entries[ 0 ].m_timestamp, 10 ) == 0;
+
+			// each runner's SteamID64, as a number the avatar cache asks for.
+			const bool ids = rows[ 3 ].m_ids[ 0 ] == 76561198254956991ull && rows[ 3 ].m_ids[ 1 ] == 0 && rows[ 0 ].m_avatars[ 0 ][ 0 ] == '\0';
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 
@@ -144,8 +147,50 @@ namespace p2sr::tests {
 			const std::size_t last  = boards::build_rows( board.data( ), board.size( ), "1000300", rows.data( ), rows.size( ) );
 			const bool        ended = last == 13 && rows[ 12 ].m_you && rows[ 10 ].m_gap_before;
 
-			return own && dated && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
+			return own && ids && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
 			       boards::find_entry( board.data( ), board.size( ), "" ) == -1;
+		}
+
+		// a fake Steam for the board's pictures: ids 1 and 2 have one, 3 never.
+		struct picture_log_t {
+			int m_asks[ 4 ]{ };
+		};
+
+		// the rows' runners get their pictures once each, however many rows list them; a
+		// runner without an id or a picture keeps the neutral square; pictures are freed
+		// when the board closes.
+		bool test_row_avatars( ) {
+			picture_log_t log;
+			AvatarCache   cache;
+			cache.set_source(
+			    []( void* context, std::uint64_t id, avatar_t& out ) {
+				    ++static_cast< picture_log_t* >( context )->m_asks[ id ];
+				    if( id == 3 )
+					    return avatar_status_t::none;
+				    out.m_width  = 1;
+				    out.m_height = 1;
+				    return avatar_status_t::ready;
+			    },
+			    &log );
+
+			std::array< boards::board_row_t, 3 > rows{ };
+			rows[ 0 ].m_ids[ 0 ]     = 1;
+			rows[ 0 ].m_ids[ 1 ]     = 2;
+			rows[ 1 ].m_ids[ 0 ]     = 2;  // a runner on two rows
+			rows[ 2 ].m_ids[ 0 ]     = 3;
+			const std::size_t images = ui_image_count( );
+			request_row_avatars( cache, rows.data( ), rows.size( ) );
+			show_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool asked = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 2 && ui_image_count( ) == images + 2;
+			const bool shown = rows[ 0 ].m_avatars[ 0 ][ 0 ] == '?' && std::strcmp( rows[ 0 ].m_avatars[ 1 ], rows[ 1 ].m_avatars[ 0 ] ) == 0 && rows[ 2 ].m_avatars[ 0 ][ 0 ] == '\0' &&
+			                   rows[ 0 ].m_avatars[ 1 ][ 0 ] != '\0';
+
+			// the board built again: nobody is asked again.
+			request_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool kept = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1;
+
+			cache.release( );
+			return asked && shown && kept && ui_image_count( ) == images && cache.ready( ) == 0;
 		}
 
 		bool test_panel_text( ) {
@@ -2016,6 +2061,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
+		    { "boards row avatars", test_row_avatars },
 		    { "boards panel text", test_panel_text },
 		    { "boards requests", test_boards_requests },
 		    { "boards offline and cache", test_boards_offline },

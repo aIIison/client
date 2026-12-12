@@ -335,10 +335,15 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Function:** `SteamAPI_SteamFriends_v017`, `SteamAPI_SteamMatchmaking_v009`,
   `SteamAPI_SteamUtils_v010`, `SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog`,
   `_GetFriendCount`, `_GetFriendByIndex`, `_GetFriendPersonaName`, `_GetFriendPersonaState`,
-  `_GetFriendGamePlayed`, `SteamAPI_ISteamMatchmaking_InviteUserToLobby`,
+  `_GetFriendGamePlayed`, `_RequestUserInformation`, `_GetSmallFriendAvatar`,
+  `SteamAPI_ISteamUtils_GetImageSize`, `_GetImageRGBA`, `SteamAPI_ISteamMatchmaking_InviteUserToLobby`,
   `SteamAPI_ISteamUtils_IsOverlayEnabled`, `SteamAPI_RegisterCallback`,
   `SteamAPI_UnregisterCallback`; all `cdecl`.
-- **Used by:** `MatchLobby` (friends list, invites, overlay); field `steam_api_module`.
+- **Used by:** `MatchLobby` (friends list, invites, overlay, and `MatchLobby::avatar`, the Steam
+  pictures of the invite list and of the boards' runners, #1091); field `steam_api_module`.
+  `RequestUserInformation( id, false )` runs before `GetSmallFriendAvatar` so a user who isn't
+  a friend gets a picture too (it is a no-op for a friend). These are flat-API exports, so no
+  vtable slot is involved and nothing differs per OS.
 - **Signature:** n/a (exports by name).
 - **Matches:** each name is in the export table once (1059 exports).
 - **How found:** the copied file's PE export table, read with a script.

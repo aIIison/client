@@ -46,7 +46,7 @@ namespace p2sr::sandbox {
 
 	// a made-up picture: a figure on a colour of its own, as Steam's
 	// default avatars look.
-	void draw_avatar( std::uint64_t id, lobby_avatar_t& out ) {
+	void draw_avatar( std::uint64_t id, avatar_t& out ) {
 		constexpr std::int32_t side  = 32;
 		const std::uint32_t    seed  = static_cast< std::uint32_t >( id * 2654435761u );
 		const int              red   = 60 + static_cast< int >( seed % 140 );
@@ -146,7 +146,7 @@ namespace p2sr::sandbox {
 		};
 		// most pictures are there at once; every fourth friend's arrives a
 		// few asks later, and Caroline has none.
-		actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+		actions.m_avatar = []( void* context, std::uint64_t id, avatar_t& out ) {
 			auto&       sample = *static_cast< SampleCoopLobby* >( context );
 			std::size_t row    = 0;
 			while( row < friend_count && friends[ row ].m_id != id )

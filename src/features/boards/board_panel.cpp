@@ -6,6 +6,7 @@
 #include "timer/timer.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::boards {
@@ -59,8 +60,6 @@ namespace p2sr::boards {
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
 			row.m_place = entry.m_rank;
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
-			// the timestamp's day, as the boards write it ("2026-06-12T17:42:44").
-			std::snprintf( row.m_date, sizeof( row.m_date ), "%.10s", entry.m_timestamp );
 
 			char url[ 160 ];
 			row.m_you        = you;
@@ -69,6 +68,8 @@ namespace p2sr::boards {
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
 				row.m_has_demo[ runner ] = entry.m_runners[ runner ].m_demo_id > 0;
+				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( entry.m_runners[ runner ].m_profile ) )
+					row.m_ids[ runner ] = std::strtoull( entry.m_runners[ runner ].m_profile, nullptr, 10 );
 			}
 		}
 	}

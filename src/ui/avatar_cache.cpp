@@ -4,7 +4,7 @@
 
 #include <cstdio>
 
-namespace p2sr::coop_lobby {
+namespace p2sr {
 
 	AvatarCache::images_t AvatarCache::ui_images( ) noexcept {
 		images_t images{ };
@@ -21,18 +21,29 @@ namespace p2sr::coop_lobby {
 		release( );
 	}
 
-	bool AvatarCache::request( const lobby_friend_t* friends, std::size_t count ) {
-		if( !friends )
+	bool AvatarCache::request( const std::uint64_t* ids, std::size_t count ) {
+		if( !ids )
 			count = 0;
 
-		// keep the pictures of friends still listed, in the list's order.
+		// keep the pictures of users still listed, in the list's order.
 		std::array< entry_t, capacity > kept{ };
 		std::size_t                     kept_count = 0;
 		bool                            arrived    = false;
 		for( std::size_t row = 0; row < count && kept_count < capacity; ++row ) {
+			const std::uint64_t id = ids[ row ];
+			if( id == 0 )
+				continue;
+
+			// listed twice: one picture.
+			bool listed = false;
+			for( std::size_t at = 0; at < kept_count && !listed; ++at )
+				listed = kept[ at ].m_id == id;
+			if( listed )
+				continue;
+
 			entry_t* found = nullptr;
 			for( std::size_t at = 0; at < m_count && !found; ++at ) {
-				if( m_entries[ at ].m_id == friends[ row ].m_id && m_entries[ at ].m_id != 0 )
+				if( m_entries[ at ].m_id == id )
 					found = &m_entries[ at ];
 			}
 
@@ -43,9 +54,9 @@ namespace p2sr::coop_lobby {
 				continue;
 			}
 
-			// a new friend: Steam is asked now, once.
+			// a new user: Steam is asked now, once.
 			entry      = { };
-			entry.m_id = friends[ row ].m_id;
+			entry.m_id = id;
 			arrived    = load( entry ) || arrived;
 		}
 
@@ -79,9 +90,9 @@ namespace p2sr::coop_lobby {
 		return arrived;
 	}
 
-	const char* AvatarCache::source( std::uint64_t friend_id ) const noexcept {
+	const char* AvatarCache::source( std::uint64_t id ) const noexcept {
 		for( std::size_t at = 0; at < m_count; ++at ) {
-			if( m_entries[ at ].m_id == friend_id && friend_id != 0 )
+			if( m_entries[ at ].m_id == id && id != 0 )
 				return m_entries[ at ].m_source;
 		}
 

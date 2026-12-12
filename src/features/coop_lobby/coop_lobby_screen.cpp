@@ -425,7 +425,10 @@ namespace p2sr::coop_lobby {
 		load_fallback_fonts( scripts );
 
 		// Steam is asked for new friends' pictures now; the rest are kept.
-		m_avatars.request( m_friend_ids.data( ), m_friend_count );
+		std::array< std::uint64_t, friend_capacity > ids{ };
+		for( std::size_t row = 0; row < m_friend_count; ++row )
+			ids[ row ] = m_friend_ids[ row ].m_id;
+		m_avatars.request( ids.data( ), m_friend_count );
 		show_avatars( );
 		publish( );
 	}

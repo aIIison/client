@@ -598,25 +598,32 @@ namespace p2sr {
 		return found;
 	}
 
-	avatar_status_t MatchLobby::avatar( std::uint64_t friend_id, lobby_avatar_t& out ) const {
+	avatar_status_t MatchLobby::avatar( std::uint64_t id, avatar_t& out ) const {
 		using avatar_fn_t  = int( P2SR_CDECL* )( void* self, std::uint64_t id );
+		using ask_fn_t     = bool( P2SR_CDECL* )( void* self, std::uint64_t id, bool name_only );
 		using size_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint32_t* width, std::uint32_t* height );
 		using rgba_fn_t    = bool( P2SR_CDECL* )( void* self, int image, std::uint8_t* buffer, int size );
+		const auto ask     = steam_export< ask_fn_t >( "SteamAPI_ISteamFriends_RequestUserInformation" );
 		const auto small   = steam_export< avatar_fn_t >( "SteamAPI_ISteamFriends_GetSmallFriendAvatar" );
 		const auto size    = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
 		const auto rgba    = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
 		void*      friends = m_friends ? m_friends : steam_interface( "SteamAPI_SteamFriends_v017" );
 		void*      utils   = m_utils ? m_utils : steam_interface( "SteamAPI_SteamUtils_v010" );
-		if( !friend_id || !friends || !utils || !small || !size || !rgba )
+		if( !id || !friends || !utils || !ask || !small || !size || !rgba )
 			return avatar_status_t::none;
+
+		// a user who isn't a friend is unknown to Steam until it is asked for
+		// their information (the picture too, not only the name); for a friend
+		// it has it already and the call does nothing.
+		ask( friends, id, false );
 
 		// 0 until Steam has the picture (it fetches it on this call), -1
 		// while a large one loads; small ones are usually there at once.
-		const int image = small( friends, friend_id );
+		const int image = small( friends, id );
 		if( image <= 0 )
 			return avatar_status_t::pending;
 
-		constexpr auto side = static_cast< std::uint32_t >( lobby_avatar_t::max_side );
+		constexpr auto side = static_cast< std::uint32_t >( avatar_t::max_side );
 		std::uint32_t  width{ };
 		std::uint32_t  height{ };
 		if( !size( utils, image, &width, &height ) || width == 0 || height == 0 || width > side || height > side )

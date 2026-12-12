@@ -21,22 +21,23 @@ namespace p2sr::boards {
 
 	// one place on the panel, as RML binds it.
 	struct board_row_t {
-		std::int32_t m_row;                                    // its place in the panel, which watch takes
-		std::int32_t m_entry;                                  // into the board's entries
-		char         m_rank[ 8 ];                              // "#12"
-		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
-		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
-		char         m_time[ 16 ];
-		char         m_date[ 12 ];  // the day the run was set, UTC: "2026-06-12"; empty when unknown
-		std::int32_t m_ticks;       // the time, in ticks
-		std::int32_t m_place;       // the board place, from 1
-		bool         m_you;         // the player's own place
-		bool         m_gap_before;  // places are left out above this one
-		bool         m_coop;
-		bool         m_roles;          // coop: the first runner is blue, the second orange
-		bool         m_has_demo[ 2 ];  // each runner's own
-		bool         m_has_video;      // a runner has a YouTube or autorender video
-		bool         m_compared;       // the timer's splits compare against this run (#304)
+		std::int32_t  m_row;                                    // its place in the panel, which watch takes
+		std::int32_t  m_entry;                                  // into the board's entries
+		char          m_rank[ 8 ];                              // "#12"
+		char          m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
+		char          m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
+		std::uint64_t m_ids[ 2 ];                               // each runner's SteamID64; 0 when unknown
+		char          m_avatars[ 2 ][ 48 ];                     // each runner's picture (ui_images source); empty until it loads
+		char          m_time[ 16 ];
+		std::int32_t  m_ticks;       // the time, in ticks
+		std::int32_t  m_place;       // the board place, from 1
+		bool          m_you;         // the player's own place
+		bool          m_gap_before;  // places are left out above this one
+		bool          m_coop;
+		bool          m_roles;          // coop: the first runner is blue, the second orange
+		bool          m_has_demo[ 2 ];  // each runner's own
+		bool          m_has_video;      // a runner has a YouTube or autorender video
+		bool          m_compared;       // the timer's splits compare against this run (#304)
 	};
 
 	// what the panel shows for one chamber.

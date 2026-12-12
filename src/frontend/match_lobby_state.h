@@ -56,23 +56,6 @@ namespace p2sr {
 		bool          m_in_game;  // playing Portal 2 now
 	};
 
-	// where a friend's Steam picture is.
-	enum class avatar_status_t : std::uint8_t {
-		pending,  // Steam is still fetching it: ask again later
-		ready,    // the pixels are in the lobby_avatar_t
-		none,     // no picture, or no Steam to ask
-	};
-
-	// a friend's small Steam avatar (32x32): straight-alpha RGBA, rows top
-	// first.
-	struct lobby_avatar_t {
-		static constexpr std::int32_t max_side{ 64 };
-
-		std::int32_t m_width;
-		std::int32_t m_height;
-		std::uint8_t m_rgba[ max_side * max_side * 4 ];
-	};
-
 	// a friend's lobby invite Steam told the game about.
 	struct lobby_invite_t {
 		std::uint64_t m_from;

@@ -1,5 +1,5 @@
 #include "cm/cm_screen.h"
-#include "coop_lobby/avatar_cache.h"
+#include "avatar_cache.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "coop_lobby/invite_card.h"
 #include "events.h"
@@ -400,7 +400,7 @@ namespace p2sr::tests {
 					return std::size_t{ 2 };
 				};
 				// Atlas has a picture; P-body's is still on its way.
-				out.m_avatar = []( void*, std::uint64_t id, lobby_avatar_t& out ) {
+				out.m_avatar = []( void*, std::uint64_t id, avatar_t& out ) {
 					if( id != 7 )
 						return avatar_status_t::pending;
 
@@ -895,7 +895,7 @@ namespace p2sr::tests {
 			}
 
 			// friend 1 has a picture at once, 2 after a few asks, 3 never.
-			static avatar_status_t load( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+			static avatar_status_t load( void* context, std::uint64_t id, avatar_t& out ) {
 				avatar_log_t& log = of( context );
 				if( id < 1 || id > 3 )
 					return avatar_status_t::none;
@@ -909,8 +909,8 @@ namespace p2sr::tests {
 				return avatar_status_t::ready;
 			}
 
-			coop_lobby::AvatarCache::images_t images( ) {
-				coop_lobby::AvatarCache::images_t out{ };
+			AvatarCache::images_t images( ) {
+				AvatarCache::images_t out{ };
 				out.m_context = this;
 				out.m_add     = []( void* context, const char* name, std::int32_t width, std::int32_t, const std::uint8_t* ) {
                     of( context ).m_images.emplace_back( name );
@@ -935,15 +935,14 @@ namespace p2sr::tests {
 		// that never comes stops being asked for; a friend who leaves the
 		// list and closing the lobby free their images.
 		bool test_avatar_cache( ) {
-			using coop_lobby::AvatarCache;
 			avatar_log_t log;
 			log.m_ready_after = 3;
 			AvatarCache cache;
 			cache.set_source( &avatar_log_t::load, &log );
 			cache.set_images( log.images( ) );
 
-			const lobby_friend_t friends[]{ { 1, "Atlas", true }, { 2, "P-body", false }, { 3, "Chell", false } };
-			const bool           first = cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 1 && cache.pending( ) == 1 &&
+			const std::uint64_t friends[]{ 1, 2, 3 };
+			const bool          first = cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 1 && cache.pending( ) == 1 &&
 			                   log.m_images.size( ) == 1 && std::strncmp( cache.source( 1 ), "?p2sr/image/", 12 ) == 0 && cache.source( 2 )[ 0 ] == '\0' && cache.source( 3 )[ 0 ] == '\0';
 
 			// the list built again (Refresh): nobody is asked again.
@@ -960,8 +959,8 @@ namespace p2sr::tests {
 			const bool quiet = !cache.tick( AvatarCache::retry_seconds * 4.0f ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 3 && log.m_asks[ 3 ] == 1;
 
 			// Atlas leaves the list: his image goes, P-body's stays.
-			const lobby_friend_t rest[]{ { 2, "P-body", false }, { 3, "Chell", false } };
-			const bool           left = !cache.request( rest, 2 ) && log.m_images.size( ) == 1 && log.m_removed == 1 && cache.source( 1 )[ 0 ] == '\0' && cache.ready( ) == 1;
+			const std::uint64_t rest[]{ 2, 3 };
+			const bool          left = !cache.request( rest, 2 ) && log.m_images.size( ) == 1 && log.m_removed == 1 && cache.source( 1 )[ 0 ] == '\0' && cache.ready( ) == 1;
 
 			// the lobby closes: every image goes.
 			cache.release( );

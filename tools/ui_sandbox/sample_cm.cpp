@@ -1,6 +1,7 @@
 #include "sample_cm.h"
 
 #include "board_maps.h"
+#include "sample_coop_lobby.h"
 #include "boards/board_import.h"
 #include "clock.h"
 #include "menu/menu_screen.h"
@@ -180,6 +181,14 @@ namespace p2sr::sandbox {
 		actions.m_partner_offered  = []( void* ) {
             return true;
 		};
+		// every runner has a picture but the ninth, whose Steam has none.
+		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& out ) {
+			if( id % 9 == 0 )
+				return avatar_status_t::none;
+
+			draw_avatar( id, out );
+			return avatar_status_t::ready;
+		};
 		return actions;
 	}
 
@@ -349,7 +358,10 @@ namespace p2sr::sandbox {
 						copy_text( entry.m_runners[ 1 ].m_name, coop_holder );
 					else
 						std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
-					entry.m_runners[ 1 ].m_demo_id = place % 4 == 2 ? 0 : 200000 + place;
+					// each player of a coop run has their own demo.
+					runner.m_demo_id               = 100000 + place;
+					entry.m_runners[ 1 ].m_demo_id = 200000 + place;
+					std::snprintf( entry.m_runners[ 1 ].m_profile, sizeof( entry.m_runners[ 1 ].m_profile ), "7656119800020%04d", static_cast< int >( place ) );
 				}
 				if( place % 3 == 0 )
 					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );

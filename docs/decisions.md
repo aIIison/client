@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Steam profile pictures on every board row
+**Decision:** Every board row, single player included (the chamber panel's Board tab, the finish
+screen's Top and Around me, anywhere a runner's name appears on a board), shows the runner's
+Steam profile picture instead of a coloured square, once it loads. Until then, and for a runner
+with no Steam picture, the neutral square stays. A picture fades in and is freed when its screen
+closes.
+**Means:** #1091 moves the coop lobby's avatar cache to `ui/avatar_cache.*` so the lobby and the
+boards share it, asks Steam for a stranger's information before reading their picture, and adds
+the picture to solo and coop rows in `board.rcss`, the chamber panel and the finish screen.
+
 ### 2026-12-12 · betsruner · Open layout for the challenge mode finish screen
 
 **Decision:** Keep the completed run visible while players compare friends' times and
