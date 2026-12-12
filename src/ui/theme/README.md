@@ -74,12 +74,12 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   wider window (21:9, 32:9) keeps the screen at 2048dp in its middle (`screen.rml`, Settings'
   `.settings-page`); overlays (pause shade, finish screen, pre-run check, session panel) still cover
   the whole window.
-- **Composed blocks, not opposite edges.** A screen's content is one block: a list and its detail
-  panel side by side, or a navigation column and a card beside it (main menu, Fullgame, coop
-  lobby). Nothing is pinned to the far left and far right with an empty middle.
-- **Fixed-width panels, capped content.** Detail panels are 600dp (at most 40% of the window),
-  lists stop at 1080dp, Settings pages at 1200dp, and a table's name column takes the room so the
-  numbers stay together. Nothing uses `flex-grow` across a wide screen.
+- **Fill the screen, fixed side panels.** A browser's list, the Settings page and the Fullgame
+  card take the width beside a fixed-width panel or navigation column: detail panels are 680dp
+  (at most 40% of the window), the Settings navigation 280dp. Gaps are closed by column widths,
+  not width caps: a table's name column takes the room, so the numbers stay together at its
+  right. Only the 21:9 app frame (2048dp, centred) is capped. The main menu is the one composed
+  block: its navigation and Continue card are fixed widths.
 - **The primary action is big and keyed** (Fitts): Play, Resume, Load chamber and Restart are the
   widest button in their place, always at the same spot (the panel's foot, the card's top right),
   with their key on them. Navigation rows are large; tools and secondary actions are small.
@@ -100,12 +100,12 @@ How each screen follows them:
 |---|---|---|---|
 | Main menu | Get back into a chamber, or pick a mode | Resume (Enter on Continue) | 360dp navigation, 56dp gap, 620dp Continue card (PB at 40dp, recent PBs in fixed columns, the session grouped), centred on the height |
 | Pause | Resume, restart or switch chamber fast | Resume (Esc), Restart | The main menu's 360dp column, centred on the height; the paused game stays in view |
-| CM browser, Select chamber | Pick a chamber, check PB and gap, start | Play / Load chamber (Enter) | Table up to 1080dp, 600dp chamber panel; the runs' bars and the board fill the panel's height |
+| CM browser, Select chamber | Pick a chamber, check PB and gap, start | Play / Load chamber (Enter) | Table filling the width, 680dp chamber panel; the runs' bars and the board fill the panel's height |
 | CM finish | Restart, or move on | Restart (R, Enter) | One window: level select, run summary, board (shared rows) |
-| Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card beside them up to 760dp |
-| Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 600dp panel |
-| Coop lobby | Pick a course chamber, invite, start | Start (Enter) | 640dp chamber list, the lobby as a 600dp panel beside it |
-| Settings, Session settings | Find and change a setting | The row's own control | 240dp navigation, the page up to 1200dp; Session settings a 720dp panel beside the pause menu |
+| Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card filling the rest |
+| Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
+| Coop lobby | Pick a course chamber, invite, start | Start (Enter) | The chamber table filling the width, the lobby as a 680dp panel beside it; one compact line per friend with an Invite icon button |
+| Settings, Session settings | Find and change a setting | The row's own control | 280dp navigation at the body-l size on 40dp rows, the page filling the rest; Session settings a 720dp panel beside the pause menu |
 
 ## Tokens
 
@@ -167,8 +167,8 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
 | Icon button | `.button.small.icon-button` with an `img` and an `.icon-tip` label shown on hover; `.ghost` for a row's actions (a 24dp square, its 16dp icon centred, no fill until hovered, muted icon, accent when hovered, focused or `.on`; only the tint changes, never the size), set in `.icon-slot` boxes in an `.icon-slots` row so a missing action keeps its place |
-| Board row | `.board-row` (`.you`, `.compared`, `.focused`, `.coop`), `.board-rank`, `.board-name`, `.list-time`, `.board-buttons`, `.board-gap` (`board.rcss`) |
-| Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 600dp, at most 40% of the window; the list takes the rest up to 1080dp |
+| Board row | One line per run, as the boards website: `.board-row` (`.you`, `.compared`, `.focused`, `.coop`), `.board-rank`, `.board-name` or `.board-players` (two `.board-player`, `.atlas`/`.pbody`, each a `.board-avatar`, name and Watch), `.board-date`, `.board-buttons`, `.list-time` at the right, `.board-gap` (`board.rcss`) |
+| Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 680dp, at most 40% of the window; the list takes the rest |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table` (`.dense`), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |

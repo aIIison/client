@@ -32,6 +32,12 @@ namespace p2sr::cm {
 		    { "run", ui_value_t::toggle, offsetof( finish_board_row_t, m_run ), 0 },
 		    { "gap_before", ui_value_t::toggle, offsetof( finish_board_row_t, m_gap_before ), 0 },
 		    { "has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_demo ), 0 },
+		    { "coop", ui_value_t::toggle, offsetof( finish_board_row_t, m_coop ), 0 },
+		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
+		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ), sizeof( finish_board_row_t::m_runners[ 0 ] ) },
+		    { "partner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 1 ] ), sizeof( finish_board_row_t::m_runners[ 1 ] ) },
+		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
+		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
 		};
 	}
 
@@ -147,12 +153,16 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, row ) )
 				static_cast< CmFinishScreen* >( context )->pick_board( row );
 		} );
+		// watch_board(row) plays the row's demo; a coop row's players pass
+		// their own runner, watch_board(row, runner).
 		event( "watch_board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
+			std::int32_t runner{ -1 };
 			auto*        screen = static_cast< CmFinishScreen* >( context );
 			if( argument_number( arguments, count, row ) ) {
+				argument_number( arguments, count, runner, 1 );
 				screen->pick_board( row );
-				screen->act_on_column( );
+				screen->act_on_column( runner );
 			}
 		} );
 		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -452,7 +462,7 @@ namespace p2sr::cm {
 	}
 
 	// Enter: the focused column's default, which for the summary is Restart.
-	void CmFinishScreen::act_on_column( ) {
+	void CmFinishScreen::act_on_column( std::int32_t runner ) {
 		switch( static_cast< finish_column_t >( m_column ) ) {
 		case finish_column_t::levels:
 			if( m_cursor == m_current )
@@ -472,8 +482,9 @@ namespace p2sr::cm {
 			else if( !row.m_has_demo || !m_sources.m_browser.m_watch_run )
 				notice( "This run has no demo to watch" );
 			else {
+				const bool own = runner >= 0 && runner < 2 && row.m_coop && row.m_has_runner_demo[ runner ];
 				m_watch_row    = row.m_row;
-				m_watch_runner = row.m_runner;
+				m_watch_runner = own ? runner : row.m_runner;
 				leave( board_watch_after_leave );
 			}
 			break;

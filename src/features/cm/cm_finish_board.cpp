@@ -25,6 +25,12 @@ namespace p2sr::cm {
 			out.m_gap_before = row.m_gap_before;
 			out.m_has_demo   = row.m_has_demo[ 0 ] || row.m_has_demo[ 1 ];
 			out.m_runner     = row.m_has_demo[ 0 ] ? 0 : 1;
+			out.m_coop       = row.m_coop;
+			out.m_roles      = row.m_roles;
+			for( std::size_t runner = 0; runner < 2; ++runner ) {
+				copy_text( out.m_runners[ runner ], row.m_runners[ runner ] );
+				out.m_has_runner_demo[ runner ] = row.m_has_demo[ runner ];
+			}
 			return out;
 		}
 	}

@@ -18,12 +18,16 @@ namespace p2sr::cm {
 		std::int32_t m_row;                                    // the panel's row, which Watch takes; -1 for this run
 		char         m_rank[ 8 ];                              // "#12"; "—" for a run whose place isn't known
 		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
+		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the players apart, each in their robot's colour
 		char         m_time[ 16 ];
 		bool         m_you;         // the player's own board run, or this run
 		bool         m_run;         // this run, which is not on the board yet
 		bool         m_gap_before;  // places are left out above this one
 		bool         m_has_demo;
-		std::int32_t m_runner;  // the runner whose demo Watch plays
+		bool         m_coop;
+		bool         m_roles;                 // coop: the first runner is blue, the second orange
+		bool         m_has_runner_demo[ 2 ];  // coop: each player's own
+		std::int32_t m_runner;                // the runner whose demo Watch plays
 	};
 
 	// one bar of the PB history's sparkline.

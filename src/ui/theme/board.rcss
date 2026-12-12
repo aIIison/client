@@ -1,9 +1,10 @@
 /* The board's rows (#1087): one component for every board the client
    shows, the chamber panel's Board tab (chamber_panel.rml) and the CM
-   finish screen's board column. A .board-row holds a .board-rank, a
-   .board-name (or a coop run's .board-players), a .list-time and its
-   .board-buttons, an .icon-slots row of ghost icon buttons. .you marks
-   the player's place, .compared the run the splits race, .focused the
+   finish screen's board column. A .board-row is one line per run, as the
+   boards website draws it: a .board-rank, a .board-name (or a coop run's
+   .board-players), a .board-date, its .board-buttons (an .icon-slots row
+   of ghost icon buttons) and the .list-time at the right. .you marks the
+   player's place, .compared the run the splits race, .focused the
    keyboard's row. */
 
 /* Compare against this run (#304): the compared row and its button take
@@ -12,9 +13,9 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 30dp;
-	padding: 0dp 10dp;
-	gap: 10dp;
+	height: 32dp;
+	padding: 0dp 8dp;
+	gap: 8dp;
 	border-radius: 8dp;
 	border-width: 1dp;
 	border-color: #FFFFFF00;
@@ -52,9 +53,17 @@
 	flex-basis: 56dp;
 }
 
+/* the day the run was set, quiet, between the names and the buttons. */
+.board-date {
+	flex: 0 0 74dp;
+	font-size: 12dp;
+	color: #868C96;
+	white-space: nowrap;
+}
+
 /* room for "#999" in the mono face. */
 .board-rank {
-	width: 40dp;
+	width: 36dp;
 	flex-shrink: 0;
 	color: #868C96;
 }
@@ -75,85 +84,60 @@
 	gap: 4dp;
 }
 
-/* a coop run (#714): its players under each other, each on a strip of their
-   robot's colour with the button for their own demo, then the time they share. */
-.board-row.coop {
-	height: 70dp;
-	padding: 0dp 4dp 0dp 10dp;
-}
-
-.board-row.coop .board-buttons {
-	align-items: center;
-}
-
-/* with Practice with this partner (#857): the buttons go on a line of their
-   own under the players, so the names keep their width. */
-.board-row.coop.practice {
-	flex-wrap: wrap;
-	align-content: center;
-	height: 104dp;
-	gap: 6dp 10dp;
-}
-
-.board-row.coop.practice .board-players {
-	flex: 1 1 0dp;
-}
-
-.board-row.coop.practice .board-buttons {
-	width: 100%;
-	flex-direction: row;
-	align-items: center;
-	padding-left: 46dp;
-	box-sizing: border-box;
-	gap: 8dp;
-}
-
-.board-row.coop .board-rank {
-	width: 36dp;
-}
-
+/* a coop run (#714): one line, its two players side by side, each with
+   a small avatar and their name in their robot's colour (Atlas blue,
+   P-body orange; neutral when the board doesn't know the roles) and the
+   Watch for their own demo. The run's Compare, Video and Practice with
+   this partner (#857) stay in the row's .board-buttons. A player with no
+   demo keeps the slot empty, so the names line up. */
 .board-players {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	flex: 1 1 0dp;
 	min-width: 0dp;
-	gap: 2dp;
+	gap: 8dp;
 }
 
 .board-player {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 30dp;
-	gap: 8dp;
-	padding: 0dp 2dp 0dp 10dp;
-	border-radius: 6dp;
-	border-left: 3dp #5E646E;
-	background-color: #FFFFFF0A;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	gap: 6dp;
 	color: #ECEDEF;
 }
 
-.board-player.atlas {
-	border-left-color: #7FB2FF;
-	background-color: #7FB2FF14;
+/* the board doesn't send pictures: a square in the player's colour. */
+.board-avatar {
+	flex: 0 0 18dp;
+	width: 18dp;
+	height: 18dp;
+	border-radius: 5dp;
+	background-color: #FFFFFF1A;
 }
 
-.board-player.pbody {
-	border-left-color: #F0A35E;
-	background-color: #F0A35E14;
+.board-player.atlas .board-avatar {
+	background-color: #7FB2FF59;
 }
 
-.no-demo {
-	padding-right: 8dp;
-	font-size: 12dp;
-	color: #868C96;
+.board-player.pbody .board-avatar {
+	background-color: #F0A35E59;
+}
+
+.board-player.atlas .board-name {
+	color: #7FB2FF;
+}
+
+.board-player.pbody .board-name {
+	color: #F0A35E;
 }
 
 .board-roles {
 	display: flex;
 	flex-direction: row;
 	gap: 14dp;
-	padding: 4dp 0dp 4dp 57dp;
+	padding: 4dp 0dp 4dp 53dp;
 	font-size: 12dp;
 }
 

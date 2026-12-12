@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Screens fill the width again; a larger Settings nav; one-line coop board rows
+**Decision:** The width caps of the entry below went too far and left empty space. The scale and
+the fixed side panels stay, but the lists, the Settings page and the Fullgame card take the width
+beside them again; gaps are closed by column widths, not caps. Only the ultrawide app frame stays
+capped. The Settings navigation was too small and now uses the body-l size on taller rows in a
+wider column. A coop board run is one row, as on the boards website: both players side by side,
+each with an avatar, a name in their robot's colour and their own Watch, then the date and the
+time at the right. Practice with this partner becomes the target icon among the row's icon
+buttons. The coop lobby fills the width and lists friends as compact one-line rows with an
+Invite icon button.
+**Means:** #1087 drops the list, Settings, Fullgame and coop caps, enlarges the Settings nav
+(280dp, 16dp items on 40dp rows), widens the detail panel to 680dp so a coop run's names fit, rewrites the board rows in `board.rcss` for the chamber panel
+and the CM finish screen, and adds the run's date to the board rows.
+
 ### 2026-12-12 · maintainer · One design pass over every screen, led by UX
 **Decision:** The menus are reworked in one consistent pass instead of piecemeal fixes: one
 system of scale, type, rows, buttons, tables, panels, cards, icon buttons, empty states and the

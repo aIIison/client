@@ -27,8 +27,10 @@
 
 		Board: board_tab picks Top or Around me; board_rows are that view's
 		places, each with the player's own place or this run marked (you,
-		run) and a Watch icon button for one with a demo, the shared board rows (theme/board.rcss). With no rows, board_note
-		says why. bars is the chamber's PB history as a sparkline, each bar
+		run) and a Watch icon button for one with a demo, as the shared board
+		rows (theme/board.rcss). A coop run's players sit side by side, each
+		with their own Watch, watch_board(row, runner). With no rows,
+		board_note says why. bars is the chamber's PB history as a sparkline, each bar
 		with its time, the newest PB (this run, for a new one) in accent.
 
 		At 1280 px wide and below the board is a tab next to the run summary
@@ -515,13 +517,25 @@
 							<div class="board-rows swap" data-class-hidden="!has_board">
 								<div data-for="entry : board_rows">
 									<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
-									<div class="board-row" data-class-focused="column == 2 &amp;&amp; board_cursor == it_index" data-class-you="entry.you" data-event-click="pick_board(it_index)">
+									<div class="board-row" data-class-coop="entry.coop" data-class-focused="column == 2 &amp;&amp; board_cursor == it_index" data-class-you="entry.you" data-event-click="pick_board(it_index)">
 										<span class="mono board-rank">{{ entry.rank }}</span>
-										<span class="board-name">{{ entry.name }}</span>
-										<span class="mono list-time">{{ entry.time }}</span>
-										<div class="board-buttons icon-slots">
+										<span class="board-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
+										<div class="board-players swap" data-class-hidden="!entry.coop">
+											<div class="board-player" data-class-atlas="entry.roles">
+												<div class="board-avatar"/>
+												<span class="board-name">{{ entry.runner }}</span>
+												<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == it_index" data-event-click="watch_board(it_index, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+											</div>
+											<div class="board-player" data-class-pbody="entry.roles">
+												<div class="board-avatar"/>
+												<span class="board-name">{{ entry.partner }}</span>
+												<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == it_index" data-event-click="watch_board(it_index, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+											</div>
+										</div>
+										<div class="board-buttons icon-slots swap" data-class-hidden="entry.coop">
 											<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo &amp;&amp; !entry.run" data-class-is-hover="column == 2 &amp;&amp; board_cursor == it_index" data-event-click="watch_board(it_index)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 										</div>
+										<span class="mono list-time">{{ entry.time }}</span>
 									</div>
 								</div>
 							</div>

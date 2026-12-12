@@ -46,22 +46,15 @@ body {
 
 /* the list beside a fixed-width detail panel (#1087). The panel is the
    same width on every browser (and the pause menu's chamber list) and
-   never more than 40% of the screen; the list takes the rest, its name
-   column absorbing the room so the numbers stay together at its right,
-   and past 1080dp the list stops growing and the space goes between it
-   and the panel, never into the rows. */
-.main {
-	justify-content: space-between;
-}
-
+   never more than 40% of the screen; the list fills the rest, its name
+   column taking the room so the numbers stay together at its right. */
 .main .list {
 	flex: 1 1 0dp;
 	min-width: 0dp;
-	max-width: 1080dp;
 }
 
 .main .detail {
-	flex: 0 0 600dp;
+	flex: 0 0 680dp;
 	max-width: 40%;
 }
 

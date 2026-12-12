@@ -24,13 +24,11 @@
 			padding-bottom: 28dp;
 		}
 
-		/* one composed block (#1087): the categories at a fixed width, then
-		   the category's card beside them, capped, so neither stretches
-		   across a wide screen. A long category name ends in an ellipsis
-		   (the card shows it whole). */
+		/* the categories at a fixed width, the category's card filling the
+		   rest (#1087). A long category name ends in an ellipsis (the card
+		   shows it whole). */
 		.main {
 			gap: 40dp;
-			justify-content: flex-start;
 		}
 
 		.picker {
@@ -58,7 +56,6 @@
 
 		.side {
 			flex: 1 1 0dp;
-			max-width: 760dp;
 			min-height: 0dp;
 		}
 
