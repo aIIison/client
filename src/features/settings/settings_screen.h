@@ -218,20 +218,19 @@ namespace p2sr::settings {
 		// layout puts on Video, Audio or Controls (layout_page_t::m_game),
 		// which that page's document shows after the game's options in the
 		// list's own row markup (screens/settings/settings_row.rml), bound
-		// into this "settings" model as "page_rows" (their headings' spy
-		// sections counted from "page_first_section"). Every event of those
+		// into this "settings" model as "page_rows". Every event of those
 		// rows is the list's own: their menu, binds, dropdown and value
 		// bar are the same. The page owns the keyboard's focus and the
 		// highlight and hands them over (focus_page_row, highlight_page_row,
 		// page_row_key); a press on a row goes to its page_press.
 		//
 		// show_page_rows shows a page's rows, by its add_page id, as it
-		// opens; false when it has none. joined: its first section is the
-		// page's own last one (Video's Portal gun), whose heading the page
-		// shows, so that section's own heading is left out. page_entries
-		// lists them for the
-		// page's own search and focus order (SettingsModel::search_entries).
-		bool show_page_rows( const char* id, std::int32_t first_section, bool joined );
+		// opens; false when it has none. slots: where each client section
+		// shows (page_slot_t): after one of the page's own sections with the
+		// same name, under that section's heading, or after them all.
+		// page_entries lists them for the page's own search and focus order
+		// (SettingsModel::search_entries).
+		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count );
 		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );
@@ -357,11 +356,8 @@ namespace p2sr::settings {
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 
 		// the game page whose rows show (its place in m_pages; -1 for none),
-		// where its headings' spy sections start, whether the first is
-		// joined to the page's own (1), and its press.
+		// and its press.
 		std::int32_t    m_page_rows{ -1 };
-		std::int32_t    m_page_first_section{ };
-		std::int32_t    m_page_joined{ };
 		page_press_fn_t m_page_press{ };
 		void*           m_page_press_context{ };
 

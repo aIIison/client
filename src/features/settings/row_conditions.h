@@ -66,6 +66,16 @@ namespace p2sr::settings {
 	// challenge mode and fullgame), since only that is known there.
 	condition_t possible_conditions( const play_t& play ) noexcept;
 
+	// whether a condition may change a row that affects gameplay (slow walk,
+	// funnel into portals) as the player moves between maps (#1059): in
+	// Practice mode, and in challenge mode, whose attempt starts after the
+	// map has loaded. The rules allow such automatic changes of functional
+	// commands only there; in a fullgame run they never happen on their own.
+	// A key press is not a condition, so it always works.
+	constexpr bool gameplay_conditions_free( const play_t& play ) noexcept {
+		return play.m_practice || play.m_challenge_mode;
+	}
+
 	// whether a row with this condition acts, given what may hold: every
 	// group the condition names has a bit that may hold.
 	bool condition_holds( condition_t condition, condition_t possible ) noexcept;

@@ -2,6 +2,7 @@
 #include "config_file.h"
 #include "display.h"
 #include "dropdown.h"
+#include "game_options/cvar_rows.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
 #include "game_options/held_keys.h"
@@ -9,6 +10,7 @@
 #include "game_options/remembered_cvar.h"
 #include "files.h"
 #include "settings/feature_settings.h"
+#include "settings/row_conditions.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
@@ -126,6 +128,13 @@ namespace p2sr::tests {
 			    { "m_rawinput", 1.0f },
 			};
 			return game;
+		}
+
+		// a page's client section joins one of its own (no heading of its own).
+		bool slot_joined( const GameOptionsModel& model, page_t page, std::size_t section ) {
+			std::size_t count{ };
+			const auto* slots = model.client_slots( page, count );
+			return section < count && slots[ section ].m_place < 0;
 		}
 
 		const option_row_t* row_of( const GameOptionsModel& model, const char* label ) {
@@ -1389,7 +1398,7 @@ namespace p2sr::tests {
 			// field of view; off the list.
 			const std::int32_t  section = model.find_section( page_t::video, "Portal gun" );
 			const option_row_t* fov     = row_of( model, "Portal gun field of view" );
-			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 && model.joined( page_t::video ) && fov && fov->m_section == section &&
+			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 && slot_joined( model, page_t::video, 0 ) && fov && fov->m_section == section &&
 			                    fov < row_with( model, model.client_option( static_cast< std::int32_t >( sway ) ) ) && model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
 			                    model.client_setting( model.client_option( static_cast< std::int32_t >( amount ) ) ) == static_cast< std::int32_t >( amount ) &&
 			                    *settings.page_model( ).section_count( ) == 1 && std::strcmp( settings.page_model( ).sections( )[ 0 ].m_label, "Portal gun" ) == 0 && !settings.model( ).reveal( sway );
@@ -1446,6 +1455,190 @@ namespace p2sr::tests {
 			return loaded && placed && last && focused && left && right && enter && reset && opened && limited && bound && pressed && values && closed && found;
 		}
 
+		// slow walk, fullbright and the funnel (#1059): the rows set the game's cvars
+		// only while they differ from the default, and the player's own values come
+		// back when a row goes off and when the game quits.
+		struct cvar_game_t {
+			fake_game_t m_game{ };
+			cvar_game_t( ) {
+				m_game.m_variables = { { "cl_forwardspeed", 150.0f }, { "cl_backspeed", 160.0f }, { "cl_sidespeed", 170.0f }, { "mat_ambient_light_r", 0.02f }, { "mat_ambient_light_g", 0.03f }, { "mat_ambient_light_b", 0.04f }, { "sv_player_funnel_into_portals", 1.0f } };
+			}
+
+			cvar_sources_t sources( ) {
+				const sources_t game = m_game.sources( );
+				return { &m_game, game.m_variable, game.m_command };
+			}
+
+			float value( const char* name ) {
+				return m_game.m_variables[ name ];
+			}
+		};
+
+		bool test_cvar_rows( ) {
+			TempFolder  folder{ "cvar_rows" };
+			Config      config;
+			cvar_game_t game;
+			CvarRows    cvars;
+			if( !config.load( folder.path( ) ) || !cvars.install( config, game.sources( ) ) )
+				return false;
+			const setting_id_t slow   = config.find( CvarRows::slow_walk_setting );
+			const setting_id_t speed  = config.find( CvarRows::slow_speed_setting );
+			const setting_id_t bright = config.find( CvarRows::fullbright_setting );
+			const setting_id_t level  = config.find( CvarRows::brightness_setting );
+
+			// the rows: the rules' range, the defaults, and the sections of the
+			// game's pages they show under.
+			const setting_info_t* speed_info = config.info( speed );
+			const setting_info_t* level_info = config.info( level );
+			const bool            rows       = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 && config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
+			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 && std::strcmp( level_info->m_section, "Quality" ) == 0 &&
+			                  settings::section_page( "Movement" ) == settings::controls_page && settings::section_page( "Quality" ) == settings::video_page;
+
+			// before the game ran its config nothing is sent.
+			const bool quiet = config.set_toggle( slow, true ) && game.m_game.m_log.empty( );
+
+			// ready: the rows set what they hold; the game's values were the player's.
+			cvars.set_ready( );
+			const bool slowed = game.value( "cl_forwardspeed" ) == 84.0f && game.value( "cl_backspeed" ) == 84.0f && game.value( "cl_sidespeed" ) == 84.0f && game.value( "mat_ambient_light_r" ) == 0.02f;
+
+			// the speed follows its row; at the game's own speed nothing differs.
+			const bool moved   = config.set_integer( speed, 60 ) && game.value( "cl_sidespeed" ) == 60.0f;
+			const bool normal  = config.set_integer( speed, 175 ) && game.value( "cl_forwardspeed" ) == 150.0f && game.value( "cl_backspeed" ) == 160.0f && game.value( "cl_sidespeed" ) == 170.0f && !cvars.applied( "cl_forwardspeed" );
+			const bool slowed2 = config.set_integer( speed, 84 ) && game.value( "cl_forwardspeed" ) == 84.0f && cvars.applied( "cl_sidespeed" );
+
+			// off: the player's own values, not the game's stock ones.
+			const bool off = config.set_toggle( slow, false ) && game.value( "cl_forwardspeed" ) == 150.0f && game.value( "cl_backspeed" ) == 160.0f && game.value( "cl_sidespeed" ) == 170.0f;
+
+			// fullbright sets the three ambient lights together, and puts each back.
+			const bool lit  = config.set_toggle( bright, true ) && game.value( "mat_ambient_light_r" ) == 0.1f && game.value( "mat_ambient_light_g" ) == 0.1f && game.value( "mat_ambient_light_b" ) == 0.1f;
+			const bool dim  = config.set_decimal( level, 0.5f ) && game.value( "mat_ambient_light_b" ) == 0.5f;
+			const bool dark = config.set_toggle( bright, false ) && game.value( "mat_ambient_light_r" ) == 0.02f && game.value( "mat_ambient_light_g" ) == 0.03f && game.value( "mat_ambient_light_b" ) == 0.04f;
+
+			// the game's config may set them again; a level start sets the rows' own.
+			config.set_toggle( slow, true );
+			game.m_game.m_variables[ "cl_forwardspeed" ] = 175.0f;
+			cvars.level_started( );
+			const bool again = game.value( "cl_forwardspeed" ) == 84.0f;
+
+			// the funnel is off only in Practice mode, and back on at once.
+			const bool funnel_rule = funnel_off( 0, run_mode_t::practice ) && !funnel_off( 0, run_mode_t::run ) && !funnel_off( 1, run_mode_t::practice ) && !funnel_off( 1, run_mode_t::run );
+			cvars.set_funnel_off( funnel_off( 0, run_mode_t::practice ) );
+			const bool funnel_off_now = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
+			cvars.set_funnel_off( funnel_off( 0, run_mode_t::run ) );
+			const bool funnel_on_again = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
+
+			// quitting gives every player's value back, so config.cfg keeps none.
+			config.set_toggle( bright, true );
+			cvars.set_funnel_off( true );
+			cvars.restore( );
+			const bool quit = game.value( "cl_forwardspeed" ) == 150.0f && game.value( "cl_sidespeed" ) == 170.0f && game.value( "mat_ambient_light_g" ) == 0.03f && game.value( "sv_player_funnel_into_portals" ) == 1.0f;
+			cvars.remove( );
+
+			const bool ok = rows && quiet && slowed && moved && normal && slowed2 && off && lit && dim && dark && again && funnel_rule && funnel_off_now && funnel_on_again && quit;
+			if( !ok )
+				std::printf( "  rows=%d quiet=%d slowed=%d moved=%d normal=%d slowed2=%d off=%d lit=%d dim=%d dark=%d again=%d funnel=%d/%d/%d quit=%d\n", rows, quiet, slowed, moved, normal, slowed2, off, lit, dim, dark, again,
+				             funnel_rule, funnel_off_now, funnel_on_again, quit );
+			return ok;
+		}
+
+		// #1059: in a run a row's condition doesn't change slow walk on its own
+		// at a map load, except in challenge mode before the attempt; a key press
+		// always works. The funnel stays on in a run, whatever a condition says.
+		bool test_cvar_rows_conditions_in_runs( ) {
+			TempFolder  folder{ "cvar_rows_conditions" };
+			Config      config;
+			cvar_game_t game;
+			CvarRows    cvars;
+			run_mode_t  mode = run_mode_t::run;
+			int         funnel{ 1 };
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context   = &mode;
+			sources.m_apply     = []( void*, feature_t, int, bool ) {};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* context ) {
+				return *static_cast< run_mode_t* >( context );
+			};
+			settings::FeatureSettings rows;
+			if( !config.load( folder.path( ) ) || !cvars.install( config, game.sources( ) ) || !rows.install( config, sources ) )
+				return false;
+			const setting_id_t slow = config.find( CvarRows::slow_walk_setting );
+			const setting_id_t sp   = config.find( CvarRows::slow_speed_setting );
+
+			// where the player is: gameplay_conditions_free decides what follows.
+			const auto go = [ & ]( bool coop, bool challenge_mode, bool practice ) {
+				const settings::play_t play{ true, coop, true, false, challenge_mode, practice };
+				rows.set_context( settings::possible_conditions( play ), settings::gameplay_conditions_free( play ) );
+			};
+			const auto walking = [ & ] {
+				return game.value( "cl_forwardspeed" ) == 84.0f;
+			};
+
+			config.set_toggle( slow, true );
+			rows.rows_added( );
+			const bool limited = rows.set_condition( slow, settings::only_in::coop ) && rows.set_condition( sp, settings::only_in::coop );
+			cvars.set_ready( );
+			const bool start = walking( );
+
+			// a fullgame load in a run, single player: the row stays as it was.
+			go( false, false, false );
+			const bool fullgame_kept = walking( ) && config.toggle( slow );
+
+			// a challenge mode load, before the attempt: the condition acts.
+			go( false, true, false );
+			const bool cm_acts = !walking( ) && !config.toggle( slow );
+
+			// fullgame again in a run: the coop map doesn't turn it back on, nor does leaving.
+			go( true, false, false );
+			const bool fullgame_coop = !walking( );
+			go( false, false, false );
+			const bool fullgame_sp = !walking( );
+
+			// a key press is fine: a hold turns it on, its release back.
+			const bool pressed  = rows.hold( slow, settings::hold_t::on ) && walking( );
+			const bool released = rows.hold( slow, settings::hold_t::none ) && !walking( );
+
+			// Practice mode follows its places freely.
+			go( true, false, true );
+			const bool practice_on = walking( );
+			go( false, false, true );
+			const bool practice_off = !walking( );
+
+			// the funnel is never off in a run: a condition that turns the row off
+			// still leaves the game's own, and Practice mode switches it off.
+			funnel = 0;
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			const bool funnel_kept = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
+			mode                   = run_mode_t::practice;
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			const bool funnel_practice = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
+			mode                       = run_mode_t::run;
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			const bool funnel_run = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
+
+			// the funnel row is practice only in the feature table: locked in a run.
+			char       note[ 160 ]{ };
+			const bool locked = feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only && feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
+			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) ) && std::strstr( note, "Practice mode only" );
+
+			// the speed row only acts while slow walk is on.
+			config.set_toggle( slow, false );
+			rows.set_condition( slow, settings::only_in::anywhere );
+			rows.set_condition( sp, settings::only_in::anywhere );
+			const bool dependent = settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) ) && std::strstr( note, "Turn Slow walk on" ) &&
+			                       config.set_toggle( slow, true ) && !settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) );
+
+			cvars.remove( );
+			rows.remove( );
+			const bool ok = limited && start && fullgame_kept && cm_acts && fullgame_coop && fullgame_sp && pressed && released && practice_on && practice_off && funnel_kept && funnel_practice && funnel_run && locked && dependent;
+			if( !ok )
+				std::printf( "  limited=%d start=%d fullgame_kept=%d cm_acts=%d coop=%d sp=%d pressed=%d released=%d practice=%d/%d funnel=%d/%d/%d locked=%d dependent=%d\n", limited, start, fullgame_kept, cm_acts, fullgame_coop, fullgame_sp,
+				             pressed, released, practice_on, practice_off, funnel_kept, funnel_practice, funnel_run, locked, dependent );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "game options defaults", test_defaults },
 		    { "game options bind undo", test_bind_undo },
@@ -1477,6 +1670,8 @@ namespace p2sr::tests {
 		    { "game options in settings search", test_settings_search },
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
+		    { "game options slow walk, fullbright and funnel cvars", test_cvar_rows },
+		    { "game options conditions can't change gameplay rows in a run", test_cvar_rows_conditions_in_runs },
 		};
 	}
 
