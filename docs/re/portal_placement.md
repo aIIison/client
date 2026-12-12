@@ -116,6 +116,15 @@ datamaps at the same addresses) with IDA 9 (idalib) on a copy. Image base 0, str
 
 The client's lookup by name and type is unchanged.
 
+**In the game on Linux** (2026-12-12): native Linux Portal 2 in WSL, hidden on Xvfb and muted,
+with this branch's client. The run was `mp_coop_wall_5` with the partner as orange and the
+WR's two board demos (the steps of `tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5
+-Sides orange`). The run's orange portal 1 at run tick 1343 didn't land in our game, and the
+partner placed it on the linkage group's portal:
+`placed for it at -1904.0 -798.8 -66.6 (0.0 180.0 0.0), its prop_portal 1095 (its portal gun's pair)`.
+The chamber finished in 33.18 (1991 ticks, the same as on Windows): 12 outcomes, 8 that happened
+in our game, 4 done for it, none missed, and no hold gave up.
+
 ## Evidence
 
 - Strings `NewLocation`, `InputNewLocation`: `ev_ee2c6dc733497e849426661e8fc7f5dff2ee88086821e687321d4d6416b8134e`.
@@ -136,7 +145,8 @@ The client's lookup by name and type is unchanged.
   virtual the shot's placement calls last.
 - **Observed in the game** (Windows): see docs/recorded_partner.md, "The run's portals".
 - **Linux:** `server.so` has the same input and the same four linkage fields, with the same
-  names and types (#1029, above).
+  names and types. The partner placed a portal on its linkage group's `prop_portal` in the
+  game on Linux (#1029, above).
 - A portal of the run's on a moving surface has its origin and angles relative to that
   surface in the demo (`m_vecOrigin` is the local origin); placed with them it would land
   elsewhere. None of the ten WR maps' partner portals checked so far is on one.

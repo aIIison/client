@@ -1261,7 +1261,8 @@ with Vertical Flings' cube (1), `test_portal_fallback`'s linkage lookup and its 
 `test_fling_crushers_outcomes`' `sync_through` at 963 (4), `test_catch_waits` with Bridge
 Testing's ball at 1724 and `test_bridge_testing_ball`'s rolling ball (5). The engine getter (2)
 is checked in the game only. Linux: the getter's fields are found by name, with no Linux offset
-to add; nobody has run it on Linux yet (#1029).
+to add. `server.so` has the same fields, and Bridge Testing's orange portal 1 at 1343 was placed on
+its linkage group's portal in the game on Linux too (#1029, docs/re/portal_placement.md).
 
 ## Bridge Testing's ball clock and end levers, Buttons blue (#1032)
 
