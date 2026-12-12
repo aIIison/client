@@ -1031,7 +1031,7 @@ namespace p2sr::tests {
 					break;
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
 					run.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
-					ok = ok && shown.m_kept;
+					ok = ok && session.kept( static_cast< setting_id_t >( shown.m_id ) );
 				}
 			}
 			ok = ok && run == std::vector< std::string >{ "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", timer::compare_setting };

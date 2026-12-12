@@ -8,7 +8,7 @@
 
 // the Session settings panel (#1079), which the pause menu opens: the in-play
 // tools a player switches while playing, as Settings rows that last until the
-// game restarts (session_rows.h; a row marked Saved keeps its value). It is
+// game restarts (session_rows.h; a run option keeps its value). It is
 // Settings' own row model shown as a game page's client rows are: the
 // "session" page of the layout (settings_layout.h), whose rows keep their
 // binds, conditions, menus and Run mode behaviour. The panel only owns its
