@@ -144,7 +144,8 @@ try {
     $data = Join-Path $run $(if ($onWindows) { 'P2SR Client' } else { 'p2sr-client' })
     $client = Join-Path $run 'client'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n")
+    # console_details: the update check's lines (its toasts) are client details (#1051).
+    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nconsole_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n")
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; OwnDesktop = $onWindows; Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $logs = Join-Path $data 'logs'
@@ -204,7 +205,14 @@ try {
             if (-not (Test-Path -LiteralPath $file)) { Write-Host "FAIL: the player's $($file.Substring($client.Length + 1)) is gone"; $failures++ }
         }
     }
-    if (-not ($bootLines -match [regex]::Escape("core $newVersion loaded"))) { Write-Host 'FAIL: the new core did not load'; $failures++ }
+    # Windows: the boot logs the core it loaded. Linux: the boot execs the game, which preloads
+    # the core, so the core's own p2sr_status header names its version.
+    $coreLoaded = if ($onWindows) {
+        $bootLines -match [regex]::Escape("core $newVersion loaded")
+    } else {
+        (Test-Path -LiteralPath $console) -and (Select-String -LiteralPath $console -SimpleMatch "[p2sr] p2sr ${newVersion}: started" -Quiet)
+    }
+    if (-not $coreLoaded) { Write-Host 'FAIL: the new core did not load'; $failures++ }
     if (-not ($lines -match [regex]::Escape("toast: Updated to version $newVersion."))) { Write-Host 'FAIL: no updated toast'; $failures++ }
     if (Test-Path -LiteralPath (Join-Path $client 'update/staged.txt')) { Write-Host 'FAIL: the update is still staged'; $failures++ }
 
