@@ -176,7 +176,7 @@
 	</div>
 
 	<div class="row spread footer screen-footer">
-		<span class="status text-5 focus-note">{{ confirm &gt;= 0 ? 'Leave the run? Press it again to confirm' : picking ? 'The game is paused' : focus == 1 ? restart_note : focus == 6 ? select_note : focus == 7 ? swap_note : focus == 8 ? 'The in-play tools: they last until the game restarts' : 'The game is paused' }}</span>
+		<span class="status text-5 focus-note">{{ confirm &gt;= 0 ? 'Leave the run? Press it again to confirm' : picking ? 'The game is paused' : focus == 1 ? restart_note : focus == 6 ? select_note : focus == 7 ? swap_note : focus == 8 ? 'Run options and in-play tools' : 'The game is paused' }}</span>
 		<div class="hints swap" data-class-hidden="picking">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>

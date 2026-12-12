@@ -153,7 +153,7 @@ namespace p2sr {
 			return;
 		}
 		if( !m_custom.load( std::memory_order_relaxed ) ) {
-			console_print( "[p2sr] custom_ehm is off: it works in Practice mode with Custom EHM on in Settings, under Practice\n" );
+			console_print( "[p2sr] custom_ehm is off: it works in Practice mode\n" );
 			return;
 		}
 		if( !request( slot, serial ) ) {

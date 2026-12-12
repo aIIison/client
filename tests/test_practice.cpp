@@ -187,7 +187,7 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::none;
 			engine.m_rows              = false;
 			practice.bookmark( 3, load, &collect, &engine );
-			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switch it on in Settings, under Practice" );
+			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switched off or couldn't start in this game session" );
 			practice.remove( );
 			return run && loaded && guest && off;
 		}
@@ -645,7 +645,7 @@ namespace p2sr::tests {
 
 			engine.m_rows = false;
 			practice.savestate( 3, load, &collect, &engine );
-			const bool off = engine.m_commands.size( ) == 2 && engine.said( "savestates is off" );
+			const bool off = engine.m_commands.size( ) == 2 && engine.said( "savestates is switched off" );
 			engine.m_rows  = true;
 
 			// the binds' actions: slot 2 from the setting, told in a toast.

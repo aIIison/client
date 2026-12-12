@@ -21,7 +21,12 @@ namespace p2sr::settings {
 		// among them). keep_steam_logon and frametime_uncap have rows all
 		// the same, as the speedrun moderators asked (#1011). modpacks (#230) too:
 		// the Modpacks page switches each modpack, so the row has nothing to
-		// add. a row's description is the player's (#872); without one it is
+		// add. nor do the tools that do nothing until the player uses them
+		// (#1088): savestates, bookmarks, noclip, timescale, segment loops,
+		// custom EHM, the trigger editor and the recorded partner start from
+		// a bind or a button, so a switch adds nothing. they stay at their
+		// default, Run mode keeps the practice ones off, and their bind or
+		// button says why. a row's description is the player's (#872); without one it is
 		// the feature table's help as a sentence, which reads well enough
 		// for the rows that don't name engine internals.
 		struct row_label_t {
@@ -40,19 +45,11 @@ namespace p2sr::settings {
 		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
 		    { feature_t::load_removal, "Fullgame", "Load removal" },
 		    { feature_t::ss_fullscreen_active, "Fullgame", "Solo Co-op: only your robot's view" },
-		    { feature_t::savestates, "Practice", "Savestates" },
-		    { feature_t::teleports, "Practice", "Bookmarks" },
-		    { feature_t::noclip, "Practice", "Noclip" },
-		    { feature_t::timescale, "Practice", "Timescale" },
-		    { feature_t::segment_loops, "Practice", "Segment loops" },
-		    { feature_t::custom_ehm, "Practice", "Custom EHM" },
 		    { feature_t::triggers, "Triggers", "Split triggers", "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
 		    { feature_t::trigger_view, "Triggers", "Show triggers" },
-		    { feature_t::trigger_editor, "Triggers", "Trigger editor" },
 		    { feature_t::hud, "HUD", "HUD" },
 		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair" },
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
-		    { feature_t::recorded_partner, "Practice", "Recorded partner" },
 		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
 		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. A run keeps it on: only Practice mode can switch it off." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },

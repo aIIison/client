@@ -1708,7 +1708,7 @@ namespace p2sr::tests {
 				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
 				return std::string( settings::shown_section( info ) );
 			};
-			const bool moved = shown( "feature_noclip", "Practice" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
 			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
 			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "EHM" ) == settings::session_page && settings::section_page( "Trigger tools" ) == settings::session_page && settings::section_page( "Gameplay" ) == settings::session_page && settings::section_page( "Crosshair" ) == 2 &&
@@ -1871,14 +1871,14 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 18;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 26;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
+			     std::strcmp( config.info( config.find( "feature_trigger_view" ) )->m_section, "Triggers" ) == 0 && config.find( "feature_trigger_editor" ) == invalid_setting && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
 			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_chat_takeover" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting && config.find( "feature_fix_viewmodel" ) == invalid_setting &&
@@ -1909,12 +1909,12 @@ namespace p2sr::tests {
 			settings::SettingsModel session( config, true );
 			session.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			session.show_page( settings::session_page_id );
-			const settings::row_t* noclip = settings_row( session, "Noclip" );
-			ok                            = ok && noclip && noclip->m_locked;
+			const settings::row_t* funnel = settings_row( session, "Funnel into portals" );
+			ok                            = ok && funnel && funnel->m_locked;
 			client.mode                   = run_mode_t::practice;
 			session.rebuild( );
-			noclip = settings_row( session, "Noclip" );
-			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && session.toggle( config.find( "feature_noclip" ) );
+			funnel = settings_row( session, "Funnel into portals" );
+			ok     = ok && funnel && !funnel->m_locked && !funnel->m_note[ 0 ] && session.toggle( config.find( "feature_funnel_into_portals" ) );
 
 			// rows approved for runs have no note: the portal gun's shadow
 			// (#769, on Video since #1064) and the performance fixes (#580).

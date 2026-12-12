@@ -144,7 +144,7 @@ namespace p2sr::practice {
 	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest ) const {
 		char line[ 160 ];
 		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] %s is off: switch it on in Settings, under Practice", tool );
+			std::snprintf( line, sizeof( line ), "[p2sr] %s is switched off or couldn't start in this game session", tool );
 			say( print, context, line );
 			return false;
 		}

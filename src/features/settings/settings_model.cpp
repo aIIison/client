@@ -312,6 +312,10 @@ namespace p2sr::settings {
 	bool SettingsModel::in_section( const setting_info_t& info, const section_key_t& key ) const {
 		if( key.m_owner != info.m_owner || !listed( info ) )
 			return false;
+		if( key.m_owner == client_owner && key.m_section == run_section ) {
+			const session_row_t* row = find_session_row( info.m_name );
+			return row && row->m_shortcut;
+		}
 		if( key.m_owner == client_owner )
 			return key.m_section == shown_section( info );
 
@@ -319,6 +323,17 @@ namespace p2sr::settings {
 	}
 
 	void SettingsModel::add_settings( const std::string& owner, const std::string& section ) {
+		// the Session settings panel's shortcuts, in the panel's order.
+		if( owner == client_owner && section == run_section ) {
+			for( const session_row_t& row : session_rows ) {
+				const setting_id_t    setting = row.m_shortcut ? m_config.find( row.m_name ) : invalid_setting;
+				const setting_info_t* info    = m_config.info( setting );
+				if( info && listed( *info ) )
+					add_setting( setting, *info );
+			}
+			return;
+		}
+
 		const section_key_t key{ owner, section };
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
@@ -355,6 +370,17 @@ namespace p2sr::settings {
 			if( section_page( section ) == layout &&
 			    std::none_of( keys.begin( ), keys.end( ), [ section ]( const section_key_t& key ) { return key.m_section == section; } ) )
 				keys.push_back( { client_owner, section } );
+		}
+		// the Session settings panel's Run section: shortcuts to rows that stay
+		// in Settings, so their own section is elsewhere.
+		if( layout == session_page ) {
+			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+				const setting_info_t* info = m_config.info( setting );
+				if( info && listed( *info ) && in_section( *info, { client_owner, run_section } ) ) {
+					keys.push_back( { client_owner, run_section } );
+					break;
+				}
+			}
 		}
 		std::stable_sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
 			return section_rank( left.m_section.c_str( ) ) < section_rank( right.m_section.c_str( ) );

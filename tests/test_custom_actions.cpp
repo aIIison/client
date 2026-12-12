@@ -272,17 +272,17 @@ namespace p2sr::tests {
 			     list.add_step( wide, { step_kind_t::option, "volume", "250" } ) && list.press( wide, true ) == pressed_t::applied && bench->variables[ "cl_fov" ] == 140.0f &&
 			     bench->number( "test_size" ) == 10.0 && bench->variables[ "volume" ] == 1.0f;
 
-			// practice_only: noclip's row refuses in Run mode, and nothing is put back.
-			const std::uint32_t noclip = list.add( "Noclip" );
-			ok                         = ok && feature_info( feature_t::noclip ).m_run_status == run_status_t::practice_only && list.set_mode( noclip, mode_t::toggle ) &&
-			     list.add_step( noclip, { step_kind_t::setting, "feature_noclip", "0" } );
-			const bool noclip_before = bench->on( "feature_noclip" );
-			ok                       = ok && list.press( noclip, true ) == pressed_t::applied && bench->on( "feature_noclip" ) == noclip_before && list.press( noclip, true ) == pressed_t::restored &&
-			     bench->on( "feature_noclip" ) == noclip_before;
+			// practice_only: funnel's row refuses in Run mode, and nothing is put back.
+			const std::uint32_t funnel = list.add( "Funnel" );
+			ok                         = ok && feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only && list.set_mode( funnel, mode_t::toggle ) &&
+			     list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } );
+			const bool funnel_before = bench->on( "feature_funnel_into_portals" );
+			ok                       = ok && list.press( funnel, true ) == pressed_t::applied && bench->on( "feature_funnel_into_portals" ) == funnel_before && list.press( funnel, true ) == pressed_t::restored &&
+			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
 			// in Practice mode the same step sets it, and the toggle puts it back.
 			bench->mode = run_mode_t::practice;
-			ok          = ok && list.press( noclip, true ) == pressed_t::applied && !bench->on( "feature_noclip" ) && list.press( noclip, true ) == pressed_t::restored &&
-			     bench->on( "feature_noclip" ) == noclip_before;
+			ok          = ok && list.press( funnel, true ) == pressed_t::applied && !bench->on( "feature_funnel_into_portals" ) && list.press( funnel, true ) == pressed_t::restored &&
+			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
 			bench->mode = run_mode_t::run;
 
 			// a row limited to coop: the step sets the player's value, which
