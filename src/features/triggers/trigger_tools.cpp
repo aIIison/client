@@ -364,7 +364,7 @@ namespace p2sr::triggers {
 		if( !run_mode::require_practice( mode, editor_tool ) )
 			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
 		else
-			say( "The trigger editor is switched off: switch it on in Settings, under Practice." );
+			say( "The trigger editor is switched off." );
 
 		return false;
 	}

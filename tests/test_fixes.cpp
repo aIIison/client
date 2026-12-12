@@ -1957,7 +1957,8 @@ namespace p2sr::tests {
 		// off; heavy entities and the Steam logon fix are allowed and on by
 		// default. heavy entities has no Settings row, as it only corrects the
 		// game (#310); the Steam logon fix has one under Fixes, as the
-		// speedrun moderators asked (#1011). custom EHM is a practice tool.
+		// speedrun moderators asked (#1011). custom EHM is a practice tool, used by
+		// its key, so it has no row (#1088).
 		// Fixes serves them all.
 		bool test_server_fix_rows( ) {
 			struct row_t {
@@ -1972,7 +1973,7 @@ namespace p2sr::tests {
 			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, "Fixes", "Keep partners when Steam logon fails" },
 			    { feature_t::prevent_ehm, 0, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
-			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, "Practice", "Custom EHM" },
+			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, nullptr, nullptr },
 			    { feature_t::coop_spawn_fix, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};
 

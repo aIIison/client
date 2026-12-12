@@ -1,5 +1,7 @@
 #include "settings_layout.h"
 
+#include "session_rows.h"
+
 #include <cstring>
 #include <iterator>
 
@@ -38,12 +40,13 @@ namespace p2sr::settings {
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
 		    { "Movement", controls_page },
-		    // the Session settings panel's sections (#1079), in its order.
+		    // the Session settings panel's sections (#1079), in its order. Run
+		    // has the shortcuts to rows that stay in Settings (session_rows.h).
+		    { run_section, session_page },
 		    { "Gameplay", session_page },
 		    { "Savestates & bookmarks", session_page },
 		    { "EHM", session_page },
 		    { "Trigger tools", session_page },
-		    { "Ghost", session_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.
@@ -67,24 +70,16 @@ namespace p2sr::settings {
 		constexpr moved_t moved_settings[]{
 		    // rows that leave Settings for the Session settings panel (#1079).
 		    { "feature_funnel_into_portals", "Gameplay" },
-		    { "feature_noclip", "Gameplay" },
-		    { "feature_timescale", "Gameplay" },
 		    { "practice_timescale", "Gameplay" },
-		    { "feature_savestates", "Savestates & bookmarks" },
 		    { "savestate_slot", "Savestates & bookmarks" },
-		    { "feature_teleports", "Savestates & bookmarks" },
 		    { "bookmark_slot", "Savestates & bookmarks" },
-		    { "feature_pb_ghost", "Ghost" },
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
-		    { "feature_segment_loops", "Segment loops" },
 		    { "split_loop_start", "Segment loops" },
 		    { "split_loop_end", "Segment loops" },
-		    { "feature_custom_ehm", "EHM" },
 		    { "feature_prevent_ehm", "EHM" },
 		    { "ehm_slot", "EHM" },
 		    { "ehm_serial", "EHM" },
-		    { "feature_recorded_partner", "Recorded partner" },
 		    { "recorded_partner_robot", "Recorded partner" },
 		    { "recorded_partner_reach", "Recorded partner" },
 		    { "recorded_partner_cue", "Recorded partner" },

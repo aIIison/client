@@ -517,6 +517,41 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1088: a tool that does nothing until the player uses it (a bind, a
+		// key or a button) has no on/off row. a saved file that still has an
+		// old switch off loads, the tool stays at its default, Run mode keeps
+		// the practice ones off, and p2sr_status still lists every one.
+		bool test_client_invoked_tools_no_row( ) {
+			const TempFolder temp{ "client_invoked_tools" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_noclip = 0\nfeature_trigger_editor = 0\nfeature_savestates = 0\nfeature_recorded_partner = 0\n" );
+
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			std::string status;
+			client.print_status(
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += line;
+				    *static_cast< std::string* >( context ) += '\n';
+			    },
+			    &status );
+			bool ok = client.mode( ) == run_mode_t::run;
+			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops, feature_t::custom_ehm,
+			                               feature_t::trigger_editor, feature_t::recorded_partner } ) {
+				char name[ 48 ];
+				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
+				ok = ok && !settings::FeatureSettings::listed( which ) && client.config( ).find( name ) == invalid_setting && client.feature( which ) == feature_info( which ).m_default &&
+				     !client.feature_active( which ) && status.find( std::string( "   " ) + feature_info( which ).m_name + " " ) != std::string::npos;
+			}
+			// the switches that change something on their own stay.
+			ok = ok && settings::FeatureSettings::listed( feature_t::trigger_view ) && settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
+			     settings::FeatureSettings::listed( feature_t::prevent_ehm ) && settings::FeatureSettings::listed( feature_t::pb_ghost );
+			client.shutdown( );
+			return ok;
+		}
+
 		// #424: Settings lists player choices only. what the client keeps for
 		// itself (the menu's last chamber, the Practice screen's last map, the
 		// Steam ID the boards follow, the kept FPS cap) and the boards'
@@ -1296,6 +1331,7 @@ namespace p2sr::tests {
 		    { "client_feature_command", test_client_feature_command },
 		    { "client_newer_dxvk", test_client_newer_dxvk },
 		    { "client_chat_always", test_client_chat_always },
+		    { "client_invoked_tools_no_row", test_client_invoked_tools_no_row },
 		    { "client_settings_rows", test_client_settings_rows },
 		    { "client_console_details", test_client_console_details },
 		    { "client_trigger_view_default", test_client_trigger_view_default },
