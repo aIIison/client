@@ -181,6 +181,9 @@ namespace p2sr::sandbox {
 		actions.m_partner_offered  = []( void* ) {
             return true;
 		};
+		actions.m_own_id = []( void* ) {
+			return std::strtoull( sample_profile, nullptr, 10 );
+		};
 		// every runner has a picture but the ninth, whose Steam has none.
 		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& out ) {
 			if( id % 9 == 0 )

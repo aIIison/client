@@ -230,6 +230,7 @@ namespace p2sr::cm {
 		void build_board( );
 		void build_spark( const cm_map_t& map );
 		void fill_board_rows( );
+		void show_own_avatar( );
 		void reset_board_cursor( );
 		void refresh_boards( );
 
@@ -287,6 +288,7 @@ namespace p2sr::cm {
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
+		std::uint64_t                                           m_own_id{ };            // the player's SteamID64; never logged
 		AvatarCache                                             m_avatars;              // the board's runners' pictures, while it is open
 		char                                                    m_board_head[ 64 ]{ };  // "2311 runs on the board"
 		char                                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is

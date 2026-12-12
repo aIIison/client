@@ -338,7 +338,8 @@ namespace p2sr::cm {
 		// Steam is asked for the runners' pictures now, once each (the panel's
 		// rows cover Top and Around me).
 		m_avatars.set_source( browser.m_avatar, browser.m_context );
-		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
+		m_own_id = browser.m_own_id ? browser.m_own_id( browser.m_context ) : 0;
+		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count, m_own_id );
 
 		// the run's place, whichever view shows.
 		finish_board_row_t around[ max_finish_board_rows ];
@@ -355,6 +356,15 @@ namespace p2sr::cm {
 			copy_text( m_board_note, m_panel.m_note );
 	}
 
+	// the rows' pictures; this run's row shows the player's own.
+	void CmFinishScreen::show_own_avatar( ) {
+		for( std::size_t row = 0; row < m_board_count; ++row ) {
+			if( m_board_rows[ row ].m_run )
+				m_board_rows[ row ].m_ids[ 0 ] = m_own_id;
+		}
+		show_row_avatars( m_avatars, m_board_rows.data( ), m_board_count );
+	}
+
 	// the shown view's rows, with the cursor on this run (Around me) or the
 	// player's own place.
 	void CmFinishScreen::fill_board_rows( ) {
@@ -364,7 +374,7 @@ namespace p2sr::cm {
 			std::int32_t rank{ };
 			m_board_count = build_around_rows( m_panel, m_view.m_ticks, m_view.m_new_pb, m_board_rows.data( ), m_board_rows.size( ), rank );
 		}
-		show_row_avatars( m_avatars, m_board_rows.data( ), m_board_count );
+		show_own_avatar( );
 		m_has_board = m_board_count > 0;
 		reset_board_cursor( );
 	}
@@ -651,7 +661,7 @@ namespace p2sr::cm {
 		}
 		screen->refresh_boards( );
 		if( screen->m_avatars.tick( event.m_frame_time ) ) {
-			show_row_avatars( screen->m_avatars, screen->m_board_rows.data( ), screen->m_board_count );
+			screen->show_own_avatar( );
 			screen->publish( );
 		}
 		if( !screen->m_holding || !actions.m_paused )

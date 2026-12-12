@@ -110,15 +110,18 @@ namespace p2sr {
 	};
 
 	// board rows (anything with m_ids[ 2 ] and m_avatars[ 2 ][ ]): asks for
-	// the pictures of the runners listed now. true when a picture became ready.
+	// the pictures of the runners listed now, and of extra (0: none). true when a picture became ready.
 	template < typename row_t >
-	bool request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count ) {
+	bool request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count, std::uint64_t extra = 0 ) {
 		std::array< std::uint64_t, AvatarCache::capacity > ids{ };
 		std::size_t                                        listed = 0;
 		for( std::size_t row = 0; row < count; ++row ) {
 			for( std::size_t runner = 0; runner < 2 && listed < ids.size( ); ++runner )
 				ids[ listed++ ] = rows[ row ].m_ids[ runner ];
 		}
+
+		if( listed < ids.size( ) )
+			ids[ listed++ ] = extra;
 
 		return cache.request( ids.data( ), listed );
 	}

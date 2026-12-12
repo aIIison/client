@@ -85,6 +85,9 @@ namespace p2sr::cm {
 		// m_partner_offered false, hides the button.
 		bool ( *m_practice_partner )( void* context, const char* map, std::int32_t row ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+		// the player's own SteamID64, for their picture on the finish screen's
+		// "This run" row; null or 0 leaves the neutral square.
+		std::uint64_t ( *m_own_id )( void* context ){ };
 		// a runner's Steam picture (MatchLobby::avatar), for the board's
 		// rows (#1091); null leaves the neutral squares.
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
