@@ -181,7 +181,7 @@ namespace p2sr::cm {
 			std::int32_t first{ };
 			if( argument_number( arguments, count, first ) && screen->m_open && first != screen->m_first ) {
 				screen->show_window( first );
-				screen->publish( );
+				screen->publish_rows( );
 			}
 		} );
 		event( "play_selected", []( void* context, const char* const*, std::size_t ) {
@@ -351,6 +351,16 @@ namespace p2sr::cm {
 	void CmFinishScreen::publish( ) {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// a scroll or an arrived picture changes the board's rows and window
+	// only: the rest of the model isn't read again (#1097).
+	void CmFinishScreen::publish_rows( ) {
+		if( !m_sources.m_ui || m_model == invalid_model )
+			return;
+
+		m_sources.m_ui->dirty( m_model, "board_rows" );
+		m_sources.m_ui->dirty( m_model, "board_first" );
 	}
 
 	void CmFinishScreen::notice( const char* text ) {
@@ -646,9 +656,12 @@ namespace p2sr::cm {
 			return;
 		}
 		screen->refresh_boards( );
-		if( screen->m_avatars.tick( event.m_frame_time ) ) {
+		// the pictures that arrived show with the next rows the list binds,
+		// or once it settles.
+		screen->m_avatars.tick( event.m_frame_time );
+		if( screen->m_avatars.take_arrivals( ) ) {
 			screen->show_avatars( );
-			screen->publish( );
+			screen->publish_rows( );
 		}
 		if( !screen->m_holding || !actions.m_paused )
 			return;

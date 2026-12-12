@@ -235,6 +235,7 @@ namespace p2sr::cm {
 
 	private:
 		void          publish( );
+		void          publish_rows( );
 		void          notice( const char* text );
 		void          resume( );
 		void          move_column( std::int32_t step );

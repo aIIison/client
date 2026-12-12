@@ -47,6 +47,7 @@ namespace p2sr {
 		// pictures cost well under a millisecond, and a full board window
 		// (64 runners) loads in 16 frames.
 		static constexpr std::size_t loads_per_tick{ 4 };
+		static constexpr float       settle_seconds{ 0.1f };
 		// a picture Steam is fetching is asked for again after retry_delay( tries
 		// so far ) seconds: quickly at first, then every few seconds (a cold
 		// fetch of many strangers' pictures takes Steam a while), and given up
@@ -103,6 +104,13 @@ namespace p2sr {
 		// for it returns at once.
 		bool tick( float seconds );
 
+		// true once when pictures arrived since the last request (or the
+		// last true), none is due now and the list wasn't requested for
+		// settle_seconds: the list shows them then. a list that scrolls
+		// shows its pictures as it binds new rows, and once it stops, a
+		// burst of pictures costs it one update, never one a frame.
+		bool take_arrivals( ) noexcept;
+
 		// the source a row's img shows ("?p2sr/image/..."); empty while the
 		// placeholder shows.
 		const char* source( std::uint64_t id ) const noexcept;
@@ -138,6 +146,9 @@ namespace p2sr {
 		std::array< entry_t, capacity > m_entries{ };
 		std::size_t                     m_count{ };
 		std::size_t                     m_waiting{ };  // entries Steam is still to answer
+		std::size_t                     m_due_now{ };  // of them, due now
+		float                           m_quiet{ };    // seconds since the last request
+		bool                            m_arrived{ };  // pictures became ready since the last request or take_arrivals
 		std::uint32_t                   m_requests{ };
 		inline static std::uint32_t     m_serial{ };   // image names are shared across screens on the game thread
 		avatar_t                        m_scratch{ };  // what Steam copies a picture into

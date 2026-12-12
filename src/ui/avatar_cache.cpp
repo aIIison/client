@@ -89,15 +89,21 @@ namespace p2sr {
 		m_entries = kept;
 		m_count   = kept_count;
 		m_waiting = pending( );
+		m_due_now = m_waiting;
+		m_quiet   = 0.0f;
+		m_arrived = false;
 	}
 
 	bool AvatarCache::tick( float seconds ) {
-		if( m_waiting == 0 )
+		if( m_waiting == 0 && !m_arrived )
 			return false;
+
+		m_quiet += seconds;
 
 		bool        arrived = false;
 		std::size_t loads   = 0;
 		std::size_t waiting = 0;
+		std::size_t due     = 0;
 		for( std::size_t at = 0; at < m_count; ++at ) {
 			entry_t& entry = m_entries[ at ];
 			if( entry.m_status != avatar_status_t::pending )
@@ -110,10 +116,21 @@ namespace p2sr {
 				arrived = load( entry ) || arrived;
 			}
 			waiting += entry.m_status == avatar_status_t::pending ? 1 : 0;
+			due += entry.m_status == avatar_status_t::pending && entry.m_due <= 0.0f ? 1 : 0;
 		}
 
 		m_waiting = waiting;
+		m_due_now = due;
+		m_arrived = m_arrived || arrived;
 		return arrived;
+	}
+
+	bool AvatarCache::take_arrivals( ) noexcept {
+		if( !m_arrived || m_due_now > 0 || m_quiet < settle_seconds )
+			return false;
+
+		m_arrived = false;
+		return true;
 	}
 
 	const char* AvatarCache::source( std::uint64_t id ) const noexcept {
@@ -130,6 +147,8 @@ namespace p2sr {
 			drop( m_entries[ at ] );
 		m_count   = 0;
 		m_waiting = 0;
+		m_due_now = 0;
+		m_arrived = false;
 	}
 
 	std::size_t AvatarCache::pending( ) const noexcept {

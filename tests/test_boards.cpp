@@ -259,6 +259,9 @@ namespace p2sr::tests {
 			}
 			paced = paced && frames == 64 / AvatarCache::loads_per_tick && cache.ready( ) == 64 && log.m_images == 64;
 
+			// the list shows the burst once it settled, in one update.
+			const bool shown = cache.take_arrivals( ) && !cache.take_arrivals( );
+
 			// idle: nothing waits, nothing is asked.
 			const std::int32_t settled = log.asks( );
 			const bool         idle    = !cache.tick( 1.0f ) && log.asks( ) == settled;
@@ -266,7 +269,8 @@ namespace p2sr::tests {
 			// the in-view runners are asked for first, in the list's order.
 			cache.request( ids.data( ) + 100, 8 );
 			cache.tick( 0.0f );
-			const bool order = log.m_asks[ 101 ] == 1 && log.m_asks[ 104 ] == 1 && log.m_asks[ 105 ] == 0;
+			// a list just bound shows them later, with its next rows or once it settles.
+			const bool order = log.m_asks[ 101 ] == 1 && log.m_asks[ 104 ] == 1 && log.m_asks[ 105 ] == 0 && !cache.take_arrivals( );
 
 			// scrolled on: the next window's pictures, the earlier ones kept
 			// while there is room; never more than capacity, the longest
@@ -294,7 +298,7 @@ namespace p2sr::tests {
 			const bool dropped = cache.source( 401 )[ 0 ] == '\0' && cache.pending( ) == 1;
 
 			cache.release( );
-			return paced && idle && order && capped && kept && waiting && dropped && log.m_images == 0;
+			return paced && shown && idle && order && capped && kept && waiting && dropped && log.m_images == 0;
 		}
 
 		// the row window (#1092, #1097): which window of a long list stays bound as it scrolls.

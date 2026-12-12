@@ -362,7 +362,7 @@ namespace p2sr::cm {
 			return;
 
 		fill_board( first );
-		publish( );
+		publish_rows( );
 	}
 
 	// the list scrolls to the place (centred, or just into view when
@@ -437,12 +437,15 @@ namespace p2sr::cm {
 		}
 	}
 
-	bool ChamberPanel::tick( float seconds ) {
-		if( !m_avatars.tick( seconds ) )
-			return false;
+	// the pictures that arrived show with the next rows the list binds, or
+	// once it settles: one update of the rows, never one a frame.
+	void ChamberPanel::tick( float seconds ) {
+		m_avatars.tick( seconds );
+		if( !m_avatars.take_arrivals( ) )
+			return;
 
 		show_avatars( );
-		return true;
+		publish_rows( );
 	}
 
 	void ChamberPanel::show_avatars( ) {
@@ -505,6 +508,16 @@ namespace p2sr::cm {
 	void ChamberPanel::publish( ) {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// a scroll or an arrived picture changes the board's rows and window
+	// only: the rest of the screen's model isn't read again (#1097).
+	void ChamberPanel::publish_rows( ) {
+		if( !m_sources.m_ui || m_model == invalid_model )
+			return;
+
+		m_sources.m_ui->dirty( m_model, "board_rows" );
+		m_sources.m_ui->dirty( m_model, "panel_window" );
 	}
 
 	void ChamberPanel::notice( const char* text ) {

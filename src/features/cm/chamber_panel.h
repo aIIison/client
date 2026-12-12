@@ -177,10 +177,10 @@ namespace p2sr::cm {
 
 		// builds the panel again when the boards answered since; true when it did.
 		bool update( );
-		// seconds since the last frame, while the panel shows: asks again for
-		// the board's pictures Steam is still fetching, and shows the ones
-		// that arrived; true when a row changed, so the screen publishes.
-		bool          tick( float seconds );
+		// seconds since the last frame, while the panel shows: asks Steam
+		// for the board's pictures, a few a frame (AvatarCache), and shows
+		// the ones that arrived, marking only the board's rows changed.
+		void          tick( float seconds );
 		std::uint32_t board_revision( ) const;
 
 		// the boards' times as the chamber table reads them, so a screen
@@ -310,6 +310,7 @@ namespace p2sr::cm {
 		void         read_toggles( );
 		void         read_comparison( );
 		void         publish( );
+		void         publish_rows( );
 		void         show_avatars( );
 		void         read_friends( );
 		void         mark_friends( );

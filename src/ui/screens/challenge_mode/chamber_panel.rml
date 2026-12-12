@@ -15,8 +15,8 @@
 	(ui/row_window.h) binds board_rows, the places from the window's first
 	on, and spacers stand in for the rest of its total; its jump and serial
 	scroll it to a place (My PB, WR, the keyboard's row). panel_window is
-	one row of those values (cm::board_window_t), repeated once by each
-	element that reads it.
+	one row of those values (cm::board_window_t): the list and each jump
+	are repeated once over it.
 	Each place is one line (theme/board.rcss) with Watch (its demo) and
 	Video (its page in the browser); a coop run's players sit side by
 	side, each with their own Watch (#714), and board_coop shows the robots'
@@ -106,9 +106,9 @@
 				<span class="atlas">Atlas (blue)</span>
 				<span class="pbody">P-body (orange)</span>
 			</div>
-			<div class="board-list">
-				<row-window data-for="win : panel_window" data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-attrif-nearest="win.nearest" data-event-windowchange="scroll_panel(ev.first)"/>
-				<div class="board-spacer" data-for="win : panel_window" data-style-height="(win.first * 34) + 'dp'"/>
+			<div class="board-list" data-for="win : panel_window">
+				<row-window data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-attrif-nearest="win.nearest" data-event-windowchange="scroll_panel(ev.first)"/>
+				<div class="board-spacer" data-style-height="(win.first * 34) + 'dp'"/>
 				<div data-for="entry : board_rows" class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
 					<span class="mono board-rank">{{ entry.rank }}</span>
 					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/check.tga"/></div></div><span class="board-name">{{ entry.name }}</span></div>
@@ -132,7 +132,7 @@
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 				</div>
-				<div class="board-spacer" data-for="win : panel_window" data-style-height="((win.total - win.first - board_rows.size) * 34) + 'dp'"/>
+				<div class="board-spacer" data-style-height="((win.total - win.first - board_rows.size) * 34) + 'dp'"/>
 			</div>
 		</div>
 
