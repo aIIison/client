@@ -362,6 +362,32 @@ namespace p2sr::game {
 		std::ptrdiff_t sfx_flags{ };
 		std::uint8_t   sfx_ui_sound{ };
 
+		// dialogue_mute (#1060, docs/re/dialogue_mute.md): the mixer's paint
+		// of one channel list (cdecl: the list, the end time as two halves,
+		// the list's kind, the sample rate and its divisor), detoured to mix
+		// the muted mix groups' channels at no volume; the mix groups' duck
+		// and layer trigger update (cdecl, no arguments), detoured so those
+		// channels trigger nothing; and S_GetMixGroupIndex, whose direct call
+		// at xref_sound_mixgroup_index_find is the lookup of a mix group's id
+		// by name without the warning (-1 when there is none). Both detours'
+		// callers hold the mixer's mutex (sound_stop_all's). A channel's
+		// volumes are channel_volume_count floats at channel_volumes (the
+		// targets, then the current ones), its mix group ids
+		// channel_mixgroup_count ints at channel_mixgroups (-1: none), and
+		// the volume the duck update sums at channel_duck_volume. null: not
+		// known on this OS, and the row stays off.
+		const char*    sound_mix_channels{ };
+		std::size_t    sound_mix_channels_prologue{ };
+		const char*    sound_duck_update{ };
+		std::size_t    sound_duck_update_prologue{ };
+		const char*    sound_mixgroup_index{ };
+		std::ptrdiff_t xref_sound_mixgroup_index_find{ };
+		std::ptrdiff_t channel_volumes{ };
+		std::size_t    channel_volume_count{ };
+		std::ptrdiff_t channel_mixgroups{ };
+		std::size_t    channel_mixgroup_count{ };
+		std::ptrdiff_t channel_duck_volume{ };
+
 		// the world overlay against the scene's depth (#408,
 		// docs/re/world_overlay.md): CViewRender::RenderView's direct call of
 		// DrawViewModels (client), right after the world and its entities are

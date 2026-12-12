@@ -1,0 +1,124 @@
+# Dialogue mute: the mixer's channel paint, ducking and mix groups
+
+The `dialogue_mute` row (#1060) silences the voice lines' mix groups at the engine's mixer. Values:
+`src/engine/engine_signatures.h` (`sound_mix_channels`, `sound_duck_update`, `sound_mixgroup_index`,
+`channel_*`), set in `src/engine/signatures_windows.cpp` and `signatures_linux.cpp`; the code is
+`src/engine/mixgroup_mute.cpp`, the group names `src/features/dialogue_mute/dialogue_mute.h`.
+
+Found with IDA (idalib) on copies of the installed binaries, with the p2decompiled Ghidra export of
+engine.dll for names. Every signature was checked to match exactly once in its module
+(`find_bytes`); `tests/test_engine.cpp` (`mixgroup_mute_signatures`) holds the recorded bytes of
+each match.
+
+| OS | File | SHA-256 |
+|---|---|---|
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
+
+## How the mixer treats a voice line
+
+- **Mix groups.** `scripts/soundmixers.txt` assigns every sound a set of mix groups by its file
+  path (`vo/glados/` → `gladosVO`, `vo/wheatley/` → `wheatleyVO`, …). When a sound starts, the
+  channel stores up to 8 mix group ids (ints at channel + `0xbc`, -1 for none). The current mixer's
+  per-group volume, mute and solo (what `snd_setmixer` sets) scale the channel's volume when it is
+  spatialized (per update, `SND_Spatialize`).
+- **Volumes.** A `channel_t` (0x14c bytes, 128 of them in the array S_StopAllSounds names) keeps 24
+  floats at `0x18`: 12 target volumes, then the 12 current ones the mixer ramps. The final scalar
+  volume is at `0xe0`.
+- **The low-volume check frees a quiet line.** Before painting, the mixer builds its channel list
+  (Windows 0x10031df0 in the p2decompiled export). A channel whose 24 volumes are all at most 1
+  (truncated to int) and whose sound isn't looping is freed (`S_FreeChannel`) unless its mixer asks
+  to keep it, and then it is skipped, not painted, so its position stands still. So turning a
+  group's volume down to silence (0) can't keep the line running. srconfigs' route stops short of
+  that: at `snd_setmixer gladosVO vol 0.01` a GLaDOS line still plays at a level of 4 of 255
+  (`snd_print_channels` in `tests/game/dialogue_mute.cfg`), quiet but not silent, and comes back
+  when the volume does.
+- **Painting.** `MIX_PaintChannels` calls the paint of one channel list for each rate and kind
+  (`sound_mix_channels`). For each listed channel it calls its mixer's MixDataToDevice (which reads
+  the channel's volumes) or, for a channel the list marks inaudible, SkipSamples; either advances
+  the sound. A mixer that has finished frees the channel there.
+- **Ducking and layers.** After painting, the duck update (`sound_duck_update`) sums the final
+  volume (`0xe0`) of every active channel into each of its mix groups, ducks groups marked "is
+  ducked" under groups that "cause ducking", and sets each mix layer's amount from its trigger
+  groups' sums (`LayerTriggers`: the `*VOLayer` layers duck music and ambience under each voice;
+  `inTBeamLayer`, `gelBounceLayer`, `mstrLayer` and others are triggered by non-voice groups).
+  `snd_disable_mixer_duck 1` skips the whole update, so it also stops the tractor beam, gel and
+  music layers.
+- **Lock.** Both the paint and the duck update run with the mixer's CThreadMutex held (the one
+  S_StopAllSounds locks; `S_Update_` and the sound thread's loop both lock it around
+  `MIX_PaintChannels`, the debug display and the duck update).
+
+## What the mute does
+
+While the row is on, both functions are detoured, installed and removed with the mixer's mutex
+held:
+
+- **Paint:** every listed channel in a muted group (a playing channel whose mix group ids include
+  one of the resolved ids) has its 24 volumes copied out and zeroed, the original paint runs, and
+  the volumes go back to every channel still playing the same sound. The low-volume check ran
+  before with the real volumes, so the channel stays in the list and is painted: its mixer advances
+  through the sound at volume 0. Spatialization, scenes, captions, lip sync (read from the sound
+  data, not the volume), the game's active sounds list and the next frame's checks all see the
+  volumes the engine computed. Switching the row off mid-line paints the rest of the line from
+  where it is now.
+- **Duck update:** each active channel in a muted group reads 0 at `0xe0` for the call, so it adds
+  nothing to its groups' sums: the voice layers and voice ducking stay at rest, and every other
+  group's triggers work as before.
+- **Groups:** the names in `dialogue_mute.h` are looked up with the function S_GetMixGroupIndex
+  calls (the warning-free lookup; -1 when a name isn't a group), when the row goes on, and again
+  every 512 paints while none was found.
+
+## Signatures
+
+### The paint of one channel list
+
+cdecl: the channel list (an int count, then int16 channel indices at +4), the end time as two
+32-bit halves, the list's kind (0 to 2), the sample rate and its divisor.
+
+- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75
+  10 1B 35 ? ? ? ? 99 52 50 56 51 E8` (the prologue, `0xAC44 / divisor` and the 64-bit time
+  difference). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
+- Linux `0x2fd100`: `55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3 0F 7E 45 0C 89 45 CC 85 C0 0F 85 ? ? ?
+  ? F3 0F 7E 0D ? ? ? ? B8 44 AC 00 00 99 F7 7D 1C` (prologue, the VProf check, the same division).
+  Detour prologue 9: `push ebp; mov ebp, esp; push edi; push esi; push ebx; sub esp, 2Ch`.
+- Found from the string `MIX_PaintChannels` (its ETW and VProf scopes): its callee (Windows
+  0x10031810, Linux 0x2fd860) calls this function for each rate (0x2B11, 0x5622, 0xAC44). Its loop
+  indexes the channel array with `imul …, 14Ch`, tests the channel's flags at `0x148`, calls the
+  mixer at channel + `0xc` (slots 1 and 2 on Windows; one later on Linux, after the destructor pair),
+  and frees a finished channel.
+
+### The duck and layer trigger update
+
+cdecl, no arguments.
+
+- Windows `0x100333c0`: `55 8B EC A1 ? ? ? ? 81 EC 98 01 00 00 83 78 30 00 0F 85`; the moved bytes are
+  `push ebp; mov ebp, esp; mov eax, [snd_disable_mixer_duck's parent]` (8; absolute address).
+- Linux `0x300a20`: `A1 ? ? ? ? 8B 40 30 85 C0 0F 85 ? ? ? ? 55 57 56 53 81 EC B8 01 00 00`; prologue
+  8: `mov eax, [parent]; mov eax, [eax+30h]`.
+- Found as a reader of the ConVar `snd_disable_mixer_duck` (Windows 0x104cd830, registered at
+  0x1032ca70; Linux 0xa384a0): of its three readers it is the one that loops the active channel list
+  summing the volume at channel + `0xe0` into the mix groups and then over the 16 mix layers (0x884
+  bytes each on Linux) setting their amounts. Its callers are `S_Update_` (Windows 0x100106d0) and
+  the sound thread (0x100138f0), both inside the mixer mutex, right after `MIX_PaintChannels`.
+
+### The mix group lookup
+
+- Windows `0x10033be0` (S_GetMixGroupIndex): `55 8B EC 56 8B 75 08 56 E8 ? ? ? ? 83 C4 04 83 F8 7F 76
+  ? 56 68`, the call at `+0x08` to 0x10032a00.
+- Linux `0x301ba0`: `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3`, the
+  call at `+0x09` to 0x301b30.
+- Found from its only string, "Error: MixGroup %s cannot be resolved!". The callee (cdecl, the name)
+  walks the group rules (0x78 bytes each, the name at +0, the group id at +0x20) and returns the id,
+  or -1; S_GetMixGroupIndex adds the DevWarning for ids above 127.
+
+### Channel layout
+
+The channel array, its count and the active list come from `sound_stop_all` (see
+[modpacks.md](modpacks.md)). Offsets, the same on both OSes:
+
+| Field | Offset | Evidence |
+|---|---|---|
+| CSfxTable* | `0x8` | `sdk::channel_t::sfx` |
+| volumes, 24 floats | `0x18` | the low-volume check reads `+0x18` and `+0x48` 12 times; the start-of-sound check (Linux 0x2d9360) the same |
+| mix group ids, 8 ints | `0xbc` | the per-channel mix volume (Windows 0x10034010, Linux 0x301630) loops `a1 + 188` to `a1 + 220` |
+| final volume | `0xe0` | written at the end of SND_Spatialize (Linux 0x2d5cd6); summed by the duck update (`dword_9F0CC0 = channels + 0xe0` on Linux) |

@@ -6,6 +6,7 @@
 #include "coop_spawn.h"
 #include "crosshair_scale.h"
 #include "detour.h"
+#include "dialogue_mute/dialogue_mute.h"
 #include "display_handover.h"
 #include "engine_signatures.h"
 #include "entity_serials.h"
@@ -1383,6 +1384,16 @@ namespace p2sr::tests {
 			       engine.player_view_model == 0xe1c && engine.player_active_weapon == 0x874 && engine.weapon_set_view_model_slot == 256;
 		}
 
+		// #1060: the dialogue mute row: off by default, pending approval (it
+		// differs from srconfigs' approved route), served by Fixes and in the
+		// Audio page's Volume section; its groups are srconfigs' six.
+		bool test_dialogue_mute_row( ) {
+			const auto& row = feature_info( feature_t::dialogue_mute );
+			return row.m_default == 0 && row.m_maximum == 1 && row.m_run_status == run_status_t::pending_approval && row.m_group == feature_group_t::client &&
+			       fixes_row( static_cast< std::size_t >( feature_t::dialogue_mute ) ) && settings::FeatureSettings::listed( feature_t::dialogue_mute ) &&
+			       dialogue_mute::mixgroup_count == 6 && std::strcmp( dialogue_mute::mixgroups[ 1 ], "gladosVO" ) == 0;
+		}
+
 		// #546: the entry patch's edges, the shadow and restore decisions, and
 		// the rows: the two options off by default, pending approval and in
 		// the Portal gun section of the settings; the fix on, allowed and not
@@ -2395,6 +2406,7 @@ namespace p2sr::tests {
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
+		    { "fixes_dialogue_mute_row", test_dialogue_mute_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },
 		    { "fixes_entity_serials", test_entity_serials },

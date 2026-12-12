@@ -170,15 +170,21 @@ namespace p2sr::tests {
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch (none since #769, even with every row on: the modpacks row
-		// has its own reason), and a line for something it can't name.
+		// switch (with every row on, only dialogue_mute since #1060: the
+		// modpacks row has its own reason), and a line for something it can't
+		// name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "dialogue_mute" ) && lines[ 0 ].m_can_fix &&
+			          lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::dialogue_mute );
+
+			setup = stock_setup( bit( reason_t::fixes ) );
+			count = lines_for( setup, lines );
+			ok    = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
 
 			// in practice mode practice_only rows don't count as pending.
 			setup = stock_setup( bit( reason_t::practice ) );
