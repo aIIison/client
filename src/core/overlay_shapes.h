@@ -106,7 +106,7 @@ namespace p2sr {
 			float        m_height;
 			float        m_shift;
 			bool         m_placed;
-			std::uint8_t m_group;
+			std::uint8_t m_group = 0;
 		};
 
 		// lays boxes out in order, the first with the most say: each moves
