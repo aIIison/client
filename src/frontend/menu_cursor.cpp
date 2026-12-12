@@ -3,6 +3,7 @@
 #include "console.h"
 #include "engine_signatures.h"
 #include "frontend_interface.h"
+#include "interfaces/client.h"
 #include "interfaces/input_stack.h"
 
 #include <cstddef>
@@ -67,6 +68,10 @@ namespace p2sr {
 		m_input_stack->SetCursorVisible( m_input_context, true );
 		m_input_stack->SetMouseCapture( m_input_context, false );
 		m_input_stack->EnableInputContext( m_input_context, false );
+
+		// the client's IN_ClearStates, for the mouse look (see enable); a
+		// game without it keeps the old handover.
+		m_client = engine.client_clear_input_slot ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module ) : nullptr;
 		return true;
 	}
 
@@ -75,6 +80,14 @@ namespace p2sr {
 			return;
 
 		m_input_stack->EnableInputContext( m_input_context, enabled );
+
+		// the game's mouse look doesn't know the cursor was free: it counted
+		// the cursor's distance from the window's centre as turning and
+		// applied it when the mouse came back, so the view snapped. the
+		// client's IN_ClearStates throws that movement away and puts the
+		// cursor back at the centre.
+		if( m_client )
+			m_client->IN_ClearStates( );
 	}
 
 	void MenuCursor::status( char* buffer, std::size_t size ) const noexcept {
