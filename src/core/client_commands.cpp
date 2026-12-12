@@ -167,6 +167,33 @@ namespace p2sr {
 				const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.m_boards.be_row( map, row );
 				console_print( ok ? "[p2sr] test you: %s on the board of %s\n" : "[p2sr] test you: no row %s on the board of %s yet\n", command.Arg( 1 ), map[ 0 ] ? map : "no map" );
 			} );
+		// p2sr_test_board_pictures [map]: with a map, opens the challenge mode
+		// browser on that chamber's Board tab; either way says how many rows
+		// of the board show now and how many show a Steam picture
+		// (tests/game/board_avatars.cfg, #1091).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_board_pictures", "Open the browser's Board tab on a chamber and count its rows' pictures (test mode only): p2sr_test_board_pictures [map].", []( const sdk::CCommand& command ) {
+				if( command.ArgC( ) > 1 ) {
+					const std::int32_t index = cm::map_index( command.Arg( 1 ) );
+					if( index < 0 || !g_client.m_cm.open( ) ) {
+						console_print( "[p2sr] board pictures: couldn't open the browser on %s\n", command.Arg( 1 ) );
+						return;
+					}
+					g_client.m_cm.select_chamber( index );
+					g_client.m_cm.panel( ).show_board( true );
+				}
+
+				const boards::board_panel_t& board = g_client.m_cm.panel( ).board_panel( );
+				unsigned                     known{ };
+				unsigned                     pictures{ };
+				for( std::size_t row = 0; row < board.m_count; ++row ) {
+					for( std::size_t runner = 0; runner < 2; ++runner ) {
+						known += board.m_rows[ row ].m_ids[ runner ] != 0 ? 1u : 0u;
+						pictures += board.m_rows[ row ].m_avatars[ runner ][ 0 ] ? 1u : 0u;
+					}
+				}
+				console_print( "[p2sr] board pictures: %u rows, %u runners with a Steam id, %u with a picture\n", static_cast< unsigned >( board.m_count ), known, pictures );
+			} );
 		// p2sr_test_capture <name>: the next frame as the player sees it, the
 		// client's drawing included, into <user data>/logs/<name>.bmp, so a
 		// game test can show a look without a screenshot of anyone's screen

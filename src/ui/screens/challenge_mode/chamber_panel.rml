@@ -101,15 +101,15 @@
 				<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
 				<div class="board-row" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
 					<span class="mono board-rank">{{ entry.rank }}</span>
-					<span class="board-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
+					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><img class="appear" data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div><span class="board-name">{{ entry.name }}</span></div>
 					<div class="board-players swap" data-class-hidden="!entry.coop">
 						<div class="board-player" data-class-atlas="entry.roles">
-							<div class="board-avatar"/>
+							<div class="board-avatar"><img class="appear" data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div>
 							<span class="board-name">{{ entry.runner }}</span>
 							<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 						</div>
 						<div class="board-player" data-class-pbody="entry.roles">
-							<div class="board-avatar"/>
+							<div class="board-avatar"><img class="appear" data-if="entry.partner_avatar != ''" data-attr-src="entry.partner_avatar"/></div>
 							<span class="board-name">{{ entry.partner }}</span>
 							<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 2" data-event-click="watch_run(entry.row, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 						</div>

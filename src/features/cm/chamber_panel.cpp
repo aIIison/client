@@ -38,6 +38,8 @@ namespace p2sr::cm {
 		    { "roles", ui_value_t::toggle, offsetof( boards::board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 0 ] ), sizeof( boards::board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ), sizeof( boards::board_row_t::m_runners[ 1 ] ) },
+		    { "avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 0 ] ), sizeof( boards::board_row_t::m_avatars[ 0 ] ) },
+		    { "partner_avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 1 ] ), sizeof( boards::board_row_t::m_avatars[ 1 ] ) },
 		    { "has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 1 ] ), 0 },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
@@ -95,9 +97,10 @@ namespace p2sr::cm {
 			return false;
 
 		unbind( );
-		m_sources     = sources;
-		m_model       = model;
-		m_has_board   = m_sources.m_actions.m_board_panel != nullptr;
+		m_sources   = sources;
+		m_model     = model;
+		m_has_board = m_sources.m_actions.m_board_panel != nullptr;
+		m_avatars.set_source( m_sources.m_actions.m_avatar, m_sources.m_actions.m_context );
 		m_can_compare = m_sources.m_actions.m_compare_run != nullptr;
 
 		Ui&        ui   = *m_sources.m_ui;
@@ -243,6 +246,8 @@ namespace p2sr::cm {
 		m_focus   = static_cast< std::int32_t >( panel_focus_t::none );
 		m_detail  = { };
 		m_panel   = { };
+		m_avatars.release( );
+		m_avatars.set_source( nullptr, nullptr );
 		m_stats.unbind( );
 	}
 
@@ -276,12 +281,16 @@ namespace p2sr::cm {
 		if( !board_shown( ) || !actions.m_board_panel || m_index < 0 ) {
 			m_panel      = { };
 			m_board_coop = false;
+			m_avatars.release( );
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 			return;
 		}
 
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+		// Steam is asked for new runners' pictures now; the rest are kept.
+		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
+		show_avatars( );
 		m_can_practice = actions.m_practice_partner && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
 		m_board_coop   = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
 
@@ -311,6 +320,18 @@ namespace p2sr::cm {
 
 		build( );
 		return true;
+	}
+
+	bool ChamberPanel::tick( float seconds ) {
+		if( !m_avatars.tick( seconds ) )
+			return false;
+
+		show_avatars( );
+		return true;
+	}
+
+	void ChamberPanel::show_avatars( ) {
+		show_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
 	}
 
 	std::uint32_t ChamberPanel::board_revision( ) const {
@@ -604,6 +625,14 @@ namespace p2sr::cm {
 
 	void ChamberPanel::close( ) {
 		m_dropdown.close( );
+		// the rows let go of the pictures before they are freed: the screen
+		// is still drawn while it fades out.
+		if( m_avatars.ready( ) > 0 ) {
+			for( std::size_t row = 0; row < m_panel.m_count; ++row )
+				m_panel.m_rows[ row ].m_avatars[ 0 ][ 0 ] = m_panel.m_rows[ row ].m_avatars[ 1 ][ 0 ] = '\0';
+			publish( );
+		}
+		m_avatars.release( );
 	}
 
 	// the tabs are one choice; leaving one goes back to the runs.

@@ -36,6 +36,8 @@ namespace p2sr::cm {
 		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ), sizeof( finish_board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 1 ] ), sizeof( finish_board_row_t::m_runners[ 1 ] ) },
+		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 0 ] ), sizeof( finish_board_row_t::m_avatars[ 0 ] ) },
+		    { "partner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 1 ] ), sizeof( finish_board_row_t::m_avatars[ 1 ] ) },
 		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
 		};
@@ -188,6 +190,8 @@ namespace p2sr::cm {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+		m_avatars.release( );
+		m_avatars.set_source( nullptr, nullptr );
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -251,6 +255,14 @@ namespace p2sr::cm {
 
 	// closed by the player or an action: the game runs again.
 	void CmFinishScreen::close( ) {
+		// the rows let go of the pictures before they are freed: the screen
+		// is still drawn while it fades out.
+		if( m_avatars.ready( ) > 0 ) {
+			for( std::size_t row = 0; row < m_board_count; ++row )
+				m_board_rows[ row ].m_avatars[ 0 ][ 0 ] = m_board_rows[ row ].m_avatars[ 1 ][ 0 ] = '\0';
+			publish( );
+		}
+		m_avatars.release( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 		resume( );
@@ -323,6 +335,11 @@ namespace p2sr::cm {
 		browser.m_board_panel( browser.m_context, map.m_file, m_panel );
 		copy_text( m_board_head, m_panel.m_rank );
 
+		// Steam is asked for the runners' pictures now, once each (the panel's
+		// rows cover Top and Around me).
+		m_avatars.set_source( browser.m_avatar, browser.m_context );
+		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
+
 		// the run's place, whichever view shows.
 		finish_board_row_t around[ max_finish_board_rows ];
 		build_around_rows( m_panel, m_view.m_ticks, m_view.m_new_pb, around, max_finish_board_rows, m_run_rank );
@@ -347,6 +364,7 @@ namespace p2sr::cm {
 			std::int32_t rank{ };
 			m_board_count = build_around_rows( m_panel, m_view.m_ticks, m_view.m_new_pb, m_board_rows.data( ), m_board_rows.size( ), rank );
 		}
+		show_row_avatars( m_avatars, m_board_rows.data( ), m_board_count );
 		m_has_board = m_board_count > 0;
 		reset_board_cursor( );
 	}
@@ -632,6 +650,10 @@ namespace p2sr::cm {
 			return;
 		}
 		screen->refresh_boards( );
+		if( screen->m_avatars.tick( event.m_frame_time ) ) {
+			show_row_avatars( screen->m_avatars, screen->m_board_rows.data( ), screen->m_board_count );
+			screen->publish( );
+		}
 		if( !screen->m_holding || !actions.m_paused )
 			return;
 

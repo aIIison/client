@@ -610,7 +610,8 @@ namespace p2sr::pause {
 		const bool swap = screen->read_swap( );
 		if( screen->picking( ) && screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->show_chapter( screen->m_chapter );  // the table's WR and gap columns
-		if( ( screen->picking( ) && screen->m_panel.update( ) ) || swap )
+		const bool changed = screen->picking( ) && ( screen->m_panel.update( ) || screen->m_panel.tick( event.m_frame_time ) );
+		if( changed || swap )
 			screen->publish( );
 	}
 

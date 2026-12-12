@@ -1,5 +1,6 @@
 #include "sample_coop_lobby.h"
 
+#include "sample_avatar.h"
 #include "text.h"
 
 #include <algorithm>
@@ -42,31 +43,6 @@ namespace p2sr::sandbox {
 		    { 76561190000000020ull, "Companion Cube", false },
 		};
 		const lobby_invite_t invite{ 76561190000000003ull, 109775241234567890ull, "Wheatley" };
-
-		// a made-up picture: a figure on a colour of its own, as Steam's
-		// default avatars look.
-		void draw_avatar( std::uint64_t id, lobby_avatar_t& out ) {
-			constexpr std::int32_t side  = 32;
-			const std::uint32_t    seed  = static_cast< std::uint32_t >( id * 2654435761u );
-			const int              red   = 60 + static_cast< int >( seed % 140 );
-			const int              green = 60 + static_cast< int >( ( seed >> 8 ) % 140 );
-			const int              blue  = 60 + static_cast< int >( ( seed >> 16 ) % 140 );
-			out.m_width                  = side;
-			out.m_height                 = side;
-			for( std::int32_t y = 0; y < side; ++y ) {
-				for( std::int32_t x = 0; x < side; ++x ) {
-					const std::int32_t head   = ( x - 16 ) * ( x - 16 ) + ( y - 12 ) * ( y - 12 );
-					const std::int32_t body   = ( x - 16 ) * ( x - 16 ) + ( y - 34 ) * ( y - 34 );
-					const bool         figure = head < 36 || body < 144;
-					std::uint8_t*      pixel  = out.m_rgba + ( y * side + x ) * 4;
-					const int          shade  = figure ? 70 : -( y / 2 );
-					pixel[ 0 ]                = static_cast< std::uint8_t >( std::clamp( red + shade, 0, 255 ) );
-					pixel[ 1 ]                = static_cast< std::uint8_t >( std::clamp( green + shade, 0, 255 ) );
-					pixel[ 2 ]                = static_cast< std::uint8_t >( std::clamp( blue + shade, 0, 255 ) );
-					pixel[ 3 ]                = 255;
-				}
-			}
-		}
 	}
 
 	SampleCoopLobby::SampleCoopLobby( Ui& ui )
@@ -146,7 +122,7 @@ namespace p2sr::sandbox {
 		};
 		// most pictures are there at once; every fourth friend's arrives a
 		// few asks later, and Caroline has none.
-		actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+		actions.m_avatar = []( void* context, std::uint64_t id, avatar_t& out ) {
 			auto&       sample = *static_cast< SampleCoopLobby* >( context );
 			std::size_t row    = 0;
 			while( row < friend_count && friends[ row ].m_id != id )
@@ -156,7 +132,7 @@ namespace p2sr::sandbox {
 			if( row % 4 == 3 && ++sample.m_avatar_asks[ row ] < 4 )
 				return avatar_status_t::pending;
 
-			draw_avatar( id, out );
+			draw_sample_avatar( id, out );
 			return avatar_status_t::ready;
 		};
 		actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {

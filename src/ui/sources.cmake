@@ -5,6 +5,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/ui_jpeg.cpp
   src/ui/ui_png.cpp
   src/ui/ui_images.cpp
+  src/ui/avatar_cache.cpp
   src/ui/ui_fonts.cpp
   src/ui/render_d3d9.cpp
   src/ui/world_labels.cpp

@@ -29,6 +29,7 @@ namespace p2sr::cm {
 			out.m_roles      = row.m_roles;
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( out.m_runners[ runner ], row.m_runners[ runner ] );
+				out.m_ids[ runner ]             = row.m_ids[ runner ];
 				out.m_has_runner_demo[ runner ] = row.m_has_demo[ runner ];
 			}
 			return out;

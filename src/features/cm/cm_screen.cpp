@@ -465,7 +465,7 @@ namespace p2sr::cm {
 		if( store_changed || screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
 		// a quick run of selections shows its last chamber's picture once it settles.
-		if( screen->m_backdrop.tick( event.m_frame_time ) )
+		if( screen->m_backdrop.tick( event.m_frame_time ) || screen->m_panel.tick( event.m_frame_time ) )
 			screen->publish( );
 	}
 }

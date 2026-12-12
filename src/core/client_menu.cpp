@@ -258,6 +258,7 @@ namespace p2sr {
 			return start_partner( context, map );
 		};
 		cm_actions.m_partner_offered = partner_offered;
+		cm_actions.m_avatar          = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
 		// without the boards the browser keeps its own panel only.
 		if( !feature_available( feature_t::leaderboards ) ) {
 			cm_actions.m_board_panel      = nullptr;

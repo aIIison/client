@@ -43,7 +43,7 @@ namespace p2sr::coop_lobby {
 		std::size_t ( *m_friends )( void* context, lobby_friend_t* out, std::size_t capacity );
 		std::size_t ( *m_invites )( void* context, lobby_invite_t* out, std::size_t capacity );
 		// a friend's Steam picture (MatchLobby::avatar); null: placeholders only.
-		avatar_status_t ( *m_avatar )( void* context, std::uint64_t friend_id, lobby_avatar_t& out );
+		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out );
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void* m_context;
 

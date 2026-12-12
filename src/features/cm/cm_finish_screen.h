@@ -1,5 +1,6 @@
 #pragma once
 
+#include "avatar_cache.h"
 #include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
@@ -286,6 +287,7 @@ namespace p2sr::cm {
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
+		AvatarCache                                             m_avatars;              // the board's runners' pictures, while it is open
 		char                                                    m_board_head[ 64 ]{ };  // "2311 runs on the board"
 		char                                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
 		bool                                                    m_has_board{ };

@@ -2,6 +2,7 @@
 
 #include "attempts/attempt_stats.h"
 #include "attempts/attempts.h"
+#include "avatar_cache.h"
 #include "boards/board_panel.h"
 #include "cm_model.h"
 #include "config.h"
@@ -84,6 +85,9 @@ namespace p2sr::cm {
 		// m_partner_offered false, hides the button.
 		bool ( *m_practice_partner )( void* context, const char* map, std::int32_t row ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+		// a runner's Steam picture (MatchLobby::avatar), for the board's
+		// rows (#1091); null leaves the neutral squares.
+		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
 	};
 
 	// the panel's choice row (a dropdown): what the timer's splits compare
@@ -164,7 +168,11 @@ namespace p2sr::cm {
 		}
 
 		// builds the panel again when the boards answered since; true when it did.
-		bool          update( );
+		bool update( );
+		// seconds since the last frame, while the panel shows: asks again for
+		// the board's pictures Steam is still fetching, and shows the ones
+		// that arrived; true when a row changed, so the screen publishes.
+		bool          tick( float seconds );
 		std::uint32_t board_revision( ) const;
 
 		// the boards' times as the chamber table reads them, so a screen
@@ -281,6 +289,7 @@ namespace p2sr::cm {
 		void         read_toggles( );
 		void         read_comparison( );
 		void         publish( );
+		void         show_avatars( );
 		void         notice( const char* text );
 
 		// the comparison setting's info and id; null without it.
@@ -309,5 +318,6 @@ namespace p2sr::cm {
 		choice_row_t                                                      m_compare{ };
 		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
 		Dropdown                                                          m_dropdown;
+		AvatarCache                                                       m_avatars;  // the board's runners' pictures, while the board shows
 	};
 }

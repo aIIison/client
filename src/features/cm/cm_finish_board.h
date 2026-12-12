@@ -15,19 +15,21 @@
 namespace p2sr::cm {
 	// one place of the finish board, as RML binds it.
 	struct finish_board_row_t {
-		std::int32_t m_row;                                    // the panel's row, which Watch takes; -1 for this run
-		char         m_rank[ 8 ];                              // "#12"; "—" for a run whose place isn't known
-		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
-		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the players apart, each in their robot's colour
-		char         m_time[ 16 ];
-		bool         m_you;         // the player's own board run, or this run
-		bool         m_run;         // this run, which is not on the board yet
-		bool         m_gap_before;  // places are left out above this one
-		bool         m_has_demo;
-		bool         m_coop;
-		bool         m_roles;                 // coop: the first runner is blue, the second orange
-		bool         m_has_runner_demo[ 2 ];  // coop: each player's own
-		std::int32_t m_runner;                // the runner whose demo Watch plays
+		std::int32_t  m_row;                                    // the panel's row, which Watch takes; -1 for this run
+		char          m_rank[ 8 ];                              // "#12"; "—" for a run whose place isn't known
+		char          m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
+		char          m_runners[ 2 ][ leaderboard::max_name ];  // coop: the players apart, each in their robot's colour
+		std::uint64_t m_ids[ 2 ];                               // each runner's SteamID64; 0 when unknown
+		char          m_avatars[ 2 ][ 48 ];                     // each runner's picture (ui_images source); empty until it loads
+		char          m_time[ 16 ];
+		bool          m_you;         // the player's own board run, or this run
+		bool          m_run;         // this run, which is not on the board yet
+		bool          m_gap_before;  // places are left out above this one
+		bool          m_has_demo;
+		bool          m_coop;
+		bool          m_roles;                 // coop: the first runner is blue, the second orange
+		bool          m_has_runner_demo[ 2 ];  // coop: each player's own
+		std::int32_t  m_runner;                // the runner whose demo Watch plays
 	};
 
 	// one bar of the PB history's sparkline.

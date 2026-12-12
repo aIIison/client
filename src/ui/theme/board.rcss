@@ -108,13 +108,29 @@
 	color: #ECEDEF;
 }
 
-/* the board doesn't send pictures: a square in the player's colour. */
+/* a runner's Steam picture (#1091): a neutral square, in the player's
+   colour in a coop run, until the picture loads and fades in over it. */
 .board-avatar {
 	flex: 0 0 18dp;
 	width: 18dp;
 	height: 18dp;
 	border-radius: 5dp;
+	overflow: hidden;
 	background-color: #FFFFFF1A;
+}
+
+.board-avatar img {
+	width: 18dp;
+	height: 18dp;
+}
+
+/* a single player's name keeps the row's colour, not a coop player's. */
+.board-player.solo {
+	color: #B4B9C1;
+}
+
+.board-row.you .board-player.solo {
+	color: #ECEDEF;
 }
 
 .board-player.atlas .board-avatar {
