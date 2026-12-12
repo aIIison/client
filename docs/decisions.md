@@ -24,6 +24,27 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Slow walk, fullbright and funnel into portals are Settings rows
+**Decision:** three things players get from srconfigs become rows. Slow walk is a toggle with a
+Slow walk speed number below it (0 to 175, default 84; 175 is the game's normal speed, so it can
+only go slower), on Controls in a Movement options section. Fullbright is a toggle with a brightness number (0 to
+1, default 0.1), on Video in a Fullbright section. Funnel into portals (the game's own help into a portal)
+is a toggle on Controls, on by default. A row changes the game's value only while it differs from
+the default, puts the player's own value back when it goes off and when the game quits, so the
+game's config.cfg never keeps it, and acts again after the game's config and at every level
+start. The speed and brightness rows only act while their toggle is on. Switching the funnel off
+is banned in fullgame, coop and challenge mode runs, so it is practice only for now; allowing it in
+runs of the categories that permit it is a separate decision by the verifiers. In a run, a
+condition may not change a row that affects gameplay (slow walk, funnel) by itself at a map load:
+the rules allow automatic changes of functional commands only in challenge mode before the attempt
+starts. A key press is fine.
+**Means:** #1059. `game_options/cvar_rows.*` sets and restores the cvars; the funnel is the feature
+`funnel_into_portals` (`practice_only`, a table entry, no contract change). `FeatureSettings`
+keeps the conditions of slow walk and its speed where they were in a run
+(`gameplay_conditions_free`: Practice mode and challenge mode only), and the Movement options and Fullbright
+sections are the client's own after the game's on those pages (a client section joins a game
+section only when it is the page's last). Wiki pages updated: Controls and Settings (Video).
+
 ### 2026-12-12 · maintainer · The game's pages show the client's rows; the portal gun rows go to Video
 **Decision:** a client row belongs on the page a player would look for it on, and that includes
 the game's own pages. Video, Audio and Controls can show client rows after the game's options,

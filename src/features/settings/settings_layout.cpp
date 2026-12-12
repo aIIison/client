@@ -32,12 +32,11 @@ namespace p2sr::settings {
 		    { "Console", general_page },
 		    { "Chat", general_page },
 		    { "Updates", general_page },
-		    // the game's pages' own sections the client's rows join (#1059): the
-		    // movement rows after the game's, fullbright with the picture's quality.
-		    { "Movement", controls_page },
-		    { "Quality", video_page },
 		    // the portal gun's look sits with the field of view it's drawn at.
 		    { "Portal gun", video_page },
+		    // sections of their own on the game's pages (#1059), after the game's.
+		    { "Fullbright", video_page },
+		    { "Movement options", controls_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.

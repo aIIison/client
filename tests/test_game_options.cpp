@@ -1479,13 +1479,13 @@ namespace p2sr::tests {
 			const setting_id_t bright = config.find( CvarRows::fullbright_setting );
 			const setting_id_t level  = config.find( CvarRows::brightness_setting );
 
-			// the rows: the rules' range, the defaults, and Movement and Quality
-			// are the game's own sections the client's rows join.
+			// the rows: the rules' range, the defaults, and the sections of the
+			// game's pages they show under.
 			const setting_info_t* speed_info = config.info( speed );
 			const setting_info_t* level_info = config.info( level );
 			const bool            rows       = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 && config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
-			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 && std::strcmp( level_info->m_section, "Quality" ) == 0 &&
-			                  settings::section_page( "Movement" ) == settings::controls_page && settings::section_page( "Quality" ) == settings::video_page;
+			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement options" ) == 0 && std::strcmp( level_info->m_section, "Fullbright" ) == 0 &&
+			                  settings::section_page( "Movement options" ) == settings::controls_page && settings::section_page( "Fullbright" ) == settings::video_page;
 
 			// before the game ran its config nothing is sent.
 			const bool quiet = config.set_toggle( slow, true ) && game.m_game.m_log.empty( );

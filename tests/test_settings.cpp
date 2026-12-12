@@ -920,7 +920,7 @@ namespace p2sr::tests {
 			                           "General: Menu Console Chat Updates Something new|"
 			                           "Mod settings: zeta|"
 			                           "Video: Portal gun|"
-			                           "Controls: Movement|";
+			                           "Controls: Movement options|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
 			rows.remove( );
