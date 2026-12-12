@@ -58,6 +58,20 @@ namespace p2sr::settings {
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
 		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
+		// a game page's client rows (set_page_slots): the part of the page it
+		// shows in, and the navigation section it counts as (-1: the game's
+		// own section it joined, whose heading the page shows).
+		std::int32_t m_seg;
+		std::int32_t m_place;
+	};
+
+	// where a game page shows one of its client sections: the part of the
+	// page (0, or 1 after the page's own sections past the join point) and
+	// the section's place in the navigation, -1 for a section that joins one
+	// of the game's own, so it has no heading of its own.
+	struct page_slot_t {
+		std::int32_t m_seg;
+		std::int32_t m_place;
 	};
 
 	// one entry under the page in the navigation: a section of the client's
@@ -113,6 +127,10 @@ namespace p2sr::settings {
 		// which a game pages' model shows as no rows.
 		bool select_page( std::size_t page );
 		bool show_page( const char* id );
+
+		// a game page's client sections' slots, by section index, before
+		// show_page; each row carries its section's (row_t::m_seg).
+		void set_page_slots( const page_slot_t* slots, std::size_t count ) noexcept;
 
 		// highlights a section of the page and asks the list to scroll to
 		// it (jump_serial), smoothly unless instant. false out of range.
@@ -326,6 +344,8 @@ namespace p2sr::settings {
 		std::string                                  m_page_id;  // kept by id, so it survives new settings
 		std::array< section_t, max_sections >        m_sections{ };
 		std::array< section_key_t, max_sections >    m_keys{ };
+		std::array< page_slot_t, max_sections >      m_slots{ };
+		std::size_t                                  m_slot_count{ };
 		std::size_t                                  m_section_count{ };
 		std::int32_t                                 m_selected{ };
 		section_key_t                                m_selection{ };  // kept by name, so it survives new settings

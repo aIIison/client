@@ -919,7 +919,8 @@ namespace p2sr::tests {
 			                           "Performance: Performance fixes Fixes|"
 			                           "General: Menu Console Chat Updates Something new|"
 			                           "Mod settings: zeta|"
-			                           "Video: Portal gun|";
+			                           "Video: Portal gun|"
+			                           "Controls: Movement|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
 			rows.remove( );

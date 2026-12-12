@@ -200,6 +200,7 @@ namespace p2sr::demos {
 				picked.m_picked = picked.m_held = reading.m_tick;
 				picked.m_dropped = picked.m_rest = -1;
 				picked.m_moved                   = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
+				copy_text( picked.m_name, sizeof( picked.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
 				coming( reading.m_states[ static_cast< std::size_t >( entity ) ], reading.m_tick, picked.m_coming );
 				reading.m_held = static_cast< std::int32_t >( carried.size( ) );
 				carried.push_back( std::move( picked ) );

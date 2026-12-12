@@ -996,6 +996,52 @@ namespace p2sr::tests {
 			*static_cast< std::string* >( context ) += '\n';
 		}
 
+		// paused time counts on sp_a1_wakeup in a single player run, and
+		// nowhere else (#1062): the rules time the Betsrighter console pause.
+		bool test_fullgame_wakeup_pause( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			// a pause on the first map adds nothing: the game's tick holds.
+			rig.load( "sp_a1_intro1", 98 );
+			rig.input( "camera_intro", "TeleportToView", "", 184 );
+			rig.m_state.m_paused = true;
+			rig.frame( 200, 0.5f );
+			rig.m_state.m_paused = false;
+			rig.level_end( 574 );
+			const bool intro = rig.m_timer.ticks( ) == 390 && rig.m_timer.wakeup_paused_ticks( ) == 0;
+
+			// on Wakeup three paused frames of a quarter second count: 45
+			// ticks, on top of the level's 100.
+			rig.load( "sp_a1_wakeup", 100 );
+			rig.frame( 150 );
+			rig.m_state.m_paused = true;
+			rig.frame( 150, 0.25f );
+			rig.frame( 150, 0.25f );
+			rig.frame( 150, 0.25f );
+			rig.m_state.m_paused = false;
+			const bool live      = rig.m_timer.ticks( ) == 390 + 50 + 45;
+			rig.level_end( 200 );
+			const bool wakeup = rig.m_timer.ticks( ) == 390 + 100 + 45 && rig.m_timer.wakeup_paused_ticks( ) == 45;
+
+			// the next map's pause adds nothing again, and the status names
+			// the Wakeup ticks for verifiers.
+			rig.load( "sp_a2_intro", 90 );
+			rig.m_state.m_paused = true;
+			rig.frame( 120, 0.5f );
+			rig.m_state.m_paused = false;
+			rig.frame( 120 );
+			const bool  after = rig.m_timer.ticks( ) == 535 + 30;
+			std::string status;
+			rig.m_timer.print_status( &collect_status, &status );
+			const bool shown = status.find( "45 paused ticks on Wakeup" ) != std::string::npos;
+
+			if( !( intro && live && wakeup && after && shown ) )
+				std::printf( "  intro=%d live=%d wakeup=%d after=%d shown=%d (%d ticks)\n", intro, live, wakeup, after, shown, static_cast< int >( rig.m_timer.ticks( ) ) );
+			return intro && live && wakeup && after && shown;
+		}
+
 		// a coop run timed by the rules (#396): each level counts from its
 		// resume to its transition, or to its level end without one, and the
 		// start and end inputs still count from their own ticks.
@@ -1226,6 +1272,7 @@ namespace p2sr::tests {
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },
 		    { "fullgame demo ticks", test_fullgame_demo_ticks },
+		    { "fullgame wakeup pause", test_fullgame_wakeup_pause },
 		    { "fullgame categories", test_fullgame_categories },
 		    { "fullgame table", test_fullgame_table },
 		    { "fullgame starts", test_fullgame_starts },

@@ -292,10 +292,27 @@ namespace p2sr::sdk {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot );
 		}
 
+		// what gameui_hide runs: in a paused level it queues unpause, then
+		// hides the GameUI (docs/re/frontend.md). toggleconsole calls it
+		// right after HideConsole( ) when it closes the console.
+		void HideGameUI( ) {
+			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_hide_game_ui_slot );
+		}
+
 		// ShowConsole( ) activates the GameUI (which pauses a level) and then
 		// the console panel; showconsole and toggleconsole run it.
 		void** ShowConsoleSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_show_console_slot );
+		}
+
+		// toggleconsole asks IsConsoleVisible( ) first: true, it runs
+		// HideConsole( ) and HideGameUI( ) (docs/re/console.md, #1062).
+		void** HideConsoleSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_hide_console_slot );
+		}
+
+		void** IsConsoleVisibleSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).engine_vgui_is_console_visible_slot );
 		}
 
 		// the loading screen's methods, which the engine calls on the main

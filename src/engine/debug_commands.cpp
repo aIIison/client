@@ -279,6 +279,42 @@ namespace p2sr {
 		bridge->set_debug_events( std::atoi( command.Arg( 1 ) ) );
 	}
 
+	// p2sr_debug_pause_trace (#1062): what runs while the game is paused, one
+	// line per frame, so a stock and a client console pause can be compared
+	// tick for tick.
+	void P2SR_CDECL EngineBridge::DebugPauseTraceCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->m_events )
+			return;
+
+		const bool on = command.ArgC( ) < 2 || std::atoi( command.Arg( 1 ) ) != 0;
+		if( on == bridge->m_pause_trace )
+			return;
+
+		bridge->m_pause_trace = on;
+		if( on )
+			bridge->m_events->add_listener< frame_event_t >( &pause_trace_frame, &bridge->m_pause_trace );
+		else
+			bridge->m_events->remove_listeners( &bridge->m_pause_trace );
+	}
+
+	void EngineBridge::pause_trace_frame( void*, const frame_event_t& event ) {
+		const EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		const game_state_t&          state  = *event.m_state;
+		const sdk::server_globals_t* server = bridge->m_server_active ? bridge->m_server_globals : nullptr;
+		const sdk::client_globals_t* client = bridge->m_client_globals ? *bridge->m_client_globals : nullptr;
+		console_print( "[p2sr] pause_trace frame=%llu paused=%d sv_tick=%d sv_time=%.4f cl_tick=%d cl_time=%.4f cl_ft=%.4f pos=%.2f %.2f %.2f vel=%.2f %.2f %.2f\n",
+		               static_cast< unsigned long long >( event.m_frame ), state.m_paused ? 1 : 0, server ? server->tickcount : -1,
+		               server ? static_cast< double >( server->curtime ) : 0.0, client ? client->tickcount : -1, client ? static_cast< double >( client->curtime ) : 0.0,
+		               client ? static_cast< double >( client->frametime ) : 0.0, static_cast< double >( state.m_player.m_position.m_x ),
+		               static_cast< double >( state.m_player.m_position.m_y ), static_cast< double >( state.m_player.m_position.m_z ),
+		               static_cast< double >( state.m_player.m_velocity.m_x ), static_cast< double >( state.m_player.m_velocity.m_y ),
+		               static_cast< double >( state.m_player.m_velocity.m_z ) );
+	}
+
 	void EngineBridge::set_debug_events( int level ) {
 		level = level < 0 ? 0 : level > 2 ? 2
 		                                  : level;
@@ -314,6 +350,8 @@ namespace p2sr {
 
 	void EngineBridge::add_debug_commands( ) {
 		m_commands.add( "p2sr_debug_events", "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.", &DebugEventsCommand );
+		m_commands.add( "p2sr_debug_pause_trace", "Print one line per frame with the pause, the server's and the client's tick and time, and the player (checks the console pause). 1 on, 0 off.",
+		                &DebugPauseTraceCommand );
 		m_commands.add( "p2sr_debug_draw", "Draw a box around the player, a line along the view and a label, following the player (again: off). Checks world drawing.", &DebugDrawCommand );
 		m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 		m_commands.add( "p2sr_debug_binds", "Print every key binding the engine holds, by key code (checks the game options' binds).", &DebugBindsCommand );

@@ -1253,7 +1253,7 @@ robot, played by the test drive from its own demo. Waits are server ticks the pa
   at its run's holds too was tried and taken back: it lagged the partner by the difference of
   their waits (blue's 145 ticks against orange's 181) and both rows stopped at the levers. Left for
   later: a press the run made together with the other player's could wait for it, and press again
-  if its gate doesn't move.
+  if its gate doesn't move. Done in #1032, which also found that orange presses both levers.
 
 Unit tests (`tests/test_partner_gates.cpp`, `tests/test_practice.cpp`): `test_skip_keeps_world_time`
 with Vertical Flings' cube (1), `test_portal_fallback`'s linkage lookup and its line (2),
@@ -1262,6 +1262,108 @@ with Vertical Flings' cube (1), `test_portal_fallback`'s linkage lookup and its 
 Testing's ball at 1724 and `test_bridge_testing_ball`'s rolling ball (5). The engine getter (2)
 is checked in the game only. Linux: the getter's fields are found by name, with no Linux offset
 to add; nobody has run it on Linux yet (#1029).
+
+## Bridge Testing's ball clock and end levers, Buttons blue (#1032)
+
+**What was wrong, and the fix for each:**
+1. **Bridge Testing's ball clock.** The `ball_fake` orange catches at 1724 comes on a cycle of the
+   map's own: it is made (`ptemplate_ball_fake`), falls into the pit under the room, where a
+   trigger kills it and makes the next one, about every 300 ticks, from the map's load. The
+   demo never sees one made (the player first sees it in flight), so the cycle can't be lined up
+   from the demo; the flight can. The demo now keeps the carried object's `m_iName`
+   (`demos::carried_t::m_name`), and `EngineBridge::server_entity` gives an entity's name
+   (`server_entity_t::m_name`, the field already noted as `entity_target_name`,
+   `docs/re/engine_events.md`). On the tick the run's kept flight before a catch starts
+   (`catch_window`), ours of the same name, the nearest, is put where the run's was with the run's
+   speed over its first `flight_speed_ticks` (6) ticks (`flight_start`, `Replay::fly`); ours
+   already within `catch_reach` is left alone, so a dropper's cube that falls in step isn't
+   touched. The catch's wait (`catch_hold`, #1026) then ends at once: orange's wait there went
+   from about 180 ticks to none in the twenty runs below.
+2. **The end levers.** #1026 had them as one per robot. They aren't: in the WR orange presses
+   both, standing between them with use spammed, `lever_2b` at 1992 and `lever_2a` at 2002; blue
+   never presses use in the whole run. Each lever (`func_door_rotating`, opened by use) holds its
+   state on `coopman_turret_door1` only while it swings, so the two must swing about as close
+   together as in the run. In our game the second press usually doesn't move `lever_2a` (in four of
+   this issue's five Bridge Testing runs with the partner as orange or the driven orange; why
+   wasn't found). A use isn't an
+   input, and a lever's first input (`Close`, from its `cancel_close` relay) comes only when it is
+   fully open, about 30 ticks after the press, so the holds also saw the levers late. Now
+   (`press_pairs`, `Replay::press_together`, `recorded_partner/presses.cpp`):
+   - two movers of one make (*twins*: their moves as long, within `twin_slack`, 4, ticks) that
+     opened within `pair_window` (30) ticks of each other, at least one by this player's use, are
+     a pair. A use belongs to a mover when it came up to `use_lead` ticks before the mover opened,
+     the eye within `use_reach`, and no other mover that started then is nearer the eye
+     (`own_press`): orange's use at 1992 is within reach of both levers, and goes to `lever_2b`,
+     the nearer;
+   - from `pair_watch` (120) ticks before the press, both are watched in our game (found by
+     name, then their place and angles each tick): one `moved_least` (1) unit or degree from where
+     it was first seen has started moving, and the holds for it end from then (`gate_moved`);
+   - its own mover that hasn't moved `press_late` (4) ticks after the run's did, counted on the
+     server's clock (a hold for that mover stops the run's), or whose twin moved later than the
+     run's lead and `pair_slack` (10) allow, is pressed again with `Open`
+     (`cmd1 script {EntFire("<name>","Open","",0,null)}`), `press_most` (3) times at most,
+     `press_gap` (10) ticks apart;
+   - a press the run made after the other player's press of its twin waits for that one to move
+     (a step hold before the press, `run_holds`);
+   - every hold on a mover with a twin watches it the same way (`has_twin`,
+     `Replay::watch_movers`), for the robot that presses nothing too: blue's hold at 2049 for
+     `lever_2b` waited 15 ticks for its `Close`, and now none.
+   Watching is limited to twins: a platform that moves by itself would end a hold at once.
+3. **Buttons blue's 26 ticks.** Not the blue partner's own: it waits only for what the driven
+   orange (the test drive, standing in for the player) does late, and that varies from run to
+   run (1066 to 1082 in this issue's runs). In the debug run: orange portal 1 at 986 is a long
+   shot through blue's portals that a few units of drift make miss, so it is placed for it at 992
+   (`outcome_late`), and blue's shot at 1006, which waits as long after it as the run did, waits
+   7 ticks; then the driven orange's catch of the dropper's cube comes 6 ticks late (its button
+   presses came a few ticks late), and so does `@exit_door`, where blue waits 6 ticks more. With
+   a player in orange's place these are the player's ticks, as with any partner. Left as is.
+
+**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11). Ticks are
+the run's; "driven" is the other robot, played by the test drive from its own demo. Waits are
+server ticks the partner waited.
+
+| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs | Hard syncs | Holds given up | Waited | Driven | Clean? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Doors | blue | yes | 375 (374) | none in its run | 0 | 0 | 0 | 1 | 4 pull-backs, 3 syncs | yes |
+| Buttons | orange | yes | 1079 (1054) | 6 / 3 / 0 | 2 | 10 | 0 | 31 | 1 pull-backs, 4 syncs | yes |
+| Buttons | blue | yes | 1080 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 27 | 3 pull-backs, 9 syncs | yes |
+| Lasers | orange | yes | 1097 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 2 pull-backs, 2 syncs | yes |
+| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 7 | 4 | 0 | 3 | 3 pull-backs, 6 syncs | yes |
+| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 5 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 5 pull-backs, 2 syncs | yes |
+| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Flings | blue | yes | 779 (779) | 4 / 0 / 0 | 0 | 2 | 0 | 1 | 8 pull-backs, 6 syncs | yes |
+| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
+| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 0 | 0 | 0 | 0 | 9 pull-backs, 4 syncs | yes |
+| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
+| Vertical Flings | blue | yes | 825 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 5 | 0 pull-backs, 2 syncs | yes |
+| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
+| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 5 pull-backs, 5 syncs | yes |
+| Bridge Testing | orange | yes | 1991 (1988) | 9 / 3 / 0 | 67 | 14 | 0 | 7 | 0 pull-backs, 1 syncs | yes |
+| Bridge Testing | blue | yes | 1992 (1988) | 4 / 0 / 0 | 0 | 1 | 0 | 4 | 66 pull-backs, 15 syncs | yes |
+| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 5 | 3 | 0 | 0 | 0 pull-backs, 1 syncs | yes |
+| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 6 pull-backs, 3 syncs | yes |
+
+**What changed against #1026's table, and why:**
+- **Bridge Testing:** orange finishes, at 1991; blue at 1992 (was 2200); both within 4 ticks of
+  the WR.
+- **Buttons orange: 1079 (1054 in #1026's table, 1053 in this issue's first run on `main`).** It
+  waits 29 ticks for its catch of the dropper's cube at 1213: the cube drops late because the
+  driven blue's button presses come late. Not this change: a build of `main` as it is gives the
+  same (1077, 29 ticks), and so does this branch with the new per-tick code off (1075); none of
+  it acts on Buttons (no flight, no pair, no twin). Like Buttons blue (3 above), the ticks are
+  the driven robot's, with a player in its place the player's.
+- **Flings blue:** 779 (787 in #1026), within the runs' usual spread.
+
+Unit tests (`tests/test_partner_gates.cpp`): `test_ball_flight` (1: the flight's start and speed,
+a played replay that puts ours on it once and leaves ours in step alone, and the WR's
+`ball_fake` at 1724 from P2SR_TEST_DEMOS), `test_press_together` (2: the pair and its line, the
+step hold, a played replay that presses again when its lever doesn't move, when the twin moves
+late and while held for its own lever, a hold on a twin ended by watching with no press of its
+own, and the WR demos: orange's two presses pair up, nothing else in the twenty does). The name
+read (1) and the `Open` input (2) are checked in the game only. Linux: nothing OS-specific was
+added; not run on Linux.
 
 ## Build-out steps
 

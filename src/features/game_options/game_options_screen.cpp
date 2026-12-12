@@ -22,6 +22,7 @@ namespace p2sr::game_options {
 		    { "kind", ui_value_t::integer, offsetof( option_row_t, m_kind ), 0 },
 		    { "heading", ui_value_t::toggle, offsetof( option_row_t, m_heading ), 0 },
 		    { "client", ui_value_t::toggle, offsetof( option_row_t, m_client ), 0 },
+		    { "seg", ui_value_t::integer, offsetof( option_row_t, m_seg ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( option_row_t, m_on ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( option_row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( option_row_t, m_conflict ), 0 },
@@ -321,8 +322,9 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::show_client_rows( ) {
-		const auto page = static_cast< page_t >( m_page );
-		m_settings->show_page_rows( page_ids[ static_cast< std::size_t >( m_page ) ], m_model.first_client_section( page ), m_model.joined( page ) );
+		std::size_t count{ };
+		const auto* slots = m_model.client_slots( static_cast< page_t >( m_page ), count );
+		m_settings->show_page_rows( page_ids[ static_cast< std::size_t >( m_page ) ], slots, count );
 	}
 
 	void GameOptionsScreen::remove( ) {

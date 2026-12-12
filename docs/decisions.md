@@ -24,11 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-11 · betsruner · Extend the menu refresh locally
-
-**Decision:** Apply the main and pause menu design to the remaining menus. Keep this pass local for review.
-
-**Means:** Share navigation, selection and spacing across the mode browsers, Settings pages and editors. Preserve their controls, shortcuts and behavior. Do not open a pull request for this pass.
+### 2026-12-11 · betsruner · Extend the menu refresh across the client
+**Decision:** After reviewing the second pass locally, the contributor approved including it
+in the existing menu pull request while it is open.
+**Means:** #1076 extends the main and pause menu design to the mode browsers, Settings pages,
+editors and dialogs. Keep their controls, shortcuts and behavior intact.
 
 ### 2026-12-11 · betsruner · Simplify the menus and coordinate game tests
 **Decision:** The contributor wants the menus to feel more specific to speedrunning and less
@@ -37,6 +37,28 @@ doesn't run alongside a capture.
 **Means:** #1075 gives the main menu shorter entries and groups the last chamber, recent times
 and session totals together. Menu and chamber rows share a selection mark. Check these changes
 in the standalone UI sandbox, which leaves the game's capture queue free.
+
+### 2026-12-12 · maintainer · Slow walk, fullbright and funnel into portals are Settings rows
+**Decision:** three things players get from srconfigs become rows. Slow walk is a toggle with a
+Slow walk speed number below it (0 to 175, default 84; 175 is the game's normal speed, so it can
+only go slower), on Controls at the end of the game's Movement section. Fullbright is a toggle with a brightness number (0 to
+1, default 0.1), on Video at the end of the game's Quality section. Funnel into portals (the game's own help into a portal)
+is a toggle on Controls after them, in Movement, on by default. A row changes the game's value only while it differs from
+the default, puts the player's own value back when it goes off and when the game quits, so the
+game's config.cfg never keeps it, and acts again after the game's config and at every level
+start. The speed and brightness rows only act while their toggle is on. Switching the funnel off
+is banned in fullgame, coop and challenge mode runs, so it is practice only for now; allowing it in
+runs of the categories that permit it is a separate decision by the verifiers. In a run, a
+condition may not change a row that affects gameplay (slow walk, funnel) by itself at a map load:
+the rules allow automatic changes of functional commands only in challenge mode before the attempt
+starts. A key press is fine.
+**Means:** #1059. `game_options/cvar_rows.*` sets and restores the cvars; the funnel is the feature
+`funnel_into_portals` (`practice_only`, a table entry, no contract change). `FeatureSettings`
+keeps the conditions of slow walk and its speed where they were in a run
+(`gameplay_conditions_free`: Practice mode and challenge mode only), and the client's Movement and Quality
+sections join the game's sections of the same name on those pages, after the game's rows: a client section
+may join any game section of its page, not only the page's last (`GameOptionsModel::client_slots`; the
+game page shows its own rows in two parts around the client's, `option_row.rml`). Wiki pages updated: Controls and Settings (Video).
 
 ### 2026-12-12 · maintainer · The game's pages show the client's rows; the portal gun rows go to Video
 **Decision:** a client row belongs on the page a player would look for it on, and that includes
@@ -66,6 +88,21 @@ and they are not the action's one game action.
 **Means:** #1072: `KeyRemaps` (`features/custom_actions/key_remaps.h`), the step kind `key_remap`,
 the editor's "Key does…" (a key capture, then the game actions), a filter on `KeyReleases`' input
 hook (`engine/key_releases.h`), the wiki's Custom-actions page; unit tests (`custom actions key remap`).
+
+### 2026-12-11 · maintainer · The client's console pauses and unpauses exactly as the stock one
+**Decision:** The client's console pause must be the stock console's pause tick for tick: when the
+pause lands, what runs while paused and the first tick after it, for every way of opening and
+closing. Fullgame tricks such as Betsrighter on sp_a1_wakeup depend on it.
+**Means:** #1062: `toggleconsole` closes the client's console through the stock path (hooked
+`IsConsoleVisible` and `HideConsole`), the client's own close calls `HideGameUI` at once, and
+`tests/game/console_pause_parity.ps1` compares both consoles per frame. `docs/re/console.md`.
+
+### 2026-12-11 · maintainer · Paused time counts on sp_a1_wakeup only
+**Decision:** In a fullgame single player run, time spent paused on sp_a1_wakeup is part of the
+run's time, as the rules count it; a pause on any other map adds nothing. Verifiers need to see
+those paused ticks.
+**Means:** #1062: the fullgame timer adds Wakeup's paused frame time and reports it in
+`p2sr_status` and the log; `docs/verification.md` lists the case.
 
 ### 2026-12-11 � maintainer � A HUD element keeps no room for a part an option hides
 **Decision:** when an option hides a label, a row, a column or another part of a HUD element, the

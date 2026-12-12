@@ -202,9 +202,9 @@ than the one above: the same functions at other addresses). Evidence bundle:
   that command, at the stock console's moment, behind the same key-state check. Elsewhere (a
   client screen up, the GameUI already up, the menu) the shortcut opens the console at the
   client's next frame as before; it pauses only in a running level with the GameUI down. Closing
-  a console that paused runs `gameui_hide` (`HideGameUI`, slot 15), as the stock `toggleconsole`
-  calls `HideGameUI` when it closes the panel and Esc does from the pause menu; a console opened
-  over the pause menu leaves the pause menu and its pause alone when it closes.
+  a console that paused calls `HideGameUI` (slot 15), as the stock `toggleconsole` does when it
+  closes the panel (#1062, below); a console opened over the pause menu leaves the pause menu
+  and its pause alone when it closes.
 - **Signature (Windows):** VMT slot 3 of `VEngineVGui001`
   (`engine_signatures_t::engine_vgui_activate_game_ui_slot`), the slot `ShowConsole`,
   `gameui_activate`'s callback and the key filter call.
@@ -235,6 +235,72 @@ than the one above: the same functions at other addresses). Evidence bundle:
   slot sits between `IsGameUIVisible` (2) and the key filter (10), both in use and checked in
   the game, so a reordering shows there first. Without the takeover's hooks (`p2sr_status` says why)
   the client's console opens without pausing.
+
+### Closing like the stock console (`engine_vgui_hide_game_ui_slot`, `engine_vgui_hide_console_slot`, `engine_vgui_is_console_visible_slot`, #1062)
+
+#1016 paused like the stock console but the maintainer saw it still differ. #1062 compared
+the two tick for tick and found and fixed the differences below. Same `engine.dll` as #1016
+(SHA-256 `a9c3aa414a063df5…`), plus `client.dll` from the same install, read with REA
+(Ghidra 12.1.2). Evidence bundle: `research/rea/console_pause-1062.evidence.json`.
+
+- **Key path (Windows).** `Key_Event` (`0x101a8530`) offers a press to five handlers in order:
+  `0x101a8200`, the key filter through `0x101a8260` (`IEngineVGui` slot 10, `0x102183c0`),
+  `0x101a82e0` (the client, `+0x13c`), `0x101a8280`, and last the binds (`0x101a8310`). The
+  key filter turns Esc into `gameui_activate` (GameUI down) or `gameui_hide` (GameUI up in a
+  level), queued with `Cbuf_AddText` (`0x10158980`); every other key goes to vgui. Repeats of a
+  held key don't reach the binds, so holding the console key opens or closes once, with both
+  consoles (the client's shortcut ignores repeats too, `Console::on_shortcut`).
+- **How the stock console closes.** Through its bind: `toggleconsole` (`0x100bfdf0`) asks
+  `IsConsoleVisible` (slot 18, `0x10217120`: GameUI visible and the console panel's `+0x14`),
+  then calls `HideConsole` (slot 17, `0x102170e0`: the panel's `vtable+0xc`) and tail-jumps to
+  `HideGameUI` (slot 15, `0x10216f90`). Through its text entry: the console panel's entry
+  (`client.dll` `0x106a2bc0`, its text-changed handler) drops a typed `` ` `` or `~` without
+  Shift or Ctrl, closes the panel and posts `ClosedByHittingTilde`; the dialog's handler
+  (message map at `0x102de970`) runs `gameui_hide` at once through `IVEngineClient` `+0x1a0`
+  (`0x102dee00`). Esc goes through the key filter's `gameui_hide`. `HideGameUI` returns while
+  bit 2 of `+0xc4` is set; in a paused level it queues `unpause`, then hides the GameUI panels.
+- **Difference 1: `toggleconsole` didn't close the client's console.** It asked
+  `IsConsoleVisible`, which is false while the stock panel is hidden, so it opened again
+  instead of closing and unpausing. Fixed: `ConsoleTakeover` hooks `IsConsoleVisible` (true
+  while the client's console holds a pause it made) and `HideConsole` (closes the client's
+  console instead of the stock panel, `Console::close_for_game`), so `toggleconsole` runs its
+  stock close: `HideConsole`, then `HideGameUI`, which unpauses. The key and the bind take the
+  stock path end to end.
+- **Difference 2: the client's own close queued `gameui_hide`.** That ran one command-buffer
+  pass after the close. Fixed: the console's resume calls `HideGameUI` (slot 15) at once, as
+  the stock entry's tilde close runs `gameui_hide` at once; the queued command stays only as
+  the fallback without the slot.
+- **Measured (Windows, hidden, 2026-12-12).** `p2sr_debug_pause_trace` prints the pause, the
+  server and client ticks and times every frame; `tests/game/console_pause_parity.ps1` runs
+  `console_pause_parity.cfg` (stock console with `p2sr_feature console 0`, then the client's)
+  and compares: the open in both tick phases, the close, a quick open and close every frame,
+  and Esc. All match. After a close, the `unpause` `HideGameUI` queues runs one or two frames
+  after the command; that varies between game sessions with the stock console as with the
+  client's (the same engine call queues it), so the script compares from the last paused frame
+  and prints the wait. `console_pause_wakeup.cfg` pauses on the fall into `sp_a1_wakeup`'s
+  chamber and then deals a killing hit: the trace and the outcome were the same with both
+  consoles.
+- **Signatures (Windows):** VMT slots of `VEngineVGui001` (vtable `0x1039d86c` in this build):
+  15 `HideGameUI`, 17 `HideConsole`, 18 `IsConsoleVisible`, beside 16 `ShowConsole` (#287).
+- **Signatures (Linux):** each one later (GCC's destructor pair): 17 `ShowConsole`, 18
+  `HideConsole`, 19 `IsConsoleVisible`, all three seen in #287's notes above (IDA 9); 16
+  `HideGameUI`, by the same order (inferred: no Linux binary on this host for #1062). Missing
+  slots leave `toggleconsole` unable to close the client's console (`p2sr_status` says so)
+  and the close falls back to `gameui_hide`.
+- **How found:** `toggleconsole`'s callback (above) → its three calls through the
+  `IEngineVGui` vtable; `Key_Event` from the key filter's caller; `ClosedByHittingTilde`'s
+  string in `client.dll` → the message map → `0x102dee00`.
+- **Evidence:** `procedure_pseudo_code` `ev_7c2781b0823c` (`Key_Event`), `ev_75b81fc3278a`
+  (bind handler), `ev_8435738378…` (key filter), `ev_332a3a6e8b50` (`HideGameUI`),
+  `ev_ad32997705a5` (slots 17 and 18), `ev_e229f840fa36` (`toggleconsole`), `ev_c2547681a874`
+  (`Cbuf_AddText`); `read_bytes` `ev_f670714d98cd` (vtable); `client.dll`: `ev_050230b2dd38`
+  (the entry's text change), `ev_43d91a2be75d` (message map), `ev_b44a10a54595`
+  (`gameui_hide` run at once).
+- **Confidence:** observed (Windows, static and in the game); Linux 17 to 19 observed in #287,
+  16 inferred.
+- **Status:** verified (Windows).
+- **Risks:** a moved slot: the hooks then wrap the wrong methods. All four sit between slots
+  already checked in the game (2, 3 and 10), and the parity script shows a regression.
 
 ### IGameConsole (GameConsole004)
 

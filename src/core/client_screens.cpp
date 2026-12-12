@@ -622,9 +622,11 @@ namespace p2sr {
 				const game_state_t& state  = client.m_game_state;
 				return state.m_map[ 0 ] && !state.m_loading && !client.m_pause_takeover.game_ui_visible( ) && client.m_console_takeover.pause_game( );
 			};
+			// HideGameUI at once, as the stock panel's own close runs
+			// gameui_hide at once (#1062); queued only without the slot.
 			sources.m_resume = []( void* context ) {
 				auto& client = *static_cast< Client* >( context );
-				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) )
+				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) && !client.m_console_takeover.resume_game( ) )
 					client.resume_game( );
 			};
 			// in a running level with no screen up, the console key's own
@@ -657,6 +659,14 @@ namespace p2sr {
 			// showconsole may show the game's panel then.
 			takeover.m_failed = []( void* context, const char* why ) {
 				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
+			};
+			// toggleconsole closes a console that paused, as it closes the
+			// stock panel: HideConsole, then its own HideGameUI (#1062).
+			takeover.m_holding = []( void* context ) {
+				return static_cast< Client* >( context )->m_console.holding_pause( );
+			};
+			takeover.m_hide = []( void* context ) {
+				static_cast< Client* >( context )->m_console.close_for_game( );
 			};
 			return client.m_console_takeover.install( takeover );
 		} );

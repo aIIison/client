@@ -423,6 +423,17 @@ namespace p2sr::settings {
 			}
 		}
 
+		// a game page's rows know the part of the page they show in.
+		std::int32_t section{ -1 };
+		for( std::size_t index = 0; m_slot_count > 0 && index < m_count; ++index ) {
+			if( m_rows[ index ].m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
+				section = m_rows[ index ].m_anchor;
+			if( section >= 0 && static_cast< std::size_t >( section ) < m_slot_count ) {
+				m_rows[ index ].m_seg   = m_slots[ static_cast< std::size_t >( section ) ].m_seg;
+				m_rows[ index ].m_place = m_slots[ static_cast< std::size_t >( section ) ].m_place;
+			}
+		}
+
 		// the highlighted section by name; the first when it's gone.
 		m_selected = 0;
 		for( std::size_t index = 0; index < m_section_count; ++index ) {
@@ -433,6 +444,12 @@ namespace p2sr::settings {
 			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
 		mark_focus( );
 		blank_rows( );
+	}
+
+	void SettingsModel::set_page_slots( const page_slot_t* slots, std::size_t count ) noexcept {
+		m_slot_count = std::min( count, m_slots.size( ) );
+		for( std::size_t index = 0; slots && index < m_slot_count; ++index )
+			m_slots[ index ] = slots[ index ];
 	}
 
 	void SettingsModel::blank_rows( ) {

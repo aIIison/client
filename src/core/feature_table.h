@@ -129,6 +129,8 @@ namespace p2sr {
 		recorded_partner,
 		// the client's own chat feed and chat box in place of the game's (#989, appended row)
 		chat_takeover,
+		// the game's player funnel into portals, which a run keeps on (#1059, appended row)
+		funnel_into_portals,
 
 		count
 	};
@@ -214,6 +216,7 @@ namespace p2sr {
 	    { "custom_quickhud", 0, 1, "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it is placed, in a style and colours set in the Crosshair section", run_status_t::allowed, feature_group_t::client },
 	    { "recorded_partner", 1, 1, "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot replays a board run's partner from its demo and is moved back when it strays", run_status_t::practice_only, feature_group_t::practice },
 	    { "chat_takeover", 1, 1, "show coop chat in the client's own chat feed and chat box, in place of the game's: lines fade in and out, the box selects, copies and pastes, and lines the client causes (the recorded partner's name changes) or that only mods read (SourceAutoRecord's sync lines) never show", run_status_t::allowed, feature_group_t::frontend },
+	    { "funnel_into_portals", 1, 1, "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); off, they must line up; switching it off changes gameplay, so runs keep it on", run_status_t::practice_only, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

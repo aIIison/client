@@ -61,6 +61,7 @@
 #include "update_check/update_check.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/cvar_rows.h"
 #include "game_options/held_keys.h"
 #include "game_options/remembered_cvar.h"
 #include "leaderboard.h"
@@ -481,6 +482,9 @@ namespace p2sr {
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
+		// slow walk, fullbright and the funnel: the game's cvars the rows set while they differ
+		// from the default, and give back (#1059).
+		game_options::CvarRows m_cvar_rows;
 
 		// the player's own actions (#1061), bound on Controls, and their page
 		// in Settings; each step goes through Settings' and the game options'

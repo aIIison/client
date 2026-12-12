@@ -648,6 +648,7 @@ namespace p2sr {
 
 		entity            = { };
 		entity.m_class    = found->m_iClassname( );
+		entity.m_name     = found->m_iName( );
 		entity.m_position = found->m_vecAbsOrigin( );
 		entity.m_angles   = found->m_angAbsRotation( );
 		entity.m_velocity = found->m_vecAbsVelocity( );

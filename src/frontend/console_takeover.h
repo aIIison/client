@@ -23,7 +23,12 @@ namespace p2sr {
 	// start-up -console (which doesn't pause in the stock game either), and a
 	// panel already up when the hooks go in is hidden. When the client's
 	// console doesn't take a request (its row is off, the UI can't draw), the
-	// stock path runs unchanged. Everything on the game thread.
+	// stock path runs unchanged. While the client's console holds a pause it
+	// made, IsConsoleVisible( ) answers true and HideConsole( ) closes it
+	// (#1062): toggleconsole then closes it exactly as it closes the stock
+	// panel, HideConsole( ) and HideGameUI( ) inside the command, and the
+	// console's own close (its key, Esc) runs HideGameUI( ) at once, as the
+	// stock panel's does. Everything on the game thread.
 	class ConsoleTakeover {
 	public:
 		// the client's console was asked to show: true when it took the
@@ -33,11 +38,20 @@ namespace p2sr {
 		// the hooks couldn't install on this game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
+		// the client's console is open and holds a pause it made.
+		using holding_fn_t = bool ( * )( void* context );
+
+		// toggleconsole closes the client's console; the command itself
+		// ends the pause right after (HideGameUI).
+		using hide_fn_t = void ( * )( void* context );
+
 		struct sources_t {
-			Events*     m_events;
-			open_fn_t   m_open;
-			failed_fn_t m_failed;  // may be null
-			void*       m_context;
+			Events*      m_events;
+			open_fn_t    m_open;
+			failed_fn_t  m_failed  = nullptr;  // may be null
+			holding_fn_t m_holding = nullptr;  // may be null: toggleconsole doesn't close the client's console
+			hide_fn_t    m_hide    = nullptr;  // may be null, as m_holding
+			void*        m_context = nullptr;
 		};
 
 		// how many frames apart the client module is looked for until it's loaded.
@@ -65,6 +79,11 @@ namespace p2sr {
 			return m_show_console.installed( ) && m_activate.installed( );
 		}
 
+		// ends a pause pause_game( ) made the way the stock console's close
+		// does: HideGameUI( ) now, which queues unpause and hides the GameUI.
+		// false when the slot isn't known.
+		bool resume_game( );
+
 		// activates the GameUI exactly as the stock ShowConsole does before
 		// it shows its panel: the game's UI sends setpause nomsg, so a level
 		// pauses the stock console's way. activating( ) is true during the
@@ -78,17 +97,27 @@ namespace p2sr {
 
 	private:
 		using method_fn_t = void( P2SR_THISCALL* )( void* self );
+		using query_fn_t  = bool( P2SR_THISCALL* )( void* self );
 
 		static ConsoleTakeover*           m_instance;
 		static std::atomic< method_fn_t > m_original_show_console;
 		static std::atomic< method_fn_t > m_original_activate;
+		static std::atomic< method_fn_t > m_original_hide_console;
+		static std::atomic< query_fn_t >  m_original_is_console_visible;
 
 		static void P2SR_THISCALL_HOOK ShowConsole( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK Activate( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK HideConsole( void* self P2SR_EDX );
+		static bool P2SR_THISCALL_HOOK IsConsoleVisible( void* self P2SR_EDX );
 		static void                    on_frame( void* context, const frame_event_t& event );
 
 		// the client's console takes the request.
 		bool take( ) const;
+		// the client's console holds a pause toggleconsole should end.
+		bool holding( ) const;
+		// hooks toggleconsole's close; false (and nothing hooked) when the
+		// slots aren't known.
+		bool hook_close( sdk::IEngineVGui* engine_vgui );
 
 		// hooks both slots; false (and m_failed told why) when it can't.
 		bool hook( );
@@ -99,6 +128,8 @@ namespace p2sr {
 		bool              m_activating{ };
 		VmtHook           m_show_console;
 		VmtHook           m_activate;
+		VmtHook           m_hide_console;
+		VmtHook           m_is_console_visible;
 		std::uint32_t     m_frames{ };
 		std::atomic_bool  m_enabled{ true };
 	};

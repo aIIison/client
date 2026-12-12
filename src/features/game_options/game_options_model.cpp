@@ -684,21 +684,48 @@ namespace p2sr::game_options {
 	void GameOptionsModel::build_client_rows( std::int32_t ( &page_sections )[ page_count ] ) {
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			m_own_sections[ page ] = page_sections[ page ];
-			m_joined[ page ]       = false;
+			m_slot_count[ page ]   = 0;
 		}
 
-		// a page's first client section joins its last own one of the same
-		// name (Video's Portal gun): the game's rows of it first, then the
-		// client's, under the one heading.
+		// each client section: the own sub-section of the same name it joins
+		// (-1 for none), and the sub-section after which a page's first such
+		// join shows the client's rows. The rest keep a place of their own.
+		std::int32_t join[ page_count ][ max_client_sections ];
+		std::int32_t split[ page_count ];
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			split[ page ] = -1;
+			for( std::int32_t& section : join[ page ] )
+				section = -1;
+		}
 		for( std::size_t index = 0; index < m_client_row_count; ++index ) {
 			const client_row_t& client = m_client_rows[ index ];
 			const auto          page   = static_cast< std::size_t >( client.m_page );
-			if( client.m_section != 0 || m_joined[ page ] || m_own_sections[ page ] == 0 )
+			const auto          k      = static_cast< std::size_t >( client.m_section );
+			if( k >= max_client_sections )
 				continue;
+
+			m_slot_count[ page ] = std::max( m_slot_count[ page ], k + 1 );
 			for( std::size_t section = 0; section < m_section_count; ++section ) {
 				const option_section_t& own = m_sections[ section ];
-				if( own.m_page == static_cast< std::int32_t >( page ) && own.m_index == m_own_sections[ page ] - 1 && std::strcmp( own.m_label, client.m_section_label ) == 0 )
-					m_joined[ page ] = true;
+				if( own.m_page == static_cast< std::int32_t >( page ) && std::strcmp( own.m_label, client.m_section_label ) == 0 )
+					join[ page ][ k ] = own.m_index;
+			}
+		}
+
+		// a join to the page's last own sub-section is the end of the page;
+		// the first other one is where the page's rows split.
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			std::int32_t unjoined{ };
+			for( std::size_t k = 0; k < m_slot_count[ page ]; ++k ) {
+				std::int32_t& at = join[ page ][ k ];
+				if( at >= 0 && at < m_own_sections[ page ] - 1 && split[ page ] < 0 )
+					split[ page ] = at;
+				if( at >= 0 && at != split[ page ] )
+					at = m_own_sections[ page ] - 1;
+
+				// seg: 0 before the split; the end of the page is seg 1 past one.
+				const std::int32_t end_seg = split[ page ] >= 0 ? 1 : 0;
+				m_slots[ page ][ k ]       = { at == split[ page ] && at >= 0 ? 0 : end_seg, at >= 0 ? -1 : m_own_sections[ page ] + unjoined++ };
 			}
 		}
 
@@ -709,13 +736,16 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
 			const client_row_t& client  = m_client_rows[ index ];
 			const auto          page    = static_cast< std::size_t >( client.m_page );
-			const std::int32_t  section = first_client_section( client.m_page ) + client.m_section;
-			// a new section, unless it is joined to the page's own (its
-			// section and heading are the page's).
-			const bool new_section = client.m_page != last_page || section != last_section;
+			const auto          k       = static_cast< std::size_t >( std::min< std::int32_t >( client.m_section, max_client_sections - 1 ) );
+			const std::int32_t  seg     = m_slots[ page ][ k ].m_seg;
+			const std::int32_t  place   = m_slots[ page ][ k ].m_place;
+			const std::int32_t  section = place >= 0 ? place : join[ page ][ k ];
+			// a new section, unless it is joined to one of the page's own
+			// (its section and heading are the page's).
+			const bool new_section = client.m_page != last_page || static_cast< std::int32_t >( k ) != last_section;
 			last_page              = client.m_page;
-			last_section           = section;
-			if( new_section && section >= m_own_sections[ page ] ) {
+			last_section           = static_cast< std::int32_t >( k );
+			if( new_section && place >= 0 ) {
 				page_sections[ page ]++;
 				if( m_section_count < max_sections ) {
 					option_section_t& entry = m_sections[ m_section_count++ ];
@@ -731,6 +761,7 @@ namespace p2sr::game_options {
 				heading.m_id          = -1;
 				heading.m_page        = static_cast< std::int32_t >( client.m_page );
 				heading.m_section     = section;
+				heading.m_seg         = seg;
 				heading.m_client      = true;
 				heading.m_heading     = true;
 				copy_text( heading.m_label, client.m_section_label );
@@ -741,10 +772,23 @@ namespace p2sr::game_options {
 			row.m_id          = static_cast< std::int32_t >( client_row_base + index );
 			row.m_page        = static_cast< std::int32_t >( client.m_page );
 			row.m_section     = section;
+			row.m_seg         = seg;
 			row.m_client      = true;
 			copy_text( row.m_label, client.m_label );
 			copy_text( row.m_description, client.m_description );
 		}
+
+		// the page's own rows after the split are the page's second part, and
+		// every page's rows go in order: its first part, the client's rows
+		// that join it, the second part, the rest of the client's.
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			option_row_t& row = m_rows[ index ];
+			if( !row.m_client && split[ row.m_page ] >= 0 && row.m_section > split[ row.m_page ] )
+				row.m_seg = 1;
+		}
+		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ), []( const option_row_t& left, const option_row_t& right ) {
+			return left.m_page != right.m_page ? left.m_page < right.m_page : left.m_seg * 2 + ( left.m_client ? 1 : 0 ) < right.m_seg * 2 + ( right.m_client ? 1 : 0 );
+		} );
 	}
 
 	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {

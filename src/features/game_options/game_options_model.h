@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display.h"
+#include "settings/settings_model.h"
 #include "settings/settings_search.h"
 #include "settings/value_bind.h"
 
@@ -109,6 +110,7 @@ namespace p2sr::game_options {
 		// search, and the page shows the row itself in Settings' own row
 		// markup (SettingsScreen::show_page_rows).
 		bool         m_client;
+		std::int32_t m_seg;         // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
 		bool         m_on;          // a toggle's value
 		bool         m_capturing;   // a key row waiting for a key
 		bool         m_conflict;    // a note that needs reading
@@ -184,6 +186,7 @@ namespace p2sr::game_options {
 		// the client's rows on the pages (#1064, option_row_t::m_client):
 		// option ids client_row_base and up.
 		static constexpr std::size_t max_client_rows{ 16 };
+		static constexpr std::size_t max_client_sections{ 8 };
 		static constexpr std::size_t client_row_base{ custom_action_base + max_custom_actions };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
@@ -217,14 +220,15 @@ namespace p2sr::game_options {
 			return m_own_sections[ static_cast< std::size_t >( page ) ];
 		}
 
-		// the sub-section the page's first client section is: the page's
-		// last own one when it has the same name (joined: Video's Portal
-		// gun, the game's rows first), else the one after its own.
-		bool joined( page_t page ) const noexcept {
-			return m_joined[ static_cast< std::size_t >( page ) ];
-		}
-		std::int32_t first_client_section( page_t page ) const noexcept {
-			return own_sections( page ) - ( joined( page ) ? 1 : 0 );
+		// where a page shows its client sections, by their index: one with
+		// the name of an own sub-section joins it, after the game's rows
+		// under its heading (Video's Portal gun and Quality, Controls'
+		// Movement); one that none matches comes after the page's own. A
+		// page has one such place inside it, the first; a later client
+		// section named for another own sub-section goes after them all.
+		const settings::page_slot_t* client_slots( page_t page, std::size_t& count ) const noexcept {
+			count = m_slot_count[ static_cast< std::size_t >( page ) ];
+			return m_slots[ static_cast< std::size_t >( page ) ].data( );
 		}
 
 		// reads every value again and rebuilds the rows; an option whose
@@ -498,39 +502,40 @@ namespace p2sr::game_options {
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );
 
-		sources_t                                                   m_sources{ };
-		std::array< value_t, max_options >                          m_values{ };
-		video_mode_t                                                m_video{ };
-		bool                                                        m_video_known{ };
-		std::array< os::display_size_t, os::max_display_sizes >     m_display_sizes{ };
-		std::size_t                                                 m_display_size_count{ };
-		std::array< os::display_size_t, os::max_display_sizes + 1 > m_resolutions{ };
-		std::size_t                                                 m_resolution_count{ };
-		display_mode_t                                              m_display{ display_mode_t::unknown };  // picked here when the engine can't say
-		bind_table_t                                                m_binds{ };
-		std::array< setting_bind_row_t, max_setting_binds >         m_setting_binds{ };
-		std::size_t                                                 m_setting_bind_count{ };
-		std::array< custom_action_row_t, max_custom_actions >       m_custom_actions{ };
-		std::size_t                                                 m_custom_action_count{ };
-		client_rows_fn_t                                            m_client_rows_source{ };
-		void*                                                       m_client_rows_context{ };
-		std::array< client_row_t, max_client_rows >                 m_client_rows{ };
-		std::size_t                                                 m_client_row_count{ };
-		std::array< std::int32_t, page_count >                      m_own_sections{ };
-		std::array< bool, page_count >                              m_joined{ };
-		std::size_t                                                 m_capturing{ no_option };
-		std::array< char, 96 >                                      m_last_note{ };  // why the last key couldn't be added
-		std::size_t                                                 m_last_option{ no_option };
-		std::array< option_row_t, max_rows >                        m_rows{ };
-		std::size_t                                                 m_count{ };
-		std::array< option_section_t, max_sections >                m_sections{ };
-		std::size_t                                                 m_section_count{ };
-		std::vector< value_change_t >                               m_undo_values;
-		std::vector< bind_change_t >                                m_undo_binds;
-		std::array< char, 96 >                                      m_undo_text{ };
-		std::uint32_t                                               m_undo_serial{ };
-		bool                                                        m_trial{ };
-		std::uint32_t                                               m_trial_serial{ };
-		video_mode_t                                                m_trial_from{ };  // the mode before the trial
+		sources_t                                                                          m_sources{ };
+		std::array< value_t, max_options >                                                 m_values{ };
+		video_mode_t                                                                       m_video{ };
+		bool                                                                               m_video_known{ };
+		std::array< os::display_size_t, os::max_display_sizes >                            m_display_sizes{ };
+		std::size_t                                                                        m_display_size_count{ };
+		std::array< os::display_size_t, os::max_display_sizes + 1 >                        m_resolutions{ };
+		std::size_t                                                                        m_resolution_count{ };
+		display_mode_t                                                                     m_display{ display_mode_t::unknown };  // picked here when the engine can't say
+		bind_table_t                                                                       m_binds{ };
+		std::array< setting_bind_row_t, max_setting_binds >                                m_setting_binds{ };
+		std::size_t                                                                        m_setting_bind_count{ };
+		std::array< custom_action_row_t, max_custom_actions >                              m_custom_actions{ };
+		std::size_t                                                                        m_custom_action_count{ };
+		client_rows_fn_t                                                                   m_client_rows_source{ };
+		void*                                                                              m_client_rows_context{ };
+		std::array< client_row_t, max_client_rows >                                        m_client_rows{ };
+		std::size_t                                                                        m_client_row_count{ };
+		std::array< std::int32_t, page_count >                                             m_own_sections{ };
+		std::array< std::array< settings::page_slot_t, max_client_sections >, page_count > m_slots{ };
+		std::array< std::size_t, page_count >                                              m_slot_count{ };
+		std::size_t                                                                        m_capturing{ no_option };
+		std::array< char, 96 >                                                             m_last_note{ };  // why the last key couldn't be added
+		std::size_t                                                                        m_last_option{ no_option };
+		std::array< option_row_t, max_rows >                                               m_rows{ };
+		std::size_t                                                                        m_count{ };
+		std::array< option_section_t, max_sections >                                       m_sections{ };
+		std::size_t                                                                        m_section_count{ };
+		std::vector< value_change_t >                                                      m_undo_values;
+		std::vector< bind_change_t >                                                       m_undo_binds;
+		std::array< char, 96 >                                                             m_undo_text{ };
+		std::uint32_t                                                                      m_undo_serial{ };
+		bool                                                                               m_trial{ };
+		std::uint32_t                                                                      m_trial_serial{ };
+		video_mode_t                                                                       m_trial_from{ };  // the mode before the trial
 	};
 }

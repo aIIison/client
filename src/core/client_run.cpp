@@ -827,6 +827,7 @@ namespace p2sr {
 		clear_session_cheats( map );
 		remember_options( );
 		restore_options( true );
+		m_cvar_rows.level_started( );
 		// the client's old key settings become game binds
 		// once (#424). not on the first frame: the game runs its config,
 		// which starts with unbindall, a little later (a game run saw a
