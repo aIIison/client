@@ -28,6 +28,7 @@ namespace p2sr::settings {
 		    { "Leaderboards", 3 },
 		    { "Performance fixes", 4 },
 		    { "Fixes", 4 },
+		    { "Interface", general_page },
 		    { "Menu", general_page },
 		    { "Console", general_page },
 		    { "Chat", general_page },

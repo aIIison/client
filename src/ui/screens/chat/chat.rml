@@ -52,7 +52,7 @@
 			height: 28dp;
 			line-height: 26dp;
 			padding: 0dp 12dp;
-			border-radius: 14dp;
+			border-radius: 6dp;
 			border: 1dp #5B9DFF59;
 			background-color: #15171BF2;
 			color: #ECEDEF;
@@ -74,9 +74,9 @@
 			width: 600dp;
 			height: 42dp;
 			margin-top: 8dp;
-			padding: 0dp 8dp 0dp 6dp;
+			padding: 0dp 8dp 0dp 8dp;
 			box-sizing: border-box;
-			border-radius: 10dp;
+			border-radius: 6dp;
 			border: 1dp #5B9DFF;
 			background-color: #15171BF2;
 			line-height: 40dp;
@@ -95,7 +95,7 @@
 			line-height: 30dp;
 			padding: 0dp 10dp;
 			margin-right: 10dp;
-			border-radius: 7dp;
+			border-radius: 4dp;
 			font-size: 13dp;
 		}
 

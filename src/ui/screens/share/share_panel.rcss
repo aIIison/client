@@ -21,13 +21,9 @@
 	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
-	gap: 10dp;
-	width: 400dp;
-	padding: 16dp;
-	box-sizing: border-box;
-	border-radius: 12dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #0E0F11F2;
+	gap: 16dp;
+	width: 440dp;
+	padding: 22dp;
 }
 
 .share-head {
@@ -39,9 +35,13 @@
 }
 
 .share-title {
-	font-size: 15dp;
+	font-size: 22dp;
 	font-weight: 600;
 	color: #ECEDEF;
+}
+
+.share-head .tabs {
+	width: 200dp;
 }
 
 .share-side {
@@ -60,7 +60,8 @@
 
 .share-foot {
 	justify-content: flex-end;
-	margin-top: 4dp;
+	padding-top: 14dp;
+	border-top: 1dp #FFFFFF12;
 }
 
 .share-files {
@@ -72,9 +73,9 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 32dp;
+	height: 36dp;
 	padding: 0dp 10dp;
-	border-radius: 8dp;
+	border-bottom: 1dp #FFFFFF0F;
 	font-size: 13dp;
 	color: #C9CDD3;
 	white-space: nowrap;

@@ -130,8 +130,9 @@ namespace p2sr::hud {
 	std::int32_t hit_box( const box_t* boxes, std::size_t count, float x, float y ) noexcept;
 
 	// the safe margin from the screen edges and the snapping distance, as
-	// shares of the screen height: 40 and 8 pixels at the UI's 900-pixel
-	// design height (ui_dp_ratio), so they scale like the elements do.
+	// shares of the screen height (40 and 8 of 900 pixels), like the stored
+	// layouts' positions, so a layout lands in the same place at any
+	// Interface scale.
 	inline constexpr float safe_margin_share{ 40.0f / 900.0f };
 	inline constexpr float snap_distance_share{ 8.0f / 900.0f };
 

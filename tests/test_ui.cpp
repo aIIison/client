@@ -557,7 +557,33 @@ namespace p2sr::tests {
 		}
 
 		bool test_dp_ratio( ) {
-			return ui_dp_ratio( 900 ) == 1.0f && ui_dp_ratio( 1080 ) == 1.2f && ui_dp_ratio( 0 ) == 1.0f;
+			// Auto: 1 at 1080p, half the height's rate above, the height's
+			// below down to 0.8, never under 900 dp of height. a chosen
+			// percent stands in for Auto within the same limit.
+			const auto close = []( float a, float b ) {
+				return a > b - 0.001f && a < b + 0.001f;
+			};
+			const bool automatic = close( ui_scale_for( 1080.0f, 0 ), 1.0f ) && close( ui_scale_for( 1440.0f, 0 ), 7.0f / 6.0f ) && close( ui_scale_for( 2160.0f, 0 ), 1.5f ) &&
+			                       close( ui_scale_for( 720.0f, 0 ), 0.8f ) && close( ui_scale_for( 768.0f, 0 ), 0.8f ) && close( ui_scale_for( 600.0f, 0 ), 600.0f / 900.0f ) &&
+			                       close( ui_scale_for( 0.0f, 0 ), 1.0f );
+			const bool chosen = close( ui_scale_for( 1440.0f, 125 ), 1.25f ) && close( ui_scale_for( 1080.0f, 150 ), 1.2f ) && close( ui_scale_for( 1080.0f, 80 ), 0.8f );
+			return automatic && chosen && close( ui_dp_ratio( 1080.0f ), 1.0f );
+		}
+
+		// the HUD keeps the height / 900 it always had (#1075), whatever the
+		// Interface scale, so players' HUD layouts and sizes don't change.
+		bool test_hud_dp_ratio( ) {
+			const auto close = []( float a, float b ) {
+				return a > b - 0.001f && a < b + 0.001f;
+			};
+			bool ok = true;
+			for( const std::int32_t percent : { 0, 80, 150 } ) {
+				ui_scale_percent.store( percent );
+				ok = ok && close( ui_hud_dp_ratio( 900.0f ), 1.0f ) && close( ui_hud_dp_ratio( 1080.0f ), 1.2f ) && close( ui_hud_dp_ratio( 1440.0f ), 1.6f ) &&
+				     close( ui_hud_dp_ratio( 720.0f ), 0.8f ) && close( ui_hud_dp_ratio( 0.0f ), 1.0f );
+			}
+			ui_scale_percent.store( 0 );
+			return ok;
 		}
 
 		// without a device the UI accepts work and answers the game thread's
@@ -3250,6 +3276,7 @@ namespace p2sr::tests {
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
+		    { "hud dp ratio", test_hud_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
 		    { "ui find field keys", test_find_field },
 		    { "ui number steps", test_number_steps },

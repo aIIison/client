@@ -22,26 +22,6 @@
 		the bar has its search (bind_search), bound into this model.
 	-->
 	<style>
-		.actions-notice {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-shrink: 0;
-			min-height: 48dp;
-			padding: 0dp 16dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			background-color: #15171B;
-			font-size: 14dp;
-			color: #B4B9C1;
-		}
-
-		.actions-notice .status {
-			margin-right: 12dp;
-			font-size: 14dp;
-			color: #ECEDEF;
-		}
-
 		.action-title .badge {
 			margin-left: 8dp;
 		}
@@ -52,7 +32,7 @@
 			gap: 16dp;
 			margin: -7dp 0dp;
 			padding: 6dp 6dp 6dp 16dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FF5C5C59;
 			background-color: #FF5C5C14;
 		}
@@ -63,8 +43,8 @@
 			gap: 4dp;
 			margin: 4dp 0dp 16dp 0dp;
 			padding: 12dp 20dp 16dp 20dp;
-			border-radius: 12dp;
-			border: 1dp #5B9DFF59;
+			border-radius: 6dp;
+			border: 1dp #5B9DFF;
 			background-color: #15171B;
 		}
 
@@ -73,7 +53,7 @@
 			flex-direction: row;
 			align-items: center;
 			gap: 16dp;
-			min-height: 52dp;
+			min-height: 44dp;
 			border-bottom: 1dp #FFFFFF0F;
 		}
 
@@ -149,7 +129,7 @@
 			gap: 8dp;
 			margin-top: 12dp;
 			padding: 12dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FFFFFF14;
 			background-color: #0E0F11;
 		}
@@ -233,8 +213,6 @@
 
 		/* small screens (#872): the small text stays readable. */
 		@media (max-height: 860px) {
-			.actions-notice,
-			.actions-notice .status,
 			.pick-where,
 			.editor-note {
 				font-size: 16.5dp;
@@ -263,7 +241,7 @@
 				<div class="button small primary" data-class-disabled="full" data-event-click="add()">New action</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
-			<div class="actions-notice"><span><span class="status">{{ status }}</span>Make an action out of settings, game options and one game action, then give it a key on Controls.</span></div>
+			<div class="settings-notice"><span><span class="status">{{ status }}</span>Make an action out of settings, game options and one game action, then give it a key on Controls.</span></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>

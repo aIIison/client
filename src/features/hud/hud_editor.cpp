@@ -5,6 +5,7 @@
 #include "number_steps.h"
 #include "screen_input.h"
 #include "text.h"
+#include "ui_scale.h"
 
 #include <algorithm>
 #include <cmath>
@@ -72,7 +73,7 @@ namespace p2sr::hud {
 
 	float editor_bar_strip( float screen_width, float screen_height ) noexcept {
 		const bool wrapped = screen_height > 0.0f && screen_width < editor_bar_wrap_aspect * screen_height;
-		return ( wrapped ? editor_bar_wrapped_share : editor_bar_share ) * screen_height;
+		return ( wrapped ? editor_bar_wrapped_dp : editor_bar_dp ) * ui_dp_ratio( screen_height );
 	}
 
 	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept {
@@ -1013,7 +1014,7 @@ namespace p2sr::hud {
 
 		// the selected element's resize handle, over everything.
 		const std::int32_t selected = m_selected >= 0 ? slot( static_cast< std::size_t >( m_selected ) ) : -1;
-		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_share * m_screen_height ) ) {
+		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_dp * ui_hud_dp_ratio( m_screen_height ) ) ) {
 			const box_t& box = boxes[ static_cast< std::size_t >( selected ) ];
 			m_dragging       = true;
 			m_resizing       = true;

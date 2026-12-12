@@ -45,9 +45,9 @@
 <body>
 	<div class="column" style="gap: 4dp; min-width: 0dp;">
 		<span class="eyebrow">{{ eyebrow }}</span>
-		<span class="detail-name">{{ name }}</span>
+		<span class="card-title detail-name">{{ name }}</span>
 	</div>
-	<div class="segmented panel-tabs">
+	<div class="segmented tabs panel-tabs">
 		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
 		<div class="segment" data-class-selected="panel_tab == 1" data-event-click="history_tab(1)">PB history</div>
 		<div class="segment" data-class-selected="panel_tab == 2" data-event-click="stats_tab(1)">Stats</div>
@@ -102,20 +102,20 @@
 					<div class="board-players swap" data-class-hidden="!entry.coop">
 						<div class="board-player" data-class-atlas="entry.roles">
 							<span class="board-name">{{ entry.runner }}</span>
-							<div class="button small reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)">Watch</div>
+							<div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div>
 							<span class="no-demo reveal" data-class-hidden="entry.has_demo">No demo</span>
 						</div>
 						<div class="board-player" data-class-pbody="entry.roles">
 							<span class="board-name">{{ entry.partner }}</span>
-							<div class="button small reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 2" data-event-click="watch_run(entry.row, 1)">Watch</div>
+							<div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 2" data-event-click="watch_run(entry.row, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div>
 							<span class="no-demo reveal" data-class-hidden="entry.partner_has_demo">No demo</span>
 						</div>
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 					<div class="board-buttons">
-						<div class="board-compare swap" data-class-hidden="!can_compare"><div class="button small compare" data-class-on="entry.compared" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 0" data-event-click="compare_run(entry.row)">Compare</div></div>
-						<div class="board-link swap" data-class-hidden="entry.coop"><div class="button small reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)">Watch</div></div>
-						<div class="board-link swap" data-class-hidden="entry.coop &amp;&amp; !entry.has_video"><div class="button small reveal" data-class-hidden="!entry.has_video" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 3" data-event-click="watch_video(entry.row)">Video</div></div>
+						<div class="board-compare swap" data-class-hidden="!can_compare"><div class="button small icon-button ghost compare" data-class-on="entry.compared" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 0" data-event-click="compare_run(entry.row)"><img src="../../theme/icons/swap.tga"/><span class="icon-tip"><span>{{ entry.compared ? 'Comparing' : 'Compare' }}</span></span></div></div>
+						<div class="board-link swap" data-class-hidden="entry.coop"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
+						<div class="board-link swap" data-class-hidden="entry.coop &amp;&amp; !entry.has_video"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 3" data-event-click="watch_video(entry.row)"><img src="../../theme/icons/play.tga"/><span class="icon-tip"><span>Video</span></span></div></div>
 						<div class="board-practice swap" data-class-hidden="!entry.coop || !can_practice"><div class="button small reveal" data-class-hidden="!entry.has_demo &amp;&amp; !entry.partner_has_demo" data-class-is-hover="panel_focus == 4 + entry.row &amp;&amp; board_button == 4" data-event-click="practice_partner(entry.row)">Practice with this partner</div></div>
 					</div>
 				</div>

@@ -127,9 +127,9 @@
 		</div>
 		<div class="g-row">
 			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
-			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 28</div></div>
-			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 26</div></div>
-			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 22</div></div>
+			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 24</div></div>
+			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 20</div></div>
+			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 18</div></div>
 			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
 			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
 			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>
@@ -142,26 +142,26 @@
 	<div class="g-section">
 		<div class="g-head">
 			<div class="eyebrow">Menu item</div>
-			<div class="title-s">.menu-item, .menu-link, .menu-separator</div>
+			<div class="title-s">.menu-item, .menu-tag, .menu-link, .menu-separator</div>
 		</div>
 		<div class="g-row">
 			<div class="g-cell wide" style="width: 540dp;">
 				<div class="g-caption">selected</div>
 				<div class="menu-item selected">
 					<div class="menu-icon"><img src="icons/timer.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Challenge mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
+					<div class="menu-text"><div class="menu-title">Challenge mode</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">normal</div>
 				<div class="menu-item">
 					<div class="menu-icon"><img src="icons/flag.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Fullgame</div><div class="menu-subtitle">Autosplits, load removal, categories</div></div>
+					<div class="menu-text"><div class="menu-title">Fullgame</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">hover</div>
 				<div class="menu-item is-hover">
 					<div class="menu-icon"><img src="icons/target.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Practice</div><div class="menu-subtitle">Savestates, triggers, segment loops</div></div>
+					<div class="menu-text"><div class="menu-title">Practice</div></div><span class="menu-tag">Practice only</span>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 			</div>
@@ -169,13 +169,13 @@
 				<div class="g-caption">active</div>
 				<div class="menu-item is-active">
 					<div class="menu-icon"><img src="icons/demo.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Demos</div><div class="menu-subtitle">Auto-recorded runs and playback</div></div>
+					<div class="menu-text"><div class="menu-title">Demos</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">disabled</div>
 				<div class="menu-item disabled">
 					<div class="menu-icon"><img src="icons/sliders.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
+					<div class="menu-text"><div class="menu-title">Settings</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">separator, link: normal / hover / disabled</div>

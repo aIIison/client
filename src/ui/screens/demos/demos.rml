@@ -5,6 +5,7 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Demos screen (task 3.16), bound to the 'demos' data model from
 		features/demos_screen. selected is the demo's index in the screen's
@@ -18,45 +19,6 @@
 		(backdrop, #243).
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.header {
-			height: 88dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.filter-bar {
-			height: 72dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			gap: 14dp;
-		}
-
-		.search-box {
-			position: relative;
-			width: 280dp;
-			height: 36dp;
-		}
-
-		.search-icon {
-			position: absolute;
-			left: 12dp;
-			top: 9dp;
-			width: 18dp;
-			height: 18dp;
-			image-color: #868C96;
-		}
-
-		/* the theme's text field, with room for the icon. */
-		.search-field {
-			width: 280dp;
-			padding-left: 38dp;
-		}
-
 		.map-choice .dropdown {
 			width: 260dp;
 		}
@@ -89,18 +51,7 @@
 		}
 
 		.sorted.ascending .sort-arrow {
-			transform: rotate( 180deg );
-		}
-
-		.main {
-			padding: 0dp 48dp;
-			gap: 32dp;
-			align-items: stretch;
-			min-height: 0dp;
-		}
-
-		.demos {
-			overflow-y: auto;
+			transform: rotate(180deg);
 		}
 
 		.col-category {
@@ -147,12 +98,6 @@
 			margin-bottom: 20dp;
 		}
 
-		.detail-name {
-			font-size: 28dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
 		.rename-row {
 			margin-top: 6dp;
 			gap: 8dp;
@@ -163,11 +108,13 @@
 		}
 
 		.facts {
-			gap: 28dp;
+			justify-content: space-between;
 		}
 
 		.verification {
-			gap: 6dp;
+			gap: 12dp;
+			padding-top: 18dp;
+			border-top: 1dp #FFFFFF1F;
 		}
 
 		/* checking, or nothing to say: the theme's empty value colour. */
@@ -192,36 +139,20 @@
 		.confirm {
 			gap: 12dp;
 			padding: 16dp;
-			border-radius: 12dp;
+			border-radius: 6dp;
 			border: 1dp #FF5C5C59;
 			background-color: #FF5C5C14;
 		}
 
 		.actions {
 			margin-top: auto;
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
 			gap: 10dp;
 		}
 
 		.actions .primary {
 			flex: 1 1 0dp;
-		}
-
-
-		.footer {
-			height: 56dp;
-			padding: 0dp 48dp;
-			flex-shrink: 0;
-			border-top: 1dp #FFFFFF0F;
-		}
-
-		.footer .hints {
-			gap: 22dp;
-		}
-
-		/* a hint never breaks over two lines. */
-		.footer .hint {
-			flex-shrink: 0;
-			white-space: nowrap;
 		}
 
 		/* a 4:3 window is 1200dp wide: a narrower card leaves the names room,
@@ -231,12 +162,12 @@
 				width: 440dp;
 			}
 
-			.col-category {
-				width: 104dp;
+			.col-size {
+				width: 72dp;
 			}
 
-			.col-time {
-				flex: 0 0 84dp;
+			.col-category {
+				width: 104dp;
 			}
 
 			.col-date {
@@ -245,7 +176,7 @@
 			}
 
 			.footer .hints {
-				gap: 14dp;
+				column-gap: 8dp;
 			}
 
 			.footer .wide-only {
@@ -260,18 +191,18 @@
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
 	</div>
-	<div class="row spread header">
-		<div class="row" style="gap: 20dp;">
-			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
-			<div class="column" style="gap: 2dp;">
-				<span class="title-m">Demos</span>
-				<span class="body-s text-4">{{ subtitle }}</span>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="screen-heading">
+				<span class="screen-title">Demos</span>
+				<span class="screen-subtitle">{{ subtitle }}</span>
 			</div>
 		</div>
 		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 	</div>
 
-	<div class="row spread filter-bar">
+	<div class="row spread browser-tools screen-body">
 		<div class="row" style="gap: 14dp; align-items: center;">
 			<div class="search-box">
 				<input type="text" find-field="" class="text-field search-field" placeholder="Search demos" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
@@ -286,8 +217,8 @@
 		</div>
 	</div>
 
-	<div class="row grow main">
-		<div class="column grow">
+	<div class="row grow main screen-body">
+		<div class="column grow list">
 			<div class="table-head">
 				<span class="col-name sort-head" data-class-sorted="sort == 0" data-class-ascending="!descending" data-event-click="sort(0)">Map<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
 				<span class="col-category sort-head" data-class-sorted="sort == 1" data-class-ascending="!descending" data-event-click="sort(1)">Category<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
@@ -295,7 +226,7 @@
 				<span class="col-date sort-head" data-class-sorted="sort == 3" data-class-ascending="!descending" data-event-click="sort(3)">Date<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
 				<span class="col-size sort-head" data-class-sorted="sort == 4" data-class-ascending="!descending" data-event-click="sort(4)"><img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/>Size</span>
 			</div>
-			<div class="table grow demos">
+			<div class="table grow">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.map }}<span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span></span>
 					<span class="col-category">{{ row.category }}</span>
@@ -311,7 +242,7 @@
 		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ category }}</span>
-				<span class="detail-name">{{ name }}<span class="badge accent pb-mark swap" data-class-hidden="!pb">PB</span></span>
+				<span class="card-title detail-name">{{ name }}<span class="badge accent pb-mark swap" data-class-hidden="!pb">PB</span></span>
 				<div class="row rename-row" number-row="">
 					<input type="text" class="text-field rename-field" placeholder="Name" data-attr-value="rename_name" data-attrif-disabled="missing" data-event-commit="rename(ev.value)" data-event-blur="rename_left()"/>
 					<span class="caption text-5 mono">.dem</span>
@@ -336,7 +267,7 @@
 			</div>
 
 			<span class="note warning swap" data-class-hidden="!missing">The file isn't in the demos folder any more. Delete removes it from this list.</span>
-			<span class="note swap" data-class-hidden="missing">Play watches it in the game; this screen comes back when it ends.</span>
+			<span class="note swap" data-class-hidden="missing">You’ll return here after playback.</span>
 
 			<div class="column confirm swap" data-class-hidden="confirm == 0">
 				<span class="body-s text swap" data-class-hidden="confirm != 1">Delete this demo? The file is removed for good.</span>
@@ -355,7 +286,7 @@
 		</div>
 	</div>
 
-	<div class="row footer">
+	<div class="row spread footer screen-footer">
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Select</span>
 			<span class="hint"><span class="kbd">←→</span><span class="kbd">M</span>Map</span>

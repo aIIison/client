@@ -14,7 +14,7 @@
 <head>
 </head>
 <body>
-	<div class="invite-card reveal" data-class-hidden="!invite_shown">
+	<div class="invite-card tool-panel reveal" data-class-hidden="!invite_shown">
 		<span class="eyebrow">Coop invite</span>
 		<span class="invite-text">{{ invite_name }} invited you to play coop</span>
 		<div class="invite-actions">

@@ -24,6 +24,62 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Interface scale from 1080p, big primary navigation, quiet board rows
+**Decision:** The UI's scale is based on a 1080-pixel-high screen (1 px per dp) instead of 900.
+Above it the UI grows at half the height's rate (1440p about 1.17, 2160p 1.5); below it it shrinks
+with the height but not under 0.8, and layouts make room instead of text getting smaller. Players
+can override it with an Interface scale setting under General (Auto, or 80% to 150%). One shared
+helper sets it for the menus, the screens and the HUD editor's own panels and toolbar. The in-game
+HUD and the HUD editor's frames over it keep the old height / 900 scale, so the layouts and sizes
+players tuned never change. Primary navigation (the main menu's destinations, the pause menu's entries) is the one
+place that stays big and confident (about 21dp labels on 54dp rows with 24dp icons); Quit and Exit
+stay small links, and panels and tables keep the denser sizes (16 to 20dp panel padding, 20dp card
+titles, 40dp hero times, compact toggles). Board rows in the detail panel show their actions
+(Compare, Watch, Video) as small ghost icon buttons at the row's right, as on the finish screen's
+board, each with a tooltip, the compared run's in the accent, and the keys in the footer.
+**Means:** #1076 adds `src/ui/ui_scale.h` (`ui_scale_for`, `ui_dp_ratio`, `ui_hud_dp_ratio`), a
+separate RmlUi context for the HUD elements (every data model is in both), the theme's
+`.icon-button.ghost`, and the `interface_scale` setting on Settings > General > Interface.
+
+### 2026-12-12 · maintainer · Menu rows, focus on rounded surfaces and short lists
+**Decision:** Menu-style rows show one line, the label. A row's state is a short muted tag at
+its right, and what a row does goes in the footer for the focused row. Rounded surfaces (cards,
+panels, the Continue card) show focus as their own border in the accent, following their radius;
+only square list rows use the left line. HUD panels, chips and the HUD editor's frame use the
+menus' radius tokens, with outlines concentric to what they surround. Short lists that can't fill
+the screen get taller rows and larger type and hug their columns, with the detail panel taking
+the freed width; long lists such as Demos keep the dense rows. Table headers share their
+column's alignment.
+**Means:** #1076 adds `.menu-tag`, `.focus-area` / `.card.focused` and `.table.roomy` to the
+theme, and the browsers' `.list` / `.detail` split in `browser.rcss`.
+
+### 2026-12-12 · maintainer · The UI is a desktop app: one set of theme tokens, desktop density
+**Decision:** The menus target a desktop player at 1920×1080 and above, not a tablet: compact
+rows and buttons, less empty padding and a layout that uses a wide screen, with a clear
+hierarchy. Every screen takes its sizes, radii, borders, type and selection style from the
+theme's tokens instead of its own values; a missing token is added to the theme once. Lower
+resolutions (1280×720, 1024×768) still fit and stay readable through the dp scale, without a
+separate layout.
+**Means:** #1076 adds the shared screen frame (`.screen-header`, `.screen-body`,
+`.screen-footer`) and desktop sizes to `src/ui/theme` (40dp buttons, 36dp controls, 40dp rows,
+a 3dp selection line, a 20 / 24 / 18dp title scale) and moves the main menu, pause menu, loading
+screen, mode browsers, demos, coop lobby, Settings and the detail panels onto them.
+`src/ui/theme/README.md` lists the tokens. Motion and behavior are unchanged.
+
+### 2026-12-11 · betsruner · Extend the menu refresh across the client
+**Decision:** After reviewing the second pass locally, the contributor approved including it
+in the existing menu pull request while it is open.
+**Means:** #1076 extends the main and pause menu design to the mode browsers, Settings pages,
+editors and dialogs. Keep their controls, shortcuts and behavior intact.
+
+### 2026-12-11 · betsruner · Simplify the menus and coordinate game tests
+**Decision:** The contributor wants the menus to feel more specific to speedrunning and less
+cluttered. Coordinate any Portal 2 launch for this work with the renderer overseer so the game
+doesn't run alongside a capture.
+**Means:** #1075 gives the main menu shorter entries and groups the last chamber, recent times
+and session totals together. Menu and chamber rows share a selection mark. Check these changes
+in the standalone UI sandbox, which leaves the game's capture queue free.
+
 ### 2026-12-12 · maintainer · Slow walk, fullbright and funnel into portals are Settings rows
 **Decision:** three things players get from srconfigs become rows. Slow walk is a toggle with a
 Slow walk speed number below it (0 to 175, default 84; 175 is the game's normal speed, so it can

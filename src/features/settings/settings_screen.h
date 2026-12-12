@@ -48,6 +48,10 @@ namespace p2sr::settings {
 
 		static constexpr std::size_t max_pages{ 12 };
 
+		// Settings > General > Interface scale (#1075): Auto or a percent,
+		// which ui_scale.h's dp ratio follows. The screen adds it on install.
+		static constexpr const char* interface_scale_setting = "interface_scale";
+
 		SettingsScreen( Config& config, Ui& ui );
 		~SettingsScreen( );
 		SettingsScreen( const SettingsScreen& )            = delete;
@@ -321,6 +325,9 @@ namespace p2sr::settings {
 
 		static void on_config_changed( void* context, setting_id_t setting );
 
+		// the Interface scale row's value into the UI's scale.
+		void apply_interface_scale( ) const;
+
 		// the list again if a setting changed while Settings was closed.
 		void refresh( );
 
@@ -340,6 +347,7 @@ namespace p2sr::settings {
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 		bool          m_stale{ };  // a setting changed while Settings was closed
+		setting_id_t  m_interface_scale{ invalid_setting };
 
 		// bound scalars.
 		std::int32_t m_section{ };

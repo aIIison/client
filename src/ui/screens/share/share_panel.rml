@@ -16,10 +16,10 @@
 <head>
 </head>
 <body>
-	<div class="share-panel reveal" data-class-hidden="share_mode == 0">
+	<div class="share-panel tool-panel reveal" data-class-hidden="share_mode == 0">
 		<div class="share-head">
 			<span class="share-title">Share</span>
-			<div class="segmented">
+			<div class="segmented tabs">
 				<div class="segment" data-class-selected="share_mode == 1" data-event-click="share('export')">Export</div>
 				<div class="segment" data-class-selected="share_mode == 2" data-event-click="share('import')">Import</div>
 			</div>

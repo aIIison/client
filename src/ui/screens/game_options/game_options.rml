@@ -128,7 +128,7 @@
 			box-sizing: border-box;
 			white-space: nowrap;
 			padding: 0dp 0dp 0dp 10dp;
-			border-radius: 8dp;
+			border-radius: 4dp;
 			border: 1dp #FFFFFF1F;
 			background-color: #15171B;
 			font-size: 13dp;
@@ -140,18 +140,19 @@
 			display: inline-block;
 			vertical-align: top;
 			margin-left: 6dp;
-			width: 26dp;
+			width: 30dp;
+			border-left: 1dp #FFFFFF12;
 			height: 30dp;
 			line-height: 30dp;
-			border-radius: 0dp 7dp 7dp 0dp;
+			border-radius: 0dp 3dp 3dp 0dp;
 			text-align: center;
 			color: #868C96;
 			transition: background-color color 0.12s quadratic-out;
 		}
 
 		.key-remove:hover {
-			background-color: #FFFFFF1A;
-			color: #ECEDEF;
+			background-color: #FF5C5C14;
+			color: #FF5C5C;
 		}
 
 		/* what else the row's keys do, a line each with its Unbind there. */

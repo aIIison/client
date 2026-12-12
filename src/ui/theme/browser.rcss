@@ -1,0 +1,86 @@
+/* Shared by the mode and demo browsers, inside the theme's screen frame
+   (.screen-header, .screen-body, .screen-footer). Keep the table over the
+   dark part of the picture. */
+body {
+	background-color: #0E0F11;
+}
+
+.backdrop-shade {
+	background-color: #0E0F1199;
+}
+
+.browser-tools {
+	height: 56dp;
+	gap: 12dp;
+	flex-shrink: 0;
+}
+
+.group-label {
+	margin-left: 18dp;
+}
+
+.search-box {
+	position: relative;
+	width: 280dp;
+	height: 36dp;
+}
+
+.search-icon {
+	position: absolute;
+	left: 12dp;
+	top: 10dp;
+	width: 16dp;
+	height: 16dp;
+	image-color: #9BA1AB;
+}
+
+.search-field {
+	width: 280dp;
+	padding-left: 36dp;
+}
+
+.main {
+	gap: 32dp;
+	align-items: stretch;
+}
+
+/* the list hugs its columns; the detail panel beside it takes the rest of
+   a wide screen, so nothing is spread across empty width. */
+.main .list {
+	flex: 0 1 880dp;
+	min-width: 0dp;
+}
+
+.main .detail {
+	flex-grow: 1;
+}
+
+.main .table-head {
+	border-bottom: 1dp #FFFFFF1F;
+	color: #B4B9C1;
+}
+
+.main .table {
+	overflow-y: auto;
+	padding-top: 4dp;
+	margin-bottom: 12dp;
+}
+
+.main .table-row.selected .col-num {
+	color: #5B9DFF;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.main {
+		gap: 20dp;
+	}
+
+	.main .col-num {
+		flex-basis: 36dp;
+	}
+
+	.main .col-count,
+	.main .col-time {
+		flex-basis: 88dp;
+	}
+}

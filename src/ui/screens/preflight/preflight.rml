@@ -29,7 +29,7 @@
 		}
 
 		.check {
-			width: 860dp;
+			width: 920dp;
 			max-width: 94%;
 			max-height: 92%;
 		}
@@ -42,6 +42,25 @@
 
 		.group {
 			gap: 8dp;
+		}
+
+		.group > .eyebrow {
+			padding-bottom: 10dp;
+			border-bottom: 1dp #FFFFFF1F;
+		}
+
+		.group .menu-item {
+			padding: 12dp 16dp;
+		}
+
+		.group .menu-subtitle {
+			font-size: 14dp;
+		}
+
+		.check-footer {
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
+			gap: 16dp;
 		}
 
 		.line-end {
@@ -61,15 +80,15 @@
 		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
 			<div class="card-head">
 				<span class="card-title">Pre-run check</span>
-				<span class="card-subtitle swap" data-class-hidden="gate">What keeps an attempt from counting or from showing as verified</span>
-				<span class="card-subtitle swap" data-class-hidden="!gate">Before this run starts: fix what you can, or play anyway and the run shows its badge</span>
+				<span class="card-subtitle swap" data-class-hidden="gate">What affects your attempts and verification</span>
+				<span class="card-subtitle swap" data-class-hidden="!gate">Fix these issues or play with the badge shown here.</span>
 			</div>
 			<div class="run-badge-at static"><template src="p2sr-run-badge"/></div>
 		</div>
 
 		<div class="column clear-state swap" data-class-hidden="!clear">
 			<span class="title-s text-strong">Run · legal</span>
-			<span class="empty-state">Nothing in your setup to fix: attempts count, and nothing here marks them as not verified.</span>
+			<span class="empty-state">Your attempts count. No verification issues found in your setup.</span>
 		</div>
 
 		<div class="column lines swap" data-class-hidden="clear">
@@ -98,8 +117,8 @@
 			</div>
 		</div>
 
-		<div class="row spread">
-			<span class="status text-5 swap" data-class-hidden="gate">This checks your setup. The client itself still waits for the verifiers' approval.</span>
+		<div class="row spread check-footer">
+			<span class="status text-5 swap" data-class-hidden="gate">The client is still awaiting verifier approval.</span>
 			<span class="status text-5 swap" data-class-hidden="!gate">The start waits here.</span>
 			<div class="row" style="gap: 16dp;">
 				<div class="hints swap" data-class-hidden="clear">

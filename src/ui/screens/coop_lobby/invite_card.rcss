@@ -22,15 +22,16 @@
 	flex-direction: column;
 	gap: 8dp;
 	width: 320dp;
-	padding: 16dp;
-	box-sizing: border-box;
-	border-radius: 12dp;
-	border: 1dp #5B9DFF66;
-	background-color: #0E0F11F2;
+	padding: 16dp 20dp;
+}
+
+/* the card's own border in the accent, over the tool panel's. */
+.invite-card.tool-panel {
+	border-color: #5B9DFF;
 }
 
 .invite-text {
-	font-size: 15dp;
+	font-size: 16dp;
 	font-weight: 600;
 	color: #ECEDEF;
 }
@@ -39,5 +40,5 @@
 	display: flex;
 	flex-direction: row;
 	gap: 8dp;
-	margin-top: 4dp;
+	margin-top: 8dp;
 }

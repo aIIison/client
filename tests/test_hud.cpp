@@ -230,8 +230,8 @@ namespace p2sr::tests {
 		}
 
 		// one stored layout on three screens: 16:9, ultrawide 21:9 and 5:4,
-		// with the element scaled with the screen height as the UI does
-		// (ui_dp_ratio). each anchor keeps its edge distance or its centring.
+		// with the element scaled with the screen height. each anchor keeps
+		// its edge distance or its centring.
 		bool test_layout_anchors( ) {
 			using namespace hud;
 			const float screens[][ 2 ]{ { 1600.0f, 900.0f }, { 2560.0f, 1080.0f }, { 1280.0f, 1024.0f } };
@@ -1172,17 +1172,17 @@ namespace p2sr::tests {
 		}
 
 		// the info bar moves to the bottom when the element reaches into its
-		// strip at the top (64 px of 900, scaling with the screen; 104 on a
-		// screen narrower than 3:2, where it takes two rows); no element, or
-		// one below the strip, leaves it at the top. With nothing selected it
-		// starts on the edge the elements cover less (#875).
+		// strip at the top (64 dp, scaling with the screen as the UI does;
+		// 104 on a screen narrower than 3:2, where it takes two rows); no
+		// element, or one below the strip, leaves it at the top. With nothing
+		// selected it starts on the edge the elements cover less (#875).
 		bool test_editor_bar_rule( ) {
-			const bool top     = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
-			const bool below   = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1600.0f, 900.0f );
-			const bool none    = !hud::editor_bar_bottom( { }, 1600.0f, 900.0f );
-			const bool scaled  = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 3200.0f, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
-			const bool wrapped = near( hud::editor_bar_strip( 1600.0f, 900.0f ), 64.0f ) && near( hud::editor_bar_strip( 1200.0f, 900.0f ), 104.0f ) &&
-			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1200.0f, 900.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1600.0f, 900.0f );
+			const bool top     = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool below   = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f );
+			const bool none    = !hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
+			const bool scaled  = hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool wrapped = near( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) && near( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
+			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
 
 			// nothing selected: a timer and chips at the top send it to the
 			// bottom; an element at the bottom covering more keeps it at the top.

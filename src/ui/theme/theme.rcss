@@ -15,13 +15,14 @@
 	uppercase labels and -1dp on 56dp times; the mockups' sub-pixel title
 	tracking is left out.
 
-	Units: everything is in dp. The host sets the context's dp ratio to
-	window height / 900, so a 1600x900 mockup maps 1:1 and the UI scales with
-	the game's resolution.
+	Units: everything is in dp. The host sets the context's dp ratio from
+	ui/ui_scale.h: 1 px per dp at 1080p, half the height's rate above it,
+	the height's below down to 0.8, or the player's Interface scale. The
+	HUD keeps height / 900 in its own context (ui_hud_dp_ratio).
 
 	Ground       #0E0F11   screen background
-	Surface      #15171B   cards, controls, chapter pills
-	Raised       #1A1D22   icon tiles
+	Surface      #15171B   cards and controls
+	Raised       #1A1D22   hovered controls and dropdown lists
 	Control      #1D2026   secondary buttons
 	Track        #2C3038   toggle track off, chart bars
 	HUD          #0C0D0FCC   panels drawn over gameplay
@@ -46,11 +47,20 @@
 	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
 	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
 
-	Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls,
-	11 icon tiles, 12 buttons and rows, 14 menu items and HUD panels, 16 cards.
+	Radii: 4 segments, compact buttons, badges and kbd; 6 controls, chips
+	and input keys; 8 cards, toasts, dialogs and HUD panels. An outline set
+	off a surface by n dp rounds by its radius plus n, so the corners stay
+	concentric. Menu and table rows are square, with a 3dp accent line on
+	the left when selected; a focused control has a 1dp accent border.
+
+	Density (desktop, #1075): 40dp buttons, 36dp controls (fields,
+	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a
+	64dp screen header, a 48dp footer and a 40dp gutter (28dp below 3:2).
 
 	Type: Inter for everything except times and numbers, which use
-	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56.
+	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32,
+	40, 56: 20 a screen's or card's title, 18 a section's, 21 primary
+	navigation, 40 a hero time such as the PB.
 */
 
 /* static TrueType instances, one file per weight the design uses (OFL,
@@ -316,18 +326,21 @@ scrollbarcorner {
 	font-weight: 600;
 }
 
+/* a large heading, such as a loading screen's or a dialog's. */
 .title-l {
-	font-size: 28dp;
+	font-size: 24dp;
 	font-weight: 600;
 }
 
+/* a screen's or card's title (.screen-title, .card-title). */
 .title-m {
-	font-size: 26dp;
+	font-size: 20dp;
 	font-weight: 600;
 }
 
+/* a section's heading. */
 .title-s {
-	font-size: 22dp;
+	font-size: 18dp;
 	font-weight: 600;
 }
 

@@ -412,8 +412,9 @@ namespace p2sr {
 			register_scroll_spy_element( );
 			register_focus_field_element( );
 
-			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
-			if( !m_context ) {
+			m_context     = Rml::CreateContext( "p2sr", { 1280, 720 } );
+			m_hud_context = Rml::CreateContext( "p2sr_hud", { 1280, 720 } );
+			if( !m_context || !m_hud_context ) {
 				Rml::Shutdown( );
 				for( model_t& model : m_models )
 					model.m_lists.clear( );
@@ -457,7 +458,9 @@ namespace p2sr {
 		if( m_rml_started ) {
 			for( model_t& model : m_models ) {
 				delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
-				model.m_handle = nullptr;
+				delete static_cast< Rml::DataModelConstructor* >( model.m_hud_handle );
+				model.m_handle     = nullptr;
+				model.m_hud_handle = nullptr;
 				model.m_used.store( false, std::memory_order_relaxed );
 				model.m_variable_count.store( 0, std::memory_order_relaxed );
 			}
@@ -465,6 +468,7 @@ namespace p2sr {
 			m_rml_started = false;
 		}
 		m_context        = nullptr;
+		m_hud_context    = nullptr;
 		m_toast_document = nullptr;
 		m_toasts.clear( );
 		if( m_render )
@@ -567,9 +571,16 @@ namespace p2sr {
 			m_width  = width;
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
+			m_hud_context->SetDimensions( { width, height } );
+			m_hud_context->SetDensityIndependentPixelRatio( ui_hud_dp_ratio( static_cast< float >( height ) ) );
 			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
-			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
+		// the dp ratio follows the size and the player's Interface scale,
+		// which can change with the size unchanged; the HUD's follows only
+		// the size.
+		const float dp = ui_dp_ratio( static_cast< float >( height ) );
+		if( dp != m_context->GetDensityIndependentPixelRatio( ) )
+			m_context->SetDensityIndependentPixelRatio( dp );
 
 		if( has_commands ) {
 			std::vector< ui_command_t > commands;
@@ -631,15 +642,16 @@ namespace p2sr {
 		if( documents && !idle ) {
 			if( m_fading > 0 || m_hud_fading > 0 )
 				update_fades( );
+			m_hud_context->Update( );
 			m_context->Update( );
 			// an anchored element that changed size moved: laid out again
 			// before drawing, so it never shows a frame out of place.
 			if( measure_hud( ) )
-				m_context->Update( );
+				m_hud_context->Update( );
 			// the stack follows what it clears; it slides on later frames.
 			if( toasts )
 				place_toasts( false );
-			m_update_due = rml_now + m_context->GetNextUpdateDelay( );
+			m_update_due = rml_now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
 		}
 		bool covered = false;
 		if( m_render->begin_frame( width, height ) ) {
@@ -656,8 +668,10 @@ namespace p2sr {
 				m_render->composite_scene( );
 			m_render->draw_shapes( triangles, triangle_count, 0 );
 			m_world_labels.draw( *m_render, labels, label_count, height );
-			if( documents )
+			if( documents ) {
+				m_hud_context->Render( );
 				m_context->Render( );
+			}
 			m_render->end_frame( );
 			if( m_test_pointer.shown( ) )
 				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ), height );
@@ -1651,9 +1665,11 @@ namespace p2sr {
 			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle || model.m_held.load( std::memory_order_acquire ) != 0 )
 				continue;
 
-			Rml::DataModelHandle handle = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
+			Rml::DataModelHandle handle     = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
+			Rml::DataModelHandle hud_handle = static_cast< Rml::DataModelConstructor* >( model.m_hud_handle )->GetModelHandle( );
 			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) ) {
 				handle.DirtyAllVariables( );
+				hud_handle.DirtyAllVariables( );
 				any = true;
 			}
 
@@ -1661,6 +1677,7 @@ namespace p2sr {
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( model.m_variables[ index ].m_dirty.exchange( false, std::memory_order_acq_rel ) ) {
 					handle.DirtyVariable( model.m_variables[ index ].m_name );
+					hud_handle.DirtyVariable( model.m_variables[ index ].m_name );
 					any = true;
 				}
 			}
@@ -1675,8 +1692,38 @@ namespace p2sr {
 		return path;
 	}
 
+	namespace {
+		// a value of a model, bound as its kind.
+		void bind( Rml::DataModelConstructor& constructor, const ui_command_t& command ) {
+			switch( command.m_type ) {
+			case ui_value_t::toggle:
+				constructor.Bind( command.m_name, static_cast< bool* >( command.m_pointer ) );
+				break;
+			case ui_value_t::integer:
+				constructor.Bind( command.m_name, static_cast< int* >( command.m_pointer ) );
+				break;
+			case ui_value_t::decimal:
+				constructor.Bind( command.m_name, static_cast< float* >( command.m_pointer ) );
+				break;
+			case ui_value_t::text: {
+				const char*       buffer   = static_cast< const char* >( command.m_pointer );
+				const std::size_t capacity = command.m_capacity;
+				constructor.BindFunc( command.m_name, [ buffer, capacity ]( Rml::Variant& value ) {
+					value = Rml::String( buffer, strnlen( buffer, capacity ) );
+				} );
+				break;
+			}
+			}
+		}
+
+	}
+
 	void UiBackend::apply( ui_command_t& command ) {
 		using kind_t = ui_command_t::kind_t;
+		// a model's constructors: the screens' context's and the HUD's.
+		const auto constructors = []( const model_t& model ) {
+			return std::array< Rml::DataModelConstructor*, 2 >{ static_cast< Rml::DataModelConstructor* >( model.m_handle ), static_cast< Rml::DataModelConstructor* >( model.m_hud_handle ) };
+		};
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
 			put_screen( m_screens, screen_t{ command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false }, [ this ]( screen_t& old ) { drop_screen( old ); } );
@@ -1719,84 +1766,80 @@ namespace p2sr {
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;
 		case kind_t::create_model: {
+			// in both contexts, so a HUD element and a screen can share it
+			// (the chat feed and the chat box, a mod's element and screen).
 			model_t& model       = m_models[ command.m_model - 1 ];
 			auto*    constructor = new Rml::DataModelConstructor{ m_context->CreateDataModel( command.m_name ) };
-			if( !*constructor ) {
+			auto*    hud         = new Rml::DataModelConstructor{ m_hud_context->CreateDataModel( command.m_name ) };
+			if( !*constructor || !*hud ) {
+				if( *constructor )
+					m_context->RemoveDataModel( command.m_name );
+				if( *hud )
+					m_hud_context->RemoveDataModel( command.m_name );
 				delete constructor;
+				delete hud;
 				model.m_used.store( false, std::memory_order_release );
 				break;
 			}
-			model.m_name   = command.m_name;
-			model.m_handle = constructor;
+			model.m_name       = command.m_name;
+			model.m_handle     = constructor;
+			model.m_hud_handle = hud;
 			break;
 		}
 		case kind_t::destroy_model: {
 			model_t& model = m_models[ command.m_model - 1 ];
 			delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
-			model.m_handle = nullptr;
+			delete static_cast< Rml::DataModelConstructor* >( model.m_hud_handle );
+			model.m_handle     = nullptr;
+			model.m_hud_handle = nullptr;
 			m_context->RemoveDataModel( model.m_name );
+			m_hud_context->RemoveDataModel( model.m_name );
 			model.m_lists.clear( );
 			model.m_variable_count.store( 0, std::memory_order_relaxed );
 			model.m_used.store( false, std::memory_order_release );
 			break;
 		}
-		case kind_t::bind: {
-			auto* constructor = static_cast< Rml::DataModelConstructor* >( m_models[ command.m_model - 1 ].m_handle );
-			if( !constructor )
-				break;
-
-			switch( command.m_type ) {
-			case ui_value_t::toggle:
-				constructor->Bind( command.m_name, static_cast< bool* >( command.m_pointer ) );
-				break;
-			case ui_value_t::integer:
-				constructor->Bind( command.m_name, static_cast< int* >( command.m_pointer ) );
-				break;
-			case ui_value_t::decimal:
-				constructor->Bind( command.m_name, static_cast< float* >( command.m_pointer ) );
-				break;
-			case ui_value_t::text: {
-				const char*       buffer   = static_cast< const char* >( command.m_pointer );
-				const std::size_t capacity = command.m_capacity;
-				constructor->BindFunc( command.m_name, [ buffer, capacity ]( Rml::Variant& value ) {
-					value = Rml::String( buffer, strnlen( buffer, capacity ) );
-				} );
-				break;
-			}
+		case kind_t::bind:
+			for( Rml::DataModelConstructor* constructor : constructors( m_models[ command.m_model - 1 ] ) ) {
+				if( constructor )
+					bind( *constructor, command );
 			}
 			break;
-		}
 		case kind_t::bind_list: {
-			model_t& model       = m_models[ command.m_model - 1 ];
-			auto*    constructor = static_cast< Rml::DataModelConstructor* >( model.m_handle );
-			if( !constructor )
+			model_t& model = m_models[ command.m_model - 1 ];
+			if( !model.m_handle )
 				break;
 
 			auto list = std::make_shared< UiListDefinition >( command.m_pointer, command.m_row_size, command.m_row_count );
 			for( const ui_command_t::field_t& field : command.m_fields )
 				list->m_row.m_members.push_back( { field.m_name, field.m_offset, std::make_unique< UiFieldDefinition >( field.m_type, field.m_capacity ) } );
-			if( constructor->BindCustomDataVariable( command.m_name, Rml::DataVariable( list.get( ), list.get( ) ) ) )
+			bool bound = false;
+			for( Rml::DataModelConstructor* constructor : constructors( model ) )
+				bound = constructor->BindCustomDataVariable( command.m_name, Rml::DataVariable( list.get( ), list.get( ) ) ) || bound;
+			if( bound )
 				model.m_lists.push_back( std::move( list ) );
 			break;
 		}
 		case kind_t::bind_event: {
-			auto* constructor = static_cast< Rml::DataModelConstructor* >( m_models[ command.m_model - 1 ].m_handle );
-			if( !constructor )
+			model_t& model = m_models[ command.m_model - 1 ];
+			if( !model.m_handle )
 				break;
 
 			// RmlUi calls this where it handles input; the callback runs on
 			// the game thread (raise_event).
 			const ui_event_binding_t binding{ command.m_event, command.m_pointer, command.m_model, command.m_generation };
-			constructor->BindEventCallback( command.m_name, [ this, binding ]( Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& arguments ) {
-				std::array< Rml::String, ui_event_t::max_arguments > texts;
-				const char*                                          pointers[ ui_event_t::max_arguments ]{ };
-				const std::size_t                                    count = std::min( arguments.size( ), ui_event_t::max_arguments );
-				for( std::size_t index = 0; index < count; ++index ) {
-					texts[ index ]    = arguments[ index ].Get< Rml::String >( );
-					pointers[ index ] = texts[ index ].c_str( );
-				}
-				raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
-			} );
+			for( Rml::DataModelConstructor* constructor : constructors( model ) ) {
+				constructor->BindEventCallback( command.m_name, [ this, binding ]( Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& arguments ) {
+					std::array< Rml::String, ui_event_t::max_arguments > texts;
+					const char*                                          pointers[ ui_event_t::max_arguments ]{ };
+					const std::size_t                                    count = std::min( arguments.size( ), ui_event_t::max_arguments );
+					for( std::size_t index = 0; index < count; ++index ) {
+						texts[ index ]    = arguments[ index ].Get< Rml::String >( );
+						pointers[ index ] = texts[ index ].c_str( );
+					}
+					raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
+				} );
+			}
 			break;
 		}
 		case kind_t::toast:
@@ -1804,7 +1847,7 @@ namespace p2sr {
 			break;
 		case kind_t::add_hud: {
 			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f, nullptr };
-			element.m_document = m_context->LoadDocument( element.m_path );
+			element.m_document = m_hud_context->LoadDocument( element.m_path );
 			element.m_style    = adopt( element.m_document );
 			const double now   = ui_clock( );
 			element.m_fade.settle( 1.0f, now );

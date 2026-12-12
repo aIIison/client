@@ -7,10 +7,9 @@
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
-		The main menu (task 2.1, docs/mockups/main.png), bound to the 'menu'
-		data model from features/menu. focus is the highlighted entry: 0 to 4
-		the menu entries, 5 quit, 6 the Continue card. confirm_quit: Quit was
-		pressed once and asks (#877). recent(index) opens a Recent PBs row's
+		The main menu, bound to the 'menu' data model from features/menu.
+		focus highlights a destination (0 to 4), Quit (5) or Continue (6).
+		confirm_quit asks for a second press (#877). recent(index) opens a row's
 		chamber, status(index) a status item's setting. Behind it the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
 		name in the bottom right corner, labelled as the background (backdrop,
@@ -19,58 +18,105 @@
 	<style>
 		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
 		.logo {
-			width: 32dp;
-			height: 32dp;
+			width: 28dp;
+			height: 28dp;
 		}
 
-		/* the mockup's faint grid is a gradient decorator, which needs shader
-		   support the D3D9 render interface doesn't have; plain ground instead. */
-		body {
-			background-color: #0E0F11;
+		.brand {
+			gap: 10dp;
+			align-items: baseline;
 		}
 
-		.continue-card.focused {
-			border-color: #5B9DFF;
+		.brand-name {
+			font-size: 18dp;
+			font-weight: 700;
 		}
 
-		.menu-link.focused {
-			color: #ECEDEF;
+		.main {
+			gap: 48dp;
+			justify-content: space-between;
 		}
 
-		/* a Recent PBs row opens its chamber. */
-		.recent-row {
-			gap: 12dp;
-			font-size: 15dp;
-			color: #B4B9C1;
-			padding: 6dp 10dp;
-			margin: 0dp -10dp;
-			border-radius: 10dp;
-			align-items: center;
-			transition: background-color 0.12s quadratic-out;
-		}
-
-		.recent-row:hover {
-			background-color: #FFFFFF0A;
-		}
-
-		.recent-number {
-			width: 20dp;
+		.destinations {
+			width: 360dp;
+			gap: 2dp;
 			flex-shrink: 0;
 		}
 
-		.recent-name {
-			gap: 2dp;
-			min-width: 0dp;
+		.summary {
+			max-width: 880dp;
+			gap: 20dp;
 		}
 
-		.recent-time {
-			width: 72dp;
-			text-align: right;
+		/* only the chamber takes Resume focus (the theme's .focus-area). The
+		   records below open their own chambers. */
+		.continue-card {
+			gap: 16dp;
 		}
 
-		.recent-delta {
-			width: 64dp;
-			text-align: right;
+		.continue-head {
+			gap: 20dp;
+		}
+
+		.resume {
+			position: relative;
+			flex-shrink: 0;
+		}
+
+		/* the key fades beside the button without moving the title. */
+		.resume .kbd {
+			position: absolute;
+			right: 100%;
+			top: 10dp;
+			margin-right: 10dp;
+		}
+
+		.times {
+			gap: 24dp;
+			align-items: flex-end;
+			white-space: nowrap;
+		}
+
+		.recent-row {
+			margin: 0dp -15dp;
+			tab-index: none;
+		}
+
+		.recent-row .col-num {
+			flex-basis: 36dp;
+		}
+
+		.recent-row .col-name {
+			margin-right: 16dp;
+		}
+
+		.session {
+			gap: 16dp;
+			align-items: baseline;
+			white-space: nowrap;
+		}
+
+		/* keep the time columns intact on narrow displays. */
+		@media (max-aspect-ratio: 3/2) {
+			.main {
+				gap: 28dp;
+			}
+
+			.destinations {
+				width: 300dp;
+			}
+
+			.times {
+				gap: 16dp;
+			}
+
+			.session {
+				gap: 10dp;
+			}
+		}
+
+		.status-items {
+			gap: 20dp;
 		}
 
 		/* a status item opens its setting. */
@@ -82,12 +128,6 @@
 			color: #ECEDEF;
 		}
 
-		.ask {
-			margin-left: 12dp;
-			font-size: 13dp;
-			color: #F2C14E;
-		}
-
 		.backdrop-label {
 			color: #868C96;
 			margin-right: 8dp;
@@ -95,7 +135,7 @@
 
 		/* the theme's empty state, inside the card's own padding. */
 		.empty-note {
-			margin-top: 12dp;
+			margin-top: 8dp;
 			padding: 0dp;
 		}
 	</style>
@@ -108,13 +148,13 @@
 		<div class="backdrop-caption" data-class-shown="backdrop_front == 0"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
 		<div class="backdrop-caption" data-class-shown="backdrop_front == 1"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
 	</div>
-	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
-		<div class="row" style="gap: 14dp;">
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 12dp;">
 			<img class="logo" src="../../theme/icons/p2sr.tga"/>
-			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 18dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
+			<div class="row brand"><span class="brand-name">P2SR</span><span class="screen-subtitle">Speedrun client</span></div>
 		</div>
-		<div class="row" style="gap: 16dp;">
-			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
@@ -122,77 +162,88 @@
 		</div>
 	</div>
 
-	<div class="row grow" style="padding: 0dp 64dp; gap: 72dp;">
-		<div class="column" style="width: 540dp; flex-shrink: 0; gap: 6dp;">
-			<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
+	<div class="row grow main screen-body">
+		<div class="column destinations">
+			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Challenge mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
+				<div class="menu-text"><div class="menu-title">Challenge mode</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
+			<div class="menu-item large" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
 				<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Fullgame</div><div class="menu-subtitle">Autosplits, load removal, categories</div></div>
+				<div class="menu-text"><div class="menu-title">Fullgame</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
+			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 				<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Practice</div><div class="menu-subtitle">Savestates, triggers, segment loops</div></div>
+				<div class="menu-text"><div class="menu-title">Practice</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
+			<div class="menu-item large" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
 				<div class="menu-icon"><img src="../../theme/icons/demo.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Demos</div><div class="menu-subtitle">Auto-recorded runs and playback</div></div>
+				<div class="menu-text"><div class="menu-title">Demos</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
+			<div class="menu-item large" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
 				<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
+				<div class="menu-text"><div class="menu-title">Settings</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-separator"/>
-			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="ask swap" data-class-hidden="!confirm_quit">Quit the game? Enter again to confirm</span></div>
+			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
-		<div class="column grow" style="gap: 20dp;">
-			<div class="card continue-card swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
-				<div class="row spread" style="align-items: flex-start;">
-					<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">{{ continue_name }}</div><div class="card-subtitle">{{ continue_detail }}</div></div>
-					<div class="button primary medium" data-event-click="select(6)">Resume<span class="kbd on-accent" data-if="focus == 6">Enter</span></div>
+		<div class="card grow summary">
+			<div class="column continue-card focus-area swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
+				<div class="row spread continue-head">
+					<div class="card-head grow">
+						<div class="eyebrow">Continue</div>
+						<div class="card-title">{{ continue_name }}</div>
+						<div class="card-subtitle">{{ continue_detail }}</div>
+					</div>
+					<div class="row resume">
+						<span class="kbd reveal" data-class-hidden="focus != 6">Enter</span>
+						<div class="button primary" data-event-click="select(6)"><img src="../../theme/icons/play.tga"/>Resume</div>
+					</div>
 				</div>
-				<div class="card-section" data-class-waiting="waiting">
-					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
-					<div class="stat"><div class="stat-label">World record</div><div class="stat-value late" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
-					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
-					<div class="stat"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
+				<div class="row times" data-class-waiting="waiting">
+					<div class="stat medium"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
+					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value late" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
+					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
+					<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
 				</div>
 			</div>
-			<div class="card swap" data-class-hidden="has_continue">
-				<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">Nothing played yet</div><div class="card-subtitle">Pick a chamber in Challenge mode; it shows up here next time.</div></div>
+			<div class="card-head swap" data-class-hidden="has_continue">
+				<div class="eyebrow">Continue</div>
+				<div class="card-title">Nothing played yet</div>
+				<div class="card-subtitle">Play a chamber in Challenge mode to resume it here.</div>
 			</div>
 
-			<div class="row" style="gap: 20dp; align-items: stretch;">
-				<div class="card compact grow">
-					<div class="eyebrow">This session</div>
-					<div class="stat-line"><span>Attempts</span><span class="stat-line-value">{{ session_attempts }}</span></div>
-					<div class="stat-line"><span>New PBs</span><span class="stat-line-value" data-class-ahead="session_pbs &gt; 0">{{ session_pbs }}</span></div>
-					<div class="stat-line"><span>Play time</span><span class="stat-line-value">{{ play_time }}</span></div>
+			<div class="divider"/>
+			<div class="column" style="gap: 4dp;">
+				<div class="eyebrow">Recent PBs</div>
+				<div class="table-row dense recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="body-s text-4">{{ row.ago }}</span>
+					<span class="col-time lead">{{ row.time }}</span>
+					<span class="col-time ahead" data-class-empty="row.delta == ''">{{ row.delta == '' ? '—' : row.delta }}</span>
 				</div>
-				<div class="card compact grow">
-					<div class="eyebrow">Recent PBs</div>
-					<div class="row recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
-						<span class="mono body-s text-5 recent-number">{{ row.number }}</span>
-						<div class="column grow recent-name"><span>{{ row.name }}</span><span class="body-s text-5">{{ row.ago }}</span></div>
-						<span class="mono strong text body-l recent-time">{{ row.time }}</span>
-						<span class="mono ahead body-s recent-delta">{{ row.delta }}</span>
-					</div>
-					<div class="empty-state empty-note swap" data-class-hidden="recent.size != 0">No PBs yet. They show up here.</div>
-				</div>
+				<div class="empty-state empty-note swap" data-class-hidden="recent.size != 0">No personal bests yet.</div>
+			</div>
+
+			<div class="divider"/>
+			<div class="row spread session">
+				<span class="eyebrow">This session</span>
+				<div class="stat-line"><span>Attempts</span><span class="stat-line-value">{{ session_attempts }}</span></div>
+				<div class="stat-line"><span>New PBs</span><span class="stat-line-value" data-class-ahead="session_pbs &gt; 0">{{ session_pbs }}</span></div>
+				<div class="stat-line"><span>Play time</span><span class="stat-line-value">{{ play_time }}</span></div>
 			</div>
 		</div>
 	</div>
 
-	<div class="row spread footer" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
-		<div class="row" style="gap: 24dp;">
+	<div class="row spread footer screen-footer">
+		<div class="row status-items">
 			<span class="status text-5">{{ version }}</span>
 			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
 		</div>

@@ -21,29 +21,8 @@
 		(can_quit), which asks first (confirm).
 	-->
 	<style>
-		.mods-notice {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-shrink: 0;
-			gap: 16dp;
-			min-height: 48dp;
-			padding: 0dp 8dp 0dp 16dp;
-			box-sizing: border-box;
-			border-radius: 12dp;
-			background-color: #15171B;
-			font-size: 14dp;
-			color: #B4B9C1;
-		}
-
 		.mods-notice-text {
 			flex: 1 1 auto;
-		}
-
-		.mods-notice .status {
-			margin-right: 12dp;
-			font-size: 14dp;
-			color: #ECEDEF;
 		}
 
 		/* the question and the answer share the notice's place. */
@@ -105,8 +84,6 @@
 
 		/* small screens (#872): the small text stays readable. */
 		@media (max-height: 860px) {
-			.mods-notice,
-			.mods-notice .status,
 			.mod-state,
 			.mod-detail,
 			.mod-note,
@@ -114,7 +91,7 @@
 				font-size: 16.5dp;
 			}
 
-			.mods-notice .button.compact {
+			.settings-notice .button.compact {
 				font-size: 15dp;
 			}
 		}
@@ -141,7 +118,7 @@
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
 
-			<div class="mods-notice">
+			<div class="settings-notice">
 				<span class="mods-notice-text swap" data-class-hidden="confirm"><span class="status">{{ status }}</span>{{ notice }}</span>
 				<span class="mods-notice-text swap" data-class-hidden="!confirm">Quit the game now? Your mods load as switched when you start it again.</span>
 				<div class="mods-notice-actions swap" data-class-hidden="!pending || !can_quit || confirm">

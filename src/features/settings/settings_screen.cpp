@@ -4,9 +4,11 @@
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
+#include "ui_scale.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
@@ -60,6 +62,31 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( section_t, m_label ), sizeof( section_t::m_label ) },
 		};
 
+		// Settings > General > Interface (#1075): Auto (ui_scale.h) or a
+		// fixed size; the stored id is the percent.
+		constexpr setting_choice_t interface_scales[]{
+		    { "auto", "Auto" },
+		    { "80", "80%" },
+		    { "90", "90%" },
+		    { "100", "100%" },
+		    { "110", "110%" },
+		    { "125", "125%" },
+		    { "150", "150%" },
+		};
+
+		constexpr setting_info_t interface_scale_info{ SettingsScreen::interface_scale_setting,
+		                                               "client",
+		                                               "Interface",
+		                                               "Interface scale",
+		                                               "How big the menus and screens are. Auto sizes them to the window.",
+		                                               setting_type_t::choice,
+		                                               0.0,
+		                                               0.0,
+		                                               0.0,
+		                                               "auto",
+		                                               interface_scales,
+		                                               sizeof( interface_scales ) / sizeof( interface_scales[ 0 ] ) };
+
 		setting_id_t argument_setting( const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ };
 			return argument_number( arguments, count, id ) && id >= 0 ? static_cast< setting_id_t >( id ) : invalid_setting;
@@ -81,8 +108,10 @@ namespace p2sr::settings {
 	// it's worked out once when something next reads it (#763). a config
 	// reload changes many settings, and the list's documents are big. A game
 	// page's few rows show it at once while that page shows (#1064).
-	void SettingsScreen::on_config_changed( void* context, setting_id_t ) {
+	void SettingsScreen::on_config_changed( void* context, setting_id_t setting ) {
 		auto* screen = static_cast< SettingsScreen* >( context );
+		if( setting == screen->m_interface_scale )
+			screen->apply_interface_scale( );
 		if( !screen->m_ui.showing( screen_id ) ) {
 			screen->m_stale = true;
 			screen->publish_page_rows( );
@@ -91,6 +120,11 @@ namespace p2sr::settings {
 
 		screen->m_model.rebuild( );
 		screen->publish( );
+	}
+
+	// the chosen percent, 0 for Auto (atoi of "auto").
+	void SettingsScreen::apply_interface_scale( ) const {
+		ui_scale_percent.store( std::atoi( m_config.text( m_interface_scale ) ), std::memory_order_relaxed );
 	}
 
 	void SettingsScreen::refresh( ) {
@@ -779,6 +813,11 @@ namespace p2sr::settings {
 	bool SettingsScreen::install( ) {
 		if( m_handle != invalid_model )
 			return true;
+
+		m_interface_scale = m_config.find( interface_scale_setting );
+		if( m_interface_scale == invalid_setting )
+			m_interface_scale = m_config.add( interface_scale_info );
+		apply_interface_scale( );
 
 		m_model.rebuild( );
 		m_handle = m_ui.create_model( "settings" );

@@ -1006,10 +1006,12 @@ namespace p2sr::tests {
 			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
 
-			// Mods is the only page here: Page Up and Page Down find no page before or after it.
+			// Page Up finds no page before Mods; Page Down turns to General,
+			// which always has the Interface scale row (#1075).
 			screen.key( ui_key::page_up );
+			const bool first = ui.showing( mods::ModsScreen::screen_id ) && !ui.showing( settings::SettingsScreen::screen_id );
 			screen.key( ui_key::page_down );
-			const bool turned = ui.showing( mods::ModsScreen::screen_id ) && !ui.showing( settings::SettingsScreen::screen_id );
+			const bool turned = first && !ui.showing( mods::ModsScreen::screen_id ) && ui.showing( settings::SettingsScreen::screen_id );
 			screen.remove( );
 
 			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on && found && turned;
