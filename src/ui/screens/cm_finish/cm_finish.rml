@@ -102,8 +102,8 @@
 		.portrait { position: relative; width: 28dp; height: 28dp; margin-right: 12dp; }
 		.portrait .avatar-pic { width: 28dp; height: 28dp; background-color: #2C3038; border-radius: 4dp; overflow: hidden; }
 		.portrait img { width: 28dp; height: 28dp; }
-		.portrait .friend-badge { width: 11dp; height: 11dp; right: -3dp; bottom: -3dp; }
-		.portrait .friend-badge img { width: 7dp; height: 7dp; }
+		.portrait .friend-badge { width: 11dp; height: 11dp; right: -4dp; bottom: -4dp; border-radius: 7dp; }
+		.portrait .friend-badge img { width: 11dp; height: 11dp; }
 		.watch-slot { flex: 0 0 30dp; margin-left: 12dp; }
 		.watch-slot img { width: 16dp; height: 16dp; image-color: #9BA1AB; }
 		.watch-slot:hover img { image-color: #78AFFF; }
