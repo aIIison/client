@@ -360,6 +360,10 @@
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
+.board-row:hover {
+	background-color: #FFFFFF0A;
+}
+
 .board-row.you {
 	background-color: #5B9DFF1F;
 	color: #ECEDEF;
@@ -400,10 +404,23 @@
 	white-space: nowrap;
 }
 
+/* a solo row's actions float over the end of the name, left of the time,
+   so the time ends the row and no row keeps an empty column for them. */
+.board-row {
+	position: relative;
+}
+
 .board-buttons {
 	display: flex;
 	flex-direction: row;
-	gap: 10dp;
+	gap: 6dp;
+	position: absolute;
+	right: 82dp;
+	top: 3dp;
+}
+
+.board-row .list-time {
+	text-align: right;
 }
 
 /* a coop run (#714): its players under each other, each on a strip of their
@@ -414,6 +431,7 @@
 }
 
 .board-row.coop .board-buttons {
+	position: static;
 	width: 84dp;
 	flex-direction: column;
 	align-items: flex-start;
@@ -481,6 +499,18 @@
 	padding-right: 8dp;
 	font-size: 12dp;
 	color: #868C96;
+	opacity: 0;
+	transition: opacity display 0.12s quadratic-out;
+}
+
+.board-row:hover .no-demo,
+.board-row.focused .no-demo {
+	opacity: 1;
+}
+
+.board-row:hover .no-demo.hidden,
+.board-row.focused .no-demo.hidden {
+	opacity: 0;
 }
 
 .board-roles {
@@ -499,23 +529,30 @@
 	color: #F0A35E;
 }
 
+/* a row's actions (Compare, Watch, Video) show only on the row under the
+   pointer or the keyboard's focus, where the footer names their keys; the
+   other rows read as a plain list. They fade and keep their place, so
+   nothing moves. The compared run keeps its Compare showing. */
 .board-row .button.small {
-	height: 26dp;
-	line-height: 26dp;
-	padding: 0dp 10dp;
+	height: 24dp;
+	line-height: 22dp;
+	padding: 0dp 8dp;
+	font-size: 12dp;
+	opacity: 0;
+	transition: opacity display background-color border-color color 0.12s quadratic-out;
 }
 
-.board-link {
-	width: 68dp;
+.board-row:hover .button.small,
+.board-row.focused .button.small,
+.board-row .button.small.compare.on {
+	opacity: 1;
 }
 
-.board-compare {
-	width: 84dp;
+.board-row:hover .button.small.hidden,
+.board-row.focused .button.small.hidden {
+	opacity: 0;
 }
 
-.board-row .button.small.compare {
-	transition: background-color border-color color 0.12s quadratic-out;
-}
 
 .board-row .button.small.compare.on {
 	background-color: #5B9DFF1F;

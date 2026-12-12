@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Interface scale from 1080p, big primary navigation, quiet board rows
+**Decision:** The UI's scale is based on a 1080-pixel-high screen (1 px per dp) instead of 900.
+Above it the UI grows at half the height's rate (1440p about 1.17, 2160p 1.5); below it it shrinks
+with the height but not under 0.8, and layouts make room instead of text getting smaller. Players
+can override it with an Interface scale setting under General (Auto, or 80% to 150%). One shared
+helper sets it for every screen, the HUD and the HUD editor; the HUD elements' own size options are
+unchanged. Primary navigation (the main menu's destinations, the pause menu's entries) is the one
+place that stays big and confident (about 21dp labels on 54dp rows with 24dp icons); Quit and Exit
+stay small links, and panels and tables keep the denser sizes (16 to 20dp panel padding, 20dp card
+titles, 40dp hero times, compact toggles). Board rows in the detail panel show their actions
+only on the hovered or focused row, with the keys in the footer, instead of three buttons on
+every row.
+**Means:** #1076 adds `src/ui/ui_scale.h` (`ui_scale_for`, `ui_dp_ratio`) used by the UI backend
+and the HUD editor, and the `interface_scale` setting on Settings > General > Interface.
+
 ### 2026-12-12 · maintainer · Menu rows, focus on rounded surfaces and short lists
 **Decision:** Menu-style rows show one line, the label. A row's state is a short muted tag at
 its right, and what a row does goes in the footer for the focused row. Rounded surfaces (cards,

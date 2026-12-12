@@ -38,7 +38,7 @@
 		}
 
 		.destinations {
-			width: 280dp;
+			width: 360dp;
 			gap: 2dp;
 			flex-shrink: 0;
 		}
@@ -51,11 +51,11 @@
 		/* only the chamber takes Resume focus (the theme's .focus-area). The
 		   records below open their own chambers. */
 		.continue-card {
-			gap: 20dp;
+			gap: 16dp;
 		}
 
 		.continue-head {
-			gap: 24dp;
+			gap: 20dp;
 		}
 
 		.resume {
@@ -103,7 +103,7 @@
 			}
 
 			.destinations {
-				width: 240dp;
+				width: 300dp;
 			}
 
 			.times {

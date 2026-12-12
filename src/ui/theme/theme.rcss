@@ -15,9 +15,9 @@
 	uppercase labels and -1dp on 56dp times; the mockups' sub-pixel title
 	tracking is left out.
 
-	Units: everything is in dp. The host sets the context's dp ratio to
-	window height / 900, so a 1600x900 mockup maps 1:1 and the UI scales with
-	the game's resolution.
+	Units: everything is in dp. The host sets the context's dp ratio from
+	ui/ui_scale.h: 1 px per dp at 1080p, half the height's rate above it,
+	the height's below down to 0.8, or the player's Interface scale.
 
 	Ground       #0E0F11   screen background
 	Surface      #15171B   cards and controls
@@ -57,8 +57,9 @@
 	64dp screen header, a 48dp footer and a 40dp gutter (28dp below 3:2).
 
 	Type: Inter for everything except times and numbers, which use
-	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 30, 36, 44,
-	56: 20 a screen's title, 24 a card's, 18 a section's.
+	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32,
+	40, 56: 20 a screen's or card's title, 18 a section's, 21 primary
+	navigation, 40 a hero time such as the PB.
 */
 
 /* static TrueType instances, one file per weight the design uses (OFL,
@@ -324,13 +325,13 @@ scrollbarcorner {
 	font-weight: 600;
 }
 
-/* a card's or dialog's title (.card-title). */
+/* a large heading, such as a loading screen's or a dialog's. */
 .title-l {
 	font-size: 24dp;
 	font-weight: 600;
 }
 
-/* a screen's title (.screen-title). */
+/* a screen's or card's title (.screen-title, .card-title). */
 .title-m {
 	font-size: 20dp;
 	font-weight: 600;

@@ -10,6 +10,7 @@
 #include "test_pointer.h"
 #include "ui.h"
 #include "ui_event.h"
+#include "ui_scale.h"
 #include "ui_sounds.h"
 #include "window.h"
 #include "world_labels.h"
@@ -113,11 +114,6 @@ namespace p2sr {
 	using ui_clock_fn_t = double ( * )( ) noexcept;
 	void   set_ui_clock( ui_clock_fn_t clock ) noexcept;
 	double ui_clock( ) noexcept;
-
-	// the RmlUi context scaled so a 1600x900 mockup maps 1:1: dp per pixel.
-	inline float ui_dp_ratio( std::int32_t height ) noexcept {
-		return height > 0 ? static_cast< float >( height ) / 900.0f : 1.0f;
-	}
 
 	// the screens by id (#762): one entry for each. adding an id that is
 	// there replaces its entry, and removing one erases it; drop runs on the

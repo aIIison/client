@@ -568,8 +568,12 @@ namespace p2sr {
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
 			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
-			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
+		// the dp ratio follows the size and the player's Interface scale,
+		// which can change with the size unchanged.
+		const float dp = ui_dp_ratio( static_cast< float >( height ) );
+		if( dp != m_context->GetDensityIndependentPixelRatio( ) )
+			m_context->SetDensityIndependentPixelRatio( dp );
 
 		if( has_commands ) {
 			std::vector< ui_command_t > commands;

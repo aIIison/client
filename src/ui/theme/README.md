@@ -44,8 +44,12 @@ A HUD element does the same with `hud.rml` and `template="p2sr-hud"`; its conten
 `.hud-panel`. A document that doesn't want a template links `theme.rcss` and then
 `components.rcss` itself.
 
-The host sets the context's dp ratio to window height / 900, so the 1600x900 mockups map 1:1 and
-the UI scales with the game's resolution. Every size in the theme is in `dp`.
+The host sets the context's dp ratio from `ui/ui_scale.h`: 1 px per dp on a 1080-pixel-high screen,
+growing at half the height's rate above it (1440p 1.17, 2160p 1.5) and shrinking with it below, never
+under 0.8, so a big screen shows more rather than the same layout blown up. Settings > General >
+Interface scale picks a fixed 80% to 150% instead of Auto; either way a screen keeps at least 900dp of
+height. Every size in the theme is in `dp`; primary navigation (`.menu-item.large`) stays big, and
+panels and tables keep the denser sizes.
 
 Every full-window screen sits in the same frame: a `.screen-header` (64dp, the title as
 `.screen-title` and `.screen-subtitle` in a `.screen-heading`, its controls in `.screen-actions`),
@@ -96,9 +100,9 @@ dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp); m
 least 40dp (`.large` 48dp, the main menu's destinations).
 
 Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
-(`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 30, 36, 44, 56.
-Classes: `.title-xl` 30, `.title-l` 24 (a card's or dialog's title, as `.card-title`), `.title-m`
-20 (a screen's title, as `.screen-title`), `.title-s` 18 (a section heading), `.body-l` 16,
+(`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32, 40, 56.
+Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
+20 (a screen's or card's title, as `.screen-title` and `.card-title`), `.title-s` 18 (a section heading), `.body-l` 16,
 `.body-m` 15, `.body-s` 14, `.caption` 13, `.eyebrow` 12 uppercase.
 
 ## Components
@@ -106,7 +110,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a card's or dialog's title, as `.card-ti
 | Component | Classes |
 |---|---|
 | Screen frame | `.screen-header` (`.screen-heading`, `.screen-title`, `.screen-subtitle`, `.screen-actions`; `.button.small.back` for Back), `.screen-body`, `.screen-footer` (also `.footer`, which the toast stack keeps clear of) |
-| Menu item | `.menu-item` (`.large` for the main menu, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-tag` (`.ask`) for a row's state at its right, `.menu-link`, `.menu-separator`. Menu rows have one line; what a row does goes in the footer for the focused row |
+| Menu item | `.menu-item` (`.large` for primary navigation: the main menu's destinations and the pause menu's entries, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-tag` (`.ask`) for a row's state at its right, `.menu-link`, `.menu-separator`. Menu rows have one line; what a row does goes in the footer for the focused row |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |

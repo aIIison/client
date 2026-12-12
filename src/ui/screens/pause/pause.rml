@@ -41,7 +41,7 @@
 		}
 
 		.entries {
-			width: 440dp;
+			width: 480dp;
 			box-sizing: border-box;
 			padding-top: 24dp;
 			padding-bottom: 24dp;
@@ -83,41 +83,41 @@
 	</div>
 
 	<div class="column grow entries screen-body swap" data-class-hidden="picking">
-		<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
+		<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Resume</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
+		<div class="menu-item large" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/restart.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div></div>
 			<span class="menu-tag swap" data-class-hidden="can_restart">Unavailable</span>
 			<span class="menu-tag ask swap" data-class-hidden="confirm != 1">Press again</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
+		<div class="menu-item large" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
 			<div class="menu-icon"><img src="../../theme/icons/chambers.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Select chamber</div></div>
 			<span class="menu-tag swap" data-class-hidden="can_select">Unavailable</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
+		<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
 			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div></div>
 			<span class="menu-tag swap" data-class-hidden="swap_can_act">Waiting</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
+		<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Settings</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
+		<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
 			<div class="menu-icon"><img src="../../theme/icons/layout.tga"/></div>
 			<div class="menu-text"><div class="menu-title">HUD layout</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
+		<div class="menu-item large" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
 			<div class="menu-icon"><img src="../../theme/icons/trigger.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Edit triggers</div></div>
 			<span class="menu-tag swap" data-class-hidden="mode != 0">Practice only</span>

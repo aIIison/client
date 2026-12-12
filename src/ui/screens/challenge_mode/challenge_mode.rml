@@ -165,8 +165,8 @@
 		</div>
 		<div class="hints swap" data-class-hidden="panel_focus &lt; 0">
 			<span class="hint"><span class="kbd">↑↓</span>Move</span>
-			<span class="hint"><span class="kbd">←→</span>Change</span>
-			<span class="hint"><span class="kbd">Enter</span>Select</span>
+			<span class="hint"><span class="kbd">←→</span>{{ panel_focus &gt;= 4 ? 'Pick an action' : 'Change' }}</span>
+			<span class="hint"><span class="kbd">Enter</span>{{ panel_focus &gt;= 4 ? 'Compare, watch or play the video' : 'Select' }}</span>
 			<span class="hint"><span class="kbd">Tab</span>Next</span>
 			<span class="hint"><span class="kbd">Esc</span>Back to the list</span>
 		</div>
