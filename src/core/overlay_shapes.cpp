@@ -165,7 +165,7 @@ namespace p2sr {
 					moved = false;
 					for( std::size_t before = 0; before < index; ++before ) {
 						const label_box_t& placed = boxes[ before ];
-						if( placed.m_placed && overlap( box, y, placed ) ) {
+						if( placed.m_placed && placed.m_group == box.m_group && overlap( box, y, placed ) ) {
 							y     = placed.m_y - placed.m_shift - gap - box.m_height;
 							moved = true;
 						}

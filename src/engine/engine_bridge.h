@@ -679,8 +679,9 @@ namespace p2sr {
 		// asks the development gate; false: the command doesn't act.
 		bool                   development_allowed( const char* command ) const;
 		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
-		// scene_depth.h's projection: this frame's shapes for the first 3D view.
-		static screen_frame_t* SceneFrame( void* context );
+		// scene_depth.h's projection: this frame's shapes for its first 3D
+		// view, or for each player's view in split screen.
+		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
 		void                   add_debug_commands( );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugPauseTraceCommand( const sdk::CCommand& command );
@@ -845,6 +846,7 @@ namespace p2sr {
 		ScreenLines*                        m_screen_lines{ };       // after m_commands: it removes its commands first
 		SceneDepth                          m_scene_depth;
 		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint8_t                        m_scene_view{ };                    // the views SceneFrame projected in it
 		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
 		std::uint32_t                       m_scene_quiet{ };                   // frames since a view reached it, up to 2
 		sdk::IVEngineClient*                m_engine_client{ };

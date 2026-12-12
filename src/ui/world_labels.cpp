@@ -225,9 +225,19 @@ namespace p2sr {
 		for( std::size_t index = 0; index < count; ++index ) {
 			const screen_label_t& label = labels[ order[ index ] ];
 			const float           width = std::round( padding + dot + gap + text_width( label.m_text ) + padding );
-			boxes[ index ]              = { std::round( label.m_x - width / 2.0f ), std::round( label.m_y - lift * scale - pill ), width, pill, 0.0f, false };
+			boxes[ index ]              = { std::round( label.m_x - width / 2.0f ), std::round( label.m_y - lift * scale - pill ), width, pill, 0.0f, false, label.m_view };
 		}
 		overlay::layout_labels( boxes, count, space, 3.0f * ( pill + space ) );
+		// in split screen a pill stays inside its view: one that would cross
+		// its edge fades out as one without room (#1081).
+		for( std::size_t index = 0; index < count; ++index ) {
+			const screen_label_t& label = labels[ order[ index ] ];
+			overlay::label_box_t& box   = boxes[ index ];
+			const float           top   = box.m_y - box.m_shift;
+			if( label.m_view != 0 && ( box.m_x < label.m_area.m_x || top < label.m_area.m_y || box.m_x + box.m_width > label.m_area.m_x + label.m_area.m_width ||
+			                           top + box.m_height > label.m_area.m_y + label.m_area.m_height ) )
+				box.m_placed = false;
+		}
 
 		// each label's fade and slide from frame to frame, by its key.
 		for( state_t& state : m_states )
@@ -271,57 +281,71 @@ namespace p2sr {
             for( std::size_t vertex = from * 3; vertex < sink.m_count * 3; ++vertex )
                 m_vertices[ vertex ].m_u = m_vertices[ vertex ].m_v = 0.0f;
 		};
-		for( std::size_t index = count; index-- > 0; ) {
-			const screen_label_t& label   = labels[ order[ index ] ];
-			const state_t*        state   = states[ index ];
-			const float           opacity = state ? label.m_opacity * overlay::ease_out( state->m_shown ) : 0.0f;
-			if( opacity <= 0.004f )
+		// one pass for the only view; in split screen one per view, kept to
+		// its rect.
+		bool groups[ 3 ]{ };
+		for( std::size_t index = 0; index < count; ++index )
+			groups[ labels[ index ].m_view < 3 ? labels[ index ].m_view : 0 ] = true;
+		for( std::uint8_t group = 0; group < 3; ++group ) {
+			if( !groups[ group ] )
 				continue;
-
-			const overlay::label_box_t& box  = boxes[ index ];
-			const float                 left = box.m_x, top = std::round( box.m_y - state->m_shift ), right = left + box.m_width, bottom = top + box.m_height;
-			const std::size_t           first = sink.m_count;
-			// pushed up: a leader down to its point, and a dot on it.
-			if( state->m_shift > 1.0f ) {
-				overlay::add_line( sink, label.m_x, label.m_y, label.m_x, bottom, std::fmax( scale, 1.0f ), scale_alpha( leader_colour, opacity ) );
-				overlay::edge_point_t anchor[ dot_points ];
-				overlay::circle_outline( label.m_x, label.m_y, anchor_size * scale, anchor, dot_points );
-				overlay::add_shape( sink, anchor, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
-			}
-			const std::uint32_t   ground = label.m_focus ? overlay::over( accent_soft, hud_ground ) : hud_ground;
-			const std::uint32_t   border = label.m_focus ? accent : overlay::over( hairline, ground );
-			overlay::edge_point_t outline[ overlay::rounded_points ];
-			overlay::rounded_outline( left, top, right, bottom, pill_radius * scale, outline );
-			overlay::add_shape( sink, outline, overlay::rounded_points, scale_alpha( ground, opacity ), scale_alpha( border, opacity ),
-			                    label.m_focus ? std::fmax( std::round( 1.5f * scale ), 1.0f ) : 1.0f );
-			overlay::edge_point_t mark[ dot_points ];
-			overlay::circle_outline( left + padding + dot / 2.0f, top + pill / 2.0f, dot / 2.0f, mark, dot_points );
-			overlay::add_shape( sink, mark, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
-			flat( first );
-
-			// the text, a quad per glyph on whole pixels.
-			const std::uint32_t colour   = scale_alpha( label.m_focus ? strong_colour : text_colour, opacity );
-			const float         baseline = top + pill / 2.0f + m_baseline;
-			float               pen      = left + padding + dot + gap;
-			for( auto at = reinterpret_cast< const unsigned char* >( label.m_text ); const std::uint32_t character = next_character( at ); ) {
-				const glyph_t* found = glyph( character );
-				if( !found )
+			const std::size_t    group_first = sink.m_count;
+			const screen_view_t* clip        = nullptr;
+			for( std::size_t index = count; index-- > 0; ) {
+				const screen_label_t& label = labels[ order[ index ] ];
+				if( ( label.m_view < 3 ? label.m_view : 0 ) != group )
 					continue;
-				if( found->m_width > 0.0f && sink.room( 2 ) ) {
-					const float          x0 = pen + found->m_left, y0 = baseline - found->m_top;
-					const float          x1 = x0 + found->m_width, y1 = y0 + found->m_height;
-					const shape_vertex_t corners[ 4 ]{
-					    { x0, y0, 0.0f, colour, found->m_u0, found->m_v0 },
-					    { x1, y0, 0.0f, colour, found->m_u1, found->m_v0 },
-					    { x1, y1, 0.0f, colour, found->m_u1, found->m_v1 },
-					    { x0, y1, 0.0f, colour, found->m_u0, found->m_v1 },
-					};
-					sink.add( corners[ 0 ], corners[ 1 ], corners[ 2 ] );
-					sink.add( corners[ 0 ], corners[ 2 ], corners[ 3 ] );
+				clip                   = group != 0 ? &label.m_area : nullptr;
+				const state_t* state   = states[ index ];
+				const float    opacity = state ? label.m_opacity * overlay::ease_out( state->m_shown ) : 0.0f;
+				if( opacity <= 0.004f )
+					continue;
+
+				const overlay::label_box_t& box  = boxes[ index ];
+				const float                 left = box.m_x, top = std::round( box.m_y - state->m_shift ), right = left + box.m_width, bottom = top + box.m_height;
+				const std::size_t           first = sink.m_count;
+				// pushed up: a leader down to its point, and a dot on it.
+				if( state->m_shift > 1.0f ) {
+					overlay::add_line( sink, label.m_x, label.m_y, label.m_x, bottom, std::fmax( scale, 1.0f ), scale_alpha( leader_colour, opacity ) );
+					overlay::edge_point_t anchor[ dot_points ];
+					overlay::circle_outline( label.m_x, label.m_y, anchor_size * scale, anchor, dot_points );
+					overlay::add_shape( sink, anchor, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
 				}
-				pen += found->m_advance;
+				const std::uint32_t   ground = label.m_focus ? overlay::over( accent_soft, hud_ground ) : hud_ground;
+				const std::uint32_t   border = label.m_focus ? accent : overlay::over( hairline, ground );
+				overlay::edge_point_t outline[ overlay::rounded_points ];
+				overlay::rounded_outline( left, top, right, bottom, pill_radius * scale, outline );
+				overlay::add_shape( sink, outline, overlay::rounded_points, scale_alpha( ground, opacity ), scale_alpha( border, opacity ),
+				                    label.m_focus ? std::fmax( std::round( 1.5f * scale ), 1.0f ) : 1.0f );
+				overlay::edge_point_t mark[ dot_points ];
+				overlay::circle_outline( left + padding + dot / 2.0f, top + pill / 2.0f, dot / 2.0f, mark, dot_points );
+				overlay::add_shape( sink, mark, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
+				flat( first );
+
+				// the text, a quad per glyph on whole pixels.
+				const std::uint32_t colour   = scale_alpha( label.m_focus ? strong_colour : text_colour, opacity );
+				const float         baseline = top + pill / 2.0f + m_baseline;
+				float               pen      = left + padding + dot + gap;
+				for( auto at = reinterpret_cast< const unsigned char* >( label.m_text ); const std::uint32_t character = next_character( at ); ) {
+					const glyph_t* found = glyph( character );
+					if( !found )
+						continue;
+					if( found->m_width > 0.0f && sink.room( 2 ) ) {
+						const float          x0 = pen + found->m_left, y0 = baseline - found->m_top;
+						const float          x1 = x0 + found->m_width, y1 = y0 + found->m_height;
+						const shape_vertex_t corners[ 4 ]{
+						    { x0, y0, 0.0f, colour, found->m_u0, found->m_v0 },
+						    { x1, y0, 0.0f, colour, found->m_u1, found->m_v0 },
+						    { x1, y1, 0.0f, colour, found->m_u1, found->m_v1 },
+						    { x0, y1, 0.0f, colour, found->m_u0, found->m_v1 },
+						};
+						sink.add( corners[ 0 ], corners[ 1 ], corners[ 2 ] );
+						sink.add( corners[ 0 ], corners[ 2 ], corners[ 3 ] );
+					}
+					pen += found->m_advance;
+				}
 			}
+			render.draw_shapes( m_vertices.get( ) + group_first * 3, sink.m_count - group_first, m_atlas, clip );
 		}
-		render.draw_shapes( m_vertices.get( ), sink.m_count, m_atlas );
 	}
 }

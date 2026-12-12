@@ -711,22 +711,38 @@ namespace p2sr {
 		return true;
 	}
 
-	screen_frame_t* EngineBridge::SceneFrame( void* context ) {
-		// one projection a frame: a second view (split screen) adds none.
+	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
+		// one projection a frame, for its first 3D view; in split screen one
+		// per player's view, each into its own part of the screen (#1081).
 		auto* bridge = static_cast< EngineBridge* >( context );
-		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines || bridge->m_scene_frame == bridge->m_frame )
+		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines )
+			return nullptr;
+		const bool first = bridge->m_scene_frame != bridge->m_frame;
+		if( first )
+			bridge->m_scene_view = 0;
+		else if( !bridge->m_game_state->m_splitscreen || bridge->m_scene_view >= 2 )
 			return nullptr;
 
 		view_matrix_t matrix{ };
 		float         width = 0, height = 0;
 		if( !bridge->view( matrix, width, height ) )
 			return nullptr;
+		// a split view: inside the screen and not all of it (a player's view
+		// held full screen leaves the other one past the corner).
+		const bool whole = area.m_x <= 0.0f && area.m_y <= 0.0f && area.m_x + area.m_width >= width && area.m_y + area.m_height >= height;
+		const bool split = bridge->m_game_state->m_splitscreen && !whole && area.m_width >= 1.0f && area.m_height >= 1.0f;
+		if( !first && ( !split || area.m_x < 0.0f || area.m_y < 0.0f || area.m_x + area.m_width > width || area.m_y + area.m_height > height ) )
+			return nullptr;
 		screen_frame_t* frame = bridge->m_screen_lines->begin( );
 		if( !frame )
 			return nullptr;
 
-		bridge->m_world_draw.frame( *frame, matrix, width, height );
+		if( split )
+			bridge->m_world_draw.frame_view( *frame, matrix, area, bridge->m_scene_view, width, height );
+		else
+			bridge->m_world_draw.frame( *frame, matrix, width, height );
 		bridge->m_scene_frame = bridge->m_frame;
+		++bridge->m_scene_view;
 		return frame;
 	}
 

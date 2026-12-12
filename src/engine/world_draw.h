@@ -116,6 +116,14 @@ namespace p2sr {
 		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height ) noexcept;
 		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height, double now ) noexcept;
 
+		// split screen (#1081): the frame of one view, the index-th of the
+		// frame, projected with that view's matrix into area, its part of a
+		// back buffer screen_width x screen_height pixels, and kept to it.
+		// Weights and labels keep the whole screen's sizes.
+		void frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t index, float screen_width, float screen_height ) noexcept;
+		void frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t index, float screen_width, float screen_height,
+		                 double now ) noexcept;
+
 		// whether frame( ) has work: shapes to draw or fading, or a frame
 		// still showing.
 		bool busy( ) const noexcept {
@@ -159,6 +167,8 @@ namespace p2sr {
 		// moves the fades on by step (a fraction of the fade time) and
 		// drops the shapes that are gone.
 		void advance( float step ) noexcept;
+		// frame( ) and frame_view( ): tag is the frame's m_view.
+		void project( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t tag, float screen_width, float screen_height, double now ) noexcept;
 		// how much a label at x pixels is dimmed: 1 for not at all.
 		float label_shade( float x, float width, float dp ) const noexcept;
 

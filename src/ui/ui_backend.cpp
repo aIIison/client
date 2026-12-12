@@ -531,7 +531,7 @@ namespace p2sr {
 			return false;
 
 		const std::unique_lock lock{ backend->m_frame_mutex, std::try_to_lock };
-		return lock.owns_lock( ) && backend->m_render && backend->m_render->draw_scene_shapes( frame.m_vertices.data( ), frame.m_triangles );
+		return lock.owns_lock( ) && backend->m_render && backend->m_render->draw_scene_shapes( frame );
 	}
 
 	// true when the traced screen (trace_presents) was drawn fully opaque.

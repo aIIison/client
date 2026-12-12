@@ -1469,6 +1469,62 @@ namespace p2sr::tests {
 			return lines->begin( ) == taken[ 1 ] && lines->index_of( whole ) < ScreenLines::frame_count && lines->index_of( nullptr ) >= ScreenLines::frame_count;
 		}
 
+		// split screen (#1081): each view's frame is projected into its own
+		// rect with its own matrix, its labels tagged with that view and
+		// keyed apart from the other's; the second view's frame joins the
+		// first's at the next present, both views' labels together, kept on
+		// the frame with triangles; labels of two views never push each other.
+		bool test_world_draw_split( ) {
+			auto                draw  = std::make_unique< WorldDraw >( );
+			auto                whole = std::make_unique< screen_frame_t >( );
+			const view_matrix_t view  = test_view( );
+			if( !draw->add_label( draw_layer_t::debug, { 200, 20, 46 }, "Split", 0xFF7FD1B9u ) || !draw->add_line( draw_layer_t::debug, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) )
+				return false;
+			draw->frame( *whole, view, 1280, 720, 0.0 );
+			draw->frame( *whole, view, 1280, 720, 0.2 );
+			if( whole->m_label_count != 1 || whole->m_view != 0 || whole->m_labels[ 0 ].m_view != 0 || whole->m_area.m_width != 1280 )
+				return false;
+
+			// the right half of a screen split side by side: projected as a
+			// 640 x 720 view, then moved 640 across.
+			auto                lines = std::make_unique< ScreenLines >( );
+			screen_frame_t*     left  = lines->begin( );
+			screen_frame_t*     right = lines->begin( );
+			const screen_view_t right_area{ 640, 0, 640, 720 };
+			draw->frame_view( *left, view, { 0, 0, 640, 720 }, 0, 1280, 720, 0.21 );
+			draw->frame_view( *right, view, right_area, 1, 1280, 720, 0.21 );
+			const screen_label_t& on_left  = left->m_labels[ 0 ];
+			const screen_label_t& on_right = right->m_labels[ 0 ];
+			if( left->m_view != 1 || right->m_view != 2 || left->m_label_count != 1 || right->m_label_count != 1 || std::fabs( on_left.m_x - 320 ) > 0.01f ||
+			    std::fabs( on_right.m_x - 960 ) > 0.01f || on_right.m_view != 2 || on_right.m_area.m_x != 640 || on_left.m_key == on_right.m_key || right->m_triangles == 0 ||
+			    right->m_triangles != left->m_triangles )
+				return false;
+			for( std::size_t vertex = 0; vertex < right->m_triangles * 3; ++vertex ) {
+				if( std::fabs( right->m_vertices[ vertex ].m_x - left->m_vertices[ vertex ].m_x - 640 ) > 0.01f || right->m_vertices[ vertex ].m_y != left->m_vertices[ vertex ].m_y )
+					return false;
+			}
+
+			// the left view drew nothing: the right's frame is kept, with both labels.
+			left->m_triangles = 0;
+			lines->show( left, true );
+			lines->show( right, true );
+			bool                  in_scene = false;
+			const screen_frame_t* shown    = lines->present( in_scene );
+			if( shown != right || !in_scene || shown->m_label_count != 2 || shown->m_labels[ 1 ].m_view != 1 || lines->pending( ) )
+				return false;
+			// the left frame went back: every frame but the one held can be filled.
+			std::size_t free = 0;
+			while( lines->begin( ) )
+				++free;
+			if( free != ScreenLines::frame_count - 1 )
+				return false;
+
+			// two pills at one spot in different views both stay put.
+			overlay::label_box_t boxes[ 2 ]{ { 100, 100, 80, 26, 0, false, 1 }, { 100, 100, 80, 26, 0, false, 2 } };
+			overlay::layout_labels( boxes, 2, 4, 70 );
+			return boxes[ 0 ].m_placed && boxes[ 1 ].m_placed && boxes[ 1 ].m_shift == 0;
+		}
+
 		// the soft shapes (#371): a capsule's outline hugs its two circles and
 		// turns once around them; its triangles and a ribbon's reach the
 		// screen with a line's; a capsule the camera is in, or a ribbon
@@ -1856,6 +1912,7 @@ namespace p2sr::tests {
 		    { "overlay_shapes", test_overlay_shapes },
 		    { "screen_lines", test_screen_lines },
 		    { "world_draw", test_world_draw },
+		    { "world_draw_split", test_world_draw_split },
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },

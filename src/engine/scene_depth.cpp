@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "engine_signatures.h"
+#include "interfaces/view.h"
 
 #include <chrono>
 #include <thread>
@@ -86,13 +87,18 @@ namespace p2sr {
 			return;
 
 		// the world and its entities are in the depth; the view model is next.
-		instance->view( );
+		instance->view( view );
 		instance->m_original( self, view, draw );
 	}
 
-	void SceneDepth::view( ) {
+	void SceneDepth::view( const void* setup ) {
 		m_views.fetch_add( 1, std::memory_order_relaxed );
-		screen_frame_t* frame = m_project( m_project_context );
+		// the view's rect before Render scale shrinks it (docs/re/world_overlay.md).
+		const auto*         view  = static_cast< const sdk::CViewSetup* >( setup );
+		const screen_view_t area  = view ? screen_view_t{ static_cast< float >( view->m_nUnscaledX ), static_cast< float >( view->m_nUnscaledY ),
+                                                         static_cast< float >( view->m_nUnscaledWidth ), static_cast< float >( view->m_nUnscaledHeight ) }
+		                                 : screen_view_t{ };
+		screen_frame_t*     frame = m_project( m_project_context, area );
 		if( !frame )
 			return;
 
