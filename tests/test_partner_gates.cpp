@@ -1991,12 +1991,14 @@ namespace p2sr::tests {
 
 			// the game: our levers 70 and 71; a press (Open) swings ours.
 			struct lever_world_t {
-				float                       m_own{ };    // its pitch
-				float                       m_other{ };  // the other's
-				std::int32_t                m_other_at{ -1 };  // the run tick the other's swings at
+				// the levers' pitches, the run tick the other's swings at, the run
+				// ticks ours was pressed again at and the last run tick it got to.
+				float                       m_own{ };
+				float                       m_other{ };
+				std::int32_t                m_other_at{ -1 };
 				std::int32_t                m_now{ };
-				std::vector< std::int32_t > m_presses;  // run ticks
-				std::int32_t                m_last{ };  // the last run tick it got to
+				std::vector< std::int32_t > m_presses;
+				std::int32_t                m_last{ };
 			};
 			const auto play = [ & ]( std::int32_t other_at, bool own_moves, lever_world_t& world, bool held = false, const replay_demo_t* run = nullptr ) {
 				world.m_other_at = other_at;
