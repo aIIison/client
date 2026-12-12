@@ -11,6 +11,7 @@
 #include "update_check/semver.h"
 #include "version.h"
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -704,6 +705,11 @@ namespace p2sr {
 		input.m_previous_pb = m_timer.pb_ticks( );
 		input.m_splits      = m_timer.checkpoints( );
 		input.m_split_count = m_timer.checkpoint_count( );
+		// each split's coop players against the same players compared (#1101).
+		std::array< timer::row_players_t, cm::max_finish_splits > players{ };
+		for( std::size_t index = 0; index < players.size( ) && index < input.m_split_count; ++index )
+			m_timer.players( input.m_splits[ index ].m_split.m_name, players[ index ] );
+		input.m_players     = players.data( );
 		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
 		input.m_check       = upload_check( );
 		input.m_saved       = m_timer.saved( );

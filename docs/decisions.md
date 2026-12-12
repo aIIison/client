@@ -36,6 +36,19 @@ board through `ui/row_window.*` with My PB and WR jumps; board actions take a pl
 instead of a panel row; `ui/avatar_cache.*` loads at most `loads_per_tick` pictures a frame and
 keeps up to `capacity`.
 
+### 2026-12-12 · maintainer · Coop splits compare each player, shown as colour-only pills
+**Decision:** In coop, each split row compares every player against the same player's split in
+the comparison (PB, WR, best segments or a chosen board run). The row's time and delta are for
+when both have reached it. Each player's delta sits in a small pill after the split's name, told
+apart by colour alone: a blue pill for Blue and an orange one for Orange, never a letter, always
+blue first. The pills are tinted, their delta keeps its sign and stays legible. A split only one
+player has shows that player's pill only. Before a player reaches a split, their pill shows the
+comparison's time dimmed, or a dash.
+**Means:** #1101: `timer::build_player_comparison` and `timer::row_players`, a player's own
+segment from the last checkpoint both passed (`player_segment_start`, golds included), the
+`.player-pill` theme component, the HUD's split rows and the finish screen's Splits tab. The
+wiki's Timer and Coop pages say so.
+
 ### 2026-12-12 · maintainer · Recorded partner waits and skips are off by default
 **Decision:** Wait for me and Skip ahead to me are too unreliable to be on for every player, so
 both start off until they work well. The default partner playback should instead follow how

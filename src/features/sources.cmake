@@ -47,6 +47,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_performance.cpp
   src/features/hud/hud_readouts.cpp
   src/features/hud/hud_share.cpp
+  src/features/hud/split_pills.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp

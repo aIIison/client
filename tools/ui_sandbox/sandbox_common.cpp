@@ -41,7 +41,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "coop-splits" || variant == "coop-done" )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
@@ -166,7 +166,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "splits" || state == "browse" )
+				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "splits" || state == "browse" || state == "coop" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;

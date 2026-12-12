@@ -29,7 +29,8 @@ namespace p2sr::sandbox {
 
 		const bool guest   = state == "guest";
 		const bool partner = state == "partner";  // with a recorded partner that waited 12 s (#974)
-		copy_text( m_state.m_map, guest || partner ? "mp_coop_doors" : "sp_a1_intro3" );
+		const bool coop    = state == "coop";     // each player's splits against the PB's (#1101), on the Splits tab
+		copy_text( m_state.m_map, guest || partner || coop ? "mp_coop_doors" : "sp_a1_intro3" );
 		m_state.m_challenge_mode = true;
 
 		// Portal Gun's splits (Doors' for a guest): the attempt's segments, the
@@ -46,7 +47,7 @@ namespace p2sr::sandbox {
 		};
 		constexpr sample_t portal_gun{ { 312, 486, 666 }, { 318, 471, 672 }, 1464, 1491, { 1346, 74 } };
 		constexpr sample_t doors{ { 120, 180, 189 }, { 126, 171, 192 }, 489, 504, { 374, 52 } };
-		const sample_t&    sample = guest || partner ? doors : portal_gun;
+		const sample_t&    sample = guest || partner || coop ? doors : portal_gun;
 
 		cm::finish_input_t input{ };
 		input.m_map         = m_state.m_map;
@@ -88,6 +89,38 @@ namespace p2sr::sandbox {
 			input.m_saved             = false;
 			input.m_guarded           = state == "cheated";
 			input.m_check.m_not_legal = 1u << static_cast< std::uint32_t >( state == "cheated" ? run_mode::reason_t::cheats : run_mode::reason_t::fixes );
+		}
+
+		// --cm-finish coop: Doors finished in 6.28 against a PB of 6.33. each
+		// player's splits (hits) against the PB's, the checkpoints the rows
+		// show, and Orange's button, which Blue has no split for.
+		const auto live = []( const char* name, std::int32_t ticks, std::int32_t segment, std::int32_t gold ) {
+			timer::live_split_t split{ };
+			copy_text( split.m_split.m_name, name );
+			split.m_split.m_ticks = ticks;
+			split.m_segment       = segment;
+			split.m_pb_delta      = no_time;
+			split.m_gold          = gold;
+			split.m_new_gold      = segment < gold;
+			return split;
+		};
+		const timer::live_split_t hits[]{ live( "Ground Blue", 138, 138, 141 ), live( "Ground Orange", 152, 152, 149 ), live( "Portal", 236, 84, 92 ),
+		                                  live( "Button Orange", 296, 60, 49 ), live( "End Trigger Orange", 309, 73, 71 ), live( "End Trigger Blue", 333, 97, 89 ),
+		                                  live( "Flags Orange", 368, 35, 41 ), live( "Flags Blue", 377, 44, 44 ) };
+		const timer::live_split_t checkpoints[]{ live( "Ground", 152, 152, 149 ), live( "Portal", 236, 84, 92 ), live( "Button Orange", 296, 60, 49 ), live( "End Trigger", 333, 37, 40 ),
+		                                         live( "Flags", 377, 44, 44 ) };
+		const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+		const char*               rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange", "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" };
+		timer::row_players_t      players[ 5 ]{ };
+		if( coop ) {
+			for( std::size_t index = 0; index < 5; ++index )
+				timer::row_players( checkpoints[ index ].m_split.m_name, rules, 8, hits, 8, compare, 7, players[ index ] );
+			input.m_ticks       = 377;
+			input.m_previous_pb = 380;
+			input.m_splits      = checkpoints;
+			input.m_split_count = 5;
+			input.m_players     = players;
+			input.m_sum_of_best = 366;
 		}
 		cm::build_finish( input, m_view );
 
@@ -135,7 +168,7 @@ namespace p2sr::sandbox {
 			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
 		if( !m_screen.open( m_view, m_can_watch ) )
 			return false;
-		if( state == "splits" )
+		if( state == "splits" || coop )
 			m_screen.set_board_tab( static_cast< std::int32_t >( cm::finish_board_tab_t::splits ) );
 		if( state == "browse" )
 			m_screen.pick_level( m_view.m_next );

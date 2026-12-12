@@ -142,6 +142,12 @@ namespace p2sr::timer {
 		const split_t* m_route{ };  // the route's checkpoints (#647, #918): the trigger set's with the PB's times, else the PB's
 		std::size_t    m_route_count{ };
 		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish (#722); no_time when unknown
+		// the runs' own splits, one per player at a coop checkpoint (#1101):
+		// the ones above are checkpoints.
+		const split_t* m_pb_hits{ };
+		std::size_t    m_pb_hit_count{ };
+		const split_t* m_board_run_hits{ };
+		std::size_t    m_board_run_hit_count{ };
 	};
 
 	// ---- pace against a compared run's path -----------------------------------
@@ -180,6 +186,45 @@ namespace p2sr::timer {
 	// is known) without times, so they show "-". Their final is the run's
 	// time. returns the split count; final_ticks is no_time when unknown.
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept;
+
+	// ---- each coop player against the same player in the comparison ----------
+
+	// the comparison's split of each player at a coop checkpoint (#1101),
+	// under the player's own split name ("Ground Blue"): the PB's and a
+	// board run's own (comparison_source_t's hits), and for best_segments
+	// the comparison's checkpoint before it plus the player's gold
+	// (player_segment_start). compare is build_comparison's result. a player
+	// the run has no split of gets none. returns the split count.
+	std::size_t build_player_comparison( comparison_t comparison, const comparison_source_t& source, const split_t* compare, std::size_t compare_count, split_t* splits,
+	                                     std::size_t capacity ) noexcept;
+
+	// one player at a split row: their own split, when they reached it and
+	// what they are measured against.
+	struct player_pill_t {
+		char         m_split[ max_store_split_name ];  // the player's own split ("Ground Orange"); "" when the row has none of theirs
+		std::int32_t m_ticks;                          // when they reached it; no_time before
+		std::int32_t m_compare;                        // the same player's split in the comparison; no_time without one
+		bool         m_gold;                           // their segment to it beat their gold
+	};
+
+	struct live_split_t;
+
+	// a row's players: Blue (Atlas) first, then Orange (P-body). a row of
+	// no player's has neither.
+	struct row_players_t {
+		char          m_name[ max_store_split_name ];  // the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		player_pill_t m_players[ 2 ];
+	};
+
+	// the players of a split row (#1101). row is a checkpoint's name
+	// ("Ground"), or a split only one player has ("Button Orange"), which
+	// then has only that player. a player is there when the trigger set
+	// (rules), the attempt's own splits (hits) or the comparison's player
+	// splits (build_player_comparison) name their split. only a coop
+	// chamber has players: one where those name a pair, so a solo chamber's
+	// "Blue Gel" stays a split of its own. never allocates.
+	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits, std::size_t hit_count, const split_t* compare,
+	                  std::size_t compare_count, row_players_t& players ) noexcept;
 
 	class Timer;
 
@@ -515,6 +560,19 @@ namespace p2sr::timer {
 			return m_compare_split_count;
 		}
 
+		// each coop player's own splits in it (build_player_comparison).
+		const split_t* compare_player_splits( ) const noexcept {
+			return m_compare_players.data( );
+		}
+
+		std::size_t compare_player_count( ) const noexcept {
+			return m_compare_player_count;
+		}
+
+		// a split row's players against the same players in the comparison
+		// (row_players), for the HUD and the finish screen.
+		void players( const char* row, row_players_t& players ) const noexcept;
+
 		// the final time it is measured against; no_time when unknown.
 		std::int32_t compare_ticks( ) const noexcept {
 			return m_compare_ticks;
@@ -732,6 +790,8 @@ namespace p2sr::timer {
 		std::array< split_t, max_store_splits > m_compare_splits{ };
 		std::array< split_t, max_store_splits > m_board_run_splits{ };  // load_comparison's input
 		std::size_t                             m_compare_split_count{ };
+		std::array< split_t, max_store_splits > m_compare_players{ };  // build_player_comparison
+		std::size_t                             m_compare_player_count{ };
 		std::int32_t                            m_compare_ticks{ no_time };
 		char                                    m_compare_label[ max_compare_label ]{ "PB" };
 		std::uint32_t                           m_revision{ };

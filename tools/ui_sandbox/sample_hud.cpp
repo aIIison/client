@@ -55,6 +55,15 @@ namespace p2sr::sandbox {
 		const split_t long_splits[]{ { "A very long split name that must not overlap anything", 216000 }, { "Button", 252000 }, { "Exit", 288000 } };
 		m_store.record_attempt( pb, m_grow ? long_splits : short_splits, 3 );
 
+		// --hud coop-splits and coop-done (#1101): a Doors PB of 6.33 whose
+		// players reached Ground, End Trigger and the flags each at their own
+		// time, and a button only Orange presses.
+		attempt_t coop_pb{ pb };
+		std::snprintf( coop_pb.m_map, sizeof( coop_pb.m_map ), "mp_coop_doors" );
+		coop_pb.m_ticks = 380;
+		const split_t coop_splits[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+		m_store.record_attempt( coop_pb, coop_splits, sizeof( coop_splits ) / sizeof( coop_splits[ 0 ] ) );
+
 		// --hud fullgame: a Single Player PB of 58:58.00 whose first two maps
 		// took 5:51.50 and 6:17.80, as a runner some way off the WR (54:54).
 		attempt_t fullgame_pb{ };
@@ -190,6 +199,28 @@ namespace p2sr::sandbox {
 			m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
 			m_state.m_tick = 0;
 			m_fullgame_run = true;
+			return true;
+		}
+
+		// --hud coop-splits: a Doors run 5.75 in, Blue ahead at the ground
+		// with a gold, End Trigger reached by Orange only, the flags by
+		// neither; coop-done: the same run finished in 6.28.
+		if( layout == "coop-splits" || layout == "coop-done" ) {
+			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_doors" );
+			m_state.m_challenge_mode = true;
+			m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+			m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			const split_t live[]{ { "Ground Blue", 138 }, { "Ground Orange", 152 }, { "Portal", 236 }, { "Button Orange", 296 }, { "End Trigger Orange", 309 }, { "End Trigger Blue", 333 }, { "Flags Orange", 368 }, { "Flags Blue", 377 } };
+			const bool    done = layout == "coop-done";
+			for( std::size_t index = 0; index < ( done ? 8u : 5u ); ++index )
+				m_timer.split( live[ index ].m_name, 1000 + live[ index ].m_ticks );
+			// the HUD sees the run going before it ends, as in the game.
+			m_state.m_tick = 1370;
+			m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
+			if( done )
+				m_events.dispatch( cm_timer_stop_event_t{ 1377, 377, true } );
+			m_state.m_tick = done ? 1377 : 1345;
 			return true;
 		}
 
