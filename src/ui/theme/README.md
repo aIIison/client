@@ -14,7 +14,8 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
-| `browser.rcss` | Shared filters and list layout for the mode and demo browsers, inside the screen frame |
+| `browser.rcss` | Shared filters and list layout for the mode and demo browsers, the coop lobby and the pause menu's chamber list: the list beside the fixed-width detail panel |
+| `board.rcss` | The board's rows (`.board-row`), shared by the chamber panel's Board tab and the CM finish screen |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
@@ -45,8 +46,10 @@ A HUD element does the same with `hud.rml` and `template="p2sr-hud"`; its conten
 `components.rcss` itself.
 
 The host sets the context's dp ratio from `ui/ui_scale.h`: 1 px per dp on a 1080-pixel-high screen,
-growing at half the height's rate above it (1440p 1.17, 2160p 1.5) and shrinking with it below, never
-under 0.8, so a big screen shows more rather than the same layout blown up. Settings > General >
+growing with the height above it (1440p 1.33, 2160p 2) and shrinking with it below, never under 0.8,
+so a 16:9 screen is always 1920dp wide (#1087). Side panels and content blocks have fixed widths
+(`max-width` or a fixed `width`, never `flex-grow` across a wide screen), so an ultrawide screen
+leaves room around them instead of stretching rows and spreading columns apart. Settings > General >
 Interface scale picks a fixed 80% to 150% instead of Auto; either way a screen keeps at least 900dp of
 height. The HUD elements live in their own context at the old height / 900 (`ui_hud_dp_ratio`), so
 players' HUD layouts and sizes never change, and the HUD editor's frames over them use `vh` at that
@@ -58,6 +61,51 @@ Every full-window screen sits in the same frame: a `.screen-header` (64dp, the t
 `.screen-body` for the content and a `.screen-footer` (48dp) with the status on the left and the
 key hints on the right. All three share the 40dp gutter, 28dp narrower than 3:2. A screen sets
 only its own content's layout; sizes, gutters and type come from the theme.
+
+## Layout and UX rules (#1087)
+
+The client is a desktop app over a game, played mostly at 1080p and up, and used between attempts,
+where speed and few clicks matter. These are the principles every screen follows, taken from
+Nielsen's heuristics, Fitts's and Hick's laws, the desktop density guidance of Material 3 and
+Fluent, launcher and Big Picture menus, and how runners use LiveSplit between attempts.
+
+- **One size at every resolution.** The scale follows the window's height (`ui_scale.h`), so a
+  16:9 window is always 1920dp by 1080dp and a screen looks the same at 1080p, 1440p and 4K. A
+  wider window (21:9, 32:9) keeps the screen at 2048dp in its middle (`screen.rml`, Settings'
+  `.settings-page`); overlays (pause shade, finish screen, pre-run check, session panel) still cover
+  the whole window.
+- **Fill the screen, fixed side panels.** A browser's list, the Settings page and the Fullgame
+  card take the width beside a fixed-width panel or navigation column: detail panels are 680dp
+  (at most 40% of the window), the Settings navigation 280dp. Gaps are closed by column widths,
+  not width caps: a table's name column takes the room, so the numbers stay together at its
+  right. Only the 21:9 app frame (2048dp, centred) is capped. The main menu is the one composed
+  block: its navigation and Continue card are fixed widths.
+- **The primary action is big and keyed** (Fitts): Play, Resume, Load chamber and Restart are the
+  widest button in their place, always at the same spot (the panel's foot, the card's top right),
+  with their key on them. Navigation rows are large; tools and secondary actions are small.
+- **Few choices per view** (Hick): a screen shows one list and one panel; more lives behind tabs
+  (Your runs, PB history, Stats, Board) and keys, and the footer names every key of the view.
+- **At a glance vs on demand.** The PB, WR, gap and rank are on the list and the panel's head; the
+  history, stats and board are one key away. Empty, loading and error states say what is going on
+  in one or two short sentences, in the space the content would take.
+- **One component per job.** The CM browser and the pause menu's Select chamber are the same table
+  and the same chamber panel; the panel's board and the finish screen's board are the same rows
+  and icon buttons. Header, footer, tables, cards, stats and buttons come from the theme.
+- **Same keys everywhere.** Esc goes back, Enter does the primary action, arrows move, Tab moves
+  to the next group, letter keys are the panel's actions (P practice, W watch, G ghost, C compare).
+
+How each screen follows them:
+
+| Screen | What the player comes to do | Primary action | Layout |
+|---|---|---|---|
+| Main menu | Get back into a chamber, or pick a mode | Resume (Enter on Continue) | 360dp navigation, 56dp gap, 620dp Continue card (PB at 40dp, recent PBs in fixed columns, the session grouped), centred on the height |
+| Pause | Resume, restart or switch chamber fast | Resume (Esc), Restart | The main menu's 360dp column, centred on the height; the paused game stays in view |
+| CM browser, Select chamber | Pick a chamber, check PB and gap, start | Play / Load chamber (Enter) | Table filling the width, 680dp chamber panel; the runs' bars and the board fill the panel's height |
+| CM finish | Restart, or move on | Restart (R, Enter) | One window: level select, run summary, board (shared rows) |
+| Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card filling the rest |
+| Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
+| Coop lobby | Pick a course chamber, invite, start | Start (Enter) | The chamber table filling the width, the lobby as a 680dp panel beside it; one compact line per friend with an Invite icon button |
+| Settings, Session settings | Find and change a setting | The row's own control | 280dp navigation at the body-l size on 40dp rows, the page filling the rest; Session settings a 720dp panel beside the pause menu |
 
 ## Tokens
 
@@ -118,7 +166,9 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
-| Icon button | `.button.small.icon-button` with an `img` and an `.icon-tip` label shown on hover; `.ghost` for a row's actions (no fill until hovered, muted icon, accent when hovered, focused or `.on`) |
+| Icon button | `.button.small.icon-button` with an `img` and an `.icon-tip` label shown on hover; `.ghost` for a row's actions (a 24dp square, its 16dp icon centred, no fill until hovered, muted icon, accent when hovered, focused or `.on`; only the tint changes, never the size), set in `.icon-slot` boxes in an `.icon-slots` row so a missing action keeps its place |
+| Board row | One line per run, as the boards website: `.board-row` (`.you`, `.compared`, `.focused`, `.coop`), `.board-rank`, `.board-name` or `.board-players` (two `.board-player`, `.atlas`/`.pbody`, each a `.board-avatar`, name and Watch), `.board-date`, `.board-buttons`, `.list-time` at the right, `.board-gap` (`board.rcss`) |
+| Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 680dp, at most 40% of the window; the list takes the rest |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table` (`.dense`), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |

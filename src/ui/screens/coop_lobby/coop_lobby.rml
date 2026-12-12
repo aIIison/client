@@ -52,10 +52,9 @@
 			color: #868C96;
 		}
 
+		/* the browsers' detail panel width (browser.rcss, #1087); the
+		   chamber table fills the rest. */
 		.lobby {
-			width: 540dp;
-			flex-shrink: 0;
-			flex-grow: 1;
 			gap: 12dp;
 			margin-bottom: 44dp;
 		}
@@ -126,14 +125,16 @@
 			overflow-y: auto;
 		}
 
+		/* one compact line per friend (#1087): picture, name, what they're
+		   doing, and the Invite icon button at the right. */
 		.friend-row {
 			display: flex;
 			flex-direction: row;
 			flex-shrink: 0;
 			align-items: center;
-			height: 46dp;
-			padding: 0dp 4dp;
-			gap: 12dp;
+			height: 34dp;
+			padding: 0dp 4dp 0dp 6dp;
+			gap: 10dp;
 			border-radius: 4dp;
 			transition: background-color 0.12s quadratic-out;
 		}
@@ -144,28 +145,31 @@
 
 		/* a neutral square until the picture arrives. */
 		.friend-avatar {
-			width: 32dp;
-			height: 32dp;
+			width: 22dp;
+			height: 22dp;
 			flex-shrink: 0;
-			border-radius: 6dp;
+			border-radius: 5dp;
 			background-color: #262A31;
 		}
 
 		.friend-avatar img {
-			width: 32dp;
-			height: 32dp;
+			width: 22dp;
+			height: 22dp;
 		}
 
 		.friend-text {
 			display: flex;
-			flex-direction: column;
+			flex-direction: row;
+			align-items: baseline;
 			flex: 1 1 0dp;
 			min-width: 0dp;
-			gap: 2dp;
+			gap: 10dp;
 			overflow: hidden;
 		}
 
 		.friend-name {
+			flex: 0 1 auto;
+			min-width: 0dp;
 			font-size: 15dp;
 			color: #ECEDEF;
 			white-space: nowrap;
@@ -174,9 +178,13 @@
 		}
 
 		.friend-detail {
+			flex: 1 1 0dp;
+			min-width: 0dp;
 			font-size: 13dp;
 			color: #868C96;
 			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.friend-detail.in-game {
@@ -255,7 +263,7 @@
 			</div>
 		</div>
 
-		<div class="card lobby" data-class-guest="role == 2">
+		<div class="card detail lobby" data-class-guest="role == 2">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
 				<span class="card-title lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
@@ -299,7 +307,7 @@
 							<span class="friend-name">{{ entry.name }}</span>
 							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
 						</div>
-						<div class="button small" data-event-click="invite(entry.index)">Invite</div>
+						<div class="icon-slot"><div class="button small icon-button ghost" data-event-click="invite(entry.index)"><img src="../../theme/icons/chevron-right.tga"/><span class="icon-tip"><span>Invite</span></span></div></div>
 					</div>
 				</div>
 				<span class="caption text-5 swap" data-class-hidden="friends.size != 0">No friend online: invite through the Steam overlay</span>

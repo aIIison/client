@@ -26,6 +26,8 @@
 			align-items: center;
 			justify-content: center;
 			background-color: #0E0F11B8;
+			/* an overlay over the whole window, even an ultrawide one. */
+			max-width: none;
 		}
 
 		.check {

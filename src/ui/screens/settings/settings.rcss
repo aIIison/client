@@ -6,10 +6,15 @@ body {
 	background-color: #0E0F11;
 }
 
+/* like every screen's frame (theme/screen.rml), the page stays 2048dp
+   wide in the middle of an ultrawide window (#1087). */
 .settings-page {
 	display: flex;
 	flex-direction: row;
 	flex: 1 1 auto;
+	width: 100%;
+	max-width: 2048dp;
+	margin: 0dp auto;
 	padding-right: 40dp;
 	gap: 32dp;
 	box-sizing: border-box;
@@ -19,7 +24,7 @@ body {
 .settings-nav {
 	display: flex;
 	flex-direction: column;
-	flex: 0 0 240dp;
+	flex: 0 0 280dp;
 	padding: 14dp 16dp 16dp 25dp;
 	background-color: #15171B;
 	border-right: 1dp #FFFFFF0F;
@@ -31,7 +36,7 @@ body {
    lined up with the pages under it. */
 .settings-title {
 	flex-shrink: 0;
-	font-size: 20dp;
+	font-size: 22dp;
 	font-weight: 600;
 	color: #FFFFFF;
 	padding-left: 15dp;
@@ -56,11 +61,14 @@ body {
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
+/* the pages at the body-l size on 40dp rows (#1087), the sections a step
+   smaller under the open one. */
 .nav-page {
 	margin-bottom: 2dp;
-	padding: 7dp 12dp;
+	padding: 0dp 14dp;
+	line-height: 40dp;
 	border-left: 3dp transparent;
-	font-size: 14dp;
+	font-size: 16dp;
 	font-weight: 600;
 	color: #C9CDD3;
 }
@@ -83,9 +91,10 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 .nav-section {
 	margin-left: 15dp;
-	padding: 5dp 12dp;
+	padding: 0dp 14dp;
+	line-height: 32dp;
 	border-left: 2dp #FFFFFF14;
-	font-size: 13dp;
+	font-size: 14dp;
 	color: #9BA1AB;
 }
 
@@ -115,7 +124,8 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 
 /* the page takes the width the navigation leaves: sized from that, not
    from its content, which a flex box would lay out once more, the whole
-   list with it, only to measure it (#941). */
+   list with it, only to measure it (#941). It fills the width beside the
+   navigation (#1087). */
 .settings-main {
 	display: flex;
 	flex-direction: column;
@@ -538,7 +548,7 @@ scroll-spy {
 	}
 
 	.settings-nav {
-		flex-basis: 210dp;
+		flex-basis: 240dp;
 		padding-left: 13dp;
 		padding-right: 12dp;
 	}
@@ -582,13 +592,12 @@ scroll-spy {
 
 	/* the navigation holds every section and page without scrolling. */
 	.nav-section {
-		padding: 4dp 14dp;
+		line-height: 26dp;
 		font-size: 16.5dp;
 	}
 
 	.nav-page {
-		margin-bottom: 2dp;
-		padding: 7dp 12dp;
+		line-height: 32dp;
 		font-size: 17dp;
 	}
 }

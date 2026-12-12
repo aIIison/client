@@ -91,9 +91,8 @@
 			margin-left: 10dp;
 		}
 
+		/* the shared detail panel's width (browser.rcss). */
 		.detail {
-			width: 460dp;
-			flex-shrink: 0;
 			gap: 22dp;
 			margin-bottom: 20dp;
 		}
@@ -155,13 +154,9 @@
 			flex: 1 1 0dp;
 		}
 
-		/* a 4:3 window is 1200dp wide: a narrower card leaves the names room,
-		   and the hints sit closer. */
+		/* a 4:3 window is 1200dp wide: the columns leave the names room, and
+		   the hints sit closer. */
 		@media (max-aspect-ratio: 3/2) {
-			.detail {
-				width: 440dp;
-			}
-
 			.col-size {
 				width: 72dp;
 			}

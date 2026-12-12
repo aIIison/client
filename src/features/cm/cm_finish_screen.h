@@ -222,7 +222,9 @@ namespace p2sr::cm {
 		void resume( );
 		void move_column( std::int32_t step );
 		void step( std::int32_t step );
-		void act_on_column( );
+		// runner: on a coop board row, the player whose demo Watch plays;
+		// -1 the first with one.
+		void act_on_column( std::int32_t runner = -1 );
 		void build_levels( );
 		void build_board( );
 		void build_spark( const cm_map_t& map );

@@ -339,6 +339,8 @@ namespace p2sr::sandbox {
 				}
 				// most runs have a demo; some a video too.
 				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
+				// the faster runs are the older ones.
+				std::snprintf( entry.m_timestamp, sizeof( entry.m_timestamp ), "%04u-%02u-%02uT18:00:00", ( 2026u - static_cast< unsigned >( place ) / 12u ) % 10000u, 12u - static_cast< unsigned >( place ) % 12u, 1u + static_cast< unsigned >( place ) * 7u % 28u );
 				// coop runs have two, whose host older ones don't name.
 				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
 					entry.m_runner_count = 2;

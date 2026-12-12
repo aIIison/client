@@ -28,9 +28,8 @@
 			color: #868C96;
 		}
 
+		/* the shared detail panel's width (browser.rcss). */
 		.detail {
-			width: 540dp;
-			flex-shrink: 0;
 			gap: 14dp;
 			padding: 22dp 28dp;
 			align-self: flex-start;

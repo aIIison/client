@@ -5,6 +5,7 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../challenge_mode/chamber_panel.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
@@ -24,6 +25,9 @@
 		the chamber list (#425): the session's chapters, the chamber rows
 		the CM browser builds, picked the chosen chamber, and beside them the
 		picked chamber's panel, the CM browser's (chamber_panel.rml, #491).
+		The list is the CM browser's table and layout (browser.rcss, #1087):
+		the same columns, rows and fixed-width panel; only the header (Select
+		chamber, with Back) and the Load chamber action differ.
 	-->
 	<style>
 		/* the paused game behind the menu, blurred and darkened (#246). The
@@ -35,30 +39,32 @@
 			decorator: image( /p2sr/backdrop fill );
 		}
 
-		#screen-content {
+		/* over the whole window, even beside an ultrawide's capped screen. */
+		.pause-shade {
+			position: absolute;
+			top: 0dp;
+			right: 0dp;
+			bottom: 0dp;
+			left: 0dp;
 			background-color: #0E0F1199;
 			decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
+			z-index: -1;
 		}
 
+		/* the entries are the main menu's column (360dp, #1087), centred on
+		   the screen's height at its left, so the paused game stays in view
+		   beside them. */
 		.entries {
-			width: 480dp;
+			width: 440dp;
 			box-sizing: border-box;
 			padding-top: 24dp;
 			padding-bottom: 24dp;
+			justify-content: center;
 			gap: 2dp;
 		}
 
 		.picker {
-			padding-top: 24dp;
-			gap: 32dp;
-			align-items: stretch;
 			min-height: 0dp;
-		}
-
-		.picker-list {
-			gap: 16dp;
-			min-height: 0dp;
-			margin-bottom: 20dp;
 		}
 
 		.chambers {
@@ -67,8 +73,16 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="pause-shade"/>
 	<div class="row spread screen-header">
-		<div class="screen-heading">
+		<div class="row swap" style="gap: 16dp;" data-class-hidden="!picking">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Paused</div>
+			<div class="screen-heading">
+				<span class="screen-title">Select chamber</span>
+				<span class="screen-subtitle">{{ chapter_title }}</span>
+			</div>
+		</div>
+		<div class="screen-heading swap" data-class-hidden="picking">
 			<span class="screen-title">Paused</span>
 			<span class="screen-subtitle swap" data-class-hidden="confirm_switch">{{ map }} · {{ detail }}</span>
 			<span class="screen-subtitle ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
@@ -127,36 +141,36 @@
 		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="confirm != 4">Press again</span></div>
 	</div>
 
-	<div class="row grow picker screen-body swap" data-class-hidden="!picking">
-		<div class="column grow picker-list">
-			<div class="row spread">
-				<div class="column" style="gap: 2dp;">
-					<span class="title-s">Select chamber</span>
-					<span class="body-s text-4">{{ chapter_title }}</span>
-				</div>
-				<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
-			</div>
+	<div class="column grow picker swap" data-class-hidden="!picking">
+		<div class="row spread browser-tools screen-body">
 			<div class="chapters">
+				<span class="eyebrow">{{ chapter &gt;= 9 ? 'Course' : 'Chapter' }}</span>
 				<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-			</div>
-			<div class="table-head">
-				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Attempts</span>
-			</div>
-			<div class="table dense grow chambers">
-				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
-					<span class="col-num">{{ row.number }}</span>
-					<span class="col-name">{{ row.name }}</span>
-					<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-					<span class="col-count">{{ row.attempts }}</span>
-				</div>
 			</div>
 			<span class="body-s text-4">{{ select_note }}</span>
 		</div>
+		<div class="row grow main screen-body">
+			<div class="column grow list">
+				<div class="table-head">
+					<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
+				</div>
+				<div class="table grow chambers" data-class-roomy="chambers.size &lt;= 10" data-class-dense="chambers.size &gt; 13">
+					<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
+						<span class="col-num">{{ row.number }}</span>
+						<span class="col-name">{{ row.name }}</span>
+						<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+						<span class="col-time">{{ row.world_record }}</span>
+						<span class="col-count col-gap" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
+						<span class="col-count">{{ row.attempts }}</span>
+					</div>
+				</div>
+			</div>
 
-		<div class="card detail swap" data-class-hidden="picked &lt; 0">
-			<template src="p2sr-chamber-panel"/>
-			<div class="row actions">
-				<div class="button primary" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber<span class="kbd on-accent">Enter</span></div>
+			<div class="card detail swap" data-class-hidden="picked &lt; 0">
+				<template src="p2sr-chamber-panel"/>
+				<div class="row actions">
+					<div class="button primary" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber<span class="kbd on-accent">Enter</span></div>
+				</div>
 			</div>
 		</div>
 	</div>

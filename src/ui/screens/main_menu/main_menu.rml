@@ -32,9 +32,14 @@
 			font-weight: 700;
 		}
 
+		/* one composed block (#1087): the destinations, a gap, then the
+		   Continue card at a fixed width, centred on the screen's height at
+		   its left, so nothing is pinned to the far edges with an empty
+		   middle between them. */
 		.main {
-			gap: 48dp;
-			justify-content: space-between;
+			gap: 56dp;
+			justify-content: flex-start;
+			align-items: center;
 		}
 
 		.destinations {
@@ -44,18 +49,25 @@
 		}
 
 		.summary {
-			max-width: 880dp;
-			gap: 20dp;
+			flex: 0 1 620dp;
+			min-width: 0dp;
+			gap: 18dp;
+			padding: 24dp;
 		}
 
 		/* only the chamber takes Resume focus (the theme's .focus-area). The
 		   records below open their own chambers. */
 		.continue-card {
-			gap: 16dp;
+			gap: 18dp;
 		}
 
 		.continue-head {
 			gap: 20dp;
+			align-items: flex-start;
+		}
+
+		.continue-head .card-title {
+			font-size: 26dp;
 		}
 
 		.resume {
@@ -71,12 +83,20 @@
 			margin-right: 10dp;
 		}
 
+		/* the PB leads, large; the board's numbers sit beside it in a group. */
 		.times {
-			gap: 24dp;
+			gap: 32dp;
 			align-items: flex-end;
 			white-space: nowrap;
 		}
 
+		.times .stat.large {
+			flex: 0 0 auto;
+			margin-right: 16dp;
+		}
+
+		/* Recent PBs: fixed columns beside a capped name, so the name, when,
+		   time and gain read as one line. */
 		.recent-row {
 			margin: 0dp -15dp;
 			tab-index: none;
@@ -86,32 +106,48 @@
 			flex-basis: 36dp;
 		}
 
-		.recent-row .col-name {
-			margin-right: 16dp;
+		.recent-row .col-ago {
+			flex: 0 0 96dp;
+			text-align: right;
+			white-space: nowrap;
 		}
 
+		.recent-row .col-time {
+			flex-basis: 88dp;
+		}
+
+		.recent-row .col-delta {
+			flex-basis: 72dp;
+		}
+
+		/* This session: its numbers grouped at the left, not spread. */
 		.session {
-			gap: 16dp;
+			gap: 32dp;
 			align-items: baseline;
 			white-space: nowrap;
+		}
+
+		.session .eyebrow {
+			margin-right: 8dp;
+		}
+
+		.session .stat-line {
+			justify-content: flex-start;
 		}
 
 		/* keep the time columns intact on narrow displays. */
 		@media (max-aspect-ratio: 3/2) {
 			.main {
-				gap: 28dp;
+				gap: 32dp;
 			}
 
 			.destinations {
 				width: 300dp;
 			}
 
-			.times {
-				gap: 16dp;
-			}
-
+			.times,
 			.session {
-				gap: 10dp;
+				gap: 20dp;
 			}
 		}
 
@@ -193,7 +229,7 @@
 			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
-		<div class="card grow summary">
+		<div class="card summary">
 			<div class="column continue-card focus-area swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
 				<div class="row spread continue-head">
 					<div class="card-head grow">
@@ -207,7 +243,7 @@
 					</div>
 				</div>
 				<div class="row times" data-class-waiting="waiting">
-					<div class="stat medium"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
+					<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
 					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value late" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
 					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
 					<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
@@ -225,15 +261,15 @@
 				<div class="table-row dense recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
-					<span class="body-s text-4">{{ row.ago }}</span>
+					<span class="col-ago body-s text-4">{{ row.ago }}</span>
 					<span class="col-time lead">{{ row.time }}</span>
-					<span class="col-time ahead" data-class-empty="row.delta == ''">{{ row.delta == '' ? '—' : row.delta }}</span>
+					<span class="col-time col-delta ahead" data-class-empty="row.delta == ''">{{ row.delta == '' ? '—' : row.delta }}</span>
 				</div>
 				<div class="empty-state empty-note swap" data-class-hidden="recent.size != 0">No personal bests yet.</div>
 			</div>
 
 			<div class="divider"/>
-			<div class="row spread session">
+			<div class="row session">
 				<span class="eyebrow">This session</span>
 				<div class="stat-line"><span>Attempts</span><span class="stat-line-value">{{ session_attempts }}</span></div>
 				<div class="stat-line"><span>New PBs</span><span class="stat-line-value" data-class-ahead="session_pbs &gt; 0">{{ session_pbs }}</span></div>

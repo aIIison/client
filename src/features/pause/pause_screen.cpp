@@ -1,5 +1,6 @@
 #include "pause_screen.h"
 
+#include "cm/cm_bind.h"
 #include "cm_maps.h"
 #include "demos_screen/demos_screen.h"
 #include "screen_input.h"
@@ -38,21 +39,6 @@ namespace p2sr::pause {
 				return "Not while a demo plays";
 			}
 		}
-
-		// the chamber list binds the CM browser's rows and pills.
-		const ui_field_t row_fields[]{
-		    { "index", ui_value_t::integer, offsetof( cm::chamber_row_t, m_index ), 0 },
-		    { "number", ui_value_t::text, offsetof( cm::chamber_row_t, m_number ), sizeof( cm::chamber_row_t::m_number ) },
-		    { "name", ui_value_t::text, offsetof( cm::chamber_row_t, m_name ), sizeof( cm::chamber_row_t::m_name ) },
-		    { "pb", ui_value_t::text, offsetof( cm::chamber_row_t, m_pb ), sizeof( cm::chamber_row_t::m_pb ) },
-		    { "has_pb", ui_value_t::toggle, offsetof( cm::chamber_row_t, m_has_pb ), 0 },
-		    { "attempts", ui_value_t::integer, offsetof( cm::chamber_row_t, m_attempts ), 0 },
-		};
-
-		const ui_field_t tab_fields[]{
-		    { "index", ui_value_t::integer, offsetof( cm::chapter_tab_t, m_index ), 0 },
-		    { "label", ui_value_t::text, offsetof( cm::chapter_tab_t, m_label ), sizeof( cm::chapter_tab_t::m_label ) },
-		};
 
 		// the session's chapters are the single player ones or the coop courses.
 		cm_mode_t select_mode( chamber_select_t select ) noexcept {
@@ -150,8 +136,8 @@ namespace p2sr::pause {
 		             ui.bind_toggle( m_model, "swap_shown", &m_swap.m_shown ) && ui.bind_toggle( m_model, "swap_can_act", &m_swap.m_can_act ) &&
 		             ui.bind_text( m_model, "swap_title", m_swap.m_title, sizeof( m_swap.m_title ) ) &&
 		             ui.bind_text( m_model, "swap_note", m_swap.m_note, sizeof( m_swap.m_note ) ) &&
-		             ui.bind_list( m_model, "chapters", tab_fields, sizeof( tab_fields ) / sizeof( tab_fields[ 0 ] ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
-		             ui.bind_list( m_model, "chambers", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
+		             ui.bind_list( m_model, "chapters", cm::chapter_tab_fields, cm::field_count( cm::chapter_tab_fields ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
+		             ui.bind_list( m_model, "chambers", cm::chamber_row_fields, cm::field_count( cm::chamber_row_fields ), m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
 
 		// the picked chamber's panel, the CM browser's (#491).
 		cm::ChamberPanel::sources_t panel{ };
@@ -346,9 +332,10 @@ namespace p2sr::pause {
 		if( !picking( ) || !known || !m_sources.m_store )
 			return false;
 
-		const auto index = static_cast< std::size_t >( chapter );
-		m_chapter        = chapter;
-		m_row_count      = cm::build_rows( *m_sources.m_store, index, "", { }, m_rows.data( ), m_rows.size( ) );
+		const auto index       = static_cast< std::size_t >( chapter );
+		m_chapter              = chapter;
+		m_row_count            = cm::build_rows( *m_sources.m_store, index, "", m_panel.board( ), m_rows.data( ), m_rows.size( ) );
+		m_built_board_revision = m_panel.board_revision( );
 		cm::format_subtitle( index, "", m_row_count, m_chapter_title, sizeof( m_chapter_title ) );
 		bool kept{ };
 		for( std::size_t row = 0; row < m_row_count; ++row )
@@ -621,6 +608,8 @@ namespace p2sr::pause {
 		// the boards answering fill the picked chamber's panel; the host
 		// swap's entry follows the partner's answer.
 		const bool swap = screen->read_swap( );
+		if( screen->picking( ) && screen->m_panel.board_revision( ) != screen->m_built_board_revision )
+			screen->show_chapter( screen->m_chapter );  // the table's WR and gap columns
 		if( ( screen->picking( ) && screen->m_panel.update( ) ) || swap )
 			screen->publish( );
 	}

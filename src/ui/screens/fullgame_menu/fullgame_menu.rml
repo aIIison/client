@@ -24,13 +24,16 @@
 			padding-bottom: 28dp;
 		}
 
-		/* wider on a wide screen, so a long category name fits on one line;
-		   one that still doesn't ends in an ellipsis (the card shows it whole). */
+		/* the categories at a fixed width, the category's card filling the
+		   rest (#1087). A long category name ends in an ellipsis (the card
+		   shows it whole). */
+		.main {
+			gap: 40dp;
+		}
+
 		.picker {
-			width: 38%;
-			min-width: 460dp;
-			max-width: 640dp;
-			flex-shrink: 0;
+			flex: 0 1 560dp;
+			min-width: 400dp;
 			gap: 16dp;
 			min-height: 0dp;
 		}
@@ -52,6 +55,7 @@
 		}
 
 		.side {
+			flex: 1 1 0dp;
 			min-height: 0dp;
 		}
 
@@ -136,7 +140,7 @@
 			</div>
 		</div>
 
-		<div class="column grow side">
+		<div class="column side">
 			<div class="card swap" data-class-hidden="stats_shown">
 				<div class="card-head">
 					<span class="card-title">{{ name }}</span>

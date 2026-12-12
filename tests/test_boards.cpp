@@ -126,6 +126,8 @@ namespace p2sr::tests {
 			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
 			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
 			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			// the run's day from its timestamp ("2026-06-12T17:42:44" to "2026-06-12").
+			const bool dated = std::strlen( entries[ 0 ].m_timestamp ) >= 10 && std::strlen( rows[ 0 ].m_date ) == 10 && std::strncmp( rows[ 0 ].m_date, entries[ 0 ].m_timestamp, 10 ) == 0;
 
 			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
 
@@ -142,7 +144,7 @@ namespace p2sr::tests {
 			const std::size_t last  = boards::build_rows( board.data( ), board.size( ), "1000300", rows.data( ), rows.size( ) );
 			const bool        ended = last == 13 && rows[ 12 ].m_you && rows[ 10 ].m_gap_before;
 
-			return own && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
+			return own && dated && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
 			       boards::find_entry( board.data( ), board.size( ), "" ) == -1;
 		}
 
