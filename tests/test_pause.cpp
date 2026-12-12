@@ -159,8 +159,8 @@ namespace p2sr::tests {
 				actions.m_run_going = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_run;
 				};
-				actions.m_edit_triggers = []( void* context ) {
-					return log_action( context, "triggers" );
+				actions.m_session_settings = []( void* context ) {
+					return log_action( context, "session" );
 				};
 				actions.m_practice_session = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_practice;
@@ -608,7 +608,7 @@ namespace p2sr::tests {
 		// while a run's timer goes, Restart, Exit to menu, Quit and the switch
 		// to Practice ask first (#877): the first press asks, the second acts;
 		// Escape or another entry drops the question. without a going run
-		// they act at once, and Edit triggers calls the editor.
+		// they act at once, and Session settings opens its panel.
 		bool test_screen_confirm( ) {
 			rig_t rig;
 			if( !rig.start( ) )
@@ -646,12 +646,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::tab );
 			const bool back = rig.m_log.m_log == "restart;quit;practice;run;";
 
-			// without a going run nothing asks; Edit triggers calls the editor.
+			// without a going run nothing asks; Session settings opens its panel.
 			rig.m_log.m_run = false;
 			rig.m_log.m_log.clear( );
-			screen.activate( pause::entry_t::edit_triggers );
+			screen.activate( pause::entry_t::session_settings );
 			screen.activate( pause::entry_t::exit_to_menu );
-			const bool at_once = !screen.showing( ) && rig.m_log.m_log == "triggers;exit;";
+			const bool at_once = !screen.showing( ) && rig.m_log.m_log == "session;exit;";
 
 			screen.remove( );
 			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switch_asks && switched && back && at_once;

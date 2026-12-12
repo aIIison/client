@@ -571,7 +571,7 @@ namespace p2sr::tests {
 		}
 
 		// the practice trigger view is off in a fresh config (#807), and a
-		// config that has it on keeps it on.
+		// config that has it on starts it off again: it is a session row (#1079).
 		bool test_client_trigger_view_default( ) {
 			const auto view_on = []( const char* file ) {
 				const TempFolder temp{ "client_trigger_view" };
@@ -589,7 +589,7 @@ namespace p2sr::tests {
 				return on;
 			};
 			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 && view_on( nullptr ) == 0;
-			const bool kept  = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 1;
+			const bool kept  = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
 			return fresh && kept;
 		}
 

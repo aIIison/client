@@ -153,7 +153,7 @@ namespace p2sr::tests {
 			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 			const bool         kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
 			const bool         shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 && std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
-			                   std::strcmp( settings::layout_pages[ settings::section_page( "EHM" ) ].m_id, "practice" ) == 0 &&
+			                   std::strcmp( settings::layout_pages[ settings::section_page( "EHM" ) ].m_id, "session" ) == 0 &&
 			                   std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
 			return kept && shown;
 		}

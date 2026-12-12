@@ -33,7 +33,7 @@
 	<div class="heading-image" data-if="row.kind != 2 &amp;&amp; row.image != ''"><img data-attr-src="row.image"/></div>
 	<div class="setting" number-row="" data-if="row.kind == 2" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
 		<div class="setting-text">
-			<div class="setting-label"><keep-in-view data-attrif-on="row.focused"/>{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
+			<div class="setting-label"><keep-in-view data-attrif-on="row.focused"/>{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span><span class="menu-tag row-tag" data-if="row.kept">Saved</span></div>
 			<div class="setting-description">{{ row.description }}</div>
 			<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
 			<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>

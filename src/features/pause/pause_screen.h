@@ -24,7 +24,7 @@
 // as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
 // its list, #491; a session started from Practice goes back there, #988),
 // the Run/Practice switch with the run badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
-// Edit triggers (#877), Exit to menu and Quit to desktop. While a run's timer
+// Session settings (#1079; it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
 // goes, Restart, Exit, Quit and the switch to Practice ask for a second
 // press first (#877). The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
@@ -33,7 +33,7 @@
 // the game thread.
 namespace p2sr::pause {
 	// the menu's entries. the menu shows Select chamber after Restart, the
-	// host swap after it, HUD layout and Edit triggers after Settings, and
+	// host swap after it, Session settings and HUD layout after Settings, and
 	// the arrows follow that order.
 	enum class entry_t : std::int32_t {
 		resume,
@@ -43,8 +43,8 @@ namespace p2sr::pause {
 		quit,
 		hud_layout,
 		select_chamber,
-		swap_host,      // press Swap host: ask, agree or withdraw (#783)
-		edit_triggers,  // the trigger editor for this map (#877)
+		swap_host,         // press Swap host: ask, agree or withdraw (#783)
+		session_settings,  // the Session settings panel (#1079): the in-play tools, and the trigger editor
 		count
 	};
 
@@ -88,9 +88,9 @@ namespace p2sr::pause {
 		// a run's timer is going in Run mode: leaving the run asks first
 		// (#877). null: never.
 		bool ( *m_run_going )( void* context ){ };
-		// open the trigger editor (Client::open_trigger_editor), which says
-		// itself why it can't; null: the entry says it isn't available.
-		bool ( *m_edit_triggers )( void* context ){ };
+		// open the Session settings panel over the menu (settings/session_panel.h);
+		// null: the entry says it isn't available.
+		bool ( *m_session_settings )( void* context ){ };
 		// the session started from the Practice screen (#988): Select
 		// chamber goes back to it (m_back_to_practice, which leaves the map)
 		// in place of this list. null or false: the list.

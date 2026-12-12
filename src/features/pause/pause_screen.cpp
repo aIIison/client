@@ -12,7 +12,7 @@ namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
 		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber, entry_t::swap_host, entry_t::settings,
-		                           entry_t::hud_layout, entry_t::edit_triggers, entry_t::exit_to_menu, entry_t::quit };
+		                           entry_t::session_settings, entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
 		static_assert( sizeof( shown ) / sizeof( shown[ 0 ] ) == static_cast< std::size_t >( entry_t::count ), "every entry is shown once" );
 
 		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::count ) - 1;
@@ -532,13 +532,10 @@ namespace p2sr::pause {
 			if( !actions.m_hud_layout || !actions.m_hud_layout( context ) )
 				notice( "The HUD layout editor isn't available" );
 			break;
-		case entry_t::edit_triggers:
+		case entry_t::session_settings:
 			set_focus( static_cast< std::int32_t >( entry ) );
-			// the editor closes the menu and resumes when it opens, and says why when it can't.
-			if( !actions.m_edit_triggers )
-				notice( "The trigger editor isn't available" );
-			else
-				actions.m_edit_triggers( context );
+			if( !actions.m_session_settings || !actions.m_session_settings( context ) )
+				notice( "Session settings aren't available" );
 			break;
 		case entry_t::swap_host:
 			if( !m_swap.m_can_act ) {

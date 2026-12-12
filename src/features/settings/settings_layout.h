@@ -34,6 +34,7 @@ namespace p2sr::settings {
 	    { "video", "Video", true },
 	    { "audio", "Audio", true },
 	    { "controls", "Controls", true },
+	    { "session", "Session settings", true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
 	inline constexpr std::size_t general_page{ 5 };
@@ -41,6 +42,12 @@ namespace p2sr::settings {
 	inline constexpr std::size_t video_page{ 7 };
 	inline constexpr std::size_t audio_page{ 8 };
 	inline constexpr std::size_t controls_page{ 9 };
+
+	// the Session settings panel's rows (#1079, session_rows.h): a page in the
+	// game pages' style that the pause menu opens, in no navigation; the list
+	// leaves it out.
+	inline constexpr std::size_t session_page{ 10 };
+	inline constexpr const char* session_page_id{ "session" };
 
 	// the navigation's order, by page id: the game's own settings first
 	// (Video, Audio, Controls), then the client's by how often a runner

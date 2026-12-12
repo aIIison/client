@@ -26,6 +26,7 @@ namespace p2sr::settings {
 		    { "index", ui_value_t::integer, offsetof( row_t, m_index ), 0 },
 		    { "anchor", ui_value_t::integer, offsetof( row_t, m_anchor ), 0 },
 		    { "changed", ui_value_t::toggle, offsetof( row_t, m_changed ), 0 },
+		    { "kept", ui_value_t::toggle, offsetof( row_t, m_kept ), 0 },
 		    { "focused", ui_value_t::toggle, offsetof( row_t, m_focused ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
@@ -136,7 +137,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish_page_rows( ) {
-		if( m_handle == invalid_model || m_page_rows < 0 || !m_ui.showing( m_pages[ static_cast< std::size_t >( m_page_rows ) ].m_screen ) )
+		if( m_handle == invalid_model || !page_shown( ) )
 			return;
 
 		m_page_model.rebuild( );
@@ -144,16 +145,24 @@ namespace p2sr::settings {
 	}
 
 	SettingsModel& SettingsScreen::shown_model( ) noexcept {
-		const bool page = m_page_rows >= 0 && m_ui.showing( m_pages[ static_cast< std::size_t >( m_page_rows ) ].m_screen );
+		const bool page = page_shown( );
 		return page ? m_page_model : m_model;
 	}
 
+	bool SettingsScreen::page_shown( ) const {
+		return m_page_screen[ 0 ] && m_ui.showing( m_page_screen );
+	}
+
 	bool SettingsScreen::show_page_rows( const char* id, const page_slot_t* slots, std::size_t count ) {
-		m_page_rows = -1;
+		// the page's own screen shows the rows: an added page's, or the
+		// Session settings panel's (#1079).
+		m_page_screen[ 0 ] = '\0';
 		for( std::size_t index = 0; id && index < m_page_count; ++index ) {
 			if( std::strcmp( m_pages[ index ].m_id, id ) == 0 )
-				m_page_rows = static_cast< std::int32_t >( index );
+				copy_text( m_page_screen, m_pages[ index ].m_screen );
 		}
+		if( id && std::strcmp( id, session_page_id ) == 0 )
+			copy_text( m_page_screen, session_screen_id );
 		m_page_model.set_page_slots( slots, count );
 		const bool shown = m_page_model.show_page( id );
 		if( m_handle != invalid_model )
@@ -183,6 +192,22 @@ namespace p2sr::settings {
 		m_highlight = highlight;
 		if( m_handle != invalid_model )
 			m_ui.dirty( m_handle, "highlight" );
+	}
+
+	bool SettingsScreen::move_page_focus( std::int32_t direction ) {
+		if( !m_page_model.move_focus( direction ) )
+			return false;
+
+		m_ui.dirty( m_handle, "page_rows" );
+		return true;
+	}
+
+	bool SettingsScreen::page_focus_edge( std::int32_t direction ) {
+		if( !m_page_model.focus_edge( direction ) )
+			return false;
+
+		m_ui.dirty( m_handle, "page_rows" );
+		return true;
 	}
 
 	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {
@@ -376,7 +401,7 @@ namespace p2sr::settings {
 		if( key == ui_key::left || key == ui_key::right ) {
 			const std::int32_t direction = key == ui_key::left ? -1 : 1;
 			if( info->m_type == setting_type_t::toggle ) {
-				if( ( m_config.saved( setting ) != 0.0 ) != ( direction > 0 ) )
+				if( ( model.stored( setting ) != 0.0 ) != ( direction > 0 ) )
 					model.toggle( setting );
 			} else {
 				model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
@@ -1036,7 +1061,7 @@ namespace p2sr::settings {
 	void SettingsScreen::edit_values( setting_id_t setting, bind_kind_t kind ) {
 		const setting_info_t* info = m_config.info( setting );
 		if( info && ( m_model.offers( setting ) & row_offer::value_bind ) )
-			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, m_config.saved( setting ), info->m_type == setting_type_t::integer }, kind );
+			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, shown_model( ).stored( setting ), info->m_type == setting_type_t::integer }, kind );
 	}
 
 	bool SettingsScreen::press_value( bind_kind_t kind, const value_pair_t& pair, bool pressed ) {
@@ -1044,7 +1069,7 @@ namespace p2sr::settings {
 		double             value{ };
 		if( id == invalid_setting || !( m_model.offers( id ) & row_offer::value_bind ) )
 			return false;
-		if( !settings::press_value( kind, pair, m_config.saved( id ), pressed, value ) )
+		if( !settings::press_value( kind, pair, shown_model( ).stored( id ), pressed, value ) )
 			return true;
 
 		const bool done = m_model.set_value( id, value_text( value ).c_str( ) );

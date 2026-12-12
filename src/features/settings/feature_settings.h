@@ -3,6 +3,7 @@
 #include "config.h"
 #include "feature_table.h"
 #include "row_conditions.h"
+#include "session_rows.h"
 
 #include <array>
 #include <cstddef>
@@ -87,6 +88,12 @@ namespace p2sr::settings {
 		// refused a setting or its listener.
 		bool install( Config& config, const sources_t& sources );
 		void remove( );
+
+		// the Session settings panel's rows (#1079, session_rows.h): their edits
+		// are kept there and never saved, so a hold or a condition that stands in
+		// for a row goes through here, and a row from an old file starts at its
+		// default. before install( ).
+		void use_session( SessionRows* session ) noexcept;
 
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the
 		// setting follows and is saved, without applying it again, and so
@@ -177,9 +184,11 @@ namespace p2sr::settings {
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
 		void        apply_plain_rows( );
-		bool        follow_performance( );  // the switch for all of them follows the rows; true when it changed
+		void        apply_session( setting_id_t setting );  // a session row's value changed
+		bool        follow_performance( );                  // the switch for all of them follows the rows; true when it changed
 
 		Config*                                   m_config{ };
+		SessionRows*                              m_session{ };
 		sources_t                                 m_sources{ };
 		std::array< setting_id_t, feature_count > m_ids{ };
 		std::array< condition_t, feature_count >  m_conditions{ };

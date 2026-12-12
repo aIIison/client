@@ -24,6 +24,7 @@
 #include "settings/feature_settings.h"
 #include "sample_chat.h"
 #include "sample_console.h"
+#include "settings/session_panel.h"
 #include "settings/settings_screen.h"
 #include "timeline.h"
 #include "ui.h"
@@ -105,7 +106,9 @@ namespace p2sr::sandbox {
 		bool                                                 m_triggers{ };
 		std::string                                          m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
 		bool                                                 m_pause{ };
-		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
+		bool                                                 m_preflight{ };         // --preflight: the pause menu with the pre-run check over it (#611)
+		bool                                                 m_session{ };           // --session: the Session settings panel (#1079)
+		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
 		bool                                                 m_hud_editor{ };
 		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|share|import]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
@@ -235,8 +238,10 @@ namespace p2sr::sandbox {
 
 		// --settings: the settings screen over a fake config instead of a document.
 		Config                    m_config;
-		settings::FeatureSettings m_feature_settings;  // the feature rows, over made-up feature states
+		settings::FeatureSettings m_feature_settings;          // the feature rows, over made-up feature states
+		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen  m_settings;
+		settings::SessionPanel    m_session;
 		// the menu sounds' settings (#584): the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;

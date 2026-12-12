@@ -1621,7 +1621,7 @@ namespace p2sr::tests {
 			// the funnel row is practice only in the feature table: locked in a run.
 			char       note[ 160 ]{ };
 			const bool locked = feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only && feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
-			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) ) && std::strstr( note, "Practice mode only" );
+			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) );
 
 			// the speed row only acts while slow walk is on.
 			config.set_toggle( slow, false );

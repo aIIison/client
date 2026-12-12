@@ -304,7 +304,8 @@ namespace p2sr {
 				const auto& client = *static_cast< const Client* >( context );
 				return client.m_mode == run_mode_t::run && client.timer_running( );
 			};
-			actions.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
+			// the Session settings panel (#1079) holds the in-play tools and the trigger editor.
+			actions.m_session_settings = member_callback< &Client::m_session_panel, &settings::SessionPanel::open >;
 			// a session started from the Practice screen picks its next
 			// chamber there (#988), at the one the player is in; not an online
 			// coop one, which leaving would end for the partner too.
@@ -331,6 +332,23 @@ namespace p2sr {
 			sources.m_attempts        = &client.m_attempts;
 			sources.m_chamber_actions = client.m_cm.actions( );
 			sources.m_invite_card     = &client.m_coop_lobby.invite_card( );
+			// the Session settings panel over the menu (#1079), which holds the
+			// trigger editor too.
+			if( client.feature_available( feature_t::settings_screen ) ) {
+				settings::SessionPanel::sources_t panel{ &client.m_ui, &client.m_events, &client.m_settings, &client };
+				panel.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
+				panel.m_active        = []( void* context ) {
+                    return static_cast< const Client* >( context )->m_pause.showing( );
+				};
+				panel.m_run_mode = []( void* context ) {
+					return static_cast< const Client* >( context )->m_mode == run_mode_t::run;
+				};
+				panel.m_practice = []( void* context ) {
+					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+				};
+				if( !client.m_session_panel.install( panel ) )
+					return false;
+			}
 			if( !client.m_pause.install( sources ) )
 				return false;
 

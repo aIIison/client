@@ -1,0 +1,138 @@
+<rml>
+<head>
+	<title>Session settings</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Session settings panel (#1079): a drawer at the right edge that the
+		pause menu opens, with the menu still showing beside it. It holds the
+		in-play tools a player switches while playing (funnel into portals,
+		EHM, the PB ghost, the trigger tools, noclip, timescale, savestates
+		and bookmarks). Their values last until the game restarts; a row marked
+		Saved (row.kept) keeps its value. The rows are Settings' own
+		(features/settings/session_panel.h): the "session" page of its layout,
+		bound into the settings model as page_rows and shown in the list's own
+		row markup (settings_row.rml), with its menu, binds, conditions,
+		dropdown and value bar, kept to one line each. The panel's own model
+		has the keyboard (key), close, run_locked (Run mode, which locks the
+		practice tools: said once at the top) and practice (its button).
+		The Edit triggers button is the heading button of the Trigger tools
+		section.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		#screen-content {
+			flex-direction: row;
+			justify-content: flex-end;
+		}
+
+		.session-panel {
+			display: flex;
+			flex-direction: column;
+			width: 720dp;
+			height: 100%;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			background-color: #15171B;
+			border-left: 1dp #FFFFFF12;
+		}
+
+		.session-panel .screen-header,
+		.session-panel .screen-footer {
+			padding: 0dp 24dp;
+		}
+
+		.session-panel .screen-body {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			gap: 8dp;
+			padding: 12dp 12dp 0dp 24dp;
+		}
+
+		.session-panel .screen-footer .hints {
+			gap: 12dp;
+		}
+
+		.session-mode {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			padding: 8dp 12dp;
+			border-radius: 8dp;
+			background-color: #FFFFFF0A;
+			color: #B4B9C1;
+			font-size: 13dp;
+		}
+
+		.session-mode .text {
+			flex: 1 1 auto;
+		}
+
+		/* one line a row: the label, its tag and the control; the sentence
+		   under a label is left out here, the row names itself. */
+		.session-panel .setting {
+			min-height: 36dp;
+			padding: 4dp 10dp 4dp 12dp;
+			align-items: center;
+		}
+
+		.session-panel .setting-description,
+		.session-panel .setting-range {
+			display: none;
+		}
+
+		.session-panel .settings-bar {
+			min-height: 0dp;
+		}
+
+		.session-panel .owner-heading,
+		.session-panel .section-heading {
+			padding-top: 8dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="session-panel">
+		<div class="row spread screen-header">
+			<div class="screen-heading">
+				<span class="screen-title">Session settings</span>
+				<span class="screen-subtitle">They last until the game restarts</span>
+			</div>
+			<div class="screen-actions">
+				<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
+			</div>
+		</div>
+
+		<div class="screen-body">
+			<div class="session-mode" data-if="run_locked">
+				<span class="text">Run mode: the practice tools are locked.</span>
+				<div class="button small" data-event-click="practice()">Switch to Practice</div>
+			</div>
+			<div class="settings-bar" data-model="settings">
+				<template src="p2sr-value-bind"/>
+			</div>
+			<div class="settings-list" data-model="settings">
+				<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3"><template src="p2sr-settings-row"/></div>
+			</div>
+		</div>
+
+		<div class="row spread footer screen-footer">
+			<div class="hints">
+				<span class="hint"><span class="kbd">↑↓</span>Move</span>
+				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">Del</span>Reset</span>
+				<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

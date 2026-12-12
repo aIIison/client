@@ -85,8 +85,8 @@ namespace p2sr::sandbox {
 		actions.m_run_going = []( void* context ) {
 			return static_cast< const SamplePause* >( context )->m_mode == run_mode_t::run;
 		};
-		actions.m_edit_triggers = []( void* context ) {
-			say( context, "The trigger editor would open for this map" );
+		actions.m_session_settings = []( void* context ) {
+			say( context, "The Session settings panel would open over the menu" );
 			return true;
 		};
 		actions.m_load_chamber = []( void* context, const char* map ) {

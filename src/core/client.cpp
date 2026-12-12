@@ -175,6 +175,9 @@ namespace p2sr {
 			if( client.m_fixes.installed( ) )
 				client.m_fixes.set_performance( on );
 		};
+		// the Session settings panel's rows keep their values in this, never saved (#1079).
+		m_feature_settings.use_session( &m_session_rows );
+		m_settings.set_session( &m_session_rows );
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		// the funnel row works wherever the rows do (the cvar is the game's).
 		m_available[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
@@ -484,6 +487,7 @@ namespace p2sr {
 		// the takeover opens the pause menu, so its detour goes first; the
 		// pause menu opens the settings screen and restarts through restart.
 		m_pause_takeover.remove( );
+		m_session_panel.remove( );
 		m_pause.remove( );
 		// the takeover opens the console, so its hooks go first; the console's
 		// key reaches it through the UI backend, which stops calling it here.

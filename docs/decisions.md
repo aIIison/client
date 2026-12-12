@@ -41,6 +41,17 @@ board, each with a tooltip, the compared run's in the accent, and the keys in th
 separate RmlUi context for the HUD elements (every data model is in both), the theme's
 `.icon-button.ghost`, and the `interface_scale` setting on Settings > General > Interface.
 
+### 2026-12-12 · maintainer · In-play tools move to a Session settings panel
+**Decision:** The tools a player uses while playing (funnel into portals, noclip, timescale,
+savestates, bookmarks, EHM, the trigger view and editor, the PB ghost) leave the main Settings
+menu for a Session settings panel opened from the pause menu. Their values last until the game
+restarts; only the rows the panel marks as saved keep their value. The pause menu's Edit
+triggers entry goes away, and the trigger editor opens from the panel.
+**Means:** #1079 adds the panel, a `SessionRows` table that holds the session values as config
+overrides and puts the rows back to their defaults at start-up, and a "Saved" tag on the rows
+that persist. Binds, conditions and Run mode behave as before. The coop spawn fix stays an
+always-on fix with no row (decision of 2026-12-03) until the maintainer says otherwise.
+
 ### 2026-12-12 · maintainer · Menu rows, focus on rounded surfaces and short lists
 **Decision:** Menu-style rows show one line, the label. A row's state is a short muted tag at
 its right, and what a row does goes in the footer for the focused row. Rounded surfaces (cards,

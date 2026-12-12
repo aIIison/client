@@ -19,8 +19,6 @@ namespace p2sr::settings {
 		    { "Coop", 0 },
 		    { "Practice tools", 1 },
 		    { "Segment loops", 1 },
-		    { "EHM", 1 },
-		    { "Trigger tools", 1 },
 		    { "Recorded partner", 1 },
 		    { "HUD", 2 },
 		    { "Crosshair", 2 },
@@ -40,6 +38,12 @@ namespace p2sr::settings {
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
 		    { "Movement", controls_page },
+		    // the Session settings panel's sections (#1079), in its order.
+		    { "Gameplay", session_page },
+		    { "Savestates & bookmarks", session_page },
+		    { "EHM", session_page },
+		    { "Trigger tools", session_page },
+		    { "Ghost", session_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.
@@ -61,6 +65,16 @@ namespace p2sr::settings {
 		// the splits with the timer, and the practice tools by what they do
 		// (Prevent EHM is an EHM row, not a fix).
 		constexpr moved_t moved_settings[]{
+		    // rows that leave Settings for the Session settings panel (#1079).
+		    { "feature_funnel_into_portals", "Gameplay" },
+		    { "feature_noclip", "Gameplay" },
+		    { "feature_timescale", "Gameplay" },
+		    { "practice_timescale", "Gameplay" },
+		    { "feature_savestates", "Savestates & bookmarks" },
+		    { "savestate_slot", "Savestates & bookmarks" },
+		    { "feature_teleports", "Savestates & bookmarks" },
+		    { "bookmark_slot", "Savestates & bookmarks" },
+		    { "feature_pb_ghost", "Ghost" },
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
 		    { "feature_segment_loops", "Segment loops" },
