@@ -130,6 +130,13 @@ namespace p2sr::tests {
 			return game;
 		}
 
+		// a page's client section joins one of its own (no heading of its own).
+		bool slot_joined( const GameOptionsModel& model, page_t page, std::size_t section ) {
+			std::size_t count{ };
+			const auto* slots = model.client_slots( page, count );
+			return section < count && slots[ section ].m_place < 0;
+		}
+
 		const option_row_t* row_of( const GameOptionsModel& model, const char* label ) {
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				if( !model.rows( )[ index ].m_heading && std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
@@ -1391,7 +1398,7 @@ namespace p2sr::tests {
 			// field of view; off the list.
 			const std::int32_t  section = model.find_section( page_t::video, "Portal gun" );
 			const option_row_t* fov     = row_of( model, "Portal gun field of view" );
-			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 && model.joined( page_t::video ) && fov && fov->m_section == section &&
+			const bool          placed  = section >= 1 && section == model.own_sections( page_t::video ) - 1 && slot_joined( model, page_t::video, 0 ) && fov && fov->m_section == section &&
 			                    fov < row_with( model, model.client_option( static_cast< std::int32_t >( sway ) ) ) && model.client_option( static_cast< std::int32_t >( sway ) ) >= 0 &&
 			                    model.client_setting( model.client_option( static_cast< std::int32_t >( amount ) ) ) == static_cast< std::int32_t >( amount ) &&
 			                    *settings.page_model( ).section_count( ) == 1 && std::strcmp( settings.page_model( ).sections( )[ 0 ].m_label, "Portal gun" ) == 0 && !settings.model( ).reveal( sway );
@@ -1484,8 +1491,8 @@ namespace p2sr::tests {
 			const setting_info_t* speed_info = config.info( speed );
 			const setting_info_t* level_info = config.info( level );
 			const bool            rows       = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 && config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
-			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement options" ) == 0 && std::strcmp( level_info->m_section, "Fullbright" ) == 0 &&
-			                  settings::section_page( "Movement options" ) == settings::controls_page && settings::section_page( "Fullbright" ) == settings::video_page;
+			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 && std::strcmp( level_info->m_section, "Quality" ) == 0 &&
+			                  settings::section_page( "Movement" ) == settings::controls_page && settings::section_page( "Quality" ) == settings::video_page;
 
 			// before the game ran its config nothing is sent.
 			const bool quiet = config.set_toggle( slow, true ) && game.m_game.m_log.empty( );

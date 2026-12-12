@@ -32,11 +32,13 @@ namespace p2sr::settings {
 		    { "Console", general_page },
 		    { "Chat", general_page },
 		    { "Updates", general_page },
-		    // the portal gun's look sits with the field of view it's drawn at.
+		    // sections that join the game's own of the same name on its pages:
+		    // the portal gun's look sits with the field of view it's drawn at,
+		    // fullbright with the picture quality, slow walk and funnel with
+		    // the movement keys (#1059).
+		    { "Quality", video_page },
 		    { "Portal gun", video_page },
-		    // sections of their own on the game's pages (#1059), after the game's.
-		    { "Fullbright", video_page },
-		    { "Movement options", controls_page },
+		    { "Movement", controls_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.

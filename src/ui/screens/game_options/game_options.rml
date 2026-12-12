@@ -6,6 +6,7 @@
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/template" href="option_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17, #424). One
@@ -40,14 +41,15 @@
 		asks to be kept (trial_shown) and goes back when its line runs out.
 		Each line's animation ends in an event; a flip restarts it.
 		The client's own rows of the page's sections (#1064, row.client: Video's
-		Portal gun) come after the game's options. The game_options rows keep
+		Portal gun) come after the game's options, or inside the one of its
+		sub-sections they are named for (Controls' Movement): the page shows
+		its own rows twice (row.seg 0 and 1), the client's rows that join one
+		between them. The game_options rows keep
 		their places in the sub-sections, the keyboard's order and the search,
 		and show nothing; the rows themselves are Settings' (page_rows), in the
 		settings model and the list's own row markup (settings_row.rml), with
-		its menu, binds, dropdown and value bar. Their headings' spy sections
-		count on from the page's own (page_first_section); a first section
-		that joins the page's last own one (page_joined: Video's Portal gun,
-		the game's row first) shows that one's heading only.
+		its menu, binds, dropdown and value bar. A client section that joins
+		one of the page's own (row.place below 0) shows no heading of its own.
 	-->
 	<style>
 		/* each page's document shows only its own page: its body names its
@@ -273,42 +275,10 @@
 			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap option-row" data-class-hidden="searching" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1">
-					<div class="owner-heading" data-if="row.heading &amp;&amp; !row.client">{{ row.label }}</div>
-					<div class="empty-state swap" data-if="row.heading &amp;&amp; !row.client" data-class-hidden="row.note == ''">{{ row.note }}</div>
-					<div class="setting option" number-row="" data-if="!row.heading &amp;&amp; !row.client" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
-						<div class="setting-text">
-							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
-							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
-							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
-							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
-							<div class="key-others" data-if="row.kind == 3 &amp;&amp; row.other_count &gt; 0">
-								<div class="key-other"><span>{{ row.other0 }}</span><div class="button compact" data-event-click="remove_other(row.id, 0)">Unbind there</div></div>
-								<div class="key-other" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="button compact" data-event-click="remove_other(row.id, 1)">Unbind there</div></div>
-								<div class="key-other" data-if="row.other_count &gt; 2"><span>{{ row.other2 }}</span><div class="button compact" data-event-click="remove_other(row.id, 2)">Unbind there</div></div>
-								<div class="key-more" data-if="row.other_count &gt; 3">and {{ row.other_count - 3 }} more</div>
-							</div>
-						</div>
-						<div class="setting-controls">
-							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
-							<input type="text" class="text-field number" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
-							<div class="button small stepper" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
-							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
-							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
-							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 1"><span>{{ row.key1 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code1)">&#215;</div></div>
-							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 2"><span>{{ row.key2 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code2)">&#215;</div></div>
-							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 3"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
-							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
-							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
-							<div class="button small" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)">Clear</div>
-							<div class="button small icon-button reset" data-class-none="!row.resettable" data-class-unchanged="row.at_default" data-event-click="reset(row.id)"><img src="../../theme/icons/reset.tga"/><span class="icon-tip"><span>Reset</span></span></div>
-
-						</div>
-					</div>
-				</div>
-				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="page_joined == 1 &amp;&amp; row.anchor == 0" data-attr-spy-section="row.anchor &lt; 0 || ( page_joined == 1 &amp;&amp; row.anchor == 0 ) ? -1 : row.anchor + page_first_section"><template src="p2sr-settings-row"/></div>
+				<div class="swap option-row" data-class-hidden="searching || row.seg != 0" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1"><template src="p2sr-option-row"/></div>
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 0" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
+				<div class="swap option-row" data-class-hidden="searching || row.seg != 1" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1"><template src="p2sr-option-row"/></div>
+				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 1" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
 			</div>
 			<div class="hints settings-hints">
 				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>

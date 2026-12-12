@@ -27,9 +27,9 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 ### 2026-12-12 · maintainer · Slow walk, fullbright and funnel into portals are Settings rows
 **Decision:** three things players get from srconfigs become rows. Slow walk is a toggle with a
 Slow walk speed number below it (0 to 175, default 84; 175 is the game's normal speed, so it can
-only go slower), on Controls in a Movement options section. Fullbright is a toggle with a brightness number (0 to
-1, default 0.1), on Video in a Fullbright section. Funnel into portals (the game's own help into a portal)
-is a toggle on Controls, on by default. A row changes the game's value only while it differs from
+only go slower), on Controls at the end of the game's Movement section. Fullbright is a toggle with a brightness number (0 to
+1, default 0.1), on Video at the end of the game's Quality section. Funnel into portals (the game's own help into a portal)
+is a toggle on Controls after them, in Movement, on by default. A row changes the game's value only while it differs from
 the default, puts the player's own value back when it goes off and when the game quits, so the
 game's config.cfg never keeps it, and acts again after the game's config and at every level
 start. The speed and brightness rows only act while their toggle is on. Switching the funnel off
@@ -41,9 +41,10 @@ starts. A key press is fine.
 **Means:** #1059. `game_options/cvar_rows.*` sets and restores the cvars; the funnel is the feature
 `funnel_into_portals` (`practice_only`, a table entry, no contract change). `FeatureSettings`
 keeps the conditions of slow walk and its speed where they were in a run
-(`gameplay_conditions_free`: Practice mode and challenge mode only), and the Movement options and Fullbright
-sections are the client's own after the game's on those pages (a client section joins a game
-section only when it is the page's last). Wiki pages updated: Controls and Settings (Video).
+(`gameplay_conditions_free`: Practice mode and challenge mode only), and the client's Movement and Quality
+sections join the game's sections of the same name on those pages, after the game's rows: a client section
+may join any game section of its page, not only the page's last (`GameOptionsModel::client_slots`; the
+game page shows its own rows in two parts around the client's, `option_row.rml`). Wiki pages updated: Controls and Settings (Video).
 
 ### 2026-12-12 · maintainer · The game's pages show the client's rows; the portal gun rows go to Video
 **Decision:** a client row belongs on the page a player would look for it on, and that includes

@@ -54,7 +54,7 @@ namespace p2sr::settings {
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
 		    { feature_t::recorded_partner, "Practice", "Recorded partner" },
 		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
-		    { feature_t::funnel_into_portals, "Movement options", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. A run keeps it on: only Practice mode can switch it off." },
+		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. A run keeps it on: only Practice mode can switch it off." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },

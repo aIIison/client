@@ -44,8 +44,8 @@ namespace p2sr::game_options {
 		// the client sections the rows show under, on Controls and on Video. a
 		// client section joins a game section only when it is the page's last, so
 		// these are their own, after the game's.
-		static constexpr const char* movement_section   = "Movement options";
-		static constexpr const char* fullbright_section = "Fullbright";
+		static constexpr const char* movement_section   = "Movement";
+		static constexpr const char* fullbright_section = "Quality";
 
 		CvarRows( ) = default;
 		~CvarRows( );
