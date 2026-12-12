@@ -98,7 +98,7 @@ namespace p2sr::cm {
 			// the level select's times and the board column's boards: the
 			// browser's own sources. both may be empty: no times, and the
 			// board column says why.
-			const Store* m_store;
+			const Store* m_store = nullptr;
 			cm_actions_t m_browser;
 		};
 
