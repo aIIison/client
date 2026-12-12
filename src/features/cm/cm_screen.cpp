@@ -1,5 +1,6 @@
 #include "cm_screen.h"
 
+#include "cm_bind.h"
 #include "menu/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
@@ -7,31 +8,6 @@
 #include <cstring>
 
 namespace p2sr::cm {
-	namespace {
-		const ui_field_t row_fields[]{
-		    { "index", ui_value_t::integer, offsetof( chamber_row_t, m_index ), 0 },
-		    { "number", ui_value_t::text, offsetof( chamber_row_t, m_number ), sizeof( chamber_row_t::m_number ) },
-		    { "name", ui_value_t::text, offsetof( chamber_row_t, m_name ), sizeof( chamber_row_t::m_name ) },
-		    { "pb", ui_value_t::text, offsetof( chamber_row_t, m_pb ), sizeof( chamber_row_t::m_pb ) },
-		    { "world_record", ui_value_t::text, offsetof( chamber_row_t, m_world_record ), sizeof( chamber_row_t::m_world_record ) },
-		    { "gap", ui_value_t::text, offsetof( chamber_row_t, m_gap ), sizeof( chamber_row_t::m_gap ) },
-		    { "has_pb", ui_value_t::toggle, offsetof( chamber_row_t, m_has_pb ), 0 },
-		    { "has_gap", ui_value_t::toggle, offsetof( chamber_row_t, m_has_gap ), 0 },
-		    { "gap_behind", ui_value_t::toggle, offsetof( chamber_row_t, m_gap_behind ), 0 },
-		    { "attempts", ui_value_t::integer, offsetof( chamber_row_t, m_attempts ), 0 },
-		};
-
-		const ui_field_t tab_fields[]{
-		    { "index", ui_value_t::integer, offsetof( chapter_tab_t, m_index ), 0 },
-		    { "label", ui_value_t::text, offsetof( chapter_tab_t, m_label ), sizeof( chapter_tab_t::m_label ) },
-		};
-
-		template < std::size_t count >
-		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
-			return count;
-		}
-	}
-
 	CmScreen::~CmScreen( ) {
 		remove( );
 	}
@@ -68,9 +44,9 @@ namespace p2sr::cm {
 		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
 		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
-		             ui.bind_list( m_model, "rows", row_fields, field_count( row_fields ), m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
-		             ui.bind_list( m_model, "sp_chapters", tab_fields, field_count( tab_fields ), m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
-		             ui.bind_list( m_model, "coop_chapters", tab_fields, field_count( tab_fields ), m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count );
+		             ui.bind_list( m_model, "rows", chamber_row_fields, field_count( chamber_row_fields ), m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
+		             ui.bind_list( m_model, "sp_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
+		             ui.bind_list( m_model, "coop_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count );
 
 		// the selected chamber's panel, and what only the browser shows with it.
 		ChamberPanel::sources_t panel{ };

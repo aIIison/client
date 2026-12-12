@@ -56,7 +56,9 @@ namespace p2sr::boards {
 				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name, entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
-			timer::format_time( ticks_from_centiseconds( entry.m_score, default_interval_per_tick ), row.m_time, sizeof( row.m_time ) );
+			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
+			row.m_place = entry.m_rank;
+			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			char url[ 160 ];
 			row.m_you        = you;

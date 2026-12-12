@@ -166,7 +166,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "slower" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" )
+				if( state == "pb" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;

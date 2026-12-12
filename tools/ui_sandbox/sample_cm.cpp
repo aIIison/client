@@ -86,13 +86,13 @@ namespace p2sr::sandbox {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
 
-		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks ) {
+		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t age = 0 ) {
 			attempt_t out{ };
 			copy_text( out.m_map, map );
 			copy_text( out.m_category, timer::cm_category );
 			out.m_result     = result;
 			out.m_ticks      = ticks;
-			out.m_started_at = unix_time( );
+			out.m_started_at = unix_time( ) - age;
 			return out;
 		}
 	}
@@ -135,7 +135,7 @@ namespace p2sr::sandbox {
 				const double pb      = chamber.m_pb + m_longer;
 				const double spread  = std::min( 2.0, chamber.m_pb * 0.08 );
 				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.05 + ( noise - std::floor( noise ) ) * spread;
-				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ) ), nullptr, 0 );
+				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ), static_cast< std::int64_t >( finished_count - static_cast< std::size_t >( run ) ) * 86400 ), nullptr, 0 );
 			}
 			total += static_cast< std::uint32_t >( chamber.m_attempts );
 		}

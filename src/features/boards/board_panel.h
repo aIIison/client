@@ -27,6 +27,8 @@ namespace p2sr::boards {
 		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
 		char         m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
 		char         m_time[ 16 ];
+		std::int32_t m_ticks;       // the time, in ticks
+		std::int32_t m_place;       // the board place, from 1
 		bool         m_you;         // the player's own place
 		bool         m_gap_before;  // places are left out above this one
 		bool         m_coop;

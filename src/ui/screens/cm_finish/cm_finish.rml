@@ -3,20 +3,36 @@
 	<title>Run finished</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<!--
-		The run-finished panel (#326), in place of the game's own scoreboard,
-		over the finished chamber, bound to the 'cm_finish' data model from
-		features/cm/cm_finish_screen. focus is the highlighted button: 0
-		Restart, 1 Next chamber, 2 Chamber list, 3 Watch demo. It
-		fades in with the screen fade; what it shows is set before it opens.
-		Nothing in it shows or hides with data-if: the eyebrow, the New PB
-		badge, the fix line, the host lines, the recorded partner's wait
-		(partner_waited, #974) and the check fade (.swap), so
-		a panel opened again over itself never jumps. The Saved tag, the
-		boards line and, for an attempt that isn't saved, what makes the
-		next one count sit together at the top right; the gaps and the rank
-		grey out for an attempt that isn't saved. Each split shows its time
-		and possible time save (#613); one that set a gold lights up once
-		as the panel opens.
+		The run-finished screen (#326, #1078), in place of the game's own
+		scoreboard, over the finished chamber, bound to the 'cm_finish' data
+		model from features/cm/cm_finish_screen. One opaque window: a header
+		with the chamber, the Saved state and the board's run count, three
+		columns split by dividers and an action bar with the key hints as its
+		footer. column is the focused one (0 the level select, 1 the run
+		summary, 2 the board); its title gets the accent underline.
+
+		Level select: the browser's chapter tabs (sp_chapters, coop_chapters,
+		chapter is the shown one) and chamber table (levels). cursor is the
+		chamber Enter loads, current the chamber just run; a row that is
+		neither selected nor current stays plain.
+
+		Run summary: what the finish built, set before it opens. Nothing in
+		it shows or hides with data-if: the eyebrow, the New PB badge, the
+		fix line, the host lines, the recorded partner's wait and the splits
+		fade (.swap), so a screen opened again over itself never jumps. The
+		gaps and the rank grey out for an attempt that isn't saved. Each
+		split shows its time, the chamber's gold for it and its possible time
+		save (#613); one that set a gold lights up once as the screen opens.
+
+		Board: board_tab picks Top or Around me; board_rows are that view's
+		places, each with the player's own place or this run marked (you,
+		run) and a play icon for one with a demo. With no rows, board_note
+		says why. bars is the chamber's PB history as a sparkline, each bar
+		with its time, the newest PB (this run, for a new one) in accent.
+
+		At 1280 px wide and below the board is a tab next to the run summary
+		(the column picks which shows) and the level select lists names and
+		PBs only.
 	-->
 	<style>
 		/* the finished chamber stays in view behind it, darkened. */
@@ -27,15 +43,152 @@
 		#screen-content {
 			align-items: center;
 			justify-content: center;
-			background-color: #0E0F11B8;
+			background-color: #0E0F11C8;
 		}
 
-		.finish {
-			width: 940dp;
+		/* the window sizes to its content. */
+		.finish-window {
+			width: 1440dp;
+			max-width: 96%;
+			padding: 0dp;
+			gap: 0dp;
+		}
+
+		.finish-head {
+			padding: 18dp 24dp;
+			gap: 24dp;
+			align-items: center;
+			border-bottom: 1dp #FFFFFF12;
+		}
+
+		.finish-body {
+			display: flex;
+			flex-direction: row;
+			align-items: stretch;
+		}
+
+		.finish-col {
+			display: flex;
+			flex-direction: column;
+			padding: 20dp 24dp 24dp;
 			gap: 20dp;
-			max-width: 94%;
+			min-width: 0dp;
+			transition: opacity display 0.12s quadratic-out;
 		}
 
+		.col-levels {
+			flex: 0 0 404dp;
+		}
+
+		.col-summary {
+			flex: 1 1 0dp;
+			border-left: 1dp #FFFFFF12;
+		}
+
+		.col-board {
+			flex: 0 0 428dp;
+			border-left: 1dp #FFFFFF12;
+		}
+
+		.finish-main {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-width: 0dp;
+		}
+
+		.finish-main-row {
+			display: flex;
+			flex-direction: row;
+			align-items: stretch;
+			flex: 1 1 auto;
+		}
+
+		.finish-col > * {
+			flex-shrink: 0;
+		}
+
+		.finish-col > .spark {
+			flex-shrink: 1;
+		}
+
+		/* the focused column shows in its title: an accent underline. */
+		.col-title {
+			height: 28dp;
+			font-size: 12dp;
+			font-weight: 600;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+			color: #868C96;
+			border-bottom: 2dp #FFFFFF12;
+			transition: color border-color 0.12s quadratic-out;
+		}
+
+		.col-title.focused {
+			color: #FFFFFF;
+			border-bottom-color: #5B9DFF;
+		}
+
+		/* the Summary and Board tabs only exist where the two share a place. */
+		.finish-switch {
+			display: none;
+			margin: 12dp 24dp 0dp;
+		}
+
+		/* level select */
+		.col-levels .chapters {
+			gap: 2dp;
+		}
+
+		.col-levels .chapters .chapter {
+			width: 36dp;
+		}
+
+		.chapter-group {
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+		}
+
+		.col-levels .table-head {
+			padding: 0dp 12dp 0dp 15dp;
+			border-bottom: 1dp #FFFFFF1F;
+			color: #B4B9C1;
+		}
+
+		.col-levels .col-num {
+			flex: 0 0 36dp;
+		}
+
+		.col-levels .col-time,
+		.col-levels .col-count {
+			flex: 0 0 74dp;
+		}
+
+		.col-levels .table-row {
+			padding-right: 12dp;
+		}
+
+		/* the chamber just run; the cursor's own row keeps the selection. */
+		.table-row .col-name {
+			transition: color 0.12s quadratic-out;
+		}
+
+		.table-row.current .col-name {
+			color: #FFFFFF;
+			font-weight: 600;
+		}
+
+		.table-row.current .col-num {
+			color: #5B9DFF;
+		}
+
+		/* where the cursor is while another column has the focus. */
+		.table-row.picked {
+			background-color: #FFFFFF0A;
+		}
+
+		/* header */
 		.new-pb {
 			opacity: 0;
 			transition: opacity 0.12s quadratic-out;
@@ -45,8 +198,6 @@
 			opacity: 1;
 		}
 
-		/* the Saved tag with what happens with the boards and, when it
-		   isn't saved, the fix, right-aligned beside the chamber's name. */
 		.finish-status {
 			gap: 6dp;
 			align-items: flex-end;
@@ -56,7 +207,7 @@
 
 		.boards-line,
 		.fix-line {
-			font-size: 14dp;
+			font-size: 13dp;
 			text-align: right;
 			color: #9BA1AB;
 			transition: color 0.12s quadratic-out;
@@ -75,44 +226,250 @@
 			color: #FF9A4D;
 		}
 
+		/* run summary */
+		.finish-stats .stat {
+			flex: 1 1 0dp;
+			align-items: flex-start;
+		}
+
 		.finish-splits {
-			gap: 10dp;
-			padding-top: 16dp;
+			gap: 0dp;
+			padding-top: 8dp;
 			border-top: 1dp #FFFFFF12;
 		}
 
 		.finish-splits .split {
-			font-size: 16dp;
+			height: 44dp;
+			margin: 0dp;
+			padding: 0dp;
+			align-items: center;
+			border-radius: 0dp;
+			font-size: 15dp;
+			border-bottom: 1dp #FFFFFF0F;
 		}
 
-		.actions {
-			padding-top: 18dp;
-			border-top: 1dp #FFFFFF12;
-			gap: 12dp;
-			flex-wrap: wrap;
-		}
-
-		.hints-row {
-			margin-top: 20dp;
-		}
-
-		.host-note {
-			margin-bottom: -6dp;
+		.finish-foot {
+			gap: 10dp;
 		}
 
 		/* the splits' columns line up under their heads. */
 		.finish-splits .split-time,
+		.finish-splits .split-gold,
 		.finish-splits .split-save,
 		.finish-splits .column-head {
-			min-width: 116dp;
+			min-width: 84dp;
 			text-align: right;
 			white-space: nowrap;
+		}
+
+		.finish-splits .split-gold {
+			color: #B4B9C1;
+		}
+
+		/* board */
+		.board-tabs {
+			flex-shrink: 0;
+		}
+
+		.col-board .table {
+			flex: 0 0 auto;
+		}
+
+		.col-board .col-num {
+			flex: 0 0 52dp;
+		}
+
+		.col-board .col-time {
+			flex: 0 0 84dp;
+		}
+
+		.col-board .table-row {
+			padding-right: 12dp;
+		}
+
+		.col-board .table-row.you .col-name,
+		.col-board .table-row.you .col-num {
+			color: #5B9DFF;
+		}
+
+		/* a play icon marks a run with a demo; Enter or a click watches it. */
+		.board-watch {
+			flex: 0 0 28dp;
+			height: 16dp;
+			margin-left: 8dp;
+			text-align: right;
+		}
+
+		.board-watch img {
+			width: 16dp;
+			height: 16dp;
+			image-color: #868C96;
+			transition: image-color 0.12s quadratic-out;
+		}
+
+		.table-row.selected .board-watch img,
+		.board-watch:hover img {
+			image-color: #5B9DFF;
+		}
+
+		.board-gap {
+			height: 20dp;
+			line-height: 20dp;
+			padding-left: 15dp;
+			font-size: 13dp;
+			color: #868C96;
+		}
+
+		.board-list {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 auto;
+			gap: 8dp;
+		}
+
+		.board-empty {
+			padding: 24dp 15dp;
+			font-size: 14dp;
+			color: #868C96;
+		}
+
+		.spark {
+			gap: 8dp;
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
+			flex: 1 1 0dp;
+			min-height: 150dp;
+		}
+
+		/* the bars take the height the column has left; each is a share of it. */
+		.spark-bars {
+			display: flex;
+			flex-direction: row;
+			align-items: flex-end;
+			flex: 1 1 0dp;
+			gap: 6dp;
+		}
+
+		.spark-bar {
+			flex: 1 1 0dp;
+			border-radius: 4dp;
+			background-color: #2C3038;
+		}
+
+		.spark-bar.pb {
+			background-color: #5B9DFF;
+		}
+
+		.spark-labels {
+			display: flex;
+			flex-direction: row;
+			gap: 6dp;
+		}
+
+		.spark-label {
+			flex: 1 1 0dp;
+			text-align: center;
+			font-family: "JetBrains Mono";
+			font-size: 11dp;
+			color: #868C96;
+		}
+
+		.spark-label.pb {
+			color: #5B9DFF;
+		}
+
+		.spark-none {
+			flex: 1 1 0dp;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-sizing: border-box;
+			border-radius: 6dp;
+			border: 1dp #FFFFFF1F;
+			font-size: 13dp;
+			color: #868C96;
+		}
+
+		/* action bar, the window's footer */
+		.finish-foot-bar {
+			padding: 16dp 24dp;
+			gap: 12dp 24dp;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.finish-buttons {
+			display: flex;
+			flex-direction: row;
+			gap: 12dp;
+		}
+
+		.finish-hints {
+			flex-wrap: wrap;
+			row-gap: 4dp;
+		}
+
+		.button,
+		.chapter,
+		.table-row,
+		.segment {
+			tab-index: none;
+		}
+
+		/* 1280 px wide and below, and 4:3: the board is a tab next to the
+		   run summary, and the level select lists names and PBs. */
+		@media (max-width: 1300px) {
+			.finish-window {
+				width: 1160dp;
+			}
+
+			.finish-switch {
+				display: flex;
+			}
+
+			.col-summary .col-title,
+			.col-board .col-title {
+				display: none;
+			}
+
+			.col-board {
+				flex: 1 1 0dp;
+			}
+
+			.col-summary.away,
+			.col-board.away {
+				display: none;
+				opacity: 0;
+			}
+
+			.col-levels {
+				flex: 0 0 340dp;
+			}
+
+			.col-levels .chapters .chapter {
+				width: 28dp;
+			}
+
+			.col-levels .col-num,
+			.col-levels .col-count {
+				display: none;
+			}
+
+			.col-levels .col-time {
+				flex: 0 0 90dp;
+			}
+
+			.finish-foot-bar {
+				justify-content: center;
+			}
 		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="cm_finish" data-event-keydown="key(ev.key_identifier)">
-	<div class="card finish">
-		<div class="row spread" style="align-items: flex-start; gap: 24dp;">
+	<div class="card finish-window">
+		<div class="row spread finish-head">
 			<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
 				<span class="eyebrow swap" data-class-hidden="!has_eyebrow">{{ eyebrow }}</span>
 				<span class="card-title finish-name">{{ name }}</span>
@@ -121,50 +478,126 @@
 				<div class="tag" data-class-not-saved="!saved"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!saved"/>{{ status }}</div>
 				<span class="fix-line swap" data-class-hidden="!has_fix">{{ fix }}</span>
 				<span class="boards-line" data-class-problem="boards_problem">{{ boards }}</span>
+				<span class="boards-line">{{ board_head }}</span>
 			</div>
 		</div>
 
-		<div class="row spread" style="align-items: flex-end; gap: 16dp;">
-			<div class="stat large">
-				<div class="stat-label">Final time <span class="badge accent new-pb" data-class-shown="new_pb">New PB</span></div>
-				<div class="stat-value">{{ time }}</div>
-				<div class="caption text-5 swap" data-class-hidden="!coop_guest">Your host's time</div>
+		<div class="finish-body">
+			<div class="finish-col col-levels" data-event-click="column(0)">
+				<div class="col-title" data-class-focused="column == 0">Level select</div>
+				<div class="chapter-group">
+					<span class="eyebrow">Chapter</span>
+					<div class="chapters"><div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div></div>
+					<span class="eyebrow">Coop</span>
+					<div class="chapters"><div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div></div>
+				</div>
+				<div class="column">
+					<div class="table-head"><span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Gap</span></div>
+					<div class="table">
+						<div class="table-row" data-for="row : levels" data-class-selected="column == 0 &amp;&amp; row.index == cursor" data-class-picked="column != 0 &amp;&amp; row.index == cursor" data-class-current="row.index == current" data-event-click="pick(row.index)" data-event-dblclick="load(row.index)">
+							<span class="col-num">{{ row.number }}</span>
+							<span class="col-name">{{ row.name }}</span>
+							<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+							<span class="col-count" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
+						</div>
+					</div>
+				</div>
 			</div>
-			<div class="row" style="gap: 36dp; padding-bottom: 4dp;">
-				<div class="stat small"><div class="stat-label">Gap to PB</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!saved || !has_delta">{{ delta }}</div></div>
-				<div class="stat small"><div class="stat-label">{{ pb_label }}</div><div class="stat-value">{{ pb }}</div></div>
+
+			<div class="finish-main">
+				<div class="segmented tabs finish-switch">
+					<div class="segment" data-class-selected="column != 2" data-event-click="column(1)">Run summary</div>
+					<div class="segment" data-class-selected="column == 2" data-event-click="column(2)">Board</div>
+				</div>
+				<div class="finish-main-row">
+					<div class="finish-col col-summary" data-class-away="column == 2" data-event-click="column(1)">
+						<div class="col-title" data-class-focused="column == 1">Run summary</div>
+						<div class="row spread" style="align-items: flex-end; gap: 16dp;">
+							<div class="stat large">
+								<div class="stat-label">Final time <span class="badge accent new-pb" data-class-shown="new_pb">New PB</span></div>
+								<div class="stat-value">{{ time }}</div>
+								<div class="caption text-5 swap" data-class-hidden="!coop_guest">Your host's time</div>
+							</div>
+							<div class="row" style="gap: 36dp; padding-bottom: 4dp;">
+								<div class="stat small"><div class="stat-label">Gap to PB</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!saved || !has_delta">{{ delta }}</div></div>
+								<div class="stat small"><div class="stat-label">{{ pb_label }}</div><div class="stat-value">{{ pb }}</div></div>
+							</div>
+						</div>
+
+						<div class="card-section finish-stats">
+							<div class="stat small"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
+							<div class="stat small"><div class="stat-label">World record</div><div class="stat-value" data-class-empty="!board_known">{{ world_record }}</div></div>
+							<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind" data-class-empty="!saved || !has_wr_gap">{{ wr_gap }}</div></div>
+							<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value" data-class-empty="!board_known">{{ rank }}</div></div>
+						</div>
+
+						<div class="column finish-splits swap" data-class-hidden="splits.size == 0">
+							<div class="split"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Gold</span><span class="column-head eyebrow">Time save</span></div>
+							<div class="split" data-for="split : splits" data-class-gold-flash="split.gold"><span class="split-name">{{ split.name }}</span><span class="split-time">{{ split.time }}</span><span class="split-gold" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span></div>
+						</div>
+
+						<div class="column finish-foot">
+							<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
+							<div class="stat-line swap" data-class-hidden="!partner_waited"><span>Recorded partner waited</span><span class="body-s text-3">{{ partner_wait }}</span></div>
+							<span class="caption text-5 swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
+						</div>
+					</div>
+
+					<div class="finish-col col-board" data-class-away="column != 2" data-event-click="column(2)">
+						<div class="col-title" data-class-focused="column == 2">Board</div>
+						<div class="segmented tabs board-tabs">
+							<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Top</div>
+							<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Around me</div>
+						</div>
+						<div class="board-list">
+							<div class="table swap" data-class-hidden="!has_board">
+								<div data-for="entry : board_rows">
+									<div class="board-gap swap" data-class-hidden="!entry.gap_before">···</div>
+									<div class="table-row" data-class-selected="column == 2 &amp;&amp; board_cursor == it_index" data-class-you="entry.you" data-event-click="pick_board(it_index)">
+										<span class="col-num">{{ entry.rank }}</span>
+										<span class="col-name">{{ entry.name }}</span>
+										<span class="col-time lead">{{ entry.time }}</span>
+										<span class="board-watch"><img class="reveal" src="../../theme/icons/demo.tga" data-class-hidden="!entry.has_demo &amp;&amp; !entry.run" data-event-click="watch_board(it_index)"/></span>
+									</div>
+								</div>
+							</div>
+							<div class="board-empty swap" data-class-hidden="has_board">{{ board_note }}</div>
+							<span class="caption text-5 swap" data-class-hidden="!has_board || board_note == ''">{{ board_note }}</span>
+						</div>
+						<div class="column spark">
+							<div class="row spread" style="align-items: baseline;">
+								<span class="eyebrow">PB history</span>
+								<span class="caption text-5 swap" data-class-hidden="!has_spark">{{ spark_note }}</span>
+							</div>
+							<div class="spark-bars swap" data-class-hidden="!has_spark">
+								<div class="spark-bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + '%'"><span/></div>
+							</div>
+							<div class="spark-labels swap" data-class-hidden="!has_spark">
+								<span class="spark-label" data-for="bar : bars" data-class-pb="bar.pb">{{ bar.time }}</span>
+							</div>
+							<div class="spark-none swap" data-class-hidden="has_spark">Your PB history starts with a second PB.</div>
+						</div>
+					</div>
+				</div>
 			</div>
 		</div>
 
-		<div class="card-section">
-			<div class="stat small" style="align-items: flex-start; flex: 1 1 0dp;"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
-			<div class="stat small"><div class="stat-label">World record</div><div class="stat-value" data-class-empty="!board_known">{{ world_record }}</div></div>
-			<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind" data-class-empty="!saved || !has_wr_gap">{{ wr_gap }}</div></div>
-			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value" data-class-empty="!saved || !board_known">{{ rank }}</div></div>
+		<div class="row finish-foot-bar">
+			<div class="finish-buttons">
+				<div class="button primary" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
+				<div class="button" data-class-disabled="!can_next" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
+				<div class="button" data-class-disabled="!can_watch" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch my demo<span class="kbd">W</span></div>
+				<div class="button" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Main menu<span class="kbd">M</span></div>
+			</div>
+			<div class="hints finish-hints">
+				<span class="hint"><span class="kbd">←→</span>Column</span>
+				<span class="hint"><span class="kbd">↑↓</span>Move</span>
+				<span class="hint"><span class="kbd">Enter</span>Act on column</span>
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Chapter</span>
+				<span class="hint"><span class="kbd">Tab</span>Board view</span>
+				<span class="hint"><span class="kbd">Esc</span>Back to the chamber</span>
+			</div>
 		</div>
-
-		<div class="column finish-splits swap" data-class-hidden="splits.size == 0">
-			<div class="split"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Time save</span></div>
-			<div class="split" data-for="split : splits" data-class-gold-flash="split.gold"><span class="split-name">{{ split.name }}</span><span class="split-time">{{ split.time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span></div>
-		</div>
-
-		<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
-		<div class="stat-line swap" data-class-hidden="!partner_waited"><span>Recorded partner waited</span><span class="body-s text-3">{{ partner_wait }}</span></div>
-
-		<span class="caption text-5 host-note swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
-
-		<div class="row actions">
-			<div class="button primary" data-class-is-hover="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
-			<div class="button" data-class-is-hover="focus == 1" data-class-disabled="!can_next" data-event-mouseover="focus(1)" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
-			<div class="button" data-class-is-hover="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Chamber list<span class="kbd">B</span></div>
-			<div class="button" data-class-is-hover="focus == 3" data-class-disabled="!can_watch" data-event-mouseover="focus(3)" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch demo<span class="kbd">W</span></div>
-		</div>
-	</div>
-
-	<div class="hints hints-row">
-		<span class="hint"><span class="kbd">←→</span>Choose</span>
-		<span class="hint"><span class="kbd">Enter</span>Select</span>
-		<span class="hint"><span class="kbd">Esc</span>Back to the chamber</span>
 	</div>
 </body>
 </rml>

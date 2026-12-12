@@ -52,6 +52,19 @@ overrides and puts the rows back to their defaults at start-up, and a "Saved" ta
 that persist. Binds, conditions and Run mode behave as before. The coop spawn fix stays an
 always-on fix with no row (decision of 2026-12-03) until the maintainer says otherwise.
 
+### 2026-12-12 · maintainer · The CM finish screen: level select, run summary and boards in one window
+**Decision:** The challenge mode finish screen does three jobs at once: choosing the next
+chamber, summing up the run and comparing with the boards. It is one opaque window with a shared
+header, three columns split by dividers (level select, run summary, board) and an action bar
+as its footer: Restart (the default, so Enter-mashing restarts), Next, Watch my demo and Main
+menu. The board has Top and Around me, where Around me places this run at its rank among its
+neighbours; a Friends tab appears only once friends data exists. Everything works from the
+keyboard. At 1280 px wide and below the board is a tab beside the run summary and the level
+select shows names and PBs only. Coop uses the same screen with the coop chapters and boards.
+**Means:** #1078 rebuilds `src/features/cm/cm_finish_screen` and `src/ui/screens/cm_finish`,
+reusing the browser's chapter tabs, chamber table, board cache and board demo playback. Main menu
+replaces Chamber list, so the finish screen no longer opens the session's chamber list.
+
 ### 2026-12-12 Â· maintainer Â· Menu rows, focus on rounded surfaces and short lists
 **Decision:** Menu-style rows show one line, the label. A row's state is a short muted tag at
 its right, and what a row does goes in the footer for the focused row. Rounded surfaces (cards,
