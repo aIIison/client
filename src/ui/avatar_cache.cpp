@@ -71,20 +71,15 @@ namespace p2sr {
 	}
 
 	bool AvatarCache::tick( float seconds ) {
-		if( pending( ) == 0 ) {
-			m_wait = 0.0f;
-			return false;
-		}
-
-		m_wait += seconds;
-		if( m_wait < retry_seconds )
-			return false;
-
-		m_wait       = 0.0f;
 		bool arrived = false;
 		for( std::size_t at = 0; at < m_count; ++at ) {
-			if( m_entries[ at ].m_status == avatar_status_t::pending )
-				arrived = load( m_entries[ at ] ) || arrived;
+			entry_t& entry = m_entries[ at ];
+			if( entry.m_status != avatar_status_t::pending )
+				continue;
+
+			entry.m_due -= seconds;
+			if( entry.m_due <= 0.0f )
+				arrived = load( entry ) || arrived;
 		}
 
 		return arrived;
@@ -103,7 +98,6 @@ namespace p2sr {
 		for( std::size_t at = 0; at < m_count; ++at )
 			drop( m_entries[ at ] );
 		m_count = 0;
-		m_wait  = 0.0f;
 	}
 
 	std::size_t AvatarCache::pending( ) const noexcept {
@@ -128,6 +122,7 @@ namespace p2sr {
 		const avatar_status_t status = m_load ? m_load( m_load_context, entry.m_id, m_scratch ) : avatar_status_t::none;
 		if( status == avatar_status_t::pending ) {
 			entry.m_status = entry.m_tries >= max_tries ? avatar_status_t::none : avatar_status_t::pending;
+			entry.m_due    = retry_delay( entry.m_tries );
 			return false;
 		}
 

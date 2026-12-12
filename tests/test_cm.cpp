@@ -986,6 +986,11 @@ namespace p2sr::tests {
 			    cm::finish_row( rows.back( ), entries, no_time ).m_demo != 520 || rows.back( ).m_rank != 20 )
 				return false;
 
+			// a runner who is not a friend still has a Steam id for their picture, and no friend mark.
+			const auto stranger = cm::finish_row( rows[ 0 ], entries, no_time );
+			if( stranger.m_profile != 1 || stranger.m_friend )
+				return false;
+
 			// Both partners qualify, but a team appears once. Prefer the friend's demo when available.
 			entries             = { finish_entry( "11", 1200, 1 ) };
 			auto& team          = entries.front( );

@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · A friend badge on the picture, not a tinted row
+**Decision:** A Steam friend on a board is marked by a small badge on the corner of their
+picture (about 40% of its size, with a tooltip "Steam friend"), per player on coop rows, not by
+tinting the row. Every runner's picture loads, friend or not.
+**Means:** #1091 follow-up: the finish screen's friend row tint is removed, `board.rcss` has the
+badge, and non-friends on the finish screen get their pictures (their Steam id was not read).
+
 ### 2026-12-12 · maintainer · Steam profile pictures on every board row
 **Decision:** Every board row, single player included (the chamber panel's Board tab, the finish
 screen's Top and Around me, anywhere a runner's name appears on a board), shows the runner's

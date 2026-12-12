@@ -36,6 +36,7 @@ namespace p2sr::boards {
 		bool          m_coop;
 		bool          m_roles;          // coop: the first runner is blue, the second orange
 		bool          m_has_demo[ 2 ];  // each runner's own
+		bool          m_friends[ 2 ];   // each runner is a Steam friend (the panel fills it; the board doesn't know)
 		bool          m_has_video;      // a runner has a YouTube or autorender video
 		bool          m_compared;       // the timer's splits compare against this run (#304)
 	};

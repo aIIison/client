@@ -103,7 +103,13 @@
 /* a runner's Steam picture (#1091): a neutral square, in the player's
    colour in a coop run, until the picture loads and fades in over it. */
 .board-avatar {
+	position: relative;
 	flex: 0 0 18dp;
+	width: 18dp;
+	height: 18dp;
+}
+
+.avatar-pic {
 	width: 18dp;
 	height: 18dp;
 	border-radius: 5dp;
@@ -111,9 +117,29 @@
 	background-color: #FFFFFF1A;
 }
 
-.board-avatar img {
-	width: 18dp;
-	height: 18dp;
+.avatar-pic img {
+	width: 100%;
+	height: 100%;
+}
+
+/* a Steam friend (#1091): a small accent check in a dark disc on the
+   picture's corner, about 40% of its size, instead of a tinted row. */
+.friend-badge {
+	position: absolute;
+	right: -2dp;
+	bottom: -2dp;
+	width: 8dp;
+	height: 8dp;
+	border-radius: 4dp;
+	background-color: #0C0D0F;
+}
+
+.friend-badge img {
+	display: block;
+	width: 6dp;
+	height: 6dp;
+	margin: 1dp;
+	image-color: #78AFFF;
 }
 
 /* a single player's name keeps the row's colour, not a coop player's. */
@@ -125,11 +151,11 @@
 	color: #ECEDEF;
 }
 
-.board-player.atlas .board-avatar {
+.board-player.atlas .avatar-pic {
 	background-color: #7FB2FF59;
 }
 
-.board-player.pbody .board-avatar {
+.board-player.pbody .avatar-pic {
 	background-color: #F0A35E59;
 }
 

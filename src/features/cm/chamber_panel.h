@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // the chamber panel beside a chamber list: the challenge mode browser's
 // sidebar, which the pause menu's Select chamber shows too (#491). For the
@@ -85,6 +86,9 @@ namespace p2sr::cm {
 		// m_partner_offered false, hides the button.
 		bool ( *m_practice_partner )( void* context, const char* map, std::int32_t row ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+		// the player's Steam friends (MatchLobby::friend_ids), for a badge on
+		// their pictures in the board's rows; null shows no badges.
+		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ){ };
 		// a runner's Steam picture (MatchLobby::avatar), for the board's
 		// rows (#1091); null leaves the neutral squares.
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
@@ -282,6 +286,7 @@ namespace p2sr::cm {
 		void         read_comparison( );
 		void         publish( );
 		void         show_avatars( );
+		void         mark_friends( );
 		void         notice( const char* text );
 
 		// the comparison setting's info and id; null without it.

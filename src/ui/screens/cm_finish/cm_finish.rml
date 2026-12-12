@@ -99,8 +99,11 @@
 		.table-row.picked .col-num, .table-row.picked .col-name, .table-row.picked .col-time { color: #78AFFF; }
 		.table-row.picked .col-name { font-weight: 600; }
 		.table-row.current .col-num { color: #78AFFF; }
-		.portrait { width: 28dp; height: 28dp; margin-right: 12dp; background-color: #2C3038; border-radius: 4dp; overflow: hidden; }
+		.portrait { position: relative; width: 28dp; height: 28dp; margin-right: 12dp; }
+		.portrait .avatar-pic { width: 28dp; height: 28dp; background-color: #2C3038; border-radius: 4dp; overflow: hidden; }
 		.portrait img { width: 28dp; height: 28dp; }
+		.portrait .friend-badge { width: 11dp; height: 11dp; right: -3dp; bottom: -3dp; }
+		.portrait .friend-badge img { width: 7dp; height: 7dp; }
 		.watch-slot { flex: 0 0 30dp; margin-left: 12dp; }
 		.watch-slot img { width: 16dp; height: 16dp; image-color: #9BA1AB; }
 		.watch-slot:hover img { image-color: #78AFFF; }
@@ -115,9 +118,6 @@
 		.board-tool.disabled { color: #606671; }
 		.board .table { gap: 0dp; }
 		.board-spacer { flex-shrink: 0; }
-		.board .table-row.friend .col-name { color: #9EC3FA; }
-		.board .table-row.friend { background-color: #5B9DFF09; }
-		.board .table-row.friend:hover { background-color: #5B9DFF16; }
 		.finish-splits .split { margin: 0dp; height: 42dp; flex-shrink: 0; align-items: center; padding: 0dp; }
 		.finish-splits .split.selected { background-color: #FFFFFF0A; }
 		.finish-splits .split-time, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head {
@@ -227,18 +227,18 @@
 					<div class="table scroll swap" data-class-hidden="!has_board">
 						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)"/>
 						<div class="board-spacer" data-style-height="(board_first * 48) + 'dp'"/>
-						<div class="board-row table-row" data-for="entry : board_rows" data-class-friend="entry.is_friend &amp;&amp; !friends_only" data-class-selected="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-class-picked="entry.you" data-event-click="pick_board(it_index)">
+						<div class="board-row table-row" data-for="entry : board_rows" data-class-selected="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-class-picked="entry.you" data-event-click="pick_board(it_index)">
 							<span class="board-rank col-num">{{ entry.rank }}</span>
-							<div class="portrait swap" data-class-hidden="entry.coop"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div>
+							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/check.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
-									<div class="board-avatar"><img class="appear" data-if="entry.runner_avatar != ''" data-attr-src="entry.runner_avatar"/></div>
+									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.runner_avatar != ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/check.tga"/></div></div>
 									<span class="board-name">{{ entry.runner }}</span>
 									<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-event-click="watch_board(it_index, 0)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
-									<div class="board-avatar"><img class="appear" data-if="entry.partner_avatar != ''" data-attr-src="entry.partner_avatar"/></div>
+									<div class="board-avatar"><div class="avatar-pic"><img class="appear" data-if="entry.partner_avatar != ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/check.tga"/></div></div>
 									<span class="board-name">{{ entry.partner }}</span>
 									<div class="icon-slot"><div class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == board_first + it_index" data-event-click="watch_board(it_index, 1)"><img src="../../theme/icons/demo.tga"/><span class="icon-tip"><span>Watch</span></span></div></div>
 								</div>

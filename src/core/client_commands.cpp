@@ -185,14 +185,24 @@ namespace p2sr {
 
 				const boards::board_panel_t& board = g_client.m_cm.panel( ).board_panel( );
 				unsigned                     known{ };
-				unsigned                     pictures{ };
+				unsigned                     friends{ };
+				unsigned                     friend_pictures{ };
+				unsigned                     stranger_pictures{ };
 				for( std::size_t row = 0; row < board.m_count; ++row ) {
 					for( std::size_t runner = 0; runner < 2; ++runner ) {
-						known += board.m_rows[ row ].m_ids[ runner ] != 0 ? 1u : 0u;
-						pictures += board.m_rows[ row ].m_avatars[ runner ][ 0 ] ? 1u : 0u;
+						if( board.m_rows[ row ].m_ids[ runner ] == 0 )
+							continue;
+
+						const bool is_friend = board.m_rows[ row ].m_friends[ runner ];
+						const bool picture   = board.m_rows[ row ].m_avatars[ runner ][ 0 ] != '\0';
+						++known;
+						friends += is_friend ? 1u : 0u;
+						friend_pictures += is_friend && picture ? 1u : 0u;
+						stranger_pictures += !is_friend && picture ? 1u : 0u;
 					}
 				}
-				console_print( "[p2sr] board pictures: %u rows, %u runners with a Steam id, %u with a picture\n", static_cast< unsigned >( board.m_count ), known, pictures );
+				console_print( "[p2sr] board pictures: %u rows, %u runners with a Steam id, %u friends (%u with a picture), %u others (%u with a picture)\n", static_cast< unsigned >( board.m_count ), known, friends,
+				               friend_pictures, known - friends, stranger_pictures );
 			} );
 		// p2sr_test_capture <name>: the next frame as the player sees it, the
 		// client's drawing included, into <user data>/logs/<name>.bmp, so a

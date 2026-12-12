@@ -32,6 +32,8 @@ namespace p2sr::cm {
 		const ui_field_t board_fields[]{
 		    { "gap", ui_value_t::text, offsetof( finish_board_row_t, m_gap ), sizeof( finish_board_row_t::m_gap ) },
 		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatar ), sizeof( finish_board_row_t::m_avatar ) },
+		    { "runner_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friends[ 0 ] ), 0 },
+		    { "partner_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friends[ 1 ] ), 0 },
 		    { "runner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 0 ] ), sizeof( finish_board_row_t::m_avatars[ 0 ] ) },
 		    { "partner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 1 ] ), sizeof( finish_board_row_t::m_avatars[ 1 ] ) },
 		    { "rank", ui_value_t::text, offsetof( finish_board_row_t, m_rank ), sizeof( finish_board_row_t::m_rank ) },
