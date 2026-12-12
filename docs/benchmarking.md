@@ -21,7 +21,8 @@ uses (see [testing.md](testing.md)):
   The launcher's window is 1280x720. The script also checks the foreground window during the
   run, and the summary has a warning if the game ever owned it.
 - **Linux:** the game runs inside `gamescope --backend headless` (or `xvfb-run`), so nothing
-  reaches your display.
+  reaches your display, with a throwaway profile under `/tmp/p2sr-test` like the Windows one
+  (#868).
 - The game is driven over its net console (`-netconport`, with a random password per run) and
   measured from outside. There are no screenshots and no input.
 - If Portal 2 is already running (yours or another agent's), the script waits for it to close
@@ -81,9 +82,9 @@ stock target must not answer it, which proves it really is stock.
   timer's start after it. Those must match across variants.
 
 ### Server plugins
-On Windows the throwaway profile loads no plugins. On Linux the game uses your own profile, so
-`plugin_load` lines in your configs (SAR, p2boost) would run in both targets and hide what is
-being measured. Each session unloads every server plugin over the net console before measuring.
+The throwaway profile runs none of your configs, so their `plugin_load` lines (SAR, p2boost)
+don't run. A plugin that still loads would run in both targets and hide what is being
+measured, so each session unloads every server plugin over the net console before measuring.
 This happens at runtime only, the configs aren't changed. The summary lists what was loaded.
 `-KeepPlugins` leaves them loaded.
 
