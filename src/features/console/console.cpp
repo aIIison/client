@@ -372,6 +372,11 @@ namespace p2sr::console {
 		m_completions.clear( );
 	}
 
+	void Console::close_for_game( ) {
+		m_paused = false;
+		close( );
+	}
+
 	bool Console::console_key( std::int32_t code ) const noexcept {
 		if( code <= 0 || code >= 128 )
 			return false;

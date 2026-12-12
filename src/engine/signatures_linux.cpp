@@ -256,7 +256,10 @@ namespace p2sr::game {
 			signatures.engine_vgui_get_panel_slot          = 2;
 			signatures.engine_vgui_is_game_ui_visible_slot = 3;
 			signatures.engine_vgui_activate_game_ui_slot   = 4;
+			signatures.engine_vgui_hide_game_ui_slot       = 16;
 			signatures.engine_vgui_show_console_slot       = 17;
+			signatures.engine_vgui_hide_console_slot       = 18;
+			signatures.engine_vgui_is_console_visible_slot = 19;
 			signatures.engine_vgui_load_started_slot       = 22;
 			signatures.engine_vgui_load_finished_slot      = 23;
 			signatures.engine_vgui_update_progress_slot    = 27;

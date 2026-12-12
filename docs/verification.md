@@ -392,7 +392,18 @@ asked.
 | `loading_screen` | R-time | ticks during a load | `tests/game/loading.cfg` | drawn over the load; the load is the game's | allowed |
 | `hide_cm_popup` | R-cmd (`sar_disable_challenge_stats_hud`) | coop start out of step | `tests/game/cm_popup.cfg` (single player) | single player as SAR; coop not measured (not needed, #597) | allowed |
 | `coop_lobby` | R-coop | none | `test_coop_lobby.cpp`, `tests/game/coop_lobby.cfg` | starts the same maps as the game's lobby | allowed |
-| `console` | R-cmd | none; the same commands | `test_console.cpp` | runs what the player types | allowed |
+| `console` | R-cmd | none; the same commands | `test_console.cpp`, `tests/game/console_pause_parity.ps1` (#1062) | runs what the player types; pauses and unpauses tick for tick as the stock console | allowed |
+
+`console` and paused time on Wakeup (#1062). Opening the client's console in a level pauses
+through the stock console's own GameUI activation, and closing it (its key, `toggleconsole`,
+Esc or its own close) unpauses through the stock `HideGameUI`, so a pause lands on the same
+tick with either console; tricks that depend on it, such as Betsrighter in `sp_a1_wakeup`,
+behave the same. The parity script compares the two per frame. For verifiers: in a fullgame
+single player run, time spent paused on `sp_a1_wakeup` counts in the timer, as the rules count
+it, and nowhere else (`test_fullgame.cpp`, "fullgame wakeup pause"). The client's log prints
+"N paused ticks on sp_a1_wakeup are timed" when Wakeup ends, and `p2sr_status` shows the
+run's paused ticks on Wakeup; the demo itself holds no ticks for the pause, so compare the
+timer's time with the demo time plus those ticks.
 
 ## Open questions for the maintainer and verifiers
 

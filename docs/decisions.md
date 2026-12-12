@@ -75,6 +75,21 @@ and they are not the action's one game action.
 the editor's "Key does…" (a key capture, then the game actions), a filter on `KeyReleases`' input
 hook (`engine/key_releases.h`), the wiki's Custom-actions page; unit tests (`custom actions key remap`).
 
+### 2026-12-11 · maintainer · The client's console pauses and unpauses exactly as the stock one
+**Decision:** The client's console pause must be the stock console's pause tick for tick: when the
+pause lands, what runs while paused and the first tick after it, for every way of opening and
+closing. Fullgame tricks such as Betsrighter on sp_a1_wakeup depend on it.
+**Means:** #1062: `toggleconsole` closes the client's console through the stock path (hooked
+`IsConsoleVisible` and `HideConsole`), the client's own close calls `HideGameUI` at once, and
+`tests/game/console_pause_parity.ps1` compares both consoles per frame. `docs/re/console.md`.
+
+### 2026-12-11 · maintainer · Paused time counts on sp_a1_wakeup only
+**Decision:** In a fullgame single player run, time spent paused on sp_a1_wakeup is part of the
+run's time, as the rules count it; a pause on any other map adds nothing. Verifiers need to see
+those paused ticks.
+**Means:** #1062: the fullgame timer adds Wakeup's paused frame time and reports it in
+`p2sr_status` and the log; `docs/verification.md` lists the case.
+
 ### 2026-12-11 � maintainer � A HUD element keeps no room for a part an option hides
 **Decision:** when an option hides a label, a row, a column or another part of a HUD element, the
 element's natural size, and so the smallest size the editor allows, shrinks to what is still shown.
