@@ -221,18 +221,18 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok     = rows.install( config, client.sources( ) );
-			const auto      noclip = config.find( "feature_noclip" );
-			ok                     = ok && config.set_toggle( noclip, false ) && rows.hold( noclip, hold_t::on ) && client.value( feature_t::noclip ) == 1 &&
-			     stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			bool            ok   = rows.install( config, client.sources( ) );
+			const auto      view = config.find( "feature_trigger_view" );
+			ok                   = ok && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) && client.value( feature_t::trigger_view ) == 1 &&
+			     stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			client.m_mode = run_mode_t::practice;
-			ok            = ok && stamp_is( client, feature_t::noclip, "1 active practice_only" );
+			ok            = ok && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
 
 			// a condition doesn't turn it on in Run mode either.
 			client.m_mode = run_mode_t::run;
-			ok            = ok && rows.hold( noclip, hold_t::none ) && config.set_toggle( noclip, true ) && rows.set_condition( noclip, only_in::practice );
+			ok            = ok && rows.hold( view, hold_t::none ) && config.set_toggle( view, true ) && rows.set_condition( view, only_in::practice );
 			rows.set_context( in_level( false, false, false, false, true ) );
-			ok = ok && client.value( feature_t::noclip ) == 1 && stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			ok = ok && client.value( feature_t::trigger_view ) == 1 && stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			rows.remove( );
 			return ok;
 		}
@@ -307,14 +307,14 @@ namespace p2sr::tests {
 			model.set_row_state( &FeatureSettings::row_state, &rows );
 			model.set_row_menu( &FeatureSettings::row_menu, &rows );
 			const auto ghost   = config.find( "feature_pb_ghost" );
-			const auto noclip  = config.find( "feature_noclip" );
+			const auto funnel  = config.find( "feature_funnel_into_portals" );
 			const auto rate    = config.find( "feature_partner_view_fps" );
 			const auto restart = config.find( "feature_auto_restart" );
 			const auto plain   = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
 			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
 			     client.value( feature_t::pb_ghost ) == 0;
-			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
+			ok = ok && !model.toggle( funnel ) && config.toggle( funnel );
 			ok = ok && model.offers( rate ) == ( row_offer::conditions | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
 			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
 
@@ -1040,7 +1040,7 @@ namespace p2sr::tests {
 				if( config.find( row.m_name ) != invalid_setting )
 					ok = ok && in( session, row.m_name ) && !in( listed, row.m_name );
 			}
-			ok = ok && in( listed, "guest_bookmarks" ) && !in( session, "guest_bookmarks" ) && in( listed, "feature_segment_loops" ) && in( listed, "feature_cm_timer" );
+			ok = ok && in( listed, "guest_bookmarks" ) && !in( session, "guest_bookmarks" ) && !in( listed, "feature_segment_loops" ) && in( listed, "feature_auto_restart" ) && in( listed, "feature_cm_timer" );
 			if( !ok )
 				std::printf( "\n  panel: %s\n", outline.c_str( ) );
 			rows.remove( );

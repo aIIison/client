@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · No on/off row for tools that only act when used
+**Decision:** A feature that does nothing until the player invokes it (a bind, a key or a button)
+gets no on/off switch in Settings or on the Session settings panel; switching it off would only
+make its own bind refuse. It is always enabled at its feature table default. In Run mode a
+practice_only one is simply unavailable and its bind or button says so with the practice tools'
+Run-mode message. Rows whose switch changes something on its own (an overlay, a fix, an
+always-running behaviour, a performance fix) keep their switch.
+**Means:** #1088 removes the rows for savestates, bookmarks (teleports), noclip, timescale,
+segment loops, custom EHM, the trigger editor and the recorded partner. Their tuning rows (slots,
+practice timescale, loop splits, the recorded partner's options) stay. Old saved `feature_<name>`
+keys for them are kept in the file but no longer read; `p2sr_status` and `p2sr_feature` still list
+the features. `docs/triggers.md` and the wiki pages that named the rows were updated.
+
 ### 2026-12-12 · maintainer · Interface scale from 1080p, big primary navigation, quiet board rows
 **Decision:** The UI's scale is based on a 1080-pixel-high screen (1 px per dp) instead of 900.
 Above it the UI grows at half the height's rate (1440p about 1.17, 2160p 1.5); below it it shrinks

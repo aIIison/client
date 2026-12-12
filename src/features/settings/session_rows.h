@@ -24,20 +24,14 @@ namespace p2sr::settings {
 	// row that a stand-in can't hold (a choice, text) can't be here.
 	inline constexpr session_row_t session_rows[]{
 	    { "feature_funnel_into_portals", false },
-	    { "feature_noclip", false },
-	    { "feature_timescale", false },
 	    { "practice_timescale", true },
-	    { "feature_savestates", false },
 	    { "savestate_slot", false },
-	    { "feature_teleports", false },
 	    { "bookmark_slot", false },
 	    { "feature_prevent_ehm", false },
-	    { "feature_custom_ehm", false },
 	    { "ehm_slot", false },
 	    { "ehm_serial", false },
 	    { "feature_trigger_view", false },
 	    { "trigger_view_every_trigger", false },
-	    { "feature_trigger_editor", true },
 	    { "feature_pb_ghost", false },
 	};
 
