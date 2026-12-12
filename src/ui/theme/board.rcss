@@ -153,8 +153,8 @@
 	height: 100%;
 }
 
-/* a Steam friend (#1091): a small accent disc with a white check and a
-   dark outline on the picture's corner, about 45% of its size, instead of
+/* a Steam friend (#1091): a small accent disc with a white friend icon (a
+   person) and a dark outline on the picture's corner, about 45% of its size, instead of
    a tinted row. */
 .friend-badge {
 	position: absolute;

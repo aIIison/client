@@ -27,15 +27,15 @@ they never start beside it or touch it.
 Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
 `-KeepData`, which keeps the run's user data folder (the client's logs, DXVK's
-`portal2_d3d9.log`, and on Windows the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
+`portal2_d3d9.log` and the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
 that folder instead of a new one. Two runs given the same folder check what lasts across a game
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
 
-`-ProfileFiles <folder>` (Windows) copies a folder of the test's own into the game's test profile
+`-ProfileFiles <folder>` copies a folder of the test's own into the game's test profile
 before the game starts. The profile is the game's first search path, so the game reads those files
 as its own without anything written to the install: `tests/game/plugin_block.ps1` gives the engine
-an `addons/*.vdf` that way (#933). Linux runs have no test profile of their own yet (#868).
+an `addons/*.vdf` that way (#933).
 
 `-Installed` runs the client the way a player does: the build is installed into `client/` of the
 run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the client picks its
@@ -69,7 +69,11 @@ package the way a tester would.
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
-     the player's screen.
+     the player's screen. Its profile is its own too (#868), made by `New-LinuxTestProfile` in
+     `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
+     that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
+     workshop maps. The engine lowercases the paths it opens, so a `TMPDIR` with capitals is
+     refused.
 3. Waits for `[p2sr] test PASS` or `[p2sr] test FAIL: ...` in `logs/test.log` of that user data
    folder, or for the game to exit.
 4. Closes the game it started (only that process), deletes its profile and, without `-KeepData`,
@@ -85,7 +89,8 @@ player's cloud `config.cfg` over its profile's own at startup, and every config 
 quit, or a script's `host_writeconfig <name>`) went back into the player's cloud folder: a test's
 `name2` and the launch's `cl_allowdownload 0` / `cl_allowupload 0` ended up in the player's
 config (docs/re/cloud_config.md). Now:
-- **Windows:** the test profile's `cfg/config.cfg` is read-only (`game_launcher.cs`). The game
+- **Both:** the test profile's `cfg/config.cfg` is read-only (`game_launcher.cs` on Windows,
+  `chmod 0444` in `New-LinuxTestProfile` on Linux; the Linux `engine.so` checks it the same way). The game
   can't copy the cloud's over it, and its config writer refuses it (`Config file
   cfg/config.cfg is read-only!!`) before it would copy it into the cloud. This holds for the
   stock game too (`bench.ps1`).
@@ -93,14 +98,14 @@ config (docs/re/cloud_config.md). Now:
   frame, so a config of any other name (`host_writeconfig p2sr_load_uncap.cfg`) is written into
   the test profile only. The value is set without the ConVar's change callback, which would
   write it into the player's registry.
-- **Linux:** the run still uses the install's own profile, so the game writes its config into
-  the game folder at quit and loads the player's cloud config; #868 gives it a profile of its
-  own.
 
-`tests/game/cloud_config.ps1` checks it: every file in the player's Portal 2 cloud folders, and
-Steam's cloud setting for the game, the same before and after a run that writes `config.cfg`
-and another config. It waits until no other Portal 2 is open, so the player's own game can't
-change the files during the run, and names files without the account folder.
+`tests/game/cloud_config.ps1` checks it on both systems: every file in the player's Portal 2
+cloud folders (`<Steam>/userdata/<account>/620/remote`, `~/.local/share/Steam` on Linux) and in
+the install's own `portal2/cfg`, and on Windows Steam's cloud setting for the game, the same
+before and after a run that writes `config.cfg` and another config. The Linux engine keeps no
+such setting: there `cl_cloud_settings` starts at 0x7fff or 0 and its change callback writes
+nothing. It waits until no other Portal 2 is open, so the player's own game can't change the
+files during the run, and names files without the account folder.
 
 Each Windows test profile also leaves a `HKCU\Software\Valve\Source\<profile path>\Settings`
 registry key, named after its `%TEMP%\p2sr-test\<job>\portal2` folder: the engine's settings key

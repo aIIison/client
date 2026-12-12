@@ -4,8 +4,9 @@
 #
 # Windows: scripts/lib/game_launcher.cs (the launcher scripts/game_test.ps1
 # uses): hidden, muted, never focused, with a throwaway profile, so the
-# user's own autoexec, plugins and saves are untouched. Linux: a headless
-# compositor (gamescope, else xvfb-run), so nothing reaches the user's display.
+# user's own autoexec, plugins and saves are untouched. Linux: the same kind
+# of throwaway profile (New-LinuxTestProfile) under a headless compositor
+# (gamescope, else xvfb-run), so nothing reaches the user's display.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
@@ -172,8 +173,8 @@ function Start-BackgroundGame {
         # once Steam is up, so a Steam started here never gets them, and put
         # back as they were once the game has started.
         [hashtable]$Environment = @{},
-        # Windows: a folder of the test's own copied into the game's test
-        # profile, its first search path, before the game starts.
+        # a folder of the test's own copied into the game's test profile, its
+        # first search path, before the game starts.
         [string]$ProfileFiles = ''
     )
     Wait-NoOtherGame $WaitSeconds
@@ -208,9 +209,8 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # custom files (maps, materials, sprays) that the game then parses, the
     # path a 2026-12 Source exploit warning points at. The game runs
     # config.cfg again after autoexec.cfg and these commands, so the archived
-    # cl_ pair holds only where config.cfg saves it: on Windows the test
-    # profile's read-only config.cfg (game_launcher.cs); on Linux, where the run uses
-    # the install's own profile, only when that config.cfg has them at 0.
+    # cl_ pair holds only because the test profile's read-only config.cfg
+    # saves it (game_launcher.cs, New-LinuxTestProfile).
     $ArgumentList = @($ArgumentList) + @('+cl_allowdownload', '0', '+cl_allowupload', '0', '+sv_allowdownload', '0', '+sv_allowupload', '0')
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
@@ -222,14 +222,18 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         # ignored argument.
         $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
         $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop, $ProfileFiles)
-        return [pscustomobject]@{ Id = $id; Root = $id }
+        return [pscustomobject]@{ Id = $id; Root = $id; Profile = Join-Path (Get-TestProfileRoot $Job) 'portal2' }
     }
 
-    # a Linux run uses the install's own profile (#868): nothing may be copied into it.
-    if ($ProfileFiles) { throw 'Profile files need a test profile of its own, which Linux runs lack (#868).' }
-    $runtime = Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh'
-    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', 'portal2', '-nosound', '-windowed',
-        '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList
+    $profileFolder = New-LinuxTestProfile -GameRoot $GameRoot -Job $Job -ProfileFiles $ProfileFiles
+    # Steam's scout runtime, the one Portal 2 runs in. Steam has moved it into
+    # the SteamLinuxRuntime tool; its old place is now a stub that runs the
+    # game on the host's libraries.
+    $runtime = @((Join-Path $HOME '.local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime/run.sh'),
+        (Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
+    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug', '-nosound',
+        '-windowed', '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList
     if ($Boot) {
         $command = @($Boot) + $command
     }
@@ -238,13 +242,87 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     } elseif (Get-Command xvfb-run -ErrorAction SilentlyContinue) {
         $command = @('xvfb-run', '-a') + $command
     } else {
+        Remove-TestProfile $Job
         throw 'Neither gamescope nor xvfb-run is installed; the game would show on screen.'
     }
     $env:SDL_AUDIODRIVER = 'dummy'
     # DXVK would write its log into the game folder.
     $env:DXVK_LOG_PATH = 'none'
-    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $command[1..($command.Length - 1)] -PassThru
-    return [pscustomobject]@{ Id = 0; Root = $wrapper.Id }
+    # Start-Process joins the arguments with spaces, so one with a space
+    # ("Portal 2") is quoted to stay one argument.
+    $arguments = @($command[1..($command.Length - 1)] | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $arguments -PassThru
+    return [pscustomobject]@{ Id = 0; Root = $wrapper.Id; Profile = $profileFolder; Job = $Job }
+}
+
+# the folder holding a run's test profile: <temp>/p2sr-test/<job>, the same
+# place game_launcher.cs uses on Windows.
+function Get-TestProfileRoot([string]$Job) {
+    return Join-Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test') $Job
+}
+
+# Linux: the game's own profile for one run (#868), as game_launcher.cs makes
+# it on Windows, so the run writes nothing into the install and the player's
+# Steam Cloud config is neither loaded nor written:
+# - gameinfo.txt mounts the install's folders by absolute path after the
+#   profile, which is the first search path and so the one the game writes to;
+# - cfg/autoexec.cfg runs instead of the player's (no sound, mic or mouse);
+# - cfg/config.cfg is read-only: the engine's startup copy from Steam Cloud
+#   can't open it, and its config writer refuses it before copying it into
+#   the cloud (docs/re/cloud_config.md, the Linux engine.so is the same);
+# - workshop maps are hard links, or the menu downloads every subscribed map,
+#   and the sound cache is a copy, or the game rebuilds it at startup.
+# Returns the profile folder (the -game argument). The engine lowercases the
+# paths it opens, so the temp folder must be all lowercase (/tmp is).
+function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileFiles) {
+    $GameRoot = [IO.Path]::GetFullPath($GameRoot)
+    # never create a profile (and the folders above it) for something that isn't an install
+    if (-not (Test-Path -LiteralPath (Join-Path $GameRoot 'portal2.sh'))) { throw "no portal2.sh in $GameRoot" }
+    $folder = Join-Path (Get-TestProfileRoot $Job) 'portal2'
+    if ($folder -cne $folder.ToLowerInvariant()) { throw "the test profile's path $folder must be all lowercase; set TMPDIR to a lowercase folder." }
+    Remove-TestProfile $Job
+    $cfg = Join-Path $folder 'cfg'
+    New-Item -ItemType Directory -Force -Path $cfg | Out-Null
+    $paths = @('portal2_dlc2', 'portal2_dlc1', 'portal2') | ForEach-Object { "`t`t`tGame`t""$(Join-Path $GameRoot $_)""" }
+    $gameInfo = @('"GameInfo"', '{', "`tgame`t""PORTAL 2""", "`ttitle`t""PORTAL 2""", "`tFileSystem", "`t{", "`t`tSteamAppId`t620",
+        "`t`tSearchPaths", "`t`t{", "`t`t`tGame`t|gameinfo_path|.") + $paths + @("`t`t}", "`t}", '}')
+    [IO.File]::WriteAllText((Join-Path $folder 'gameinfo.txt'), ($gameInfo -join "`n") + "`n")
+    [IO.File]::WriteAllText((Join-Path $cfg 'autoexec.cfg'), "volume 0`nvoice_enable 0`ncl_mouseenable 0`n")
+    $config = Join-Path $cfg 'config.cfg'
+    [IO.File]::WriteAllText($config, "cl_allowdownload 0`ncl_allowupload 0`n")
+    & chmod 0444 $config
+    if ($LASTEXITCODE -ne 0) { Remove-TestProfile $Job; throw "couldn't make $config read-only" }
+
+    $workshop = Join-Path $GameRoot 'portal2/maps/workshop'
+    if (Test-Path -LiteralPath $workshop -PathType Container) {
+        $maps = Join-Path $folder 'maps'
+        New-Item -ItemType Directory -Force -Path $maps | Out-Null
+        & cp -al $workshop $maps 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            # hard links need the profile on the install's file system; without them
+            # the menu downloads the subscribed maps into the profile, never the install.
+            Write-Warning "the workshop maps couldn't be linked into the test profile (another file system?); the game may download them"
+            Remove-Item -LiteralPath (Join-Path $maps 'workshop') -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $soundCache = Join-Path $GameRoot 'portal2/maps/soundcache/_master.cache'
+    if (Test-Path -LiteralPath $soundCache) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $folder 'maps/soundcache') | Out-Null
+        Copy-Item -LiteralPath $soundCache -Destination (Join-Path $folder 'maps/soundcache/_master.cache')
+    }
+    if ($ProfileFiles) {
+        if (-not (Test-Path -LiteralPath $ProfileFiles -PathType Container)) { Remove-TestProfile $Job; throw "no profile files in $ProfileFiles" }
+        Copy-Item -Path (Join-Path $ProfileFiles '*') -Destination $folder -Recurse -Force
+    }
+    return $folder
+}
+
+# Linux: deletes a run's test profile, and the p2sr-test folder once empty.
+function Remove-TestProfile([string]$Job) {
+    $root = Get-TestProfileRoot $Job
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    $parent = Split-Path -Parent $root
+    if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue }
 }
 
 # Linux: the game binary under the compositor, once it runs.
@@ -273,9 +351,15 @@ function Stop-BackgroundGame($Game) {
         [GameLauncher]::Finish($Game.Root) | Out-Null
         return
     }
-    foreach ($id in @(Get-ChildProcessId $Game.Root) + $Game.Root) {
+    $ids = @(Get-ChildProcessId $Game.Root) + $Game.Root
+    foreach ($id in $ids) {
         Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
     }
+    # the profile once the game has let go of its files.
+    foreach ($id in $ids) {
+        Wait-Process -Id $id -Timeout 15 -ErrorAction SilentlyContinue
+    }
+    Remove-TestProfile $Game.Job
 }
 
 # the process owning the user's foreground window (Windows), or 0.
