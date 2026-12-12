@@ -36,9 +36,10 @@ namespace p2sr::settings {
 		    // sections that join the game's own of the same name on its pages:
 		    // the portal gun's look sits with the field of view it's drawn at,
 		    // fullbright with the picture quality, slow walk and funnel with
-		    // the movement keys (#1059).
+		    // the movement keys (#1059), the dialogue mute with the volumes (#1060).
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
+		    { "Volume", audio_page },
 		    { "Movement", controls_page },
 		    // the Session settings panel's sections (#1079), in its order. Run
 		    // has the shortcuts to rows that stay in Settings (session_rows.h).
