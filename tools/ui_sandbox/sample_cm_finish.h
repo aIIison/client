@@ -8,11 +8,13 @@
 
 #include <string>
 
-// ui_sandbox --cm-finish [pb|slower|noboard|cheated|unguarded|guest|partner]: the
+// ui_sandbox --cm-finish [pb|wr|friends|splits|browse|slower|noboard|cheated|unguarded|guest|partner]: the
 // run-finished screen (#326, #1078) over a finished Portal Gun, with the
 // sample chambers' times and boards. pb (the default) is a new PB with two
-// new golds and the boards known; slower is behind the PB, so its time only
-// shows where it would rank; noboard has no board data, and the board column
+// new golds and the boards known. wr and friends set the opening view.
+// splits shows the run breakdown. browse selects Smooth Jazz while keeping
+// the Portal Gun result. slower finishes behind the PB.
+// noboard has no board data, and the board column
 // says why; cheated is a faster run that isn't saved; unguarded is the
 // same where the game's upload couldn't be blocked; guest is a coop guest's
 // Doors; partner is the host's Doors with a recorded partner that waited
@@ -34,6 +36,7 @@ namespace p2sr::sandbox {
 	private:
 		static bool say( void* context, const char* text );
 
+		Config             m_config;
 		Ui&                m_ui;
 		Events             m_events;
 		game_state_t       m_state{ };

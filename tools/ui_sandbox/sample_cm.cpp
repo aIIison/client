@@ -1,7 +1,7 @@
 #include "sample_cm.h"
 
 #include "board_maps.h"
-#include "sample_avatar.h"
+#include "sample_coop_lobby.h"
 #include "boards/board_import.h"
 #include "clock.h"
 #include "menu/menu_screen.h"
@@ -181,15 +181,12 @@ namespace p2sr::sandbox {
 		actions.m_partner_offered  = []( void* ) {
             return true;
 		};
-		actions.m_own_id = []( void* ) {
-			return std::strtoull( sample_profile, nullptr, 10 );
-		};
 		// every runner has a picture but the ninth, whose Steam has none.
 		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& out ) {
 			if( id % 9 == 0 )
 				return avatar_status_t::none;
 
-			draw_sample_avatar( id, out );
+			draw_avatar( id, out );
 			return avatar_status_t::ready;
 		};
 		return actions;

@@ -745,6 +745,28 @@ namespace p2sr::tests {
 			return started && played && video && no_demo && sides && ghosts;
 		}
 
+		// A friend at place 19 is outside the panel. Resolve the demo by id
+		// on the selected map, even if the board has changed in the meantime.
+		bool test_boards_watch_friend( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const char* map = "sp_a1_intro4";
+			rig.m_boards.set_board( map, long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const auto* entries = rig.m_boards.entries( map );
+			if( !entries || entries->size( ) != 20 )
+				return false;
+			const auto demo       = ( *entries )[ 18 ].m_runners[ 0 ].m_demo_id;
+			const auto downloaded = [ & ] { return !rig.m_boards.downloading( ); };
+			if( rig.m_boards.watch_demo( "sp_a1_intro3", demo ) || !rig.m_boards.watch_demo( map, demo ) ||
+			    !wait_until( rig.m_boards, downloaded ) || rig.m_log.m_played.find( "board_518.dem" ) == std::string::npos )
+				return false;
+
+			rig.m_boards.set_board( map, long_board( 10 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			return !rig.m_boards.watch_demo( map, demo );
+		}
+
 		// Watch PB demo (#718): the player's board run, unless the local PB is
 		// as fast; the local one stands in when its demo can't be downloaded.
 		bool test_boards_watch_own( ) {
@@ -2046,6 +2068,7 @@ namespace p2sr::tests {
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards board pb on the menu", test_boards_menu_pb },
 		    { "boards watch", test_boards_watch },
+		    { "boards watch friend", test_boards_watch_friend },
 		    { "boards watch own pb", test_boards_watch_own },
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },

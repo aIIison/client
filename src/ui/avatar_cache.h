@@ -33,7 +33,7 @@ namespace p2sr {
 
 	class AvatarCache {
 	public:
-		static constexpr std::size_t capacity{ 32 };
+		static constexpr std::size_t capacity{ 64 };
 		// how often, and how many times, a picture Steam is fetching is asked for.
 		static constexpr float        retry_seconds{ 0.5f };
 		static constexpr std::int32_t max_tries{ 10 };
@@ -104,7 +104,7 @@ namespace p2sr {
 		images_t                        m_images{ ui_images( ) };
 		std::array< entry_t, capacity > m_entries{ };
 		std::size_t                     m_count{ };
-		std::uint32_t                   m_serial{ };  // a new image name per picture, so a freed name is never shown again
+		inline static std::uint32_t     m_serial{ };  // image names are shared across screens on the game thread
 		float                           m_wait{ };
 		avatar_t                        m_scratch{ };  // what Steam copies a picture into
 	};

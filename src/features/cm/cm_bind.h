@@ -22,6 +22,12 @@ namespace p2sr::cm {
 	    { "attempts", ui_value_t::integer, offsetof( chamber_row_t, m_attempts ), 0 },
 	};
 
+	inline const ui_field_t choice_fields[]{
+	    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
+	    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
+	    { "entry", ui_value_t::integer, offsetof( choice_row_t, m_entry ), 0 },
+	};
+
 	inline const ui_field_t chapter_tab_fields[]{
 	    { "index", ui_value_t::integer, offsetof( chapter_tab_t, m_index ), 0 },
 	    { "label", ui_value_t::text, offsetof( chapter_tab_t, m_label ), sizeof( chapter_tab_t::m_label ) },

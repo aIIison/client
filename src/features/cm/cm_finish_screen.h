@@ -1,9 +1,9 @@
 #pragma once
 
-#include "avatar_cache.h"
 #include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
+#include "avatar_cache.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
@@ -11,14 +11,14 @@
 #include <array>
 #include <cstdint>
 
+namespace p2sr::boards {
+	class Boards;
+}
+
 // the run-finished screen (#326, #1078): in place of the game's own
 // scoreboard, it opens over the chamber with the screen fade once a
-// challenge mode attempt is finished, in three columns: the level select (the
-// browser's chapter tabs and chamber table, with the chamber just run
-// marked), what cm_finish builds for the run, and the chamber's board (Top
-// and Around me, with this run at its rank, and the PB history's
-// sparkline), with an action bar under them: Restart, Next (named for the
-// next chamber), Watch my demo and Main menu, with the keys R, N, W and M.
+// challenge mode attempt is finished. The header and Splits stay on that
+// run while the leaderboard follows the chamber selection.
 // Left and Right move between the columns, Up and Down within one, and
 // Enter acts on the focused one: it loads the chamber picked in the level
 // select, restarts from the summary (the default, so Enter-mashing
@@ -51,8 +51,8 @@ namespace p2sr::cm {
 
 	// the board column's views.
 	enum class finish_board_tab_t : std::int32_t {
-		top,
-		around,
+		leaderboard,
+		splits,
 		count
 	};
 
@@ -84,6 +84,9 @@ namespace p2sr::cm {
 		bool ( *m_paused )( void* context );
 
 		void* m_context;
+		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )   = nullptr;
+		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo ) = nullptr;
+		AvatarCache::load_fn_t m_avatar                                              = nullptr;
 	};
 
 	class CmFinishScreen {
@@ -99,8 +102,10 @@ namespace p2sr::cm {
 			// the level select's times and the board column's boards: the
 			// browser's own sources. both may be empty: no times, and the
 			// board column says why.
-			const Store* m_store = nullptr;
-			cm_actions_t m_browser{ };
+			const Store*    m_store = nullptr;
+			cm_actions_t    m_browser{ };
+			boards::Boards* m_boards = nullptr;
+			Config*         m_config = nullptr;
 		};
 
 		CmFinishScreen( ) = default;
@@ -187,8 +192,19 @@ namespace p2sr::cm {
 		}
 
 		void pick_board( std::int32_t row );
+		void jump_board( bool wr );
+		void toggle_friends( );
+		bool friends_only( ) const noexcept {
+			return m_friends_only;
+		}
+		std::int32_t board_total( ) const noexcept {
+			return m_total;
+		}
+		std::int32_t board_first( ) const noexcept {
+			return m_first;
+		}
 
-		// this run's place on the board, 0 when the boards don't say.
+		// Global PB rank for the finished chamber, including a pending local PB.
 		std::int32_t run_rank( ) const noexcept {
 			return m_run_rank;
 		}
@@ -218,21 +234,21 @@ namespace p2sr::cm {
 		}
 
 	private:
-		void publish( );
-		void notice( const char* text );
-		void resume( );
-		void move_column( std::int32_t step );
-		void step( std::int32_t step );
-		// runner: on a coop board row, the player whose demo Watch plays;
-		// -1 the first with one.
-		void act_on_column( std::int32_t runner = -1 );
-		void build_levels( );
-		void build_board( );
-		void build_spark( const cm_map_t& map );
-		void fill_board_rows( );
-		void show_own_avatar( );
-		void reset_board_cursor( );
-		void refresh_boards( );
+		void          publish( );
+		void          notice( const char* text );
+		void          resume( );
+		void          move_column( std::int32_t step );
+		void          step( std::int32_t step );
+		void          act_on_column( std::int32_t runner = -1 );
+		void          build_levels( );
+		void          build_board( bool refresh = false );
+		void          show_window( std::int32_t first );
+		void          focus_place( std::int32_t index, bool nearest );
+		void          show_avatars( );
+		void          select_level( std::int32_t index );
+		std::uint32_t revision( ) const;
+		void          build_spark( const cm_map_t& map );
+		void          refresh_boards( );
 
 		// what leave( ) does at the menu: a chamber to start (an index into
 		// cm_maps), or one of these.
@@ -262,8 +278,8 @@ namespace p2sr::cm {
 		bool           m_at_menu{ };                       // the last frame was at the menu
 		bool           m_left{ };                          // the map was left since
 		std::int32_t   m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
-		std::int32_t   m_watch_row{ };                     // board_watch_after_leave: the panel's row and its runner
-		std::int32_t   m_watch_runner{ };
+		std::int32_t   m_watch_map{ -1 };
+		std::int64_t   m_watch_demo{ };
 		chamber_list_t m_chamber_list{ chamber_list_t::browser };
 		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this screen played
 
@@ -280,17 +296,34 @@ namespace p2sr::cm {
 		std::int32_t                                            m_current{ -1 };  // the chamber just run
 		std::array< chamber_row_t, max_rows >                   m_levels{ };
 		std::size_t                                             m_level_count{ };
-		std::array< chapter_tab_t, chapter_count >              m_tabs{ };
-		std::size_t                                             m_single_player_count{ };
-		std::size_t                                             m_coop_count{ };
+		Dropdown                                                m_dropdown;
+		choice_row_t                                            m_choice{ };
+		std::size_t                                             m_choice_count{ 1 };
+		char                                                    m_picked[ 48 ]{ };
+		bool                                                    m_picking{ };
+		bool                                                    m_details{ };
+		std::int32_t                                            m_split_cursor{ };
+		std::vector< std::uint64_t >                            m_friends;
+		AvatarCache                                             m_avatars;
+		bool                                                    m_steam{ };
+		setting_id_t                                            m_start{ invalid_setting };
+		finish_list_t                                           m_list;
+		bool                                                    m_friends_only{ };
+		bool                                                    m_start_wr{ };
+		bool                                                    m_has_pb{ };
+		bool                                                    m_can_wr{ };
+		std::uint32_t                                           m_cache_revision{ };
+		bool                                                    m_nearest{ };
+		std::int32_t                                            m_serial{ };
+		std::int32_t                                            m_first{ };
+		std::int32_t                                            m_total{ };
+		std::int32_t                                            m_capacity{ static_cast< std::int32_t >( max_finish_board_rows ) };
+		std::int32_t                                            m_pb{ no_time };
 		std::int32_t                                            m_board_tab{ };
 		std::int32_t                                            m_board_cursor{ };
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
-		std::uint64_t                                           m_own_id{ };            // the player's SteamID64; never logged
-		AvatarCache                                             m_avatars;              // the board's runners' pictures, while it is open
-		char                                                    m_board_head[ 64 ]{ };  // "2311 runs on the board"
 		char                                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
 		bool                                                    m_has_board{ };
 		std::int32_t                                            m_run_rank{ };

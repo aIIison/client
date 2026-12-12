@@ -17,6 +17,8 @@
 // Steam overlay. A friend's
 // invite waits in the card either way; Leave starts over.
 namespace p2sr::sandbox {
+	void draw_avatar( std::uint64_t id, avatar_t& out );
+
 	class SampleCoopLobby {
 	public:
 		explicit SampleCoopLobby( Ui& ui );

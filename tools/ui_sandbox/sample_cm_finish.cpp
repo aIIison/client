@@ -1,6 +1,7 @@
 #include "sample_cm_finish.h"
 
 #include "run_mode/run_mode.h"
+#include "sample_coop_lobby.h"
 #include "text.h"
 
 namespace p2sr::sandbox {
@@ -104,7 +105,20 @@ namespace p2sr::sandbox {
 		actions.m_watch = []( void* context, const char* ) {
 			return say( context, "This attempt's demo would play now" );
 		};
+		actions.m_watch_board = []( void* context, const char*, std::int64_t ) {
+			return say( context, "This leaderboard demo would play now" );
+		};
 		m_can_watch = !guest;
+		// The sample board assigns these profiles by place, including runners
+		// far outside both the top ten and the player's neighbourhood.
+		actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
+			ids = { 76561198000100014ull, 76561198000100055ull, 76561198000100080ull, 76561198000100092ull, 76561198000100103ull };
+			return true;
+		};
+		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& avatar ) {
+			draw_avatar( id, avatar );
+			return avatar_status_t::ready;
+		};
 
 		// the level select's times and the board come from the sample
 		// chambers; without boards the board column says why.
@@ -115,7 +129,17 @@ namespace p2sr::sandbox {
 			browser.m_board_panel    = nullptr;
 			browser.m_board_revision = nullptr;
 		}
-		return m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser } ) && m_screen.open( m_view, m_can_watch );
+		if( !m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser, &m_chambers.boards( ), &m_config } ) )
+			return false;
+		if( state == "wr" || state == "friends" )
+			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
+		if( !m_screen.open( m_view, m_can_watch ) )
+			return false;
+		if( state == "splits" )
+			m_screen.set_board_tab( static_cast< std::int32_t >( cm::finish_board_tab_t::splits ) );
+		if( state == "browse" )
+			m_screen.pick_level( m_view.m_next );
+		return true;
 	}
 
 	void SampleCmFinish::frame( ) {

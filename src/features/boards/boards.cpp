@@ -491,6 +491,23 @@ namespace p2sr::boards {
 		       start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), rows[ static_cast< std::size_t >( row ) ].m_entry, static_cast< std::size_t >( runner ), false );
 	}
 
+	const std::vector< leaderboard::board_entry_t >* Boards::entries( const char* map ) {
+		const map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		return board && board->m_known ? &board->m_entries : nullptr;
+	}
+
+	// A friend's entry may be outside the browser panel, and the board may
+	// have refreshed while leaving the chamber. Resolve the demo again by id.
+	bool Boards::watch_demo( const char* map, std::int64_t demo ) {
+		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		if( !board || !board->m_known || demo <= 0 )
+			return false;
+
+		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
+		const auto*       entry = demo_entry( index, demo );
+		return entry && start_watch( index, static_cast< std::int32_t >( entry - board->m_entries.data( ) ), entry->m_runners[ 0 ].m_demo_id == demo ? 0 : 1, false );
+	}
+
 	bool Boards::watch_own( const char* map, std::int32_t local_ticks ) {
 		map_board_t*       board = m_enabled ? find_board( map ) : nullptr;
 		const std::int32_t you   = board && board->m_known ? find_entry( board->m_entries.data( ), board->m_entries.size( ), m_profile ) : -1;

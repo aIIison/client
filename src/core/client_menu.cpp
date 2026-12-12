@@ -258,10 +258,7 @@ namespace p2sr {
 			return start_partner( context, map );
 		};
 		cm_actions.m_partner_offered = partner_offered;
-		cm_actions.m_own_id          = []( void* context ) {
-            return static_cast< Client* >( context )->m_engine.local_steam_id( );
-		};
-		cm_actions.m_avatar = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
+		cm_actions.m_avatar          = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
 		// without the boards the browser keeps its own panel only.
 		if( !feature_available( feature_t::leaderboards ) ) {
 			cm_actions.m_board_panel      = nullptr;
@@ -330,9 +327,12 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			return client.m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
 		};
-		finish_actions.m_resume = member_callback< &Client::resume_game >;
-		finish_actions.m_paused = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
-		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ) } ) &&
+		finish_actions.m_resume      = member_callback< &Client::resume_game >;
+		finish_actions.m_paused      = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
+		finish_actions.m_watch_board = member_callback< &Client::m_boards, &boards::Boards::watch_demo >;
+		finish_actions.m_friend_ids  = member_callback< &Client::m_match_lobby, &MatchLobby::friend_ids >;
+		finish_actions.m_avatar      = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
+		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ), &m_boards, &m_config } ) &&
 		             m_events.add_listener< timer_finish_event_t >(
 		                 []( void* context, const timer_finish_event_t& event ) {
 			                 if( event.m_timer == timer_kind_t::challenge_mode )

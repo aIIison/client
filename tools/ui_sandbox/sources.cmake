@@ -21,7 +21,6 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sample_pause.cpp
   tools/ui_sandbox/sample_loading.cpp
   tools/ui_sandbox/sample_coop_lobby.cpp
-  tools/ui_sandbox/sample_avatar.cpp
   tools/ui_sandbox/sample_chat.cpp
   tools/ui_sandbox/sample_console.cpp
   tools/ui_sandbox/timeline.cpp
