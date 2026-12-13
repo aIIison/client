@@ -1168,16 +1168,27 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	// the timeline starts over from there, as at the level's start: the
+	// clocks and cursors of the run's commands, signals, drops and outcomes
+	// kept counting from the old start, and after the move back skipped what
+	// they had passed or held syncs off (#1108).
 	void Replay::timer_started( std::int32_t tick ) {
 		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
 			return;
 
 		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
 		                m_demo.m_run_start, m_start_tick );
-		m_start_tick = tick;
+		start( tick );
+	}
+
+	void Replay::give_moves_back( ) {
+		if( m_moves_off && m_sources.m_set_moves )
+			m_sources.m_set_moves( m_sources.m_context, m_slot, true );
+		m_moves_off = false;
 	}
 
 	void Replay::release( ) {
+		give_moves_back( );
 		if( m_source_set && m_sources.m_set_source )
 			m_sources.m_set_source( m_sources.m_context, m_slot, nullptr, nullptr );
 		m_source_set = false;
@@ -1207,7 +1218,7 @@ namespace p2sr::recorded_partner {
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
-		m_pull_backs = m_syncs = m_placed = 0;
+		m_pull_backs = m_syncs = m_placed = m_jumps = 0;
 		m_holds.clear( );
 		m_shift      = 0;
 		m_skipped    = 0;
@@ -1237,6 +1248,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = held_tick( server_tick );
 		if( tick > m_last_command ) {
 			m_ended = true;
+			give_moves_back( );
 			report_outcomes( );
 			return follow_t::ended;
 		}
@@ -1288,6 +1300,9 @@ namespace p2sr::recorded_partner {
 			m_clearing = false;
 			m_aside    = false;
 		}
+		// placed: where its run is, every tick, with the run's velocity.
+		if( placing( ) && place( player, path, ran, at ) )
+			return follow_t::none;
 		// already in the other player it can't walk out of them: it is put
 		// where it waits clear of them, not counted as a pull-back.
 		if( m_clearing && too_near( player.m_position, m_watched.m_position ) ) {
@@ -1329,6 +1344,31 @@ namespace p2sr::recorded_partner {
 		m_pulled_by = apart( player.m_position, path.m_position );
 		console_detail( "[p2sr] %s: pulled back %.0f units at run tick %d, %u so far\n", m_name, static_cast< double >( m_pulled_by ), at, m_pull_backs );
 		return follow_t::pulled_back;
+	}
+
+	// as p2-practice plays a partner: the game's movement for the player
+	// is off (its commands still run, for its view, shots and uses: the
+	// server scales only the movement's frame time by it), and each tick it
+	// is put where its run had it after its newest command. a step over a
+	// portal or further than any run goes in a tick isn't drawn in between,
+	// so it is a teleport; every other is drawn smoothly.
+	bool Replay::place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at ) {
+		if( !m_moves_off ) {
+			if( !m_sources.m_set_moves( m_sources.m_context, m_slot, false ) )
+				return false;
+			m_moves_off = true;
+		}
+		// across a portal the run is on its near side until its next moment.
+		const vector_t& to   = path.m_position;
+		const bool      jump = apart( player.m_position, to ) * ticks_per_second >= fastest * static_cast< float >( std::max( ran, 1 ) );
+		if( !jump )
+			return m_sources.m_place( m_sources.m_context, m_slot, to, path.m_velocity );
+		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &to, nullptr, &path.m_velocity ) )
+			return false;
+		++m_jumps;
+		console_detail( "[p2sr] %s: placed %.0f units away by a teleport at run tick %d, %u so far\n", m_name, static_cast< double >( apart( player.m_position, to ) ), at,
+		                m_jumps );
+		return true;
 	}
 
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {

@@ -7,10 +7,11 @@
 #   demo, the recorded partner orange from the guest's;
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
 #   from the guest's demo, the partner blue from the host's.
-# Wait for me and Skip ahead on, the defaults; no cheats, and the player
+# Wait for me and Skip ahead off, the defaults; no cheats, and the player
 # does nothing of its own. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
-# outcomes (landed, done for it, missed and which), pull-backs and hard syncs
+# outcomes (landed, done for it, missed and which), the teleports among its
+# placements (#1108), pull-backs and hard syncs
 # (and those of 256 units or more), holds that gave up, time waited and
 # skips. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
@@ -28,6 +29,9 @@ param(
     [string[]]$Maps = @(),
     [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
     [string]$Out = '',
+    # seconds to let each run play past the level start, over the map's own
+    # figure: a hidden copy can run slower than the game's time.
+    [int]$Seconds = 0,
     [string]$Build = '',
     [string]$Game = '',
     [switch]$Debug
@@ -93,7 +97,7 @@ p2sr_wait_event level_start 60
 p2sr_feature ss_fullscreen_active 0
 $debugOn
 $(if ($Debug) { "p2sr_wait_seconds 1`n$portals" })
-p2sr_wait_seconds $($run.Seconds)
+p2sr_wait_seconds $(if ($Seconds -gt 0) { $Seconds } else { $run.Seconds })
 $portals
 $(if ($Debug) { "p2sr_debug_drive`np2sr_test_capture $label" })
 p2sr_wait 2
@@ -114,6 +118,7 @@ p2sr_pass
         $finish = Get-All $lines 'run finished: .+? ((?:\d+:)?\d+\.\d+),'
         $outcomes = Get-All $lines "recorded_partner: of its run's (\d+) outcomes, (\d+) happened in our game, (\d+) were done for it and (\d+) were missed"
         $pulls = Get-All $lines 'recorded_partner: pulled back (\d+) units at run tick (\d+)'
+        $placed = Get-All $lines 'recorded_partner: placed (\d+) units away by a teleport at run tick (\d+)'
         $syncs = Get-All $lines 'recorded_partner: put on its run for a shot or use at run tick (\d+) \(.*?, ([\d.]+) units from where it was\)'
         $gaveUp = Get-All $lines 'recorded_partner: gives up waiting for (.+?) at run tick (\d+)'
         $waited = Get-All $lines 'recorded_partner: goes on from run tick \d+ after waiting \d+ ticks there \((\d+) in all\)'
@@ -141,6 +146,7 @@ p2sr_pass
             DoneForIt = if ($counts) { $counts.Groups[3].Value } else { $none }
             Missed    = if ($counts) { $counts.Groups[4].Value } else { $none }
             PullBacks = "$($pulls.Count)" + $(if ($big.Count) { " (256+: $($big -join ', '))" } else { '' })
+            Teleports = "$($placed.Count)"
             HardSyncs = "$($syncs.Count)" + $(if ($bigSyncs.Count) { " (256+: $($bigSyncs -join ', '))" } else { '' })
             GaveUp    = if ($gaveUp.Count) { ($gaveUp | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', ' } else { '0' }
             Waited    = if ($waited.Count) { $waited[-1].Groups[1].Value } else { '0' }

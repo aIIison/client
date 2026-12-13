@@ -126,6 +126,10 @@ namespace p2sr::recorded_partner {
 		// is set to the run's each frame, so its model aims where the
 		// runner looked. optional.
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
+		// placement every tick and the player's own movement (#1108);
+		// optional, as in replay_sources_t.
+		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
+		bool ( *m_set_moves )( void* context, std::int32_t player, bool moves );
 		// test mode only: what the client has for a player's view, and the
 		// eye angles the server sent for it, checked against the run.
 		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );

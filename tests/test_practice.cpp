@@ -1742,6 +1742,90 @@ namespace p2sr::tests {
 		// replay steering against the player's newest command without piling
 		// up, its view each frame between the run's ticks, and the drawn
 		// motion against the run's.
+		// placed playback (#1108): with the engine's placement the partner's
+		// own movement goes off once, it is put where its run is each tick
+		// (a step no run makes in a tick is a teleport), never pulled back;
+		// our timer's start begins the timeline again with fresh clocks; at
+		// the run's end its movement comes back.
+		bool test_partner_placed( ) {
+			using namespace recorded_partner;
+			// a run going +x a unit a tick from 600 to 699.
+			replay_demo_t demo{ };
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				const float          into = static_cast< float >( tick - 600 );
+				demos::usercmd_t     command{ };
+				demos::demo_moment_t moment{ };
+				command.m_angles = { 0.0f, into, 0.0f };
+				moment           = { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick };
+				demo.m_commands.push_back( { tick, 0, command } );
+				demo.m_moments.push_back( moment );
+			}
+			demo.m_run_start = 600;
+			demo.m_lag       = 0;
+
+			struct rig_t {
+				command_source_fn_t     m_source{ };
+				void*                   m_source_context{ };
+				std::vector< vector_t > m_placed;
+				std::vector< vector_t > m_teleported;
+				std::vector< bool >     m_moves;
+			} rig;
+			replay_sources_t sources{ };
+			sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
+				auto& own            = *static_cast< rig_t* >( context );
+				own.m_source         = source;
+				own.m_source_context = source_context;
+				return true;
+			};
+			sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*, const vector_t* ) {
+				if( position )
+					static_cast< rig_t* >( context )->m_teleported.push_back( *position );
+				return true;
+			};
+			sources.m_run   = []( void*, const char* ) { return true; };
+			sources.m_place = []( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
+				static_cast< rig_t* >( context )->m_placed.push_back( position );
+				return true;
+			};
+			sources.m_set_moves = []( void* context, std::int32_t, bool moves ) {
+				static_cast< rig_t* >( context )->m_moves.push_back( moves );
+				return true;
+			};
+			sources.m_context = &rig;
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			player_command_t command{ };
+			const bool       started = replay.placing( ) && replay.start( 1000 ) && rig.m_source && rig.m_source( rig.m_source_context, 1009, command );
+
+			// near its run: placed where its newest command left the run.
+			player_state_t player{ };
+			player.m_known    = true;
+			player.m_position = { 9.5f, 0.0f, 0.0f };
+			replay.follow( 1010, player, 16, false );
+			const bool placed = rig.m_moves.size( ) == 1 && !rig.m_moves[ 0 ] && rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( );
+
+			// far off: a teleport, counted as a jump, not a pull-back.
+			player.m_position     = { 500.0f, 0.0f, 0.0f };
+			const follow_t far    = replay.follow( 1011, player, 16, false );
+			const bool     jumped = far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f && replay.jumps( ) == 1 &&
+			                    replay.pull_backs( ) == 0 && rig.m_moves.size( ) == 1;
+
+			// our timer starts later: the run plays from there, its newest
+			// command forgotten.
+			replay.timer_started( 1005 );
+			const bool restarted = replay.start_tick( ) == 1005 && replay.player_tick( 1012 ) == 607;
+
+			// past the run's last command its movement comes back.
+			player.m_position = { 99.0f, 0.0f, 0.0f };
+			const bool ended  = replay.follow( 1105, player, 16, false ) == follow_t::ended && rig.m_moves.size( ) == 2 && rig.m_moves[ 1 ];
+			replay.release( );
+			const bool once = rig.m_moves.size( ) == 2;
+			if( !( started && placed && jumped && restarted && ended && once ) )
+				std::printf( "    partner placed: started %d placed %d jumped %d restarted %d ended %d once %d\n", started, placed, jumped, restarted, ended, once );
+			return started && placed && jumped && restarted && ended && once;
+		}
+
 		bool test_drive_motion( ) {
 			using namespace recorded_partner;
 			const vector_t half    = view_between( { 0.0f, 170.0f, 0.0f }, { 10.0f, -170.0f, 0.0f }, 0.5f );
@@ -1973,6 +2057,7 @@ namespace p2sr::tests {
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
+		    { "practice recorded partner placed", test_partner_placed },
 		    { "practice test drive view steps", test_drive_view_steps },
 		    { "practice recorded partner view check", test_partner_view_check },
 		    { "practice recorded partner logic", test_partner_logic },

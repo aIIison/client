@@ -679,7 +679,7 @@ the partner.
 
 ## What the player sees and sets (#966)
 
-- **Wait for me** (`recorded_partner_wait`, on by default) is a row on the Practice screen's
+- **Wait for me** (`recorded_partner_wait`, off by default) is a row on the Practice screen's
   Recorded partner part and in Settings > Practice > Recorded partner. Off, the partner gets no
   holds and keeps to its run's time. Turning it off while a map plays ends a wait in progress.
   Turning it on sets the holds again for what is still ahead. The Practice screen shows the row

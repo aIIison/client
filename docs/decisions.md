@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · The recorded partner is placed on its run every tick
+The maintainer chose to have the partner's default playback work like the p2-practice plugin's,
+with the engine pieces it needs added through their own issues, over fixing the input replay
+within the feature. Each server tick the partner is put where its run had it, with the run's
+velocity, and the game's own movement for it is off while it plays (#1118, #1120). Its recorded
+commands still run, for its view, shots and uses. Steering and pull-backs remain only as the
+fallback for a build where the placement functions aren't found. Wait for me and Skip ahead to
+me stay opt-in. See docs/recorded_partner.md, "Placed on its run every tick (#1108)".
+
 ### 2026-12-12 · maintainer · Tools that act when used get rows that do what their bind does
 **Decision:** The maintainer clarified #1089: the tools that act only when used (noclip,
 timescale, segment loops, the recorded partner, savestates, bookmarks, custom EHM, the trigger
