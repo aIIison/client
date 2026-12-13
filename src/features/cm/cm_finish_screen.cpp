@@ -50,6 +50,8 @@ namespace p2sr::cm {
 		    { "place", ui_value_t::integer, offsetof( finish_board_row_t, m_place ), 0 },
 		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
+		    { "runner_has_video", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_video[ 0 ] ), 0 },
+		    { "partner_has_video", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_video[ 1 ] ), 0 },
 		};
 	}
 
@@ -96,6 +98,8 @@ namespace p2sr::cm {
 			bound = bound && ui.bind_toggle( m_model, name, value );
 		};
 		toggle( "picking", &m_picking );
+		toggle( "can_practice", &m_can_practice );
+		toggle( "board_coop", &m_board_coop );
 		toggle( "details", &m_details );
 		text( "picked", m_picked, sizeof( m_picked ) );
 		toggle( "friends_only", &m_friends_only );
@@ -227,6 +231,21 @@ namespace p2sr::cm {
 				screen->act_on_column( runner );
 			}
 		} );
+		// a board run's player's video, and practice with them as the
+		// recorded partner (#1100): video_board(place, runner),
+		// practice_board(place, runner).
+		event( "video_board", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t place{ };
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< CmFinishScreen* >( context )->video_board( place, runner );
+		} );
+		event( "practice_board", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t place{ };
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< CmFinishScreen* >( context )->practice_board( place, runner );
+		} );
 		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t action{ };
 			if( argument_number( arguments, count, action ) && action >= 0 && action < action_count )
@@ -302,11 +321,14 @@ namespace p2sr::cm {
 		const auto& callbacks = m_sources.m_actions;
 		m_steam               = m_sources.m_boards && callbacks.m_friend_ids && callbacks.m_friend_ids( callbacks.m_context, m_friends );
 		std::sort( m_friends.begin( ), m_friends.end( ) );
-		const char* start = m_sources.m_config ? m_sources.m_config->text( m_start ) : "pb";
-		m_start_wr        = std::strcmp( start, "wr" ) == 0;
-		m_friends_only    = m_steam && std::strcmp( start, "friends" ) == 0;
-		m_board_tab       = static_cast< std::int32_t >( finish_board_tab_t::leaderboard );
-		m_built_revision  = revision( );
+		const char* start   = m_sources.m_config ? m_sources.m_config->text( m_start ) : "pb";
+		m_start_wr          = std::strcmp( start, "wr" ) == 0;
+		m_friends_only      = m_steam && std::strcmp( start, "friends" ) == 0;
+		m_board_tab         = static_cast< std::int32_t >( finish_board_tab_t::leaderboard );
+		m_built_revision    = revision( );
+		m_practice_demo     = 0;
+		const auto& browser = m_sources.m_browser;
+		m_can_practice      = !view.m_coop_guest && browser.m_partner_ready && browser.m_practice_partner && browser.m_partner_offered && browser.m_partner_offered( browser.m_context );
 		build_levels( );
 		if( m_current < 0 )
 			m_cursor = -1;
@@ -645,6 +667,66 @@ namespace p2sr::cm {
 		build_levels( );
 		build_board( true );
 		publish( );
+		if( m_practice_demo > 0 )
+			start_practice( m_practice_demo );
+	}
+
+	const finish_board_row_t* CmFinishScreen::bound_place( std::int32_t place ) const noexcept {
+		if( place < m_first || static_cast< std::size_t >( place - m_first ) >= m_board_count )
+			return nullptr;
+
+		return &m_board_rows[ row_window_slot( place, m_capacity ) ];
+	}
+
+	void CmFinishScreen::video_board( std::int32_t place, std::int32_t runner ) {
+		const finish_board_row_t* row     = bound_place( place );
+		const cm_actions_t&       browser = m_sources.m_browser;
+		if( !row || row->m_entry < 0 || runner < 0 || runner > 1 || !row->m_has_runner_video[ runner ] || m_cursor < 0 || !browser.m_watch_video ||
+		    !browser.m_watch_video( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry, runner ) ) {
+			notice( "The video couldn't be opened" );
+			return;
+		}
+
+		notice( "The video opens in your browser" );
+	}
+
+	void CmFinishScreen::practice_board( std::int32_t place, std::int32_t runner ) {
+		const finish_board_row_t* row = bound_place( place );
+		if( !m_can_practice || !row || !row->m_coop || runner < 0 || runner > 1 || !row->m_has_runner_demo[ runner ] || m_cursor < 0 ) {
+			notice( "The chamber couldn't start with this partner" );
+			return;
+		}
+
+		m_practice_demo = 0;
+		m_practice_map  = m_cursor;
+		start_practice( row->m_runner_demo[ runner ] );
+	}
+
+	// an older run doesn't say which robot each player was: practice waits
+	// for their demo to say (refresh_boards asks again as the boards
+	// answer), then leaves the map and starts at the menu.
+	void CmFinishScreen::start_practice( std::int64_t demo ) {
+		const cm_actions_t& browser = m_sources.m_browser;
+		const bool          waited  = m_practice_demo == demo;
+		m_practice_demo             = 0;
+		if( m_practice_map < 0 || !browser.m_partner_ready )
+			return;
+
+		switch( browser.m_partner_ready( browser.m_context, cm_maps[ m_practice_map ].m_file, demo ) ) {
+		case partner_ready_t::ready:
+			m_watch_map  = m_practice_map;
+			m_watch_demo = demo;
+			leave( board_practice_after_leave );
+			break;
+		case partner_ready_t::waiting:
+			m_practice_demo = demo;
+			if( !waited )
+				notice( "Reading this player's demo to see which robot they were" );
+			break;
+		default:
+			notice( "Couldn't tell which robot this player was" );
+			break;
+		}
 	}
 
 	// only while open: the map ending or loading closes it, and so does its
@@ -709,6 +791,14 @@ namespace p2sr::cm {
 				screen->m_watch_list = screen->m_chamber_list;
 			else
 				screen->notice( "The demo couldn't play" );
+		} else if( next == board_practice_after_leave ) {
+			// the chamber list this screen goes back to stays its own.
+			const cm_actions_t&  browser = screen->m_sources.m_browser;
+			const chamber_list_t list    = screen->m_chamber_list;
+			const bool           started = browser.m_practice_partner && browser.m_practice_partner( browser.m_context, cm_maps[ screen->m_watch_map ].m_file, screen->m_watch_demo );
+			screen->m_chamber_list       = list;
+			if( !started )
+				screen->notice( "The chamber couldn't start with this partner" );
 		} else if( next == board_watch_after_leave ) {
 			const char* map    = cm_maps[ screen->m_watch_map ].m_file;
 			const bool  played = actions.m_watch_board( actions.m_context, map, screen->m_watch_demo );

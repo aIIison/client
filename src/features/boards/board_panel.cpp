@@ -64,11 +64,12 @@ namespace p2sr::boards {
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			char url[ 160 ];
-			row.m_you       = you;
-			row.m_has_video = video_url( entry, url, sizeof( url ) );
+			row.m_you = you;
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
-				row.m_has_demo[ runner ] = entry.m_runners[ runner ].m_demo_id > 0;
+				row.m_demos[ runner ]     = std::max< std::int64_t >( entry.m_runners[ runner ].m_demo_id, 0 );
+				row.m_has_demo[ runner ]  = row.m_demos[ runner ] > 0;
+				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
 				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( entry.m_runners[ runner ].m_profile ) )
 					row.m_ids[ runner ] = std::strtoull( entry.m_runners[ runner ].m_profile, nullptr, 10 );
 			}
@@ -127,18 +128,19 @@ namespace p2sr::boards {
 		return entry.m_runners[ 0 ].m_changelog_id > 0 ? &entry.m_runners[ 0 ] : nullptr;
 	}
 
-	bool video_url( const leaderboard::board_entry_t& entry, char* buffer, std::size_t size ) noexcept {
+	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return false;
 
 		buffer[ 0 ] = '\0';
-		for( std::int32_t runner = 0; runner < entry.m_runner_count && runner < 2; ++runner ) {
-			// "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
-			const char*       youtube = entry.m_runners[ runner ].m_youtube_id;
-			const std::size_t length  = id_length( youtube, '?' );
-			if( length == 0 )
-				continue;
+		if( runner >= 2 || static_cast< std::int32_t >( runner ) >= entry.m_runner_count )
+			return false;
 
+		// "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
+		const leaderboard::runner_t& who     = entry.m_runners[ runner ];
+		const char*                  youtube = who.m_youtube_id;
+		const std::size_t            length  = id_length( youtube, '?' );
+		if( length > 0 ) {
 			const char* rest = youtube + length;
 			if( rest[ 0 ] == '\0' ) {
 				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s", static_cast< int >( length ), youtube );
@@ -150,12 +152,9 @@ namespace p2sr::boards {
 			}
 		}
 
-		for( std::int32_t runner = 0; runner < entry.m_runner_count && runner < 2; ++runner ) {
-			const char* autorender = entry.m_runners[ runner ].m_autorender_id;
-			if( id_length( autorender, '\0' ) > 0 ) {
-				std::snprintf( buffer, size, "https://autorender.portal2.sr/videos/%s", autorender );
-				return true;
-			}
+		if( id_length( who.m_autorender_id, '\0' ) > 0 ) {
+			std::snprintf( buffer, size, "https://autorender.portal2.sr/videos/%s", who.m_autorender_id );
+			return true;
 		}
 
 		return false;

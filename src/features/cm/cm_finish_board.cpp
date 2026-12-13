@@ -1,5 +1,7 @@
 #include "cm_finish_board.h"
 
+#include "boards/board_panel.h"
+
 #include "display_format.h"
 #include "text.h"
 #include "ticks.h"
@@ -93,6 +95,7 @@ namespace p2sr::cm {
 		row.m_friend  = place.m_friend;
 		row.m_ticks   = place.m_ticks;
 		row.m_profile = place.m_profile;
+		row.m_entry   = place.m_entry;
 		if( place.m_entry >= 0 ) {
 			const auto& entry = entries[ static_cast< std::size_t >( place.m_entry ) ];
 			row.m_coop        = entry.m_runner_count > 1;
@@ -103,6 +106,8 @@ namespace p2sr::cm {
 				copy_text( row.m_runners[ side ], place.m_you && side == place.m_side ? "You" : runner.m_name );
 				row.m_runner_demo[ side ]     = runner.m_demo_id;
 				row.m_has_runner_demo[ side ] = runner.m_demo_id > 0;
+				char url[ 160 ];
+				row.m_has_runner_video[ side ] = boards::video_url( entry, static_cast< std::size_t >( side ), url, sizeof( url ) );
 			}
 			// a runner who is not a friend has a picture too: the row's is the first runner's.
 			if( !row.m_profile && !row.m_coop )

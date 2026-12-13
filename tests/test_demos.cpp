@@ -111,27 +111,6 @@ namespace p2sr::tests {
 			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
-		// the sign-on that gives the recording player their slot.
-		void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
-			std::vector< std::uint8_t > message( 64, 0 );
-			std::size_t                 at{ };
-			const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                    message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
-			};
-			put( 16, 6 );
-			put( 'H', 8 );
-			put( 'i', 8 );
-			put( 0, 8 );
-			put( 8, 6 );
-			at += 162;
-			put( slot, 8 );
-			put( players, 8 );
-
-			add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
-			std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
-		}
-
 		// #715: a coop demo whose packets came in clumps plays them at the
 		// server's pace, and one whose view moves once per pair of the server's
 		// ticks, with a packet every three, moves evenly too.

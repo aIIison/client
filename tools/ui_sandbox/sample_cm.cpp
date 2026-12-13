@@ -177,6 +177,10 @@ namespace p2sr::sandbox {
 
 	cm::cm_actions_t SampleChambers::actions( ) {
 		cm::cm_actions_t actions{ nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
+		// the sample knows every coop player's robot at once (#1100).
+		actions.m_partner_ready = []( void*, const char*, std::int64_t ) {
+			return cm::partner_ready_t::ready;
+		};
 		actions.m_practice_partner = &practice_partner;
 		actions.m_partner_offered  = []( void* ) {
             return true;
@@ -370,6 +374,9 @@ namespace p2sr::sandbox {
 					runner.m_demo_id               = 100000 + place;
 					entry.m_runners[ 1 ].m_demo_id = 200000 + place;
 					std::snprintf( entry.m_runners[ 1 ].m_profile, sizeof( entry.m_runners[ 1 ].m_profile ), "7656119800020%04d", static_cast< int >( place ) );
+					// some partners uploaded a video of their own (#1100).
+					if( place % 4 == 1 )
+						std::snprintf( entry.m_runners[ 1 ].m_youtube_id, sizeof( entry.m_runners[ 1 ].m_youtube_id ), "partner%04d", static_cast< int >( place ) );
 				}
 				if( place % 3 == 0 )
 					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );
@@ -467,15 +474,24 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	// as in the client: the run becomes the chosen one, then the chamber
-	// would start with its partner (#857).
-	bool SampleChambers::practice_partner( void* context, const char* map, std::int32_t row ) {
-		auto* sample = static_cast< SampleChambers* >( context );
-		if( !compare_run( context, map, row ) )
+	// as in the client: the player's run becomes the chosen one, then the
+	// chamber would start with them as the recorded partner (#857, #1100).
+	bool SampleChambers::practice_partner( void* context, const char* map, std::int64_t demo ) {
+		auto*       sample  = static_cast< SampleChambers* >( context );
+		const auto* entries = sample->m_boards.entries( map );
+		if( !entries || !sample->m_boards.compare_demo( map, demo ) )
 			return false;
 
+		sample->m_timer.set_comparison( timer::comparison_t::board_run );
+		const char* name = "this player";
+		for( const leaderboard::board_entry_t& entry : *entries ) {
+			for( const leaderboard::runner_t& runner : entry.m_runners ) {
+				if( runner.m_demo_id == demo )
+					name = runner.m_name;
+			}
+		}
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would start %s with this run's recorded partner now", map );
+		std::snprintf( text, sizeof( text ), "The game would start %s with %s as the recorded partner now", map, name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}
@@ -497,18 +513,18 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleChambers::watch_video( void* context, const char* map, std::int32_t row ) {
+	bool SampleChambers::watch_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
 		auto*       sample  = static_cast< SampleChambers* >( context );
 		const auto* entries = sample->m_boards.entries( map );
-		if( !entries || row < 0 || static_cast< std::size_t >( row ) >= entries->size( ) )
+		if( !entries || row < 0 || static_cast< std::size_t >( row ) >= entries->size( ) || runner < 0 || runner > 1 )
 			return false;
 
 		const boards::board_row_t picked = boards::entry_row( ( *entries )[ static_cast< std::size_t >( row ) ], row );
-		if( !picked.m_has_video )
+		if( !picked.m_has_video[ runner ] )
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", picked.m_name );
+		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", picked.m_coop ? picked.m_runners[ runner ] : picked.m_name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}

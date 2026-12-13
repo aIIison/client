@@ -72,9 +72,9 @@ namespace p2sr::sandbox {
 		static bool          set_feature( void* context, feature_t which, int value );
 		static void          panel( void* context, const char* map, boards::board_panel_t& panel );
 		static bool          watch_run( void* context, const char* map, std::int32_t row, std::int32_t runner );
-		static bool          watch_video( void* context, const char* map, std::int32_t row );
+		static bool          watch_video( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		static bool          compare_run( void* context, const char* map, std::int32_t row );
-		static bool          practice_partner( void* context, const char* map, std::int32_t row );
+		static bool          practice_partner( void* context, const char* map, std::int64_t demo );
 		static std::uint32_t revision( void* context );
 		static bool          pending( void* context, const char* map, bool changes );
 		static std::size_t   history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity );

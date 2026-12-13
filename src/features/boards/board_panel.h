@@ -31,11 +31,12 @@ namespace p2sr::boards {
 		std::int32_t  m_place;  // the board place, from 1
 		bool          m_you;    // the player's own place
 		bool          m_coop;
-		bool          m_roles;          // coop: the first runner is blue, the second orange
-		bool          m_has_demo[ 2 ];  // each runner's own
-		bool          m_friends[ 2 ];   // each runner is a Steam friend (the panel fills it; the board doesn't know)
-		bool          m_has_video;      // a runner has a YouTube or autorender video
-		bool          m_compared;       // the timer's splits compare against this run (#304)
+		bool          m_roles;           // coop: the first runner is blue, the second orange
+		std::int64_t  m_demos[ 2 ];      // each runner's demo id; 0 for none
+		bool          m_has_demo[ 2 ];   // each runner's own
+		bool          m_friends[ 2 ];    // each runner is a Steam friend (the panel fills it; the board doesn't know)
+		bool          m_has_video[ 2 ];  // each runner's own YouTube or autorender video (#1100)
+		bool          m_compared;        // the timer's splits compare against this run (#304)
 	};
 
 	// what the panel shows for one chamber.
@@ -82,10 +83,10 @@ namespace p2sr::boards {
 	// the boards may have segments for. null for none.
 	const leaderboard::runner_t* demo_runner( const leaderboard::board_entry_t& entry ) noexcept;
 
-	// the run's video page: YouTube when a runner uploaded one (with its
-	// start time), else the autorender. false, with an empty buffer, when
-	// there is none or an id holds anything but an id's characters.
-	bool video_url( const leaderboard::board_entry_t& entry, char* buffer, std::size_t size ) noexcept;
+	// a runner's video page (#1100): YouTube when they uploaded one (with
+	// its start time), else their autorender. false, with an empty buffer,
+	// when there is none or an id holds anything but an id's characters.
+	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer, std::size_t size ) noexcept;
 
 	// the board tab's line about the board (#876): "2311 runs on the
 	// board", "2311 runs, none of them yours", or "Load a map once to show

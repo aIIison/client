@@ -64,6 +64,28 @@ namespace p2sr::tests {
 		bytes.insert( bytes.end( ), static_cast< std::size_t >( body_size ), 0xAB );
 	}
 
+	// the sign-on that gives the recording player their slot: in a coop
+	// demo, slot 0 of 2 recorded blue and slot 1 orange.
+	inline void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
+		std::vector< std::uint8_t > message( 64, 0 );
+		std::size_t                 at{ };
+		const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
+            for( std::size_t bit = 0; bit < count; ++bit, ++at )
+                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+		};
+		put( 16, 6 );
+		put( 'H', 8 );
+		put( 'i', 8 );
+		put( 0, 8 );
+		put( 8, 6 );
+		at += 162;
+		put( slot, 8 );
+		put( players, 8 );
+
+		add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
+		std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+	}
+
 	// a packet that starts with the server's tick.
 	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& origin ) {
 		add_packet( bytes, 2, tick, origin, 8 );

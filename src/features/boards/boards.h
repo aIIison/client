@@ -196,6 +196,18 @@ namespace p2sr::boards {
 		// runs_revision( ) moves. nothing while none failed.
 		void retry_partner_demo( );
 
+		// which robot the runner of a coop board run with this demo played
+		// (#1100): ready with robot set when the board says, or once a
+		// download of that demo said; asking for a run the board doesn't say
+		// it for starts that download (one at a time), so downloading, then
+		// revision( ) moves when it ends. otherwise unknown (no such coop
+		// run), offline, download_failed or unreadable (the demo doesn't
+		// say either).
+		run_status_t demo_robot( const char* map, std::int64_t demo, robot_t& robot );
+		// Compare against the run with this demo, as compare does for its
+		// place; false without one.
+		bool compare_demo( const char* map, std::int64_t demo );
+
 		// tests (-p2sr_test only): the runner of a place (into the entries)
 		// of a loaded board becomes "you", as if the game ran as them; not
 		// saved. false for a bad place.
@@ -230,8 +242,9 @@ namespace p2sr::boards {
 		// other demo.
 		std::int32_t watched_ticks( const char* path ) const;
 
-		// Watch video on a board place: opens its page in the browser.
-		bool watch_video( const char* map, std::int32_t row );
+		// Watch video on a board place: opens that runner's video page in
+		// the browser (#1100).
+		bool watch_video( const char* map, std::int32_t row, std::int32_t runner );
 
 		void cancel_download( );
 
@@ -426,5 +439,6 @@ namespace p2sr::boards {
 
 		demo_slot_t m_ghost_demo;         // the raced run's, for the ghost (#360, #371)
 		demo_slot_t m_partner_demo[ 2 ];  // the recorded partner's (#797), blue's and orange's
+		demo_slot_t m_role_demo;          // read to learn who was which robot in an older coop run (#1100)
 	};
 }

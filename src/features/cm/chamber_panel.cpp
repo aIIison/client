@@ -43,7 +43,8 @@ namespace p2sr::cm {
 		    { "partner_avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 1 ] ), sizeof( boards::board_row_t::m_avatars[ 1 ] ) },
 		    { "has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 1 ] ), 0 },
-		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
+		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video[ 0 ] ), 0 },
+		    { "partner_has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video[ 1 ] ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};
 
@@ -72,10 +73,12 @@ namespace p2sr::cm {
 		constexpr auto first_row = static_cast< std::int32_t >( panel_focus_t::board_row );
 
 		// a board row's buttons left to right: a single runner's Compare,
-		// Watch and Video; a coop run's players' Watch, then Compare, Video
-		// and Practice with this partner.
+		// Watch and Video; each of a coop run's players' Watch, Video and
+		// Practice with this partner (#1100), then the run's one Compare.
 		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch, board_button_t::video };
-		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::watch_partner, board_button_t::compare, board_button_t::video, board_button_t::practice };
+		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::video, board_button_t::practice,
+		                                       board_button_t::watch_partner, board_button_t::video_partner, board_button_t::practice_partner,
+		                                       board_button_t::compare };
 
 		// the entries a choice setting offers now: its list ends early at a null id.
 		std::size_t offered( const setting_info_t& info ) noexcept {
@@ -225,8 +228,9 @@ namespace p2sr::cm {
 		} );
 		event( "watch_video", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) )
-				static_cast< ChamberPanel* >( context )->watch_video( row );
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< ChamberPanel* >( context )->watch_video( row, runner );
 		} );
 		event( "compare_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -235,8 +239,9 @@ namespace p2sr::cm {
 		} );
 		event( "practice_partner", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
-			if( argument_number( arguments, count, row ) )
-				static_cast< ChamberPanel* >( context )->practice_partner( row );
+			std::int32_t runner{ };
+			if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
+				static_cast< ChamberPanel* >( context )->practice_partner( row, runner );
 		} );
 		event( "scroll_panel", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        panel = static_cast< ChamberPanel* >( context );
@@ -260,15 +265,16 @@ namespace p2sr::cm {
 
 	void ChamberPanel::unbind( ) {
 		m_dropdown.close( );
-		m_sources = { };
-		m_model   = invalid_model;
-		m_index   = -1;
-		m_tab     = static_cast< std::int32_t >( panel_tab_t::runs );
-		m_focus   = static_cast< std::int32_t >( panel_focus_t::none );
-		m_detail  = { };
-		m_panel   = { };
-		m_window  = { };
-		m_fresh   = true;
+		m_sources       = { };
+		m_model         = invalid_model;
+		m_index         = -1;
+		m_tab           = static_cast< std::int32_t >( panel_tab_t::runs );
+		m_focus         = static_cast< std::int32_t >( panel_focus_t::none );
+		m_detail        = { };
+		m_panel         = { };
+		m_window        = { };
+		m_fresh         = true;
+		m_practice_demo = 0;
 		m_avatars.release( );
 		m_avatars.set_source( nullptr, nullptr );
 		m_stats.unbind( );
@@ -281,7 +287,8 @@ namespace p2sr::cm {
 		if( chamber != m_index ) {
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
-			m_fresh = true;
+			m_fresh         = true;
+			m_practice_demo = 0;
 		}
 		m_index = chamber;
 		build( );
@@ -326,7 +333,7 @@ namespace p2sr::cm {
 			m_fresh = false;
 			jump_to( m_panel.m_own >= 0 ? m_panel.m_own : 0, false );
 		}
-		m_can_practice = actions.m_practice_partner && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
+		m_can_practice = actions.m_practice_partner && actions.m_partner_ready && actions.m_partner_offered && actions.m_partner_offered( actions.m_context );
 		m_board_coop   = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
 
 		// a focused place the board no longer has goes to its last, and its
@@ -414,6 +421,8 @@ namespace p2sr::cm {
 			return false;
 
 		build( );
+		if( m_practice_demo > 0 )
+			start_practice( m_practice_demo );
 		return true;
 	}
 
@@ -728,9 +737,13 @@ namespace p2sr::cm {
 		case board_button_t::watch_partner:
 			return row.m_coop && row.m_has_demo[ 1 ];
 		case board_button_t::video:
-			return row.m_has_video;
+			return row.m_has_video[ 0 ];
+		case board_button_t::video_partner:
+			return row.m_coop && row.m_has_video[ 1 ];
 		case board_button_t::practice:
-			return row.m_coop && m_can_practice && ( row.m_has_demo[ 0 ] || row.m_has_demo[ 1 ] );
+			return row.m_coop && m_can_practice && row.m_has_demo[ 0 ];
+		case board_button_t::practice_partner:
+			return row.m_coop && m_can_practice && row.m_has_demo[ 1 ];
 		default:
 			return false;
 		}
@@ -767,10 +780,16 @@ namespace p2sr::cm {
 			watch_run( place, 1 );
 			break;
 		case board_button_t::video:
-			watch_video( place );
+			watch_video( place, 0 );
+			break;
+		case board_button_t::video_partner:
+			watch_video( place, 1 );
 			break;
 		case board_button_t::practice:
-			practice_partner( place );
+			practice_partner( place, 0 );
+			break;
+		case board_button_t::practice_partner:
+			practice_partner( place, 1 );
 			break;
 		default:
 			break;
@@ -844,13 +863,43 @@ namespace p2sr::cm {
 		return chosen;
 	}
 
-	// the run is the one the partner plays, and the chamber starts with it.
-	bool ChamberPanel::practice_partner( std::int32_t row ) {
+	// the run is the one the partner plays, with this runner as the
+	// partner, and the chamber starts with it.
+	bool ChamberPanel::practice_partner( std::int32_t row, std::int32_t runner ) {
+		const boards::board_row_t* bound = bound_row( row );
+		if( !bound || runner < 0 || runner > 1 || !bound->m_coop ) {
+			notice( "The chamber couldn't start with this partner" );
+			return false;
+		}
+
+		m_practice_demo = 0;
+		return start_practice( bound->m_demos[ runner ] );
+	}
+
+	// an older run doesn't say which robot each player was: practice waits
+	// for their demo to say (update asks again as the boards answer).
+	bool ChamberPanel::start_practice( std::int64_t demo ) {
 		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_index < 0 || !m_can_practice )
+		const bool          waited  = m_practice_demo == demo;
+		m_practice_demo             = 0;
+		if( m_index < 0 || !m_can_practice || !actions.m_partner_ready || demo <= 0 )
 			return false;
 
-		const bool started = actions.m_practice_partner( actions.m_context, cm_maps[ m_index ].m_file, row );
+		const char* map = cm_maps[ m_index ].m_file;
+		switch( actions.m_partner_ready( actions.m_context, map, demo ) ) {
+		case partner_ready_t::ready:
+			break;
+		case partner_ready_t::waiting:
+			m_practice_demo = demo;
+			if( !waited )
+				notice( "Reading this player's demo to see which robot they were" );
+			return false;
+		default:
+			notice( "Couldn't tell which robot this player was" );
+			return false;
+		}
+
+		const bool started = actions.m_practice_partner( actions.m_context, map, demo );
 		if( !started )
 			notice( "The chamber couldn't start with this partner" );
 		read_comparison( );
@@ -859,12 +908,12 @@ namespace p2sr::cm {
 		return started;
 	}
 
-	bool ChamberPanel::watch_video( std::int32_t row ) {
+	bool ChamberPanel::watch_video( std::int32_t row, std::int32_t runner ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		if( m_index < 0 || !actions.m_watch_video )
 			return false;
 
-		if( !actions.m_watch_video( actions.m_context, cm_maps[ m_index ].m_file, row ) ) {
+		if( !actions.m_watch_video( actions.m_context, cm_maps[ m_index ].m_file, row, runner ) ) {
 			notice( "The video couldn't be opened" );
 			return false;
 		}
