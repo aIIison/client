@@ -162,6 +162,19 @@ namespace p2sr::settings {
 		// a locked section's note, once under its heading; its rows only fade.
 		static void heading_state( void* context, const char* section, char* note, std::size_t size );
 
+		// the feature a setting belongs to without being its row (#1102): a
+		// tool's row and its tuning; feature_t::count for none.
+		static feature_t owner_of( const char* setting ) noexcept;
+		// a practice_only feature's setting, in Run mode: locked.
+		bool practice_locked( setting_id_t setting ) const;
+		// the Settings sections (not the Session settings panel's) that
+		// hold a practice_only feature's settings, at most capacity of them:
+		// each gets a note and Switch to Practice in Run mode.
+		static constexpr std::size_t max_practice_sections{ 4 };
+		std::size_t                  practice_sections( const char** sections, std::size_t capacity ) const;
+		// the player is in Run mode (no mode source: Run).
+		bool run_mode( ) const;
+
 		// whether a player gets a setting for this row: every row but the
 		// ones that switch off the client's own way into its menus.
 		static bool listed( feature_t which ) noexcept;

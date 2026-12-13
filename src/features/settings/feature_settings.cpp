@@ -1,6 +1,7 @@
 #include "feature_settings.h"
 
 #include "game_options/cvar_rows.h"
+#include "settings_layout.h"
 #include "settings_model.h"
 #include "text.h"
 
@@ -118,6 +119,39 @@ namespace p2sr::settings {
 		};
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
+
+		// the settings that belong to a feature without being its on/off
+		// row (#1102): its tool row (session_rows.h) and its tuning. A
+		// practice_only feature's are locked in Run mode, as its row is.
+		struct owned_setting_t {
+			const char* m_setting;
+			feature_t   m_feature;
+		};
+
+		constexpr owned_setting_t owned_settings[]{
+		    { "tool_noclip", feature_t::noclip },
+		    { "tool_timescale", feature_t::timescale },
+		    { "practice_timescale", feature_t::timescale },
+		    { "savestate_slot", feature_t::savestates },
+		    { "bookmark_slot", feature_t::teleports },
+		    { "guest_bookmarks", feature_t::teleports },
+		    { "tool_segment_loop", feature_t::segment_loops },
+		    { "split_loop_start", feature_t::segment_loops },
+		    { "split_loop_end", feature_t::segment_loops },
+		    { "ehm_slot", feature_t::custom_ehm },
+		    { "ehm_serial", feature_t::custom_ehm },
+		    { "trigger_view_every_trigger", feature_t::trigger_view },
+		    { "tool_recorded_partner", feature_t::recorded_partner },
+		    { "recorded_partner_robot", feature_t::recorded_partner },
+		    { "recorded_partner_reach", feature_t::recorded_partner },
+		    { "recorded_partner_cue", feature_t::recorded_partner },
+		    { "recorded_partner_pings", feature_t::recorded_partner },
+		    { "recorded_partner_wait", feature_t::recorded_partner },
+		    { "recorded_partner_skip", feature_t::recorded_partner },
+		};
+
+		// once under a Settings section with practice-only rows, in Run mode.
+		constexpr const char practice_note[]{ "These work in Practice mode. In Run mode they keep their values and can't be changed." };
 
 		// what the config keeps a pointer to for as long as it lives: the
 		// setting names ("feature_<row>") and the descriptions (the row's own,
@@ -448,8 +482,59 @@ namespace p2sr::settings {
 
 	void FeatureSettings::heading_state( void* context, const char* section, char* note, std::size_t size ) {
 		const auto& self = *static_cast< const FeatureSettings* >( context );
-		if( self.m_locked_section && section && std::strcmp( section, self.m_locked_section ) == 0 )
+		if( self.m_locked_section && section && std::strcmp( section, self.m_locked_section ) == 0 ) {
 			copy_text( note, size, self.m_locked_note );
+			return;
+		}
+		// Run mode locks a Settings section's practice-only rows (#1102); the
+		// Session settings panel says so once at its top instead.
+		if( self.m_installed && self.run_mode( ) ) {
+			const char*       sections[ max_practice_sections ]{ };
+			const std::size_t count = self.practice_sections( sections, max_practice_sections );
+			for( std::size_t index = 0; section && index < count; ++index ) {
+				if( std::strcmp( sections[ index ], section ) == 0 )
+					copy_text( note, size, practice_note );
+			}
+		}
+	}
+
+	feature_t FeatureSettings::owner_of( const char* setting ) noexcept {
+		for( const owned_setting_t& owned : owned_settings ) {
+			if( setting && std::strcmp( owned.m_setting, setting ) == 0 )
+				return owned.m_feature;
+		}
+
+		return feature_t::count;
+	}
+
+	bool FeatureSettings::run_mode( ) const {
+		return !m_sources.m_mode || m_sources.m_mode( m_sources.m_context ) == run_mode_t::run;
+	}
+
+	bool FeatureSettings::practice_locked( setting_id_t setting ) const {
+		const setting_info_t* info  = m_installed ? m_config->info( setting ) : nullptr;
+		const feature_t       owner = info ? owner_of( info->m_name ) : feature_t::count;
+		return owner != feature_t::count && feature_info( owner ).m_run_status == run_status_t::practice_only && run_mode( );
+	}
+
+	std::size_t FeatureSettings::practice_sections( const char** sections, std::size_t capacity ) const {
+		std::size_t count{ };
+		for( const owned_setting_t& owned : owned_settings ) {
+			const setting_id_t    setting = m_installed ? m_config->find( owned.m_setting ) : invalid_setting;
+			const setting_info_t* info    = setting != invalid_setting ? m_config->info( setting ) : nullptr;
+			if( !info || feature_info( owned.m_feature ).m_run_status != run_status_t::practice_only )
+				continue;
+			const char* section = shown_section( *info );
+			if( section_page( section ) == session_page )
+				continue;
+			bool listed = false;
+			for( std::size_t index = 0; index < count && !listed; ++index )
+				listed = std::strcmp( sections[ index ], section ) == 0;
+			if( !listed && count < capacity )
+				sections[ count++ ] = section;
+		}
+
+		return count;
 	}
 
 	const char* FeatureSettings::section_lock( feature_t which ) const noexcept {
@@ -634,7 +719,9 @@ namespace p2sr::settings {
 
 		const feature_t which = self.feature_of( setting );
 		if( which == feature_t::count ) {
-			if( section_locked( ) )
+			// a practice-only tool's own row or tuning (#1102): locked in Run
+			// mode, keeping its value; its section or panel says why once.
+			if( section_locked( ) || self.practice_locked( setting ) )
 				return true;
 			const setting_info_t* info = self.m_config->info( setting );
 			// a row that follows another says so while that one is off.

@@ -144,6 +144,13 @@ namespace p2sr::settings {
 		using open_fn_t = bool ( * )( void* context );
 		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
+		// a tool's row (SettingsModel::set_row_tool, #1102) on the list and
+		// the game pages' rows. false for a full table.
+		bool set_row_tool( const row_tool_t& tool );
+		// a tool's state changed without its row (its bind ran): the rows
+		// show it. Each frame while a page with tool rows shows.
+		void refresh_tools( );
+
 		// a picture under the heading of the section with this label
 		// (SettingsModel::set_heading_image): the Crosshair section's live
 		// preview (#774). an empty source takes it away.

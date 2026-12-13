@@ -71,7 +71,11 @@ namespace p2sr::settings {
 		constexpr moved_t moved_settings[]{
 		    // rows that leave Settings for the Session settings panel (#1079).
 		    { "feature_funnel_into_portals", "Gameplay" },
+		    { "tool_noclip", "Gameplay" },
+		    { "tool_timescale", "Gameplay" },
 		    { "practice_timescale", "Gameplay" },
+		    { "tool_segment_loop", "Gameplay" },
+		    { "tool_recorded_partner", "Gameplay" },
 		    { "savestate_slot", "Savestates & bookmarks" },
 		    { "bookmark_slot", "Savestates & bookmarks" },
 		    { "feature_triggers", "Custom splits" },

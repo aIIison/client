@@ -121,6 +121,8 @@ namespace p2sr::settings {
 	void SessionPanel::on_frame( void* context, const frame_event_t& event ) {
 		auto& panel = panel_of( context );
 		panel.refresh_mode( true );
+		// a tool's bind ran while the panel shows: its row follows (#1102).
+		panel.m_sources.m_settings->refresh_tools( );
 		if( map_started( event ) && ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )
 			return;
 

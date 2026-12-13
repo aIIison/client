@@ -14,6 +14,17 @@
 #include <vector>
 
 namespace p2sr {
+	// a coop map with a recorded partner (#797): Solo Co-op even beside a
+	// partner, always in challenge mode (#833).
+	bool Client::start_partner( const char* map ) {
+		set_mode( run_mode_t::practice );
+		if( !m_recorded_partner.arm( map ) )
+			return false;
+		if( start_solo_coop( map, true ) )
+			return true;
+		m_recorded_partner.stop( );
+		return false;
+	}
 
 	void Client::install_menus( ) {
 		// the main menu shows whenever the game is at its own menu (#16 stops
@@ -143,17 +154,8 @@ namespace p2sr {
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
-		// a coop map with a recorded partner (#797): Solo Co-op even beside
-		// a partner, always in challenge mode (#833).
 		static constexpr auto start_partner = []( void* context, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
-			client.set_mode( run_mode_t::practice );
-			if( !client.m_recorded_partner.arm( map ) )
-				return false;
-			if( client.start_solo_coop( map, true ) )
-				return true;
-			client.m_recorded_partner.stop( );
-			return false;
+			return static_cast< Client* >( context )->start_partner( map );
 		};
 		// offered in run mode too: starting it switches to practice.
 		static constexpr auto partner_offered = []( void* context ) {

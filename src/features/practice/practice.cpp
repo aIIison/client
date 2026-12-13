@@ -63,8 +63,16 @@ namespace p2sr::practice {
 		                                          setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
 		m_savestate_slot_setting = find_or_add( { savestate_slot_setting, "client", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.",
 		                                          setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
-		m_timescale_setting      = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.",
-		                                          setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+		// #1102: the tools' rows, on the Session settings panel.
+		m_tool_settings[ 0 ] = find_or_add( { noclip_row_setting, "client", "Practice", "Noclip", "Flies through walls and floors while on. The same as the Noclip bind.",
+		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		m_tool_settings[ 1 ] = find_or_add( { timescale_row_setting, "client", "Practice", "Timescale", "Plays at the Practice timescale while on. The same as the Timescale bind.",
+		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		m_timescale_setting  = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.",
+		                                      setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+		m_tool_settings[ 2 ] = find_or_add( { loop_row_setting, "client", "Practice", "Loop between splits",
+		                                      "Plays the segment from the Loop start split to the Loop end split over and over while on. The same as the Loop between splits bind.",
+		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 		// #309: the loop between two split zones, picked from the map's
 		// split set (the lists change with the map, see refresh_zones).
 		setting_info_t zone{ split_loop_start_setting, "client", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.",
@@ -90,7 +98,8 @@ namespace p2sr::practice {
 		                                           "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", setting_type_t::toggle,
 		                                           1.0, 0.0, 1.0, nullptr } );
 		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting,
-		                               m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_guest_bookmarks_setting };
+		                               m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_guest_bookmarks_setting,
+		                               m_tool_settings[ 0 ], m_tool_settings[ 1 ], m_tool_settings[ 2 ] };
 		for( const setting_id_t setting : settings )
 			ok = ok && setting != invalid_setting;
 		m_installed = true;
@@ -716,6 +725,11 @@ namespace p2sr::practice {
 	void Practice::noclip_action( void* context ) {
 		const char* arguments[ 1 ]{ "p2sr_noclip" };
 		static_cast< Practice* >( context )->noclip( 1, arguments, &action_say, context );
+	}
+
+	bool Practice::timescaled( ) const {
+		float current = 1.0f;
+		return m_installed && m_sources.m_cvar( m_sources.m_context, "host_timescale", current ) && !( current > 0.999f && current < 1.001f );
 	}
 
 	// normal speed when the game runs at another, else the practice timescale.

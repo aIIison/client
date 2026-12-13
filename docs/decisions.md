@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Tools that act when used get rows that do what their bind does
+**Decision:** The maintainer clarified #1089: the tools that act only when used (noclip,
+timescale, segment loops, the recorded partner, savestates, bookmarks, custom EHM, the trigger
+editor) keep a menu control, so a player can use them with nothing bound. Each control shows the
+tool's live state and runs the same action as its bind; no "feature enabled" setting comes back.
+Separately, everything that only works in Practice is greyed out outside Practice, in Session
+settings and in Settings: dimmed, inert, value kept, with one note per section or panel and a
+Switch to Practice button.
+**Means:** #1102: `SettingsModel::set_row_tool` gives a row a tool's state and action (a toggle)
+or icon buttons beside it (Save and Load on the slot rows, Set on the EHM serial). The tool
+toggles' settings (`tool_*`) are only the rows' places and are never read. A setting that belongs
+to a `practice_only` feature without being its row is listed in `FeatureSettings`'
+`owned_settings` and locks in Run mode with its feature; each Settings section holding some gets
+the note and Switch to Practice on its heading.
+
 ### 2026-12-12 · maintainer · Every board scrolls the whole board, pictures paced
 **Decision:** Every board list scrolls through all the runs the client has cached, through the
 same row window the finish screen uses; no screen keeps a top ten plus the player's neighbours.

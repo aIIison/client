@@ -62,7 +62,12 @@ namespace p2sr::sandbox {
 		    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly", "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.", true ),
 		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
+		    // the tools' rows (#1102), as Practice and RecordedPartner add them.
+		    toggle( "tool_noclip", "client", "Practice", "Noclip", "Flies through walls and floors while on. The same as the Noclip bind.", false ),
+		    toggle( "tool_timescale", "client", "Practice", "Timescale", "Plays at the Practice timescale while on. The same as the Timescale bind.", false ),
 		    number( "practice_timescale", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
+		    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits", "Plays the segment from the Loop start split to the Loop end split over and over while on. The same as the Loop between splits bind.", false ),
+		    toggle( "tool_recorded_partner", "client", "Practice", "Recorded partner", "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.", false ),
 		    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks", "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", true ),
 		    choice( "split_loop_start", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.", "first", zones, std::size( zones ) ),
 		    choice( "split_loop_end", "Practice", "Loop end split", "The split zone that ends a pass of Loop between splits.", "next", zones, std::size( zones ) ),
@@ -120,6 +125,27 @@ namespace p2sr::sandbox {
 
 	// the sandbox rows' mode is the Practice mode this stands for (--session practice).
 	static bool sample_practice = true;
+
+	namespace {
+		// the tools' pretend state: noclip on, the others off; a click switches them.
+		bool sample_tools[ 4 ]{ true, false, false, false };
+	}
+
+	void add_sample_tool_rows( settings::SettingsScreen& screen ) {
+		const char* const names[ 4 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner" };
+		for( std::size_t index = 0; index < 4; ++index ) {
+			settings::row_tool_t tool{ names[ index ] };
+			tool.m_context = &sample_tools[ index ];
+			tool.m_state   = []( void* context ) { return *static_cast< bool* >( context ); };
+			tool.m_act     = []( void* context, std::int32_t ) { *static_cast< bool* >( context ) = !*static_cast< bool* >( context ); };
+			screen.set_row_tool( tool );
+		}
+		// the buttons' tools act in the game only.
+		const auto none = []( void*, std::int32_t ) {};
+		screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
+		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
+		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
+	}
 
 	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice ) {
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).

@@ -5,6 +5,8 @@
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
 #include "recorded_partner/view_check.h"
+#include "settings/settings_layout.h"
+#include "settings/settings_model.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
@@ -190,6 +192,117 @@ namespace p2sr::tests {
 			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switched off or couldn't start in this game session" );
 			practice.remove( );
 			return run && loaded && guest && off;
+		}
+
+		// the row a toggle shows, by its setting's name.
+		const settings::row_t* tool_row( settings::SettingsModel& model, const char* name, const Config& config ) {
+			const setting_id_t setting = config.find( name );
+			model.show_page( settings::session_page_id );
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
+					return &model.rows( )[ index ];
+			}
+			return nullptr;
+		}
+
+		// #1102: the Session settings rows of noclip, timescale, bookmarks,
+		// savestates and custom EHM do what the binds do, through the same
+		// Practice actions, and show what a bind did.
+		bool test_practice_tool_rows( ) {
+			TempFolder    folder{ "tool_rows" };
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_state.m_player    = player_at( 5, 6, 7 );
+			engine.m_mode              = run_mode_t::practice;
+			engine.m_cheats            = 1;
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_savestates       = folder.path( );
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			settings::SettingsModel model( config, true );
+			settings::row_tool_t    noclip{ practice::noclip_row_setting };
+			noclip.m_state = []( void* context ) { return static_cast< Practice* >( context )->noclipping( ); };
+			noclip.m_act   = []( void* context, std::int32_t ) { static_cast< Practice* >( context )->action( "noclip" ); };
+			settings::row_tool_t timescale{ practice::timescale_row_setting };
+			timescale.m_state = []( void* context ) { return static_cast< Practice* >( context )->timescaled( ); };
+			timescale.m_act   = []( void* context, std::int32_t ) { static_cast< Practice* >( context )->action( "timescale" ); };
+			settings::row_tool_t bookmarks{ practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
+			bookmarks.m_act = []( void* context, std::int32_t action ) { static_cast< Practice* >( context )->action( action == 0 ? "save_bookmark" : "load_bookmark" ); };
+			settings::row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
+			savestates.m_act = []( void* context, std::int32_t action ) { static_cast< Practice* >( context )->action( action == 0 ? "save_savestate" : "load_savestate" ); };
+			settings::row_tool_t loop{ practice::loop_row_setting };
+			loop.m_state = []( void* context ) { return static_cast< Practice* >( context )->looping( ); };
+			loop.m_act   = []( void* context, std::int32_t ) { static_cast< Practice* >( context )->action( "loop_splits" ); };
+			settings::row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" }, { "Set slot serial" } };
+			serial.m_act = []( void* context, std::int32_t ) { static_cast< Practice* >( context )->action( "slot_serial" ); };
+			bool ok      = true;
+			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &loop, &serial } ) {
+				tool->m_context = &practice;
+				ok              = ok && model.set_row_tool( *tool );
+			}
+			const setting_id_t noclip_row    = config.find( practice::noclip_row_setting );
+			const setting_id_t timescale_row = config.find( practice::timescale_row_setting );
+			const setting_id_t slot_row      = config.find( practice::bookmark_slot_setting );
+
+			// noclip: the row runs the bind's commands and shows it on; the
+			// bind switches it off and the row follows.
+			const settings::row_t* row = tool_row( model, practice::noclip_row_setting, config );
+			ok                         = ok && row && row->m_tool && !row->m_on && row->m_actions == 0;
+			ok                         = ok && model.toggle( noclip_row ) && engine.m_commands == std::vector< std::string >{ "noclip 1" } && practice.noclipping( );
+			row                        = tool_row( model, practice::noclip_row_setting, config );
+			ok                         = ok && row && row->m_on && !row->m_changed && !model.tools_changed( );
+			ok                         = ok && practice.action( "noclip" ) && !practice.noclipping( ) && model.tools_changed( );
+			model.rebuild( );
+			row = tool_row( model, practice::noclip_row_setting, config );
+			ok  = ok && row && !row->m_on && config.saved( noclip_row ) == 0.0;
+
+			// timescale: the row switches to the practice timescale and back,
+			// and shows the game's speed whoever set it.
+			engine.m_commands.clear( );
+			ok                 = ok && model.toggle( timescale_row ) && engine.m_commands == std::vector< std::string >{ "host_timescale 0.500" };
+			engine.m_timescale = 0.5f;
+			ok                 = ok && model.tools_changed( );
+			model.rebuild( );
+			row                = tool_row( model, practice::timescale_row_setting, config );
+			ok                 = ok && row && row->m_on && model.on( timescale_row );
+			ok                 = ok && practice.action( "timescale" ) && engine.m_commands.back( ) == "host_timescale 1.000";
+			engine.m_timescale = 1.0f;
+			ok                 = ok && model.tools_changed( );
+
+			// bookmarks: Save and Load beside the slot row, as the binds.
+			row                     = tool_row( model, practice::bookmark_slot_setting, config );
+			ok                      = ok && row && row->m_actions == 2 && std::strcmp( row->m_action_icon0, "/p2sr/theme/icons/save.tga" ) == 0 && std::strcmp( row->m_action_tip1, "Load bookmark" ) == 0;
+			ok                      = ok && model.act( slot_row, 0 );
+			engine.m_state.m_player = player_at( 50, 60, 70 );
+			ok                      = ok && model.act( slot_row, 1 ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5;
+			// a slot row's own value still steps, and it keeps its Reset.
+			ok = ok && model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 && model.changed_from_default( slot_row ) && !model.act( slot_row, 2 );
+
+			// savestates: Save and Load run the game's save and load of the slot.
+			const setting_id_t savestate_row = config.find( practice::savestate_slot_setting );
+			ok                               = ok && model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "save p2sr_savestate_1";
+
+			// segment loop: the row shows what the bind does; without split
+			// zones on this map both refuse and the row stays off.
+			const setting_id_t loop_row = config.find( practice::loop_row_setting );
+			ok                          = ok && model.toggle( loop_row ) && !practice.looping( ) && !model.on( loop_row ) && practice.action( "loop_splits" ) && !model.tools_changed( );
+
+			// custom EHM: Set beside the serial, the bind's command.
+			ok = ok && model.act( config.find( practice::ehm_serial_setting ), 0 ) && engine.m_commands.back( ) == "p2sr_slot_serial 0 16384" &&
+			     !model.act( config.find( practice::ehm_serial_setting ), 1 );
+
+			// Run mode refuses the rows as it does the binds.
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			engine.m_mode = run_mode_t::run;
+			engine.m_commands.clear( );
+			model.toggle( noclip_row );
+			ok = ok && engine.m_commands.empty( ) && !practice.noclipping( );
+			practice.remove( );
+			return ok;
 		}
 
 		// #1040: a coop guest's bookmarks go through its P2SR host. the guest
@@ -1882,6 +1995,7 @@ namespace p2sr::tests {
 		    { "practice guest bookmarks", test_practice_guest_bookmarks },
 		    { "practice mode cheats", test_practice_mode_cheats },
 		    { "practice tools cheats", test_practice_cheats },
+		    { "practice tool rows", test_practice_tool_rows },
 		    { "practice guest noclip", test_practice_guest_noclip },
 		    { "practice host holds cheats", test_practice_host_holds_cheats },
 		    { "practice tools segment", test_practice_segment },

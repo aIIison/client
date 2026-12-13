@@ -401,6 +401,7 @@ namespace p2sr::sandbox {
 			};
 			if( !m_pause.start( m_options.m_badge, false, false ) )
 				std::printf( "the pause menu couldn't start\n" );
+			add_sample_tool_rows( m_settings );
 			if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 				std::printf( "the Session settings panel couldn't start\n" );
 		} else if( m_options.m_pause ) {
@@ -452,6 +453,14 @@ namespace p2sr::sandbox {
 			};
 			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
 			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
+			// Run mode: each section of practice-only rows offers Practice (#1102).
+			const char*       practice_sections[ settings::FeatureSettings::max_practice_sections ]{ };
+			const std::size_t practice_count = m_feature_settings.practice_sections( practice_sections, std::size( practice_sections ) );
+			for( std::size_t index = 0; index < practice_count; ++index ) {
+				m_settings.set_heading_button( practice_sections[ index ], "Switch to Practice", []( void* context ) {
+					static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now", toast_t::info );
+					return true; }, this );
+			}
 			// --in-map: a map is loaded, so the Crosshair section is locked (#1012).
 			if( m_options.m_in_map )
 				m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );

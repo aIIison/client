@@ -15,6 +15,84 @@
 #include <vector>
 
 namespace p2sr {
+	// #1102: the tools that act only when used get Session settings rows
+	// that do what their bind does: the same Practice action, so one path,
+	// and Run mode refuses them there as it does the bind.
+	void Client::practice_headings( ) {
+		const char*       sections[ settings::FeatureSettings::max_practice_sections ]{ };
+		const std::size_t count = m_feature_settings.practice_sections( sections, std::size( sections ) );
+		const bool        run   = m_mode == run_mode_t::run;
+		for( std::size_t index = 0; index < count; ++index ) {
+			m_settings.set_heading_button( sections[ index ], "Switch to Practice", run ? []( void* context ) {
+				static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+				return true;
+			}
+			                                                                            : nullptr,
+			                               this );
+		}
+	}
+
+	bool Client::add_tool_rows( ) {
+		using settings::row_tool_t;
+		row_tool_t noclip{ practice::noclip_row_setting };
+		noclip.m_state = []( void* context ) {
+			return static_cast< const Client* >( context )->m_practice_tools.noclipping( );
+		};
+		noclip.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "noclip" );
+		};
+		row_tool_t timescale{ practice::timescale_row_setting };
+		timescale.m_state = []( void* context ) {
+			return static_cast< const Client* >( context )->m_practice_tools.timescaled( );
+		};
+		timescale.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "timescale" );
+		};
+		// a loop action stops a loop that runs.
+		row_tool_t loop{ practice::loop_row_setting };
+		loop.m_state = []( void* context ) {
+			return static_cast< const Client* >( context )->m_practice_tools.looping( );
+		};
+		loop.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "loop_splits" );
+		};
+		// on starts this coop chamber again with a partner, as the Practice
+		// screen does; off stops the one that plays.
+		row_tool_t partner{ recorded_partner::row_setting };
+		partner.m_state = []( void* context ) {
+			const auto& partner = static_cast< const Client* >( context )->m_recorded_partner;
+			return partner.session( ) || partner.armed( );
+		};
+		partner.m_act = []( void* context, std::int32_t ) {
+			auto& client = *static_cast< Client* >( context );
+			if( client.m_recorded_partner.session( ) || client.m_recorded_partner.armed( ) ) {
+				client.m_recorded_partner.stop( );
+				return;
+			}
+			if( !cm::coop_map( client.m_game_state.m_map ) || !client.start_partner( client.m_game_state.m_map ) )
+				client.m_ui.toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
+		};
+		// Save and Load beside the slot rows; Set beside the EHM serial.
+		row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
+		savestates.m_act = []( void* context, std::int32_t action ) {
+			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
+		};
+		row_tool_t bookmarks{ practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
+		bookmarks.m_act = []( void* context, std::int32_t action ) {
+			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );
+		};
+		row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" }, { "Set slot serial" } };
+		serial.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "slot_serial" );
+		};
+
+		bool ok = true;
+		for( row_tool_t* tool : { &noclip, &timescale, &loop, &partner, &savestates, &bookmarks, &serial } ) {
+			tool->m_context = this;
+			ok              = ok && m_settings.set_row_tool( *tool );
+		}
+		return ok;
+	}
 
 	namespace {
 		// the HUD's timer element; without it the HUD has nothing to show.
@@ -346,8 +424,9 @@ namespace p2sr {
 				panel.m_practice = []( void* context ) {
 					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
 				};
-				if( !client.m_session_panel.install( panel ) )
+				if( !client.m_session_panel.install( panel ) || !client.add_tool_rows( ) )
 					return false;
+				client.practice_headings( );
 			}
 			if( !client.m_pause.install( sources ) )
 				return false;

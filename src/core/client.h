@@ -328,6 +328,13 @@ namespace p2sr {
 		// of any challenge mode session first. the Fullgame screen's Solo
 		// Co-op, and the Practice screen's coop maps without a partner (#770).
 		bool start_solo_coop( const char* map, bool challenge = false );
+		// starts a coop map in Practice with a recorded partner (#797).
+		bool start_partner( const char* map );
+		// the Session settings rows of the tools that act when used (#1102).
+		bool add_tool_rows( );
+		// Run mode: Switch to Practice on each Settings section with
+		// practice-only rows; Practice takes them away (#1102).
+		void practice_headings( );
 
 		// client_run.cpp: what decides whether the game may upload a finish
 		// (#326): the timer's attempt and its legality, and test mode.

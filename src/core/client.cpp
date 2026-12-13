@@ -292,6 +292,7 @@ namespace p2sr {
 			                 auto&       client = *static_cast< Client* >( context );
 			                 const char* map    = client.m_game_state.m_loading ? "" : client.m_game_state.m_map;
 			                 follow_play( client.m_feature_settings, play_of( client.m_game_state, map, map[ 0 ] != '\0', client.m_mode ) );
+			                 client.practice_headings( );
 		                 },
 		                 this ),
 		         "settings rows: no room for the listeners their conditions follow" );
