@@ -1,0 +1,92 @@
+[
+ {
+  "name": "Doors - Ground Blue",
+  "ticks": 141,
+  "splits": [
+   {
+    "name": "Doors - Ground Blue",
+    "ticks": 141
+   }
+  ]
+ },
+ {
+  "name": "Doors - Ground Orange",
+  "ticks": 8,
+  "splits": [
+   {
+    "name": "Doors - Ground Orange",
+    "ticks": 8
+   }
+  ]
+ },
+ {
+  "name": "Doors - Portal",
+  "ticks": 92,
+  "splits": [
+   {
+    "name": "Doors - Portal",
+    "ticks": 92
+   }
+  ]
+ },
+ {
+  "name": "Doors - Portal Entry",
+  "ticks": 21,
+  "splits": [
+   {
+    "name": "Doors - Portal Entry",
+    "ticks": 21
+   }
+  ]
+ },
+ {
+  "name": "Doors - End Trigger Blue",
+  "ticks": 31,
+  "splits": [
+   {
+    "name": "Doors - End Trigger Blue",
+    "ticks": 31
+   }
+  ]
+ },
+ {
+  "name": "Doors - End Trigger Orange",
+  "ticks": 19,
+  "splits": [
+   {
+    "name": "Doors - End Trigger Orange",
+    "ticks": 19
+   }
+  ]
+ },
+ {
+  "name": "Doors - Flags Orange",
+  "ticks": 59,
+  "splits": [
+   {
+    "name": "Doors - Flags Orange",
+    "ticks": 59
+   }
+  ]
+ },
+ {
+  "name": "Doors - Flags Blue",
+  "ticks": 3,
+  "splits": [
+   {
+    "name": "Doors - Flags Blue",
+    "ticks": 3
+   }
+  ]
+ },
+ {
+  "name": "Doors - End",
+  "ticks": 0,
+  "splits": [
+   {
+    "name": "Doors - End",
+    "ticks": 0
+   }
+  ]
+ }
+]

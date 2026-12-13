@@ -85,10 +85,13 @@ namespace p2sr::boards {
 	// segment named "<set name> - <rule>" (or "<any category> - <rule>", or
 	// just "<rule>") is the split of that split rule, at the segments' ticks
 	// added up to its end, so segments the set doesn't have (an older or
-	// newer category) still count toward the time. when no name matches but
+	// newer category) still count toward the time. an older category's
+	// name for one coop player's split ("Ground B", "Ground O", "<rule> -
+	// Blue") matches that player's rule (#1112). when no name matches but
 	// there is one segment per split rule plus the final one, they match in
-	// order, unless the set is one a demo replays (triggers::replayable):
-	// then the run's demo gives the times instead of a guess. returns the
+	// order, unless the set is one a demo replays (triggers::replayable),
+	// whose demo gives the times instead of a guess, or has one coop
+	// player's rules, whose order changes from run to run. returns the
 	// split count in run order; 0 when nothing matches.
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity );
 

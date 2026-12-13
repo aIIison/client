@@ -298,7 +298,29 @@ takes that run's split times from the first of these that has them:
    splits into its checkpoint ([below](#coop-checkpoints)). When no name matches but there is one segment per split rule plus the closing one,
    they are taken in order, unless the run's demo can replay every rule of the set (load and
    zone rules, such as a player's own zones): then the demo gives the exact times instead of a
-   guess (#918). Older runs and runs without SAR data answer `null`.
+   guess (#918), or the set has one coop player's rules, whose order changes from run to run
+   (#1112). Older runs and runs without SAR data answer `null`.
+
+   A coop run ([#1112](https://github.com/aIIison/client/issues/1112)) has two changelog ids,
+   `cl_id1` and `cl_id2` in its board row, and both answer the same list. Each player's split is
+   its own segment, in the order the run reached them, with a `splits` list holding the same
+   name and ticks again. Doors' #1 run (changelog 370127, `tests/fixtures/leaderboard/segments_370127.json`):
+
+   ```json
+   [{"name": "Doors - Ground Blue",   "ticks": 141, "splits": [{"name": "Doors - Ground Blue", "ticks": 141}]},
+    {"name": "Doors - Ground Orange", "ticks": 8,   "splits": [...]},
+    {"name": "Doors - Portal",        "ticks": 92,  "splits": [...]},
+    ...
+    {"name": "Doors - Flags Orange",  "ticks": 59,  "splits": [...]},
+    {"name": "Doors - Flags Blue",    "ticks": 3,   "splits": [...]},
+    {"name": "Doors - End",           "ticks": 0,   "splits": [...]}]
+   ```
+
+   Today's categories name a player's split as the set's rule does ("Ground Blue"). Runs read
+   with older categories say "Ground B" and "Ground O", or "<rule> - Blue"; those match the
+   rule for that colour. Their "Flags 1" and "Flags 2" name the first and second player to
+   reach the flags, not a colour, so they match nothing and those players' pills stay muted
+   rather than show the wrong player's time.
 2. **The run's demo**, replayed with the zone rules (below).
 3. **The run's path.** A demo that replays no split still says where the runner was on each
    tick. The timer keeps that path (`timer::path_point_t`, at most 8192 points) and, once per

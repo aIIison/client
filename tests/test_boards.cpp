@@ -1169,6 +1169,176 @@ namespace p2sr::tests {
 			return compared;
 		}
 
+		// #1112: a coop run's segments name each player's split. today's
+		// categories as the rules ("Ground Blue"); older ones "Ground B" and
+		// "Ground O", or "<rule> - Blue", which match that player's rule;
+		// "Flags 1" and "Flags 2" name no colour, so those players' splits
+		// stay missing rather than wrong; checkpoints match as they are;
+		// and a coop set's segments are never matched in order.
+		bool test_match_coop_segments( ) {
+			triggers::trigger_set_t set;
+			std::string             error;
+			const std::string       text = read_text( fixture_path( "../src/features/triggers/base/mp_coop_doors.triggers.json" ) );
+			if( !triggers::read_set( text.data( ), text.size( ), set, error ) )
+				return false;
+
+			split_t     splits[ 16 ]{ };
+			std::size_t count{ };
+			const auto  at = [ & ]( const char* name ) {
+                const split_t* found = timer::find_split( splits, count, name );
+                return found ? found->m_ticks : -2;
+			};
+
+			// Doors' #1 run as the boards answer it: both players' splits, in run order.
+			const std::string                     body = fixture( "segments_370127.json" );
+			std::vector< leaderboard::segment_t > today;
+			const bool                            parsed = leaderboard::parse_segments( body.data( ), body.size( ), today ) && today.size( ) == 9;
+			count                                        = boards::match_segments( set, today.data( ), today.size( ), splits, 16 );
+			const bool both                              = parsed && count == 8 && at( "Ground Blue" ) == 141 && at( "Ground Orange" ) == 149 && at( "Portal" ) == 241 && at( "Portal Entry" ) == 262 &&
+			                  at( "End Trigger Blue" ) == 293 && at( "End Trigger Orange" ) == 312 && at( "Flags Orange" ) == 371 && at( "Flags Blue" ) == 374 &&
+			                  text_is( splits[ 6 ].m_name, "Flags Orange" ) && text_is( splits[ 7 ].m_name, "Flags Blue" );
+
+			// an older category: the ground by letter, one end trigger by its
+			// colour after " - ", the flags by number.
+			const std::vector< leaderboard::segment_t > older{ { "Doors - Ground O", 130 }, { "Doors - Ground B", 6 }, { "Doors - Portal", 94 }, { "Doors - End Trigger - Orange", 40 }, { "Doors - End Trigger Blue", 12 }, { "Doors - Flags 1", 50 }, { "Doors - Flags 2", 4 } };
+			count            = boards::match_segments( set, older.data( ), older.size( ), splits, 16 );
+			const bool alias = count == 5 && at( "Ground Orange" ) == 130 && at( "Ground Blue" ) == 136 && at( "Portal" ) == 230 && at( "End Trigger Orange" ) == 270 &&
+			                   at( "End Trigger Blue" ) == 282 && at( "Flags Blue" ) == -2 && at( "Flags Orange" ) == -2 && text_is( splits[ 0 ].m_name, "Ground Orange" );
+
+			// a player's split the run lacks: only the other player's.
+			const std::vector< leaderboard::segment_t > lone{ { "Doors - Ground Blue", 141 }, { "Doors - Portal", 100 }, { "Doors - End", 0 } };
+			count           = boards::match_segments( set, lone.data( ), lone.size( ), splits, 16 );
+			const bool half = count == 2 && at( "Ground Blue" ) == 141 && at( "Ground Orange" ) == -2 && at( "Portal" ) == 241;
+
+			// renamed segments, one per split rule and the finish: no guess
+			// for a coop set, as the players' order differs from run to run.
+			std::vector< leaderboard::segment_t > renamed;
+			for( std::size_t index = 0; index < 9; ++index )
+				renamed.push_back( { "", 10 } );
+			for( std::size_t index = 0; index < renamed.size( ); ++index )
+				std::snprintf( renamed[ index ].m_name, sizeof( renamed[ index ].m_name ), "Old Doors - Part %zu", index );
+			const bool guessed = boards::match_segments( set, renamed.data( ), renamed.size( ), splits, 16 ) == 0;
+
+			if( !( both && alias && half && guessed ) )
+				std::printf( "  both=%d alias=%d half=%d guessed=%d\n", both, alias, half, guessed );
+			return both && alias && half && guessed;
+		}
+
+		// #1112: a coop board run as the comparison. Doors' #1 run on the
+		// boards (changelog 370127, fixture segments_370127.json, as the
+		// boards answer it) names each player's splits; the timer, wired to
+		// the boards as the client does, compares each player's split with
+		// the same player's in that run.
+		bool test_boards_compare_coop( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			// Doors' base set as the player's own file, so the worker finds it.
+			triggers::trigger_set_t set;
+			std::string             error;
+			const std::string       text = read_text( fixture_path( "../src/features/triggers/base/mp_coop_doors.triggers.json" ) );
+			const std::string       path = triggers::user_path( rig.m_folder.path( ), "mp_coop_doors" );
+			std::error_code         made;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), made );
+			if( !triggers::read_set( text.data( ), text.size( ), set, error ) || !write_file( path, triggers::write_set( set ) ) )
+				return false;
+
+			auto board                               = coop_board( 2, true );
+			board[ 0 ].m_score                       = 623;
+			board[ 0 ].m_runners[ 0 ].m_changelog_id = 370127;
+			board[ 0 ].m_runners[ 1 ].m_changelog_id = 370125;
+			rig.m_network.m_segments                 = fixture( "segments_370127.json" );
+			rig.m_network.m_segments_id              = "370127";
+			rig.m_boards.set_board( "mp_coop_doors", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			Events                 events;
+			timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
+			sources.m_config    = &rig.m_config;
+			sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
+				return static_cast< boards::Boards* >( context )->board_run( map, comparison, run );
+			};
+			sources.m_context = &rig.m_boards;
+			timer::Timer timer;
+			if( !timer.install( sources ) )
+				return false;
+
+			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			timer.set_comparison( timer::comparison_t::world_record );
+			std::int32_t ticks{ };
+			split_t      splits[ 16 ]{ };
+			std::size_t  count{ };
+			const bool   ready = wait_until( rig.m_boards, [ & ] {
+                count = run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::world_record, ticks, splits, 16 );
+                return count > 0;
+            } );
+
+			// the run as the boards know it: both players' splits, cumulative.
+			const auto at = [ & ]( const char* name ) {
+				const split_t* found = timer::find_split( splits, count, name );
+				return found ? found->m_ticks : -2;
+			};
+			const bool board_splits = ready && count == 8 && at( "Ground Blue" ) == 141 && at( "Ground Orange" ) == 149 && at( "Portal" ) == 241 && at( "Portal Entry" ) == 262 &&
+			                          at( "End Trigger Blue" ) == 293 && at( "End Trigger Orange" ) == 312 && at( "Flags Orange" ) == 371 && at( "Flags Blue" ) == 374;
+
+			// an attempt: Orange first at the ground, then Blue; Blue alone at
+			// the end trigger so far.
+			events.dispatch( cm_timer_start_event_t{ 0 } );
+			timer.split( "Ground Orange", 130 );
+			timer.split( "Ground Blue", 139 );
+			timer.split( "Portal", 230 );
+			timer.split( "Portal Entry", 250 );
+			timer.split( "End Trigger Blue", 280 );
+			const auto pill = []( const timer::player_pill_t& pill, const char* name, std::int32_t ticks, std::int32_t compare ) {
+				return std::strcmp( pill.m_split, name ) == 0 && pill.m_ticks == ticks && pill.m_compare == compare;
+			};
+			timer::row_players_t ground{ };
+			timer::row_players_t end{ };
+			timer::row_players_t flags{ };
+			timer.players( "Ground", ground );
+			timer.players( "End Trigger", end );
+			timer.players( "Flags", flags );
+			const bool both    = pill( ground.m_players[ 0 ], "Ground Blue", 139, 141 ) && pill( ground.m_players[ 1 ], "Ground Orange", 130, 149 );
+			const bool one     = pill( end.m_players[ 0 ], "End Trigger Blue", 280, 293 ) && pill( end.m_players[ 1 ], "End Trigger Orange", no_time, 312 );
+			const bool ahead   = pill( flags.m_players[ 0 ], "Flags Blue", no_time, 374 ) && pill( flags.m_players[ 1 ], "Flags Orange", no_time, 371 );
+			const bool counted = timer.compare_player_count( ) == 6;
+			if( !( board_splits && both && one && ahead && counted ) ) {
+				std::printf( "  board=%d (%zu) both=%d one=%d ahead=%d counted=%d (%zu)\n", board_splits, count, both, one, ahead, counted, timer.compare_player_count( ) );
+				for( std::size_t index = 0; index < timer.compare_player_count( ); ++index )
+					std::printf( "    %s %d\n", timer.compare_player_splits( )[ index ].m_name, timer.compare_player_splits( )[ index ].m_ticks );
+				for( const timer::row_players_t* row : { &ground, &end, &flags } )
+					std::printf( "    [%s] %s %d/%d, %s %d/%d\n", row->m_name, row->m_players[ 0 ].m_split, row->m_players[ 0 ].m_ticks, row->m_players[ 0 ].m_compare, row->m_players[ 1 ].m_split,
+					             row->m_players[ 1 ].m_ticks, row->m_players[ 1 ].m_compare );
+			}
+			events.dispatch( cm_timer_stop_event_t{ 290, 290, false } );
+
+			// the second run, read with an older category (changelog 371000):
+			// the ground by letter, the flags by number. the ground compares
+			// per player; the flags, which name no colour, show muted.
+			rig.m_network.m_segments                 = R"([{"name": "Doors - Ground O", "ticks": 130}, {"name": "Doors - Ground B", "ticks": 6}, {"name": "Doors - Portal", "ticks": 94},
+				{"name": "Doors - Flags 1", "ticks": 50}, {"name": "Doors - Flags 2", "ticks": 4}])";
+			rig.m_network.m_segments_id              = "371000";
+			board[ 1 ].m_runners[ 0 ].m_changelog_id = 371000;
+			rig.m_boards.set_board( "mp_coop_doors", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const bool picked = rig.m_boards.compare( "mp_coop_doors", 1 );
+			timer.set_comparison( timer::comparison_t::board_run );
+			const bool older_ready = picked && wait_until( rig.m_boards, [ & ] {
+				                         return run_splits( rig.m_boards, "mp_coop_doors", timer::comparison_t::board_run, ticks, splits, 16 ) == 3;
+			                         } );
+			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			timer.split( "Ground Blue", 1139 );
+			timer.players( "Ground", ground );
+			timer.players( "Flags", flags );
+			const bool older = older_ready && pill( ground.m_players[ 0 ], "Ground Blue", 139, 136 ) && pill( ground.m_players[ 1 ], "Ground Orange", no_time, 130 ) &&
+			                   flags.m_players[ 0 ].m_compare == no_time && flags.m_players[ 1 ].m_compare == no_time;
+			if( !older )
+				std::printf( "  older: picked=%d ready=%d [%s %d/%d, %s %d/%d] [%s %d/%d, %s %d/%d]\n", picked, older_ready, ground.m_players[ 0 ].m_split, ground.m_players[ 0 ].m_ticks,
+				             ground.m_players[ 0 ].m_compare, ground.m_players[ 1 ].m_split, ground.m_players[ 1 ].m_ticks, ground.m_players[ 1 ].m_compare, flags.m_players[ 0 ].m_split,
+				             flags.m_players[ 0 ].m_ticks, flags.m_players[ 0 ].m_compare, flags.m_players[ 1 ].m_split, flags.m_players[ 1 ].m_ticks, flags.m_players[ 1 ].m_compare );
+			timer.remove( );
+			return board_splits && both && one && ahead && counted && older;
+		}
+
 		// --- the boards' own splits (#356) ---
 
 		// the shipped Ricochet set: a load start, three entity splits (no
@@ -2448,7 +2618,9 @@ namespace p2sr::tests {
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },
 		    { "boards compare feeds the timer", test_boards_compare_timer },
+		    { "boards compare a coop run per player", test_boards_compare_coop },
 		    { "boards match the boards' segments", test_match_segments },
+		    { "boards match a coop run's segments", test_match_coop_segments },
 		    { "boards import the finish segment", test_import_finish },
 		    { "boards compare with the boards' splits", test_boards_compare_segments },
 		    { "boards own run", test_boards_own_run },

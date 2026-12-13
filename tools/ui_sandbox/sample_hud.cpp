@@ -7,7 +7,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <filesystem>
 #include <system_error>
 
@@ -81,10 +83,21 @@ namespace p2sr::sandbox {
 		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
-		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+		timer_sources.m_board_run = []( void*, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
 			// the boards know the WR only: the player's PB is the local one.
 			if( comparison != timer::comparison_t::world_record )
 				return false;
+
+			// Doors' WR as the boards' segments give it: each player's
+			// splits (#1112), for --hud coop-splits --compare wr.
+			if( std::strcmp( map, "mp_coop_doors" ) == 0 ) {
+				constexpr split_t doors[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Portal Entry", 262 }, { "End Trigger Blue", 293 }, { "End Trigger Orange", 312 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
+				run.m_ticks       = 374;
+				run.m_split_count = std::min( run.m_split_capacity, std::size( doors ) );
+				std::copy_n( doors, run.m_split_count, run.m_splits );
+				copy_text( run.m_label, "Doors (WR)" );
+				return true;
+			}
 
 			run.m_ticks = 1418;
 			copy_text( run.m_label, "i spider (WR)" );
@@ -209,6 +222,9 @@ namespace p2sr::sandbox {
 			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_doors" );
 			m_state.m_challenge_mode = true;
 			m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			timer::comparison_t comparison{ };
+			if( timer::comparison_named( compare.c_str( ), comparison ) )
+				m_timer.set_comparison( comparison );
 			m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
 			m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			const split_t live[]{ { "Ground Blue", 138 }, { "Ground Orange", 152 }, { "Portal", 236 }, { "Button Orange", 296 }, { "End Trigger Orange", 309 }, { "End Trigger Blue", 333 }, { "Flags Orange", 368 }, { "Flags Blue", 377 } };
