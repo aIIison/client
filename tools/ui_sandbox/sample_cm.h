@@ -122,6 +122,11 @@ namespace p2sr::sandbox {
 		// the browser's frame, as the game sends it.
 		void frame( );
 
+		// --chapter n: the browser shows chapter n (1 the first; #1113).
+		void show_chapter( std::size_t chapter ) {
+			m_screen.select_chapter( chapter );
+		}
+
 	private:
 		static bool play( void* context, const char* map );
 		static bool start_chamber( void* context, const char* map, const char* );

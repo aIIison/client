@@ -15,6 +15,7 @@
 #include "events.h"
 #include "leaderboard.h"
 #include "row_window.h"
+#include "fit_table.h"
 #include "store.h"
 #include "store_schema.h"
 #include "test_demo_files.h"
@@ -335,6 +336,21 @@ namespace p2sr::tests {
 
 			cache.release( );
 			return paced && shown && idle && order && capped && kept && waiting && dropped && log.m_images == 0;
+		}
+
+		// a chamber list's density (#1113): the tallest rows that all fit,
+		// from the list's height. Chapter 1 (9 chambers) and chapter 8 (11)
+		// get the same rows when both fit, whatever their count.
+		bool test_table_density( ) {
+			// 9 roomy rows need 9 * 58 - 2 = 520dp; 11 need 636dp.
+			const bool same = table_density( 9, 700.0f ) == table_density_t::roomy && table_density( 11, 700.0f ) == table_density_t::roomy;
+			const bool edge = table_density( 11, 636.0f ) == table_density_t::roomy && table_density( 11, 635.0f ) == table_density_t::regular;
+			// 11 regular rows need 460dp; below that they go dense (and scroll).
+			const bool regular = table_density( 11, 460.0f ) == table_density_t::regular && table_density( 11, 459.0f ) == table_density_t::dense;
+			const bool tiny    = table_density( 40, 300.0f ) == table_density_t::dense && table_density( 0, 10.0f ) == table_density_t::roomy;
+			if( !( same && edge && regular && tiny ) )
+				std::printf( "  same=%d edge=%d regular=%d tiny=%d\n", same, edge, regular, tiny );
+			return same && edge && regular && tiny;
 		}
 
 		// the row window (#1092, #1097): which window of a long list stays bound as it scrolls.
@@ -2606,6 +2622,7 @@ namespace p2sr::tests {
 		    { "boards row avatars", test_row_avatars },
 		    { "boards avatar pacing", test_avatar_pacing },
 		    { "boards row window", test_row_window },
+		    { "chamber list density fits the list", test_table_density },
 		    { "boards panel text", test_panel_text },
 		    { "boards requests", test_boards_requests },
 		    { "boards offline and cache", test_boards_offline },

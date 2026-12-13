@@ -66,10 +66,12 @@ namespace p2sr::sandbox {
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
 		bool         m_hud{ };
-		bool         m_invite{ };    // --invite: --menu and --pause show a friend's coop invite (#816)
-		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
-		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
-		std::string  m_hud_layout;   // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
+		bool         m_invite{ };          // --invite: --menu and --pause show a friend's coop invite (#816)
+		bool         m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
+		int          m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
+		bool         m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
+		bool         m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run
+		std::string  m_hud_layout;         // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
 
 		// --hud-option <element> <option> <value> (repeatable): the element's
 		// option set in the layout shown (#500), a choice by its id; the

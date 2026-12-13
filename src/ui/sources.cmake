@@ -18,6 +18,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/icon_button.cpp
   src/ui/keep_in_view.cpp
   src/ui/label_tween.cpp
+  src/ui/fit_table.cpp
   src/ui/row_window.cpp
   src/ui/scroll_spy.cpp
   src/ui/commit_field.cpp

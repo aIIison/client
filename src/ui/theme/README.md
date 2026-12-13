@@ -152,8 +152,10 @@ selected row has a 3dp accent line on the left. Chapter tabs and `.tabs` use an 
 
 The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280x720 and
 1024x768 through the dp scale: buttons are 40dp, `.medium` 36dp and `.small` 32dp; text fields,
-dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp); menu items at
-least 40dp (`.large` 48dp, the main menu's destinations).
+dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp, `.roomy` 56dp); menu items at
+least 40dp (`.large` 48dp, the main menu's destinations). A chamber list is a `<fit-table rows="…">`
+(`ui/fit_table.h`, #1113): its rows take the tallest of `.roomy`, the default and `.dense` they all fit
+at in the list's measured height, and a list too long even for `.dense` scrolls.
 
 Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
 (`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32, 40, 56.
@@ -177,7 +179,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 680dp, at most 40% of the window; the list takes the rest |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
-| Table row | `.table` (`.dense`), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
+| Table row | `.table` (`.roomy`, `.dense`; `<fit-table>` picks one), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
 | Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
