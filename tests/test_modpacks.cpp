@@ -112,17 +112,17 @@ namespace p2sr::tests {
 			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
 			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
 			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
-			                   reload_kind( "models/a.phy" ) == reload_t::later && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
+			                   reload_kind( "models/a.phy" ) == reload_t::model && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
 			                   reload_kind( "sound/music/b.mp3" ) == reload_t::sound && reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
 			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
-			const bool packed = packed_loose( "materials/a.txt" ) && !model_file( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
+			const bool packed = packed_loose( "materials/a.txt" ) && model_file( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
 			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
 			                    !packed_loose( "modelsx/a.mdl" ) && sound_file( "sound/a/b.wav" ) && sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
 			                    !sound_file( "soundx/a.wav" ) && !sound_file( "materials/a.wav" );
 
 			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav", "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
-			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 &&
-			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 2;
+			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 3 &&
+			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 1;
 			const changes_t none = sort_changes( { } );
 			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_sounds.empty( ) && none.m_later == 0;
 		}
@@ -302,7 +302,7 @@ namespace p2sr::tests {
 		// (an archive without its directory file is one too). each mounts
 		// from a copy in the cache, the same copy while it is unchanged; a
 		// version 2 VPK, which the game can't read, says so and doesn't
-		// mount, though a .phy in it still refuses the pack.
+		// mount, though a .phy in it still marks the pack (#1110).
 		bool test_pack_vpks( ) {
 			const TempFolder                folder{ "modpacks_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
@@ -335,9 +335,9 @@ namespace p2sr::tests {
 			     exists( cache + "/single_1.vpk" ) && exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_2_001.vpk" ) &&
 			     exists( cache + "/set_3.vpk" );
 			// the game reads version 1 only: version 2 doesn't mount, and says
-			// why; a .phy in one still refuses its pack.
-			ok = ok && find( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" && find( first, "newer" ).m_refusal.empty( ) &&
-			     find( first, "newphy" ).m_refusal == std::string{ refusal_reason } + ": models/x.phy";
+			// why; a .phy in one still marks its pack as changing collision.
+			ok = ok && find( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" && find( first, "newer" ).m_physics_file.empty( ) &&
+			     find( first, "newphy" ).m_physics_file == "models/x.phy";
 			if( !ok )
 				return false;
 
@@ -394,13 +394,14 @@ namespace p2sr::tests {
                 return fs::exists( fs::u8path( path ), error );
 			};
 			// in their order: Hats.VPK, then pack with both archives, then
-			// the folder's loose file; lost is off, bad is refused.
+			// bad (it changes collision, which Practice mode loads, #1110),
+			// then the folder's loose file; lost is off.
 			ok = ok && first.m_packs.size( ) == 5 && find( first, "Hats.VPK" ).m_vpks == 1 && find( first, "pack_dir.vpk" ).m_vpks == 1 &&
-			     find( first, "lost_000.vpk" ).m_vpks == 1 && find( first, "bad.vpk" ).m_refusal == std::string{ refusal_reason } + ": models/x.phy" &&
-			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     find( first, "lost_000.vpk" ).m_vpks == 1 && find( first, "bad.vpk" ).m_physics_file == "models/x.phy" && first.m_mounts.size( ) == 4 &&
+			     first.m_mounts[ 2 ].m_pack == "bad.vpk" && first.m_mounts[ 2 ].m_physics && !first.m_mounts[ 0 ].m_physics && first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
 			     first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) && exists( first.m_mounts[ 0 ].m_base ) &&
 			     first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" && first.m_mounts[ 1 ].m_files.size( ) == 2 && exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
-			     exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) && exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 2 ].m_pack == "loose" &&
+			     exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) && exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 3 ].m_pack == "loose" &&
 			     first.m_mounts[ 0 ].m_base.compare( 0, cache.size( ), cache ) == 0;
 			if( !ok )
 				return false;
@@ -409,13 +410,16 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
-			return second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			return second.m_mounts.size( ) == 4 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
 			       second.m_generation == first.m_generation;
 		}
 
-		// a modpack may never change collision: a .phy anywhere in it, loose
-		// or in a VPK, refuses the whole pack, in any mode, and a pack that
-		// gains one while mounted comes out at the next scan.
+		// a modpack that changes collision (#1110): a .phy anywhere in it,
+		// loose or in a VPK, marks the whole pack and its mounts. it mounts as
+		// any other (Practice mode loads it); Run mode's run_mounts leaves out
+		// every mount of such a pack that isn't approved, and keeps the rest
+		// and the approved ones. a pack that gains one is marked at the next
+		// scan.
 		bool test_phy_refusal( ) {
 			const TempFolder folder{ "modpacks_phy" };
 			std::string      error;
@@ -434,33 +438,37 @@ namespace p2sr::tests {
 			const auto find    = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
                 return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
-			const std::string reason = refusal_reason;
+			const auto packs = []( const std::vector< mount_t >& mounts ) {
+				std::string names;
+				for( const mount_t& mount : mounts )
+					names += mount.m_pack + ( mount.m_physics ? "*" : "" ) + ",";
+				return names;
+			};
 
-			// run and practice mount the same: only the clean pack mounts.
+			// all mount; each is marked by its first .phy (stray has nothing
+			// to mount).
 			const scan_result_t first = scan( job );
-			ok                        = ok && first.m_packs.size( ) == 4 && find( first, "clean" ).m_refusal.empty( ) && find( first, "loose" ).m_refusal == reason + ": models/deep/b.phy" &&
-			     find( first, "packed" ).m_refusal == reason + ": models/c.phy" && find( first, "stray" ).m_refusal == reason + ": readme.phy" &&
-			     find( first, "loose" ).m_bytes == 0 && find( first, "packed" ).m_bytes == 0 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_pack == "clean";
+			ok                        = ok && first.m_packs.size( ) == 4 && find( first, "clean" ).m_physics_file.empty( ) && find( first, "loose" ).m_physics_file == "models/deep/b.phy" &&
+			     find( first, "packed" ).m_physics_file == "models/c.phy" && find( first, "stray" ).m_physics_file == "readme.phy" && find( first, "loose" ).m_bytes > 0 &&
+			     packs( first.m_mounts ) == "clean,loose*,packed*,";
 
-			// one that is off is refused on the page too, and turning it on
-			// mounts nothing.
-			job.m_order             = parse_order( "clean:1,loose:0,packed:0" );
-			const scan_result_t off = scan( job );
-			ok                      = ok && find( off, "loose" ).m_refusal == find( first, "loose" ).m_refusal && find( off, "packed" ).m_refusal == find( first, "packed" ).m_refusal &&
-			     off.m_mounts.size( ) == 1;
+			// Run mode keeps the clean pack; an approved one that changes
+			// collision stays too.
+			std::vector< mount_t > approved = first.m_mounts;
+			approved[ 2 ].m_approved        = true;
+			ok                              = ok && packs( run_mounts( first.m_mounts ) ) == "clean," && packs( run_mounts( approved ) ) == "clean,packed*,";
 
-			// a mounted pack that gains a .phy is left out of the next scan: the
-			// apply takes everything it had mounted out.
+			// a mounted pack that gains a .phy is marked at the next scan.
 			job.m_mounted              = first.m_mounts;
 			ok                         = ok && write_in( folder, "modpacks/clean/models/new.phy", "x" );
 			job.m_order                = parse_order( "clean:1" );
 			const scan_result_t gained = scan( job );
-			ok                         = ok && find( gained, "clean" ).m_refusal == reason + ": models/new.phy" && gained.m_mounts.empty( ) && kept_tail( first.m_mounts, gained.m_mounts ) == 0;
+			ok                         = ok && find( gained, "clean" ).m_physics_file == "models/new.phy" && packs( gained.m_mounts ) == "clean*,";
 
-			// a list-only read finds a refusal too.
+			// a list-only read finds it too.
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
-			return ok && find( listed, "clean" ).m_refusal == find( gained, "clean" ).m_refusal && listed.m_mounts.empty( );
+			return ok && find( listed, "clean" ).m_physics_file == "models/new.phy" && listed.m_mounts.empty( );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through
@@ -759,8 +767,8 @@ namespace p2sr::tests {
 		}
 
 		// #1013: a change that only takes mounts out takes just those out, in
-		// a map at once for those that don't stream; Run mode keeps the
-		// approved ones.
+		// a map at once for those that don't stream; Run mode keeps all but an
+		// unapproved modpack's that changes collision (#1110): beta's here.
 		bool test_removal( ) {
 			mount_t one     = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
 			mount_t two     = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
@@ -768,7 +776,9 @@ namespace p2sr::tests {
 			three.m_streams = true;
 			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
 			one.m_approved  = true;
-			four.m_approved = true;
+			two.m_physics = three.m_physics = true;
+			four.m_physics                  = true;
+			four.m_approved                 = true;
 			const std::vector< mount_t > all{ one, two, three, four };
 
 			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) && removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
@@ -782,7 +792,7 @@ namespace p2sr::tests {
 			const std::vector< mount_t > now     = removal_now( all, { one, four } );
 			const bool                   partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) && same_mount( now[ 2 ], four ) &&
 			                     removal_now( { one }, { two } ).size( ) == 1;
-			const std::vector< mount_t > kept = approved_mounts( all );
+			const std::vector< mount_t > kept = run_mounts( all );
 			return only && out && middle && partial && kept.size( ) == 2 && same_mount( kept[ 0 ], one ) && same_mount( kept[ 1 ], four );
 		}
 
@@ -822,14 +832,17 @@ namespace p2sr::tests {
 			return ok && !edited.m_packs[ 0 ].m_approved && edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" && !edited.m_mounts[ 0 ].m_approved;
 		}
 
-		// #1013, the whole path: Practice mounts every modpack; Run mode takes
-		// out the one that isn't approved at once, in a map with a restart,
-		// its sounds once no map is loaded, lists it as refused, and Practice
-		// mounts it again.
+		// #1013, #1110, the whole path: Practice mounts every modpack; Run mode
+		// takes out the one that changes collision and isn't approved at once,
+		// in a map with a restart, its sounds once no map is loaded, lists it
+		// as refused, and Practice mounts it again. one that isn't approved
+		// but changes no collision stays in Run mode: the run's badge names it
+		// (unapproved_mounted).
 		bool test_run_mode_modpacks( ) {
 			const TempFolder folder{ "modpacks_run_mode" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
-			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" );
+			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" ) && write_in( folder, "modpacks/beta/b.phy", "collision" ) &&
+			          write_in( folder, "modpacks/gamma/materials/c.vmt", "gamma" );
 			const std::string     hash = sha256_hex( "\"UnlitGeneric\" {}", 17 );
 			const approved_file_t files[]{ { "materials/a.vmt", hash.c_str( ) } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
@@ -842,14 +855,18 @@ namespace p2sr::tests {
 			// Practice, in a map: both on and mounted, beta not approved.
 			rig.m_modpacks.set_enabled( true );
 			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) &&
-			     rig.m_modpacks.unapproved_mounted( ) == "beta" && rig.reloads( ) == 2;
+			// gamma before beta: nothing may stack behind beta's sounds in a map.
+			// the newest mount comes first, so beta is the one named.
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "gamma", true ) && rig.settle( ) &&
+			     rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			const bool        practice      = ok;
+			const std::size_t first_reloads = rig.reloads( );
 
 			// Run mode: beta's materials out at once with a restart, its sounds wait.
 			rig.m_modpacks.set_approved_only( true );
 			for( int frame = 0; frame < 10; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
-			const bool now = ok && rig.reloads( ) == 3 && rig.m_modpacks.busy( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" &&
+			const bool now = ok && rig.reloads( ) == first_reloads + 1 && rig.m_modpacks.busy( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" &&
 			                 rig.m_modpacks.state_text( ).find( "Applies when you leave the map" ) != std::string::npos;
 			const auto beta = [ &rig ]( ) {
 				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
@@ -857,18 +874,23 @@ namespace p2sr::tests {
 						return pack;
 				return pack_info_t{ };
 			};
-			const bool refused = beta( ).m_run_refusal == "Not loaded in Run mode: it isn't on the approved list. It loads in Practice mode.";
+			const bool refused =
+			    beta( ).m_run_refusal == "Not loaded in Run mode: it changes collision files (.phy) (b.phy) and it isn't on the approved list. It loads in Practice mode.";
 
-			// the menu: the sounds come out; only alpha is left.
+			// the menu: the sounds come out; alpha and gamma are left.
 			rig.m_state     = { };
-			const bool menu = now && refused && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( ) && rig.m_modpacks.mounted( );
+			const bool menu = now && refused && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "gamma" && rig.m_modpacks.mounted( );
 
 			// a reload in Run mode keeps beta out.
-			const bool kept = menu && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( );
+			const bool kept = menu && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "gamma";
 
 			// Practice again: beta is back, no longer refused.
 			rig.m_modpacks.set_approved_only( false );
 			ok = kept && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" && beta( ).m_run_refusal.empty( );
+			if( !ok )
+				std::printf( "    modpacks run mode: reloads %d, practice %d now %d refused %d (%s) menu %d kept %d, unapproved %s, %d reloads\n",
+				             static_cast< int >( first_reloads ), practice, now, refused, beta( ).m_run_refusal.c_str( ), menu,
+				             kept, rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -974,7 +996,7 @@ namespace p2sr::tests {
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },
-		    { "modpacks refuse collision files", &test_phy_refusal },
+		    { "modpacks collision files in Run mode", &test_phy_refusal },
 		    { "modpacks file list", &test_file_list },
 		    { "modpacks texture reload rule", &test_texture_reload_rule },
 		    { "modpacks watch debounce", &test_watch_debounce },

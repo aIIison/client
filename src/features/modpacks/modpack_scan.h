@@ -37,10 +37,9 @@ namespace p2sr::modpacks {
 		std::size_t   m_unused{ };     // other loose files: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
-		// the pack holds a .phy: it is never mounted, in any mode, and the
-		// page says why and which file.
-		std::string m_refused_file;  // the first .phy, in path order
-		std::string m_refusal;       // the reason with that file; empty when mountable
+		// the first .phy it holds, in path order, empty for none (#1110): it
+		// changes collision, so in Run mode it loads only when approved.
+		std::string m_physics_file;
 		// its content (#1013), read when it is mounted: every file's path
 		// and hash, their manifest_hash, and whether that is on the approved
 		// list; m_approval says why not. empty, and not approved, for a pack
@@ -49,8 +48,8 @@ namespace p2sr::modpacks {
 		std::string m_manifest_hash;
 		bool        m_approved{ };
 		std::string m_approval;
-		// in Run mode, why it isn't mounted though it is on: it isn't
-		// approved. set by Modpacks, not the scan.
+		// in Run mode, why it isn't mounted though it is on: it changes
+		// collision and isn't approved (#1110). set by Modpacks, not the scan.
 		std::string m_run_refusal;
 	};
 
@@ -63,7 +62,7 @@ namespace p2sr::modpacks {
 		std::string   m_sha256;
 	};
 
-	inline constexpr const char* refusal_reason{ "contains collision files (.phy), which modpacks can't change" };
+	inline constexpr const char* physics_reason{ "it changes collision files (.phy)" };
 
 	// what a scan asks for.
 	struct scan_job_t {

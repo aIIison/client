@@ -182,7 +182,7 @@ namespace p2sr::modpacks {
 				return;
 			}
 
-			std::vector< mount_t > kept = approved_mounts( m_plan_pending ? m_plan : m_mounted );
+			std::vector< mount_t > kept = run_mounts( m_plan_pending ? m_plan : m_mounted );
 			if( kept.size( ) != ( m_plan_pending ? m_plan : m_mounted ).size( ) )
 				set_plan( std::move( kept ) );
 		}
@@ -223,8 +223,9 @@ namespace p2sr::modpacks {
 	void Modpacks::mark_run_refusals( ) {
 		for( pack_info_t& pack : m_packs ) {
 			pack.m_run_refusal.clear( );
-			if( m_approved_only && pack.m_enabled && pack.m_refusal.empty( ) && !pack.m_approved && !pack.m_approval.empty( ) )
-				pack.m_run_refusal = "Not loaded in Run mode: " + pack.m_approval + ". It loads in Practice mode.";
+			if( m_approved_only && pack.m_enabled && !pack.m_physics_file.empty( ) && !pack.m_approved && !pack.m_approval.empty( ) )
+				pack.m_run_refusal = std::string{ "Not loaded in Run mode: " } + physics_reason + " (" + pack.m_physics_file + ") and " + pack.m_approval +
+				                     ". It loads in Practice mode.";
 		}
 	}
 
@@ -313,9 +314,18 @@ namespace p2sr::modpacks {
 			print( context, m_state.c_str( ) );
 		for( const pack_info_t& pack : m_packs ) {
 			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu models, %zu sounds, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off",
-			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) && pack.m_refusal.empty( ) ? "" : ", ",
-			               pack.m_refusal.empty( ) ? pack.m_error.c_str( ) : pack.m_refusal.c_str( ) );
+			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ",
+			               pack.m_error.c_str( ) );
 			print( context, line );
+			// collision it changes, and Run mode's refusal of it (#1110).
+			if( !pack.m_physics_file.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    changes collision: %s", pack.m_physics_file.c_str( ) );
+				print( context, line );
+			}
+			if( !pack.m_run_refusal.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    %s", pack.m_run_refusal.c_str( ) );
+				print( context, line );
+			}
 			// its content, once it was read for a mount (#1013).
 			if( !pack.m_manifest_hash.empty( ) ) {
 				std::snprintf( line, sizeof( line ), "    manifest %s, %zu files, %s%s", pack.m_manifest_hash.c_str( ), pack.m_manifest.size( ),
@@ -328,7 +338,7 @@ namespace p2sr::modpacks {
 			print( context, line );
 		}
 		if( m_approved_only )
-			print( context, "  Run mode: only approved modpacks are mounted" );
+			print( context, "  Run mode: a modpack that changes collision (.phy) is mounted only when approved" );
 	}
 
 	void Modpacks::on_frame( void* context, const frame_event_t& event ) {
@@ -428,8 +438,9 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			// Run mode never mounts a modpack that isn't approved (#1013).
-			set_plan( m_approved_only ? approved_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
+			// Run mode never mounts a modpack that changes collision and isn't
+			// approved (#1110).
+			set_plan( m_approved_only ? run_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
 		}
 		changed( );
 	}

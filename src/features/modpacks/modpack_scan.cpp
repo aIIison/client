@@ -121,16 +121,17 @@ namespace p2sr::modpacks {
 			             files.end( ) );
 		}
 
-		// a modpack may never change collision (docs/decisions.md): a .phy
-		// anywhere in it, loose or in a VPK, refuses the whole pack. keeps the
-		// first in path order, so the page names the same file every scan.
+		// a modpack that changes collision loads in Run mode only when
+		// approved (#1110): a .phy anywhere in it, loose or in a VPK, marks
+		// the whole pack. keeps the first in path order, so the page names
+		// the same file every scan.
 		bool phy_file( const std::string& path ) noexcept {
 			return ends_with( path, ".phy" );
 		}
 
-		void refuse_phy( pack_info_t& info, const std::string& path ) {
-			if( info.m_refused_file.empty( ) || path < info.m_refused_file )
-				info.m_refused_file = path;
+		void note_phy( pack_info_t& info, const std::string& path ) {
+			if( info.m_physics_file.empty( ) || path < info.m_physics_file )
+				info.m_physics_file = path;
 		}
 
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
@@ -146,7 +147,7 @@ namespace p2sr::modpacks {
 				const bool        at_root  = path.find( '/' ) == std::string::npos;
 				files.m_all.emplace_back( path, it->path( ) );
 				if( phy_file( path ) )
-					refuse_phy( info, path );
+					note_phy( info, path );
 				if( at_root ) {
 					// the modpack's own VPKs; anything else at the top (a
 					// readme) isn't game content.
@@ -534,15 +535,13 @@ namespace p2sr::modpacks {
 
 				for( const file_state_t& file : mount.m_files )
 					if( phy_file( file.m_path ) )
-						refuse_phy( info, file.m_path );
+						note_phy( info, file.m_path );
 				if( why.empty( ) ) {
 					vpks.push_back( std::move( mount ) );
 					vpk_index.push_back( index );
 				}
 			}
-			if( !info.m_refused_file.empty( ) )
-				info.m_refusal = std::string{ refusal_reason } + ": " + info.m_refused_file;
-			if( !mounting || !info.m_refusal.empty( ) ) {
+			if( !mounting ) {
 				result.m_packs.push_back( std::move( info ) );
 				continue;
 			}
@@ -570,6 +569,7 @@ namespace p2sr::modpacks {
 			}
 			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
 				result.m_mounts[ index ].m_approved      = info.m_approved;
+				result.m_mounts[ index ].m_physics       = !info.m_physics_file.empty( );
 				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
 			}
 			result.m_packs.push_back( std::move( info ) );

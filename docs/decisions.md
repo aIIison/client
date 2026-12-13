@@ -33,6 +33,21 @@ commands still run, for its view, shots and uses. Steering and pull-backs remain
 fallback for a build where the placement functions aren't found. Wait for me and Skip ahead to
 me stay opt-in. See docs/recorded_partner.md, "Placed on its run every tick (#1108)".
 
+### 2026-12-12 · maintainer · Unapproved modpacks load in Run mode as pending approval
+**Decision:** The maintainer relaxed the moderators' modpack rule from 2026-12-11. In Run mode a
+modpack that isn't on the approved list now loads and marks the run pending approval, the status
+other features the verifiers haven't approved yet have, instead of being taken out and making
+the run not legal. A modpack that changes collision (holds a `.phy`) still stays out of Run mode
+unless approved, since collision changes gameplay; Practice mode loads every modpack, those with
+collision files too.
+**Means:** #1110: the scan marks a pack's first `.phy` (`m_physics_file`) instead of refusing
+it, `run_mounts` leaves out only unapproved packs that change collision, the badge ("Run ·
+modpack not approved"), `p2sr_status` and the pre-run check ("Modpack pending approval", only
+shows) treat the rest as pending approval and `counting_reasons` lets the attempt count. Replaces
+"Only approved modpacks load in Run mode" (2026-12-11) and the 2026-12-02 rule that a modpack
+with a `.phy` never mounts. `docs/re/modpacks.md` and `docs/verification.md` updated. Wiki:
+Mods-and-modpacks, What-counts-as-a-legal-run.
+
 ### 2026-12-12 · maintainer · Tools that act when used get rows that do what their bind does
 **Decision:** The maintainer clarified #1089: the tools that act only when used (noclip,
 timescale, segment loops, the recorded partner, savestates, bookmarks, custom EHM, the trigger
@@ -488,6 +503,7 @@ crosshair lists its folder only at the menu. Game tests that change the crosshai
 the lock off with the test-only `p2sr_test_crosshair_lock 0`. Wiki: Settings.
 
 ### 2026-12-11 · maintainer · Only approved modpacks load in Run mode
+*Replaced on 2026-12-12 by "Unapproved modpacks load in Run mode as pending approval" (#1110).*
 **Decision:** The maintainer approved working on the speedrun moderators' modpack request: any
 modpack keeps loading in Practice mode, but Run mode loads only modpacks the moderators
 approved, identified by the exact content of their files. Switching to Run mode takes the

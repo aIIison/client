@@ -312,7 +312,7 @@ while their buffers are built again.
 |---|---|---|
 | Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)) |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
-| Collision (`.phy`) | refused | a modpack that holds one is never mounted (decisions log, 2026-12-02), so none reaches the game; [Collision is refused](#collision-is-refused-517) |
+| Collision (`.phy`) | with the models | a model's collision file: it changes as the level loads again, as models do. Run mode leaves out a modpack that holds one unless it is approved; [Collision in Run mode](#collision-in-run-mode-517-1110) |
 | Sounds (`.wav`, `.mp3`) | the first play only | a sound the game hasn't played yet reads the winner's file when it first plays; one it has played keeps its header and data until a restart, [Sounds](#sounds-416). A change that takes out a VPK a sound may stream from waits until no map is loaded |
 
 So materials, textures (#230) and models (#415) reload live; sounds (#416) are mounted live
@@ -416,7 +416,8 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   down, when no entity draws any more, and the level loads again with the new models:
   [Models change as the level shuts down](#models-change-as-the-level-shuts-down-606).
 - **Ragdolls and physics.** Collision is never flushed by the reload (flag `0x4` is left out),
-  and no modpack can change it: a `.phy` refuses the pack ([Collision is refused](#collision-is-refused-517)).
+  so a modpack's `.phy` applies only when the level loads again, with its model; Run mode leaves
+  such a pack out unless it is approved ([Collision in Run mode](#collision-in-run-mode-517-1110)).
   A ragdoll's bone mapping comes from the model it was made from, the same skeleton rule.
 - **The model cache's asynchronous loads.** The model cache reads parts of a model when it needs
   them (`mod_load_mesh_async`, `mod_load_anims_async`, `mod_load_vcollide_async`; animation
@@ -757,9 +758,10 @@ the dump, not on a reproduction.
 ## Run mode
 
 Modpacks change what the game shows, which can change what a runner sees (a see-through wall
-texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs, and
-on 2026-12-11 the speedrun moderators asked for this (#1013): any modpack in Practice, only the
-ones they approved in Run mode.
+texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs; on
+2026-12-11 the speedrun moderators asked for only the ones they approved in Run mode (#1013); on
+2026-12-12 the maintainer made the rest *pending approval* instead (#1110): any modpack loads in
+Practice, and in Run mode every modpack loads but one that changes collision and isn't approved.
 
 - **Approved by content.** A modpack's manifest is every file in its folder (or the VPK that is
   the modpack, with its archives), each file's path as `normalize_path` spells it and its
@@ -772,37 +774,46 @@ ones they approved in Run mode.
   carries whether its modpack was approved when the scan read it (`mount_t::m_approved`).
   `p2sr_modpacks` prints each mounted pack's manifest hash, and `p2sr_modpacks_manifest <name>`
   prints the entry to paste into the list once the moderators approved it. None is yet.
-- **Switching to Run mode** (`Modpacks::set_approved_only`) plans only the approved mounts. A
-  change that only takes mounts out takes just those out (`removal_only`, `leaving`), so in a
-  loaded map what doesn't stream comes out at once (`removal_now`) and the level loads again
-  (#503); what may stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is
-  loaded, as any such change does. Back in Practice the scan mounts them again.
-- **In Run mode** a scan never plans a modpack that isn't approved; the Modpacks page shows it as
-  not loaded, with the reason.
+- **Switching to Run mode** (`Modpacks::set_approved_only`) plans the mounts `run_mounts`
+  keeps: all but those of a modpack that changes collision and isn't approved
+  ([Collision in Run mode](#collision-in-run-mode-517-1110)). A change that only takes mounts out
+  takes just those out (`removal_only`, `leaving`), so in a loaded map what doesn't stream comes
+  out at once (`removal_now`) and the level loads again (#503); what may stream a sound (a
+  modpack's own VPK, its sounds' VPK) comes out once no map is loaded, as any such change does.
+  Back in Practice the scan mounts them again.
+- **In Run mode** a scan never plans such a modpack; the Modpacks page shows it as not loaded,
+  with the reason, and `p2sr_modpacks` prints it.
 - **The badge checks what is mounted** (`Modpacks::unapproved_mounted`), every time the mounts
-  change, whatever the steps above did: a mounted modpack that isn't approved makes the badge
-  "Run · not legal" with the reason "A modpack that isn't approved for runs is loaded" naming
-  it in `p2sr_status`, the pre-run check's line "Modpack not approved" says the run won't count,
-  and `run_mode::counting_reasons` keeps the reason, so the attempt doesn't count. Approved
-  modpacks leave the badge alone. `Client::run_status( )` is `practice_only` while one that
-  isn't approved is mounted in Run mode. The `modpacks` row stays `pending_approval` in the
-  table and active in both modes; the badge never reads it (#464).
+  change, whatever the steps above did: a mounted modpack that isn't approved marks the run
+  pending approval (#1110), as unverified fixes do. The badge reads "Run · modpack not approved"
+  when it is the only reason (else "Run · unverified"), `p2sr_status` names it with the reason
+  "A modpack the moderators haven't approved yet is loaded", and the pre-run check's line
+  "Modpack pending approval" says times still count and only shows (it offers "Turn it off").
+  `run_mode::counting_reasons` drops the reason, so the attempt counts. Approved modpacks leave
+  the badge alone. `Client::run_status( )` is at least `pending_approval` while one that isn't
+  approved is mounted in Run mode. The `modpacks` row stays `pending_approval` in the table and
+  active in both modes; the badge never reads it (#464).
 - **Demos record what is mounted.** Every demo file lists each mounted modpack, first wins, with
   its manifest hash (`mount_t::m_manifest_hash`, from the scan that mounted it) in the client's
   signed demo data: the list at the file's start and again whenever it changes
   (`Modpacks::visit_mounted`, written by `DemoStamps::modpacks_changed` from the same change
   callback the badge follows). Message `0x29` in `docs/verification.md`.
 
-### Collision is refused (#517)
+### Collision in Run mode (#517, #1110)
 
-A `.phy` changes a model's physics shape, so it changes gameplay: modpacks may never change
-collision (decisions log, 2026-12-02). `scan` refuses a modpack that holds a `.phy` anywhere,
+A `.phy` changes a model's physics shape, so it changes gameplay. #517 refused such a modpack in
+every mode (decisions log, 2026-12-02); since #1110 it loads in Practice mode and stays out of
+Run mode unless the moderators approved it. `scan` marks a modpack that holds a `.phy` anywhere,
 loose (any folder, any case) or in one of its own VPKs (the directory is read for a pack that is
-off too, so the page shows the refusal before the pack is switched on). A refused pack builds
-and mounts nothing, in any mode; its row on the page and `p2sr_modpacks` carry the reason and the
-first `.phy` in path order. Turning it on changes nothing. A mounted pack that gains a `.phy`
-(the folder watch, or Reload) is left out of the next scan's mounts, so the same apply that takes
-any mount out unmounts it. Nothing of this needs the game: it is unit tested.
+off too, so the page knows before the pack is switched on): `pack_info_t::m_physics_file` is the
+first `.phy` in path order, and each of its mounts carries `mount_t::m_physics`. It builds and
+mounts as any other pack; a `.phy` sorts as a model file, so a change of one applies as the level
+loads again. In Run mode `run_mounts` leaves out every mount of such a pack that isn't approved,
+and its row on the page and `p2sr_modpacks` say why ("Not loaded in Run mode: it changes
+collision files (.phy) (<file>) and <why it isn't approved>. It loads in Practice mode."). A
+mounted pack that gains a `.phy` (the folder watch, or Reload) is marked at the next scan, so in
+Run mode the same apply that takes any mount out unmounts it. Nothing of this needs the game: it
+is unit tested.
 
 ## The VPK format
 
@@ -822,7 +833,7 @@ What the game opens (#606; `filesystem_stdio.dll`, REA, Ghidra):
   12-byte header; a version above 1 calls the engine's `Error( "Unknown version %d for vpk %s" )`,
   which ends the game. So the game mounts version 1 only: the client never mounts a modpack's
   VPK of another version, and the page names it ("<file> is a version 2 VPK: the game reads
-  version 1 only"); its directory is still read, so a `.phy` in it still refuses the pack.
+  version 1 only"); its directory is still read, so a `.phy` in it still marks the pack.
 - **The archive names** (`0x1002bc00`, pseudocode `ev_f685930a2142`, found from its caller at
   `0x1002bc54`, `ev_19489c22f06c`, and the `".vpk"` strings, `ev_20598c964c0e`): for the
   archive index `0x7fff` (the data after the tree, in the directory file itself) it formats

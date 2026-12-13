@@ -121,8 +121,9 @@ namespace p2sr::tests {
 		}
 
 		// modpacks count only by what is mounted (#464): approved ones leave
-		// the run legal, one that isn't approved makes it not legal, with its
-		// own reason, and stops an attempt counting (#1013).
+		// the run legal; one that isn't approved marks it pending approval,
+		// with its own reason and badge text, and the attempt still counts, as
+		// with unverified fixes (#1110).
 		bool test_modpacks_badge( ) {
 			const feature_flags_t available = all_available( );
 			const game_setup_t    clean{ };
@@ -136,22 +137,28 @@ namespace p2sr::tests {
 			    setup_run_status( run_mode_t::run, values, available, false ) != run_status_t::allowed )
 				return false;
 
-			// one that isn't approved mounted: not legal, its own reason, not
-			// the fixes', and the attempt doesn't count. it counts even while
-			// the row is off and waits to take it out.
+			// one that isn't approved mounted: pending approval, its own reason,
+			// not the fixes', and the attempt counts. the same while the row is
+			// off and waits to take it out.
 			const badge_t mounted  = make_badge( run_mode_t::run, values, available, false, true, clean );
 			values[ modpacks_row ] = 0;
 			const badge_t leaving  = make_badge( run_mode_t::run, values, available, false, true, clean );
-			if( !shows( mounted, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
-			    !same_badge( mounted, leaving ) || setup_run_status( run_mode_t::run, values, available, true ) != run_status_t::practice_only ||
-			    std::strcmp( reason_text( reason_t::modpacks ), "A modpack that isn't approved for runs is loaded" ) != 0 ||
-			    counting_reasons( mounted.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) )
+			if( !shows( mounted, badge_level_t::unverified, "Run \xC2\xB7 modpack not approved" ) || !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
+			    !same_badge( mounted, leaving ) || setup_run_status( run_mode_t::run, values, available, true ) != run_status_t::pending_approval ||
+			    std::strcmp( reason_text( reason_t::modpacks ), "A modpack the moderators haven't approved yet is loaded" ) != 0 || counting_reasons( mounted.m_reasons ) != 0 )
 				return false;
 
-			// with a native mod: both reasons, both stop an attempt counting.
+			// with a native mod: both reasons, the general word; only the mod
+			// stops an attempt counting.
 			const badge_t both = make_badge( run_mode_t::run, values, available, true, true, clean );
-			if( !shows( both, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !both.has( reason_t::mods ) || !both.has( reason_t::modpacks ) ||
-			    counting_reasons( both.m_reasons ) != ( ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) ) )
+			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::mods ) || !both.has( reason_t::modpacks ) ||
+			    counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
+				return false;
+
+			// with cheats on the run is not legal whatever the modpack.
+			game_setup_t cheating{ };
+			cheating.m_cheats = true;
+			if( !shows( make_badge( run_mode_t::run, values, available, false, true, cheating ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) )
 				return false;
 
 			// practice stays practice; a practice_only row still wins there.
@@ -263,8 +270,8 @@ namespace p2sr::tests {
 				    *static_cast< std::string* >( context ) += line;
 			    },
 			    &status );
-			const bool modpacks = rig.m_badges == unmounted + 1 && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
-			                      status.find( "isn't approved for runs is loaded: textures" ) != std::string::npos;
+			const bool modpacks = rig.m_badges == unmounted + 1 && shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 modpack not approved" ) &&
+			                      status.find( "haven't approved yet is loaded: textures" ) != std::string::npos;
 			rig.m_run_mode.set_unapproved_modpack( { } );
 			const bool unmount = rig.m_badges == unmounted + 2 && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 			rig.m_run_mode.watch( nullptr, &timescale );

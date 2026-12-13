@@ -227,11 +227,11 @@ now would record, with each picture's hash (`demos/setting_stamps.*`).
 
 *Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
 at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,
-moved, or taken out by Run mode). A modpack's manifest hash is the SHA-256 of its manifest's
+moved, or taken out by Run mode because it changes collision). A modpack's manifest hash is the SHA-256 of its manifest's
 lines, `<path> <file SHA-256>\n` for each of its files in path order
 (`modpacks/modpack_approval.h`); it is the value the moderators' approved list is checked by, and
 `p2sr_modpacks` prints it for each mounted modpack. A modpack mounted in Run mode that isn't on
-the list also shows in the badge (`0x25`).
+the list also shows in the badge (`0x25`) as pending approval (#1110).
 
 *Files.* A recording that goes through level changes is one file per level: the engine closes
 `<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update
@@ -320,7 +320,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
-| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any in Practice; in Run mode only those on the moderators' approved list, by content (#1013); one that isn't approved still mounted makes the run not legal | approved list only |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any in Practice; in Run mode any, pending approval unless on the moderators' approved list, by content (#1013, #1110), but one that changes collision (`.phy`) only when approved | approved list only |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |

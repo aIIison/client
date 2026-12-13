@@ -20,7 +20,7 @@ namespace p2sr::run_mode {
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
 		    "Unverified fixes on",
-		    "A modpack that isn't approved for runs is loaded",
+		    "A modpack the moderators haven't approved yet is loaded",
 		    "Test mode: started with -p2sr_test, whose commands move and drive players",
 		    "A development command was used in Run mode, or was on when it began",
 		    "A setting is outside the rules, or was in this run",
@@ -33,10 +33,11 @@ namespace p2sr::run_mode {
 		}
 
 		// what changes gameplay or can't be vouched for: the game's settings,
-		// on now or earlier in the run, a test run, development commands,
-		// settings outside the rules and a modpack that isn't approved (#1013).
+		// on now or earlier in the run, a test run, development commands and
+		// settings outside the rules. a modpack that isn't approved is pending
+		// approval, as unverified fixes are (#1110).
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
-		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::modpacks ) | bit( reason_t::development_build );
+		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build );
 
 		// the feature values with the modpacks row left out: whether modpacks
 		// count depends on what is mounted, not on the row (#464).
@@ -97,10 +98,11 @@ namespace p2sr::run_mode {
 		} else if( reasons ) {
 			// one reason is named; several share the general word.
 			badge.m_level = badge_level_t::unverified;
-			badge.m_text  = reasons == bit( reason_t::fixes )     ? "Run \xC2\xB7 fixes not verified"
-			                : reasons == bit( reason_t::mods )    ? "Run \xC2\xB7 unverified mods"
-			                : reasons == bit( reason_t::plugins ) ? "Run \xC2\xB7 unverified plugins"
-			                                                      : "Run \xC2\xB7 unverified";
+			badge.m_text  = reasons == bit( reason_t::fixes )      ? "Run \xC2\xB7 fixes not verified"
+			                : reasons == bit( reason_t::modpacks ) ? "Run \xC2\xB7 modpack not approved"
+			                : reasons == bit( reason_t::mods )     ? "Run \xC2\xB7 unverified mods"
+			                : reasons == bit( reason_t::plugins )  ? "Run \xC2\xB7 unverified plugins"
+			                                                       : "Run \xC2\xB7 unverified";
 		}
 
 		return badge;
@@ -108,7 +110,7 @@ namespace p2sr::run_mode {
 
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unapproved_modpack ) noexcept {
 		const run_status_t status = strictest_run_status( without_modpacks( values ), available, mode );
-		return unapproved_modpack && mode == run_mode_t::run ? run_status_t::practice_only : status;
+		return unapproved_modpack && mode == run_mode_t::run && status == run_status_t::allowed ? run_status_t::pending_approval : status;
 	}
 
 	const char* reason_text( reason_t reason ) noexcept {
