@@ -244,16 +244,30 @@ namespace p2sr {
 		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
 		cm_actions.m_board_pending   = member_callback< &Client::m_boards, &boards::Boards::pending >;
 		cm_actions.m_board_hold      = member_callback< &Client::m_boards, &boards::Boards::hold >;
-		// Practice with this partner on the Board tab (#857): the row's run
-		// becomes the chosen one, which the partner plays and the timer
-		// compares against, as Compare makes it.
-		cm_actions.m_practice_partner = []( void* context, const char* map, std::int32_t row ) {
+		// Practice with this partner on a board (#857), with the player whose
+		// demo it is as the partner (#1100): their run becomes the chosen
+		// one, which the partner plays and the timer compares against, as
+		// Compare makes it, and the player plays the other robot.
+		cm_actions.m_partner_ready = []( void* context, const char* map, std::int64_t demo ) {
+			robot_t robot{ };
+			switch( static_cast< Client* >( context )->m_boards.demo_robot( map, demo, robot ) ) {
+			case boards::run_status_t::ready:
+				return cm::partner_ready_t::ready;
+			case boards::run_status_t::downloading:
+				return cm::partner_ready_t::waiting;
+			default:
+				return cm::partner_ready_t::failed;
+			}
+		};
+		cm_actions.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
 			Client& client = *static_cast< Client* >( context );
-			if( !client.m_boards.compare( map, row ) )
+			robot_t partner{ };
+			if( client.m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready || !client.m_boards.compare_demo( map, demo ) )
 				return false;
 
 			client.m_timer.set_comparison( timer::comparison_t::board_run );
-			console_detail( "[p2sr] board: practice with the partner of row %d on %s\n", static_cast< int >( row ), map );
+			client.m_recorded_partner.set_player_robot( partner == robot_t::blue ? robot_t::orange : robot_t::blue );
+			console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n", partner == robot_t::blue ? "blue" : "orange", static_cast< long long >( demo ), map );
 			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			return start_partner( context, map );
 		};
@@ -263,6 +277,7 @@ namespace p2sr {
 		if( !feature_available( feature_t::leaderboards ) ) {
 			cm_actions.m_board_panel      = nullptr;
 			cm_actions.m_compare_run      = nullptr;
+			cm_actions.m_partner_ready    = nullptr;
 			cm_actions.m_practice_partner = nullptr;
 		}
 

@@ -353,10 +353,15 @@ Settings > Practice > Recorded partner, as now, with:
   the run the partner plays (the Board tab's chosen run, else the WR): its runners and time, and
   its demo's state (waiting for the board, downloading, ready, no demo of the partner's robot,
   couldn't be downloaded). Showing it starts the demo's download, so the start is quicker.
-- **Board tab (since #857):** while a recorded partner is offered, a coop run's row with a demo
-  gets **Practice with this partner** on a line under its players. It makes that run the
-  chamber's chosen one (as Compare does, so the timer compares against it too) and starts the
-  chamber with a recorded partner.
+- **Board tab and finish screen board (since #857, per player since #1100):** while a recorded
+  partner is offered, each player of a coop run with a demo has **Practice with this partner**
+  (the target icon after their Watch and Video). It makes that run the chamber's chosen one (as
+  Compare does, so the timer compares against it too), sets You play to the other robot, and
+  starts the chamber with that player as the recorded partner. When the board doesn't say who was
+  which robot (older runs: no `p1_is_host`), the client first downloads that player's demo and
+  reads its sign-on (`Boards::demo_robot`, the same reading that fixes a run's roles once any of
+  its demos is downloaded); the chamber starts when it has, or a notice says it couldn't tell.
+  From the finish screen the chamber starts once the map is left, like its other actions.
 
 ## Driving a player in test mode
 

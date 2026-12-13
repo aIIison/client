@@ -1,6 +1,7 @@
 #include "cm_finish_screen.h"
 
 #include "boards/boards.h"
+#include "cm_model.h"
 #include "display_format.h"
 #include "row_window.h"
 #include "text.h"
@@ -49,7 +50,8 @@ namespace p2sr::cm {
 		m_has_board = m_has_pb = m_can_wr = false;
 		if( !keep )
 			m_first = 0;
-		m_picking = m_cursor >= 0 && m_cursor != m_current;
+		m_picking    = m_cursor >= 0 && m_cursor != m_current;
+		m_board_coop = m_cursor >= 0 && coop_map( cm_maps[ m_cursor ].m_file );
 		copy_text( m_picked, m_picking ? cm_maps[ m_cursor ].m_name : "" );
 		if( board_tab( ) == finish_board_tab_t::splits ) {
 			m_avatars.release( );

@@ -1138,6 +1138,142 @@ namespace p2sr::tests {
 			return screen.open( view, true ) && screen.friends_only( ) && screen.board_cursor( ) == 1;
 		}
 
+		// a coop board on the finish screen (#1100): each player's Video and
+		// Practice with this partner pass that player; practice leaves the
+		// map first, and waits while the client learns the player's robot.
+		bool test_cm_finish_coop_players( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui     ui;
+			Events events;
+			auto   boards = std::make_unique< boards::Boards >( );
+			if( !boards->install( { } ) )
+				return false;
+			std::vector< leaderboard::board_entry_t > entries;
+			for( int rank = 1; rank <= 4; ++rank ) {
+				leaderboard::board_entry_t entry = finish_entry( std::to_string( rank ).c_str( ), 1000 + rank * 10, rank );
+				entry.m_runner_count             = 2;
+				entry.m_roles                    = true;
+				copy_text( entry.m_runners[ 1 ].m_profile, ( "9" + std::to_string( rank ) ).c_str( ) );
+				copy_text( entry.m_runners[ 1 ].m_name, "Partner" );
+				entry.m_runners[ 1 ].m_demo_id = 600 + rank;
+				copy_text( entry.m_runners[ 1 ].m_youtube_id, "partnervid" );
+				entries.push_back( entry );
+			}
+			boards->set_board( "mp_coop_doors", entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+
+			struct log_t {
+				finish_log_t        m_finish;
+				boards::Boards*     m_boards;
+				cm::partner_ready_t m_ready{ cm::partner_ready_t::ready };
+				std::uint32_t       m_revision{ 1 };
+			} log{ { }, boards.get( ) };
+
+			cm::finish_actions_t actions{ };
+			actions.m_context = &log.m_finish;
+			actions.m_leave   = []( void* context ) {
+                return finish_action( context, "leave" );
+			};
+			cm::cm_actions_t browser{ };
+			browser.m_context     = &log;
+			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+				static_cast< log_t* >( context )->m_boards->panel( map, panel );
+			};
+			browser.m_board_revision = []( void* context ) {
+				return static_cast< log_t* >( context )->m_revision;
+			};
+			browser.m_watch_video = []( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
+				return finish_action( &static_cast< log_t* >( context )->m_finish, ( std::string( "video " ) + map + " " + std::to_string( row ) + " " + std::to_string( runner ) ).c_str( ) );
+			};
+			browser.m_partner_offered = []( void* ) {
+				return true;
+			};
+			browser.m_partner_ready = []( void* context, const char*, std::int64_t demo ) {
+				auto* log = static_cast< log_t* >( context );
+				finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
+				return log->m_ready;
+			};
+			browser.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
+				return finish_action( &static_cast< log_t* >( context )->m_finish, ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
+			};
+			cm::CmFinishScreen screen;
+			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
+				return false;
+
+			// the store's own PB on Doors is the board's first place, so the
+			// board's runs are one place lower; the run itself is no PB.
+			cm::finish_input_t input{ };
+			input.m_map   = "mp_coop_doors";
+			input.m_ticks = 9000;
+			input.m_saved = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			game_state_t state{ };
+			copy_text( state.m_map, "mp_coop_doors" );
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+			const auto to_menu = [ & ] {
+				frame( );
+				state.m_map[ 0 ] = '\0';
+				frame( );
+				frame( );
+				copy_text( state.m_map, "mp_coop_doors" );
+			};
+			screen.open( view, true );
+			screen.jump_board( true );
+			const auto& rows  = screen.board_rows( );
+			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
+			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 && !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
+
+			// each player's video, by the run's place on the board.
+			screen.video_board( 2, 1 );
+			screen.video_board( 2, 0 );
+			const bool videos = screen.showing( ) && log.m_finish.m_log == "video mp_coop_doors 1 1;";
+
+			// the orange player's practice leaves, then starts at the menu.
+			log.m_finish.m_log.clear( );
+			screen.practice_board( 3, 1 );
+			const bool left = !screen.showing( ) && log.m_finish.m_log == "ready? 603;leave;";
+			to_menu( );
+			const bool practised = log.m_finish.m_log == "ready? 603;leave;practice mp_coop_doors 603;";
+
+			// a robot not yet known: it stays, and goes once the boards answer.
+			log.m_finish.m_log.clear( );
+			log.m_ready = cm::partner_ready_t::waiting;
+			screen.open( view, true );
+			screen.jump_board( true );
+			screen.practice_board( 1, 0 );
+			const bool waiting = screen.showing( ) && screen.practice_waiting( ) == 501 && log.m_finish.m_log == "ready? 501;";
+			log.m_ready        = cm::partner_ready_t::ready;
+			++log.m_revision;
+			frame( );
+			const bool learned = !screen.showing( ) && screen.practice_waiting( ) == 0 && log.m_finish.m_log == "ready? 501;ready? 501;leave;";
+			to_menu( );
+			const bool learned_started = log.m_finish.m_log == "ready? 501;ready? 501;leave;practice mp_coop_doors 501;";
+
+			// a coop guest has no practice.
+			log.m_finish.m_log.clear( );
+			input.m_coop_guest = true;
+			cm::build_finish( input, view );
+			screen.open( view, true );
+			screen.jump_board( true );
+			screen.practice_board( 1, 1 );
+			const bool guest = screen.showing( ) && log.m_finish.m_log.empty( );
+			screen.remove( );
+
+			const bool results[]{ shown, videos, left, practised, waiting, learned, learned_started, guest };
+			bool       all = true;
+			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
+				if( !results[ index ] )
+					std::printf( "  finish coop players check %zu failed (log %s)\n", index, log.m_finish.m_log.c_str( ) );
+				all = all && results[ index ];
+			}
+			return all;
+		}
+
 		// Selection, scrolling a full board and watching a demo on another chamber.
 		bool test_cm_finish_columns( ) {
 			cm_store_t store;
@@ -1498,6 +1634,7 @@ namespace p2sr::tests {
 		    { "cm finish friends", test_cm_finish_friends },
 		    { "cm finish tabs", test_cm_finish_tabs },
 		    { "cm finish columns", test_cm_finish_columns },
+		    { "cm finish coop players", test_cm_finish_coop_players },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
 		    { "cm rows", test_cm_rows },

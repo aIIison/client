@@ -110,6 +110,7 @@ namespace p2sr::boards {
 		m_runs.clear( );
 		m_chosen     = { };
 		m_ghost_demo = { };
+		m_role_demo  = { };
 		for( demo_slot_t& slot : m_partner_demo )
 			slot = { };
 		for( map_board_t& board : m_boards )
@@ -641,16 +642,16 @@ namespace p2sr::boards {
 			switch_side( m_watched[ m_watched_side ].m_path.c_str( ) );
 	}
 
-	bool Boards::watch_video( const char* map, std::int32_t row ) {
+	bool Boards::watch_video( const char* map, std::int32_t row, std::int32_t runner ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
-		if( !board || !board->m_known || row < 0 || !m_sources.m_actions.m_open_url )
+		if( !board || !board->m_known || row < 0 || runner < 0 || !m_sources.m_actions.m_open_url )
 			return false;
 
 		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
 			return false;
 
 		char url[ 160 ];
-		if( !video_url( board->m_entries[ static_cast< std::size_t >( row ) ], url, sizeof( url ) ) )
+		if( !video_url( board->m_entries[ static_cast< std::size_t >( row ) ], static_cast< std::size_t >( runner ), url, sizeof( url ) ) )
 			return false;
 
 		return m_sources.m_actions.m_open_url( m_sources.m_actions.m_context, url );
@@ -819,7 +820,8 @@ namespace p2sr::boards {
 	void Boards::poll( ) {
 		Leaderboard* source   = m_sources.m_leaderboard;
 		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
-		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request;
+		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request ||
+		                      m_role_demo.m_request != invalid_board_request;
 		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
@@ -857,6 +859,10 @@ namespace p2sr::boards {
 					finish_slot_demo( m_partner_demo[ 0 ], result );
 				else if( result.m_id == m_partner_demo[ 1 ].m_request )
 					finish_slot_demo( m_partner_demo[ 1 ], result );
+				else if( result.m_id == m_role_demo.m_request ) {
+					finish_slot_demo( m_role_demo, result );
+					++m_revision;
+				}
 				continue;
 			}
 			if( result.m_request == board_request_t::segments ) {
