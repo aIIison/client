@@ -1,6 +1,7 @@
 #include "board_runs.h"
 
 #include "boards.h"
+#include "checkpoints.h"
 #include "cm_maps.h"
 #include "demos/demo_runner.h"
 #include "text.h"
@@ -80,6 +81,36 @@ namespace p2sr::boards {
 		bool split_rule( const triggers::trigger_set_t& set, const triggers::rule_t& rule ) noexcept {
 			return ( rule.m_action == triggers::action_t::inherit ? set.m_default_action : rule.m_action ) == triggers::action_t::split;
 		}
+
+		// an older category's name for one player's split (#1112): "Ground B"
+		// and "Ground O", or "Start Catapult - Blue", are "<checkpoint>
+		// Blue" or "<checkpoint> Orange" in today's sets. empty for any
+		// other name. "Flags 1" and "Flags 2" name the first and the second
+		// player to flag, not a colour, so they stay unmatched.
+		std::string player_alias( const char* name ) {
+			constexpr const char* endings[][ 2 ]{ { " B", " Blue" }, { " O", " Orange" }, { " - Blue", " Blue" }, { " - Orange", " Orange" } };
+			const std::size_t     length = std::strlen( name );
+			for( const auto& ending : endings ) {
+				const std::size_t size = std::strlen( ending[ 0 ] );
+				if( length > size && std::strcmp( name + length - size, ending[ 0 ] ) == 0 )
+					return std::string{ name, length - size } + ending[ 1 ];
+			}
+
+			return { };
+		}
+
+		// a set with a rule for one player of a coop pair: the order the two
+		// reach their halves differs from run to run, so its segments are
+		// never matched in order.
+		bool has_player_rules( const triggers::trigger_set_t& set ) noexcept {
+			for( const triggers::rule_t& rule : set.m_rules ) {
+				player_split_t player{ };
+				if( player_split( rule.m_name.c_str( ), player ) )
+					return true;
+			}
+
+			return false;
+		}
 	}
 
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity ) {
@@ -90,26 +121,37 @@ namespace p2sr::boards {
 		for( const triggers::rule_t& rule : set.m_rules )
 			rules += split_rule( set, rule ) ? 1 : 0;
 
-		// by name: each split rule once, at the time its segment ended.
+		// by name: each split rule once, at the time its segment ended; an
+		// older category's name for one player's split by its colour.
 		std::size_t  matched{ };
 		std::int64_t ticks{ };
+		const auto   match = [ & ]( const char* name ) {
+            for( const triggers::rule_t& rule : set.m_rules ) {
+                if( !split_rule( set, rule ) || rule.m_name != name || timer::find_split( splits, matched, name ) )
+                    continue;
+
+                copy_text( splits[ matched ].m_name, sizeof( splits[ matched ].m_name ), name );
+                splits[ matched++ ].m_ticks = static_cast< std::int32_t >( ticks );
+                return true;
+            }
+
+            return false;
+		};
 		for( std::size_t index = 0; index < count && matched < capacity; ++index ) {
 			ticks += segments[ index ].m_ticks;
 			const char* name = segment_rule( segments[ index ].m_name, set.m_name );
-			for( const triggers::rule_t& rule : set.m_rules ) {
-				if( !split_rule( set, rule ) || rule.m_name != name || timer::find_split( splits, matched, name ) )
-					continue;
-
-				copy_text( splits[ matched ].m_name, sizeof( splits[ matched ].m_name ), name );
-				splits[ matched++ ].m_ticks = static_cast< std::int32_t >( ticks );
-				break;
+			if( !match( name ) ) {
+				const std::string alias = player_alias( name );
+				if( !alias.empty( ) )
+					match( alias.c_str( ) );
 			}
 		}
 		// renamed rules: one segment per split rule, then the finish. a
 		// guess, so only for a set the run's demo can't replay: the player's
 		// own zones have other names than the boards' category and its rules
-		// (#918), and the demo gives their exact times.
-		if( matched > 0 || rules == 0 || count != rules + 1 || triggers::replayable( set ) )
+		// (#918), and the demo gives their exact times. never for a coop set
+		// with one player's rules, whose order changes between runs (#1112).
+		if( matched > 0 || rules == 0 || count != rules + 1 || triggers::replayable( set ) || has_player_rules( set ) )
 			return matched;
 
 		ticks = 0;
