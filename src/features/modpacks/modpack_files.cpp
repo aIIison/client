@@ -78,12 +78,12 @@ namespace p2sr::modpacks {
 		return now;
 	}
 
-	std::vector< mount_t > approved_mounts( const std::vector< mount_t >& mounts ) {
-		std::vector< mount_t > approved;
+	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts ) {
+		std::vector< mount_t > kept;
 		for( const mount_t& mount : mounts )
-			if( mount.m_approved )
-				approved.push_back( mount );
-		return approved;
+			if( mount.m_approved || !mount.m_physics )
+				kept.push_back( mount );
+		return kept;
 	}
 
 	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
@@ -165,7 +165,7 @@ namespace p2sr::modpacks {
 
 	bool model_file( const std::string& path ) noexcept {
 		return in_folder( path, "models/" ) &&
-		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) );
+		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
 	}
 
 	bool sound_file( const std::string& path ) noexcept {

@@ -691,7 +691,8 @@ namespace p2sr {
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
-		// Run mode mounts approved modpacks only (#1013).
+		// Run mode leaves out modpacks that change collision and aren't
+		// approved (#1110).
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );

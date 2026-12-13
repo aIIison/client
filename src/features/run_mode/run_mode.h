@@ -50,7 +50,7 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,           // a modpack the moderators haven't approved is mounted (#464, #1013)
+		modpacks,           // a modpack the moderators haven't approved is mounted: pending approval (#464, #1013, #1110)
 		test_mode,          // started with -p2sr_test, whose commands move and drive players (#978)
 		development,        // a development command was refused in this run, or on when it began (#978)
 		rules,              // a setting is outside the rules, now or earlier in the run going on (#978, #992)
@@ -108,19 +108,20 @@ namespace p2sr::run_mode {
 	// its attempts never reach the boards anyway (cm::may_upload), and the
 	// game tests keep saving theirs in their own user data. a development
 	// build only shows too: its attempts keep saving for whoever builds it
-	// (#1055). a modpack that
-	// isn't approved counts (#1013).
+	// (#1055). a modpack that isn't approved is pending approval like the
+	// fixes, and only shows too (#1110).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
 		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, whether a modpack that isn't approved is
 	// mounted, and the game's settings. an active pending_approval feature
 	// makes it "Unverified fixes on", except the modpacks row: modpacks count
-	// only by what is mounted (#464), and one that isn't approved makes the
-	// run not legal (#1013); approved ones leave it legal.
+	// only by what is mounted (#464): one that isn't approved marks the run
+	// pending approval, named on its own (#1110); approved ones leave it
+	// legal.
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,
@@ -129,9 +130,9 @@ namespace p2sr::run_mode {
 	                    const game_setup_t&     game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
-	// gives: the feature table's without the modpacks row, and practice_only
-	// in Run mode while a modpack that isn't approved is mounted, even while
-	// it waits to come out (#1013).
+	// gives: the feature table's without the modpacks row, and at least
+	// pending_approval in Run mode while a modpack that isn't approved is
+	// mounted (#1110).
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unapproved_modpack ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.

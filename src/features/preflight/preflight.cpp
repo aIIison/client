@@ -156,13 +156,14 @@ namespace p2sr::preflight {
 			if( setup.m_mods_next_off )
 				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
-		// a modpack the moderators haven't approved: the run won't count (#1013).
+		// a modpack the moderators haven't approved yet: pending approval,
+		// as unverified fixes are; times still count (#1110).
 		if( badge.has( reason_t::modpacks ) ) {
 			char note[ 192 ];
-			std::snprintf( note, sizeof( note ), "%s isn't approved for runs, so this run won't count.", setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack" );
-			line_t* line = writer.add( fix_t::modpacks_off, true, "Modpack not approved", note, "Turn it off" );
+			std::snprintf( note, sizeof( note ), "%s isn't approved by the moderators yet. Times still count.", setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack" );
+			line_t* line = writer.add( fix_t::modpacks_off, false, "Modpack pending approval", note, "Turn it off" );
 			if( setup.m_modpacks_leaving ) {
-				std::snprintf( note, sizeof( note ), "%s isn't approved for runs, so this run won't count. Its sounds come out when you leave the map.",
+				std::snprintf( note, sizeof( note ), "%s isn't approved by the moderators yet. Its sounds come out when you leave the map.",
 				               setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack" );
 				wait( line, note, "Leaving the map" );
 			}
