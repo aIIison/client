@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-12 · maintainer · Practice mode shows and saves no golds
+**Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
+savestates, noclip, timescale, teleports and the recorded partner make a practice segment
+meaningless. A practice attempt shows no gold styling, gold values, new-gold count, time save or
+sum of best, and saves no gold; Run mode is unchanged and saved golds stay.
+**Means:** #1111: `Timer::shows_golds` decides by the mode an attempt starts in (the mode now
+before any attempt); `measure` gives a practice attempt's splits no gold and no new gold,
+`chamber_sum_of_best` is no_time, the HUD's time save for splits not reached yet is a dash, and
+the CM finish screen hides the Gold and Time save columns and the sum of best and says "<n>
+splits". Time saves are hidden by the same rule, since they come from the golds. Saving was
+already practice-proof: an attempt in practice never counts (#656). The fullgame timer is left
+as it is (out of this issue's scope). Wiki: Timer,-splits,-comparisons-and-the-ghost,
+Challenge-mode.
+
 ### 2026-12-12 · maintainer · The recorded partner is placed on its run every tick
 The maintainer chose to have the partner's default playback work like the p2-practice plugin's,
 with the engine pieces it needs added through their own issues, over fixing the input replay

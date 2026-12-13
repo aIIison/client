@@ -258,13 +258,13 @@
 				</div>
 				<div class="column results scroll finish-splits swap" data-class-hidden="board_tab != 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ name }}</span>
-					<div class="split swap" data-class-hidden="splits.size == 0"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Gold</span><span class="column-head eyebrow">Time save</span></div>
+					<div class="split swap" data-class-hidden="splits.size == 0"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow swap" data-class-hidden="!golds_shown">Gold</span><span class="column-head eyebrow swap" data-class-hidden="!golds_shown">Time save</span></div>
 					<div class="split" data-for="split : splits" data-class-selected="column == 2 &amp;&amp; split_cursor == it_index" data-class-gold-flash="split.gold">
 						<span class="split-label"><span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span>
-						<span class="split-time">{{ split.time }}</span><span class="split-gold" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span>
+						<span class="split-time">{{ split.time }}</span><span class="split-gold swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.save }}</span>
 					</div>
 					<div class="row split-info note">
-						<span>{{ golds }}</span><span>Sum of best {{ sum_of_best }}</span><span data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind">Gap to WR {{ wr_gap }}</span>
+						<span>{{ golds }}</span><span class="swap" data-class-hidden="!golds_shown">Sum of best {{ sum_of_best }}</span><span data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind">Gap to WR {{ wr_gap }}</span>
 					</div>
 					<div class="column note swap" data-class-hidden="!has_spark">
 						<span>PB history · {{ spark_note }}</span>

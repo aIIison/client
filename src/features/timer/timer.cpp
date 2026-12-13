@@ -1058,6 +1058,7 @@ namespace p2sr::timer {
 		m_split_count = 0;
 		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice    = m_practice_mode;
+		m_golds_shown = !m_practice_mode;
 		m_not_legal   = 0;
 		m_saved       = false;
 		m_following   = false;
@@ -1234,11 +1235,12 @@ namespace p2sr::timer {
 		live.m_split.m_ticks = ticks > 0 ? ticks : 0;
 		live.m_segment       = live.m_split.m_ticks - previous;
 
-		const split_t* pb   = find_split( pb_splits, pb_count, name );
-		const split_t* gold = find_split( m_golds.data( ), m_gold_count, name );
+		const split_t* pb = find_split( pb_splits, pb_count, name );
+		// no gold in practice (#1111): nothing shows one or a time save.
+		const split_t* gold = shows_golds( ) ? find_split( m_golds.data( ), m_gold_count, name ) : nullptr;
 		live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
 		live.m_gold         = gold ? gold->m_ticks : no_time;
-		live.m_new_gold     = is_gold( live.m_segment, live.m_gold );
+		live.m_new_gold     = shows_golds( ) && is_gold( live.m_segment, live.m_gold );
 	}
 
 	void Timer::update_checkpoints( ) noexcept {
@@ -1388,6 +1390,9 @@ namespace p2sr::timer {
 	}
 
 	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {
+		if( !shows_golds( ) )
+			return no_time;
+
 		// this attempt's new golds count only while it does: one that
 		// doesn't never sets a gold.
 		const std::size_t counted = counts( ) ? m_checkpoint_count : 0;

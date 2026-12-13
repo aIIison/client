@@ -762,6 +762,17 @@ namespace p2sr::tests {
 			                  text_is( view.m_splits[ 0 ].m_save, "0.00" ) && view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) &&
 			                  text_is( view.m_splits[ 1 ].m_save, "0.30" ) && !view.m_splits[ 1 ].m_gold && text_is( view.m_splits[ 2 ].m_save, dash ) && view.m_splits[ 2 ].m_gold;
 
+			// a practice attempt (#1111): no gold or time save column, no gold
+			// count, no sum of best.
+			cm::finish_input_t practice_input = input;
+			practice_input.m_check.m_practice = true;
+			practice_input.m_saved            = false;
+			cm::finish_view_t practice_view{ };
+			cm::build_finish( practice_input, practice_view );
+			const bool practice = !practice_view.m_golds_shown && view.m_golds_shown && text_is( practice_view.m_golds, "3 splits" ) &&
+			                      text_is( practice_view.m_sum_of_best, dash ) && text_is( practice_view.m_splits[ 0 ].m_save, dash ) &&
+			                      text_is( practice_view.m_splits[ 0 ].m_gold_time, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
+
 			// slower than the PB, no new golds, the boards unknown.
 			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;
 			input.m_ticks                                   = 660;
@@ -826,7 +837,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
 
-			return pb && rows && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
+			return pb && rows && practice && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.

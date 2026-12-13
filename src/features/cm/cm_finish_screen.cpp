@@ -134,6 +134,7 @@ namespace p2sr::cm {
 		toggle( "board_known", &view.m_board_known );
 		toggle( "new_pb", &view.m_new_pb );
 		toggle( "saved", &view.m_saved );
+		toggle( "golds_shown", &view.m_golds_shown );
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );

@@ -1094,8 +1094,9 @@ namespace p2sr::hud {
                 current       = current || out.m_current;
                 copy_text( out.m_time, display::missing_text );
                 display::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
-                display::format_time( timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), name ), out.m_save, sizeof( out.m_save ),
-				                           interval );
+                // no time save from the golds in practice (#1111).
+                display::format_time( timer.shows_golds( ) ? timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), name ) : no_time,
+                                      out.m_save, sizeof( out.m_save ), interval );
                 return;
             }
 

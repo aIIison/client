@@ -93,7 +93,8 @@ namespace p2sr::cm {
 		char           m_pb_label[ 16 ];     // "Previous PB" for a new PB, else "PB": the one that still stands
 		char           m_pb[ 16 ];           // the PB before it, "—" without one
 		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
-		char           m_sum_of_best[ 16 ];  // "—" when unknown
+		char           m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
+		bool           m_golds_shown;        // not a practice attempt: the gold and time save columns show (#1111)
 		finish_split_t m_splits[ max_finish_splits ];
 		std::size_t    m_split_count;
 		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
