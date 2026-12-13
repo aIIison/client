@@ -29,8 +29,10 @@
 // p2sr_test_drive). A Replay reads one demo on a thread of its own, puts its
 // commands and positions on the run's server clock, and from a level's start
 // feeds them to one split-screen player through the engine's command source:
-// steered back to the recorded path within the pull-back distance, moved back
-// beyond it, put on the recorded eye before each shot or use, its view the
+// placed on its run every tick with its own movement off when the engine can
+// (#1108), else steered back to the recorded path within the pull-back
+// distance and moved back beyond it; put on the recorded eye before each shot
+// or use, its view the
 // run's, its pings and taunts sent and what it drops put on the run's path.
 // Its owner says when the level starts and when the challenge mode timer
 // starts (the run's own start, #916), and follows it once a frame. Nothing

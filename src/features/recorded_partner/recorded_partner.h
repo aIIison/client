@@ -18,10 +18,12 @@
 // the map, where the other robot replays a board run's partner from its
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
 // demo's recorded inputs (demos/demo_usercmds.h) through the engine's
-// command source (#796). Within the pull-back distance of where the demo had
-// it, its velocity is steered back to the recorded path each tick; further,
-// it is moved back there at once with the recorded angles and velocity, and
-// a short notice says so unless that is turned off (#853). It pings, counts
+// command source (#796), and each server tick it is placed where its run
+// was with the game's own movement for it off (#1108). Without the engine's
+// placement, within the pull-back distance of where the demo had it its
+// velocity is steered back to the recorded path each tick; further, it is
+// moved back there at once with the recorded angles and velocity, and a
+// short notice says so unless that is turned off (#853). It pings, counts
 // down and taunts where its runner did (#856), unless that is turned off:
 // the demo's signals (demos/demo_signals.h) become the partner's own
 // commands as the second split-screen player. Before a recorded

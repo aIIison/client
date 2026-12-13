@@ -80,9 +80,9 @@ namespace p2sr::recorded_partner {
 		robot.m_choice_count = std::size( robots );
 		m_robot_setting      = find_or_add( robot );
 		m_reach_setting      = find_or_add( { reach_setting, "client", "Practice", "Recorded partner pull-back",
-		                                      "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.",
+		                                      "The recorded partner is placed on its run every tick. Only where the game can't place it: the distance, in units, beyond which it moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.",
 		                                      setting_type_t::integer, static_cast< double >( default_reach ), 0.0, 256.0, nullptr } );
-		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved a long way back to its run. Short moves are only counted, in the line at the run's end.",
+		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Only where the game can't place the recorded partner on its run: say so on screen when it is moved a long way back to its run. Short moves are only counted, in the line at the run's end.",
 		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
