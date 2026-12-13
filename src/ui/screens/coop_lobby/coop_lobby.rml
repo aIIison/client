@@ -255,12 +255,12 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span>
 			</div>
-			<div class="table roomy grow">
+			<fit-table class="table grow" data-attr-rows="chambers.size">
 				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
 				</div>
-			</div>
+			</fit-table>
 		</div>
 
 		<div class="card detail lobby" data-class-guest="role == 2">

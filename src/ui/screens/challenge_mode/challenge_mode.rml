@@ -90,7 +90,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
 			</div>
-			<div class="table grow" data-class-waiting="waiting" data-class-roomy="rows.size &lt;= 10" data-class-dense="rows.size &gt; 13">
+			<fit-table class="table grow" data-class-waiting="waiting" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
@@ -100,7 +100,7 @@
 					<span class="col-count">{{ row.attempts }}</span>
 				</div>
 				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>
-			</div>
+			</fit-table>
 		</div>
 
 		<div class="card detail swap" data-class-hidden="selected &lt; 0">

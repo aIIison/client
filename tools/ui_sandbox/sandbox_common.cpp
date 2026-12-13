@@ -149,8 +149,14 @@ namespace p2sr::sandbox {
 					options.m_session_practice = true;
 					++index;
 				}
-			} else if( argument == "--pause" )
+			} else if( argument == "--pause" ) {
 				options.m_pause = true;
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "chambers" ) {
+					options.m_pause_chambers = true;
+					++index;
+				}
+			} else if( argument == "--chapter" && index + 1 < count )
+				options.m_chapter = std::atoi( arguments[ ++index ] );
 			else if( argument == "--preflight" ) {
 				options.m_pause     = true;
 				options.m_preflight = true;
@@ -338,6 +344,8 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_cm ) {
 			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board, m_options.m_cm_play ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
+			else if( m_options.m_chapter > 0 )
+				m_cm.show_chapter( static_cast< std::size_t >( m_options.m_chapter - 1 ) );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Fullgame screen couldn't start\n" );
@@ -407,6 +415,8 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_pause ) {
 			if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite ) )
 				std::printf( "the pause menu couldn't start\n" );
+			else if( m_options.m_pause_chambers )
+				m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );
 		} else if( m_options.m_loading ) {
 			if( !m_loading.start( m_options.m_badge ) )
 				std::printf( "the loading screen couldn't start\n" );

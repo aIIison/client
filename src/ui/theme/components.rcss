@@ -1211,9 +1211,11 @@
 	height: 36dp;
 }
 
-/* a short list that can't fill the screen (a chapter's chambers): taller
-   rows and larger type, so the list looks intended rather than sparse. A
-   long list (the demos) keeps the default rows. */
+/* a list whose rows all fit with room to spare (a chapter's chambers):
+   taller rows and larger type, so the list looks intended rather than
+   sparse. A chamber list is a <fit-table> (ui/fit_table.h, #1113), which
+   picks .roomy, the default or .dense from its measured height, never from
+   its row count alone. A long list (the demos) keeps the default rows. */
 .table.roomy .table-row {
 	height: 56dp;
 }

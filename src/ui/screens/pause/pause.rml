@@ -69,6 +69,7 @@
 
 		.chambers {
 			overflow-y: auto;
+			min-height: 0dp;
 		}
 	</style>
 </head>
@@ -154,7 +155,7 @@
 				<div class="table-head">
 					<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
 				</div>
-				<div class="table grow chambers" data-class-roomy="chambers.size &lt;= 10" data-class-dense="chambers.size &gt; 13">
+				<fit-table class="table grow chambers" data-attr-rows="chambers.size">
 					<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
 						<span class="col-num">{{ row.number }}</span>
 						<span class="col-name">{{ row.name }}</span>
@@ -163,7 +164,7 @@
 						<span class="col-count col-gap" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
 						<span class="col-count">{{ row.attempts }}</span>
 					</div>
-				</div>
+				</fit-table>
 			</div>
 
 			<div class="card detail swap" data-class-hidden="picked &lt; 0">

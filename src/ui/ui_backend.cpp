@@ -10,6 +10,7 @@
 #include "label_tween.h"
 #include "os.h"
 #include "screen_input.h"
+#include "fit_table.h"
 #include "row_window.h"
 #include "scroll_spy.h"
 #include "text.h"
@@ -408,6 +409,7 @@ namespace p2sr {
 			if( !g_events )
 				g_events = new TextHitEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
+			register_fit_table_element( );
 			register_graph_element( );
 			register_icon_button_element( );
 			register_keep_in_view_element( );

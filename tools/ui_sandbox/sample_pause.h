@@ -33,6 +33,13 @@ namespace p2sr::sandbox {
 		// once per frame: a closed menu opens again after about a second.
 		void frame( );
 
+		// --pause chambers [--chapter n]: Select chamber, on chapter n (the
+		// first when 0; #1113).
+		void show_chambers( std::int32_t chapter ) {
+			m_screen.activate( pause::entry_t::select_chamber );
+			m_screen.show_chapter( chapter );
+		}
+
 	private:
 		static void say( void* context, const char* text );
 		bool        start_preflight( );
