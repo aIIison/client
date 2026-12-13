@@ -645,6 +645,17 @@ namespace p2sr {
 		return entity && write_float_field( entity, entity->GetDataDescMap( ), "m_flLaggedMovementValue", m_lagged_movement, moves ? 1.0f : 0.0f );
 	}
 
+	bool EngineBridge::place_player( std::int32_t player, const vector_t& position, const vector_t& velocity ) {
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_set_abs_origin || !m_set_abs_velocity )
+			return false;
+		void* entity = player_entity( player );
+		if( !entity )
+			return false;
+		m_set_abs_origin( entity, position );
+		m_set_abs_velocity( entity, velocity );
+		return true;
+	}
+
 	bool EngineBridge::server_entity( std::int32_t index, server_entity_t& entity ) const noexcept {
 		const sdk::server_globals_t* globals = m_server_globals;
 		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest )
@@ -988,6 +999,16 @@ namespace p2sr {
 			m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = true;
 		} else {
 			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; cm_timer_start and cm_timer_stop are off" );
+		}
+
+		// placing a player every tick (#1120).
+		const Address set_origin   = m_signatures->base_entity_set_abs_origin ? server.find( m_signatures->base_entity_set_abs_origin ) : Address{ };
+		const Address set_velocity = m_signatures->base_entity_set_abs_velocity ? server.find( m_signatures->base_entity_set_abs_velocity ) : Address{ };
+		if( set_origin && set_velocity ) {
+			m_set_abs_origin   = set_origin.as< set_vector_fn_t >( );
+			m_set_abs_velocity = set_velocity.as< set_vector_fn_t >( );
+		} else {
+			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded partner is placed by teleports" );
 		}
 
 		// the trigger view's map triggers and the crouch fly read entity

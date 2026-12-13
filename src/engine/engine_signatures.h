@@ -254,6 +254,13 @@ namespace p2sr::game {
 		std::ptrdiff_t entity_collision_mins{ };  // m_Collision ( CCollisionProperty ).m_vecMins
 		std::ptrdiff_t entity_collision_maxs{ };  // m_Collision.m_vecMaxs
 
+		// a player placed every tick without a teleport (#1120,
+		// docs/re/map_triggers.md, "Placing a player"): the server's
+		// CBaseEntity::SetAbsOrigin and SetAbsVelocity, each ( this, const
+		// Vector& ).
+		const char* base_entity_set_abs_origin{ };
+		const char* base_entity_set_abs_velocity{ };
+
 		// the console (#276, docs/re/console.md): the offset in vstdlib's
 		// CCvar of the head of its list of every registered command and
 		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and

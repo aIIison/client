@@ -147,6 +147,10 @@ namespace p2sr::game {
 			signatures.entity_collision_mins              = 0xf0 + 0x8;
 			signatures.entity_collision_maxs              = 0xf0 + 0x14;
 
+			// placing a player (#1120, docs/re/map_triggers.md).
+			signatures.base_entity_set_abs_origin   = "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06";
+			signatures.base_entity_set_abs_velocity = "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06";
+
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;

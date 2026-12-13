@@ -127,6 +127,10 @@ namespace p2sr::game {
 			signatures.entity_collision_mins              = 0xe8 + 0x8;
 			signatures.entity_collision_maxs              = 0xe8 + 0x14;
 
+			// placing a player (#1120, docs/re/map_triggers.md).
+			signatures.base_entity_set_abs_origin   = "55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B 7D";
+			signatures.base_entity_set_abs_velocity = "55 8B EC 83 EC 18 56 57 8B 7D ? F3 0F 10 07";
+
 			// docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
 

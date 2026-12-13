@@ -220,6 +220,41 @@ No offset is compiled in.
 - **Risks:** an update that renames the field or changes its type: then nothing is written and
   the partner keeps its own movement.
 
+## Placing a player (#1120)
+
+`EngineBridge::place_player` puts a player at a position with a velocity, for the recorded
+partner's placement every tick (#1108). `CBaseEntity::Teleport` (`teleport`) also resets the
+entity's interpolation, so the player stands still on screen for about two ticks after each one;
+these two functions only set the fields, as VScript's `SetAbsOrigin` and `SetVelocity` do. Angles
+still go through `teleport` with no position, which is what VScript's `SetAngles` does
+(`ScriptSetAngles`: Teleport( null, &angles, null ), Windows `0x100dd680`).
+
+### `CBaseEntity::SetAbsOrigin( const Vector& )` and `CBaseEntity::SetAbsVelocity( const Vector& )`
+
+- **Module:** `server.dll` (Windows, sha256 `deb9fc30…`), `server.so` (Linux, sha256 `cf5326a7…`).
+- **Function:** SetAbsOrigin compares, marks the transform dirty, stores the absolute origin,
+  updates the coordinate frame and, relative to any parent, the networked local origin (with the
+  network state changes), then the touch links. SetAbsVelocity stores the absolute velocity and,
+  relative to any parent, the networked local velocity.
+- **Used by:** `EngineBridge::place_player` (#1120).
+- **Signature (Windows):** SetAbsOrigin `0x100ec610`:
+  `55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B 7D`; SetAbsVelocity `0x100e9ca0`:
+  `55 8B EC 83 EC 18 56 57 8B 7D ? F3 0F 10 07`. Both `__thiscall`.
+- **Signature (Linux):** SetAbsOrigin `0x74d530`:
+  `55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06`;
+  SetAbsVelocity `0x74afb0`: `57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06`. Both cdecl
+  with `this` first.
+- **How found:** `CBaseEntity`'s VScript description registers `SetAbsOrigin` (binding
+  `SetAbsOrigin`) and `SetVelocity` (binding `SetAbsVelocity`) with their function pointers. On
+  Windows they are named in the p2decompiled Ghidra output; on Linux the strings `SetAbsOrigin`
+  (`0xd5bb29`) and `SetAbsVelocity` (`0xd5bbd9`) lead into the description's setup function
+  (`0x752e30`), whose entries store the pointers above. Decompiled on both, the two have the same
+  shape (fields `+0x1cc`/`+0x1d4` and `+0x16c`/`+0x174` on Windows, 8 bytes later on Linux). The
+  signatures are unique (IDA's signature maker on each binary).
+- **Confidence:** `observed` (static). In game: checked by #1108's partner runs.
+- **Risks:** a build where either isn't found: `place_player` refuses, `p2sr_status` says so and
+  the partner is placed by teleports.
+
 ## Crouch fly (#653)
 
 `crouch_fly` fires when a player starts to crouch fly: the game counts them as in a funnel's beam,
