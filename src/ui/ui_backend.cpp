@@ -1295,6 +1295,7 @@ namespace p2sr {
 			clickable_elements( screen->m_document, clickable );
 			std::size_t   reached{ };
 			Rml::Vector2f target{ -1.0f, -1.0f };
+			bool          target_reached{ };
 
 			// "wheel <action> <notches>" turns the mouse wheel over that
 			// element instead of clicking it: a list scrolls (#314).
@@ -1314,13 +1315,17 @@ namespace p2sr {
 				reached += inside ? 1 : 0;
 				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
-				if( target.x < 0.0f && !action_wanted.empty( ) && action == action_wanted )
-					target = centre;
+				// the first copy of the action the mouse reaches (a list's
+				// rows sit in page order, not on screen), else the first.
+				if( !target_reached && !action_wanted.empty( ) && action == action_wanted && ( target.x < 0.0f || inside ) ) {
+					target         = centre;
+					target_reached = inside;
+				}
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
 			report += probe_text_fields( screen->m_document, click );
 
-			// the first element with that action, clicked where the mouse would.
+			// the element with that action, clicked where the mouse would.
 			if( target.x >= 0.0f && notches != 0.0f ) {
 				report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
 				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
