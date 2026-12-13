@@ -243,7 +243,8 @@ namespace p2sr {
 			recorded_partner::test_drive_sources_t drive_sources{ };
 			drive_sources.m_events        = &m_events;
 			drive_sources.m_replay        = { partner_sources.m_set_source, partner_sources.m_teleport, partner_sources.m_run, partner_sources.m_entity, partner_sources.m_move,
-			                                  partner_sources.m_problem, this, member_callback< &Client::m_engine, &EngineBridge::set_view_angles > };
+			                                  partner_sources.m_problem, this, member_callback< &Client::m_engine, &EngineBridge::set_view_angles >,
+			                                  nullptr, nullptr };
 			drive_sources.m_player        = member_callback< &Client::m_engine, &EngineBridge::server_player >;
 			drive_sources.m_drawn         = member_callback< &Client::m_engine, &EngineBridge::drawn_view >;
 			drive_sources.m_user_data     = m_user_data.c_str( );

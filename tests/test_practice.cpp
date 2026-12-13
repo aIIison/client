@@ -2016,7 +2016,7 @@ namespace p2sr::tests {
 			const recorded_partner::sources_t partner = rig.sources( events, config );
 			test_drive_sources_t              sources{ };
 			sources.m_events = &events;
-			sources.m_replay = { partner.m_set_source, partner.m_teleport, partner.m_run, nullptr, nullptr, nullptr, &rig, nullptr };
+			sources.m_replay = { partner.m_set_source, partner.m_teleport, partner.m_run, nullptr, nullptr, nullptr, &rig, nullptr, nullptr, nullptr };
 			sources.m_player = []( void*, std::int32_t ) {
 				return player_state_t{ };
 			};
