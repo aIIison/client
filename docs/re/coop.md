@@ -448,10 +448,46 @@ yes|no` for the current session.
     `ChallengeModeCheatSession`.
   - `sv_cheats 1` in Run, restart: no clear line, `cheat mark yes`, and at the flags both games
     got `ChallengeModeCheatSession` (`hide_cm_popup` kept the popup closed) and no new result.
-- **Linux:** not read; this host has no Linux binaries (`matchmaking.so`, `engine.so`,
-  `server.so`). The client uses no Linux-only value, but that the Linux title marks and the Linux
-  level end reads the session the same way is unverified (port issue linked in the PR).
-- **Confidence:** observed (static, Windows).
+- **Linux** (#863): the same in every point, so the client needs no Linux change. Read in IDA
+  9 on copies of the current Linux build's files (Steam build 27196539, from a Linux install):
+
+  | File | SHA-256 |
+  |---|---|
+  | `portal2/bin/linux32/matchmaking.so` | `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9` |
+  | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
+  | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` |
+
+  - Title frame (`matchmaking.so`): `CMatchTitle` (typeinfo name `11CMatchTitle` `0x829cc`,
+    vtable `0x82ac0`) slot 13 is `0x1fd90` (entry `0x82ae4`). It takes the framework's session
+    (vtable `+0x30`) and its settings (session `+0x4`), stops when `FindKey( "game/sv_cheats",
+    false )` (`0x2a0e0`) finds the key, reads `sv_cheats_flagged` through a function-static
+    ConVarRef (`0xb93a8`, its value at the ConVar's `+0x30`), and while the engine client's slot 26
+    (`+0x68`, `IsConnected`) is true calls `SetInt( "game/sv_cheats", 1 )` (`0x2a670`) on the
+    settings directly. One difference with no effect: when the ConVarRef finds no ConVar it marks
+    too, where Windows stops; the engine always registers it. `game/sv_cheats` (`0x82196`) has
+    the same three references: two in `0x1fd90` and the stats gate `0x21e70` (`GI.lesson.`,
+    `CFG.`, `DLC.`, "Stats and achievements are disabled").
+  - `UpdateSessionSettings` (`matchmaking.so`): the host session (`23CMatchSessionOnlineHost`,
+    vtable `0x87924`) slot 2 is `0x3fee0`: it warns "unavailable in state %d" below state 2
+    (`+0x18`), applies the update with `0x2ca50( settings, update, 0 )` and hands it to its lobby
+    (`+0x1c`, `0x56980`). The offline session (`26CMatchSessionOfflineCustom`, vtable `0x87044`)
+    slot 2 is `0x3dbf0`, the same without a lobby. `0x2ca50` mode 0 takes `update`, `delete` and
+    `borrow`; under `delete` (mode 2) it recurses into matching subkeys and unlinks and frees
+    every value the update names, ignoring the update's own text.
+  - `sv_cheats_flagged` (`engine.so`): registered in the static initialiser `0x264cc0` (string
+    `0x7b4ea8`, its one reference) as the ConVar `0xc1e760`, default `"0"`, flags `0x2012`.
+    Written only through `ConVar::SetValue( int )` `0x5b4ad0` with the ConVar itself: `sv_cheats`'
+    change callback `0x55c060` (registered at `0x264f56`, "Allow cheats on server") sets 1 when
+    on and otherwise only reverts the `FCVAR_CHEAT` cvars, leaving it at 1; `connect`
+    (`0x3bd3b0`, `0x3bd4b4`), `connect_splitscreen` (`0x3bd090`, `0x3bd1c2`; both in
+    `cl_main.cpp`) and `disconnect` (`0x489100`, registered at `0x25d315`) set 0.
+  - Level end (`server.so` `0xa08100`): takes the session (`0x12dc480` vtable `+0x30`) and its
+    settings, and only whether `FindKey( "game/sv_cheats", false )` (`0xb1e3a0`, string
+    `0xdf8e4f`, its one reference) is null decides: a key sends `ChallengeModeCheatSession`
+    (string `0xd1ec28`, reference `0xa0830d`); none sends the result (`0xa07e80`,
+    `ScoreboardTempUpdate` `0xd1ec13`) and then `leaderboard_open %i`.
+  - Not run in game on Linux: `scripts/coop_test.ps1` starts Windows copies only.
+- **Confidence:** observed (static, Windows and Linux; in game, Windows).
 - **Risks:** a game update that marks the session somewhere else as well, or reads another key,
   would make the level end keep sending `ChallengeModeCheatSession`; nothing is sent that the
   stock game wouldn't send, and the client's own timer finishes at the flags either way (#843).
