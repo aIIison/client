@@ -143,20 +143,25 @@ namespace p2sr::cm {
 		// the PB that still stands is just "PB"; a new one makes it the previous.
 		copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
 
-		// golds: set only by an attempt that counts. always the golds, then the splits.
+		// golds: set only by an attempt that counts. always the golds, then
+		// the splits. a practice attempt shows none, nor the gold and time
+		// save columns or the sum of best (#1111).
+		view.m_golds_shown = !input.m_check.m_practice;
 		std::size_t golds{ };
 		for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
 			golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
 		const char* plural = input.m_split_count == 1 ? "" : "s";
 		if( input.m_split_count == 0 )
 			copy_text( view.m_golds, "No splits" );
+		else if( !view.m_golds_shown )
+			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s", input.m_split_count, plural );
 		else if( !counts || !input.m_saved )
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s", input.m_split_count, plural );
 		else if( golds == 0 )
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s", input.m_split_count, plural );
 		else
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
-		display::format_time( input.m_sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 
 		// each split with its possible time save; a gold one only marked as
 		// such when the attempt counts, as only then is it kept.
@@ -166,9 +171,12 @@ namespace p2sr::cm {
 			finish_split_t&            row  = view.m_splits[ index ];
 			copy_text( row.m_name, live.m_split.m_name );
 			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
-			display::format_time( timer::time_save( live.m_segment, live.m_gold ), row.m_save, sizeof( row.m_save ) );
-			display::format_time( live.m_new_gold ? live.m_segment : live.m_gold, row.m_gold_time, sizeof( row.m_gold_time ) );
-			row.m_gold = live.m_new_gold && counts && input.m_saved;
+			const bool gold = view.m_golds_shown && live.m_new_gold;
+			display::format_time( view.m_golds_shown ? timer::time_save( live.m_segment, live.m_gold ) : no_time, row.m_save, sizeof( row.m_save ) );
+			display::format_time( !view.m_golds_shown ? no_time : gold ? live.m_segment
+			                                                           : live.m_gold,
+			                      row.m_gold_time, sizeof( row.m_gold_time ) );
+			row.m_gold = gold && counts && input.m_saved;
 			if( !input.m_players )
 				continue;
 
@@ -177,8 +185,8 @@ namespace p2sr::cm {
 			copy_text( row.m_name, players.m_name );
 			pill_view( players.m_players[ 0 ], row.m_blue );
 			pill_view( players.m_players[ 1 ], row.m_orange );
-			row.m_blue.m_gold   = row.m_blue.m_gold && counts && input.m_saved;
-			row.m_orange.m_gold = row.m_orange.m_gold && counts && input.m_saved;
+			row.m_blue.m_gold   = row.m_blue.m_gold && view.m_golds_shown && counts && input.m_saved;
+			row.m_orange.m_gold = row.m_orange.m_gold && view.m_golds_shown && counts && input.m_saved;
 		}
 
 		// what the boards know: their WR and the player's place before this run.

@@ -451,6 +451,87 @@ namespace p2sr::tests {
 			return first && practiced && counted;
 		}
 
+		// practice shows no golds (#1111): a faster segment is no new gold,
+		// a split has no gold or time save and there is no sum of best; run
+		// mode shows them. the mode an attempt starts in decides, for the
+		// whole attempt and until the next one starts.
+		bool test_timer_practice_shows_no_golds( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			const auto attempt = [ & ]( std::int32_t start ) {
+				rig.start( start );
+				rig.m_timer.split( "a", start + 100 );
+				rig.m_timer.split( "b", start + 150 );
+			};
+			const auto shown = [ & ]( ) {
+				const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
+				return rig.m_timer.shows_golds( ) && a.m_gold != no_time && rig.m_timer.chamber_sum_of_best( ) != no_time;
+			};
+			const auto hidden = [ & ]( ) {
+				const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
+				return !rig.m_timer.shows_golds( ) && !a.m_new_gold && a.m_gold == no_time && timer::time_save( a.m_segment, a.m_gold ) == no_time &&
+				       rig.m_timer.chamber_sum_of_best( ) == no_time;
+			};
+			const auto to_mode = [ & ]( run_mode_t mode ) {
+				rig.m_events.dispatch( mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
+			};
+
+			// before any attempt, the mode now decides.
+			to_mode( run_mode_t::practice );
+			const bool idle_practice = !rig.m_timer.shows_golds( );
+			to_mode( run_mode_t::run );
+			const bool idle_run = rig.m_timer.shows_golds( );
+
+			// golds 200 and 100 from a run.
+			rig.start( 1000 );
+			rig.m_timer.split( "a", 1200 );
+			rig.m_timer.split( "b", 1300 );
+			rig.stop( 1600, 600, true );
+			bool ok = rig.flush( folder.path( ) );
+
+			// a faster attempt in practice: hidden while it runs and once it
+			// has finished, even back in run mode, and no gold saved.
+			to_mode( run_mode_t::practice );
+			attempt( 2000 );
+			const bool practice = hidden( );
+			rig.stop( 2300, 300, true );
+			ok                      = ok && rig.flush( folder.path( ) );
+			const bool practice_end = hidden( );
+			to_mode( run_mode_t::run );
+			const bool finished_practice = hidden( );
+
+			// the same in run mode: shown, a new gold.
+			attempt( 3000 );
+			const bool run = shown( ) && rig.m_timer.splits( )[ 0 ].m_gold == 200 && rig.m_timer.splits( )[ 0 ].m_new_gold;
+			rig.stop( 3300, 300, false );
+			ok = ok && rig.flush( folder.path( ) );
+
+			// to practice mid-attempt: the attempt started in run mode.
+			attempt( 4000 );
+			to_mode( run_mode_t::practice );
+			const bool to_practice = shown( );
+			rig.stop( 4300, 300, false );
+
+			// to run mid-attempt: hidden until the next attempt starts.
+			attempt( 5000 );
+			to_mode( run_mode_t::run );
+			const bool to_run = hidden( );
+			rig.stop( 5300, 300, false );
+			attempt( 6000 );
+			const bool next = shown( );
+			rig.stop( 6300, 300, false );
+			ok = ok && rig.flush( folder.path( ) );
+
+			if( !( ok && idle_practice && idle_run && practice && practice_end && finished_practice && run && to_practice && to_run && next ) )
+				std::printf( "  ok=%d idle=%d,%d practice=%d,%d,%d run=%d to_practice=%d to_run=%d next=%d\n", ok, idle_practice, idle_run, practice, practice_end,
+				             finished_practice, run, to_practice, to_run, next );
+			return ok && idle_practice && idle_run && practice && practice_end && finished_practice && run && to_practice && to_run && next;
+		}
+
 		// the legality gate (#326): an attempt counts only when the setup was
 		// legal from its start to its end. one that wasn't, even for a single
 		// frame, is never stored: no PB, no gold, no finished attempt.
@@ -1465,6 +1546,7 @@ namespace p2sr::tests {
 		    { "timer fold golds", test_fold_golds },
 		    { "timer route from the split set", test_timer_route_from_set },
 		    { "timer practice golds", test_timer_practice_golds },
+		    { "timer practice shows no golds", test_timer_practice_shows_no_golds },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },

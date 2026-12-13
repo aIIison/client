@@ -85,6 +85,12 @@ namespace p2sr::sandbox {
 		input.m_board          = sample.m_board;
 		input.m_coop_guest     = guest;
 		input.m_partner_waited = partner ? 720 : 0;
+		// --cm-finish practice: the same attempt in practice mode, on the
+		// splits tab: no gold or time save column, no sum of best (#1111).
+		if( state == "practice" ) {
+			input.m_saved            = false;
+			input.m_check.m_practice = true;
+		}
 		if( state == "cheated" || state == "unguarded" ) {
 			input.m_saved             = false;
 			input.m_guarded           = state == "cheated";
@@ -168,7 +174,7 @@ namespace p2sr::sandbox {
 			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
 		if( !m_screen.open( m_view, m_can_watch ) )
 			return false;
-		if( state == "splits" || coop )
+		if( state == "splits" || state == "practice" || coop )
 			m_screen.set_board_tab( static_cast< std::int32_t >( cm::finish_board_tab_t::splits ) );
 		if( state == "browse" )
 			m_screen.pick_level( m_view.m_next );

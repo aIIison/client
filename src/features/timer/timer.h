@@ -530,7 +530,8 @@ namespace p2sr::timer {
 		}
 
 		// sum of best for the current chamber, golds updated by this attempt
-		// while it counts; no_time while a split of the route has no gold.
+		// while it counts; no_time while a split of the route has no gold,
+		// and in practice (shows_golds( )).
 		std::int32_t chamber_sum_of_best( ) const noexcept;
 
 		// the chamber's golds (best segments by split name, route order) as
@@ -629,6 +630,15 @@ namespace p2sr::timer {
 		// (watch( )) is never the player's.
 		bool counts( ) const noexcept {
 			return !m_practice && m_not_legal == 0 && !m_watching;
+		}
+
+		// golds and what is built from them (a split's gold, a new gold, a
+		// time save, the sum of best) show only outside practice (#1111):
+		// savestates, noclip and the rest make a practice segment
+		// meaningless. the mode an attempt starts in decides, for the whole
+		// attempt and until the next starts; before any, the mode now does.
+		bool shows_golds( ) const noexcept {
+			return m_state == timer_state_t::idle ? !m_practice_mode : m_golds_shown;
 		}
 
 		// the last attempt that ended counts and went to an open store.
@@ -754,6 +764,7 @@ namespace p2sr::timer {
 		float           m_interval{ default_interval_per_tick };
 		bool            m_practice{ };       // this attempt touched practice mode
 		bool            m_practice_mode{ };  // the mode right now is practice
+		bool            m_golds_shown{ };    // the running (or last) attempt started outside practice: shows_golds( )
 		std::uint32_t   m_not_legal{ };      // every reason this attempt had (counts( ))
 		bool            m_saved{ };          // the last attempt that ended was stored
 		bool            m_coop{ };
