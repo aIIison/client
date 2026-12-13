@@ -185,9 +185,10 @@ namespace p2sr::settings {
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
+		const row_tool_t* tool = this->tool( setting );
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
-			row.m_on = stored( setting ) != 0.0;
+			row.m_on = on( setting );
 			copy_text( row.m_value, row.m_on ? "On" : "Off" );
 			break;
 
@@ -247,12 +248,22 @@ namespace p2sr::settings {
 			if( note[ 0 ] )
 				copy_text( row.m_note, note );
 		}
-		if( m_row_menu )
+		if( m_row_menu && !tool )
 			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
+		if( tool ) {
+			row.m_tool = true;
+			char* const icons[ max_row_actions ]{ row.m_action_icon0, row.m_action_icon1 };
+			char* const tips[ max_row_actions ]{ row.m_action_tip0, row.m_action_tip1 };
+			for( std::size_t index = 0; index < max_row_actions && tool->m_icons[ index ]; ++index ) {
+				std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga", tool->m_icons[ index ] );
+				copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool->m_tips[ index ] ? tool->m_tips[ index ] : "" );
+				row.m_actions = static_cast< std::int32_t >( index + 1 );
+			}
+		}
 
 		// Reset shows only where it does something; a heading's Reset section
-		// does when a row under it would.
-		row.m_changed = !row.m_locked && changed_from_default( setting );
+		// does when a row under it would. A tool toggle has nothing to reset.
+		row.m_changed = !row.m_locked && !( tool && tool->m_state ) && changed_from_default( setting );
 		bool section  = false;
 		for( std::size_t index = m_count - 1; row.m_changed && index-- > 0; ) {
 			row_t& above = m_rows[ index ];
@@ -604,10 +615,73 @@ namespace p2sr::settings {
 		return result;
 	}
 
+	bool SettingsModel::set_row_tool( const row_tool_t& tool ) {
+		if( !tool.m_setting )
+			return false;
+
+		for( std::size_t index = 0; index < m_tool_count; ++index ) {
+			if( std::strcmp( m_tools[ index ].m_setting, tool.m_setting ) == 0 ) {
+				m_tools[ index ] = tool;
+				rebuild( );
+				return true;
+			}
+		}
+		if( m_tool_count >= m_tools.size( ) )
+			return false;
+
+		m_tools[ m_tool_count++ ] = tool;
+		rebuild( );
+		return true;
+	}
+
+	const row_tool_t* SettingsModel::tool( setting_id_t setting ) const noexcept {
+		const setting_info_t* info = m_config.info( setting );
+		for( std::size_t index = 0; info && index < m_tool_count; ++index ) {
+			if( std::strcmp( m_tools[ index ].m_setting, info->m_name ) == 0 )
+				return &m_tools[ index ];
+		}
+
+		return nullptr;
+	}
+
+	bool SettingsModel::act( setting_id_t setting, std::int32_t action ) {
+		const row_tool_t* tool = this->tool( setting );
+		if( !tool || !tool->m_act || locked( setting ) || action < 0 || action >= static_cast< std::int32_t >( max_row_actions ) )
+			return false;
+		// a toggle's action is 0; a button's is its index, when it has one.
+		if( !( action == 0 && tool->m_state ) && !tool->m_icons[ action ] )
+			return false;
+
+		tool->m_act( tool->m_context, action );
+		rebuild( );
+		return true;
+	}
+
+	bool SettingsModel::on( setting_id_t setting ) const {
+		const row_tool_t* tool = this->tool( setting );
+		return tool && tool->m_state ? tool->m_state( tool->m_context ) : stored( setting ) != 0.0;
+	}
+
+	bool SettingsModel::tools_changed( ) const {
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			const row_t& row = m_rows[ index ];
+			if( !row.m_tool || row.m_kind != static_cast< std::int32_t >( row_kind_t::setting ) )
+				continue;
+			const row_tool_t* tool = this->tool( static_cast< setting_id_t >( row.m_id ) );
+			if( tool && tool->m_state && tool->m_state( tool->m_context ) != row.m_on )
+				return true;
+		}
+
+		return false;
+	}
+
 	bool SettingsModel::toggle( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
+		// a tool's toggle does what its bind does (#1102).
+		if( const row_tool_t* tool = this->tool( setting ); tool && tool->m_state )
+			return act( setting, 0 );
 
 		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );
 	}

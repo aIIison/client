@@ -297,6 +297,94 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1102: a tool row shows its tool's state, not its setting's, and
+		// switching it runs the tool; a row's buttons run their action. Tool
+		// toggles have no Reset or menu.
+		bool test_tool_rows( ) {
+			struct fake_tool_t {
+				bool                        m_on{ };
+				std::vector< std::int32_t > m_actions;
+			} tool;
+			Config        config;
+			SettingsModel model( config );
+			const auto    toggle = config.add( { "tool_thing", "client", "Practice", "Thing", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto    slot   = config.add( { "thing_slot", "client", "Practice", "Thing slot", "", setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
+			row_tool_t    thing{ "tool_thing" };
+			thing.m_state = []( void* context ) { return static_cast< fake_tool_t* >( context )->m_on; };
+			thing.m_act   = []( void* context, std::int32_t ) {
+                auto& tool = *static_cast< fake_tool_t* >( context );
+                tool.m_on  = !tool.m_on;
+			};
+			thing.m_context = &tool;
+			row_tool_t buttons{ "thing_slot", nullptr, nullptr, &tool, { "save", "export" }, { "Save", "Load" } };
+			buttons.m_act = []( void* context, std::int32_t action ) { static_cast< fake_tool_t* >( context )->m_actions.push_back( action ); };
+			bool ok       = model.set_row_tool( thing ) && model.set_row_tool( buttons ) && model.set_row_tool( thing );
+
+			const auto row = [ & ]( setting_id_t setting ) -> const row_t* {
+				for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+					if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
+						return &model.rows( )[ index ];
+				}
+				return nullptr;
+			};
+			ok = ok && row( toggle ) && row( toggle )->m_tool && !row( toggle )->m_on && !row( toggle )->m_menu;
+			ok = ok && model.toggle( toggle ) && tool.m_on && row( toggle )->m_on && !row( toggle )->m_changed && config.saved( toggle ) == 0.0 && !config.toggle( toggle );
+			// the tool changed on its own (its bind): the row says so once rebuilt.
+			tool.m_on = false;
+			ok        = ok && model.tools_changed( );
+			model.rebuild( );
+			ok = ok && !model.tools_changed( ) && !row( toggle )->m_on;
+			// buttons: their index; none past the ones given, and the toggle's 0 only for a toggle.
+			ok = ok && row( slot )->m_actions == 2 && std::strcmp( row( slot )->m_action_tip0, "Save" ) == 0 && model.act( slot, 1 ) && model.act( slot, 0 ) && !model.act( slot, 2 ) &&
+			     tool.m_actions == std::vector< std::int32_t >{ 1, 0 };
+			// a setting without a tool has no actions.
+			ok = ok && !model.act( config.find( "feature_pb_ghost" ), 0 );
+			return ok;
+		}
+
+		// #1102: a practice-only feature's tool row and tuning lock in Run
+		// mode with their values kept; each Settings section holding some
+		// gets a note, and Practice unlocks them.
+		bool test_practice_only_rows( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok        = rows.install( config, client.sources( ) );
+			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "", setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto      noclip    = config.add( { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto      reach     = config.add( { "recorded_partner_reach", "client", "Practice", "Recorded partner pull-back", "", setting_type_t::integer, 16.0, 0.0, 512.0, nullptr } );
+			const auto      plain     = config.add( { "plain_number", "client", "Interface", "A number", "", setting_type_t::integer, 1.0, 0.0, 9.0, nullptr } );
+			rows.rows_added( );
+			SettingsModel model( config );
+			model.set_row_state( &FeatureSettings::row_state, &rows );
+			model.set_heading_state( &FeatureSettings::heading_state, &rows );
+
+			ok = ok && FeatureSettings::owner_of( "practice_timescale" ) == feature_t::timescale && FeatureSettings::owner_of( "plain_number" ) == feature_t::count;
+			ok = ok && model.locked( timescale ) && model.locked( noclip ) && model.locked( reach ) && !model.locked( plain );
+			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) && model.step( plain, 1.0 );
+
+			// one note on Recorded partner, a Settings section; none for the panel's.
+			const char*       sections[ FeatureSettings::max_practice_sections ]{ };
+			const std::size_t count   = rows.practice_sections( sections, FeatureSettings::max_practice_sections );
+			bool              partner = false, gameplay = false;
+			for( std::size_t index = 0; index < count; ++index ) {
+				partner  = partner || std::strcmp( sections[ index ], "Recorded partner" ) == 0;
+				gameplay = gameplay || std::strcmp( sections[ index ], "Gameplay" ) == 0;
+			}
+			ok = ok && partner && !gameplay;
+			char note[ 160 ]{ };
+			FeatureSettings::heading_state( &rows, "Recorded partner", note, sizeof( note ) );
+			ok = ok && std::strstr( note, "Practice mode" );
+
+			client.m_mode = run_mode_t::practice;
+			model.rebuild( );
+			char none[ 160 ]{ };
+			FeatureSettings::heading_state( &rows, "Recorded partner", none, sizeof( none ) );
+			ok = ok && !model.locked( timescale ) && !model.locked( reach ) && model.step( timescale, 1.0 ) && config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
+			rows.remove( );
+			return ok;
+		}
+
 		// a toggle bind switches the row as a click does, and is refused
 		// where a click is (a practice-only row in Run mode).
 		bool test_toggle_bind( ) {
@@ -1211,6 +1299,8 @@ namespace p2sr::tests {
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
+		    { "settings tool rows", test_tool_rows },
+		    { "settings practice-only rows", test_practice_only_rows },
 		    { "settings window height steps", test_window_height_steps },
 		    { "settings row plain rows", test_plain_rows },
 		    { "settings row conditions saved", test_conditions_saved },

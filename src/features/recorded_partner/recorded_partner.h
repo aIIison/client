@@ -55,6 +55,9 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 	inline constexpr const char* wait_setting{ "recorded_partner_wait" };
 	inline constexpr const char* skip_setting{ "recorded_partner_skip" };
+	// #1102: its Session settings row, which shows whether a partner plays
+	// and starts or stops one; only the row's place, never read.
+	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
 	// the pull-back distance's default, in units: about half a player's width
 	// past where inputs alone keep it.
@@ -264,6 +267,7 @@ namespace p2sr::recorded_partner {
 		setting_id_t m_pings_setting{ invalid_setting };
 		setting_id_t m_wait_setting{ invalid_setting };
 		setting_id_t m_skip_setting{ invalid_setting };
+		setting_id_t m_row_setting{ invalid_setting };
 		std::string  m_gates_folder;
 
 		// the session: on from arm, a level of it started (the menu ends

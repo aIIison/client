@@ -88,11 +88,14 @@ namespace p2sr::recorded_partner {
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_wait_setting       = find_or_add( wait_setting_info( ) );
 		m_skip_setting       = find_or_add( skip_setting_info( ) );
+		m_row_setting        = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
+		                                      "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.",
+		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
-		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting &&
+		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting && m_row_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&

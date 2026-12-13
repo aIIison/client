@@ -33,6 +33,23 @@ namespace p2sr::settings {
 		inline constexpr std::uint32_t value_bind{ 1u << 3 };
 	}
 
+	// a tool's row (#1102): the tools that act only when used get rows that
+	// do what their bind does, so the menu works with nothing bound. A
+	// toggle row shows the tool's state (m_state) and switching it runs the
+	// tool's action (m_act with 0), as the bind does; its setting is only
+	// the row's place, never read. Any row can carry buttons too, which run
+	// m_act with their index (Save and Load beside a slot row). Tool rows
+	// have no Reset and no bind menu: the tool's own bind is on Controls.
+	inline constexpr std::size_t max_row_actions{ 2 };
+	struct row_tool_t {
+		const char* m_setting{ };
+		bool ( *m_state )( void* context ){ };  // a toggle's: the tool is on; null for a row with buttons only
+		void ( *m_act )( void* context, std::int32_t action ){ };
+		void*       m_context{ };
+		const char* m_icons[ max_row_actions ]{ };  // a button's icon file in the theme's icons ("save"); null for none
+		const char* m_tips[ max_row_actions ]{ };
+	};
+
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct row_t {
 		std::int32_t m_id;         // the setting id; -1 for headings
@@ -64,6 +81,13 @@ namespace p2sr::settings {
 		// own section it joined, whose heading the page shows).
 		std::int32_t m_seg;
 		std::int32_t m_place;
+		// a tool's row (set_row_tool): it has no Reset, and these buttons.
+		bool         m_tool;
+		std::int32_t m_actions;  // how many buttons
+		char         m_action_icon0[ 48 ];
+		char         m_action_icon1[ 48 ];
+		char         m_action_tip0[ 48 ];
+		char         m_action_tip1[ 48 ];
 	};
 
 	// where a game page shows one of its client sections: the part of the
@@ -95,8 +119,9 @@ namespace p2sr::settings {
 		// generous: every client setting plus a few mods' worth.
 		static constexpr std::size_t max_rows{ 256 };
 		static constexpr std::size_t max_sections{ 32 };
-		static constexpr std::size_t max_heading_buttons{ 4 };
+		static constexpr std::size_t max_heading_buttons{ 10 };
 		static constexpr std::size_t max_heading_images{ 2 };
+		static constexpr std::size_t max_row_tools{ 8 };
 
 		// game_pages: the model of the game's own pages' client rows
 		// (layout_page_t::m_game, #1064), which shows one of them by id
@@ -282,6 +307,19 @@ namespace p2sr::settings {
 		// whether the row state locks a setting.
 		bool locked( setting_id_t setting ) const;
 
+		// a tool's row (row_tool_t), by its setting's name; again for the
+		// same setting replaces it. false for a full table.
+		bool set_row_tool( const row_tool_t& tool );
+		// runs a tool row's action: a toggle's (0) or a button's; false for
+		// a row without one or a locked row.
+		bool act( setting_id_t setting, std::int32_t action );
+		// a tool toggle shows another state than its tool has now (its bind
+		// ran): the caller rebuilds and publishes. Reads each tool's state,
+		// so only while the rows show.
+		bool tools_changed( ) const;
+		// a toggle row's state: a tool's, else the value it stands at.
+		bool on( setting_id_t setting ) const;
+
 		// a heading's note, shown once under it for the whole section
 		// (#1012: the Crosshair section is locked while a map is loaded):
 		// written to note, left empty for none. null for no notes.
@@ -375,6 +413,11 @@ namespace p2sr::settings {
 		void*                                        m_heading_state_context{ };
 		row_menu_fn_t                                m_row_menu{ };
 		void*                                        m_row_menu_context{ };
+		std::array< row_tool_t, max_row_tools >      m_tools{ };
+		std::size_t                                  m_tool_count{ };
+
+		// the tool row of a setting; null for none.
+		const row_tool_t* tool( setting_id_t setting ) const noexcept;
 
 		// a section's label and its heading's button.
 		struct heading_button_t {

@@ -48,6 +48,12 @@ namespace p2sr::practice {
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
 	// #1040: whether a coop guest may load its bookmarks on this host's game.
 	inline constexpr const char* guest_bookmarks_setting{ "guest_bookmarks" };
+	// #1102: the Session settings rows of the tools that act when used. A
+	// row shows its tool's state and does what its bind does; the setting
+	// is only the row's place and is never read.
+	inline constexpr const char* noclip_row_setting{ "tool_noclip" };
+	inline constexpr const char* timescale_row_setting{ "tool_timescale" };
+	inline constexpr const char* loop_row_setting{ "tool_segment_loop" };
 
 	// #844: how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
@@ -169,6 +175,15 @@ namespace p2sr::practice {
 			return m_loop.running( );
 		}
 
+		// the tools' state as their rows show it (#1102): noclip switched on
+		// by the tools, and the game at another speed than normal (what the
+		// Timescale bind switches back from). The timescale reads the game's
+		// setting: only while the rows show.
+		bool noclipping( ) const noexcept {
+			return m_restore.noclip( );
+		}
+		bool timescaled( ) const;
+
 		// an instant savestate's save or load ran (m_instant): the timer and
 		// the split triggers are kept with it, or put back.
 		static void instant_done( void* context, const instant_done_t& done );
@@ -245,8 +260,9 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };  // #1040
-		std::size_t        m_host_load_slot{ };                           // the guest's load its host hasn't answered; 0: none
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };                               // #1040
+		setting_id_t       m_tool_settings[ 3 ]{ invalid_setting, invalid_setting, invalid_setting };  // #1102: the tool rows
+		std::size_t        m_host_load_slot{ };                                                        // the guest's load its host hasn't answered; 0: none
 
 		// each instant savestate's map, timer and split triggers (#619).
 		struct instant_slot_t {

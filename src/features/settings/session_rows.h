@@ -36,7 +36,13 @@ namespace p2sr::settings {
 	    { "feature_auto_demos", true, true },
 	    { "timer_compare", true, true },  // timer::compare_setting
 	    { "feature_funnel_into_portals", false },
+	    // the tools that act when used (#1102): rows that do what their bind
+	    // does, never saved (practice/practice.h, recorded_partner.h).
+	    { "tool_noclip", false },
+	    { "tool_timescale", false },
 	    { "practice_timescale", true },
+	    { "tool_segment_loop", false },
+	    { "tool_recorded_partner", false },
 	    { "savestate_slot", false },
 	    { "bookmark_slot", false },
 	    { "feature_prevent_ehm", false },

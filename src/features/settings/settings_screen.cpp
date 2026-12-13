@@ -41,6 +41,12 @@ namespace p2sr::settings {
 		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
 		    { "seg", ui_value_t::integer, offsetof( row_t, m_seg ), 0 },
 		    { "place", ui_value_t::integer, offsetof( row_t, m_place ), 0 },
+		    { "tool", ui_value_t::toggle, offsetof( row_t, m_tool ), 0 },
+		    { "actions", ui_value_t::integer, offsetof( row_t, m_actions ), 0 },
+		    { "action_icon0", ui_value_t::text, offsetof( row_t, m_action_icon0 ), sizeof( row_t::m_action_icon0 ) },
+		    { "action_icon1", ui_value_t::text, offsetof( row_t, m_action_icon1 ), sizeof( row_t::m_action_icon1 ) },
+		    { "action_tip0", ui_value_t::text, offsetof( row_t, m_action_tip0 ), sizeof( row_t::m_action_tip0 ) },
+		    { "action_tip1", ui_value_t::text, offsetof( row_t, m_action_tip1 ), sizeof( row_t::m_action_tip1 ) },
 		};
 
 		const ui_field_t page_fields[]{
@@ -400,7 +406,7 @@ namespace p2sr::settings {
 		if( key == ui_key::left || key == ui_key::right ) {
 			const std::int32_t direction = key == ui_key::left ? -1 : 1;
 			if( info->m_type == setting_type_t::toggle ) {
-				if( ( model.stored( setting ) != 0.0 ) != ( direction > 0 ) )
+				if( model.on( setting ) != ( direction > 0 ) )
 					model.toggle( setting );
 			} else {
 				model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
@@ -916,6 +922,14 @@ namespace p2sr::settings {
 			screen->m_model.toggle( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
+		// a tool row's button (#1102): Save and Load beside a slot.
+		event( "tool_action", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
+			std::int32_t action{ };
+			if( argument_number( arguments, count, action, 1 ) )
+				screen->m_model.act( argument_setting( arguments, count ), action );
+			screen->publish( );
+		} );
 		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			if( count >= 2 )
@@ -1027,6 +1041,23 @@ namespace p2sr::settings {
 		if( m_handle != invalid_model )
 			publish( );
 		return true;
+	}
+
+	bool SettingsScreen::set_row_tool( const row_tool_t& tool ) {
+		if( !m_model.set_row_tool( tool ) || !m_page_model.set_row_tool( tool ) )
+			return false;
+		if( m_handle != invalid_model )
+			publish( );
+		return true;
+	}
+
+	void SettingsScreen::refresh_tools( ) {
+		if( m_handle != invalid_model && m_ui.showing( screen_id ) && m_model.tools_changed( ) ) {
+			m_model.rebuild( );
+			publish( );
+		}
+		if( m_page_model.tools_changed( ) )
+			publish_page_rows( );
 	}
 
 	bool SettingsScreen::set_heading_image( const char* section, const char* source ) {
