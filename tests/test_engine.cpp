@@ -186,7 +186,8 @@ namespace p2sr::tests {
 			    !signature_holds( engine.pose_entity, engine.xref_pose_entity_set_cycle + 1, 0 ) ||
 			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
 			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
-			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) )
+			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) ||
+			    !signature_holds( engine.base_entity_set_abs_origin, 0, 0 ) || !signature_holds( engine.base_entity_set_abs_velocity, 0, 0 ) )
 				return false;
 
 			// the ghost's renderable vtable copy (#806): DrawModel and

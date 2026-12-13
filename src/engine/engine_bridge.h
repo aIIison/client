@@ -375,6 +375,12 @@ namespace p2sr {
 		// player's own movement"). The recorded partner turns it off while it places
 		// the partner on its run every tick. Refused where teleport is.
 		bool set_player_moves( std::int32_t player, bool moves );
+		// a player put at a position with a velocity (#1120): the server's
+		// SetAbsOrigin and SetAbsVelocity, which keep its interpolation, so
+		// a placement every tick draws smoothly where teleport stands it
+		// still for two ticks. Angles go through teleport with no position.
+		// Refused where teleport is, or when either function wasn't found.
+		bool place_player( std::int32_t player, const vector_t& position, const vector_t& velocity );
 
 		// one of the server's entities by its index (its edict), as a
 		// teleport of it needs to find it (#914): false for none, or when the
@@ -929,6 +935,9 @@ namespace p2sr {
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
 		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;     // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		sdk::entity_field_t< float >          m_lagged_movement;  // the player's m_flLaggedMovementValue; unknown until looked for
+		using set_vector_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t& value );
+		set_vector_fn_t m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
+		set_vector_fn_t m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
 
 		// server_entity's portal and portal gun fields (#1026), looked for in
 		// the first one's data map.
