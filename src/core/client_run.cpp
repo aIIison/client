@@ -226,6 +226,8 @@ namespace p2sr {
 		partner_sources.m_context     = this;
 		partner_sources.m_timer_ticks = member_callback< &Client::m_engine, &EngineBridge::cm_timer_ticks >;
 		partner_sources.m_set_view    = member_callback< &Client::m_engine, &EngineBridge::set_view_angles >;
+		partner_sources.m_place       = member_callback< &Client::m_engine, &EngineBridge::place_player >;
+		partner_sources.m_set_moves   = member_callback< &Client::m_engine, &EngineBridge::set_player_moves >;
 		if( m_test_mode ) {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
@@ -241,7 +243,8 @@ namespace p2sr {
 			recorded_partner::test_drive_sources_t drive_sources{ };
 			drive_sources.m_events        = &m_events;
 			drive_sources.m_replay        = { partner_sources.m_set_source, partner_sources.m_teleport, partner_sources.m_run, partner_sources.m_entity, partner_sources.m_move,
-			                                  partner_sources.m_problem, this, member_callback< &Client::m_engine, &EngineBridge::set_view_angles > };
+			                                  partner_sources.m_problem, this, member_callback< &Client::m_engine, &EngineBridge::set_view_angles >,
+			                                  nullptr, nullptr };
 			drive_sources.m_player        = member_callback< &Client::m_engine, &EngineBridge::server_player >;
 			drive_sources.m_drawn         = member_callback< &Client::m_engine, &EngineBridge::drawn_view >;
 			drive_sources.m_user_data     = m_user_data.c_str( );

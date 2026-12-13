@@ -2,9 +2,11 @@
 
 The plan for practising a coop map with a partner played back from a board run's demo
 (#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
-other robot runs the demo's recorded inputs through the engine's command source (#796). Near the
-demo's position it is steered back to it, beyond the pull-back distance moved back, and each
-recorded shot or use starts from the recorded position (#853). It follows the session's chamber
+other robot runs the demo's recorded inputs through the engine's command source (#796), and
+each server tick it is placed where its run was, with the game's own movement for it off
+(#1108, below). Without the engine's placement it is steered back near the demo's position
+and moved back beyond the pull-back distance; each recorded shot or use starts from the
+recorded position (#853). It follows the session's chamber
 changes (#854), and the player picks their robot (#855). What it drops lands where the
 run's did (#914). This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
@@ -679,7 +681,7 @@ the partner.
 
 ## What the player sees and sets (#966)
 
-- **Wait for me** (`recorded_partner_wait`, on by default) is a row on the Practice screen's
+- **Wait for me** (`recorded_partner_wait`, off by default) is a row on the Practice screen's
   Recorded partner part and in Settings > Practice > Recorded partner. Off, the partner gets no
   holds and keeps to its run's time. Turning it off while a map plays ends a wait in progress.
   Turning it on sets the holds again for what is still ahead. The Practice screen shows the row
@@ -1370,6 +1372,63 @@ late and while held for its own lever, a hold on a twin ended by watching with n
 own, and the WR demos: orange's two presses pair up, nothing else in the twenty does). The name
 read (1) and the `Open` input (2) are checked in the game only. Linux: nothing OS-specific was
 added; not run on Linux.
+
+## Placed on its run every tick (#1108)
+
+The default playback now works the way the p2-practice plugin plays a partner (the maintainer's
+choice, docs/decisions.md). The engine pieces came through their own issues: a player's own
+movement off and on (#1118) and a placement that keeps interpolation (#1120).
+
+### p2-practice against ours, point by point
+
+| What | p2-practice | Ours before #1108 | Ours now |
+|---|---|---|---|
+| Where the partner is | set every server tick to the run's position, angles and velocity (VScript `SetAbsOrigin`, `SetVelocity`) | its own movement ran the run's inputs; velocity steered back toward the run each tick, and a teleport past the pull-back distance (16 units) | set every server tick to where the run had it after its newest command (`place_player`: SetAbsOrigin, SetAbsVelocity) |
+| The game's movement for it | off while placed (`m_flLaggedMovementValue` 0) | on | off while placed (`set_player_moves`), back on at the run's end and on release |
+| Its inputs | none: no commands | the run's commands every tick | the run's commands every tick: with the movement scaled to 0 they still give its view, shots and uses (`CGameMovement::ProcessMovement` is the only reader of the value, and scales only the frame time) |
+| A step over a portal | `SetOrigin` past 64 units | a pull-back, or left to cross on its own within the portal slack | a teleport when the step is longer than any run goes in a tick (`fastest`), counted and logged |
+| Portals, pickups, buttons | placed or fired directly, 2 ticks early, retried | the run's outcomes (#1004, #1007): its own shots and uses, else done for it | unchanged |
+| Waiting for the player | never | Wait for me and Skip ahead to me, opt-in | unchanged, opt-in |
+| Our timer's start moving the run's start | n/a (it plays from its own clock) | only the start tick moved: the newest command's tick, the last sync and shot ticks, and the signal, drop and outcome cursors kept the old start's values | the timeline starts again from the timer's tick (`start`), every clock and cursor fresh |
+| Near the finish | placed at the host's snapshot positions | its run | its run |
+
+### Root causes of the old playback's drift and pull-backs
+
+1. **Two movers.** The game moved the partner from its inputs and the replay steered its velocity
+   toward the run on top. Any difference in the world (a slightly different start, a prop, the
+   other player) made it drift until the 16-unit pull-back moved it back with a teleport. Each
+   teleport stood it still on screen for about two ticks, which looked like rubber-banding.
+   Placement has one mover, so there is nothing to drift.
+2. **Stale clocks after our timer starts.** In coop our timer starts twice (when the level starts,
+   then when both players are in, as the run's did). Each start moved the run's start tick, but
+   the replay's other clocks still counted from the old one. Signals, drops and outcomes already
+   passed weren't played again, and the last sync tick kept shots from syncing until the run
+   caught up. `timer_started` now restarts the timeline.
+
+The other suspects from the investigation didn't show in these runs. The guest's command lag and
+the outcomes' schedule gave no misses, and no object was matched wrong. Catch holds only exist with
+Wait for me on.
+
+### Before and after (2026-12-12)
+
+Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows. Each pair is
+one coop run's two demos from the archive (Doors 261285/261284, Lasers 246163/246164,
+Infinifling 341215/341216), the same for both builds. "Before" is `main` at #1120, "after" this
+change.
+
+| Chamber | Run's time | Finished before / after | Pull-backs before / after | Hard syncs before / after | Placement teleports after | Outcomes landed + done for it, both |
+|---|---|---|---|---|---|---|
+| Doors | 440 | 440 / 440 | 5 (17 to 87 units) / 0 | 3 / 2 | 2 (611, 368 units: portals) | 3 + 2 of 5 |
+| Lasers | 1097 | 1098 / 1098 | 2 / 0 | 4 / 1 | 3 (584, 583, 734: portals) | 6 + 2 of 8 |
+| Infinifling | 631 | 631 / 632 | 8 / 0 | 4 / 2 | 0 | 3 + 0 of 3 |
+
+Both builds finish all three within a tick of the run. The difference is the corrections: the old
+playback was moved back 15 times in three runs, the placed one never. At Lasers' 778 and 779 the
+same portal step was teleported twice: the position the replay reads was a tick old after the
+first one. It goes to the same place, so nothing shows.
+
+**Limits.** The runs used Wait for me and Skip ahead off, the defaults. Linux wasn't run in game.
+The near-finish host snapshots p2-practice uses aren't copied; no run here needed them.
 
 ## Build-out steps
 

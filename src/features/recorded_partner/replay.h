@@ -29,8 +29,10 @@
 // p2sr_test_drive). A Replay reads one demo on a thread of its own, puts its
 // commands and positions on the run's server clock, and from a level's start
 // feeds them to one split-screen player through the engine's command source:
-// steered back to the recorded path within the pull-back distance, moved back
-// beyond it, put on the recorded eye before each shot or use, its view the
+// placed on its run every tick with its own movement off when the engine can
+// (#1108), else steered back to the recorded path within the pull-back
+// distance and moved back beyond it; put on the recorded eye before each shot
+// or use, its view the
 // run's, its pings and taunts sent and what it drops put on the run's path.
 // Its owner says when the level starts and when the challenge mode timer
 // starts (the run's own start, #916), and follows it once a frame. Nothing
@@ -782,6 +784,11 @@ namespace p2sr::recorded_partner {
 		void ( *m_problem )( void* context, const char* why );
 		void* m_context;
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
+		// placement every tick (#1108; optional: without them the player is
+		// steered and pulled back): the player put at a place with a
+		// velocity without a teleport, and its own movement off or on.
+		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
+		bool ( *m_set_moves )( void* context, std::int32_t player, bool moves );
 	};
 
 	// what a tick of following did, for the owner to say.
@@ -960,6 +967,13 @@ namespace p2sr::recorded_partner {
 		std::int32_t player_tick( std::int32_t server_tick ) const noexcept;
 		// pull-backs, hard syncs (shots and uses) and dropped objects put on
 		// the run's path since the replay was taken.
+		// placed on its run every tick (#1108), not steered.
+		bool placing( ) const noexcept {
+			return m_sources.m_place && m_sources.m_set_moves;
+		}
+		std::uint32_t jumps( ) const noexcept {
+			return m_jumps;
+		}
 		std::uint32_t pull_backs( ) const noexcept {
 			return m_pull_backs;
 		}
@@ -1014,6 +1028,10 @@ namespace p2sr::recorded_partner {
 		void join_loader( );
 		void forget( );
 		void sync( const demos::demo_usercmd_t& recorded );
+		// the player put where its run is (#1108), false when it can't be.
+		bool place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at );
+		// its own movement back, when placing turned it off.
+		void give_moves_back( );
 		void signal( std::int32_t tick, bool on );
 		void place_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
@@ -1066,6 +1084,8 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                m_run_pull_backs{ };
 		float                        m_pulled_by{ };
 		std::uint32_t                m_syncs{ };
+		std::uint32_t                m_jumps{ };      // placements over a portal or further than a run goes in a tick
+		bool                         m_moves_off{ };  // placing turned the player's own movement off
 		std::uint32_t                m_placed{ };
 		std::vector< replay_hold_t > m_holds;  // by run tick
 		std::vector< press_pair_t >  m_pairs;
