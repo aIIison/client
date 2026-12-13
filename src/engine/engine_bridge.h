@@ -369,6 +369,12 @@ namespace p2sr {
 		// features may call it, and they check the mode, not this. game
 		// thread only.
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		// a player's own movement off or back on (#1118): its
+		// m_flLaggedMovementValue, the scale of the game's movement for it
+		// each tick (1 normal, 0 none; docs/re/map_triggers.md, "A
+		// player's own movement"). The recorded partner turns it off while it places
+		// the partner on its run every tick. Refused where teleport is.
+		bool set_player_moves( std::int32_t player, bool moves );
 
 		// one of the server's entities by its index (its edict), as a
 		// teleport of it needs to find it (#914): false for none, or when the
@@ -921,7 +927,8 @@ namespace p2sr {
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
-		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
+		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;     // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
+		sdk::entity_field_t< float >          m_lagged_movement;  // the player's m_flLaggedMovementValue; unknown until looked for
 
 		// server_entity's portal and portal gun fields (#1026), looked for in
 		// the first one's data map.
