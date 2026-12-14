@@ -1,3 +1,4 @@
+// warm CI cache measurement (#1156); reverted in the next commit.
 #include "files.h"
 
 #include "clock.h"
