@@ -141,9 +141,15 @@ namespace p2sr::boards {
 	// without the timer final_ticks, the run's time, places it; no_time when
 	// unknown. run_start, when given, gets the tick the run starts on once
 	// the demo is read: the demo's own in single player, the server's in
-	// coop. reads files: never on the game thread.
+	// coop. with game_root (the folder holding bin), the set's entity and
+	// portal rules are judged from the demo's entity data and the map's
+	// outputs (demo_rules.h, #1146): the splits of the rules judged, when
+	// the unjudged ones only split; unjudged, when given, gets their names
+	// ("" for none), and every name when none of the splits are right.
+	// reads files: never on the game thread.
 	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
-	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start = nullptr );
+	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start = nullptr, const char* game_root = nullptr,
+	                          std::string* unjudged = nullptr );
 
 	// matches the boards' segments and reads and replays downloaded demos
 	// on its own thread, one at a time, in order. the game thread never

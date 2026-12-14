@@ -8,6 +8,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <exception>
 #include <sstream>
@@ -134,6 +135,7 @@ namespace p2sr::demos {
 		}
 
 		const cm_map_t* chamber = find_cm_map( header.m_map );
+		m_game_root             = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
 		m_segments.clear( );
 		if( name.empty( ) && m_sources.m_board_run )
 			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
@@ -173,10 +175,14 @@ namespace p2sr::demos {
 			// the replay places the run in the demo: by its own timer in single
 			// player, else by its time (#923).
 			std::vector< timer::path_point_t > path;
-			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count, path, &start );
+			std::string                        unjudged;
+			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count,
+			                                                                 path, &start, m_game_root.empty( ) ? nullptr : m_game_root.c_str( ), &unjudged );
 			placed                                    = status != boards::run_status_t::unreadable;
 			if( status != boards::run_status_t::ready )
 				count = 0;
+			std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the demo%s%s", m_map.c_str( ), static_cast< unsigned >( count ), count == 1 ? "" : "s",
+			               unjudged.empty( ) ? "" : "; can't judge ", unjudged.c_str( ) );
 
 			// the splits the client recorded are the run's own, whatever the
 			// split set: they win over the replay's. a board run's segments
@@ -184,13 +190,16 @@ namespace p2sr::demos {
 			// was recorded, entity rules too (#1146).
 			std::array< split_t, max_store_splits > own{ };
 			stamp::report_t                         report;
-			std::size_t                             found = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) ) : 0;
-			if( found == 0 && !m_segments.empty( ) &&
+			std::size_t                             found   = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) ) : 0;
+			const bool                              stamped = found > 0;
+			if( !stamped && !m_segments.empty( ) &&
 			    boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ), m_segments.data( ), m_segments.size( ), own.data( ), own.size( ), found ) != boards::run_status_t::ready )
 				found = 0;
 			if( found > 0 ) {
 				std::copy_n( own.begin( ), found, m_splits.begin( ) );
 				count = found;
+				std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the %s", m_map.c_str( ), static_cast< unsigned >( found ), found == 1 ? "" : "s",
+				               stamped ? "client's stamps" : "board's segments" );
 			}
 
 			// a coop demo starts long before its run and ends with it, and the
@@ -227,8 +236,8 @@ namespace p2sr::demos {
 		if( console_details( ) ) {
 			char final_time[ 16 ];
 			timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
-			console_detail( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", watched->m_map.c_str( ),
-			                static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ) );
+			console_detail( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start (%s)\n", watched->m_map.c_str( ),
+			                static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ), watched->m_status );
 		}
 
 		return true;
@@ -237,5 +246,14 @@ namespace p2sr::demos {
 	void WatchedRun::flush( ) {
 		if( m_thread.joinable( ) )
 			m_thread.join( );
+	}
+
+	void WatchedRun::status( char* line, std::size_t size ) const {
+		if( !line || size == 0 )
+			return;
+		if( m_reading && !m_done.load( std::memory_order_acquire ) )
+			copy_text( line, size, "reading the watched demo" );
+		else
+			copy_text( line, size, m_status );
 	}
 }

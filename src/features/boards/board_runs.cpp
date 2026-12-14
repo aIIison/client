@@ -3,7 +3,9 @@
 #include "boards.h"
 #include "checkpoints.h"
 #include "cm_maps.h"
+#include "demo_rules.h"
 #include "demos/demo_runner.h"
+#include "files.h"
 #include "text.h"
 #include "ticks.h"
 #include "triggers/triggers.h"
@@ -253,20 +255,26 @@ namespace p2sr::boards {
 	}
 
 	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
-	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start ) {
+	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start, const char* game_root, std::string* unjudged ) {
 		count = 0;
 		run_path.clear( );
+		if( unjudged )
+			unjudged->clear( );
 		if( !path || !user_data || !map || !splits )
 			return run_status_t::unreadable;
 
+		std::string bytes;
+		if( !read_file( path, bytes ) )
+			return run_status_t::unreadable;
+		const auto*                           data    = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 		const cm_map_t*                       chamber = find_cm_map( map );
 		std::vector< demos::demo_position_t > positions;
-		if( !demos::read_run_positions_file( path, chamber != nullptr, final_ticks, positions ) || positions.empty( ) )
+		if( !demos::read_run_positions( data, bytes.size( ), chamber != nullptr, final_ticks, positions ) || positions.empty( ) )
 			return run_status_t::unreadable;
 		if( run_start )
 			*run_start = positions.front( ).m_tick;
 
-		// without split triggers (or with ones positions can't replay), the
+		// without split triggers (or with ones the demo can't judge), the
 		// pace against the run's path is what is left.
 		triggers::trigger_set_t set;
 		std::string             error;
@@ -278,7 +286,30 @@ namespace p2sr::boards {
 				points[ index ].m_position = positions[ index ].m_origin;
 			}
 
-			count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, capacity );
+			// the map's outputs say what the demo's entity data shows of the
+			// set's entity rules; a set of zones needs neither.
+			std::vector< triggers::replay_event_t > events;
+			std::vector< judgement_t >              judged;
+			const bool                              coop = demos::recorded_robot( data, bytes.size( ) ) != robot_t::none;
+			demos::map_io_t                         io;
+			const bool                              read = !triggers::replayable( set ) && game_root && demos::read_map_io( demos::map_file( game_root, map ), io );
+			judge_rules( read ? &io : nullptr, set, coop, judged );
+			if( read ) {
+				std::vector< demos::press_change_t > presses;
+				std::vector< demos::gate_change_t >  gates;
+				std::vector< demos::server_tick_t >  ticks;
+				demos::read_presses( data, bytes.size( ), presses, true );
+				demos::read_gate_changes( data, bytes.size( ), demos::seen_by_blue, gates );
+				if( !coop )
+					demos::read_server_ticks( data, bytes.size( ), ticks );
+				rule_events( io, set, judged, { &positions, &presses, &gates, &ticks, coop }, events );
+			}
+
+			const bool enough = judged_enough( set, judged );
+			if( enough )
+				count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), events.data( ), events.size( ), splits, capacity );
+			if( unjudged )
+				*unjudged = unjudged_names( set, enough ? judged : std::vector< judgement_t >( set.m_rules.size( ), judgement_t::unjudged ) );
 			if( count > 0 )
 				return run_status_t::ready;
 		}
