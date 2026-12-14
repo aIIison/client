@@ -77,6 +77,10 @@ namespace p2sr::boards {
 			// is the demo's (a demo started aligned is a few ticks in). null:
 			// they open at 0.
 			std::int32_t ( *m_demo_tick )( void* context ){ };
+			// the parity of the ticks a jump in the playing demo may land on
+			// (demos::DemoStart::seek_parity, #1130): 0 even, 1 odd, -1 any.
+			// null: any.
+			std::int32_t ( *m_seek_parity )( void* context ){ };
 			// the coop partner's side of the playing run (Boards::other_side,
 			// switch_side), asked for again when the revision moves. null: no demo
 			// has one.
@@ -192,6 +196,10 @@ namespace p2sr::boards {
 		void update( std::int32_t tick );
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
+		// an absolute seek to target, landing on an aligned tick in the
+		// jump's direction (demos::aligned_tick).
+		bool         jump( std::int32_t target, std::int32_t direction, bool pause );
+		std::int32_t seek_parity( ) const;
 		void publish( );
 		void read_side( );
 		void take_demo( );

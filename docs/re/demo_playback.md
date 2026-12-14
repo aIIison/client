@@ -303,6 +303,46 @@ goes back to its earlier value. The demo's own console commands are held while t
     unaligned at tick 188`, all with `sv_alternateticks` back at 1. At a normal frame rate the
     parity flips on the frame after the hold, as the Windows run above shows.
 
+### Jumps that land aligned
+
+Issue #1130: a seek in a single-player demo could land on the other tick of a pair, so the demo
+played choppy until the start fix (#646) held a tick again, and the shown position was off by one.
+Now every jump of the playback controls (the seek bar, -5 s / +5 s, Start, a seek to a tick and the
+frame step) is an absolute `demo_gototick` to a tick of the first packet tick's parity, rounded in
+the jump's direction and kept inside the demo (`demos::aligned_tick`). No new signature.
+
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41…d713f`, the build installed at the time of #1130).
+- **Functions (REA, Ghidra 12.1):**
+  - the `demo_gototick` command (`0x1007e500`): parses tick, relative and pause and calls the
+    player's vtable slot 14 (`[vtable+0x38]`) on the `demoplayer` global (`0x10500cc0`).
+  - `CDemoPlayer::SkipToTick`, slot 14 (`0x1007ca20`, ETW mark `"DemoPlayer: SkipToTick"`): a
+    relative tick is added to the playback tick (slot 3); a tick before the playback tick plays the
+    file again (slot 5) and marks the target with `0x88000000`; the target goes to `[this+0x5a4]`
+    (the skip-to tick IsSkipping reads); `pause` pauses (slot 13 with -1.0).
+  - the playback-paused check (`0x1007dd80`, ETW mark `"DemoPlayer: SkipToTick done"`): while
+    skipping, playback runs on until the playback tick reaches the target, then clears
+    `[this+0x5a4]` to -1. So the skip stops on the target tick itself; the rest of the frame then
+    plays on.
+  - Evidence IDs: `ev_627897b4…` (demo_gototick), `ev_c353c1d0…` (SkipToTick), `ev_76cce22b…`
+    (the paused check), exported to `research/rea/1130-demo-skip.json`.
+- **Behaviour in game (Windows, hidden runs of a Portal Gun CM demo, first packet tick 2, aligned
+  frames on odd ticks):** after an unpaused `demo_gototick T 0 0` the frames show `T+1, T+3, …`:
+  forward to 120, 360, 480 and 600 played on odd ticks; forward to 181, 301, 421, 541 and 661 played
+  on even ones and the fix held a tick again; back (a reload) to 200 played odd, to 151 and 503
+  even. So a target of the first packet tick's parity plays aligned. Two of 16 jumps didn't follow
+  it (forward to 240 and to 500, each right after the fix had held a tick), so the fix still
+  watches every seek. Paused seeks showed the target or the tick after it, depending on the pairs
+  before.
+- **Used by:** `src/features/demos/demo_start.*` (`aligned_parity`, `aligned_tick`,
+  `DemoStart::seek_parity`, which is -1 when the demo doesn't play in pairs) and
+  `src/features/boards/playback.cpp` (`PlaybackControls::jump`). Coop demos and a game with
+  `sv_alternateticks 0` keep the relative skips and the one-tick frame step.
+- **Confidence:** static (REA) for the skip's stop; observed in game for the parity.
+- **Status:** Windows done. Linux `unverified: needs the Linux binaries` (the same tick logic is
+  expected; `tests/game/demo_seek_parity.ps1` checks it).
+- **Risks:** a jump right after the fix held a tick may still land on the other parity; the fix
+  then holds again as before.
+
 ### Coop demos play evenly
 
 Issue #715: coop demos still looked laggy. Tick pairs aren't the cause: logged on every frame of a

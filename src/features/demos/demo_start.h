@@ -105,6 +105,25 @@ namespace p2sr::demos {
 	// is what starts a hold, so a paused demo and its frame steps never do.
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept;
 
+	// ---- jumps that land aligned (#1130) -------------------------------------------
+
+	// the parity of the ticks a jump in a demo that plays its ticks in pairs
+	// lands on (docs/re/demo_playback.md, "Jumps that land aligned"): the
+	// first packet tick's. demo_gototick stops on the tick it was given and
+	// the frame plays on to the next, so the frames then show the other
+	// parity, the one start_fix_step takes as aligned. a jump to a tick of
+	// the other parity plays the pairs the wrong way round until the fix
+	// holds a tick again (#646), so jumps (a seek, a skip, a frame step,
+	// back to the start) go only to these (#1130).
+	std::int32_t aligned_parity( std::int32_t first_tick ) noexcept;
+
+	// the tick a jump to target lands on: target kept inside the demo (0 to
+	// total; total 0 is unknown and leaves only the lower bound) and, with a
+	// parity (0 even, 1 odd; -1 any), moved to the nearest tick of it in the
+	// jump's direction: up going forward (direction > 0), down going back or
+	// nowhere. at an end the nearest tick of the parity inside the demo.
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept;
+
 	// ---- the feature --------------------------------------------------------------
 
 	// what the engine bridge provides (engine_demo_player.h).
@@ -153,6 +172,12 @@ namespace p2sr::demos {
 		// running for the demo before ends first. while no fix runs, the
 		// frame listener is one branch.
 		void play( const char* path );
+
+		// the parity the playing demo's jumps land on (aligned_parity); -1
+		// for a demo that doesn't play its ticks in pairs, or none.
+		std::int32_t seek_parity( ) const noexcept {
+			return m_fix.m_phase != start_phase_t::off ? aligned_parity( m_fix.m_first_tick ) : -1;
+		}
 
 		// a demo is being aligned and doesn't count as started yet.
 		bool starting( ) const noexcept {

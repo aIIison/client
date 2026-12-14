@@ -1369,6 +1369,33 @@ namespace p2sr::tests {
 			return ahead && back && held && later && paused && stopped;
 		}
 
+		// #1130: a jump in a demo that plays its ticks in pairs lands on the
+		// first packet tick's parity, rounded in its direction and kept inside
+		// the demo; without pairs only the demo's bounds count.
+		bool test_aligned_tick( ) {
+			const bool parity = demos::aligned_parity( 2 ) == 0 && demos::aligned_parity( 3 ) == 1 && demos::aligned_parity( 0 ) == 0;
+
+			// no pairs: the target, inside the demo (total 0: no end known).
+			const bool any = demos::aligned_tick( 301, 1, -1, 600 ) == 301 && demos::aligned_tick( 301, -1, -1, 600 ) == 301 && demos::aligned_tick( -5, -1, -1, 600 ) == 0 &&
+			                 demos::aligned_tick( 700, 1, -1, 600 ) == 600 && demos::aligned_tick( 9000, 1, -1, 0 ) == 9000;
+
+			// even ticks: forward up, back (or nowhere) down; one already on it stays.
+			const bool even = demos::aligned_tick( 301, 1, 0, 600 ) == 302 && demos::aligned_tick( 301, -1, 0, 600 ) == 300 && demos::aligned_tick( 301, 0, 0, 600 ) == 300 &&
+			                  demos::aligned_tick( 300, 1, 0, 600 ) == 300 && demos::aligned_tick( 300, -1, 0, 600 ) == 300;
+			// odd ticks the same way round.
+			const bool odd = demos::aligned_tick( 300, 1, 1, 600 ) == 301 && demos::aligned_tick( 300, -1, 1, 600 ) == 299 && demos::aligned_tick( 301, 1, 1, 600 ) == 301;
+
+			// the start: back to 0 on odd ticks is 1; before it, the same.
+			const bool start = demos::aligned_tick( 0, -1, 0, 600 ) == 0 && demos::aligned_tick( 0, -1, 1, 600 ) == 1 && demos::aligned_tick( -40, -1, 1, 600 ) == 1 &&
+			                   demos::aligned_tick( -40, -1, 0, 600 ) == 0;
+			// the end: forward past it is the last tick of the parity inside.
+			const bool end = demos::aligned_tick( 600, 1, 1, 600 ) == 599 && demos::aligned_tick( 900, 1, 1, 600 ) == 599 && demos::aligned_tick( 601, 1, 0, 601 ) == 600 &&
+			                 demos::aligned_tick( 600, 1, 0, 600 ) == 600 && demos::aligned_tick( 5, 1, 1, 0 ) == 5 && demos::aligned_tick( 0, 1, 1, 0 ) == 1;
+			if( !( parity && any && even && odd && start && end ) )
+				std::printf( "  parity=%d any=%d even=%d odd=%d start=%d end=%d\n", parity, any, even, odd, start, end );
+			return parity && any && even && odd && start && end;
+		}
+
 		// the engine side of the fix, as the tests drive it.
 		class FakeStartEngine final : public demos::StartFixEngine {
 		public:
@@ -1470,6 +1497,8 @@ namespace p2sr::tests {
 			play( true, 3 );
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_path == single && started.m_tick == 3;
+			// #1130: its jumps land on the first packet tick's parity (2: even).
+			aligned = aligned && start.seek_parity( ) == 0;
 
 			// #646: a seek lands on the other tick: the same hold, the demo's
 			// commands with it, and it doesn't start again.
@@ -1526,7 +1555,7 @@ namespace p2sr::tests {
 			// no tick pairs: started at once. a removed fix lets go too.
 			engine.m_alternate = "0";
 			start.play( single.c_str( ) );
-			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0;
+			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0 && start.seek_parity( ) == -1;
 			engine.m_alternate  = "1";
 			start.play( single.c_str( ) );
 			play( true, 9 );
@@ -2574,6 +2603,7 @@ namespace p2sr::tests {
 		    { "demos start fix parity", test_start_fix_parity },
 		    { "demos start fix stop", test_start_fix_stop },
 		    { "demos start fix seek", test_start_fix_seek },
+		    { "demos aligned jump ticks", test_aligned_tick },
 		    { "demos start", test_demo_start },
 		    { "demos command matching", test_command_matching },
 		    { "demos command settings", test_command_settings },

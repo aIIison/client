@@ -4,6 +4,8 @@
 #include "demo_positions.h"
 #include "demos.h"
 
+#include <algorithm>
+#include <climits>
 #include <cstring>
 #include <iterator>
 
@@ -24,6 +26,23 @@ namespace p2sr::demos {
 		bool coop_map( const char* map ) noexcept {
 			return std::strncmp( map, "mp_coop", 7 ) == 0;
 		}
+	}
+
+	std::int32_t aligned_parity( std::int32_t first_tick ) noexcept {
+		return odd( first_tick ) ? 1 : 0;
+	}
+
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept {
+		const std::int32_t last = total > 0 ? total : INT32_MAX - 1;
+		std::int32_t       tick = std::clamp( target, 0, last );
+		if( parity < 0 || odd( tick ) == ( parity != 0 ) )
+			return tick;
+
+		tick += direction > 0 ? 1 : -1;
+		if( tick < 0 )
+			return 1;
+
+		return tick > last ? std::max( last - 1, 0 ) : tick;
 	}
 
 	void begin_start_fix( start_fix_t& fix, std::int32_t first_tick ) noexcept {

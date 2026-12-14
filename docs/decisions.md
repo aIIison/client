@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Demo jumps land only on ticks that play in step
+**Decision:** In a demo that plays its ticks in pairs (single player with alternate ticks), every
+jump the playback controls make (skip forward or back, the seek bar, a seek to a tick, back to the
+start, the frame step) goes only to a tick that plays on the right tick of the pair, rounded in the
+jump's direction and kept inside the demo, and the shown position is that tick. Demos without
+pairs are unchanged.
+**Means:** #1130: `demos::aligned_tick` and `DemoStart::seek_parity`; the playback controls'
+jumps are absolute `demo_gototick`s there, and the frame step moves one pair. The start fix (#646)
+still watches each seek. `docs/re/demo_playback.md`, "Jumps that land aligned". Wiki:
+Demos-and-the-demo-viewer.
+
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
 **Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
 savestates, noclip, timescale, teleports and the recorded partner make a practice segment

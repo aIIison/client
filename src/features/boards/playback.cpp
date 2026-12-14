@@ -1,5 +1,6 @@
 #include "playback.h"
 
+#include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "hud/hud.h"
 #include "screen_input.h"
@@ -219,7 +220,16 @@ namespace p2sr::boards {
 		return true;
 	}
 
+	std::int32_t PlaybackControls::seek_parity( ) const {
+		return m_sources.m_seek_parity ? m_sources.m_seek_parity( m_sources.m_context ) : -1;
+	}
+
 	bool PlaybackControls::seek( std::int32_t ticks ) {
+		// a demo that plays its ticks in pairs lands only on its aligned
+		// ticks (#1130): the step goes to one, as an absolute seek.
+		if( seek_parity( ) >= 0 )
+			return jump( m_position + ticks, ticks, m_paused );
+
 		char command[ 64 ];
 		format_seek_command( ticks, true, m_paused, command, sizeof( command ) );
 		if( !run( command ) )
@@ -231,15 +241,19 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::seek_to( std::int32_t tick ) {
+		return jump( tick, tick - m_position, m_paused );
+	}
+
+	bool PlaybackControls::jump( std::int32_t target, std::int32_t direction, bool pause ) {
 		char               command[ 64 ];
-		const std::int32_t target = playback_position( tick, 0, m_total );
-		format_seek_command( target, false, m_paused, command, sizeof( command ) );
+		const std::int32_t tick = demos::aligned_tick( target, direction, seek_parity( ), m_total );
+		format_seek_command( tick, false, pause, command, sizeof( command ) );
 		if( !run( command ) )
 			return false;
 
 		// the position re-bases once the game's tick moved to it.
-		m_seek_target = target;
-		seeking( target );
+		m_seek_target = tick;
+		seeking( tick );
 		return true;
 	}
 
@@ -260,10 +274,11 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::step( ) {
-		// one tick on, paused: the engine's own frame step.
+		// one tick on, paused: the engine's own frame step; in a demo that
+		// plays its ticks in pairs, on to the next aligned tick (#1130).
 		char command[ 64 ];
 		format_seek_command( 1, true, true, command, sizeof( command ) );
-		if( !run( command ) )
+		if( seek_parity( ) >= 0 ? !jump( m_position + 1, 1, true ) : !run( command ) )
 			return false;
 
 		m_paused = true;
