@@ -10,6 +10,8 @@
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
+#include "update_check/semver.h"
+#include "version.h"
 
 #include <array>
 #include <chrono>
@@ -1013,8 +1015,11 @@ namespace p2sr::tests {
 
 			std::string status;
 			client.print_status( &collect_line, &status );
-			// the test binary is a development build, which is never legal (#1055).
-			const bool legal = status.find( "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build" ) != std::string::npos;
+			// a development build is never legal (#1055); a release build (a
+			// tag's, built with P2SR_VERSION) is, with nothing else on.
+			const bool development = update_check::is_dev_build( version( ) );
+			const bool legal       = status.find( development ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build" : "[p2sr]   badge: Run \xC2\xB7 legal\n" ) !=
+			                   std::string::npos;
 
 			// an attempt that switches to practice and back finishes fast but
 			// isn't stored. no frame yet: run mode hasn't looked for the game's
@@ -1082,7 +1087,10 @@ namespace p2sr::tests {
 			client.print_status( &collect_line, &status );
 			client.shutdown( );
 
-			return status.find( "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - Development build" ) != std::string::npos;
+			// a release build's badge only names the mod; a development build is also not legal (#1055).
+			const char* expected = update_check::is_dev_build( version( ) ) ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - Development build"
+			                                                                : "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n";
+			return status.find( expected ) != std::string::npos;
 		}
 
 		constexpr test_t tests[]{
