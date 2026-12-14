@@ -1090,13 +1090,20 @@ namespace p2sr::tests {
 		bool test_sar_chat_filter( ) {
 			for( const char* hidden : { "&^!$", "&^!%abc", "&^?$\x01\x02", "&^?%0123", "&^@$Yes hello I also have \x07SourceAutoRecord\x07 thank you",
 			                            "Hello! I have \x07SourceAutoRecord\x07, a plugin mainly used for speedrunning.",
-			                            "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.\n" } ) {
+			                            "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.\n",
+			                            // SAR 1.12.2.2 to 1.12.4: type and payload
+			                            "!SAR:srtimer:", "!SAR:srtimer:AB12#00#FF\n", "!SAR:__sync:ready#00", "!SAR:coop-name:Name",
+			                            // SAR 1.12.5 to 1.13.0-pre3: sender first, blue and orange
+			                            "!SAR:b:srtimer:x1#2A", "!SAR:o:nettoast:Split#20time#3A", "!SAR:o:teleport:" } ) {
 				if( !sar_chat_line( hidden ) )
 					return false;
 			}
 			for( const char* kept : { "", "gg", "&^", "&^!", "&^!x", " &^!$", "nice &^!$ there", "lol &^@$", "Hello! I have SourceAutoRecord",
 			                          "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning. me too",
-			                          "hello! i have sourceautorecord, a plugin mainly used for speedrunning." } ) {
+			                          "hello! i have sourceautorecord, a plugin mainly used for speedrunning.",
+			                          "!SAR", "!SAR:", "!SAR:srtimer", "!SAR::x", "!SAR:b:", "!SAR:b::x", "!SAR:x:srtimer:1", "!sar:srtimer:1",
+			                          " !SAR:srtimer:1", "gg !SAR:srtimer:1", "!SAR:srtimer:nice split", "!SAR:srtimer:1 2", "!SAR:srtimer:#4", "!SAR:srtimer:#4g",
+			                          "!SAR:srtimer:#4a", "!SAR:srtimer:1\n\n", "!SAR:srtimer:1!", "!SAR: is a plugin", "!SAR:Srtimer:1" } ) {
 				if( sar_chat_line( kept ) )
 					return false;
 			}
