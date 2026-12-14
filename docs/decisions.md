@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Dialogue mute is allowed in runs
+**Decision:** The maintainer allowed dialogue mute in runs. It only silences the voice lines,
+which keep playing at volume 0, so scenes, captions and timing don't change.
+**Means:** #1131: `dialogue_mute` goes from `pending_approval` to `allowed` in the feature table,
+so it no longer marks a run pending approval; `docs/verification.md` updated.
+
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
 **Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
 savestates, noclip, timescale, teleports and the recorded partner make a practice segment
