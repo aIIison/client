@@ -247,7 +247,7 @@ namespace p2sr::recorded_partner {
 		if( path_at( demo.m_moments, replay.player_tick( server_tick ), path ) && !path.m_portal ) {
 			const float height = player.m_position.m_z - path.m_position.m_z;
 			const float moved  = std::fabs( height - compared.m_height_before );
-			if( compared.m_height_known && moved < static_cast< float >( default_reach ) ) {
+			if( compared.m_height_known && moved < height_step ) {
 				++compared.m_heights;
 				compared.m_height_total += static_cast< double >( moved * moved );
 				compared.m_height_most = std::max( compared.m_height_most, moved );
@@ -276,10 +276,10 @@ namespace p2sr::recorded_partner {
 	// against the run's where the client drew it (drive.m_drawn), the
 	// player on the server and which of its commands it ran, for the
 	// comparison and the frame log.
-	void TestDrive::sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled ) {
+	void TestDrive::sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&        replay = drive.m_replay;
 		const replay_demo_t& demo   = replay.demo( );
-		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, { }, { }, player.m_position, { }, { }, player.m_ducked, pulled, false };
+		frame_sample_t       frame{ drive.m_time, server_tick, replay.player_tick( server_tick ), drive.m_drawn, { }, { }, player.m_position, { }, { }, player.m_ducked, false };
 		path_t               path{ };
 		if( server_tick != drive.m_server_tick ) {
 			drive.m_server_before = drive.m_server_now;
@@ -407,15 +407,15 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_user_data || drive.m_frames.empty( ) )
 			return;
 
-		std::string text = "time,tick,command,drawn,eye_x,eye_y,eye_z,pitch,yaw,server_x,server_y,server_z,ducked,run_x,run_y,run_z,run_pitch,run_yaw,pulled,portal\n";
+		std::string text = "time,tick,command,drawn,eye_x,eye_y,eye_z,pitch,yaw,server_x,server_y,server_z,ducked,run_x,run_y,run_z,run_pitch,run_yaw,portal\n";
 		char        line[ 384 ];
 		for( const frame_sample_t& frame : drive.m_frames ) {
-			std::snprintf( line, sizeof( line ), "%.5f,%d,%d,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d\n", static_cast< double >( frame.m_time ),
+			std::snprintf( line, sizeof( line ), "%.5f,%d,%d,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d\n", static_cast< double >( frame.m_time ),
 			               frame.m_tick, frame.m_command, frame.m_drawn, static_cast< double >( frame.m_eye.m_x ), static_cast< double >( frame.m_eye.m_y ),
 			               static_cast< double >( frame.m_eye.m_z ), static_cast< double >( frame.m_view.m_x ), static_cast< double >( frame.m_view.m_y ),
 			               static_cast< double >( frame.m_server.m_x ), static_cast< double >( frame.m_server.m_y ), static_cast< double >( frame.m_server.m_z ),
 			               frame.m_ducked ? 1 : 0, static_cast< double >( frame.m_run.m_x ), static_cast< double >( frame.m_run.m_y ), static_cast< double >( frame.m_run.m_z ),
-			               static_cast< double >( frame.m_run_view.m_x ), static_cast< double >( frame.m_run_view.m_y ), frame.m_pulled ? 1 : 0, frame.m_portal ? 1 : 0 );
+			               static_cast< double >( frame.m_run_view.m_x ), static_cast< double >( frame.m_run_view.m_y ), frame.m_portal ? 1 : 0 );
 			text += line;
 		}
 		char path[ 64 ];
@@ -457,13 +457,17 @@ namespace p2sr::recorded_partner {
 			// its shots wait for the other player going into their pair, as
 			// the partner's do (#1026).
 			replay.watch( test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, 1 - replay.slot( ) ) );
-			const follow_t followed = replay.follow( state.m_tick, player, default_reach, true );
-			test_drive.sample( drive, state.m_tick, player, followed == follow_t::pulled_back );
+			const follow_t followed = replay.follow( state.m_tick, player, true );
+			if( followed == follow_t::failed ) {
+				console_print( "[p2sr] test_drive: player %d can't be placed on its run in this game, so its drive stopped\n", replay.slot( ) );
+				continue;
+			}
+			test_drive.sample( drive, state.m_tick, player );
 			drive.m_drawn = replay.view( state.m_tick, event.m_frame_time );
 			if( followed == follow_t::ended ) {
-				console_print( "[p2sr] test_drive: player %d's run has ended at %.1f %.1f %.1f (%u pull-backs, %u hard syncs, %u drops placed)\n", replay.slot( ),
+				console_print( "[p2sr] test_drive: player %d's run has ended at %.1f %.1f %.1f (%u teleports, %u drops placed)\n", replay.slot( ),
 				               static_cast< double >( player.m_position.m_x ), static_cast< double >( player.m_position.m_y ),
-				               static_cast< double >( player.m_position.m_z ), replay.pull_backs( ), replay.hard_syncs( ), replay.placed_drops( ) );
+				               static_cast< double >( player.m_position.m_z ), replay.jumps( ), replay.placed_drops( ) );
 				test_drive.report( drive );
 			}
 		}

@@ -352,7 +352,7 @@ namespace p2sr::tests {
 			bool            ok        = rows.install( config, client.sources( ) );
 			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "", setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
 			const auto      noclip    = config.add( { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const auto      reach     = config.add( { "recorded_partner_reach", "client", "Practice", "Recorded partner pull-back", "", setting_type_t::integer, 16.0, 0.0, 512.0, nullptr } );
+			const auto      wait      = config.add( { "recorded_partner_wait", "client", "Practice", "Wait for me", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const auto      plain     = config.add( { "plain_number", "client", "Interface", "A number", "", setting_type_t::integer, 1.0, 0.0, 9.0, nullptr } );
 			rows.rows_added( );
 			SettingsModel model( config );
@@ -360,7 +360,7 @@ namespace p2sr::tests {
 			model.set_heading_state( &FeatureSettings::heading_state, &rows );
 
 			ok = ok && FeatureSettings::owner_of( "practice_timescale" ) == feature_t::timescale && FeatureSettings::owner_of( "plain_number" ) == feature_t::count;
-			ok = ok && model.locked( timescale ) && model.locked( noclip ) && model.locked( reach ) && !model.locked( plain );
+			ok = ok && model.locked( timescale ) && model.locked( noclip ) && model.locked( wait ) && !model.locked( plain );
 			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) && model.step( plain, 1.0 );
 
 			// one note on Recorded partner, a Settings section; none for the panel's.
@@ -380,7 +380,7 @@ namespace p2sr::tests {
 			model.rebuild( );
 			char none[ 160 ]{ };
 			FeatureSettings::heading_state( &rows, "Recorded partner", none, sizeof( none ) );
-			ok = ok && !model.locked( timescale ) && !model.locked( reach ) && model.step( timescale, 1.0 ) && config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
+			ok = ok && !model.locked( timescale ) && !model.locked( wait ) && model.step( timescale, 1.0 ) && config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
 			rows.remove( );
 			return ok;
 		}
@@ -930,8 +930,6 @@ namespace p2sr::tests {
 			    { "ehm_slot", "Practice" },
 			    { "ehm_serial", "Practice" },
 			    { "recorded_partner_robot", "Practice" },
-			    { "recorded_partner_reach", "Practice" },
-			    { "recorded_partner_cue", "Practice" },
 			    { "recorded_partner_pings", "Practice" },
 			    { "trigger_view_every_trigger", "Triggers" },
 			    { "triggers_base_updates", "Triggers" },
