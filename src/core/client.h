@@ -232,6 +232,10 @@ namespace p2sr {
 		// and the theme), triggers/base/ and the first-party mods sit there.
 		static std::string core_folder( );
 
+		// client_engine.cpp: the game's folder, which holds bin (the maps
+		// are under it); "" before the engine is loaded.
+		static std::string game_root( );
+
 		// the approved run saves (#393, #398) the packages and install.ps1
 		// bundle in the client folder (scripts/lib/run_saves.ps1); only read.
 		static std::string run_saves_folder( ) {

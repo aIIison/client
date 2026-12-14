@@ -1960,7 +1960,7 @@ namespace p2sr::tests {
 			Events            events;
 			timer::Timer      timer;
 			demos::WatchedRun watched;
-			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data, &board_run, &run } ) )
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data, nullptr, &board_run, &run } ) )
 				return false;
 
 			game_state_t  state{ };

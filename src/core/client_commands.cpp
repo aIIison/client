@@ -420,6 +420,14 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] cm browser: no demo to watch\n" );
 		} );
+		// p2sr_demo_watch <file>: any demo file through the client's own
+		// playback, as the Demos screen plays one (its run on the timer, #1146),
+		// for the game tests (tests/game/demo_entity_splits.cfg).
+		client.m_engine.add_command( "p2sr_demo_watch", "Watch a demo file through the client's playback: p2sr_demo_watch <file>, a path that isn't absolute in the user data folder.", []( const sdk::CCommand& command ) {
+			const std::filesystem::path file = std::filesystem::u8path( command.Arg( 1 ) );
+			const std::string           path = file.is_absolute( ) ? file.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( );
+			console_print( command.Arg( 1 )[ 0 ] && g_client.m_cm_watch.play( path.c_str( ), command.Arg( 1 ) ) ? "[p2sr] demo watch: playing %s\n" : "[p2sr] demo watch: %s couldn't play\n", command.Arg( 1 ) );
+		} );
 		// p2sr_options: the game options pages' reads and edits, for the
 		// game test (tests/game/options.cfg).
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {

@@ -16,6 +16,18 @@
 #include <system_error>
 
 namespace p2sr {
+	std::string Client::game_root( ) {
+		// the folder holding bin: <game>/bin/engine.dll on Windows,
+		// <game>/bin/linux32/engine.so on Linux.
+		const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
+		const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
+		for( std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( ); !path.empty( ) && folder.has_relative_path( ); folder = folder.parent_path( ) ) {
+			const std::string name = folder.filename( ).u8string( );
+			if( name.size( ) == 3 && ( name[ 0 ] | 0x20 ) == 'b' && ( name[ 1 ] | 0x20 ) == 'i' && ( name[ 2 ] | 0x20 ) == 'n' )
+				return folder.parent_path( ).u8string( );
+		}
+		return { };
+	}
 
 	namespace {
 		// the engine bridge serves p2sr_status from the console.
@@ -154,20 +166,9 @@ namespace p2sr {
 		// ahead of the move (#1018).
 		stamp_sources.m_files         = &m_demos.files( );
 		stamp_sources.m_server_plugin = &EngineBridge::server_plugin;
-		stamp_sources.m_game_root     = []( ) {
-            // the folder holding bin: <game>/bin/engine.dll on Windows,
-            // <game>/bin/linux32/engine.so on Linux.
-            const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
-            const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
-            for( std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( ); !path.empty( ) && folder.has_relative_path( ); folder = folder.parent_path( ) ) {
-                const std::string name = folder.filename( ).u8string( );
-                if( name.size( ) == 3 && ( name[ 0 ] | 0x20 ) == 'b' && ( name[ 1 ] | 0x20 ) == 'i' && ( name[ 2 ] | 0x20 ) == 'n' )
-                    return folder.parent_path( ).u8string( );
-            }
-            return std::string{ };
-		};
-		stamp_sources.m_context = this;
-		stamp_sources.m_state   = []( void* context, demos::stamp_state_t& state ) {
+		stamp_sources.m_game_root     = &Client::game_root;
+		stamp_sources.m_context       = this;
+		stamp_sources.m_state         = []( void* context, demos::stamp_state_t& state ) {
             const auto& client = *static_cast< const Client* >( context );
             state.m_mode       = client.mode( );
             state.m_run_status = client.run_status( );

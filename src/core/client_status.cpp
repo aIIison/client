@@ -144,6 +144,10 @@ namespace p2sr {
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
+		char watched[ 256 ];
+		m_watched_run.status( watched, sizeof( watched ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   watched demo's splits: %s", watched[ 0 ] ? watched : "no demo watched" );
+		print( context, line );
 		m_coop_link.print_status( print, context );
 		m_host_swap.print_status( print, context );
 		char remote_view[ 120 ];

@@ -32,7 +32,10 @@ rules judged from the entity data the demo records, giving the splits it can whe
 stay right, and saying why when it can't.
 **Means:** #1146. Part 1: `WatchedRun` uses the board's segments after the client's stamps and
 before the position replay; `Boards` asks for the watched run's segments before its demo
-(`Boards::watched_run`). Part 2 follows in its own PR.
+(`Boards::watched_run`). Part 2: the position replay reads the map's outputs from its BSP file
+(`demos/map_io.h`) and judges entity and portal rules from the demo's positions, button presses
+and portals (`boards/demo_rules.h`); a rule no data judges leaves its split out, a set whose start
+or pauses can't be judged gives none, and p2sr_status says which rules weren't judged.
 
 ### 2026-12-14 · maintainer · The chat filter also hides older SAR versions' sync messages
 **Decision:** The maintainer asked for the chat filter to hide the split (mtrigger) messages that

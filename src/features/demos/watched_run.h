@@ -22,7 +22,8 @@
 // without them has the run's segments on the boards (boards::board_splits,
 // #1146); any other has them replayed from where the player was on each tick
 // through the chamber's split triggers, as a board run's are
-// (boards::replay_demo, #256). The file is read on a thread of its own; the
+// (boards::replay_demo, #256), its entity and portal rules judged from the
+// demo's entity data and the map's outputs (boards/demo_rules.h, #1146). The file is read on a thread of its own; the
 // timer follows the game's tick while the demo plays. Nothing about a
 // watched demo is ever stored.
 namespace p2sr::demos {
@@ -57,6 +58,9 @@ namespace p2sr::demos {
 		const Store*  m_store;      // may be null: the run's time is the demo's length
 		std::string   m_folder;     // <user data>/demos
 		std::string   m_user_data;  // the trigger sets the splits are replayed with
+		// the game's folder, which has the maps whose outputs judge a split
+		// set's entity rules (#1146); null or "": positions only.
+		std::string ( *m_game_root )( ){ };
 		// the time of a board run's demo, as the board has it, and the run's
 		// segments on the boards (none when they have none); no_time, and no
 		// segments, for any other. null: none is known.
@@ -88,6 +92,11 @@ namespace p2sr::demos {
 		// its next frame.
 		void flush( );
 
+		// where the watched run's splits came from, and the split rules no
+		// data of the demo judges (#1146), for p2sr_status: "sp_a1_intro3: 5
+		// splits from the demo; can't judge Exit". empty before any watch.
+		void status( char* line, std::size_t size ) const;
+
 	private:
 		// the worker: the demo's splits, in the run's time.
 		void read( );
@@ -108,6 +117,8 @@ namespace p2sr::demos {
 		std::int32_t                            m_shift{ };  // watch( )'s start_tick
 		bool                                    m_coop{ };   // a coop board run's: timed by the server's ticks
 		std::vector< leaderboard::segment_t >   m_segments;  // a board run's segments
+		std::string                             m_game_root;
+		char                                    m_status[ 256 ]{ };
 		std::array< split_t, max_store_splits > m_splits{ };
 	};
 }

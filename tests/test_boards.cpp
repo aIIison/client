@@ -2,6 +2,8 @@
 #include "avatar_cache.h"
 #include "boards/board_import.h"
 #include "boards/board_panel.h"
+#include "boards/board_runs.h"
+#include "boards/demo_rules.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
 #include "boards/playback.h"
@@ -13,6 +15,8 @@
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
+#include "files.h"
+#include "user_data.h"
 #include "leaderboard.h"
 #include "row_window.h"
 #include "fit_table.h"
@@ -2756,6 +2760,196 @@ namespace p2sr::tests {
 			return timed;
 		}
 
+		// #1146: a split set's entity and portal rules judged from what a
+		// demo shows, through the map's outputs.
+		constexpr char rules_map[]{
+		    "{ \"classname\" \"worldspawn\" }\n"
+		    "{ \"classname\" \"trigger_once\" \"model\" \"*1\" \"spawnflags\" \"1\" \"OnStartTouch\" \"door_0-proxy\x1bOnProxyRelay2\x1b\x1b"
+		    "0\x1b"
+		    "1\" }\n"
+		    "{ \"classname\" \"func_instance_io_proxy\" \"targetname\" \"door_0-proxy\" \"OnProxyRelay2\" \"door_0-door\x1bOpen\x1b\x1b"
+		    "0\x1b-1\" }\n"
+		    "{ \"classname\" \"prop_testchamber_door\" \"targetname\" \"door_0-door\" \"OnOpen\" \"door_0-opened\x1bTrigger\x1b\x1b"
+		    "0.5\x1b-1\" }\n"
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"door_0-opened\" }\n"
+		    "{ \"classname\" \"prop_button\" \"targetname\" \"button_1\" \"OnPressed\" \"button_relay\x1bTrigger\x1b\x1b"
+		    "1\x1b-1\" }\n"
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"button_relay\" \"OnTrigger\" \"panel\x1b"
+		    "Enable\x1b\x1b"
+		    "0\x1b-1\" \"OnTrigger\" \"late_trigger\x1b"
+		    "Enable\x1b\x1b"
+		    "0\x1b-1\" }\n"
+		    "{ \"classname\" \"trigger_multiple\" \"model\" \"*2\" \"spawnflags\" \"8\" \"OnStartTouch\" \"cube_relay\x1bTrigger\x1b\x1b"
+		    "0\x1b-1\" }\n"
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"cube_relay\" }\n"
+		    "{ \"classname\" \"logic_script\" \"targetname\" \"@glados\" }\n"
+		    "{ \"classname\" \"trigger_once\" \"targetname\" \"late_trigger\" \"model\" \"*3\" \"spawnflags\" \"1\" \"StartDisabled\" \"1\" \"OnStartTouch\" \"late_relay\x1bTrigger\x1b\x1b"
+		    "0\x1b-1\" }\n"
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"late_relay\" }\n"
+		    "{ \"classname\" \"prop_floor_button\" \"origin\" \"0 500 0\" \"OnPressed\" \"unnamed_relay\x1bTrigger\x1b\x1b"
+		    "0\x1b-1\" }\n"
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"unnamed_relay\" }\n" };
+
+		bool rules_set( const char* rules, triggers::trigger_set_t& set ) {
+			const std::string text = std::string{ R"({ "version": 1, "name": "Rules", "maps": [ "sp_a1_intro3" ], "rules": [ )" } + rules + " ] }";
+			std::string       error;
+			return triggers::read_set( text.data( ), text.size( ), set, error );
+		}
+
+		bool test_demo_rules( ) {
+			const std::vector< demos::map_model_t > models{ { { 0, 0, 0 }, { 0, 0, 0 } }, { { 0, -64, 0 }, { 64, 64, 64 } }, { { 900, 900, 0 }, { 964, 964, 64 } }, { { 150, -64, 0 }, { 250, 64, 64 } } };
+			demos::map_io_t                         map;
+			const bool                              parsed = demos::parse_map_io( rules_map, sizeof( rules_map ) - 1, models, map ) && map.m_entities.size( ) == 14 && map.m_entities[ 1 ].m_box &&
+			                    map.m_entities[ 1 ].m_maxs.m_x == 64.0f && map.m_outputs.size( ) == 9 && map.m_entities[ 12 ].m_origin.m_y == 500.0f && map.m_outputs[ 2 ].m_delay == 0.5f && map.m_outputs[ 0 ].m_times == 1;
+
+			triggers::trigger_set_t set;
+			const bool              read = rules_set( R"({ "name": "Start", "kind": "load", "action": "force_start" },
+			    { "name": "Door", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+			    { "name": "Opened", "kind": "entity", "target_name": "door_0-opened", "input": "Trigger" },
+			    { "name": "Button", "kind": "entity", "target_name": "button_relay", "input": "Trigger" },
+			    { "name": "Refire", "kind": "entity", "target_name": "button_relay", "input": "EnableRefire" },
+			    { "name": "Portal", "kind": "portal", "center": [ 500, 0, 0 ], "size": [ 100, 100, 100 ], "angle": 0 },
+			    { "name": "Script", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode" },
+			    { "name": "Cube", "kind": "entity", "target_name": "cube_relay", "input": "Trigger" },
+			    { "name": "After", "kind": "entity", "target_name": "button_relay", "input": "Trigger", "after": "Script" },
+			    { "name": "Late", "kind": "entity", "target_name": "late_relay", "input": "Trigger" },
+			    { "name": "Unnamed", "kind": "entity", "target_name": "unnamed_relay", "input": "Trigger" },
+			    { "name": "Flags", "kind": "flags", "action": "stop" })",
+			                                          set );
+
+			// the player walks into the trigger (its box meets the player's
+			// at x -16) on tick 185, presses the button on server tick 1250,
+			// which turns on a trigger reached on 335, places an orange
+			// portal on 1300 and an unnamed button goes down on 1350; the
+			// demo's ticks are the server's less 1000.
+			std::vector< demos::demo_position_t > positions;
+			std::vector< demos::server_tick_t >   ticks;
+			for( std::int32_t tick = 100; tick <= 400; tick += 2 ) {
+				positions.push_back( { tick, { -100.5f + static_cast< float >( tick - 100 ), 0.0f, 0.0f } } );
+				ticks.push_back( { tick, tick + 1000 } );
+			}
+			std::vector< demos::press_change_t > presses( 2 );
+			presses[ 0 ].m_tick = 1250;
+			presses[ 0 ].m_down = true;
+			copy_text( presses[ 0 ].m_name, "button_1" );
+			presses[ 1 ].m_tick     = 1350;
+			presses[ 1 ].m_down     = true;
+			presses[ 1 ].m_position = { 0.0f, 500.0f, 0.0f };
+			std::vector< demos::gate_change_t > gates( 1 );
+			gates[ 0 ].m_tick     = 1300;
+			gates[ 0 ].m_kind     = demos::gate_kind_t::portal;
+			gates[ 0 ].m_prop     = demos::gate_prop_t::activated;
+			gates[ 0 ].m_value    = 1;
+			gates[ 0 ].m_owner    = 1;
+			gates[ 0 ].m_portal   = 2;
+			gates[ 0 ].m_position = { 500.0f, 10.0f, 0.0f };
+
+			std::vector< boards::judgement_t > judged;
+			boards::judge_rules( &map, set, false, judged );
+			std::vector< triggers::replay_event_t > events;
+			boards::rule_events( map, set, judged, { &positions, &presses, &gates, &ticks, false }, events );
+			std::vector< triggers::replay_point_t > points;
+			for( const demos::demo_position_t& position : positions )
+				points.push_back( { position.m_tick, position.m_origin } );
+			split_t           splits[ 8 ]{ };
+			const std::size_t count = boards::judged_enough( set, judged ) ? triggers::replay_splits( set, "cm", points.data( ), points.size( ), events.data( ), events.size( ), splits, 8 ) : 0;
+			const auto        split = [ & ]( std::size_t index, const char* name, std::int32_t ticks_in ) {
+                return index < count && std::strcmp( splits[ index ].m_name, name ) == 0 && splits[ index ].m_ticks == ticks_in;
+			};
+			// the trigger's door opens on the touch (0.5 s later its relay),
+			// the button's relay a second after the press and its refire a
+			// tick after that; a script's input and a trigger only cubes
+			// touch can't be judged, nor a rule after one that can't.
+			const bool judging = count == 7 && split( 0, "Door", 85 ) && split( 1, "Opened", 115 ) && split( 2, "Portal", 200 ) && split( 3, "Button", 210 ) && split( 4, "Refire", 211 ) &&
+			                     split( 5, "Late", 235 ) && split( 6, "Unnamed", 250 ) &&
+			                     boards::unjudged_names( set, judged ) == "Script, Cube, After" && judged.back( ) == boards::judgement_t::skipped;
+
+			// in coop the partner may touch the trigger first: only the button
+			// is judged; a set that starts on a rule nothing judges gives none.
+			boards::judge_rules( &map, set, true, judged );
+			const bool              coop = judged[ 1 ] == boards::judgement_t::unjudged && judged[ 3 ] == boards::judgement_t::judged && judged[ 5 ] == boards::judgement_t::judged;
+			triggers::trigger_set_t scripted;
+			const bool              script_start = rules_set( R"({ "name": "Start", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode", "action": "start" },
+			    { "name": "Button", "kind": "entity", "target_name": "button_relay", "input": "Trigger" })",
+			                                                  scripted );
+			boards::judge_rules( &map, scripted, false, judged );
+			const bool unstarted = script_start && !boards::judged_enough( scripted, judged );
+			// without the map file, only positions judge.
+			boards::judge_rules( nullptr, set, false, judged );
+			const bool no_map = judged[ 1 ] == boards::judgement_t::unjudged && judged[ 5 ] == boards::judgement_t::judged;
+
+			const bool ok = parsed && read && judging && coop && unstarted && no_map;
+			if( !ok )
+				std::printf( "    demo rules: parsed %d read %d judging %d (%u splits, unjudged %s) coop %d unstarted %d no map %d\n", parsed, read, judging, static_cast< unsigned >( count ),
+				             boards::unjudged_names( set, judged ).c_str( ), coop, unstarted, no_map );
+			return ok;
+		}
+
+		// the shipped sets against the game's maps and a SAR WR demo
+		// (P2SR_TEST_GAME, the game's folder, and P2SR_TEST_DEMOS with
+		// board_166711.dem, Portal Gun's WR); skipped without them.
+		bool test_demo_rules_shipped( ) {
+			namespace fs            = std::filesystem;
+			const std::string game  = os::environment_variable( "P2SR_TEST_GAME" );
+			const std::string demos = os::environment_variable( "P2SR_TEST_DEMOS" );
+			if( game.empty( ) ) {
+				std::printf( "    shipped sets' entity rules: skipped (no P2SR_TEST_GAME)\n" );
+				return true;
+			}
+
+			std::size_t     sets{ };
+			std::size_t     full{ };
+			std::size_t     replayable{ };
+			std::size_t     enough{ };
+			std::error_code error;
+			for( const auto& entry : fs::directory_iterator( fs::u8path( fixture_path( "../src/features/triggers/base" ) ), error ) ) {
+				const std::string       text = read_text( entry.path( ).u8string( ) );
+				triggers::trigger_set_t set;
+				std::string             problem;
+				if( !ends_with( entry.path( ).filename( ).u8string( ), ".triggers.json" ) || !triggers::read_set( text.data( ), text.size( ), set, problem ) || set.m_maps.empty( ) )
+					continue;
+				++sets;
+				replayable += triggers::replayable( set ) ? 1u : 0u;
+				demos::map_io_t                    map;
+				const bool                         read = demos::read_map_io( demos::map_file( game, set.m_maps[ 0 ].c_str( ) ), map );
+				std::vector< boards::judgement_t > judged;
+				boards::judge_rules( read ? &map : nullptr, set, starts_with( set.m_maps[ 0 ], "mp_" ), judged );
+				const std::string unjudged = boards::unjudged_names( set, judged );
+				full += unjudged.empty( ) ? 1u : 0u;
+				enough += boards::judged_enough( set, judged ) ? 1u : 0u;
+				if( !unjudged.empty( ) )
+					std::printf( "    %s (%s): can't judge %s\n", set.m_maps[ 0 ].c_str( ), read ? "map read" : "no map", unjudged.c_str( ) );
+			}
+			std::printf( "    shipped sets: %u, full splits from positions alone %u, with entity data %u; the judged splits of %u\n", static_cast< unsigned >( sets ), static_cast< unsigned >( replayable ),
+			             static_cast< unsigned >( full ), static_cast< unsigned >( enough ) );
+
+			// Portal Gun's WR (22.43): its board segments say Door Trigger
+			// 5.10, Drop Trigger 9.66, Orange Portal Trigger 20.20 and End
+			// Door Trigger 21.33.
+			const std::string demo = demos + "/board_166711.dem";
+			if( demos.empty( ) || !fs::exists( fs::u8path( demo ), error ) )
+				return sets > 0 && full > replayable;
+			const TempFolder  folder{ "demo_rules" };
+			const std::string user_data = folder.path( );
+			const std::string path      = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
+			fs::create_directories( fs::u8path( path ).parent_path( ), error );
+			std::vector< timer::path_point_t > run_path;
+			split_t                            splits[ 8 ]{ };
+			std::size_t                        count{ };
+			std::string                        unjudged;
+			const bool                         replayed = write_file( path, read_text( fixture_path( "../src/features/triggers/base/sp_a1_intro3.triggers.json" ) ) ) &&
+			                      boards::replay_demo( demo.c_str( ), user_data.c_str( ), "sp_a1_intro3", 1346, splits, 8, count, run_path, nullptr, game.c_str( ), &unjudged ) == boards::run_status_t::ready;
+			const std::int32_t board[]{ 306, 580, 838, 898, 1212, 1280 };  // Portal Entry 13.96 and Passthrough 14.96 too
+			bool               close = replayed && count == 6;
+			for( std::size_t index = 0; index < count; ++index ) {
+				std::printf( "    %s %d (board %d)\n", splits[ index ].m_name, splits[ index ].m_ticks, index < 6 ? board[ index ] : 0 );
+				close = close && index < 6 && std::abs( splits[ index ].m_ticks - board[ index ] ) <= 2;
+			}
+			if( !close )
+				std::printf( "    Portal Gun WR: %u splits, can't judge %s\n", static_cast< unsigned >( count ), unjudged.c_str( ) );
+			return sets > 0 && full > replayable && close;
+		}
+
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
@@ -2795,6 +2989,8 @@ namespace p2sr::tests {
 		    { "boards import: a local better time wins", test_boards_import_local_wins },
 		    { "boards import fails closed", test_boards_import_failed },
 		    { "boards import summary", test_import_summary },
+		    { "boards demo rules judged", test_demo_rules },
+		    { "boards demo rules: shipped sets and a WR", test_demo_rules_shipped },
 		};
 	}
 

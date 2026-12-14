@@ -351,6 +351,28 @@ namespace p2sr::triggers {
 	// so a run's demo gives its exact split times.
 	bool replayable( const trigger_set_t& set ) noexcept;
 
+	// what else a recorded run shows (#1146): an entity rule's input
+	// reaching its entity (m_rule), or else a portal placed.
+	struct replay_event_t {
+		std::int32_t  m_tick;
+		const rule_t* m_rule;
+		std::int32_t  m_player;  // a portal's: 0 or 1
+		std::int32_t  m_portal;  // 0 primary, 1 secondary
+		vector_t      m_position;
+	};
+
+	// replay_splits with the run's events, in tick order, matched before
+	// the point of their tick. every rule is matched: a rule nothing judges
+	// (judged_rule) never fires, so the caller decides whether that leaves
+	// the splits right (demo_rules.h).
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, const replay_event_t* events,
+	                           std::size_t events_count, split_t* splits, std::size_t capacity );
+
+	// whether positions alone judge rule: a load or zone rule, or a flags
+	// or end rule that only stops the run (skipped: the boards have the
+	// final time).
+	bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept;
+
 	class Matcher {
 	public:
 		// generous: the biggest community set has about 20 rules.

@@ -3,17 +3,15 @@
 #include "text.h"
 
 namespace p2sr::triggers {
+	bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept {
+		if( rule.m_kind == rule_kind_t::load || rule.m_kind == rule_kind_t::zone )
+			return true;
+
+		const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
+		return ( rule.m_kind == rule_kind_t::flags || rule.m_kind == rule_kind_t::end ) && action == action_t::stop;
+	}
+
 	namespace {
-		// whether positions alone decide when this rule fires, or it can be
-		// left out: flags and end rules that only stop the run.
-		bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept {
-			if( rule.m_kind == rule_kind_t::load || rule.m_kind == rule_kind_t::zone )
-				return true;
-
-			const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
-			return ( rule.m_kind == rule_kind_t::flags || rule.m_kind == rule_kind_t::end ) && action == action_t::stop;
-		}
-
 		struct collector_t {
 			split_t*     m_splits;
 			std::size_t  m_capacity;
@@ -33,7 +31,12 @@ namespace p2sr::triggers {
 	}
 
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity ) {
-		if( !points || count == 0 || !splits || capacity == 0 || !replayable( set ) )
+		return replayable( set ) ? replay_splits( set, category, points, count, nullptr, 0, splits, capacity ) : 0;
+	}
+
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, const replay_event_t* events,
+	                           std::size_t events_count, split_t* splits, std::size_t capacity ) {
+		if( !points || count == 0 || !splits || capacity == 0 )
 			return 0;
 
 		collector_t collector{ splits, capacity, 0, 0, false };
@@ -62,7 +65,21 @@ namespace p2sr::triggers {
 		matcher.on_level_start( points[ 0 ].m_tick );
 		game_state_t state{ };
 		state.m_player.m_known = true;
+		std::size_t next{ };
 		for( std::size_t index = 0; index < count; ++index ) {
+			// the events up to this point's tick, the ones before the run's
+			// start passed over.
+			for( ; events && next < events_count && events[ next ].m_tick <= points[ index ].m_tick; ++next ) {
+				const replay_event_t& event = events[ next ];
+				if( event.m_tick < points[ 0 ].m_tick )
+					continue;
+				if( event.m_rule ) {
+					const rule_t& rule = *event.m_rule;
+					matcher.on_entity_input( { rule.m_target_name.c_str( ), rule.m_class_name.c_str( ), rule.m_input_name.c_str( ), rule.m_parameter.c_str( ), event.m_tick } );
+				} else {
+					matcher.on_portal( event.m_player, event.m_portal, event.m_position, event.m_tick );
+				}
+			}
 			state.m_tick              = points[ index ].m_tick;
 			state.m_player.m_position = points[ index ].m_position;
 			matcher.on_state( state );
