@@ -1765,9 +1765,9 @@ namespace p2sr::tests {
 					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "split 2026-12-14 10:00:00.400 UTC cm 1 31 10 Exit" ) );
 			}
 			add_frame( bytes, 7, 30 );
-			const std::string set = R"({ "version": 1, "name": "Entity", "maps": [ "sp_a1_intro3" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
-			                        R"( { "name": "Door", "kind": "entity", "target_name": "door", "input": "Open" },)"
-			                        R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+			const std::string set      = R"({ "version": 1, "name": "Entity", "maps": [ "sp_a1_intro3" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+			                             R"( { "name": "Door", "kind": "entity", "target_name": "door", "input": "Open" },)"
+			                             R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
 			const std::string set_path = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
 			fs::create_directories( fs::u8path( set_path ).parent_path( ), error );
 			Store store;

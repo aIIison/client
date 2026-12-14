@@ -1556,9 +1556,9 @@ namespace p2sr::tests {
 				return false;
 
 			// the demo's run: Orange first at the ground, ahead of the PB.
-			constexpr split_t     run[]{ { "Ground Orange", 120 }, { "Ground Blue", 139 }, { "Portal", 230 } };
+			constexpr split_t    run[]{ { "Ground Orange", 120 }, { "Ground Blue", 139 }, { "Portal", 230 } };
 			timer::watched_run_t watched{ 0, 290, run, 3 };
-			const bool           armed = rig.m_timer.watch( "mp_coop_doors" ) && rig.m_timer.set_watched_run( watched ) && rig.m_timer.pb_ticks( ) == 300;
+			const bool           armed  = rig.m_timer.watch( "mp_coop_doors" ) && rig.m_timer.set_watched_run( watched ) && rig.m_timer.pb_ticks( ) == 300;
 			rig.m_state.m_demo_playback = true;
 			rig.frame( 5000 );
 			rig.frame( 5130 );
