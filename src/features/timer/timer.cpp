@@ -537,8 +537,12 @@ namespace p2sr::timer {
 			if( before )
 				continue;
 
+			// a solo chamber's "Orange Portal Trigger" has no players.
 			row_players_t players{ };
 			timer.players( player.m_checkpoint, players );
+			if( !players.m_players[ 0 ].m_split[ 0 ] && !players.m_players[ 1 ].m_split[ 0 ] )
+				continue;
+
 			add( used == 0 ? "[p2sr] compare: players " : "; " );
 			add( players.m_name );
 			add( ":" );
