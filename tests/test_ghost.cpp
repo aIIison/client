@@ -678,16 +678,21 @@ namespace p2sr::tests {
 				moment( tick, tick + 100, static_cast< float >( tick + 101 - 120 ) );
 			for( std::int32_t tick = 70; tick + 80 < 335; ++tick )
 				moment( tick, tick + 80, static_cast< float >( tick + 81 - 120 ) );
-			const bool starts = coop_run_start( timer, moments.data( ), moments.size( ), 200 ) == 340 && coop_run_start( { }, moments.data( ), moments.size( ), 200 ) == 135 &&
-			                    coop_run_start( { }, moments.data( ), moments.size( ), 0 ) == -1 && coop_run_start( { }, nullptr, 0, 200 ) == -1;
+			const bool starts = demos::coop_run_start( timer, moments, 200 ) == 340 && demos::coop_run_start( { }, moments, 200 ) == 135 && demos::coop_run_start( { }, moments, 0 ) == -1 &&
+			                    demos::coop_run_start( { }, { }, 200 ) == -1;
 
-			std::vector< sample_t > samples;
-			const auto              at = [ & ]( double tick ) {
-                std::size_t cursor{ };
-                vector_t    position{ }, angles{ };
-                return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x : -1000.0f;
+			std::vector< sample_t >               samples;
+			std::vector< demos::demo_position_t > positions;
+			const auto                            coop_samples = [ & ]( std::int32_t start ) {
+                demos::coop_positions( moments, start, positions );
+                return demo_samples( positions.data( ), positions.size( ), samples );
 			};
-			const bool host = coop_demo_samples( moments.data( ), moments.size( ), 120, samples ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 0.0f ) &&
+			const auto at = [ & ]( double tick ) {
+				std::size_t cursor{ };
+				vector_t    position{ }, angles{ };
+				return sample_at( samples.data( ), samples.size( ), tick, cursor, position, angles ) ? position.m_x : -1000.0f;
+			};
+			const bool host = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 0.0f ) &&
 			                  near( at( 10.0 ), 10.0f ) && near( at( 100.0 ), 100.0f ) && near( at( 200.0 ), 200.0f );
 
 			// the guest's: one every third tick, its first commands after the
@@ -696,29 +701,15 @@ namespace p2sr::tests {
 			moment( 0, 0, -1.0f );
 			for( std::int32_t tick = 1; tick < 100; tick += 3 )
 				moment( tick, tick + 125, static_cast< float >( tick + 126 - 120 ) );
-			const bool guest = coop_demo_samples( moments.data( ), moments.size( ), 120, samples ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 7.0f ) &&
+			const bool guest = coop_samples( 120 ) > 0 && samples.front( ).m_tick == 0 && near( at( 0.0 ), 7.0f ) &&
 			                   near( at( 7.0 ), 7.0f ) && near( at( 50.0 ), 50.0f ) && near( at( 51.5 ), 51.5f );
 
-			// no start, or one after the demo: no ghost.
-			const bool none = coop_demo_samples( moments.data( ), moments.size( ), -1, samples ) == 0 && coop_demo_samples( moments.data( ), moments.size( ), 1000, samples ) == 0;
+			// one after the demo: no ghost; no start: the whole demo.
+			const bool none = coop_samples( 1000 ) == 0 && coop_samples( -1 ) > 0 && near( samples.front( ).m_position.m_x, 7.0f );
 
 			if( !( starts && host && guest && none ) )
 				std::printf( "  starts=%d host=%d guest=%d none=%d\n", starts, host, guest, none );
 			return starts && host && guest && none;
-		}
-
-		// a user command frame with only its number and tick_count.
-		void add_tick_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command_tick ) {
-			bit_writer_t body;
-			body.put( 1, 1 );
-			body.put( static_cast< std::uint32_t >( command_tick ), 32 );
-			body.put( 1, 1 );
-			body.put( static_cast< std::uint32_t >( command_tick ), 32 );
-			body.put( 0, 24 );  // none of the other fields
-			add_frame( bytes, 5, tick );
-			add_int( bytes, tick );
-			add_int( bytes, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
-			bytes.insert( bytes.end( ), body.m_bytes.begin( ), body.m_bytes.end( ) );
 		}
 
 		// a coop WR's demo races on the run's clock: a run the same as it

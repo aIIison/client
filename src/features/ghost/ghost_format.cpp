@@ -18,14 +18,6 @@ namespace p2sr::ghost {
 		constexpr std::uint32_t ducked_bit{ 1 };
 		constexpr std::uint32_t airborne_bit{ 2 };
 
-		// the run's tick a coop demo's packet shows (#1132): the one after the
-		// last command before it. a host's commands carry the tick of the
-		// packet before (docs/re/coop.md), so this is the packet's own server
-		// tick.
-		std::int32_t moment_tick( const demos::demo_moment_t& moment ) noexcept {
-			return moment.m_command_tick + 1;
-		}
-
 		// fixed-width little-endian fields, the same bytes on every OS.
 		void put_u32( std::string& out, std::uint32_t value ) {
 			for( int shift = 0; shift < 32; shift += 8 )
@@ -235,31 +227,5 @@ namespace p2sr::ghost {
 		}
 
 		return samples.size( );
-	}
-
-	std::int32_t coop_run_start( const std::vector< demos::runner_state_t >& states, const demos::demo_moment_t* moments, std::size_t count, std::int32_t final_ticks ) noexcept {
-		const std::int32_t timer = demos::timer_start_tick( states, default_interval_per_tick );
-		if( timer >= 0 )
-			return timer;
-		if( !moments || count == 0 || final_ticks <= 0 || moments[ count - 1 ].m_command_tick <= 0 )
-			return -1;
-		return moment_tick( moments[ count - 1 ] ) - final_ticks;
-	}
-
-	std::size_t coop_demo_samples( const demos::demo_moment_t* moments, std::size_t count, std::int32_t start, std::vector< sample_t >& samples ) {
-		// a moment before the player's first command has no tick of the run.
-		std::vector< demos::demo_position_t > positions;
-		positions.reserve( count );
-		for( std::size_t index = 0; moments && index < count; ++index ) {
-			if( moments[ index ].m_command_tick > 0 )
-				positions.push_back( { moment_tick( moments[ index ] ), moments[ index ].m_position } );
-		}
-		if( positions.empty( ) || start < 0 || start > positions.back( ).m_tick ) {
-			samples.clear( );
-			return 0;
-		}
-
-		demos::keep_run_from( positions, start );
-		return demo_samples( positions.data( ), positions.size( ), samples );
 	}
 }

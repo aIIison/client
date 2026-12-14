@@ -136,6 +136,21 @@ namespace p2sr::tests {
 		}
 	};
 
+	// a user command frame whose command has only its number and
+	// tick_count (#1132): the rest of its fields left out.
+	inline void add_tick_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command_tick ) {
+		bit_writer_t body;
+		body.put( 1, 1 );
+		body.put( static_cast< std::uint32_t >( command_tick ), 32 );
+		body.put( 1, 1 );
+		body.put( static_cast< std::uint32_t >( command_tick ), 32 );
+		body.put( 0, 24 );
+		add_frame( bytes, 5, tick );
+		add_int( bytes, tick );
+		add_int( bytes, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
+		bytes.insert( bytes.end( ), body.m_bytes.begin( ), body.m_bytes.end( ) );
+	}
+
 	// a packet or sign-on frame holding a message body.
 	inline void add_message_frame( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& origin, const bit_writer_t& body ) {
 		add_packet( bytes, command, tick, origin, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
@@ -144,7 +159,8 @@ namespace p2sr::tests {
 
 	// a coop demo's start (docs/re/coop.md): the server's info for two
 	// players, the recording player in slot, then the send tables of a world
-	// and a player whose taunt and conditions the server sends.
+	// and a player whose taunt, conditions and challenge mode timer the
+	// server sends.
 	inline void add_coop_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
 		bit_writer_t info;
 		info.put( 8, 6 );
@@ -175,10 +191,11 @@ namespace p2sr::tests {
 		tables.put( 1, 1 );
 		tables.put( 0, 1 );
 		tables.put_string( "DT_Portal_Player" );
-		tables.put( 3, 10 );
+		tables.put( 4, 10 );
 		prop( 1, "m_flOther", 0, 8 );
 		prop( 0, "m_nPlayerCond", 1, 4 );
 		prop( 4, "m_szTauntForce", 0, 0 );
+		prop( 1, "fNumSecondsTaken", 4, 0 );  // unscaled: the run's timer (#1141)
 		tables.put( 0, 1 );
 		tables.put( 2, 16 );
 		tables.put( 0, 16 );
@@ -193,8 +210,9 @@ namespace p2sr::tests {
 	}
 
 	// a coop packet on a server tick: maybe a ping everyone was sent (from
-	// player, delay seconds before it shows), then maybe the player's entity
-	// (2) entering or changing its conditions and taunt.
+	// player, delay seconds before it shows), then maybe the first player
+	// (entity 1) entering with its challenge mode timer, and maybe the
+	// player's entity (2) entering or changing its conditions and taunt.
 	struct coop_packet_t {
 		std::int32_t  m_tick;
 		std::uint32_t m_server_tick;
@@ -204,8 +222,9 @@ namespace p2sr::tests {
 		float         m_delay;
 		vector_t      m_ping_at;
 		bool          m_enters;
-		std::int32_t  m_conditions;  // -1 unchanged
-		const char*   m_taunt;       // null unchanged
+		std::int32_t  m_conditions;        // -1 unchanged
+		const char*   m_taunt;             // null unchanged
+		float         m_seconds{ -1.0f };  // the first player (entity 1) entering with its timer at this; -1 none
 	};
 
 	inline void add_coop_packet( std::vector< std::uint8_t >& bytes, const coop_packet_t& packet ) {
@@ -231,37 +250,59 @@ namespace p2sr::tests {
 			body.put( static_cast< std::uint32_t >( locator.m_bits ), 12 );
 			body.append( locator );
 		}
+		// a field's index after the last one, the new way of numbering them.
+		const auto field = []( bit_writer_t& entity, std::int32_t& last, std::int32_t index ) {
+			if( index == last + 1 )
+				entity.put( 1, 1 );
+			else {
+				entity.put( 0, 1 );
+				entity.put( 1, 1 );
+				entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
+			}
+			last = index;
+		};
+		// an entity entering as a player (class 1).
+		const auto enter = []( bit_writer_t& entity ) {
+			entity.put( 1, 2 );
+			entity.put( 0, 10 );
+		};
+		bit_writer_t  entities;
+		std::uint32_t updated{ };
+		std::int32_t  previous{ -1 };
+		if( packet.m_seconds >= 0.0f ) {
+			entities.put( 1, 6 );  // entity 1
+			entities.put( 0, 1 );
+			entities.put( 1, 1 );
+			enter( entities );
+			entities.put( 1, 1 );
+			std::int32_t last{ -1 };
+			field( entities, last, 3 );
+			entities.put_float( packet.m_seconds );
+			entities.put( 0, 2 );
+			entities.put( 127, 7 );
+			entities.put( 127, 7 );
+			previous = 1;
+			++updated;
+		}
 		if( packet.m_enters || packet.m_conditions >= 0 || packet.m_taunt ) {
-			bit_writer_t entity;
-			entity.put( 2, 6 );  // entity 2
+			bit_writer_t& entity = entities;
+			entity.put( static_cast< std::uint32_t >( 2 - previous - 1 ), 6 );  // entity 2
 			entity.put( 0, 1 );
 			entity.put( packet.m_enters ? 1u : 0u, 1 );
-			if( packet.m_enters ) {
-				entity.put( 1, 2 );
-				entity.put( 0, 10 );
-			}
+			if( packet.m_enters )
+				enter( entity );
 			entity.put( 1, 1 );  // the new way of numbering fields
 			std::int32_t last{ -1 };
-			const auto   field = [ & ]( std::int32_t index ) {
-                if( index == last + 1 )
-                    entity.put( 1, 1 );
-                else {
-                    entity.put( 0, 1 );
-                    entity.put( 1, 1 );
-                    entity.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
-                }
-                last = index;
-			};
 			if( packet.m_enters ) {
-				field( 0 );
+				field( entity, last, 0 );
 				entity.put( 200, 8 );
 			}
 			if( packet.m_conditions >= 0 ) {
-				field( 1 );
+				field( entity, last, 1 );
 				entity.put( static_cast< std::uint32_t >( packet.m_conditions ), 4 );
 			}
 			if( packet.m_taunt ) {
-				field( 2 );
+				field( entity, last, 2 );
 				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), 9 );
 				for( const char* letter = packet.m_taunt; *letter; ++letter )
 					entity.put( static_cast< std::uint8_t >( *letter ), 8 );
@@ -269,13 +310,16 @@ namespace p2sr::tests {
 			entity.put( 0, 2 );
 			entity.put( 127, 7 );
 			entity.put( 127, 7 );
+			++updated;
+		}
+		if( updated > 0 ) {
 			body.put( 26, 6 );
 			body.put( 0, 11 );
 			body.put( 0, 2 );
-			body.put( 1, 11 );
-			body.put( static_cast< std::uint32_t >( entity.m_bits ), 20 );
+			body.put( updated, 11 );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
 			body.put( 0, 1 );
-			body.append( entity );
+			body.append( entities );
 		}
 		add_message_frame( bytes, 2, packet.m_tick, packet.m_origin, body );
 	}

@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Coop board run splits from demos use the run's own clock
+**Decision:** After the coop ghost fix, the maintainer filed the follow-up: a coop board run's
+splits worked out from its demo were placed the same wrong way, so comparisons against such runs
+were early. They must use the same timing as the ghost, from one shared helper, not a copy.
+**Means:** #1141: the coop placement moved from the ghost into `demos::read_run_positions`
+(`demos::coop_run_start`, `demos::coop_positions`), which detects a coop demo by its recorded
+robot; the ghost and `boards::replay_demo` both read through it. `docs/re/ghost.md` says so;
+`tests/game/board_coop_demo_splits.cfg` checks the pace against the Buttons WR from its demo.
+
 ### 2026-12-14 · maintainer · Demo jumps land only on ticks that play in step
 **Decision:** In a demo that plays its ticks in pairs (single player with alternate ticks), every
 jump the playback controls make (skip forward or back, the seek bar, a seek to a tick, back to the
