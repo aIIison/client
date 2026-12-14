@@ -34,6 +34,14 @@ stay right, and saying why when it can't.
 before the position replay; `Boards` asks for the watched run's segments before its demo
 (`Boards::watched_run`). Part 2 follows in its own PR.
 
+### 2026-12-14 · maintainer · The chat filter also hides older SAR versions' sync messages
+**Decision:** The maintainer asked for the chat filter to hide the split (mtrigger) messages that
+older SourceAutoRecord versions sent through chat in their own format, as it already does for the
+current one, without ever hiding a player's normal line.
+**Means:** #1145: `sar_chat_line` also hides the two older plain formats (`!SAR:<type>:<payload>`
+and `!SAR:<b|o>:<type>:<payload>`), counted as `sar_sync`. docs/re/coop_hud.md names the SAR
+versions that used them.
+
 ### 2026-12-14 · maintainer · The partner's crouch and firing as close to p2-practice as our client gets
 **Decision:** The maintainer asked for the last two differences from p2-practice to be closed:
 the crouched eye height while placed, and firing portals, pickups and buttons the way p2-practice
