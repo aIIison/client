@@ -12,19 +12,18 @@ namespace p2sr {
 		if( !view.m_shown )
 			return;
 
-		// before the player is there: what they are measured against, muted.
-		view.m_reached = pill.m_ticks != no_time;
-		if( !view.m_reached ) {
-			display::format_time( pill.m_compare, view.m_text, sizeof( view.m_text ), interval_per_tick );
+		// a delta or nothing (#1127): before the player is there, or without
+		// the same player in the comparison, a dash, never gold; muted until
+		// reached.
+		view.m_reached  = pill.m_ticks != no_time;
+		view.m_compared = pill.m_compare != no_time;
+		std::int64_t centiseconds{ };
+		if( !view.m_reached || !timer::delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, interval_per_tick ) ) {
+			copy_text( view.m_text, display::missing_text );
 			return;
 		}
 
 		view.m_gold = pill.m_gold;
-		std::int64_t centiseconds{ };
-		if( !timer::delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, interval_per_tick ) ) {
-			display::format_time( pill.m_ticks, view.m_text, sizeof( view.m_text ), interval_per_tick );
-			return;
-		}
 
 		timer::format_delta_centiseconds( centiseconds, view.m_text, sizeof( view.m_text ) );
 	}
