@@ -784,10 +784,11 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return false;
 
-		ui_field_t split_fields[ 13 + pill_field_count ]{
+		ui_field_t split_fields[ 14 + pill_field_count ]{
 		    { "name", ui_value_t::text, offsetof( split_row_t, m_name ), sizeof( split_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( split_row_t, m_time ), sizeof( split_row_t::m_time ) },
 		    { "delta", ui_value_t::text, offsetof( split_row_t, m_delta ), sizeof( split_row_t::m_delta ) },
+		    { "target", ui_value_t::toggle, offsetof( split_row_t, m_target ), 0 },
 		    { "current", ui_value_t::toggle, offsetof( split_row_t, m_current ), 0 },
 		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
 		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
@@ -799,7 +800,7 @@ namespace p2sr::hud {
 		    { "save", ui_value_t::text, offsetof( split_row_t, m_save ), sizeof( split_row_t::m_save ) },
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
 		};
-		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 13 );
+		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 14 );
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
@@ -818,7 +819,7 @@ namespace p2sr::hud {
 		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
 		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
-		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "pill_column", &m_pill_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
+		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
 		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
@@ -1079,21 +1080,38 @@ namespace p2sr::hud {
 			pill_view( row.m_players[ 1 ], out.m_orange, interval );
 		};
 
+		// a comparison known by its final time only (a WR) has no split times.
+		const bool compare_timed = std::any_of( compare, compare + compare_count, []( const split_t& split ) {
+			return split.m_ticks != no_time;
+		} );
+
 		// one row: a split this attempt reached (live) or one ahead, against
-		// the comparison's split of the same name (reference).
+		// the comparison's split of the same name (reference). a row the
+		// comparison never reached, for either player, shows only once this
+		// attempt reaches it (#1127).
 		std::size_t count   = 0;
 		bool        current = false;
 		const auto  row     = [ & ]( const char* name, const timer::live_split_t* live, std::size_t live_index, const split_t* reference ) {
             if( count == max_splits )
                 return;
-            split_row_t& out = m_rows[ count++ ];
+            split_row_t& out = m_rows[ count ];
             out              = { };
             players( name, out );
+            // a trigger set's split the comparison lacks is in its route without a time.
+            const bool timed    = reference && reference->m_ticks != no_time;
+            const bool reached  = live || out.m_blue.m_reached || out.m_orange.m_reached;
+            const bool compared = timed || out.m_blue.m_compared || out.m_orange.m_compared;
+            if( !split_row_shown( reached, compared, compare_timed ) )
+                return;
+
+            ++count;
             if( !live ) {
+                // the comparison's time is the target, in the time column; the
+                // delta waits for the split (#1127).
                 out.m_current = running && !current;
                 current       = current || out.m_current;
-                copy_text( out.m_time, display::missing_text );
-                display::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
+                out.m_target  = timed;
+                display::format_time( timed ? reference->m_ticks : no_time, out.m_time, sizeof( out.m_time ), interval );
                 // no time save from the golds in practice (#1111).
                 display::format_time( timer.shows_golds( ) ? timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), name ) : no_time,
                                       out.m_save, sizeof( out.m_save ), interval );
@@ -1164,7 +1182,7 @@ namespace p2sr::hud {
 			++focus;
 		if( focus == m_row_count ) {
 			focus = 0;
-			while( focus < m_row_count && std::strcmp( m_rows[ focus ].m_time, display::missing_text ) != 0 )
+			while( focus < m_row_count && m_rows[ focus ].m_delta[ 0 ] != '\0' )
 				++focus;
 		}
 
@@ -1184,18 +1202,16 @@ namespace p2sr::hud {
 		m_split_count = shown;
 		push( "splits" );
 
-		// the partner's column shows while any split has their delta.
+		// the partner's column shows while any split has their delta, unless
+		// the players' pills show: they hold the partner's delta already, and
+		// the panel keeps its solo width (#1127).
 		bool partner = false;
-		for( std::size_t index = 0; index < m_row_count; ++index )
+		bool pills   = false;
+		for( std::size_t index = 0; index < m_row_count; ++index ) {
 			partner = partner || m_rows[ index ].m_partner;
-		// the panel makes room for the players' pills while any row has them.
-		bool pills = false;
-		for( std::size_t index = 0; index < m_row_count; ++index )
-			pills = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
-		if( pills != m_pill_column ) {
-			m_pill_column = pills;
-			push( "pill_column" );
+			pills   = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
 		}
+		partner = partner && !pills;
 		if( partner != m_partner_column ) {
 			m_partner_column = partner;
 			push( "partner_column" );
@@ -1361,7 +1377,7 @@ namespace p2sr::hud {
 		std::size_t used = 0;
 		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
 			const split_row_t& row     = m_splits[ index ];
-			const bool         reached = std::strcmp( row.m_time, display::missing_text ) != 0;
+			const bool         reached = row.m_delta[ 0 ] != '\0';
 			const int          written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name, reached ? "x" : "-", row.m_current ? "*" : "" );
 			if( written < 0 )
 				break;
@@ -1505,12 +1521,11 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_row_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, true, "", false, false, false, "0.00", false },
-				                             { "Button", "5.12", "+0.11", false, false, true, false, "", false, false, false, "0.21", false },
-				                             { "Exit", "", "9.41", true, false, false, false, "", false, false, false, "0.30", false } };
+				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, "0.00", false },
+				                             { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, "0.21", false },
+				                             { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, "0.30", false } };
 				for( const split_row_t& sample : samples )
 					m_rows[ m_row_count++ ] = sample;
-				copy_text( m_rows[ 2 ].m_time, display::missing_text );
 				show_splits( );
 				copy_text( m_sum_of_best_full, "8.83" );
 				trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
