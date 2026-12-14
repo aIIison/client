@@ -23,6 +23,7 @@ with it, and a tag without a section fails the release.
   demos (from the run's board segments) and many other demos, worked out from the demo itself.
 
 **Changed**
+- The client checks for updates every time it starts, instead of once a day.
 - One layout system for every screen: it scales from 1080p, fills wide screens and has an
   Interface scale setting.
 - Row actions (Edit, Duplicate, Reload and similar) are icon buttons.
