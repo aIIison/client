@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Latency and frame pacing work lives on its own branch
+**Decision:** The maintainer wants the lowest input delay and the smoothest frames the client can get. Vendor-specific methods (NVIDIA Reflex, AMD Anti-Lag, Intel XeLL) are wanted alongside a method that works on any GPU.
+**Means:**
+- The work is tracked in #1158 and goes to the `perf-latency` branch. Its PRs target that branch, and it merges into `main` only after full in-game testing on both OSes and the maintainer's approval.
+- None of it may change game timing: the timescale, the tick rate or timing, game time vs real time, physics, or ticks per frame.
+
 ### 2026-12-14 · maintainer · Faster CI: a compiler cache, Ninja on Windows, RmlUi unity builds
 **Decision:** The maintainer asked for PR CI to take about two minutes instead of about six: a
 compiler cache on both jobs, Ninja on Windows and unity builds for the slow vendored libraries,
