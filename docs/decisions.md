@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · The update check runs at every start
+**Decision:** The maintainer asked that the client check for a newer release every time it
+starts, instead of at most once a day.
+**Means:** the once-a-day interval is gone; each start asks GitHub for the releases (a download
+still installs at the following start). To stay well inside GitHub's 60 unauthenticated requests
+an hour per network, the list is asked for with the last answer's ETag, and a rate-limit answer
+(403 or 429) is explained to the player. `docs/releasing.md` updated.
+
 ### 2026-12-14 · maintainer · Mod settings live with the mods; plain actions on Mods and Modpacks are icons
 **Decision:** The maintainer asked for simpler, icon-based actions on the Mods and Modpacks pages,
 and for a mod's settings to sit with the mod instead of on a Settings page of their own. There is

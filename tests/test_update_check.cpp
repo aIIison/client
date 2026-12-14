@@ -40,6 +40,8 @@ namespace p2sr::tests {
 			std::size_t                                          m_requests{ };
 			std::vector< std::string >                           m_urls;
 			std::vector< std::string >                           m_agents;
+			std::string                                          m_etag;             // the list's ETag; empty for none
+			std::size_t                                          m_not_modified{ };  // "not modified" answers given
 		};
 
 		// one release of GitHub's list, without assets.
@@ -74,6 +76,14 @@ namespace p2sr::tests {
 				if( file.first == request.m_url )
 					body = &file.second;
 			}
+			// the list, asked with its current ETag: not modified, no body.
+			if( body == &releases.m_body && !releases.m_etag.empty( ) && request.m_if_none_match && releases.m_etag == request.m_if_none_match ) {
+				++releases.m_not_modified;
+				response.m_status = os::http_status_t::not_modified;
+				response.m_code   = 304;
+				response.m_etag   = releases.m_etag;
+				return response;
+			}
 			if( body == &releases.m_body && std::strstr( request.m_url, "/download/" ) ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 404;
@@ -85,6 +95,8 @@ namespace p2sr::tests {
 			}
 			response.m_status = os::http_status_t::ok;
 			response.m_code   = 200;
+			if( body == &releases.m_body )
+				response.m_etag = releases.m_etag;
 			return response;
 		}
 
@@ -481,14 +493,14 @@ namespace p2sr::tests {
 			staged_options.m_package       = &windows_package;
 			staged_options.m_test_key      = key.data( );
 
-			// each way it is refused, on a fresh day each time.
+			// each way it is refused, at a new start each time.
 			std::int64_t now = 100000;
 			std::string  version;
 			const auto   refused = [ & ]( const fake_release_t& release, const char* expect ) {
                 serve( host, release, "0.2.0" );
                 check_options_t day = staged_options;
                 day.m_now           = now;
-                now += check_interval;
+                now += 60;
                 check_result_t result;
                 return check( data.path( ), day, result ) && result.m_state == update_state_t::newer && !result.m_staged_now &&
                        result.m_install_problem.find( expect ) != std::string::npos && !boot::staged_version( folder, version ) && !exists( boot::staging_folder( folder ) );
@@ -509,8 +521,8 @@ namespace p2sr::tests {
 			bool ok = refused( bad_sum, "checksum" ) && refused( bad_signature, "signature" ) && refused( unsigned_release, "isn't signed" ) &&
 			          refused( elsewhere, "release page" ) && refused( wrong_version, "isn't version 0.2.0" );
 
-			// the good one stages, once: the next start finds it staged
-			// without asking or downloading again.
+			// the good one stages, once: the next start asks for the list again
+			// but finds it staged, without downloading it again.
 			serve( host, good, "0.2.0" );
 			check_options_t day = staged_options;
 			day.m_now           = now;
@@ -519,7 +531,7 @@ namespace p2sr::tests {
 			     boot::staged_version( folder, version ) && version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
 			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 			const std::size_t asked = host.m_requests;
-			ok                      = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && !result.m_staged_now && !result.m_notify && host.m_requests == asked &&
+			ok                      = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
 			     UpdateCheck::about_line( result, true ) == "Version 0.2.0 is downloaded: it installs the next time you start.";
 
 			// with installing off it is only announced.
@@ -673,9 +685,9 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// at most once a day; a clock set back counts as due; the toast's
-		// version is remembered so it shows once.
-		bool test_once_a_day( ) {
+		// every start asks, whatever the clock says; the toast's version is
+		// remembered so it shows once.
+		bool test_every_start( ) {
 			TempFolder      folder{ "update_check_daily" };
 			fake_releases_t releases;
 			releases.m_body = release_body( "v0.2.0" );
@@ -685,24 +697,55 @@ namespace p2sr::tests {
 			          result.m_notify && result.m_latest == "0.2.0" && result.m_page == "https://github.com/aIIison/client/releases/tag/v0.2.0" && releases.m_requests == 1 &&
 			          releases.m_urls[ 0 ] == releases_url && releases.m_agents[ 0 ] == "P2SR-Client/test";
 
-			// within the day: no request, the same answer, and no second toast.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100000 + check_interval - 1 ), result ) && !result.m_checked && result.m_state == update_state_t::newer &&
-			     !result.m_notify && result.m_latest == "0.2.0" && releases.m_requests == 1;
-			// a day later it asks again; a still newer release toasts again.
+			// the next start, a second later: asks again, the same answer, and no second toast.
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100001 ), result ) && result.m_checked && result.m_state == update_state_t::newer && !result.m_notify &&
+			     result.m_latest == "0.2.0" && releases.m_requests == 2;
+			// a still newer release toasts again.
 			releases.m_body = release_body( "v0.3.0-rc.1" );
-			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 100000 + check_interval ), result ) && result.m_checked && result.m_notify && result.m_latest == "0.3.0-rc.1" &&
-			     releases.m_requests == 2;
-			// a clock set back is due at once.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 50 ), result ) && result.m_checked && !result.m_notify && releases.m_requests == 3;
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 100002 ), result ) && result.m_checked && result.m_notify && result.m_latest == "0.3.0-rc.1" && releases.m_requests == 3;
+			// a clock set back asks too.
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 50 ), result ) && result.m_checked && !result.m_notify && releases.m_requests == 4;
 			// the client updated: the same release is now current.
-			ok = ok && check( folder.path( ), options( releases, "0.3.0-rc.1", 50 + check_interval ), result ) && result.m_state == update_state_t::current && !result.m_notify &&
-			     releases.m_requests == 4;
+			ok = ok && check( folder.path( ), options( releases, "0.3.0-rc.1", 51 ), result ) && result.m_state == update_state_t::current && !result.m_notify && releases.m_requests == 5;
 
 			return ok;
 		}
 
-		// offline, and the private repo's 404: quiet, counted as the day's
-		// check, and the last known release still shows.
+		// every start asks with the last answer's ETag: an unchanged list
+		// comes back "not modified" (free of GitHub's request limit) and the
+		// kept answer is used; a changed one replaces it. the request limit
+		// says so in the player's words.
+		bool test_etag( ) {
+			TempFolder      folder{ "update_check_etag" };
+			fake_releases_t releases;
+			releases.m_body = release_body( "v0.2.0" );
+			releases.m_etag = "\"one\"";
+			check_result_t result;
+
+			bool ok = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_state == update_state_t::newer && result.m_latest == "0.2.0" &&
+			          releases.m_not_modified == 0;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && result.m_checked && result.m_state == update_state_t::newer && result.m_latest == "0.2.0" &&
+			     !result.m_notify && releases.m_not_modified == 1 && releases.m_requests == 2;
+
+			// a new release: a new ETag and the new answer.
+			releases.m_body = release_body( "v0.3.0" );
+			releases.m_etag = "\"two\"";
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && result.m_latest == "0.3.0" && result.m_notify && releases.m_not_modified == 1;
+
+			// the kept answer gone: asked without the ETag.
+			std::filesystem::remove( std::filesystem::u8path( folder.file( "update_releases.json" ) ) );
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1003 ), result ) && result.m_latest == "0.3.0" && releases.m_not_modified == 1 && releases.m_requests == 4;
+
+			// GitHub's request limit: the last answer stays, the reason says why.
+			releases.m_code = 403;
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1004 ), result ) && result.m_state == update_state_t::newer && result.m_latest == "0.3.0" &&
+			     result.m_problem.find( "request limit" ) != std::string::npos;
+
+			return ok;
+		}
+
+		// offline, and the private repo's 404: quiet, and the last known
+		// release still shows.
 		bool test_offline_cache( ) {
 			TempFolder      folder{ "update_check_offline" };
 			fake_releases_t releases;
@@ -712,26 +755,26 @@ namespace p2sr::tests {
 			releases.m_code = 404;
 			bool ok         = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_checked && result.m_state == update_state_t::unreachable &&
 			          !result.m_notify && result.m_latest.empty( ) && result.m_problem == "http error 404" && releases.m_requests == 1;
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 2000 ), result ) && !result.m_checked && result.m_state == update_state_t::unreachable &&
-			     result.m_problem == "http error 404" && releases.m_requests == 1;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 2000 ), result ) && result.m_checked && result.m_state == update_state_t::unreachable &&
+			     result.m_problem == "http error 404" && releases.m_requests == 2;
 
 			// reached once, then offline: the cached newer release stays, its toast doesn't repeat.
 			releases.m_code    = 0;
 			releases.m_body    = release_body( "v0.2.0" );
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 1000 + check_interval ), result ) && result.m_state == update_state_t::newer && result.m_notify;
+			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 3000 ), result ) && result.m_state == update_state_t::newer && result.m_notify;
 			releases.m_offline = true;
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 1000 + 2 * check_interval ), result ) && result.m_checked && result.m_state == update_state_t::newer &&
+			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 4000 ), result ) && result.m_checked && result.m_state == update_state_t::newer &&
 			     !result.m_notify && result.m_latest == "0.2.0" && !result.m_page.empty( ) && result.m_problem == "network error";
 
 			// a development build never asks, whatever the cache says.
 			const std::size_t asked = releases.m_requests;
-			ok                      = ok && check( folder.path( ), options( releases, "0.0.0-dev", 1000 + 5 * check_interval ), result ) && result.m_state == update_state_t::dev && !result.m_checked &&
+			ok                      = ok && check( folder.path( ), options( releases, "0.0.0-dev", 5000 ), result ) && result.m_state == update_state_t::dev && !result.m_checked &&
 			     releases.m_requests == asked;
 
 			// a damaged cache is a first check.
 			write_file( folder.file( "update_check.json" ), "{ broken" );
 			releases.m_offline = false;
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 1000 + 5 * check_interval ), result ) && result.m_checked && result.m_notify;
+			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 6000 ), result ) && result.m_checked && result.m_notify;
 
 			return ok;
 		}
@@ -986,7 +1029,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "update check versions", &test_versions },
 		    { "update check releases answer", &test_parse_releases },
-		    { "update check once a day", &test_once_a_day },
+		    { "update check every start", &test_every_start },
+		    { "update check etag", &test_etag },
 		    { "update check offline cache", &test_offline_cache },
 		    { "update check client side", &test_client_side },
 		    { "update packages", &test_packages },

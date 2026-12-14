@@ -29,10 +29,17 @@ namespace p2sr::update_check {
 			std::string  m_page;
 			std::string  m_problem;
 			std::string  m_notified;  // the version the toast was shown for
+			std::string  m_etag;      // the releases answer's ETag, kept in releases_path
 		};
 
 		std::string cache_path( const char* user_data ) {
 			return ( fs::u8path( user_data ? user_data : "" ) / "update_check.json" ).u8string( );
+		}
+
+		// the last releases answer, asked for again with its ETag: GitHub's
+		// "not modified" doesn't count against its 60 requests an hour.
+		std::string releases_path( const char* user_data ) {
+			return ( fs::u8path( user_data ? user_data : "" ) / "update_releases.json" ).u8string( );
 		}
 
 		void read_cache( const std::string& path, cache_t& cache ) {
@@ -47,6 +54,7 @@ namespace p2sr::update_check {
 			cache.m_page       = json::text( root, "page" );
 			cache.m_problem    = json::text( root, "problem" );
 			cache.m_notified   = json::text( root, "notified" );
+			cache.m_etag       = json::text( root, "etag" );
 		}
 
 		// a JSON string; the values are versions, URLs and short reasons.
@@ -65,21 +73,28 @@ namespace p2sr::update_check {
 		bool write_cache( const std::string& path, const cache_t& cache ) {
 			return write_file( path, "{\n  \"checked_at\": " + std::to_string( cache.m_checked_at ) + ",\n  \"reached\": " + ( cache.m_reached ? "true" : "false" ) +
 			                             ",\n  \"latest\": " + quoted( cache.m_latest ) + ",\n  \"page\": " + quoted( cache.m_page ) +
-			                             ",\n  \"problem\": " + quoted( cache.m_problem ) + ",\n  \"notified\": " + quoted( cache.m_notified ) + "\n}\n" );
+			                             ",\n  \"problem\": " + quoted( cache.m_problem ) + ",\n  \"notified\": " + quoted( cache.m_notified ) + ",\n  \"etag\": " + quoted( cache.m_etag ) + "\n}\n" );
 		}
 
-		// one GET into the cache; false with the reason when it didn't give a
-		// readable release.
-		// one GET into out, at most limit bytes; false with the reason.
-		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out, std::string& problem ) {
+		// what a conditional GET sends and gets back.
+		struct conditional_t {
+			const char* m_if_none_match{ };
+			bool        m_not_modified{ };
+			std::string m_etag;
+		};
+
+		// one GET into out, at most limit bytes; false with the reason. with
+		// a conditional, a "not modified" is true with out empty.
+		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out, std::string& problem, conditional_t* conditional = nullptr ) {
 			http_body_t        received{ limit };
 			os::http_request_t request{ };
-			request.m_url          = url.c_str( );
-			request.m_user_agent   = options.m_user_agent ? options.m_user_agent : "";
-			request.m_timeout_ms   = request_timeout_ms;
-			request.m_sink         = http_body_sink;
-			request.m_sink_context = &received;
-			request.m_cancel       = options.m_cancel;
+			request.m_url           = url.c_str( );
+			request.m_if_none_match = conditional ? conditional->m_if_none_match : nullptr;
+			request.m_user_agent    = options.m_user_agent ? options.m_user_agent : "";
+			request.m_timeout_ms    = request_timeout_ms;
+			request.m_sink          = http_body_sink;
+			request.m_sink_context  = &received;
+			request.m_cancel        = options.m_cancel;
 
 			const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request ) : os::http_get( request );
 			out                                = std::move( received.m_text );
@@ -87,8 +102,18 @@ namespace p2sr::update_check {
 				problem = "the answer is too large";
 				return false;
 			}
+			if( conditional ) {
+				conditional->m_not_modified = response.m_status == os::http_status_t::not_modified;
+				conditional->m_etag         = response.m_etag;
+				if( conditional->m_not_modified )
+					return true;
+			}
 			if( response.m_status != os::http_status_t::ok ) {
-				problem = std::string{ os::http_status_name( response.m_status ) } + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
+				// GitHub answers 403 or 429 once a network used its 60 requests an hour.
+				if( response.m_code == 403 || response.m_code == 429 )
+					problem = "GitHub's request limit for this network is used up (http error " + std::to_string( response.m_code ) + "); it asks again at the next start";
+				else
+					problem = std::string{ os::http_status_name( response.m_status ) } + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
 				return false;
 			}
 
@@ -97,12 +122,22 @@ namespace p2sr::update_check {
 
 		// the releases into the cache; false with the reason when they
 		// didn't give one with a version.
-		bool fetch_releases( const check_options_t& options, cache_t& cache, release_t& release ) {
-			std::string body;
-			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem ) ) {
+		bool fetch_releases( const std::string& saved, const check_options_t& options, cache_t& cache, release_t& release ) {
+			// asked with the last answer's ETag while that answer is still kept.
+			std::string   body;
+			std::string   kept;
+			conditional_t conditional;
+			if( !cache.m_etag.empty( ) && read_file( saved, kept ) && !kept.empty( ) )
+				conditional.m_if_none_match = cache.m_etag.c_str( );
+			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem, &conditional ) ) {
 				if( cache.m_problem == "the answer is too large" )
 					cache.m_problem = "the releases answer is too large";
 				return false;
+			}
+			if( conditional.m_not_modified ) {
+				body = std::move( kept );
+			} else {
+				cache.m_etag = write_file( saved, body ) ? conditional.m_etag : std::string{ };
 			}
 			if( !parse_releases( body, options.m_prereleases, options.m_package, release ) ) {
 				cache.m_problem = "the releases answer has no version";
@@ -308,15 +343,13 @@ namespace p2sr::update_check {
 		cache_t           cache;
 		read_cache( path, cache );
 
-		// at most once a day; a clock set back counts as due. the attempt
-		// counts as the day's check even when it fails, so a network that's
-		// down (or a private repo's 404) isn't asked again at every start.
-		const bool         due        = cache.m_checked_at <= 0 || cache.m_checked_at > options.m_now || options.m_now - cache.m_checked_at >= check_interval;
+		// every start asks (the maintainer's call); a failed request keeps the
+		// last answer known.
 		const std::int64_t checked_at = cache.m_checked_at;
 		release_t          release;
 		bool               fetched = false;
-		if( due && !( options.m_cancel && options.m_cancel->load( std::memory_order_relaxed ) ) ) {
-			fetched            = fetch_releases( options, cache, release );
+		if( !( options.m_cancel && options.m_cancel->load( std::memory_order_relaxed ) ) ) {
+			fetched            = fetch_releases( releases_path( user_data ), options, cache, release );
 			cache.m_reached    = fetched;
 			cache.m_checked_at = options.m_now;
 			result.m_checked   = true;

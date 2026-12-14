@@ -302,7 +302,7 @@ namespace p2sr {
 		if( feature_available( feature_t::settings_screen ) )
 			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
 
-		// once a day on the leaderboard's worker; the toast and the About line
+		// at every start on the leaderboard's worker; the toast and the About line
 		// come back on a frame. a development build never checks, only reads
 		// what it could install.
 		update_check::UpdateCheck::sources_t update{ };
