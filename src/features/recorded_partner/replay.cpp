@@ -184,15 +184,16 @@ namespace p2sr::recorded_partner {
 			path.m_velocity.m_z = rise;
 	}
 
-	vector_t clear_of( const vector_t& position, const player_state_t& other ) noexcept {
+	vector_t clear_of( const vector_t& position, bool ducked, const player_state_t& other ) noexcept {
 		if( !other.m_known )
 			return position;
 		// how far the two are in each other on each axis.
 		const vector_t& them   = other.m_position;
+		const float     own    = ducked ? ducked_height : player_height;
 		const float     height = other.m_ducked ? ducked_height : player_height;
 		const float     across = player_width - std::fabs( position.m_x - them.m_x );
 		const float     along  = player_width - std::fabs( position.m_y - them.m_y );
-		const float     up     = std::min( position.m_z + player_height, them.m_z + height ) - std::max( position.m_z, them.m_z );
+		const float     up     = std::min( position.m_z + own, them.m_z + height ) - std::max( position.m_z, them.m_z );
 		if( across <= 0.0f || along <= 0.0f || up <= 0.0f )
 			return position;
 		// a hair more than in them, as the game's own movement keeps off
@@ -204,7 +205,7 @@ namespace p2sr::recorded_partner {
 		else if( along <= up )
 			out.m_y += ( position.m_y >= them.m_y ? 1.0f : -1.0f ) * ( along + gap );
 		else
-			out.m_z += ( position.m_z + 0.5f * player_height >= them.m_z + 0.5f * height ? 1.0f : -1.0f ) * ( up + gap );
+			out.m_z += ( position.m_z + 0.5f * own >= them.m_z + 0.5f * height ? 1.0f : -1.0f ) * ( up + gap );
 		return out;
 	}
 
@@ -892,8 +893,8 @@ namespace p2sr::recorded_partner {
 		m_idle_easing                              = 0;
 		m_placed_known                             = false;
 		m_off_total                                = 0.0;
-		m_off_ticks                                = 0;
-		m_off_most                                 = 0.0f;
+		m_off_ticks = m_off_trips = 0;
+		m_off_most                = 0.0f;
 		for( replay_hold_t& hold : m_holds ) {
 			hold.m_opened  = -1;
 			hold.m_waited  = 0;
@@ -1205,6 +1206,10 @@ namespace p2sr::recorded_partner {
 		if( m_moves_off && m_sources.m_set_moves )
 			m_sources.m_set_moves( m_sources.m_context, m_slot, true );
 		m_moves_off = false;
+		if( m_off_ticks > 0 )
+			console_detail( "[p2sr] %s: off where it was placed a tick before: %.2f units on average over %u ticks, %.1f at most at run tick %d; %u portal trips\n",
+			                m_name, m_off_total / static_cast< double >( m_off_ticks ), m_off_ticks, static_cast< double >( m_off_most ), m_off_at, m_off_trips );
+		m_off_ticks = m_off_trips = 0;
 	}
 
 	void Replay::release( ) {
@@ -1258,9 +1263,6 @@ namespace p2sr::recorded_partner {
 		if( tick > m_last_command ) {
 			m_ended = true;
 			give_moves_back( );
-			if( m_off_ticks > 0 )
-				console_detail( "[p2sr] %s: off where it was placed a tick before: %.2f units on average over %u ticks, %.1f at most at run tick %d\n", m_name,
-				                m_off_total / static_cast< double >( m_off_ticks ), m_off_ticks, static_cast< double >( m_off_most ), m_off_at );
 			report_outcomes( );
 			return follow_t::ended;
 		}
@@ -1303,19 +1305,26 @@ namespace p2sr::recorded_partner {
 				return false;
 			m_moves_off = true;
 		}
+		// what the game still moved it since: a portal it was placed into
+		// takes it through, which is counted apart.
 		if( m_placed_known ) {
 			const float off = apart( player.m_position, m_placed_at );
-			m_off_total += off;
-			++m_off_ticks;
-			if( off > m_off_most ) {
-				m_off_most = off;
-				m_off_at   = at;
+			if( off > jump_reach ) {
+				++m_off_trips;
+			} else {
+				m_off_total += off;
+				++m_off_ticks;
+				if( off > m_off_most ) {
+					m_off_most = off;
+					m_off_at   = at;
+				}
 			}
 		}
-		const vector_t to = clear_of( path.m_position, m_watched );
-		m_placed_at       = to;
-		m_placed_known    = true;
-		const float away  = apart( player.m_position, to );
+		const demos::runner_state_t* runner = demos::runner_at( m_demo.m_runner_states, at );
+		const vector_t               to     = m_gives_way ? clear_of( path.m_position, runner && runner->m_ducked, m_watched ) : path.m_position;
+		m_placed_at                         = to;
+		m_placed_known                      = true;
+		const float away                    = apart( player.m_position, to );
 		if( away <= jump_reach * static_cast< float >( ran ) )
 			return m_sources.m_place( m_sources.m_context, m_slot, to, path.m_velocity );
 		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &to, nullptr, &path.m_velocity ) )

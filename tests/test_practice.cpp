@@ -964,16 +964,17 @@ namespace p2sr::tests {
 			// or not known.
 			player_state_t other{ };
 			other.m_known          = true;
-			const vector_t aside   = clear_of( { 10.0f, 0.0f, 0.0f }, other );
-			const vector_t on_top  = clear_of( { 0.0f, 0.0f, 60.0f }, other );
-			const vector_t under   = clear_of( { -2.0f, 3.0f, -60.0f }, other );
-			const vector_t apart_x = clear_of( { 40.0f, 0.0f, 0.0f }, other );
+			const vector_t aside   = clear_of( { 10.0f, 0.0f, 0.0f }, false, other );
+			const vector_t on_top  = clear_of( { 0.0f, 0.0f, 60.0f }, false, other );
+			const vector_t under   = clear_of( { -2.0f, 3.0f, -60.0f }, false, other );
+			const vector_t apart_x = clear_of( { 40.0f, 0.0f, 0.0f }, false, other );
+			const vector_t low     = clear_of( { 0.0f, 0.0f, -40.0f }, true, other );
 			player_state_t ducked  = other;
 			ducked.m_ducked        = true;
-			const vector_t over    = clear_of( { 0.0f, 0.0f, 40.0f }, ducked );
-			const vector_t unknown = clear_of( { 10.0f, 0.0f, 0.0f }, player_state_t{ } );
+			const vector_t over    = clear_of( { 0.0f, 0.0f, 40.0f }, false, ducked );
+			const vector_t unknown = clear_of( { 10.0f, 0.0f, 0.0f }, false, player_state_t{ } );
 			const bool     clear   = std::fabs( aside.m_x - 32.05f ) < 0.001f && aside.m_y == 0.0f && std::fabs( on_top.m_z - 72.05f ) < 0.001f && on_top.m_x == 0.0f &&
-			                   std::fabs( under.m_z + 72.05f ) < 0.001f && apart_x.m_x == 40.0f && over.m_z == 40.0f && unknown.m_x == 10.0f;
+			                   std::fabs( under.m_z + 72.05f ) < 0.001f && apart_x.m_x == 40.0f && over.m_z == 40.0f && low.m_z == -40.0f && unknown.m_x == 10.0f;
 
 			// a press of attack, attack2 or use, not a hold or another button.
 			demos::usercmd_t pressed{ }, held_down{ }, jumping{ };

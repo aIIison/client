@@ -66,8 +66,10 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
-		for( drive_t& drive : m_drives )
+		for( drive_t& drive : m_drives ) {
 			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
+			drive.m_replay.set_gives_way( false );
+		}
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		              events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&

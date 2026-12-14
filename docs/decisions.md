@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · The recorded partner plays like p2-practice, with nothing left of the old drive
+**Decision:** After trying the placed partner, the maintainer found it still differed from
+PortalRex's p2-practice and carried many functions it no longer needs. The partner is to match
+p2-practice's playback wherever our client can, with p2-practice used as a reference only, and
+everything the per-tick placement made obsolete goes: steering, pull-backs, hard syncs, the
+fallback for builds without placement, and the settings and help text that served them. Without
+the engine's placement the feature stays off and says why in `p2sr_status` (fail closed). Wait
+for me and Skip ahead to me stay, off by default, as long as they work on the placed path.
+**Means:** #1129: replaces the 2026-12-12 entry's steering fallback. The rows "Recorded partner
+pull-back" (`recorded_partner_reach`) and "Show partner pull-backs" (`recorded_partner_cue`) are
+gone. The path between a guest's moments is a curve through them with their velocities, each side
+of a portal goes on with its own velocity, a take-off gets the rise it makes, the partner gives
+way to the other player every tick, and the test drive is placed too. docs/recorded_partner.md,
+"1:1 with p2-practice (#1129)"; wiki: Practice-mode, Settings.
+
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
 **Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
 savestates, noclip, timescale, teleports and the recorded partner make a practice segment

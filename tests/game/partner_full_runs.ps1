@@ -11,9 +11,11 @@
 # does nothing of its own. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its
-# placements (#1108), pull-backs and hard syncs
-# (and those of 256 units or more), holds that gave up, time waited and
-# skips. The table goes to the screen and to <Out>/table.md; each run's log
+# placements (#1108) and how far it was each tick from where it was placed
+# the tick before (#1129: its own movement is off, so that is what the game
+# still moved it; portals it was placed into count apart), whether the game refused to place it, holds that gave
+# up, time waited and skips, and the same placement figures for the driven
+# player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
@@ -117,24 +119,21 @@ p2sr_pass
         $plays = Get-All $lines "recorded_partner: \S+ plays \w+ from .+?'s demo .*?, its board time (\d+) ticks"
         $finish = Get-All $lines 'run finished: .+? ((?:\d+:)?\d+\.\d+),'
         $outcomes = Get-All $lines "recorded_partner: of its run's (\d+) outcomes, (\d+) happened in our game, (\d+) were done for it and (\d+) were missed"
-        $pulls = Get-All $lines 'recorded_partner: pulled back (\d+) units at run tick (\d+)'
         $placed = Get-All $lines 'recorded_partner: placed (\d+) units away by a teleport at run tick (\d+)'
-        $syncs = Get-All $lines 'recorded_partner: put on its run for a shot or use at run tick (\d+) \(.*?, ([\d.]+) units from where it was\)'
+        $off = Get-All $lines 'recorded_partner: off where it was placed a tick before: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most at run tick (\d+); (\d+) portal trips'
+        $refused = Get-All $lines 'recorded_partner: the game refused to place it'
         $gaveUp = Get-All $lines 'recorded_partner: gives up waiting for (.+?) at run tick (\d+)'
         $waited = Get-All $lines 'recorded_partner: goes on from run tick \d+ after waiting \d+ ticks there \((\d+) in all\)'
         $skips = Get-All $lines 'recorded_partner: the other player waits at .+? ahead: it skips'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
-        $drivePulls = Get-All $lines 'test_drive: pulled back (\d+) units at run tick (\d+)'
-        $driveSyncs = Get-All $lines 'test_drive: put on its run for a shot or use at run tick'
+        $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
+        $driveOff = Get-All $lines 'test_drive: off where it was placed a tick before: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
 
         $wr = if ($plays.Count) { [int]$plays[-1].Groups[1].Value } else { -1 }
         $time = if ($finish.Count) { ConvertTo-Ticks $finish[-1].Groups[1].Value } else { -1 }
-        $big = @($pulls | Where-Object { [int]$_.Groups[1].Value -ge 256 } | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" })
-        $bigSyncs = @($syncs | Where-Object { [double]$_.Groups[2].Value -ge 256 } | ForEach-Object { "$([int][double]$_.Groups[2].Value)@$($_.Groups[1].Value)" })
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
         # a run without outcomes reports none.
         $none = if ($plays.Count) { '0' } else { '?' }
-        $driveBig = @($drivePulls | Where-Object { [int]$_.Groups[1].Value -ge 256 } | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" })
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
@@ -145,13 +144,13 @@ p2sr_pass
             Landed    = if ($counts) { $counts.Groups[2].Value } else { $none }
             DoneForIt = if ($counts) { $counts.Groups[3].Value } else { $none }
             Missed    = if ($counts) { $counts.Groups[4].Value } else { $none }
-            PullBacks = "$($pulls.Count)" + $(if ($big.Count) { " (256+: $($big -join ', '))" } else { '' })
             Teleports = "$($placed.Count)"
-            HardSyncs = "$($syncs.Count)" + $(if ($bigSyncs.Count) { " (256+: $($bigSyncs -join ', '))" } else { '' })
+            Off       = if ($off.Count) { "$($off[-1].Groups[1].Value) avg, $($off[-1].Groups[2].Value) max@$($off[-1].Groups[3].Value), $($off[-1].Groups[4].Value) portal trips" } else { '-' }
+            Refused   = if ($refused.Count) { 'yes' } else { 'no' }
             GaveUp    = if ($gaveUp.Count) { ($gaveUp | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', ' } else { '0' }
             Waited    = if ($waited.Count) { $waited[-1].Groups[1].Value } else { '0' }
             Skips     = "$($skips.Count)"
-            Player    = "$($drivePulls.Count) pull-backs" + $(if ($driveBig.Count) { " (256+: $($driveBig -join ', '))" } else { '' }) + ", $($driveSyncs.Count) syncs"
+            Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' })
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
         $rows += [pscustomobject]$row

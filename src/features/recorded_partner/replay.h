@@ -96,11 +96,12 @@ namespace p2sr::recorded_partner {
 	inline constexpr float player_width{ 32.0f };
 	inline constexpr float player_height{ 72.0f };
 	inline constexpr float ducked_height{ 36.0f };
-	// where a player is placed at position (its feet, standing) when the
-	// other player is in the way there: as a partner who runs into you, it
-	// gives way, out of them the shortest way across or up and down; the
-	// place itself when they aren't in each other or the other isn't known.
-	vector_t clear_of( const vector_t& position, const player_state_t& other ) noexcept;
+	// where a player is placed at position (its feet; crouched when ducked)
+	// when the other player is in the way there: as a partner who runs into
+	// you, it gives way, out of them the shortest way across or up and down;
+	// the place itself when they aren't in each other or the other isn't
+	// known.
+	vector_t clear_of( const vector_t& position, bool ducked, const player_state_t& other ) noexcept;
 
 	// a shot of the player's own moves a portal of its pair; with the other
 	// player going into that pair, our shot can come a tick or two off the
@@ -854,9 +855,14 @@ namespace p2sr::recorded_partner {
 		// gates it opens (opens) are open.
 		void gate_opened( const char* target, const char* class_name, const char* input, std::int32_t server_tick, const char* parameter = "" );
 		// the other player, whom the partner keeps clear of and looks at
-		// while it waits; set before each follow.
+		// while it waits; set before each follow. a replay that stands in
+		// for a person (the test drive) doesn't give way (as p2-practice's
+		// driven players give way only to people).
 		void watch( const player_state_t& other ) noexcept {
 			m_watched = other;
+		}
+		void set_gives_way( bool gives_way ) noexcept {
+			m_gives_way = gives_way;
 		}
 		// the server ticks the run waited since the level's start: its clock
 		// is that much behind ours.
@@ -1030,16 +1036,18 @@ namespace p2sr::recorded_partner {
 		bool                         m_placed_known{ };
 		double                       m_off_total{ };
 		std::uint32_t                m_off_ticks{ };
+		std::uint32_t                m_off_trips{ };  // portal trips the game made it since its placement
 		float                        m_off_most{ };
 		std::int32_t                 m_off_at{ };
 		std::uint32_t                m_placed{ };
 		std::vector< replay_hold_t > m_holds;  // by run tick
 		std::vector< press_pair_t >  m_pairs;
-		std::int32_t                 m_shift{ };          // the server ticks waited
-		std::int32_t                 m_clock_tick{ -1 };  // the run's tick follow last played
-		player_state_t               m_watched{ };        // the other player (watch)
-		vector_t                     m_idle_run{ };       // the run's view at the hold waited at
-		vector_t                     m_idle_now{ };       // the view while waiting
+		std::int32_t                 m_shift{ };           // the server ticks waited
+		std::int32_t                 m_clock_tick{ -1 };   // the run's tick follow last played
+		player_state_t               m_watched{ };         // the other player (watch)
+		bool                         m_gives_way{ true };  // placed clear of them
+		vector_t                     m_idle_run{ };        // the run's view at the hold waited at
+		vector_t                     m_idle_now{ };        // the view while waiting
 		bool                         m_idling{ };
 		std::int32_t                 m_idle_easing{ };   // ticks left easing back to the run's view
 		bool                         m_skip{ };          // Skip ahead to me (set_skip)
