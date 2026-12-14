@@ -126,12 +126,13 @@ namespace p2sr::ghost {
 					copy_text( m_problem, job.m_error.c_str( ) );
 			} else if( job.m_demo ) {
 				// a single player run starts where its own timer did (#928, as the
-				// board run's splits: demo_runner.h); a coop run's demo is placed
-				// by the run's time.
+				// board run's splits: demo_runner.h); a coop run is on its
+				// commands' ticks (#1132), and only the player's own robot races.
 				const cm_map_t*                       chamber = find_cm_map( job.m_header.m_map );
 				std::vector< demos::demo_position_t > positions;
-				const bool                            read = demos::read_run_positions_file( job.m_path, chamber && chamber->m_mode != cm_mode_t::coop, job.m_header.m_ticks, positions );
-				if( !read || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
+				if( chamber && chamber->m_mode == cm_mode_t::coop )
+					read_coop_demo( job );
+				else if( !demos::read_run_positions_file( job.m_path, chamber != nullptr, job.m_header.m_ticks, positions ) || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 				std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
@@ -161,6 +162,28 @@ namespace p2sr::ghost {
 			}
 			m_idle.notify_all( );
 		}
+	}
+
+	// a coop run's demo (#1132): its positions on the ticks of its player's
+	// commands, from its timer's start, as the player's own timer counts.
+	// the other robot's demo never races: it isn't the player's track.
+	void Ghost::read_coop_demo( job_t& job ) {
+		std::string                          bytes;
+		std::vector< demos::demo_moment_t >  moments;
+		std::vector< demos::runner_state_t > states;
+		if( read_file( job.m_path, bytes ) ) {
+			const auto*   data     = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			const robot_t recorded = demos::recorded_robot( data, bytes.size( ) );
+			if( job.m_robot != robot_t::none && recorded != robot_t::none && recorded != job.m_robot ) {
+				job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " + robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
+				return;
+			}
+			demos::read_moments( data, bytes.size( ), moments );
+			demos::read_runner( data, bytes.size( ), states );
+		}
+		const std::int32_t start = coop_run_start( states, moments.data( ), moments.size( ), job.m_header.m_ticks );
+		if( coop_demo_samples( moments.data( ), moments.size( ), start, job.m_samples ) == 0 )
+			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
 	}
 
 	// a finished load becomes the ghost on the game thread, unless a newer
@@ -256,6 +279,7 @@ namespace p2sr::ghost {
 		job_t job;
 		job.m_demo            = true;
 		job.m_race            = race;
+		job.m_robot           = m_robot;
 		job.m_path            = path;
 		job.m_header.m_source = ghost_source_t::demo;
 		job.m_header.m_ticks  = race == race_t::board_pb ? timer->pb_ticks( ) : timer->compare_ticks( );
@@ -456,11 +480,13 @@ namespace p2sr::ghost {
 
 		// faded by how far it is from the player's eyes.
 		float opacity = 1.0f;
+		m_apart       = -1.0f;
 		if( state.m_player.m_known ) {
 			const vector_t& player = state.m_player.m_position;
-			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y;
-			const float     dz = position.m_z + ghost_middle - ( player.m_z + ( state.m_player.m_ducked ? ducked_eye_height : standing_eye_height ) );
+			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y, feet = position.m_z - player.m_z;
+			const float     dz = feet + ghost_middle - ( state.m_player.m_ducked ? ducked_eye_height : standing_eye_height );
 			opacity            = ghost_opacity( std::sqrt( dx * dx + dy * dy + dz * dz ) );
+			m_apart            = std::sqrt( dx * dx + dy * dy + feet * feet );
 		}
 
 		m_sources.m_draw->clear( draw_layer_t::ghost );
@@ -716,12 +742,17 @@ namespace p2sr::ghost {
 		// "blue PB ghost", "no orange ghost": coop has one of each.
 		const char* robot = robot_name( m_robot );
 		const char* space = robot[ 0 ] ? " " : "";
-		char        drawing[ 128 ]{ };
+		char        drawing[ 160 ]{ };
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
-		else if( m_shown )
-			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
-			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), m_modelled ? ", as the player model" : ", as the figure" );
+		else if( m_shown ) {
+			// how far from the player it is, for the game tests (#1132).
+			char apart[ 32 ]{ };
+			if( m_apart >= 0.0f )
+				std::snprintf( apart, sizeof( apart ), ", %.0f units from you", static_cast< double >( m_apart ) );
+			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
+			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), apart, m_modelled ? ", as the player model" : ", as the figure" );
+		}
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )

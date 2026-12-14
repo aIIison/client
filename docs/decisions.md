@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · The coop ghost shows where the compared run really was
+**Decision:** The maintainer reported that in coop CM runs the ghost ran far ahead of where the
+compared run actually was, while the single player ghost looked right. In coop the ghost must line
+up with the compared run from its start, so a run identical to it keeps the ghost on the player,
+and each player's ghost must follow that player's own run.
+**Means:** #1132: a coop board run's demo is placed on the run's own clock, its positions at the
+ticks of the player's commands from the tick the run's timer started (`ghost::coop_run_start`,
+`ghost::coop_demo_samples`), instead of counting the run's time back from the demo's end, which
+started the ghost 15 to 40 ticks into the run. A demo of the other robot never races.
+`docs/re/ghost.md` ("Where a coop run sits in its demo") has the evidence; `p2sr_status` says how
+far the ghost is from the player (`tests/game/ghost_coop.cfg`).
+
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
 **Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
 savestates, noclip, timescale, teleports and the recorded partner make a practice segment
