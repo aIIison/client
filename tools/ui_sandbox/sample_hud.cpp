@@ -280,8 +280,7 @@ namespace p2sr::sandbox {
 			m_events.dispatch( map_loaded_event_t{ "mp_coop_tbeam_polarity" } );
 			m_events.dispatch( level_start_event_t{ "mp_coop_tbeam_polarity", 1000 } );
 			m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-			const split_t live[]{ { "Catapult Landing Blue", 205 }, { "Catapult Landing Orange", 226 }, { "Excursion Funnel Reversal Button Orange", 398 }, { "Button Stick Blue", 520 },
-			                      { "Second Funnel Exit Orange", 681 } };
+			const split_t live[]{ { "Catapult Landing Blue", 205 }, { "Catapult Landing Orange", 226 }, { "Excursion Funnel Reversal Button Orange", 398 }, { "Button Stick Blue", 520 }, { "Second Funnel Exit Orange", 681 } };
 			for( const split_t& split : live )
 				m_timer.split( split.m_name, 1000 + split.m_ticks );
 			m_state.m_tick = 1740;

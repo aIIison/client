@@ -1714,7 +1714,7 @@ namespace p2sr::tests {
 			const auto is = []( const pill_view_t& pill, bool reached, bool compared, bool gold, const char* text ) {
 				return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared && pill.m_gold == gold && std::strcmp( pill.m_text, text ) == 0;
 			};
-			const char* dash = "\xE2\x80\x94";
+			const char*          dash = "\xE2\x80\x94";
 			timer::player_pill_t none{ };
 			none.m_ticks   = no_time;
 			none.m_compare = no_time;
@@ -1758,7 +1758,7 @@ namespace p2sr::tests {
 				const bool              loaded = rig.load( "sp_route", &chamber );
 				const std::string       before = rig.rows( );
 				const hud::split_row_t& first  = rig.m_hud.splits( )[ 0 ];
-				const bool ahead = loaded && before == "Ground -, Exit -" && first.m_target && std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' && rig.m_hud.splits( )[ 1 ].m_target &&
+				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target && std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' && rig.m_hud.splits( )[ 1 ].m_target &&
 				                   std::strcmp( rig.m_hud.splits( )[ 1 ].m_time, "8.66" ) == 0;
 
 				const std::int32_t start = rig.m_tick;
