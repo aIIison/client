@@ -631,6 +631,8 @@ namespace p2sr {
 			console_print( "%s\n", line );
 			if( timer::format_attempt_splits( g_client.m_timer, line, sizeof( line ) ) > 0 )
 				console_print( "%s\n", line );
+			if( timer::format_player_rows( g_client.m_timer, line, sizeof( line ) ) > 0 )
+				console_print( "%s\n", line );
 			if( g_client.m_boards.board_run_status( map, g_client.m_timer.comparison( ), line, sizeof( line ) ) )
 				console_print( "[p2sr] compare: board run %s\n", line );
 			// what the HUD shows of it: the label and target, the time and the delta.

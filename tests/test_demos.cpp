@@ -2008,13 +2008,16 @@ namespace p2sr::tests {
 			timer.players( "Ground", ground );
 			const bool portal = timer.split_count( ) == 3 && std::strcmp( timer.splits( )[ 2 ].m_split.m_name, "Portal" ) == 0 && timer.splits( )[ 2 ].m_split.m_ticks == 230 &&
 			                    timer.splits( )[ 2 ].m_pb_delta == -11 && ground.m_players[ 0 ].m_ticks == 139 && ground.m_players[ 0 ].m_compare == 141;
+			// p2sr_compare's line of them: each player's time and delta.
+			char       rows[ 256 ];
+			const bool printed = timer::format_player_rows( timer, rows, sizeof( rows ) ) > 0 && std::strstr( rows, "players Ground: Blue 2.31 (-0.04) Orange 2.00 (-0.48)" ) != nullptr;
 			watched.remove( );
 			timer.remove( );
-			if( !( solo_armed && door && exit && other && coop_armed && half && portal ) )
-				std::printf( "  solo_armed=%d door=%d exit=%d other=%d coop_armed=%d half=%d portal=%d splits=%u\n", solo_armed, door, exit, other, coop_armed, half, portal,
-				             static_cast< unsigned >( timer.split_count( ) ) );
+			if( !( solo_armed && door && exit && other && coop_armed && half && portal && printed ) )
+				std::printf( "  solo_armed=%d door=%d exit=%d other=%d coop_armed=%d half=%d portal=%d printed=%d (%s) splits=%u\n", solo_armed, door, exit, other, coop_armed, half, portal,
+				             printed, rows, static_cast< unsigned >( timer.split_count( ) ) );
 
-			return solo_armed && door && exit && other && coop_armed && half && portal;
+			return solo_armed && door && exit && other && coop_armed && half && portal && printed;
 		}
 
 		bool test_stamp_messages( ) {
