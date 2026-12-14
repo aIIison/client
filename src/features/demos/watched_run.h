@@ -1,5 +1,6 @@
 #pragma once
 
+#include "stamp_format.h"
 #include "store.h"
 #include "timer/timer.h"
 
@@ -14,9 +15,10 @@
 // so on the HUD, the way a live attempt does (#530): the time, the splits as
 // they are reached and the comparison with its deltas. Its run comes from the
 // demo file: the final time from the demo index for one of the player's own
-// demos (else the demo's length), and the splits replayed from where the
-// player was on each tick through the chamber's split triggers, as a board
-// run's are (boards::replay_demo, #256). The file is read on a thread of its
+// demos (else the demo's length), and the splits the client wrote into the
+// demo as it recorded the run (recorded_splits, #1128); a demo without them
+// has them replayed from where the player was on each tick through the
+// chamber's split triggers, as a board run's are (boards::replay_demo, #256). The file is read on a thread of its
 // own; the timer follows the game's tick while the demo plays. Nothing about
 // a watched demo is ever stored.
 namespace p2sr::demos {
@@ -36,6 +38,15 @@ namespace p2sr::demos {
 	// to the tick (a single player demo by its own timer, #923); without a
 	// time the demo's end is the finish. a reset demo has no final time.
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
+
+	// the challenge mode splits the client wrote into a demo as it recorded
+	// it (DemoStamps' timer entries): those of its last run, in order, at
+	// the run's time, under the names the timer stored, so a coop player's
+	// own split ("Ground Blue") keeps its player. a replay from positions
+	// only works for a split set of zones, and most chambers' sets split on
+	// entities, so this is what gives a watched run its splits (#1128).
+	// returns the split count; 0 for a demo the client didn't record.
+	std::size_t recorded_splits( const stamp::report_t& report, split_t* splits, std::size_t capacity );
 
 	struct watched_run_sources_t {
 		timer::Timer* m_timer;

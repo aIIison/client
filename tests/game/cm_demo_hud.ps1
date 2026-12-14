@@ -1,10 +1,12 @@
 #!/usr/bin/env pwsh
 # A watched challenge mode demo shows the CM timer HUD like the live run
-# (#530): runs tests/game/cm_demo_hud.cfg through scripts/game_test.ps1 with a
-# user data folder of its own, which holds a zone-only split set for Portal
-# Gun so the demo's split can be replayed, then checks the run's console.log:
-# the demo's final time and the HUD's split during playback match the live
-# attempt's, a seek back takes the split back, 2x moves on, and nothing was saved.
+# (#530), its splits compared against the PB as a live attempt's are (#1128):
+# runs tests/game/cm_demo_hud.cfg through scripts/game_test.ps1 with a user
+# data folder of its own and Portal Gun's shipped split set, which no replay
+# from positions can judge, then checks the run's console.log: the demo's
+# final time and the HUD's split during playback, with its delta, match the
+# live attempt's, a seek back takes the split back, 2x moves on, and nothing
+# was saved.
 # Exit code 0 when every check passed.
 #
 #   pwsh tests/game/cm_demo_hud.ps1
@@ -16,25 +18,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-# the run's own user data, never the player's: the split set goes in first.
+# the run's own user data, never the player's. the client's detail lines stay
+# on through every map: a held row lets go when the level ends.
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-$userSets = Join-Path $data 'triggers/user'
-New-Item -ItemType Directory -Force -Path $userSets | Out-Null
-$set = @'
-{
-  "version": 1,
-  "name": "Portal Gun zones",
-  "maps": [ "sp_a1_intro3" ],
-  "default_action": "split",
-  "conditions": { "categories": [ "cm" ] },
-  "rules": [
-    { "name": "Start", "kind": "load", "action": "force_start" },
-    { "name": "Portal Entry", "kind": "zone", "center": [ 94.68, 2260.19, -192.3 ], "size": [ 103.55, 70.96, 127.34 ], "angle": 0 },
-    { "name": "Flags", "kind": "flags", "action": "stop" }
-  ]
-}
-'@
-[IO.File]::WriteAllText((Join-Path $userSets 'sp_a1_intro3.triggers.json'), $set)
+New-Item -ItemType Directory -Force -Path $data | Out-Null
+[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nconsole_details = 1`n")
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'cm_demo_hud.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
 if ($Build) { $arguments.Build = $Build }
@@ -85,11 +73,17 @@ if ($values.Count -ge 5 -and $splits.Count -ge 4 -and $attempt.Count -ge 2 -and 
     Test-Check 'the demo''s final time is the live attempt''s' ([math]::Abs($final - $liveFinal) -lt 0.005) "live $liveFinal, demo $final"
 
     $early = Get-Seconds $values[1].Groups[2].Value
-    Test-Check 'paused early: the time runs and the split is ahead' ($values[1].Groups[1].Value -eq '1' -and $early -lt $liveSplit -and $splits[0].Groups[1].Value -match 'Portal Entry -\*') "time $early, splits $($splits[0].Groups[1].Value)"
+    Test-Check 'paused early: the time runs and the split is ahead' ($values[1].Groups[1].Value -eq '1' -and $early -lt $liveSplit -and $splits[0].Groups[1].Value -match 'Portal Entry -') "time $early, splits $($splits[0].Groups[1].Value)"
 
     $later = Get-Seconds $values[2].Groups[2].Value
     $shownSplit = Get-Seconds $attempt[1].Groups[1].Value
     Test-Check 'past the split: it shows with the live time' ($later -gt $liveSplit -and $splits[1].Groups[1].Value -match 'Portal Entry x' -and [math]::Abs($shownSplit - $liveSplit) -le 0.05) "time $later, split $shownSplit (live $liveSplit), delta $($attempt[1].Groups[2].Value), $($values[2].Groups[4].Value)"
+
+    # the delta against the PB, the attempt before, as the live attempt had it.
+    $liveDelta = $attempt[0].Groups[2].Value
+    $shownDelta = $attempt[1].Groups[2].Value
+    $deltasRead = $liveDelta -match '^[+-][0-9]' -and $shownDelta -match '^[+-][0-9]'
+    Test-Check 'the split''s delta against the PB is the live one' ($deltasRead -and [math]::Abs((Get-Seconds $shownDelta.TrimStart('+')) - (Get-Seconds $liveDelta.TrimStart('+'))) -le 0.05) "live $liveDelta, watched $shownDelta"
 
     $rewound = Get-Seconds $values[3].Groups[2].Value
     Test-Check 'a seek back takes the split back' ($rewound -lt $liveSplit -and $splits[2].Groups[1].Value -match 'Portal Entry -') "time $rewound, splits $($splits[2].Groups[1].Value)"

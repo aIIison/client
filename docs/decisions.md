@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · A watched demo compares its splits like a live run
+**Decision:** Watching a demo has to show the splits against the comparison picked in Compare
+against (PB, WR, best segments or a board run), the same as a live attempt, coop per-player
+pills included, and stay right through skips and seeks.
+**Means:** #1128: a watched demo's splits are the ones the client wrote into it while recording
+(its Plugin Demo Data timer entries, `demos::recorded_splits`), so they no longer depend on the
+chamber's split set being replayable from positions, which only a set of zones is. A demo the
+client didn't record still has its splits replayed as before.
+
 ### 2026-12-14 · maintainer · The recorded partner plays like p2-practice, with nothing left of the old drive
 **Decision:** After trying the placed partner, the maintainer found it still differed from
 PortalRex's p2-practice and carried many functions it no longer needs. The partner is to match

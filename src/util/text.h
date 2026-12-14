@@ -172,6 +172,10 @@ namespace p2sr {
 		return prefix && starts_without_case( text, prefix, std::strlen( prefix ) );
 	}
 
+	inline bool starts_with( const std::string& text, const char* prefix ) noexcept {
+		return prefix && text.compare( 0, std::strlen( prefix ), prefix ) == 0;
+	}
+
 	inline bool ends_with( const std::string& text, const char* suffix ) noexcept {
 		const std::size_t length = suffix ? std::strlen( suffix ) : 0;
 
