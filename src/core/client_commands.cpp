@@ -387,8 +387,12 @@ namespace p2sr {
 				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
 				return;
 			}
+			// the position a control went to (a seek lands on an aligned tick, #1130).
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
-			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
+			if( done )
+				console_print( "[p2sr] playback: %s %s, at %d\n", command.Arg( 1 ), command.Arg( 2 ), static_cast< int >( playback.position( ) ) );
+			else
+				console_print( "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
 		} );
 		// p2sr_ui_probe <screen> [action]: what clicks on the screen's
 		// elements reach, and a click on the element with that action

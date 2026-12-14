@@ -4,6 +4,8 @@
 #include "demo_positions.h"
 #include "demos.h"
 
+#include <algorithm>
+#include <climits>
 #include <cstring>
 #include <iterator>
 
@@ -24,6 +26,36 @@ namespace p2sr::demos {
 		bool coop_map( const char* map ) noexcept {
 			return std::strncmp( map, "mp_coop", 7 ) == 0;
 		}
+	}
+
+	std::int32_t aligned_parity( std::int32_t first_tick ) noexcept {
+		return odd( first_tick ) ? 1 : 0;
+	}
+
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept {
+		const std::int32_t last = total > 0 ? total : INT32_MAX - 1;
+		std::int32_t       tick = std::clamp( target, 0, last );
+		if( parity < 0 || odd( tick ) == ( parity != 0 ) )
+			return tick;
+
+		tick += direction > 0 ? 1 : -1;
+		if( tick < 0 )
+			return 1;
+
+		return tick > last ? std::max( last - 1, 0 ) : tick;
+	}
+
+	bool begin_jump( start_fix_t& fix, std::int32_t target ) noexcept {
+		const bool started = fix.m_phase == start_phase_t::playing || fix.m_phase == start_phase_t::jumping || ( fix.m_phase == start_phase_t::aligning && fix.m_again );
+		if( !started )
+			return false;
+
+		fix.m_phase  = start_phase_t::jumping;
+		fix.m_again  = true;
+		fix.m_target = target;
+		fix.m_frames = 0;
+		fix.m_tries  = 0;
+		return true;
 	}
 
 	void begin_start_fix( start_fix_t& fix, std::int32_t first_tick ) noexcept {
@@ -105,6 +137,29 @@ namespace p2sr::demos {
 			if( !wrong && fix.m_again ) {
 				fix.m_again = false;
 				return start_action_t::realigned;
+			}
+			return start_action_t::none;
+
+		case start_phase_t::jumping:
+			if( frame.m_skipping )
+				return start_action_t::none;
+			// on the target (a reload starts there, a skip ahead stops there):
+			// let go on a held single tick onto the wrong parity. the command
+			// acts a frame late, so that frame still plays one tick, onto an
+			// aligned one, and the pairs run on from it. paused, held until
+			// the demo runs on.
+			if( frame.m_tick >= fix.m_target && frame.m_tick <= fix.m_target + seek_jump ) {
+				if( moved != 1 || !wrong )
+					return start_action_t::none;
+				fix.m_phase = start_phase_t::playing;
+				fix.m_again = false;
+				return start_action_t::landed;
+			}
+			// never got there (the jump didn't run): let go after a while.
+			if( fix.m_still == 0 && ++fix.m_frames > start_hold_frames ) {
+				fix.m_phase = start_phase_t::playing;
+				fix.m_again = false;
+				return start_action_t::release;
 			}
 			return start_action_t::none;
 
@@ -232,6 +287,13 @@ namespace p2sr::demos {
 			m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
 	}
 
+	void DemoStart::jump( std::int32_t tick ) {
+		if( !m_sources.m_engine || !begin_jump( m_fix, tick ) || m_held )
+			return;
+
+		act( start_action_t::hold, tick );
+	}
+
 	void DemoStart::release( ) {
 		if( !m_held )
 			return;
@@ -261,6 +323,11 @@ namespace p2sr::demos {
 		case start_action_t::finish:
 			console_detail( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
 			started( tick );
+			break;
+		case start_action_t::landed:
+			release( );
+			block( false );
+			console_detail( "[p2sr] demo: jumped to tick %d, aligned from the next\n", static_cast< int >( tick ) );
 			break;
 		case start_action_t::realigned:
 			console_detail( "[p2sr] demo: aligned again by tick %d\n", static_cast< int >( tick ) );

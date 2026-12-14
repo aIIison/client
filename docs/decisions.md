@@ -33,6 +33,18 @@ were early. They must use the same timing as the ghost, from one shared helper, 
 robot; the ghost and `boards::replay_demo` both read through it. `docs/re/ghost.md` says so;
 `tests/game/board_coop_demo_splits.cfg` checks the pace against the Buttons WR from its demo.
 
+### 2026-12-14 · maintainer · Demo jumps land only on ticks that play in step
+**Decision:** In a demo that plays its ticks in pairs (single player with alternate ticks), every
+jump the playback controls make (skip forward or back, the seek bar, a seek to a tick, back to the
+start, the frame step) goes only to a tick that plays on the right tick of the pair, rounded in the
+jump's direction and kept inside the demo, and the shown position is that tick. Demos without
+pairs are unchanged.
+**Means:** #1130: the playback controls' jumps are absolute `demo_gototick`s to
+`demos::aligned_tick`, and each holds `sv_alternateticks 0` until the demo runs on an aligned tick
+(`DemoStart::jump`), since the target alone doesn't decide where a jump lands. The frame step moves
+one pair. The start fix (#646) still watches each seek. `docs/re/demo_playback.md`, "Jumps that land aligned". Wiki:
+Demos-and-the-demo-viewer.
+
 ### 2026-12-14 · maintainer · A watched demo compares its splits like a live run
 **Decision:** Watching a demo has to show the splits against the comparison picked in Compare
 against (PB, WR, best segments or a board run), the same as a live attempt, coop per-player
