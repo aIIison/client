@@ -86,8 +86,6 @@ namespace p2sr::settings {
 		    { "ehm_slot", "EHM" },
 		    { "ehm_serial", "EHM" },
 		    { "recorded_partner_robot", "Recorded partner" },
-		    { "recorded_partner_reach", "Recorded partner" },
-		    { "recorded_partner_cue", "Recorded partner" },
 		    { "recorded_partner_pings", "Recorded partner" },
 		    { "recorded_partner_wait", "Recorded partner" },
 		    { "recorded_partner_skip", "Recorded partner" },
