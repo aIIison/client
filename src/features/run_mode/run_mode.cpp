@@ -152,6 +152,13 @@ namespace p2sr::run_mode {
 		return rule.m_whole ? std::floor( value + 0.5f ) : value;
 	}
 
+	float fix_value( const rule_t& rule, float value, float start ) noexcept {
+		if( rule.m_kind == rule_kind_t::range && rule.m_best == rule.m_best )
+			return rule.m_best;
+
+		return nearest_allowed( rule, value, start );
+	}
+
 	bool fixable( const rule_t& rule ) noexcept {
 		return rule.m_kind != rule_kind_t::tickrate;
 	}

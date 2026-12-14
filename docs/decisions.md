@@ -24,6 +24,10 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · The pre-run check sets the best value
+**Decision:** The maintainer asked that a pre-run check fix button set the best value for a run, not the nearest edge of the allowed range. For example, fps_max at 0 was offered 30.
+**Means:** a range rule can name a best value (`rule_t::m_best`): fps_max 999; cl_forwardspeed, cl_backspeed and cl_sidespeed 175; cl_mouselook 1; cl_showpos, developer and mat_fullbright 0. Rules without one (cl_fov, the player's choice) keep the nearest allowed value. Settings whose value is fixed by the rules still get the game's own value.
+
 ### 2026-12-14 · maintainer · Latency and frame pacing work lives on its own branch
 **Decision:** The maintainer wants the lowest input delay and the smoothest frames the client can get. Vendor-specific methods (NVIDIA Reflex, AMD Anti-Lag, Intel XeLL) are wanted alongside a method that works on any GPU.
 **Means:**
