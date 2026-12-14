@@ -1531,8 +1531,58 @@ namespace p2sr::tests {
 			return merged && best && followed && guest && players;
 		}
 
+		// a watched coop demo compares the way a live attempt does (#1128):
+		// the demo's splits, each player's under their own name, give the rows
+		// their deltas against the PB and each player a pill against the same
+		// player in it; a seek back takes them back, one ahead again.
+		bool test_timer_watched_coop( ) {
+			const auto pill = []( const timer::player_pill_t& player, const char* split, std::int32_t ticks, std::int32_t compare ) {
+				return std::strcmp( player.m_split, split ) == 0 && player.m_ticks == ticks && player.m_compare == compare;
+			};
+
+			TempFolder folder{ "timer_watched_coop" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "mp_coop_doors" );
+
+			// the PB: Blue first at the ground.
+			constexpr split_t pb[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 } };
+			rig.start( 1000 );
+			for( const split_t& hit : pb )
+				rig.m_timer.split( hit.m_name, 1000 + hit.m_ticks );
+			rig.stop( 1300, 300, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// the demo's run: Orange first at the ground, ahead of the PB.
+			constexpr split_t     run[]{ { "Ground Orange", 120 }, { "Ground Blue", 139 }, { "Portal", 230 } };
+			timer::watched_run_t watched{ 0, 290, run, 3 };
+			const bool           armed = rig.m_timer.watch( "mp_coop_doors" ) && rig.m_timer.set_watched_run( watched ) && rig.m_timer.pb_ticks( ) == 300;
+			rig.m_state.m_demo_playback = true;
+			rig.frame( 5000 );
+			rig.frame( 5130 );
+			timer::row_players_t ground{ };
+			rig.m_timer.players( "Ground", ground );
+			const bool half = rig.m_timer.split_count( ) == 1 && rig.m_timer.checkpoint_count( ) == 0 && pill( ground.m_players[ 0 ], "Ground Blue", no_time, 141 ) &&
+			                  pill( ground.m_players[ 1 ], "Ground Orange", 120, 149 );
+			rig.frame( 5240 );
+			rig.m_timer.players( "Ground", ground );
+			const bool both = rig.m_timer.checkpoint_count( ) == 2 && rig.m_timer.checkpoints( )[ 0 ].m_pb_delta == -10 && rig.m_timer.checkpoints( )[ 1 ].m_pb_delta == -11 &&
+			                  pill( ground.m_players[ 0 ], "Ground Blue", 139, 141 ) && pill( ground.m_players[ 1 ], "Ground Orange", 120, 149 );
+			rig.frame( 5100 );
+			const bool back = rig.m_timer.split_count( ) == 0 && rig.m_timer.checkpoint_count( ) == 0;
+			rig.frame( 5300 );
+			const bool done = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 290 && rig.m_timer.checkpoint_count( ) == 2 && !rig.m_timer.counts( );
+			if( !( armed && half && both && back && done ) )
+				std::printf( "  armed=%d half=%d both=%d back=%d done=%d\n", armed, half, both, back, done );
+
+			return armed && half && both && back && done;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer checkpoints", test_timer_checkpoints },
+		    { "timer watched coop demo", test_timer_watched_coop },
 		    { "timer player comparison", test_player_comparison },
 		    { "timer row players", test_row_players },
 		    { "timer player segments", test_player_segments },

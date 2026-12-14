@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstring>
 #include <exception>
+#include <sstream>
 #include <system_error>
 #include <vector>
 
@@ -42,6 +43,38 @@ namespace p2sr::demos {
 		}
 
 		return run;
+	}
+
+	std::size_t recorded_splits( const stamp::report_t& report, split_t* splits, std::size_t capacity ) {
+		if( !splits || capacity == 0 )
+			return 0;
+
+		// "<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>" (stamp::timer_text):
+		// a start's fields begin with the timer, a split's are the timer, its
+		// index, the run's time, the segment and the name, which may hold spaces.
+		std::size_t count = 0;
+		for( const stamp::entry_t& entry : report.m_entries ) {
+			const std::size_t utc = entry.m_value.find( " UTC " );
+			if( entry.m_type != stamp::message_timer || utc == std::string::npos )
+				continue;
+
+			std::istringstream fields{ entry.m_value.substr( utc + 5 ) };
+			std::string        timer, name;
+			std::int32_t       index{ }, ticks{ }, segment{ };
+			if( !( fields >> timer ) || timer != "cm" )
+				continue;
+
+			// a new run (a restart in the same demo) begins the splits again.
+			if( starts_with( entry.m_value, "start " ) )
+				count = 0;
+			else if( starts_with( entry.m_value, "split " ) && fields >> index >> ticks >> segment && std::getline( fields >> std::ws, name ) && !name.empty( ) && count < capacity ) {
+				copy_text( splits[ count ].m_name, name );
+				splits[ count ].m_ticks = ticks;
+				++count;
+			}
+		}
+
+		return count;
 	}
 
 	WatchedRun::~WatchedRun( ) {
@@ -143,6 +176,13 @@ namespace p2sr::demos {
 			placed                                    = status != boards::run_status_t::unreadable;
 			if( status != boards::run_status_t::ready )
 				count = 0;
+
+			// the splits the client recorded are the run's own, whatever the
+			// split set: they win over the replay's.
+			stamp::report_t   report;
+			const std::size_t recorded = stamp::read_file( m_path, report ) ? recorded_splits( report, m_splits.data( ), m_splits.size( ) ) : 0;
+			if( recorded > 0 )
+				count = recorded;
 
 			// a coop demo starts long before its run and ends with it, and the
 			// partner's has the same server ticks: they say where the run started.
