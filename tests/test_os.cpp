@@ -384,7 +384,7 @@ namespace p2sr::tests {
 		// mouse report is read whole, and a record that doesn't fit stops it.
 		bool test_raw_input_records( ) {
 			for( const std::uint32_t header : { os::raw_input::header_size, os::raw_input::header_size_wow64 } ) {
-				raw_buffer_t buffer{ header };
+				raw_buffer_t buffer{ header, { }, 0 };
 				buffer.mouse( 3, -4 );
 				buffer.add( 1, 16, 0, 0, 0, 0 );
 				buffer.mouse( -2147483647 - 1, 2147483647, os::raw_input::left_down | os::raw_input::wheel, -120 );
@@ -411,7 +411,7 @@ namespace p2sr::tests {
 				mice = 0;
 				if( os::for_each_raw_mouse( buffer.m_bytes.data( ), buffer.m_bytes.size( ) - 4, buffer.m_count, header, count ) != 4 || mice != 2 )
 					return false;
-				raw_buffer_t        liar{ header };
+				raw_buffer_t        liar{ header, { }, 0 };
 				const std::uint32_t short_size{ 8 };
 				liar.mouse( 1, 1 );
 				liar.put( 4, &short_size, 4 );
