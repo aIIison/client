@@ -306,6 +306,19 @@ namespace p2sr::settings {
 		return m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, sizeof( tag ) ) : 0;
 	}
 
+	bool SettingsModel::has_rows( const char* owner ) const {
+		if( !owner || !owner[ 0 ] || std::strcmp( owner, client_owner ) == 0 )
+			return false;
+
+		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+			const setting_info_t* info = m_config.info( setting );
+			if( info && info->m_owner && std::strcmp( info->m_owner, owner ) == 0 && listed( *info ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	std::vector< std::string > SettingsModel::sections_of( const std::string& owner ) const {
 		// in the order their first setting was added.
 		std::vector< std::string > sections;
@@ -354,7 +367,7 @@ namespace p2sr::settings {
 
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		std::vector< section_key_t > keys;
-		// Mod settings: each mod with rows, by id.
+		// Mods: each mod with rows, by id.
 		if( layout == mods_page ) {
 			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 				const setting_info_t* info = m_config.info( setting );
@@ -434,13 +447,15 @@ namespace p2sr::settings {
 			return;
 		}
 
-		// every section of the page under its heading; on Mod settings each
-		// mod under its name, with its sections under theirs.
+		// every section of the page under its heading; on Mods each mod (or
+		// the one shown) under its name, with its sections under theirs.
 		for( const section_key_t& key : sections_on( m_layouts[ static_cast< std::size_t >( m_page ) ] ) ) {
 			if( m_section_count >= max_sections )
 				break;
 
-			const bool  client  = key.m_owner == client_owner;
+			const bool client = key.m_owner == client_owner;
+			if( !client && !m_owner.empty( ) && key.m_owner != m_owner )
+				continue;
 			const auto  section = static_cast< std::int32_t >( m_section_count );
 			const char* label   = client ? key.m_section.c_str( ) : owner_label( key.m_owner );
 			section_t&  entry   = m_sections[ m_section_count ];
@@ -520,14 +535,15 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	bool SettingsModel::show_page( const char* id ) {
+	bool SettingsModel::show_page( const char* id, const char* owner ) {
 		m_page_id   = id ? id : "";
+		m_owner     = owner ? owner : "";
 		m_selection = { };
 		set_focus( invalid_setting, false );
 		rebuild( );
 		jump( 0, -1, true );
 
-		return m_page >= 0;
+		return m_page >= 0 && m_section_count > 0;
 	}
 
 	bool SettingsModel::select( std::size_t section, bool instant ) {

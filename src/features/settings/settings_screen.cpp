@@ -158,7 +158,7 @@ namespace p2sr::settings {
 		return m_page_screen[ 0 ] && m_ui.showing( m_page_screen );
 	}
 
-	bool SettingsScreen::show_page_rows( const char* id, const page_slot_t* slots, std::size_t count ) {
+	bool SettingsScreen::show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner ) {
 		// the page's own screen shows the rows: an added page's, or the
 		// Session settings panel's (#1079).
 		m_page_screen[ 0 ] = '\0';
@@ -169,7 +169,7 @@ namespace p2sr::settings {
 		if( id && std::strcmp( id, session_page_id ) == 0 )
 			copy_text( m_page_screen, session_screen_id );
 		m_page_model.set_page_slots( slots, count );
-		const bool shown = m_page_model.show_page( id );
+		const bool shown = m_page_model.show_page( id, owner );
 		if( m_handle != invalid_model )
 			m_ui.dirty( m_handle, "page_rows" );
 		return shown;
@@ -235,7 +235,7 @@ namespace p2sr::settings {
 		m_jump_row     = m_model.jump_row( );
 		m_jump_serial  = m_model.jump_serial( );
 		m_jump_instant = m_model.jump_instant( );
-		m_capturing    = m_model.capturing( );
+		m_capturing    = shown_model( ).capturing( );
 
 		m_ui.dirty( m_handle, "rows" );
 		m_ui.dirty( m_handle, "sections" );
@@ -946,28 +946,30 @@ namespace p2sr::settings {
 			screen->m_model.reset( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
+		// a key row binds on the rows that show it: the list's, or a page's
+		// (a mod's keys on Mods, #1150).
 		event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.begin_capture( argument_setting( arguments, count ) );
+			screen->shown_model( ).begin_capture( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
 		event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.clear_key( argument_setting( arguments, count ) );
+			screen->shown_model( ).clear_key( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
 		// its Cancel.
 		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
-			if( screen->m_model.capturing( ) ) {
-				screen->m_model.capture_key( key_from_capture( arguments, count ) );
+			if( SettingsModel& model = screen->shown_model( ); model.capturing( ) ) {
+				model.capture_key( key_from_capture( arguments, count ) );
 				screen->publish( );
 			}
 		} );
 		event( "cancel", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
-			screen->m_model.cancel_capture( );
+			screen->shown_model( ).cancel_capture( );
 			screen->publish( );
 		} );
 		// Escape clears a search, or else leaves the screen; a capture takes
@@ -1082,6 +1084,8 @@ namespace p2sr::settings {
 	void SettingsScreen::close( ) {
 		end_search( );
 		m_model.cancel_capture( );
+		if( m_page_model.capturing( ) )
+			m_page_model.cancel_capture( );
 		m_dropdown.close( );
 		m_menu.close( );
 		m_values.close( );

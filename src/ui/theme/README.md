@@ -24,8 +24,9 @@ practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` re
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
 host swap, `warning` something that keeps an attempt from counting, `info` something that only
 keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend,
-`edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder` and
-`chevron-up` / `chevron-down` (move) a row's action. A new meaning gets a new icon.
+`edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder`,
+`reload` (read files again: Modpacks' Reload) and `chevron-up` / `chevron-down` (move) a row's
+action; `sliders` beside a row opens that row's settings (a mod's, on Mods). A new meaning gets a new icon.
 
 A row's plain-verb actions are ghost icon buttons (`.button.small.icon-button.ghost`, 24dp with
 a 16dp icon, see the board rows) with a tip naming the action and its key; a destructive one adds

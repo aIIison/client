@@ -12,11 +12,12 @@
 		one scrolling list, as on the settings list (#902): each
 		sub-section's block carries spy-section, and the scroll-spy element
 		scrolls to the one picked (jump_*) and reports the one the scroll
-		shows (spied), which the highlight (subsection) follows. Reload reads the folders
+		shows (spied), which the highlight (subsection) follows. Reload (an
+		icon button, #1150) reads the folders
 		again and reloads what changed in the running game, then the level (#503); busy is true
 		while it reads or waits to apply. watch is the "Apply changes on
 		their own" switch above the list (#417): watch() turns it over. Open
-		folder shows the modpacks folder. The notice says why modpacks are
+		modpacks folder shows it. The notice says why modpacks are
 		off, or what the last change did. The navigation is Settings' own
 		(SettingsScreen::bind_navigation) and the bar has its search
 		(bind_search), bound into this model. The keyboard's row (focus: 0
@@ -64,8 +65,8 @@
 		<div class="settings-main">
 			<div class="settings-bar">
 				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
-				<div class="button small" data-class-disabled="busy" data-event-click="reload()">Reload</div>
-				<icon-button class="button small icon-button ghost" data-event-click="open_folder()" tip="Open folder"><img src="../../theme/icons/folder.tga"/></icon-button>
+				<icon-button class="button small icon-button ghost" data-class-disabled="busy" data-event-click="reload()" tip="Reload"><img src="../../theme/icons/reload.tga"/></icon-button>
+				<icon-button class="button small icon-button ghost" data-event-click="open_folder()" tip="Open modpacks folder"><img src="../../theme/icons/folder.tga"/></icon-button>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 			</div>
 			<div class="settings-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>

@@ -231,9 +231,10 @@ namespace p2sr::settings {
 
 		// the client's rows on the game's own pages (#1064): the sections the
 		// layout puts on Video, Audio or Controls (layout_page_t::m_game),
-		// which that page's document shows after the game's options in the
-		// list's own row markup (screens/settings/settings_row.rml), bound
-		// into this "settings" model as "page_rows". Every event of those
+		// which that page's document shows after the game's options, and a
+		// mod's on Mods (#1150), in the list's own row markup
+		// (screens/settings/settings_row.rml), bound into this "settings"
+		// model as "page_rows". Every event of those
 		// rows is the list's own: their menu, binds, dropdown and value
 		// bar are the same. The page owns the keyboard's focus and the
 		// highlight and hands them over (focus_page_row, highlight_page_row,
@@ -244,8 +245,12 @@ namespace p2sr::settings {
 		// shows (page_slot_t): after one of the page's own sections with the
 		// same name, under that section's heading, or after them all.
 		// page_entries lists them for the page's own search and focus order
-		// (SettingsModel::search_entries).
-		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count );
+		// (SettingsModel::search_entries). On Mods, owner (a mod's id) shows
+		// that mod's rows only (#1150); has_rows says whether a mod has any.
+		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
+		bool has_rows( const char* owner ) const {
+			return m_page_model.has_rows( owner );
+		}
 		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );

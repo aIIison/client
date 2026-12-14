@@ -1017,6 +1017,111 @@ namespace p2sr::tests {
 			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on && found && turned;
 		}
 
+		// a page row of the shown mod's settings, by its label; null for none.
+		const settings::row_t* mod_settings_row( const settings::SettingsScreen& settings, const char* label ) {
+			const settings::SettingsModel& rows = settings.page_model( );
+			for( std::size_t index = 0; index < *rows.row_count( ); ++index ) {
+				if( std::strcmp( rows.rows( )[ index ].m_label, label ) == 0 )
+					return &rows.rows( )[ index ];
+			}
+			return nullptr;
+		}
+
+		// #1150: a mod's settings on the Mods page instead of a Mod settings
+		// page. The navigation and the settings button open them, a mod
+		// without settings has no button and its navigation entry shows its
+		// row, Back and Esc return to the list, the keys work the rows, and the
+		// search opens the mod's settings at the row it found.
+		bool test_mods_page_settings( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			mods::ModsScreen         screen;
+			if( !settings.install( ) )
+				return false;
+
+			// what the loader adds for a mod's own settings: "jumps" has two, the others none.
+			const setting_id_t shown = config.add( { "jumps_shown", "jumps", "Display", "Show the jumps", "Counts the jumps.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t size  = config.add( { "jumps_size", "jumps", "Display", "Counter size", "How big the count is.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
+			config.add( { "jumps_reset", "jumps", "Binds", "Reset the count", "Starts at zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
+
+			mods::mods_sources_t sources{ };
+			sources.m_ui       = &ui;
+			sources.m_config   = &config;
+			sources.m_settings = &settings;
+			sources.m_folder   = "C:/user data/mods";
+			sources.m_context  = &config;
+			sources.m_status   = []( void* context ) {
+                return sample_status( *static_cast< Config* >( context ) );
+			};
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			// no Mod settings page anywhere in Settings: the list has none, the navigation lists Mods.
+			bool listed = false;
+			for( std::size_t page = 0; page < settings.model( ).page_count( ); ++page )
+				listed = listed || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mod_settings" ) == 0 || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mods" ) == 0;
+			const bool gone = !listed && settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
+
+			// only the mod with settings offers them.
+			const mods::mod_row_t* rows    = screen.rows( );
+			const bool             buttons = rows[ 0 ].m_settings && !rows[ 1 ].m_settings && !rows[ 2 ].m_settings && !screen.open_settings( 1 ) && !screen.open_settings( 2 ) &&
+			                     !screen.open_settings( 9 ) && screen.viewing( ) == -1;
+
+			// the navigation opens them: that mod's rows only, under its sections.
+			screen.pick( 0 );
+			const bool picked = screen.viewing( ) == 0 && mod_settings_row( settings, "Show the jumps" ) && mod_settings_row( settings, "Reset the count" ) &&
+			                    mod_settings_row( settings, "Display" ) && !mod_settings_row( settings, "Show the timer" ) && settings.highlight( ) == -1;
+
+			// Back returns to the list at that mod.
+			screen.back( );
+			const bool back = screen.viewing( ) == -1 && screen.focused( ) == 0 && ui.showing( mods::ModsScreen::screen_id );
+
+			// the settings button does the same; Esc goes back, the ring on the mod.
+			const bool button = screen.open_settings( 0 ) && screen.viewing( ) == 0;
+			screen.key( ui_key::escape );
+			const bool escaped = screen.viewing( ) == -1 && screen.focused( ) == 0 && rows[ 0 ].m_focused && ui.showing( mods::ModsScreen::screen_id );
+
+			// a mod without settings in the navigation: its row, in the list.
+			screen.open_settings( 0 );
+			screen.pick( 1 );
+			const bool row = screen.viewing( ) == -1 && screen.focused( ) == 1 && rows[ 1 ].m_focused;
+
+			// Shift+Enter on the focused mod opens its settings with the keys on
+			// the first row; Left switches it off, Down moves on, Right steps.
+			screen.key( ui_key::up );
+			screen.key( ui_key::enter, true );
+			const bool keyed = screen.viewing( ) == 0 && settings.page_model( ).focused( ) == shown;
+			screen.key( ui_key::left );
+			screen.key( ui_key::down );
+			screen.key( ui_key::right );
+			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size && config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
+			screen.key( ui_key::escape );
+			const bool left = screen.viewing( ) == -1 && ui.showing( mods::ModsScreen::screen_id );
+
+			// the search finds a mod's setting under its name and opens its
+			// settings there, the row highlighted; from the list's page too.
+			settings.set_query( "counter size" );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+			const bool                       found = match && std::strcmp( match->m_label, "Counter size" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) && ui.showing( mods::ModsScreen::screen_id );
+			screen.back( );
+			const bool cleared = settings.highlight( ) == -1;
+			settings.show( -1 );
+			settings.set_query( "show the jumps" );
+			match                = settings.search( ).first_match( );
+			const bool from_list = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && screen.viewing( ) == 0 &&
+			                       settings.highlight( ) == static_cast< std::int32_t >( shown ) && ui.showing( mods::ModsScreen::screen_id ) &&
+			                       !ui.showing( settings::SettingsScreen::screen_id );
+
+			// closing the page leaves a mod's settings.
+			screen.close( );
+			const bool closed = screen.viewing( ) == -1 && !ui.showing( mods::ModsScreen::screen_id );
+			screen.remove( );
+
+			return gone && buttons && picked && back && button && escaped && row && keyed && worked && left && found && cleared && from_list && closed;
+		}
+
 		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
 		bool test_client_ids( ) {
 			const std::vector< std::string >& ids = mods::client_ids( );
@@ -1047,6 +1152,7 @@ namespace p2sr::tests {
 		    { "mod build first party list", test_build_first_party_list },
 		    { "mods screen", test_mods_screen },
 		    { "mods page keys, search and quit", test_mods_page_keys },
+		    { "mods page settings", test_mods_page_settings },
 		};
 	}
 

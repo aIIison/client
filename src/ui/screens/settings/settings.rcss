@@ -247,6 +247,28 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	color: #B4B9C1;
 }
 
+/* Settings' own bars (the value bar, a key capture) on a page with its
+   own model (Video's client rows, a mod's settings on Mods): a layer over
+   the page's bar, in the settings model, that takes no clicks itself. */
+.bar-layer {
+	position: absolute;
+	top: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	right: 0dp;
+	pointer-events: none;
+}
+
+.bar-layer .value-bind,
+.bar-layer .key-capture {
+	pointer-events: auto;
+}
+
+.bar-layer .value-bind.hidden,
+.bar-layer .key-capture.hidden {
+	pointer-events: none;
+}
+
 .key-capture-text {
 	flex: 1 1 auto;
 }

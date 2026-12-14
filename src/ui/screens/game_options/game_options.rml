@@ -101,25 +101,6 @@
 			opacity: 0;
 		}
 
-		/* Settings' value bar for those rows lies over the bar as the page's
-		   own does; the layer under it takes no clicks. */
-		.bar-layer {
-			position: absolute;
-			top: 0dp;
-			bottom: 0dp;
-			left: 0dp;
-			right: 0dp;
-			pointer-events: none;
-		}
-
-		.bar-layer .value-bind {
-			pointer-events: auto;
-		}
-
-		.bar-layer .value-bind.hidden {
-			pointer-events: none;
-		}
-
 		/* a key row: each key with its own remove, then add and clear. */
 		.key-chip {
 			display: inline-block;

@@ -57,9 +57,11 @@ namespace p2sr::sandbox {
 				options.m_menu = true;
 			else if( argument == "--invite" )
 				options.m_invite = true;
-			else if( argument == "--mods" )
+			else if( argument == "--mods" ) {
 				options.m_mods = true;
-			else if( argument == "--modpacks" )
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
+					options.m_mods_view = arguments[ ++index ];
+			} else if( argument == "--modpacks" )
 				options.m_modpacks = true;
 			else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
@@ -335,7 +337,7 @@ namespace p2sr::sandbox {
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_mods.start( ) )
+			if( !m_settings.install( ) || !m_mods.start( m_options.m_mods_view ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_modpacks ) {
 			add_sample_settings( m_config );
