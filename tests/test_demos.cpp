@@ -1497,8 +1497,34 @@ namespace p2sr::tests {
 			play( true, 3 );
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_path == single && started.m_tick == 3;
-			// #1130: its jumps land on the first packet tick's parity (2: even).
+			// #1130: its jumps aim at the first packet tick's parity (2: even).
 			aligned = aligned && start.seek_parity( ) == 0;
+
+			// #1130: a jump holds from the moment it's asked for until the demo
+			// runs on from its target onto an aligned tick, a tick a frame.
+			start.jump( 300 );
+			bool jumped = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
+			play( true, 5 );    // the command acts a frame late
+			play( true, 300 );  // there, by the skip
+			play( true, 301 );  // one tick on: aligned, still held
+			jumped = jumped && engine.m_alternate == "0";
+			play( true, 302 );  // one more onto the wrong tick: the next is aligned
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			// landed on the wrong parity, then paused: held until it runs on.
+			start.jump( 400 );
+			play( true, 400 );
+			play( true, 400 );
+			play( true, 400 );
+			jumped = jumped && engine.m_alternate == "0";
+			play( true, 401 );
+			play( true, 402 );
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked;
+			// a jump that never gets there lets go after start_hold_frames.
+			start.jump( 900 );
+			for( std::uint32_t index = 0; index <= demos::start_hold_frames; ++index )
+				play( true, 405 + static_cast< std::int32_t >( index ) * 2 );
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			play( false, 0, true );
 
 			// #646: a seek lands on the other tick: the same hold, the demo's
 			// commands with it, and it doesn't start again.
@@ -1567,7 +1593,7 @@ namespace p2sr::tests {
 			if( !( aligned && sought && stopped && unaligned && replaced && pairless && removed ) )
 				std::printf( "  sought=%d aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", sought, aligned, stopped, unaligned, replaced, pairless, removed,
 				             static_cast< unsigned >( engine.m_commands.size( ) ) );
-			return aligned && sought && stopped && unaligned && replaced && pairless && removed;
+			return aligned && jumped && sought && stopped && unaligned && replaced && pairless && removed;
 		}
 
 		// #548: which of a demo's commands are blocked. names match without

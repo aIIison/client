@@ -248,6 +248,8 @@ namespace p2sr::boards {
 		char               command[ 64 ];
 		const std::int32_t tick = demos::aligned_tick( target, direction, seek_parity( ), m_total );
 		format_seek_command( tick, false, pause, command, sizeof( command ) );
+		if( m_sources.m_jumping )
+			m_sources.m_jumping( m_sources.m_context, tick );
 		if( !run( command ) )
 			return false;
 

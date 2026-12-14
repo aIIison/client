@@ -307,9 +307,15 @@ goes back to its earlier value. The demo's own console commands are held while t
 
 Issue #1130: a seek in a single-player demo could land on the other tick of a pair, so the demo
 played choppy until the start fix (#646) held a tick again, and the shown position was off by one.
-Now every jump of the playback controls (the seek bar, -5 s / +5 s, Start, a seek to a tick and the
-frame step) is an absolute `demo_gototick` to a tick of the first packet tick's parity, rounded in
-the jump's direction and kept inside the demo (`demos::aligned_tick`). No new signature.
+Where a jump lands turned out not to follow from its target alone (below), so every jump of the
+playback controls (the seek bar, -5 s / +5 s, Start, a seek to a tick and the frame step) now holds
+`sv_alternateticks 0` from the moment it is asked for (`DemoStart::jump`): the demo plays one tick a
+frame from the tick it lands on. `ClientCmd_Unrestricted` acts a frame late, so the frame after the
+release still plays one held tick (seen in game: let go on aligned tick 305, the next frames showed
+306, 308, …). The hold therefore lets go on a held tick onto the wrong parity, and that last held
+tick steps onto an aligned one. The jump itself is an absolute `demo_gototick` to a tick of the first
+packet tick's parity, rounded in the jump's direction and kept inside the demo
+(`demos::aligned_tick`), so a paused jump shows the tick the demo plays on from. No new signature.
 
 - **Module:** `engine.dll` (SHA-256 `a9c3aa41…d713f`, the build installed at the time of #1130).
 - **Functions (REA, Ghidra 12.1):**
@@ -329,19 +335,19 @@ the jump's direction and kept inside the demo (`demos::aligned_tick`). No new si
   frames on odd ticks):** after an unpaused `demo_gototick T 0 0` the frames show `T+1, T+3, …`:
   forward to 120, 360, 480 and 600 played on odd ticks; forward to 181, 301, 421, 541 and 661 played
   on even ones and the fix held a tick again; back (a reload) to 200 played odd, to 151 and 503
-  even. So a target of the first packet tick's parity plays aligned. Two of 16 jumps didn't follow
-  it (forward to 240 and to 500, each right after the fix had held a tick), so the fix still
-  watches every seek. Paused seeks showed the target or the tick after it, depending on the pairs
-  before.
-- **Used by:** `src/features/demos/demo_start.*` (`aligned_parity`, `aligned_tick`,
-  `DemoStart::seek_parity`, which is -1 when the demo doesn't play in pairs) and
-  `src/features/boards/playback.cpp` (`PlaybackControls::jump`). Coop demos and a game with
+  even. A later run with every target on the first packet tick's parity still landed out of step
+  on 4 of 8 jumps (forward to 400, back to 150, 200 and 320), so the landing depends on how the
+  engine's frames fall around the skip too. Paused seeks showed the target or the tick after it.
+  Hence the hold above; the start fix (#646) still watches every seek after it lets go.
+- **Used by:** `src/features/demos/demo_start.*` (`aligned_parity`, `aligned_tick`, `begin_jump`,
+  the `jumping` phase, `DemoStart::seek_parity`, which is -1 when the demo doesn't play in pairs, and
+  `DemoStart::jump`) and `src/features/boards/playback.cpp` (`PlaybackControls::jump`). Coop demos and a game with
   `sv_alternateticks 0` keep the relative skips and the one-tick frame step.
 - **Confidence:** static (REA) for the skip's stop; observed in game for the parity.
 - **Status:** Windows done. Linux `unverified: needs the Linux binaries` (the same tick logic is
   expected; `tests/game/demo_seek_parity.ps1` checks it).
-- **Risks:** a jump right after the fix held a tick may still land on the other parity; the fix
-  then holds again as before.
+- **Risks:** a jump that never reaches its target lets the hold go after `start_hold_frames`
+  frames; a paused jump stays held (one tick a frame) until the demo runs on.
 
 ### Coop demos play evenly
 

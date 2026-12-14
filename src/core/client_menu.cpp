@@ -150,6 +150,7 @@ namespace p2sr {
 		playback_sources.m_starting        = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
 		playback_sources.m_demo_tick       = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		playback_sources.m_seek_parity     = member_callback< &Client::m_demo_start, &demos::DemoStart::seek_parity >;
+		playback_sources.m_jumping         = member_callback< &Client::m_demo_start, &demos::DemoStart::jump >;
 		playback_sources.m_other_side      = member_callback< &Client::m_boards, &boards::Boards::other_side >;
 		playback_sources.m_switch_side     = member_callback< &Client::m_boards, &boards::Boards::switch_side >;
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;

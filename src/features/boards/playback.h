@@ -81,6 +81,10 @@ namespace p2sr::boards {
 			// (demos::DemoStart::seek_parity, #1130): 0 even, 1 odd, -1 any.
 			// null: any.
 			std::int32_t ( *m_seek_parity )( void* context ){ };
+			// a jump to tick is about to run (demos::DemoStart::jump), in a demo
+			// with a parity: it plays one tick a frame until it runs on aligned.
+			// null: nothing to tell.
+			void ( *m_jumping )( void* context, std::int32_t tick ){ };
 			// the coop partner's side of the playing run (Boards::other_side,
 			// switch_side), asked for again when the revision moves. null: no demo
 			// has one.
@@ -200,10 +204,10 @@ namespace p2sr::boards {
 		// jump's direction (demos::aligned_tick).
 		bool         jump( std::int32_t target, std::int32_t direction, bool pause );
 		std::int32_t seek_parity( ) const;
-		void publish( );
-		void read_side( );
-		void take_demo( );
-		void bar_changed( );
+		void         publish( );
+		void         read_side( );
+		void         take_demo( );
+		void         bar_changed( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 

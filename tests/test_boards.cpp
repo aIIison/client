@@ -1751,6 +1751,7 @@ namespace p2sr::tests {
 				std::string  m_commands;
 				std::int32_t m_parity{ 0 };
 				std::int32_t m_demo_tick{ 0 };
+				std::int32_t m_jumped{ -1 };
 			} context;
 			Ui                                  ui;
 			Events                              events;
@@ -1768,6 +1769,9 @@ namespace p2sr::tests {
 			};
 			sources.m_demo_tick = []( void* context ) {
 				return static_cast< context_t* >( context )->m_demo_tick;
+			};
+			sources.m_jumping = []( void* context, std::int32_t tick ) {
+				static_cast< context_t* >( context )->m_jumped = tick;
 			};
 			if( !controls.install( sources ) )
 				return false;
@@ -1792,7 +1796,7 @@ namespace p2sr::tests {
 			// Right from 121 is 421 forward: 422. Left from there 122 back: 122.
 			context.m_commands.clear( );
 			controls.key( ui_key::right );
-			const bool ahead = context.m_commands == "demo_gototick 422 0 0;" && controls.position( ) == 422;
+			const bool ahead = context.m_commands == "demo_gototick 422 0 0;" && controls.position( ) == 422 && context.m_jumped == 422;
 			controls.key( ui_key::left );
 			const bool back = context.m_commands == "demo_gototick 422 0 0;demo_gototick 122 0 0;" && controls.position( ) == 122;
 

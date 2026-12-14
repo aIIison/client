@@ -3,8 +3,10 @@
 # (#1130): runs tests/game/demo_seek_parity.cfg through scripts/game_test.ps1
 # with a user data folder of its own, then checks the run's console.log. The
 # demo's first packet tick says which parity its frames show once aligned;
-# every jump's target has the first packet tick's parity, the frames after it
-# show the aligned one, and the start fix never has to hold a tick again.
+# every jump aims at the first packet tick's parity, plays a tick a frame from
+# its target until it runs on aligned (the "jumped ... aligned" line), the
+# frames after that show the aligned parity, and the start fix never has to
+# hold a tick again.
 # Exit code 0 when every check passed.
 #
 #   powershell -NoProfile -File tests/game/demo_seek_parity.ps1
@@ -60,7 +62,7 @@ $current = $null
 foreach ($line in $lines) {
     $control = [regex]::Match($line, '\[p2sr\] playback: (seek_to -?\d+|seek -?\d+|restart|step) *, at (\d+)')
     if ($control.Success) {
-        $current = [pscustomobject]@{ Name = $control.Groups[1].Value; Target = [int]$control.Groups[2].Value; Frames = @(); Again = $false }
+        $current = [pscustomobject]@{ Name = $control.Groups[1].Value; Target = [int]$control.Groups[2].Value; Frames = @(); Again = $false; Landed = $false }
         $jumps += $current
         continue
     }
@@ -68,20 +70,23 @@ foreach ($line in $lines) {
     $state = [regex]::Match($line, '\[p2sr\] playback: showing, position (\d+) of')
     if ($state.Success) { $current.Frames += [int]$state.Groups[1].Value }
     if ($line -match '\[p2sr\] demo: aligned again by tick') { $current.Again = $true }
+    if ($line -match '\[p2sr\] demo: jumped to tick \d+, aligned') { $current.Landed = $true }
 }
 
 Test-Check 'every jump ran' ($jumps.Count -eq 9) "$($jumps.Count) jumps"
 foreach ($jump in $jumps) {
     $frames = $jump.Frames
     $targetOk = ($jump.Target % 2) -eq $targetParity
-    # the frames after it: a paused frame step shows its own tick; playing, the
-    # demo shows the aligned parity.
+    # the frames after it: a paused frame step shows its own tick (and stays
+    # held until the demo runs on); playing, the first frames may be the held
+    # ticks, then the aligned parity.
     if ($jump.Name -eq 'step') {
-        $framesOk = $frames.Count -ge 1 -and ($frames[-1] -eq $jump.Target -or ($frames[-1] % 2) -eq $framesParity)
+        $framesOk = $frames.Count -ge 1 -and $frames[-1] -eq $jump.Target
     } else {
-        $framesOk = $frames.Count -ge 2 -and @($frames | Where-Object { ($_ % 2) -ne $framesParity }).Count -eq 0
+        $framesOk = $jump.Landed
+        $framesOk = $framesOk -and $frames.Count -ge 6 -and @($frames | Select-Object -Skip 4 | Where-Object { ($_ % 2) -ne $framesParity }).Count -eq 0
     }
-    Test-Check "$($jump.Name) lands aligned" ($targetOk -and $framesOk -and -not $jump.Again) "to $($jump.Target), frames $($frames -join ' '), held again $($jump.Again)"
+    Test-Check "$($jump.Name) lands aligned" ($targetOk -and $framesOk -and -not $jump.Again) "to $($jump.Target), frames $($frames -join ' '), landed $($jump.Landed), held again $($jump.Again)"
 }
 
 if ($failed) {

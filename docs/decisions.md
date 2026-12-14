@@ -30,9 +30,10 @@ jump the playback controls make (skip forward or back, the seek bar, a seek to a
 start, the frame step) goes only to a tick that plays on the right tick of the pair, rounded in the
 jump's direction and kept inside the demo, and the shown position is that tick. Demos without
 pairs are unchanged.
-**Means:** #1130: `demos::aligned_tick` and `DemoStart::seek_parity`; the playback controls'
-jumps are absolute `demo_gototick`s there, and the frame step moves one pair. The start fix (#646)
-still watches each seek. `docs/re/demo_playback.md`, "Jumps that land aligned". Wiki:
+**Means:** #1130: the playback controls' jumps are absolute `demo_gototick`s to
+`demos::aligned_tick`, and each holds `sv_alternateticks 0` until the demo runs on an aligned tick
+(`DemoStart::jump`), since the target alone doesn't decide where a jump lands. The frame step moves
+one pair. The start fix (#646) still watches each seek. `docs/re/demo_playback.md`, "Jumps that land aligned". Wiki:
 Demos-and-the-demo-viewer.
 
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
