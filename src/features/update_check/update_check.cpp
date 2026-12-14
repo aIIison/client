@@ -47,7 +47,7 @@ namespace p2sr::update_check {
 		// the three Updates rows, all on by default. pre-releases count
 		// until the first full release is out (#1028).
 		const setting_info_t rows[]{
-		    { setting_name, "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { setting_name, "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { prereleases_setting, "client", "Updates", "Include pre-releases",
 		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { install_setting, "client", "Updates", "Install updates automatically",

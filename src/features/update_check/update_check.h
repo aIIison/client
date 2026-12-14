@@ -23,7 +23,7 @@ namespace p2sr {
 	}
 }
 
-// the update check (#385) and automatic updates (#1028): at most once a day,
+// the update check (#385) and automatic updates (#1028): at every start,
 // on the leaderboard's network worker, the client reads the releases and
 // picks the newest (pre-releases too when the player allows them). When it is
 // newer than the client and signed, and the player lets updates install
@@ -45,9 +45,6 @@ namespace p2sr::update_check {
 	// the only place a package is downloaded from: the repo's release assets
 	// (os::http_get follows GitHub's redirect to its asset host).
 	inline constexpr const char* assets_prefix{ "https://github.com/aIIison/client/releases/download/" };
-
-	// how often the check goes online at most.
-	inline constexpr std::int64_t check_interval{ 24 * 60 * 60 };
 
 	// a release's checksums, and their signature: the release key's Ed25519
 	// signature (demos/demo_signature.h) over signature_prefix followed by
@@ -110,7 +107,7 @@ namespace p2sr::update_check {
 
 	struct check_result_t {
 		update_state_t m_state{ update_state_t::dev };
-		bool           m_checked{ };       // went online this time; false within check_interval of the last check
+		bool           m_checked{ };       // went online this time; false when cancelled first
 		bool           m_notify{ };        // newer, and the toast for m_latest hasn't shown yet
 		bool           m_staged_now{ };    // m_latest was downloaded and staged this time: its toast
 		bool           m_updated{ };       // the boot installed this version at this start
@@ -122,13 +119,10 @@ namespace p2sr::update_check {
 		std::int64_t   m_checked_at{ };    // the last time the check went online, unix seconds; 0 for never
 	};
 
-	// asks m_url for the releases unless it did within check_interval (a
-	// clock set back counts as due), picks the newest and compares it with
+	// asks m_url for the releases, picks the newest and compares it with
 	// m_current. a failed request (offline, a 404 while the repo is private)
-	// counts as the day's check and keeps the last answer known. when the
-	// newest is newer, m_install is set and the release is signed, it is
-	// downloaded and staged (stage_release); a cancelled download doesn't
-	// count as the day's check. reads and writes <user data>/update_check.json,
+	// keeps the last answer known. when the newest is newer, m_install is set
+	// and the release is signed, it is downloaded and staged (stage_release). reads and writes <user data>/update_check.json,
 	// which also remembers the version the toast was shown for, and takes
 	// the boot's word on the last update (boot/boot_update.h). blocking: call
 	// it on a worker. false only when the cache can't be written.
