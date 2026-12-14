@@ -1490,7 +1490,33 @@ stays off and `p2sr_status` says why; a placement the game refuses mid-run stops
 
 ### Before and after
 
-AFTER_TABLE
+Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows, from the
+world records' board demos (Doors 184545/184544, Lasers 67590/67591, Infinifling 160256/160257),
+the same for both builds. "Before" is `main` at bc2a8d7c, "after" this change. Wait for me and Skip
+ahead to me off, the defaults.
+
+| Chamber | WR | Finished before / after | Placement teleports before / after | Hard syncs before / after | Pull-backs before / after (partner, driven player) | Outcomes landed + done for it, before / after | Off where placed a tick before, after |
+|---|---|---|---|---|---|---|---|
+| Doors | 374 | 374 / 374 | 3 / 2 | 0 / none | 0, 0 / none | 4 + 1 / 4 + 1 of 5 | 5.03 units average, 48.2 at most; 2 portal trips |
+| Lasers | 1097 | not finished / 1097 | 1 / 1 | 3 / none | 0, 1 / none | 4 + 2 / 6 + 2 of 8 | 4.45 average, 27.6 at most; 1 portal trip |
+| Infinifling | 631 | 632 / 631 | 2 / 0 | 0 / none | 0, 0 / none | 3 + 0 / 3 + 0 of 3 | 5.00 average, 20.0 at most; 2 portal trips |
+
+All three now finish on the record's tick, Lasers too, which before stopped short of the finish
+within the two minutes. The driven player, steered before, is placed now: its hard syncs (0, 4
+and 2 before) are gone, and it was teleported once in all three runs. "Off" is how far the game
+had the partner from its last placement a tick later; it grows with its speed (the largest at
+flings), about one tick of its own velocity, and stays under 64 units, so it never teleports for
+it. A portal it was placed into takes it through by itself (the portal trips).
+
+**Wait for me and Skip ahead to me** still work placed (one hidden run each, Windows). On Lasers
+with Wait for me on (`tests/game/partner_waits_lasers.cfg`, the driven blue held 300 ticks before
+its portals) the partner waited for blue's portals, 271 and 27 ticks, then for nothing else, and
+the chamber finished in 1397 ticks, the record's 1097 plus the 300. With Skip ahead to me on too
+(`partner_skip_ahead.cfg`) the partner, held 400 ticks at 716, skipped from 717 to 945 while blue
+waited at airlock door 2, and the door opened. Both test scripts now turn their rows on themselves
+(Wait for me is off by default since 2026-12-12, and Settings rows of practice tools can't be
+toggled outside Practice since #1102), and the skip's hold moved past the partner's pickup at
+713, which a skip may not pass (#1026).
 
 ## Build-out steps
 
