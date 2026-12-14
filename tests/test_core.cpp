@@ -172,8 +172,9 @@ namespace p2sr::tests {
 				for( std::size_t other = 0; other < index; ++other )
 					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
 						return false;
-				// verifiers approved every performance fix after #580.
-				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
+				// verifiers approved every performance fix after #580; the raw
+				// mouse thread (#1162) came later and waits for them.
+				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed && index != static_cast< std::size_t >( feature_t::raw_mouse_thread ) )
 					return false;
 				if( info.m_group == feature_group_t::practice && info.m_run_status != run_status_t::practice_only )
 					return false;

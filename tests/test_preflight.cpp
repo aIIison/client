@@ -178,9 +178,12 @@ namespace p2sr::tests {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
-			line_t      lines[ preflight::max_lines ]{ };
+			line_t lines[ preflight::max_lines ]{ };
+			// every row on: the one pending row besides the modpacks, the raw
+			// mouse thread (#1162), gets its own line with a Turn off button.
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "raw_mouse_thread" ) && text_is( lines[ 0 ].m_button, "Turn off" ) &&
+			          lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::raw_mouse_thread );
 
 			setup = stock_setup( bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );

@@ -7,6 +7,7 @@
 #include "fixes_signatures.h"
 #include "game_profile.h"
 #include "os.h"
+#include "platform_signatures.h"
 
 #include <cstdio>
 #include <cstring>
@@ -166,6 +167,10 @@ namespace p2sr {
 		require( m_no_focus_sleep.install( m_modules ), ported.sleep_until_input_slot
 		                                                    ? "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an unfocused game still slows down"
 		                                                    : "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" );
+		// the mouse's raw input on a thread of its own (#1162, Linux #1165).
+		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ), game::portal2_platform_signatures( ).raw_mouse_accumulators_code
+		                                                                     ? "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the mouse itself"
+		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
 		// the voice lines' mix groups at the mixer (#1060).
 		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),
@@ -314,6 +319,7 @@ namespace p2sr {
 		m_viewmodel_shadow.remove( );
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );
+		m_raw_mouse.remove( );
 		m_dialogue_mute.remove( );
 		m_frametime_uncap.remove( );
 		m_ugc_download_guard.remove( );
@@ -400,6 +406,8 @@ namespace p2sr {
 			return m_entity_serials.installed( );
 		case feature_t::no_focus_sleep:
 			return m_no_focus_sleep.installed( );
+		case feature_t::raw_mouse_thread:
+			return m_raw_mouse.installed( );
 		case feature_t::dialogue_mute:
 			return m_dialogue_mute.installed( );
 		case feature_t::frametime_uncap:
@@ -451,6 +459,7 @@ namespace p2sr {
 		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
+		m_raw_mouse.set_enabled( on( feature_t::raw_mouse_thread ) );
 		const bool dialogue_muted = m_dialogue_mute.enabled( );
 		m_dialogue_mute.set_enabled( on( feature_t::dialogue_mute ) );
 		if( m_dialogue_mute.enabled( ) != dialogue_muted )
@@ -554,6 +563,17 @@ namespace p2sr {
 		case feature_t::no_focus_sleep:
 			std::snprintf( out, size, "%llu waits skipped", static_cast< unsigned long long >( m_no_focus_sleep.skipped_count( ) ) );
 			break;
+		case feature_t::raw_mouse_thread: {
+			const os::RawInputThread& thread = m_raw_mouse.thread( );
+			if( !m_raw_mouse.running( ) && thread.problem( ) ) {
+				std::snprintf( out, size, "off: %s", thread.problem( ) );
+				break;
+			}
+			std::snprintf( out, size, "%llu reports in %llu batches, %llu reads, legacy %s, game had 0x%x%s, %llu reclaims", static_cast< unsigned long long >( thread.reports( ) ),
+			               static_cast< unsigned long long >( thread.batches( ) ), static_cast< unsigned long long >( m_raw_mouse.reads( ) ), thread.legacy_off( ) ? "off" : "on",
+			               static_cast< unsigned >( thread.game_flags( ) ), thread.game_registered( ) ? "" : " (none)", static_cast< unsigned long long >( thread.reclaims( ) ) );
+			break;
+		}
 		case feature_t::occlusion_skip:
 			std::snprintf( out, size, "%llu passes skipped", static_cast< unsigned long long >( m_occlusion_skip.skipped_count( ) ) );
 			break;
