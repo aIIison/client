@@ -27,6 +27,7 @@
 #include "portal2_context.h"
 #include "projected_shadow_cache.h"
 #include "queued_frames.h"
+#include "raw_mouse.h"
 #include "sdk.h"
 #include "shadow_depth_reuse.h"
 #include "steam_logon.h"
@@ -260,6 +261,7 @@ namespace p2sr {
 
 		// the input system's wait for input while the window isn't focused (#563).
 		NoFocusSleep m_no_focus_sleep;
+		RawMouse     m_raw_mouse;
 
 		// the voice lines' mix groups, silenced at the mixer (#1060).
 		MixgroupMute m_dialogue_mute;

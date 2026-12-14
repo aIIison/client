@@ -133,6 +133,8 @@ namespace p2sr {
 		funnel_into_portals,
 		// the voice lines silenced at the mixer, still playing (#1060, appended row)
 		dialogue_mute,
+		// the mouse's raw input read on a client thread (#1162, appended row)
+		raw_mouse_thread,
 
 		count
 	};
@@ -220,6 +222,7 @@ namespace p2sr {
 	    { "chat_takeover", 1, 1, "show coop chat in the client's own chat feed and chat box, in place of the game's: lines fade in and out, the box selects, copies and pastes, and lines the client causes (the recorded partner's name changes) or that only mods read (SourceAutoRecord's sync lines) never show", run_status_t::allowed, feature_group_t::frontend },
 	    { "funnel_into_portals", 1, 1, "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); off, they must line up; switching it off changes gameplay, so runs keep it on", run_status_t::practice_only, feature_group_t::client },
 	    { "dialogue_mute", 0, 1, "silence the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato) and keep other sounds from ducking under them; the lines play on in silence, so scenes, captions and their timing are unchanged and switching it off mid-line brings the rest of the line back", run_status_t::allowed, feature_group_t::client },
+	    { "raw_mouse_thread", 0, 1, "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets the same mouse movement on the same frames, and menus, clicks and the wheel work as before (Windows, with m_rawinput 1)", run_status_t::pending_approval, feature_group_t::performance },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

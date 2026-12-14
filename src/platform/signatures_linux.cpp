@@ -14,6 +14,8 @@ namespace p2sr::game {
 			// height with test/je instead of cmp/je; the two `74 ??` are the
 			// branches the display adjustments NOP.
 			signatures.viewport_commit_skip = "8B 53 08 85 D2 74 ?? 8B 43 0C 85 C0 74 ?? A1 ?? ?? ?? ?? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00";
+			// raw_mouse (#1162) isn't ported: the game reads the mouse through
+			// SDL here, with no window message per report (#1165).
 			return signatures;
 		}
 	}

@@ -77,6 +77,7 @@ namespace p2sr::settings {
 		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
 		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
+		    { feature_t::raw_mouse_thread, "Performance", "Mouse on its own thread", "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. Aiming, clicks and the wheel stay the same, on the same frames." },
 		    { feature_t::newer_dxvk, "Performance", "Newer DXVK" },
 		};
 

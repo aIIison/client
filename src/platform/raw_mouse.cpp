@@ -1,0 +1,163 @@
+#include "raw_mouse.h"
+
+#include "address.h"
+#include "console_commands.h"
+#include "interface_factory.h"
+#include "interfaces/cvar.h"
+#include "interfaces/input_system.h"
+#include "pattern.h"
+#include "platform_signatures.h"
+
+namespace p2sr {
+
+	namespace {
+		// the read that a reclaim may be asked again after: the game's own
+		// sums stay non-zero only for the reads between a re-registration
+		// and the thread taking it back.
+		constexpr std::uint64_t reclaim_interval{ 100 };
+
+		// the slot's function starts with code.
+		bool slot_code( void** vtable, std::size_t slot, const char* code, const Module& module ) noexcept {
+			void** entry = vtable + slot;
+			if( !code || !module.contains( Address{ entry }, sizeof( void* ) ) || !module.contains( Address{ *entry }, 1 ) )
+				return false;
+
+			const pattern::bytes_t bytes = pattern::parse( code );
+			if( bytes.empty( ) || !module.contains( Address{ *entry }, bytes.size( ) ) )
+				return false;
+
+			return pattern::find( Address{ *entry }, bytes.size( ), bytes ) == Address{ *entry };
+		}
+	}
+
+	RawMouse* RawMouse::m_instance{ };
+
+	RawMouse::~RawMouse( ) {
+		remove( );
+	}
+
+	bool RawMouse::install( const portal2_modules_t& modules, sdk::ICvar* cvar ) {
+		const game::platform_signatures_t& game = game::portal2_platform_signatures( );
+		if( m_instance || installed( ) || !modules.m_input_system || !cvar || !game.raw_mouse_accumulators_code )
+			return false;
+
+		auto* input_system = static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
+		if( !input_system || !*input_system )
+			return false;
+
+		// the fields InputSystemMouse names are the ones this build's code
+		// reads and writes (docs/re/raw_mouse.md).
+		void** vtable = *input_system;
+		if( !slot_code( vtable, sdk::IInputSystem::attached_window_slot, game.attached_window_code, modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::set_cursor_icon_slot, game.set_cursor_icon_code, modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::set_mouse_capture_slot, game.set_mouse_capture_code, modules.m_input_system ) ||
+		    !slot_code( vtable, sdk::IInputSystem::raw_mouse_accumulators_slot, game.raw_mouse_accumulators_code, modules.m_input_system ) )
+			return false;
+
+		void** poll = vtable + sdk::IInputSystem::poll_input_state_slot;
+		if( !modules.m_input_system.contains( Address{ poll }, sizeof( void* ) ) || !modules.m_input_system.contains( Address{ *poll }, 1 ) )
+			return false;
+
+		m_raw_input = static_cast< const con_var_t* >( cvar->FindVar( "m_rawinput" ) );
+		if( !m_raw_input )
+			return false;
+
+		m_input        = reinterpret_cast< sdk::InputSystemMouse* >( input_system );
+		m_instance     = this;
+		m_start_failed = false;
+		if( !m_poll.install( poll, reinterpret_cast< void* >( &PollInputState ) ) ||
+		    !m_accumulators.install( vtable + sdk::IInputSystem::raw_mouse_accumulators_slot, reinterpret_cast< void* >( &GetRawMouseAccumulators ) ) ) {
+			remove( );
+			return false;
+		}
+		return true;
+	}
+
+	void RawMouse::remove( ) {
+		stop( );
+		m_wanted = false;
+		m_poll.remove( );
+		m_accumulators.remove( );
+		m_input     = nullptr;
+		m_raw_input = nullptr;
+		if( m_instance == this )
+			m_instance = nullptr;
+	}
+
+	void RawMouse::set_enabled( bool enabled ) {
+		m_wanted = enabled;
+		if( !enabled ) {
+			stop( );
+			m_start_failed = false;
+			return;
+		}
+
+		if( installed( ) && !m_running && !m_start_failed )
+			start( );
+	}
+
+	void RawMouse::start( ) {
+		// the game attaches its window before the first frame; until then the
+		// next read tries again.
+		if( !m_input || !m_input->m_hAttachedWnd )
+			return;
+
+		m_capture      = false;
+		m_running      = m_thread.start( m_input->m_hAttachedWnd, &m_pending );
+		m_start_failed = !m_running;
+	}
+
+	void RawMouse::stop( ) {
+		if( !m_running )
+			return;
+
+		m_thread.stop( );
+		m_running = false;
+		m_capture = false;
+		// what the thread read last is handed to the game at its next read.
+		m_latch.latch( m_pending );
+	}
+
+	void P2SR_THISCALL_HOOK RawMouse::PollInputState( void* self P2SR_EDX ) {
+		RawMouse*  mouse    = m_instance;
+		const auto original = mouse ? mouse->m_poll.previous< poll_fn_t >( ) : nullptr;
+		if( !original )
+			return;
+
+		original( self );
+		if( !mouse->m_running ) {
+			if( mouse->m_wanted && !mouse->m_start_failed )
+				mouse->start( );
+			return;
+		}
+
+		// the reports summed by now count in this read, as the game's own
+		// message pump, which just ran, would have counted their WM_INPUT.
+		mouse->m_latch.latch( mouse->m_pending );
+
+		const sdk::InputSystemMouse& input   = *mouse->m_input;
+		const bool                   capture = raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr, mouse->m_raw_input->value_integer( ) );
+		if( capture != mouse->m_capture ) {
+			mouse->m_capture = capture;
+			mouse->m_thread.set_game_capture( capture );
+		}
+	}
+
+	void P2SR_THISCALL_HOOK RawMouse::GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y ) {
+		RawMouse*  mouse    = m_instance;
+		const auto original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
+		if( !original )
+			return;
+
+		// the game's own sums: reports its window got before the thread took
+		// the mouse, or after the game registered it again.
+		original( self, x, y );
+		++mouse->m_reads;
+		if( mouse->m_running && ( *x || *y ) && mouse->m_reads - mouse->m_reclaim_read >= reclaim_interval ) {
+			mouse->m_reclaim_read = mouse->m_reads;
+			mouse->m_thread.reclaim( );
+		}
+		mouse->m_latch.read( *x, *y );
+	}
+
+}

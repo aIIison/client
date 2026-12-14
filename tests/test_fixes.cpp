@@ -28,9 +28,11 @@
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
+#include "platform_signatures.h"
 #include "plugin_block.h"
 #include "projected_frustum.h"
 #include "qpc.h"
+#include "raw_mouse.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "shadow_depth_reuse.h"
@@ -814,7 +816,11 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 10;
+			// raw_mouse_thread (#1162) is the one performance row that waits
+			// for the verifiers.
+			const auto& raw_mouse = feature_info( feature_t::raw_mouse_thread );
+			return count == std::size( rows ) + 1 && raw_mouse.m_group == feature_group_t::performance && raw_mouse.m_run_status == run_status_t::pending_approval &&
+			       static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 10;
 		}
 
 		// one copy of the layout update as build 23973718 has it (docs/re/fov.md):
@@ -1394,6 +1400,174 @@ namespace p2sr::tests {
 		// #1060: the dialogue mute row: off by default, allowed in runs (#1131),
 		// served by Fixes and in the Audio page's Volume section; its groups
 		// are srconfigs' six.
+		// a small deterministic random source for the raw mouse model below.
+		struct mouse_random_t {
+			std::uint32_t m_state;
+
+			std::uint32_t next( std::uint32_t below ) noexcept {
+				m_state = m_state * 1664525u + 1013904223u;
+				return ( m_state >> 8 ) % below;
+			}
+		};
+
+		// #1162's equality: the deltas the game reads with the thread are the
+		// ones it reads without it, read for read. the stock path adds each
+		// report to the input system's sums when PollInputState's pump
+		// handles its WM_INPUT, and the getter hands the sums out and zeroes
+		// them. with the thread, reports reach the shared sums in batches of
+		// any size, PollInputState latches them and the getter adds them to
+		// the input system's own sums (left over from before the thread). a
+		// random stream of reports, polls and reads, with wrapping deltas,
+		// must give the same value at every read. a batch the thread reads
+		// only after a poll moves to the next poll whole: nothing is lost or
+		// counted twice.
+		bool test_raw_mouse_equality( ) {
+			for( std::uint32_t seed = 1; seed <= 64; ++seed ) {
+				mouse_random_t random{ seed };
+				// stock: the input system's sums.
+				std::int32_t stock_x{ 7 };
+				std::int32_t stock_y{ -3 };
+				// thread: the same leftover sums, the thread's shared sums and
+				// the latch, and the batch the thread is reading.
+				std::int32_t       game_x{ 7 };
+				std::int32_t       game_y{ -3 };
+				os::RawMouseDeltas pending;
+				RawMouseLatch      latch;
+				std::uint32_t      batch_x{ };
+				std::uint32_t      batch_y{ };
+				std::uint32_t      queued_x{ };  // stock: reports waiting for the pump
+				std::uint32_t      queued_y{ };
+				std::uint64_t      total_x{ };
+				std::uint64_t      late_x{ };
+				std::uint64_t      read_x{ };
+				const bool         late_batches = seed % 2 == 0;
+				for( int step = 0; step < 4000; ++step ) {
+					const std::uint32_t what = random.next( 10 );
+					if( what < 6 ) {
+						// a report: big ones too, so the sums wrap.
+						const std::int32_t x = random.next( 8 ) == 0 ? static_cast< std::int32_t >( random.next( 0x7fffffff ) ) : static_cast< std::int32_t >( random.next( 200 ) ) - 100;
+						const std::int32_t y = static_cast< std::int32_t >( random.next( 200 ) ) - 100;
+						queued_x += static_cast< std::uint32_t >( x );
+						queued_y += static_cast< std::uint32_t >( y );
+						batch_x += static_cast< std::uint32_t >( x );
+						batch_y += static_cast< std::uint32_t >( y );
+						total_x += static_cast< std::uint32_t >( x );
+						// the thread ends a batch whenever it likes.
+						if( random.next( 3 ) == 0 ) {
+							pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+							batch_x = batch_y = 0;
+						}
+					} else if( what < 8 ) {
+						// PollInputState: the stock pump handles what is queued; the
+						// thread has read everything before the poll, unless this run
+						// tests batches that arrive late.
+						stock_x = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_x ) + queued_x );
+						stock_y = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_y ) + queued_y );
+						queued_x = queued_y = 0;
+						if( !late_batches || random.next( 2 ) == 0 ) {
+							pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+							batch_x = batch_y = 0;
+						} else {
+							late_x += batch_x != 0;
+						}
+						latch.latch( pending );
+					} else {
+						// the getter.
+						int x = game_x;
+						int y = game_y;
+						game_x = game_y = 0;
+						latch.read( x, y );
+						read_x += static_cast< std::uint32_t >( x );
+						if( !late_batches && ( x != stock_x || y != stock_y ) )
+							return false;
+						stock_x = stock_y = 0;
+					}
+				}
+
+				// what is left: the last poll and read hand out everything.
+				pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+				latch.latch( pending );
+				int x{ };
+				int y{ };
+				latch.read( x, y );
+				read_x += static_cast< std::uint32_t >( x );
+				if( !latch.empty( ) || static_cast< std::uint32_t >( read_x ) != static_cast< std::uint32_t >( total_x + 7 ) || ( late_batches && late_x == 0 ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// the thread takes Windows' legacy mouse messages away only while the
+		// game holds the mouse for mouse look: captured, no cursor, m_rawinput
+		// on. a menu (cursor shown), the console, focus loss (capture
+		// released) or m_rawinput 0 each bring them back.
+		bool test_raw_mouse_capture( ) {
+			if( !raw_mouse_game_capture( true, true, 1 ) || raw_mouse_game_capture( false, true, 1 ) || raw_mouse_game_capture( true, false, 1 ) || raw_mouse_game_capture( true, true, 0 ) ||
+			    raw_mouse_game_capture( false, false, 0 ) )
+				return false;
+
+			// nothing to hook outside the game: install refuses and changes nothing.
+			RawMouse mouse;
+			mouse.set_enabled( true );
+			if( mouse.install( portal2_modules_t{ }, nullptr ) || mouse.installed( ) || mouse.running( ) || mouse.reads( ) != 0 )
+				return false;
+			mouse.set_enabled( false );
+
+			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
+			// (docs/re/raw_mouse.md): Windows has the checks, Linux none (#1165).
+			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
+			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89, 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
+			static constexpr std::uint8_t set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57, 0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
+			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b, 0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
+			const game::platform_signatures_t& ported     = game::portal2_platform_signatures( );
+			const bool                         on_windows = matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
+			                                matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
+			                                matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
+			                                matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+			const bool on_linux = !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code && !ported.raw_mouse_accumulators_code;
+			return on_windows != on_linux;
+		}
+
+		// the row: off by default, waiting for the verifiers, served by Fixes
+		// as a performance row and listed under Performance with its note.
+		bool test_raw_mouse_row( ) {
+			const auto& row = feature_info( feature_t::raw_mouse_thread );
+			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || row.m_group != feature_group_t::performance ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) || !performance_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
+			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
+				return false;
+
+			struct client_t {
+				int value{ -1 };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
+                if( which == feature_t::raw_mouse_thread )
+                    static_cast< client_t* >( context )->value = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok      = rows.install( config, sources );
+			const setting_id_t        setting = config.find( "feature_raw_mouse_thread" );
+			const setting_info_t*     info    = config.info( setting );
+			ok = ok && info && std::strcmp( info->m_section, "Performance" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && !config.toggle( setting );
+
+			// pending approval: the row says so.
+			char note[ 128 ]{ };
+			settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) );
+			ok = ok && note[ 0 ] != '\0' && config.set_toggle( setting, true ) && client.value == 1 && config.set_toggle( setting, false ) && client.value == 0;
+
+			rows.remove( );
+			return ok;
+		}
+
 		bool test_dialogue_mute_row( ) {
 			const auto& row = feature_info( feature_t::dialogue_mute );
 			return row.m_default == 0 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
@@ -2414,6 +2588,9 @@ namespace p2sr::tests {
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
 		    { "fixes_dialogue_mute_row", test_dialogue_mute_row },
+		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
+		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
+		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },
 		    { "fixes_entity_serials", test_entity_serials },
