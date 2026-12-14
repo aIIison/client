@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Faster CI: a compiler cache, Ninja on Windows, RmlUi unity builds
+**Decision:** The maintainer asked for PR CI to take about two minutes instead of about six: a
+compiler cache on both jobs, Ninja on Windows and unity builds for the slow vendored libraries,
+without a cache ever making a build wrong.
+**Means:** (#1156) the `vs2022-x86` preset builds with Ninja and VS 2022's x86 MSVC, locally and in
+CI alike (`scripts/build.ps1` sets up the developer environment); the Build workflow keeps a ccache
+cache keyed on the OS, compiler version and CMake files, refreshed on main by a daily scheduled
+run; releases build without it; RmlUi compiles in unity batches. `docs/releasing.md` ("CI builds
+and the compiler cache") says how it works and how to clear it; `CONTRIBUTING.md`,
+`docs/style.md` and `docs/plan.md` updated.
+
 ### 2026-12-14 · maintainer · The update check runs at every start
 **Decision:** The maintainer asked that the client check for a newer release every time it
 starts, instead of at most once a day.

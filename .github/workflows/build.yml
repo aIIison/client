@@ -5,6 +5,9 @@ name: Build
 # built and packaged by release.yml.
 # Draft PRs, docs-only changes and pushes to branches without a PR don't run it. Merges to
 # main don't rerun what the PR already proved.
+# Both jobs keep a compiler cache (ccache) in the Actions cache (#1156, docs/releasing.md,
+# "The compiler cache"). A PR can only read its own cache and main's, so once a day a run on
+# main refreshes main's; it is a warm build of main, about two minutes a job.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -14,10 +17,21 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
       - 'LICENSE'
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# ccache, through CMake's compiler launcher (Ninja on both OSes). ccache hashes each compile's
+# compiler, full command line, source and headers, so an entry is only ever reused for the same
+# compile; the cache key below only picks which saved cache a run starts from.
+env:
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_BASEDIR: ${{ github.workspace }}
+  CCACHE_MAXSIZE: 500M
 
 concurrency:
   group: p2sr-${{ github.workflow }}-${{ github.ref }}
@@ -41,9 +55,59 @@ jobs:
         shell: pwsh
         run: ./scripts/format.ps1 -Check
 
+      # a pinned ccache release, checked against its SHA-256.
+      - name: Install ccache
+        shell: pwsh
+        run: |
+          $version = '4.14.4'
+          $zip = "$env:RUNNER_TEMP/ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/ccache-$version-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e') { throw 'ccache.zip does not match its SHA-256' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP/ccache-$version-windows-x86_64" >> $env:GITHUB_PATH
+          "CCACHE_DIR=$env:RUNNER_TEMP/ccache" >> $env:GITHUB_ENV
+
+      # the MSVC toolset build.ps1 builds with (VS 2022's default), for the cache key.
+      - name: Compiler version
+        id: compiler
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -version '[17.0,18.0)' -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $tools = (Get-Content "$vs/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt" -TotalCount 1).Trim()
+          "version=msvc-$tools" >> $env:GITHUB_OUTPUT
+
+      # the key: OS, compiler version, the build options (the CMake files) and the run. A run
+      # starts from the newest cache with the same compiler and options, else the same compiler;
+      # never another compiler's.
+      - name: Restore compiler cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-
+
       - name: Build and test
         shell: pwsh
-        run: ./scripts/build.ps1 -Configuration Release
+        run: |
+          ccache --zero-stats
+          ./scripts/build.ps1 -Configuration Release
+
+      # entries this run didn't use for a week go, so a saved cache stays about one build.
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: |
+          ccache --evict-older-than 7d
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   linux:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -57,8 +121,39 @@ jobs:
       - name: Install 32-bit toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang ninja-build gcc-multilib g++-multilib
+          sudo apt-get install -y --no-install-recommends clang ninja-build gcc-multilib g++-multilib ccache
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+
+      # Clang, and the GCC whose 32-bit libstdc++ it builds against, for the cache key.
+      - name: Compiler version
+        id: compiler
+        run: echo "version=clang-$(clang -dumpversion)-gcc-$(gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiler cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-
 
       - name: Build and test
         shell: pwsh
-        run: ./scripts/build.ps1 -Configuration Release
+        run: |
+          ccache --zero-stats
+          ./scripts/build.ps1 -Configuration Release
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: |
+          ccache --evict-older-than 7d
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}

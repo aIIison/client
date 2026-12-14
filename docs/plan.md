@@ -560,7 +560,8 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 7. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (format check, build and
    tests on both OSes) must be green. CI runs only when needed: on ready (non-draft) PRs that
    change code or build files, on release tags and on demand; never on docs-only changes or
-   on main after a merge. Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
+   on main after a merge (a daily run on main only refreshes the compiler cache,
+   [releasing.md](releasing.md#ci-builds-and-the-compiler-cache)). Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
 8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
    it opens a `question` issue and keeps to its scope.
 9. **Everything the humans say is written down.** Every instruction, preference or decision a

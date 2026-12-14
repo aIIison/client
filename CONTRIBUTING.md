@@ -11,15 +11,17 @@ coding agents in parallel. The process below keeps that fast and conflict-free.
 5. Open a small PR that closes exactly one issue.
 
 ## Requirements
-- **Windows:** Visual Studio 2022 (Desktop C++ workload), CMake 3.24 or newer, PowerShell 7 (`pwsh`).
+- **Windows:** Visual Studio 2022 (Desktop C++ workload, with its default C++ CMake tools, which
+  bring Ninja), CMake 3.24 or newer, PowerShell 7 (`pwsh`).
 - **Linux:** Clang (or GCC) with 32-bit multilib support, Ninja, CMake 3.24 or newer, PowerShell 7 (`pwsh`).
 - Portal 2 only for `needs-game` tasks. Most tasks are `headless`.
 - REA (Reverse Engineer Anything) for `needs-re` tasks.
 
 ## Build
 The scripts work the same on both OSes. `build.ps1` picks the preset for your OS
-(`vs2022-x86` or `linux-x86`), builds and runs the tests; pass `-Configuration Debug` for a
-debug build.
+(`vs2022-x86` or `linux-x86`, both Ninja), builds and runs the tests; pass `-Configuration Debug`
+for a debug build. On Windows it sets up Visual Studio 2022's x86 build environment itself, so a
+plain terminal works.
 ```powershell
 pwsh scripts/build.ps1
 pwsh scripts/format.ps1 -Check

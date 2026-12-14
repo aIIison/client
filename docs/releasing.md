@@ -153,6 +153,38 @@ shell, outside the repository:
 key. Demos signed with the old key then read "invalid"; keep a list of old public keys in
 `trusted_keys( )` first if they should still verify.
 
+## CI builds and the compiler cache
+
+The Build workflow (`.github/workflows/build.yml`) and the Release workflow build with
+`scripts/build.ps1`, as a contributor does: Ninja on both OSes, with Visual Studio 2022's x86 MSVC
+on Windows (the script sets up its developer environment) and Clang `-m32` on Linux. RmlUi
+compiles in unity batches (`third_party/CMakeLists.txt`).
+
+The Build workflow compiles through **ccache** on both OSes and keeps the cache in the Actions
+cache (#1156):
+- **The key** is `ccache-<OS>-<compiler version>-<hash of the CMake files>-<run>`. A run starts
+  from the newest cache with the same compiler and CMake files, else the newest with the same
+  compiler; never from another compiler's. A cache can't make a build wrong: ccache hashes each
+  compile's compiler, full command line, source and every header it reads, and reuses an object
+  only for the identical compile. The key only picks which saved cache a run starts from.
+- **Which cache a run sees:** a PR reads its own and main's. CI doesn't run on main after a merge,
+  so a scheduled Build run refreshes main's once a day (a warm build of main, about two minutes a
+  job).
+- **Size:** at most 500 MB per cache (`CCACHE_MAXSIZE`), and each run drops the entries it hasn't
+  used for a week before it saves. GitHub drops caches unused for a week, and the least recently
+  used ones once the repository's 10 GB is full.
+- **Releases don't use it.** The Release workflow builds every tag from scratch, so no cached
+  object goes into a package, and the build that compiles in the demo signing key never writes a
+  cache.
+- **Clearing it:** delete the `ccache-` entries under *Actions > Caches*, or
+  `gh cache list --key ccache-` and `gh cache delete <key>` (`gh cache delete --all` clears every
+  cache). The next run is then a cold build, about as long as one without a cache, and saves a
+  new one. Correctness never needs it; it is for a cache suspected of a problem, or to time a cold
+  build.
+
+Locally, `scripts/build.ps1` uses a compiler cache too when `CMAKE_C_COMPILER_LAUNCHER` and
+`CMAKE_CXX_COMPILER_LAUNCHER` are set to `ccache` in the environment of the first configure.
+
 ## Cutting a release
 
 1. Make sure `main` has what should ship and its CI passed, and that the demo signing key is set
