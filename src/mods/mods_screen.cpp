@@ -138,6 +138,9 @@ namespace p2sr::mods {
 		event( "opened", []( void* context, const char* const*, std::size_t ) {
 			static_cast< ModsScreen* >( context )->opened( );
 		} );
+		event( "left", []( void* context, const char* const*, std::size_t ) {
+			static_cast< ModsScreen* >( context )->m_left = true;
+		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
@@ -209,10 +212,8 @@ namespace p2sr::mods {
 				screen.refresh( );
 				const setting_info_t* info = screen.m_sources.m_config ? screen.m_sources.m_config->info( static_cast< setting_id_t >( item ) ) : nullptr;
 				for( std::size_t index = 0; info && info->m_owner && index < screen.m_count; ++index ) {
-					if( std::strcmp( screen.m_rows[ index ].m_id, info->m_owner ) == 0 ) {
-						screen.m_hold_view = opening;
+					if( std::strcmp( screen.m_rows[ index ].m_id, info->m_owner ) == 0 )
 						return screen.open_settings( static_cast< std::int32_t >( index ), static_cast< setting_id_t >( item ) );
-					}
 				}
 				return false;
 			};
@@ -440,6 +441,7 @@ namespace p2sr::mods {
 		if( m_viewing >= 0 && m_viewing != index )
 			settings->turn_page( m_model );
 		m_viewing = index;
+		m_left    = false;
 		copy_text( m_view_id, row.m_id );
 		copy_text( m_view_name, row.m_name );
 		copy_text( m_view_version, row.m_version );
@@ -499,11 +501,10 @@ namespace p2sr::mods {
 	}
 
 	void ModsScreen::opened( ) {
-		const bool hold = m_hold_view;
-		m_hold_view     = false;
 		refresh( );
-		if( !hold )
+		if( m_left )
 			back( );
+		m_left = false;
 	}
 
 	std::int32_t ModsScreen::page_index( ) const noexcept {

@@ -32,7 +32,8 @@
 		in settings_row.rml) with their menu, binds, dropdown, value bar and
 		key capture (the bar's settings layer); its scroll-spy brings the
 		search's match into view (jump_*), and another mod's rows fade in
-		(turned). The page reads its mods again each time it opens (opened).
+		(turned). The page reads its mods again each time it opens (opened),
+		and starts at the list when it was left (left) since then.
 	-->
 	<style>
 		.mods-notice-text {
@@ -133,7 +134,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>

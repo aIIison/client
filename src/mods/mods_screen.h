@@ -163,7 +163,9 @@ namespace p2sr::mods {
 		static void on_mode( void* context, const mode_changed_event_t& event );
 
 		// the page opened (its document's show): its rows read again, and
-		// it starts at the list unless a mod's settings were asked for.
+		// it starts at the list when it was left since a mod's settings
+		// were opened (the navigation); one asked for as it opens (the
+		// search's match) stays.
 		void opened( );
 		// a key on a mod's settings.
 		void settings_key( std::int32_t key, bool shift );
@@ -191,7 +193,7 @@ namespace p2sr::mods {
 		bool                                 m_can_quit{ };
 		bool                                 m_listening{ };
 		std::int32_t                         m_viewing{ -1 };  // the mod whose settings show; -1 for the list
-		bool                                 m_hold_view{ };   // the page opens on a mod's settings (the search's match)
+		bool                                 m_left{ };        // the page closed since a mod's settings were opened
 		char                                 m_view_id[ 64 ]{ };
 		char                                 m_view_name[ 64 ]{ };
 		char                                 m_view_version[ 24 ]{ };

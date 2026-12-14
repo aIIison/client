@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Mod settings live with the mods; plain actions on Mods and Modpacks are icons
+**Decision:** The maintainer asked for simpler, icon-based actions on the Mods and Modpacks pages,
+and for a mod's settings to sit with the mod instead of on a Settings page of their own. There is
+no Mod settings page any more: the Mods page opens a mod's settings in place of its list, from the
+mod in the navigation, a settings button beside the mod's switch (only on a mod that has settings)
+or Shift+Enter, and Back, Esc or the navigation return to the list. The search still finds those
+rows and opens the mod's settings at them. Modpacks' Reload is an icon button.
+**Means:** #1150. The `mod_settings` layout page is gone; a mod's rows are the `mods` layout page,
+which the Mods page shows one mod at a time through Settings' page rows
+(`SettingsScreen::show_page_rows` with the mod's id). A new `reload` theme icon; the settings
+button uses `sliders`. The mod API and the settings model are unchanged. Wiki: Mods-and-modpacks,
+Settings, Troubleshooting.
+
 ### 2026-12-14 · maintainer · Every watched demo gets its splits, not only the client's own
 **Decision:** The maintainer reported that split comparisons still don't work when watching
 demos the client didn't record (board WRs, older demos). A board run's demo takes its splits from
