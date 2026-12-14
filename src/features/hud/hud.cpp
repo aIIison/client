@@ -1317,12 +1317,17 @@ namespace p2sr::hud {
 	}
 
 	void Hud::update_connection( const game_state_t& state ) {
+		const auto hold = [ this ]( bool held ) {
+			if( held != m_connection_held ) {
+				m_connection_held = held;
+				m_registry.hold( connection_id, held );
+			}
+		};
+
 		// outside coop, and in a demo of it, the element is held hidden and nothing is read.
 		const bool coop = state.m_coop_role != coop_role_t::none && !state.m_demo_playback && m_sources.m_connection;
-		if( coop == m_connection_held ) {
-			m_connection_held = !coop;
-			m_registry.hold( connection_id, m_connection_held );
-		}
+		if( !coop )
+			hold( true );
 		if( !coop || !m_registry.visible( m_connection_index ) ) {
 			m_connection_live = false;
 			return;
@@ -1336,7 +1341,11 @@ namespace p2sr::hud {
 		if( !start && !m_connection.due( m_clock ) )
 			return;
 
-		if( m_connection.show( m_sources.m_connection( m_sources.m_connection_context ), m_clock, start ) )
+		// split screen has no channel to the partner to report (#1133): held
+		// hidden there, and shown again once a reading has one.
+		const coop_connection_t connection = m_sources.m_connection( m_sources.m_connection_context );
+		hold( connection.m_link == coop_link_t::local );
+		if( m_connection.show( connection, m_clock, start ) )
 			push( "connection" );
 	}
 
