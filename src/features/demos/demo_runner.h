@@ -1,6 +1,7 @@
 #pragma once
 
 #include "demo_positions.h"
+#include "demo_values.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -44,10 +45,31 @@ namespace p2sr::demos {
 	// false without the timer.
 	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks, float interval, std::int32_t& tick ) noexcept;
 
-	// a run's demo's positions on the run's own timeline (keep_run): from
-	// its timer's start when by_timer and the demo has it, else placed by
-	// final_ticks. a coop demo's timer is the host's, so final_ticks places
-	// it. false as read_positions_file. reads the whole file: never per frame.
+	// a coop run's demo on the run's own clock (#1132, #1141). A coop demo's
+	// own ticks drift from the server's while the run plays (the game waits
+	// now and then), and it ends some ticks after the finish, so counting
+	// the run's time back from its end put the run 15 to 40 ticks early
+	// (docs/re/ghost.md, "Where a coop run sits in its demo"). Each position
+	// is placed instead at the tick after the last command before its
+	// packet (demo_moment_t::m_command_tick): the packet's server tick on a
+	// host, the client's tick on a guest, the ticks the player's own timer
+	// counts. the run starts at the tick its timer did (timer_start_tick:
+	// the host's demo has the timer in every packet, the guest's now and
+	// then), else final_ticks before the last packet's tick. -1 without
+	// either.
+	std::int32_t coop_run_start( const std::vector< runner_state_t >& states, const std::vector< demo_moment_t >& moments, std::int32_t final_ticks ) noexcept;
+	// the moments from start on as positions on the run's clock: the first
+	// at start (a demo that starts later waits at its first, as keep_run_from).
+	// all of them for a start below 0; none for a start after the demo.
+	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start, std::vector< demo_position_t >& positions );
+
+	// a run's demo's positions on the run's own timeline: a coop demo (it
+	// names its player's robot: recorded_robot) on its commands' ticks from
+	// the run's start (coop_positions); a single player one from its timer's
+	// start (keep_run_from) when by_timer and the demo has it, else placed by
+	// final_ticks (keep_run); a coop one without its timer by final_ticks
+	// too. false as read_positions. reads the whole demo: never per frame.
+	bool read_run_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions );
 	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions );
 
 	// the state at a server tick: the last packet's at or before it; null

@@ -20,6 +20,14 @@ namespace p2sr::demos {
 		constexpr std::int64_t flag_on_ground{ 1 << 0 };
 		constexpr std::int64_t flag_ducking{ 1 << 1 };
 
+		// the run's tick a coop demo's packet shows (#1132): the one after
+		// the last command before it. a host's commands carry the tick of
+		// the packet before (docs/re/coop.md), so this is the packet's own
+		// server tick.
+		std::int32_t run_tick( const demo_moment_t& moment ) noexcept {
+			return moment.m_command_tick + 1;
+		}
+
 		struct reading_t {
 			DemoEntities                   m_entities;
 			std::int32_t                   m_player{ first_player };  // the recording player's entity
@@ -149,28 +157,63 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+	std::int32_t coop_run_start( const std::vector< runner_state_t >& states, const std::vector< demo_moment_t >& moments, std::int32_t final_ticks ) noexcept {
+		const std::int32_t timer = timer_start_tick( states, default_interval_per_tick );
+		if( timer >= 0 )
+			return timer;
+		if( moments.empty( ) || final_ticks <= 0 || moments.back( ).m_command_tick <= 0 )
+			return -1;
+		return run_tick( moments.back( ) ) - final_ticks;
+	}
+
+	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start, std::vector< demo_position_t >& positions ) {
+		// a moment before the player's first command has no tick of the run.
 		positions.clear( );
-		std::string bytes;
-		if( !read_file( path, bytes ) )
-			return false;
+		positions.reserve( moments.size( ) );
+		for( const demo_moment_t& moment : moments ) {
+			if( moment.m_command_tick > 0 )
+				positions.push_back( { run_tick( moment ), moment.m_position } );
+		}
+		if( !positions.empty( ) && start > positions.back( ).m_tick )
+			positions.clear( );
+		else if( start >= 0 )
+			keep_run_from( positions, start );
+	}
 
-		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
-		if( !read_positions( data, bytes.size( ), positions ) )
-			return false;
-
+	bool read_run_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+		positions.clear( );
 		std::vector< runner_state_t > states;
-		std::vector< server_tick_t >  ticks;
-		std::int32_t                  start{ };
+		if( recorded_robot( bytes, size ) != robot_t::none ) {
+			std::vector< demo_moment_t > moments;
+			read_moments( bytes, size, moments );
+			if( moments.empty( ) )
+				return false;
+			if( by_timer )
+				read_runner( bytes, size, states );
+			coop_positions( moments, coop_run_start( states, moments, final_ticks ), positions );
+			return true;
+		}
+
+		if( !read_positions( bytes, size, positions ) )
+			return false;
+
+		std::vector< server_tick_t > ticks;
+		std::int32_t                 start{ };
 		if( by_timer ) {
-			read_runner( data, bytes.size( ), states );
-			read_server_ticks( data, bytes.size( ), ticks );
+			read_runner( bytes, size, states );
+			read_server_ticks( bytes, size, ticks );
 		}
 		if( by_timer && run_start_tick( states, ticks, default_interval_per_tick, start ) )
 			keep_run_from( positions, start );
 		else
 			keep_run( positions, final_ticks );
 		return true;
+	}
+
+	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+		positions.clear( );
+		std::string bytes;
+		return read_file( path, bytes ) && read_run_positions( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), by_timer, final_ticks, positions );
 	}
 
 	const runner_state_t* runner_at( const std::vector< runner_state_t >& states, std::int32_t tick ) noexcept {

@@ -2616,6 +2616,57 @@ namespace p2sr::tests {
 			return many && text_is( text, "Imported from the boards: 1 PB, 1 gold and 1 PB history entry" );
 		}
 
+		// a coop board run's splits from its demo are on the run's own clock
+		// (#1141), as the ghost (#1132): Lasers-style, blue's demo of a 300
+		// tick run from server tick 150 skips 20 of its own ticks 90 ticks in
+		// and ends 15 after the finish; its timer says where the run started.
+		// the player walks a unit a tick from the start, so the run reaches
+		// Door (x 90) at 90 and Exit (x 190) at 190. counted back from the
+		// demo's end, both came 14 ticks early.
+		bool test_coop_demo_splits( ) {
+			const TempFolder folder{ "boards_coop_splits" };
+			if( !write_walk_set( folder.path( ), "mp_coop_laser_2" ) )
+				return false;
+
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_laser_2", 400 );
+			add_coop_start( bytes, 0 );
+			const auto add = [ & ]( std::int32_t tick, std::int32_t command ) {
+				// a host's packet is on the tick after its last command.
+				const std::int32_t server = command + 1;
+				add_tick_command( bytes, tick, command );
+				coop_packet_t packet{ };
+				packet.m_tick        = tick;
+				packet.m_server_tick = static_cast< std::uint32_t >( server );
+				packet.m_origin      = { static_cast< float >( std::max( server - 150, 0 ) ), 0.0f, 0.0f };
+				packet.m_conditions  = -1;
+				if( server == 161 )
+					packet.m_seconds = 11.0f / 60.0f;
+				add_coop_packet( bytes, packet );
+			};
+			for( std::int32_t tick = 0; tick < 140; ++tick )
+				add( tick, tick + 100 );
+			for( std::int32_t tick = 160; tick + 81 <= 465; ++tick )
+				add( tick, tick + 80 );
+			add_frame( bytes, 7, 385 );
+			const std::string path = std::string{ folder.path( ) } + "/coop.dem";
+			if( !write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) )
+				return false;
+
+			split_t                            splits[ 4 ]{ };
+			std::size_t                        count{ };
+			std::int32_t                       start{ };
+			std::vector< timer::path_point_t > run_path;
+			const boards::run_status_t         status = boards::replay_demo( path.c_str( ), folder.path( ), "mp_coop_laser_2", 300, splits, 4, count, run_path, &start );
+			const auto                         within = []( std::int32_t ticks, std::int32_t wanted ) {
+                return ticks >= wanted - 1 && ticks <= wanted + 1;
+			};
+			const bool timed = status == boards::run_status_t::ready && count == 2 && start == 150 && text_is( splits[ 0 ].m_name, "Door" ) && within( splits[ 0 ].m_ticks, 90 ) &&
+			                   text_is( splits[ 1 ].m_name, "Exit" ) && within( splits[ 1 ].m_ticks, 190 );
+			if( !timed )
+				std::printf( "  status=%d count=%zu start=%d Door %d Exit %d\n", static_cast< int >( status ), count, start, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks );
+			return timed;
+		}
+
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
@@ -2634,6 +2685,7 @@ namespace p2sr::tests {
 		    { "boards watch own pb", test_boards_watch_own },
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },
+		    { "boards coop demo splits on the run's clock", test_coop_demo_splits },
 		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards compare a coop run per player", test_boards_compare_coop },
 		    { "boards match the boards' segments", test_match_segments },

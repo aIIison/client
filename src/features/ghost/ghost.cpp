@@ -125,15 +125,7 @@ namespace p2sr::ghost {
 				if( !job.m_error.empty( ) )
 					copy_text( m_problem, job.m_error.c_str( ) );
 			} else if( job.m_demo ) {
-				// a single player run starts where its own timer did (#928, as the
-				// board run's splits: demo_runner.h); a coop run is on its
-				// commands' ticks (#1132), and only the player's own robot races.
-				const cm_map_t*                       chamber = find_cm_map( job.m_header.m_map );
-				std::vector< demos::demo_position_t > positions;
-				if( chamber && chamber->m_mode == cm_mode_t::coop )
-					read_coop_demo( job );
-				else if( !demos::read_run_positions_file( job.m_path, chamber != nullptr, job.m_header.m_ticks, positions ) || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
-					job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
+				read_demo( job );
 				std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
 				m_load_done.store( true, std::memory_order_release );
@@ -164,26 +156,28 @@ namespace p2sr::ghost {
 		}
 	}
 
-	// a coop run's demo (#1132): its positions on the ticks of its player's
-	// commands, from its timer's start, as the player's own timer counts.
-	// the other robot's demo never races: it isn't the player's track.
-	void Ghost::read_coop_demo( job_t& job ) {
-		std::string                          bytes;
-		std::vector< demos::demo_moment_t >  moments;
-		std::vector< demos::runner_state_t > states;
-		if( read_file( job.m_path, bytes ) ) {
-			const auto*   data     = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
-			const robot_t recorded = demos::recorded_robot( data, bytes.size( ) );
-			if( job.m_robot != robot_t::none && recorded != robot_t::none && recorded != job.m_robot ) {
-				job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " + robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
-				return;
-			}
-			demos::read_moments( data, bytes.size( ), moments );
-			demos::read_runner( data, bytes.size( ), states );
+	// a board run's demo on the run's own clock, as the board run's splits
+	// (demos::read_run_positions): a single player run from where its timer
+	// started (#928), a coop run on its commands' ticks (#1132). the other
+	// robot's demo of a coop run never races: it isn't the player's track.
+	void Ghost::read_demo( job_t& job ) {
+		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
+		std::string       bytes;
+		if( !read_file( job.m_path, bytes ) ) {
+			job.m_error = unreadable;
+			return;
 		}
-		const std::int32_t start = coop_run_start( states, moments.data( ), moments.size( ), job.m_header.m_ticks );
-		if( coop_demo_samples( moments.data( ), moments.size( ), start, job.m_samples ) == 0 )
-			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
+
+		const auto*   data     = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+		const robot_t recorded = demos::recorded_robot( data, bytes.size( ) );
+		if( job.m_robot != robot_t::none && recorded != robot_t::none && recorded != job.m_robot ) {
+			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " + robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
+			return;
+		}
+		std::vector< demos::demo_position_t > positions;
+		if( !demos::read_run_positions( data, bytes.size( ), find_cm_map( job.m_header.m_map ) != nullptr, job.m_header.m_ticks, positions ) ||
+		    demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
+			job.m_error = unreadable;
 	}
 
 	// a finished load becomes the ghost on the game thread, unless a newer

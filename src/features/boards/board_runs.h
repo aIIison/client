@@ -136,10 +136,12 @@ namespace p2sr::boards {
 	// on each tick (demos::read_run_positions_file) and replays the map's split set (user file, else base, as
 	// triggers::load_for_map) for challenge mode. when no split can be
 	// replayed, path gets the run's path (path_only). a single player run
-	// is placed in its demo by its own timer (#923); without it, and in coop,
-	// final_ticks, the run's time, places it (demos::keep_run); no_time when
-	// unknown. run_start, when given, gets the demo's tick the run starts on
-	// once the demo is read. reads files: never on the game thread.
+	// is placed in its demo by its own timer (#923), a coop run on its
+	// commands' ticks from its timer's start (#1141, demos::coop_positions);
+	// without the timer final_ticks, the run's time, places it; no_time when
+	// unknown. run_start, when given, gets the tick the run starts on once
+	// the demo is read: the demo's own in single player, the server's in
+	// coop. reads files: never on the game thread.
 	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
 	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start = nullptr );
 
