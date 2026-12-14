@@ -132,6 +132,18 @@ namespace p2sr::os {
 			return m_wake && m_pause && m_paused && m_exit && m_started;
 		}
 
+		// the game's own registration, as it was: from then on its window
+		// gets the mouse's raw input again, with legacy messages.
+		void give_back( ) noexcept {
+			if( m_game_registered ) {
+				RegisterRawInputDevices( &m_game_device, 1, sizeof( RAWINPUTDEVICE ) );
+			} else {
+				const RAWINPUTDEVICE remove{ usage_page_generic, usage_mouse, RIDEV_REMOVE, nullptr };
+				RegisterRawInputDevices( &remove, 1, sizeof( remove ) );
+			}
+			m_legacy_off.store( false, std::memory_order_relaxed );
+		}
+
 		bool register_mouse( bool legacy_off ) noexcept {
 			const RAWINPUTDEVICE device{ usage_page_generic, usage_mouse, static_cast< DWORD >( RIDEV_INPUTSINK | ( legacy_off ? RIDEV_NOLEGACY : 0 ) ), m_window };
 			return RegisterRawInputDevices( &device, 1, sizeof( device ) ) != FALSE;
@@ -372,11 +384,14 @@ namespace p2sr::os {
 		if( !answered || !impl->m_start_ok ) {
 			if( !answered )
 				impl->m_problem = "its thread didn't start in time";
-			// a thread that held the mouse gives it back as stop does.
 			SetEvent( impl->m_pause );
 			SetEvent( impl->m_exit );
 			impl->m_thread.join( );
-			m_impl = std::move( impl );
+			// a thread that took the mouse after all gives it back.
+			if( impl->m_start_ok )
+				impl->give_back( );
+			impl->m_start_ok = false;
+			m_impl           = std::move( impl );
 			return false;
 		}
 
@@ -392,16 +407,7 @@ namespace p2sr::os {
 		SetEvent( impl.m_pause );
 		WaitForSingleObject( impl.m_paused, INFINITE );
 
-		// the game's own registration, as it was: from now on its window gets
-		// the mouse's raw input again, with legacy messages.
-		if( impl.m_game_registered ) {
-			RegisterRawInputDevices( &impl.m_game_device, 1, sizeof( RAWINPUTDEVICE ) );
-		} else {
-			const RAWINPUTDEVICE remove{ usage_page_generic, usage_mouse, RIDEV_REMOVE, nullptr };
-			RegisterRawInputDevices( &remove, 1, sizeof( remove ) );
-		}
-		impl.m_legacy_off.store( false, std::memory_order_relaxed );
-
+		impl.give_back( );
 		SetEvent( impl.m_exit );
 		impl.m_thread.join( );
 	}
