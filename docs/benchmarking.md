@@ -126,11 +126,14 @@ presents show up as `DXGI` / `Composed: Flip`, and PresentMon times them for the
 too.
 
 ## Latency and frame pacing
-`scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). One
-short hidden game run (through `scripts/game_test.ps1 -OwnDesktop`) loads a fixed scene
-(`-Map`, default `sp_a1_intro3`) at `-FpsMax` (default 999), then for each display mode
-(`-Mode`, default windowed, borderless and fullscreen) switches to it with `mat_setvideomode`,
-traces `-Seconds` (default 10) with `p2sr_trace` and keeps the trace's summary:
+`scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
+short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-Map`, default
+`sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; only fullscreen reads it), then for each display mode (`-Mode`, default
+windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
+(default 10) with `p2sr_trace` and keeps the trace's summary. The windowed modes run in one game
+on a desktop of its own (`-OwnDesktop`). A fullscreen Reset fails there and the game quits, so
+fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
+`tests/game/display_fullscreen.cfg` does.
 
 ```powershell
 pwsh scripts/latency_bench.ps1
@@ -140,9 +143,9 @@ pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows
 (the average rate of the slowest 1% and 0.1% of frames), the frame times' standard deviation,
 input to present (p50, p90, p99, max), mouse messages per frame, and the present path DXVK chose
-(its present mode and swapchain image count, from its log). The folder also keeps the frame log,
-the generated test script and the run's user data (`data/logs`: the client's logs, `console.log`,
-DXVK's `portal2_d3d9.log`).
+(its present mode and swapchain image count, from its log). The folder also keeps each run's frame
+log, generated test script and user data (`<run>/logs`: the client's logs, `console.log`, DXVK's
+`portal2_d3d9.log`).
 
 The test copy can't change the screen's mode, so "fullscreen" there is the swapchain the game and
 DXVK make for it, not a mode change on your monitor. The game has no focus and no input, so mouse

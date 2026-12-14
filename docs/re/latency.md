@@ -51,9 +51,9 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
 - **Signature (Windows / Linux):** n/a, values of the hooked function's argument.
 - **How found:** the public SDK enum; [engine_events.md](engine_events.md) ("slot 35 switches on
   the frame stage, 0 to 6") shows the same stages in the Linux `client.so`.
-- **Evidence:** in the game (Windows, build 27196539): the trace's `render_end_qpc` is set in
-  every in-map frame and falls between its frame's start and the next frame's
-  (`scripts/latency_bench.ps1` run in the PR).
+- **Evidence:** in the game (Windows, build 27196539, `scripts/latency_bench.ps1` in #1163):
+  `render_end_qpc` is set in every in-map frame, between its frame's start and the next frame's,
+  and 9989 of 9989 windowed frames were paired with a present.
 - **Confidence:** observed. **Status:** Windows verified in the game; Linux static.
 - **Risks:** a frame the engine draws without these stages (the loading screen) gets no input
   and no present; only in-map frames are measured.
@@ -66,7 +66,8 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
   `WM_INPUT` handler adds each raw mouse report to the input system's accumulators, which the
   client reads later in the frame (#1158 section 2). Everything the mouse sent up to the end of
   this call is in the frame that reads it, so its return is the frame's input time. The game
-  calls it more often than it draws; the last call before `FRAME_RENDER_START` counts.
+  calls it more often than it draws; the last call before `FRAME_RENDER_START` counts. In the
+  game that call comes just before the frame's `FRAME_START`, in the engine's input step.
 - **Used by:** `KeyReleases::PollInputState`, which already replaced the slot (#710), stamps
   `FrameMetrics::record_input` after the original returns. No second hook on the slot.
 - **Not used:** slot 50 (the accumulated mouse deltas, the client's actual read). #1162 replaces
@@ -103,5 +104,6 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
   `inputsystem`'s pump dispatches one by one (#1158 section 4).
 - **Linux:** SDL delivers the mouse in its own events, with no message per report; the count is
   `-1` (not counted) there.
-- **Confidence:** documented Windows behaviour. **Status:** Windows verified in the game
-  (the hidden run has no mouse, so its count is the window's own messages).
+- **Confidence:** documented Windows behaviour. **Status:** installs and runs in the game on
+  Windows, but a hidden run gets no mouse input, so it counted 0; a count above 0 is not yet seen.
+  A run with a real mouse (a human, #1158's polling-rate test) confirms it.

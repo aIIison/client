@@ -1,12 +1,13 @@
 #!/usr/bin/env pwsh
-# Latency and frame pacing (#1161): one short hidden game run of a fixed
-# scene. For each display mode it traces the frames (p2sr_trace) and keeps
+# Latency and frame pacing (#1161): short hidden game runs of a fixed scene.
+# For each display mode it traces the frames (p2sr_trace) and keeps
 # the client's trace summary (average fps, 1% and 0.1% lows, frame time
 # standard deviation, input to present, mouse messages per frame) and the
 # present path DXVK chose (present mode, swapchain images). Writes
-# summary.md, the frame log and the run's logs to the output folder. The
-# game runs through scripts/game_test.ps1: hidden, muted, never focused, on a
-# desktop of its own. See docs/benchmarking.md, "Latency and frame pacing".
+# summary.md, the frame logs and the runs' logs to the output folder. The
+# game runs through scripts/game_test.ps1: hidden, muted, never focused; the
+# windowed modes in one game, fullscreen in a second. See
+# docs/benchmarking.md, "Latency and frame pacing".
 #
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
@@ -19,6 +20,9 @@ param(
     [ValidateSet('windowed', 'borderless', 'fullscreen')][string[]]$Mode = @('windowed', 'borderless', 'fullscreen'),
     # fps_max for the run; 0 is uncapped. #1158 measures at the 999 cap.
     [ValidateRange(0, 10000)][int]$FpsMax = 999,
+    # mat_vsync for the run. Only fullscreen reads it (FIFO with 1, IMMEDIATE
+    # with 0); windowed and borderless always present immediately (#1158).
+    [ValidateRange(0, 1)][int]$Vsync = 0,
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(1, 60)][int]$SettleSeconds = 3,
     [ValidateRange(0, 120)][int]$WarmupSeconds = 5,
@@ -35,108 +39,127 @@ if (-not $OutputDirectory) {
 }
 $output = [IO.Path]::GetFullPath($(if ([IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory } else { Join-Path $repo $OutputDirectory }))
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-$data = Join-Path $output 'data'
-New-Item -ItemType Directory -Force -Path $data | Out-Null
-
-# each mode gets a back buffer size of its own, so its swapchain is told
-# apart in DXVK's log, which has no times: windowed, borderless, fullscreen.
+# the windowed modes get a back buffer size each, so their swapchains are told
+# apart in DXVK's log, which has no times.
 $modes = @{
     windowed   = @{ Width = 1024; Height = 576; Windowed = 1; NoBorder = 0 }
     borderless = @{ Width = 1152; Height = 648; Windowed = 1; NoBorder = 1 }
     fullscreen = @{ Width = 1280; Height = 720; Windowed = 0; NoBorder = 0 }
 }
-
-# the run's settings: the client applies fps_max from its config too.
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n")
-
-$script = [Collections.Generic.List[string]]::new()
-$script.Add('// written by scripts/latency_bench.ps1 (#1161); a fixed scene, no input.')
-$script.Add('p2sr_wait 30')
-$script.Add("map $Map")
-$script.Add('p2sr_wait_event map_loaded 120')
-$script.Add('p2sr_wait_event level_start 60')
-$script.Add("fps_max $FpsMax")
-if ($WarmupSeconds) { $script.Add("p2sr_wait_seconds $WarmupSeconds") }
-foreach ($name in $Mode) {
-    $video = $modes[$name]
-    $script.Add("mat_setvideomode $($video.Width) $($video.Height) $($video.Windowed) $($video.NoBorder)")
-    $script.Add("p2sr_wait_seconds $SettleSeconds")
-    $script.Add("echo p2sr_latency_mode $name")
-    $script.Add('p2sr_trace 1')
-    $script.Add("p2sr_wait_seconds $Seconds")
-    $script.Add('p2sr_trace 0')
-}
-$script.Add('p2sr_pass')
-$scriptPath = Join-Path $output 'latency_bench.cfg'
-[IO.File]::WriteAllText($scriptPath, ($script -join "`n") + "`n")
-
-$arguments = @{ Script = $scriptPath; DataFolder = $data; OwnDesktop = $true; TimeoutSeconds = 120 + $WarmupSeconds + $Mode.Count * ($Seconds + $SettleSeconds + 10) }
-if ($Build) { $arguments.Build = $Build }
-if ($Game) { $arguments.Game = $Game }
-& (Join-Path $PSScriptRoot 'game_test.ps1') @arguments
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "FAIL: the game run failed; its logs are in $data"
-    exit 1
-}
-
-# the trace summaries, each after its mode's marker.
-$console = Join-Path $data 'logs/console.log'
-if (-not (Test-Path -LiteralPath $console)) {
-    Write-Host "FAIL: no console.log in $data"
-    exit 1
-}
 $summaryPattern = 'trace summary: frames (\d+), average ([\d.]+) fps, 1% low ([\d.]+) fps, 0\.1% low ([\d.]+) fps, frame time sd ([\d.]+) ms; input to present \((\d+) frames\) p50 ([\d.]+) p90 ([\d.]+) p99 ([\d.]+) max ([\d.]+) ms; mouse messages per frame \((\d+) frames\) average ([\d.]+) max (\d+)'
-$results = [ordered]@{}
-$current = ''
-foreach ($line in Get-Content -LiteralPath $console) {
-    $marker = [regex]::Match($line, '^p2sr_latency_mode (\w+)\s*$')
-    if ($marker.Success) {
-        $current = $marker.Groups[1].Value
-        continue
-    }
-    $match = [regex]::Match($line, $summaryPattern)
-    if ($match.Success -and $current) {
-        $values = @($match.Groups | Select-Object -Skip 1 | ForEach-Object { [double]$_.Value })
-        $results[$current] = [pscustomobject]@{
-            Frames         = [int]$values[0]
-            AverageFps     = $values[1]
-            Low1Fps        = $values[2]
-            Low01Fps       = $values[3]
-            FrameSdMs      = $values[4]
-            LatencyFrames  = [int]$values[5]
-            LatencyP50Ms   = $values[6]
-            LatencyP90Ms   = $values[7]
-            LatencyP99Ms   = $values[8]
-            LatencyMaxMs   = $values[9]
-            MouseFrames    = [int]$values[10]
-            MouseAverage   = $values[11]
-            MouseMax       = [int]$values[12]
-        }
-        $current = ''
-    }
-}
+$results = @{}
+$swapchains = @{}
+$runs = [Collections.Generic.List[string]]::new()
+$script:dxvkVersion = ''
 
-# DXVK's swapchains: "Presenter: Actual swapchain properties:" and the lines
-# under it, in the order DXVK made them.
-$dxvkLog = Get-ChildItem -LiteralPath (Join-Path $data 'logs') -Filter '*d3d9*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
-$dxvkVersion = ''
-$swapchains = [Collections.Generic.List[object]]::new()
-if ($dxvkLog) {
-    $block = $null
-    foreach ($line in Get-Content -LiteralPath $dxvkLog.FullName) {
-        if (-not $dxvkVersion -and $line -match 'DXVK:\s*(v\S+)') { $dxvkVersion = $Matches[1] }
-        if ($line -match 'Actual swap ?chain properties') {
-            $block = [pscustomobject]@{ PresentMode = ''; Size = ''; Images = '' }
-            $swapchains.Add($block)
+# one game run of the given modes, its user data in <output>/<name>: the
+# trace summaries and swapchains it left go into $results and $swapchains.
+function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
+    $data = Join-Path $output $Name
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    # the run's settings: the client applies fps_max from its config too.
+    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n")
+
+    $lines = [Collections.Generic.List[string]]::new()
+    $lines.Add('// written by scripts/latency_bench.ps1 (#1161); a fixed scene, no input.')
+    $lines.Add('p2sr_wait 30')
+    $lines.Add("map $Map")
+    $lines.Add('p2sr_wait_event map_loaded 120')
+    $lines.Add('p2sr_wait_event level_start 60')
+    $lines.Add("fps_max $FpsMax")
+    $lines.Add("mat_vsync $Vsync")
+    if ($WarmupSeconds) { $lines.Add("p2sr_wait_seconds $WarmupSeconds") }
+    foreach ($modeName in $RunModes) {
+        $video = $modes[$modeName]
+        $lines.Add("mat_setvideomode $($video.Width) $($video.Height) $($video.Windowed) $($video.NoBorder)")
+        $lines.Add("p2sr_wait_seconds $SettleSeconds")
+        $lines.Add("echo p2sr_latency_mode $modeName")
+        $lines.Add('p2sr_trace 1')
+        $lines.Add("p2sr_wait_seconds $Seconds")
+        $lines.Add('p2sr_trace 0')
+    }
+    $lines.Add('p2sr_pass')
+    $scriptPath = Join-Path $output "$Name.cfg"
+    [IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
+
+    $arguments = @{ Script = $scriptPath; DataFolder = $data; OwnDesktop = $OwnDesktop; TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
+    if ($Build) { $arguments.Build = $Build }
+    if ($Game) { $arguments.Game = $Game }
+    & (Join-Path $PSScriptRoot 'game_test.ps1') @arguments | Out-Host
+    $runs.Add("$Name run: $(if ($LASTEXITCODE -eq 0) { 'passed' } else { 'failed' }), logs in ``$Name/logs``")
+    $trace = Join-Path $data 'logs/frame_metrics.csv'
+    if (Test-Path -LiteralPath $trace) { Copy-Item -LiteralPath $trace -Destination (Join-Path $output "frame_metrics-$Name.csv") }
+
+    # the trace summaries, each after its mode's marker.
+    $console = Join-Path $data 'logs/console.log'
+    $current = ''
+    foreach ($line in @(if (Test-Path -LiteralPath $console) { Get-Content -LiteralPath $console })) {
+        $marker = [regex]::Match($line, '^p2sr_latency_mode (\w+)\s*$')
+        if ($marker.Success) {
+            $current = $marker.Groups[1].Value
             continue
         }
-        if (-not $block) { continue }
-        if ($line -match 'Present mode:\s*(.+?)\s*$') { $block.PresentMode = $Matches[1] }
-        elseif ($line -match 'Buffer size:\s*(\d+x\d+)') { $block.Size = $Matches[1] }
-        elseif ($line -match 'Image count:\s*(\d+)') { $block.Images = $Matches[1] }
-        elseif ($line -notmatch '^\s*(info|warn|err):\s{2,}') { $block = $null }
+        $match = [regex]::Match($line, $summaryPattern)
+        if ($match.Success -and $current) {
+            $values = @($match.Groups | Select-Object -Skip 1 | ForEach-Object { [double]$_.Value })
+            $results[$current] = [pscustomobject]@{
+                Frames        = [int]$values[0]
+                AverageFps    = $values[1]
+                Low1Fps       = $values[2]
+                Low01Fps      = $values[3]
+                FrameSdMs     = $values[4]
+                LatencyFrames = [int]$values[5]
+                LatencyP50Ms  = $values[6]
+                LatencyP90Ms  = $values[7]
+                LatencyP99Ms  = $values[8]
+                LatencyMaxMs  = $values[9]
+                MouseFrames   = [int]$values[10]
+                MouseAverage  = $values[11]
+                MouseMax      = [int]$values[12]
+            }
+            $current = ''
+        }
+    }
+
+    # DXVK's swapchains ("Presenter: Actual swapchain properties:" and the
+    # lines under it) in the order DXVK made them. A windowed mode's is the
+    # last one of its size in its run. Fullscreen's takes the screen's size
+    # (the test copy keeps the desktop's mode), and it runs alone, so its is
+    # the run's last.
+    $dxvkLog = Get-ChildItem -LiteralPath (Join-Path $data 'logs') -Filter '*d3d9*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $blocks = [Collections.Generic.List[object]]::new()
+    $block = $null
+    foreach ($line in @(if ($dxvkLog) { Get-Content -LiteralPath $dxvkLog.FullName })) {
+        if (-not $script:dxvkVersion -and $line -match 'DXVK:\s*(v\S+)') { $script:dxvkVersion = $Matches[1] }
+        if ($line -match 'Actual swap ?chain properties') {
+            $block = [pscustomobject]@{ PresentMode = ''; Size = ''; Images = '' }
+            $blocks.Add($block)
+        } elseif ($block -and $line -match 'Present mode:\s*(.+?)\s*$') {
+            $block.PresentMode = $Matches[1]
+        } elseif ($block -and $line -match 'Buffer size:\s*(\d+x\d+)') {
+            $block.Size = $Matches[1]
+        } elseif ($block -and $line -match 'Image count:\s*(\d+)') {
+            $block.Images = $Matches[1]
+        } elseif ($line -notmatch '^\s*(info|warn|err):\s{2,}') {
+            $block = $null
+        }
+    }
+    foreach ($modeName in $RunModes) {
+        $size = "$($modes[$modeName].Width)x$($modes[$modeName].Height)"
+        $own = if ($modeName -eq 'fullscreen') { $blocks } else { @($blocks | Where-Object { $_.Size -eq $size }) }
+        $swapchains[$modeName] = @($own) | Select-Object -Last 1
     }
 }
+
+# windowed modes run on a desktop of their own, where the game is the active
+# window and runs at its full rate (docs/benchmarking.md). A fullscreen Reset
+# fails there (D3DERR_INVALIDCALL, and the game quits), so fullscreen gets a
+# game of its own on the player's desktop, never shown, with its focus calls
+# blocked and its display mode change refused (game_launcher.cs), as
+# tests/game/display_fullscreen.cfg runs; no_focus_sleep keeps it at full rate.
+$windowedModes = @($Mode | Where-Object { $_ -ne 'fullscreen' })
+if ($windowedModes.Count) { Invoke-Run 'windowed' $windowedModes $true }
+if ($Mode -contains 'fullscreen') { Invoke-Run 'fullscreen' @('fullscreen') $false }
 
 $text = [Text.StringBuilder]::new()
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
@@ -144,15 +167,14 @@ $core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo
 $hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, $Seconds s per mode, $os, hidden game on its own desktop, core ``$hash``, DXVK $(if ($dxvkVersion) { $dxvkVersion } else { 'unknown' }).")
+[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync, $Seconds s per mode, $os, hidden game (windowed modes on a desktop of their own, fullscreen on yours with focus blocked), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---:|')
 $failed = $false
 foreach ($name in $Mode) {
     $result = $results[$name]
-    $video = $modes[$name]
-    $swapchain = @($swapchains | Where-Object { $_.Size -eq "$($video.Width)x$($video.Height)" }) | Select-Object -Last 1
+    $swapchain = $swapchains[$name]
     $present = if ($swapchain) { $swapchain.PresentMode } else { 'not in the DXVK log' }
     $images = if ($swapchain) { $swapchain.Images } else { '-' }
     if (-not $result) {
@@ -167,9 +189,8 @@ foreach ($name in $Mode) {
 }
 [void]$text.AppendLine()
 [void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK. The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
+foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
 $text.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
-$trace = Join-Path $data 'logs/frame_metrics.csv'
-if (Test-Path -LiteralPath $trace) { Copy-Item -LiteralPath $trace -Destination (Join-Path $output 'frame_metrics.csv') }
 Write-Host
 Write-Host $text.ToString()
 Write-Host "Results: $output"
