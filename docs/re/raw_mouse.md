@@ -26,9 +26,10 @@ signature checks below were rerun for this note and exported to
   procedure at `+0x98c`, the window at `+0x990`) and, when raw input is supported (`+0x3db8`),
   registers the mouse: `{ usUsagePage 1, usUsage 2, dwFlags RIDEV_INPUTSINK (0x100), hwndTarget
   DAT_10022098 }`. That global has one read and no write, and its bytes are 0, so `hwndTarget` is
-  null. Whether Windows accepts that (`RIDEV_INPUTSINK` documents a target window) is only known
-  at runtime: the thread reads the registration with `GetRegisteredRawInputDevices` before it
-  takes the mouse, and `p2sr_status` prints it ("game had 0x…").
+  null. Windows accepts it: in a hidden game run (`tests/game/raw_mouse.cfg`, 2026-12-14) the
+  thread read the game's registration with `GetRegisteredRawInputDevices` before taking the mouse
+  and `p2sr_feature raw_mouse_thread` printed "game had 0x100" (`RIDEV_INPUTSINK`), so the
+  registration exists and stop puts it back as it was.
 - The subclassed window procedure (`0x10002640`) handles `WM_INPUT` with `GetRawInputData(lParam,
   RID_INPUT, buffer, 0x28, 0x10)` and, for a mouse record, adds `lLastX` to `+0x3dbc` and `lLastY`
   to `+0x3dc0`. It doesn't look at `usFlags`. Buttons and the wheel come from the legacy messages
@@ -177,7 +178,5 @@ on.
 
 ## Open questions
 
-- Whether the stock registration with a null `hwndTarget` succeeds: the hidden run's `p2sr_status`
-  line records it.
 - Whether the Steam overlay's input blocking reads `GetRawInputData` only: with the thread, mouse
   look reads `GetRawInputBuffer`. The maintainer's hand test checks the overlay.

@@ -16,6 +16,9 @@ namespace p2sr {
 		// and the thread taking it back.
 		constexpr std::uint64_t reclaim_interval{ 100 };
 
+		// the reads between two lookups of m_rawinput while it isn't there.
+		constexpr std::uint32_t lookup_interval{ 1000 };
+
 		// the slot's function starts with code.
 		bool slot_code( void** vtable, std::size_t slot, const char* code, const Module& module ) noexcept {
 			void** entry = vtable + slot;
@@ -54,14 +57,16 @@ namespace p2sr {
 		    !slot_code( vtable, sdk::IInputSystem::raw_mouse_accumulators_slot, game.raw_mouse_accumulators_code, modules.m_input_system ) )
 			return false;
 
+		// KeyReleases hooks PollInputState first, so the slot may point into
+		// the client already; VmtHook chains to whatever it points to.
 		void** poll = vtable + sdk::IInputSystem::poll_input_state_slot;
-		if( !modules.m_input_system.contains( Address{ poll }, sizeof( void* ) ) || !modules.m_input_system.contains( Address{ *poll }, 1 ) )
+		if( !modules.m_input_system.contains( Address{ poll }, sizeof( void* ) ) || !*poll )
 			return false;
 
-		m_raw_input = static_cast< const con_var_t* >( cvar->FindVar( "m_rawinput" ) );
-		if( !m_raw_input )
-			return false;
-
+		// m_rawinput is the client's, registered when client.dll starts: it
+		// may come after this, so it is looked up again until it is there.
+		m_cvar         = cvar;
+		m_raw_input    = static_cast< const con_var_t* >( cvar->FindVar( "m_rawinput" ) );
 		m_input        = reinterpret_cast< sdk::InputSystemMouse* >( input_system );
 		m_instance     = this;
 		m_start_failed = false;
@@ -79,6 +84,7 @@ namespace p2sr {
 		m_poll.remove( );
 		m_accumulators.remove( );
 		m_input     = nullptr;
+		m_cvar      = nullptr;
 		m_raw_input = nullptr;
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -135,8 +141,12 @@ namespace p2sr {
 		// message pump, which just ran, would have counted their WM_INPUT.
 		mouse->m_latch.latch( mouse->m_pending );
 
+		// until m_rawinput is found, the game counts as not holding the
+		// mouse: Windows' legacy messages stay on.
+		if( !mouse->m_raw_input && ++mouse->m_lookup_polls % lookup_interval == 0 )
+			mouse->m_raw_input = static_cast< const con_var_t* >( mouse->m_cvar->FindVar( "m_rawinput" ) );
 		const sdk::InputSystemMouse& input   = *mouse->m_input;
-		const bool                   capture = raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr, mouse->m_raw_input->value_integer( ) );
+		const bool                   capture = mouse->m_raw_input && raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr, mouse->m_raw_input->value_integer( ) );
 		if( capture != mouse->m_capture ) {
 			mouse->m_capture = capture;
 			mouse->m_thread.set_game_capture( capture );

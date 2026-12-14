@@ -85,7 +85,7 @@ namespace p2sr {
 
 		// hooks the input system's read and raw mouse getter once their code
 		// matches the fields it reads; false, changing nothing, when this OS
-		// has no signatures, the code differs or m_rawinput isn't there.
+		// has no signatures or the code differs.
 		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
 		void remove( );
 
@@ -124,7 +124,9 @@ namespace p2sr {
 		VmtHook                m_poll;
 		VmtHook                m_accumulators;
 		sdk::InputSystemMouse* m_input{ };
-		const con_var_t*       m_raw_input{ };
+		sdk::ICvar*            m_cvar{ };
+		const con_var_t*       m_raw_input{ };  // null until the client registers it
+		std::uint32_t          m_lookup_polls{ };
 		os::RawInputThread     m_thread;
 		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes
 		RawMouseLatch          m_latch;
