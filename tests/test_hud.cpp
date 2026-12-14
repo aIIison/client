@@ -2907,14 +2907,23 @@ namespace p2sr::tests {
 			frames( 32 );
 			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning && hud.connection( ).m_ping_high && std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
 
+			// split screen: nothing to report, so held hidden (no space left)
+			// though still read now and then; a channel again shows it.
+			rig.m_connection = { coop_link_t::local, 0.0f, 0.0f, 0.0f };
+			frames( 32 );
+			const bool split = rig.m_connection_reads == 4 && registry.visible( index ) && !registry.drawn( index );
+			rig.m_connection = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			frames( 32 );
+			const bool online = rig.m_connection_reads == 5 && registry.drawn( index );
+
 			// out of coop, or hidden by the player: not read any more.
 			rig.m_state.m_coop_role = coop_role_t::none;
 			frames( 100 );
-			const bool left         = rig.m_connection_reads == 3;
+			const bool left         = rig.m_connection_reads == 5;
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			const bool hidden       = registry.set_visible( index, false );
 			frames( 100 );
-			const bool off = hidden && rig.m_connection_reads == 3;
+			const bool off = hidden && rig.m_connection_reads == 5;
 
 			// the editor's preview: a good sample where nothing is read; out
 			// of coop it shows too, saying it is for coop only (#875), and is
@@ -2924,14 +2933,14 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool opened = rig.open( );
 			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Coop only" ) == 0 && std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0 &&
-			                    registry.drawn( index ) && rig.m_connection_reads == 3;
+			                    registry.drawn( index ) && rig.m_connection_reads == 5;
 			rig.m_editor.done( );
 			const bool held = registry.visible( index ) && !registry.drawn( index );
 
-			if( !( single && read && waits && again && warns && left && off && sample && held ) )
-				std::printf( "single=%d read=%d waits=%d again=%d warns=%d left=%d off=%d sample=%d held=%d (%u reads, %s)\n", single, read, waits, again, warns, left, off, sample,
+			if( !( single && read && waits && again && warns && split && online && left && off && sample && held ) )
+				std::printf( "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d sample=%d held=%d (%u reads, %s)\n", single, read, waits, again, warns, split, online, left, off, sample,
 				             held, static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
-			return single && read && waits && again && warns && left && off && sample && held;
+			return single && read && waits && again && warns && split && online && left && off && sample && held;
 		}
 
 		// ---- sharing (#616) ------------------------------------------------------------
