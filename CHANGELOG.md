@@ -6,6 +6,52 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.3
+
+**New**
+- Steam profile pictures on every board, single player and coop, with a small badge for your
+  friends.
+- Every board scrolls the whole leaderboard, with My PB and WR jumps, without hitching the game.
+- The challenge mode finish screen puts chamber select, your run's splits and the board in one
+  window.
+- Session settings from the pause menu: run options (auto-restart, ghost, comparison, record demo)
+  and practice tools in one place.
+- Custom actions: build your own bindable actions from base actions, including key remaps.
+- Settings rows for slow walk, fullbright, funnel into portals and mute dialogue (allowed in runs).
+- Coop boards: Video and Practice with this partner for either player.
+- Watched demos show splits and deltas against your comparison: the client's own demos, board
+  demos (from the run's board segments) and many other demos, worked out from the demo itself.
+
+**Changed**
+- One layout system for every screen: it scales from 1080p, fills wide screens and has an
+  Interface scale setting.
+- Row actions (Edit, Duplicate, Reload and similar) are icon buttons.
+- Coop splits compare each player with the same player, shown as blue and orange pills under the
+  split name; the HUD keeps its solo width, hides rows the comparison never reached, and Delta
+  only ever shows a difference.
+- The recorded partner plays its run like p2-practice: placed on its run every tick, with no
+  steering or pull-backs. Wait for me and Skip ahead to me are off by default.
+- Practice mode shows and saves no golds.
+- Unapproved modpacks load in Run mode as pending approval; one that changes collision (.phy)
+  loads there only when approved.
+- Mod settings open from the mod on the Mods page (click it or its settings icon); the Mod
+  settings page is gone.
+- Tools that only act when used have Settings rows that do what their bind does; practice-only
+  rows are greyed out in Run mode.
+- Chamber lists keep full-size rows whenever they fit.
+- Demo skipping and seeking land only on ticks that play in step.
+- The Coop connection element is hidden in split-screen coop.
+- Settings rows no longer show a Saved tag; the client chat toggle is gone (always on).
+
+**Fixed**
+- Coop split comparisons against your PB, golds and board runs (per-player splits were missing
+  and board splits from demos were early).
+- The coop ghost ran far ahead of the comparison run.
+- Closing a client screen no longer snaps the view.
+- Lines at the top left shows the number of lines it says.
+- Chat hides older SAR versions' sync messages too.
+- Opening the console pauses exactly like the stock console.
+
 ## 0.1.0-beta.2
 
 **New**
