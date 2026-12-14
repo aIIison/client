@@ -19,6 +19,53 @@ namespace p2sr {
 		// the line SAR says once it finds a partner, without its colour codes.
 		constexpr const char sar_hello[]{ "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning." };
 
+		bool is_lower( char c ) noexcept {
+			return c >= 'a' && c <= 'z';
+		}
+
+		bool is_digit( char c ) noexcept {
+			return c >= '0' && c <= '9';
+		}
+
+		bool is_hex( char c ) noexcept {
+			return is_digit( c ) || ( c >= 'A' && c <= 'F' );
+		}
+
+		// the format older SAR versions said their sync messages in:
+		// "!SAR:", then "b:" or "o:" for the sender (SAR 1.12.5 on, not
+		// the first versions), a message type of lower case letters,
+		// digits, '-' and '_', a ':' and the payload, whose bytes are
+		// letters, digits or '#' and two upper case hex digits. A line
+		// end after it is left out.
+		bool is_old_sar_message( const char* text ) noexcept {
+			constexpr char head[]{ "!SAR:" };
+			if( std::strncmp( text, head, sizeof( head ) - 1 ) != 0 )
+				return false;
+
+			const char* at = text + sizeof( head ) - 1;
+			if( ( at[ 0 ] == 'b' || at[ 0 ] == 'o' ) && at[ 1 ] == ':' )
+				at += 2;
+
+			const char* type = at;
+			while( is_lower( *at ) || is_digit( *at ) || *at == '-' || *at == '_' )
+				++at;
+			if( at == type || *at != ':' )
+				return false;
+			++at;
+
+			for( ; *at; ++at ) {
+				if( *at == '#' ) {
+					if( !is_hex( at[ 1 ] ) || !is_hex( at[ 2 ] ) )
+						return false;
+					at += 2;
+				} else if( !is_lower( *at ) && !is_digit( *at ) && !( *at >= 'A' && *at <= 'Z' ) ) {
+					return *at == '\n' && !at[ 1 ];
+				}
+			}
+
+			return true;
+		}
+
 		// one string of the message: copied to out (cut to fit) when out
 		// isn't null, else skipped. false when the message ends first.
 		bool read_string( bit_reader_t& reader, char* out, std::size_t size ) noexcept {
@@ -47,6 +94,9 @@ namespace p2sr {
 			if( std::strncmp( text, prefix, sar_prefix_length ) == 0 )
 				return true;
 		}
+
+		if( is_old_sar_message( text ) )
+			return true;
 
 		// the hello, with the colour codes around SAR's name and any line
 		// end left out.

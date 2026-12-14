@@ -158,3 +158,15 @@ orange) or `&^@$` (its reply to a hello), and it announces itself with
 `Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.`, its name wrapped in
 `\x07` colour codes. `sar_chat_line` hides a text that starts with one of the prefixes, or that
 is the hello once control characters are left out. A text with those bytes later on is kept.
+
+Older SAR versions (read from SAR's public tags, not its code) said the same sync messages,
+split (`srtimer`) and toast messages included, in a plain format: `!SAR:`, then the message type
+(lower case letters, digits, `-`, `_`; for example `srtimer`, `nettoast`, `__sync`), a `:` and
+the payload, where each byte is a letter or digit, or `#` and two upper case hex digits. SAR
+1.12.2.2 to 1.12.4 (April to August 2021) sent `!SAR:<type>:<payload>`. SAR 1.12.5 (January
+2022) to 1.13.0-pre3 (February 2024) put the sender first, `!SAR:b:<type>:<payload>` for blue and
+`!SAR:o:...` for orange. 1.13.0-pre4 (April 2024) moved to the `&^` prefixes above. `sar_chat_line`
+hides a text that is exactly one of those shapes, with at most one line end after it; a text with
+a space, a lower case hex digit, a missing type or anything after the payload is kept. The
+current SAR's own mtrigger text (`sar_mtrigger_legacy`) is printed only on the player's own
+screen, never said, so there's nothing to hide.
