@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Coop HUD splits keep the solo width and only show deltas as deltas
+**Decision:** From a coop run's screenshot the maintainer asked that the HUD split table stay as
+wide as in solo with both players' pills and long names, that rows the comparison never reached
+(no time for either player) be hidden unless this attempt reaches them, and that the delta
+column only ever hold a delta: a row's delta is when both players reached the split minus the
+comparison's time for both, a split not reached yet shows the comparison's time as a target
+under Time and nothing under Delta, and each pill shows only that player's own delta.
+**Means:** #1127: the pills move to a compact line under the split's name in the HUD and the
+finish screen's Splits tab (`.split-pills`, `.split-time.target` in `components.rcss`); the
+400dp coop floor goes, and the partner column hides while pills show. A pill without a delta
+(not reached, or no comparison split) shows a dash instead of a time; this applies to solo
+rows' Time/Delta columns too, so every screen reads the same. Wiki: Coop,
+Timer,-splits,-comparisons-and-the-ghost.
+
 ### 2026-12-14 · maintainer · Dialogue mute is allowed in runs
 **Decision:** The maintainer allowed dialogue mute in runs. It only silences the voice lines,
 which keep playing at volume 0, so scenes, captions and timing don't change.

@@ -66,6 +66,18 @@ namespace p2sr::sandbox {
 		const split_t coop_splits[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
 		m_store.record_attempt( coop_pb, coop_splits, sizeof( coop_splits ) / sizeof( coop_splits[ 0 ] ) );
 
+		// --hud coop-long (#1127): a Polarity PB of 16.33 with long split
+		// names, which never reached Button Stick or End Trigger.
+		attempt_t long_pb{ coop_pb };
+		std::snprintf( long_pb.m_map, sizeof( long_pb.m_map ), "mp_coop_tbeam_polarity" );
+		long_pb.m_ticks = 980;
+		const split_t long_coop_splits[]{ { "Catapult Landing Blue", 210 },
+		                                  { "Catapult Landing Orange", 222 },
+		                                  { "Excursion Funnel Reversal Button Orange", 405 },
+		                                  { "Second Funnel Exit Orange", 690 },
+		                                  { "Second Funnel Exit Blue", 702 } };
+		m_store.record_attempt( long_pb, long_coop_splits, std::size( long_coop_splits ) );
+
 		// --hud fullgame: a Single Player PB of 58:58.00 whose first two maps
 		// took 5:51.50 and 6:17.80, as a runner some way off the WR (54:54).
 		attempt_t fullgame_pb{ };
@@ -83,6 +95,7 @@ namespace p2sr::sandbox {
 		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
+		timer_sources.m_triggers  = &m_matcher;
 		timer_sources.m_board_run = []( void*, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
 			// the boards know the WR only: the player's PB is the local one.
 			if( comparison != timer::comparison_t::world_record )
@@ -167,6 +180,7 @@ namespace p2sr::sandbox {
 		sources.m_events              = &m_events;
 		sources.m_store               = &m_store;
 		sources.m_timer               = &m_timer;
+		sources.m_triggers            = &m_matcher;
 		sources.m_attempts            = &m_attempts;
 		sources.m_link                = coop ? &m_link : nullptr;
 		sources.m_demo_player_context = this;
@@ -237,6 +251,39 @@ namespace p2sr::sandbox {
 			if( done )
 				m_events.dispatch( cm_timer_stop_event_t{ 1377, 377, true } );
 			m_state.m_tick = done ? 1377 : 1345;
+			return true;
+		}
+
+		// --hud coop-long: Polarity 12.33 in. both players past Catapult
+		// Landing, Orange's button pressed, Blue at Button Stick (a split the
+		// PB never reached, so its row shows only now) and Orange out of the
+		// second funnel; End Trigger, which the PB never reached either, has
+		// no row.
+		if( layout == "coop-long" ) {
+			triggers::trigger_set_t set;
+			set.m_name           = "Polarity";
+			set.m_maps           = { "mp_coop_tbeam_polarity" };
+			set.m_default_action = triggers::action_t::split;
+			for( const char* name : { "Catapult Landing Blue", "Catapult Landing Orange", "Excursion Funnel Reversal Button Orange", "Button Stick Blue", "Button Stick Orange",
+			                          "Second Funnel Exit Blue", "Second Funnel Exit Orange", "End Trigger Blue", "End Trigger Orange" } ) {
+				triggers::rule_t rule;
+				rule.m_name = name;
+				rule.m_kind = triggers::rule_kind_t::zone;
+				rule.m_zone = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+				set.m_rules.push_back( rule );
+			}
+			if( !m_matcher.set( set, true, "cm" ) )
+				return false;
+
+			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_tbeam_polarity" );
+			m_state.m_challenge_mode = true;
+			m_events.dispatch( map_loaded_event_t{ "mp_coop_tbeam_polarity" } );
+			m_events.dispatch( level_start_event_t{ "mp_coop_tbeam_polarity", 1000 } );
+			m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			const split_t live[]{ { "Catapult Landing Blue", 205 }, { "Catapult Landing Orange", 226 }, { "Excursion Funnel Reversal Button Orange", 398 }, { "Button Stick Blue", 520 }, { "Second Funnel Exit Orange", 681 } };
+			for( const split_t& split : live )
+				m_timer.split( split.m_name, 1000 + split.m_ticks );
+			m_state.m_tick = 1740;
 			return true;
 		}
 

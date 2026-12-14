@@ -1574,7 +1574,8 @@ namespace p2sr::tests {
 				m_timer.remove( );
 			}
 
-			bool start( ) {
+			// store: where the PB comes from; none, no comparison.
+			bool start( Store* store = nullptr ) {
 				hud::hud_sources_t sources{ };
 				sources.m_ui                = &m_ui;
 				sources.m_events            = &m_events;
@@ -1582,7 +1583,7 @@ namespace p2sr::tests {
 				sources.m_triggers          = &m_matcher;
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
-				timer::timer_sources_t timer{ &m_events, nullptr, nullptr };
+				timer::timer_sources_t timer{ &m_events, store, nullptr };
 				timer.m_triggers = &m_matcher;
 				return m_timer.install( timer ) && m_hud.install( sources );
 			}
@@ -1675,20 +1676,109 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
 			rig.frame( );
-			// a pill per player (#1101): Blue's muted, a dash without a PB.
+			// a pill per player (#1101): Blue's muted; without a PB no delta,
+			// so a dash, never the player's time (#1127).
 			const auto pill = []( const pill_view_t& view, bool reached, const char* text ) {
 				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
 			};
 			const hud::split_row_t& ground = rig.m_hud.splits( )[ 0 ];
-			const bool              first  = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "1.66" );
+			const bool              first  = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "\xE2\x80\x94" );
 			rig.m_timer.split( "Ground Blue", rig.m_tick + 119 );
 			rig.frame( );
-			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "2.00" ) && pill( ground.m_orange, true, "1.66" ) &&
+			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "\xE2\x80\x94" ) &&
 			                  !rig.m_hud.splits( )[ 1 ].m_blue.m_shown && !rig.m_hud.splits( )[ 1 ].m_orange.m_shown;
 			if( !( loaded && first && both ) )
 				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both, rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
 
 			return loaded && first && both;
+		}
+
+		// which split rows show (#1127): one the comparison has no time for
+		// shows only once the attempt reaches it; a comparison without split
+		// times hides none.
+		bool test_split_row_shown( ) {
+			return hud::split_row_shown( false, true, true ) && hud::split_row_shown( true, false, true ) && !hud::split_row_shown( false, false, true ) &&
+			       hud::split_row_shown( false, false, false );
+		}
+
+		// a pill holds only its player's delta (#1127): a dash before they
+		// get there or without their split in the comparison, never their
+		// time or the comparison's, and gold only with a delta.
+		bool test_pill_delta( ) {
+			const auto view = []( std::int32_t ticks, std::int32_t compare, bool gold ) {
+				timer::player_pill_t pill{ "Ground Blue", ticks, compare, gold };
+				pill_view_t          out{ };
+				pill_view( pill, out, 1.0f / 60.0f );
+				return out;
+			};
+			const auto is = []( const pill_view_t& pill, bool reached, bool compared, bool gold, const char* text ) {
+				return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared && pill.m_gold == gold && std::strcmp( pill.m_text, text ) == 0;
+			};
+			const char*          dash = "\xE2\x80\x94";
+			timer::player_pill_t none{ };
+			none.m_ticks   = no_time;
+			none.m_compare = no_time;
+			pill_view_t absent{ };
+			pill_view( none, absent );
+			return is( view( no_time, 120, false ), false, true, false, dash ) && is( view( 130, no_time, true ), true, false, false, dash ) &&
+			       is( view( 110, 120, true ), true, true, true, "-0.17" ) && is( view( 130, 120, false ), true, true, false, "+0.16" ) && !absent.m_shown;
+		}
+
+		// a coop run against a PB that never reached Button Stick or End
+		// Trigger (#1127): their rows are hidden until a player of this
+		// attempt reaches one; a row ahead shows the PB's time there as the
+		// target in the time column, with no delta; a reached row's delta is
+		// when both players got there against the PB's both, and each pill
+		// that player's own delta.
+		bool test_coop_rows_compared( ) {
+			TempFolder folder{ "hud_coop_rows" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+			attempt_t pb{ };
+			std::snprintf( pb.m_map, sizeof( pb.m_map ), "sp_route" );
+			std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
+			pb.m_result     = attempt_result_t::finished;
+			pb.m_ticks      = 600;
+			pb.m_started_at = 1;
+			const split_t splits[]{ { "Ground Blue", 100 }, { "Ground Orange", 120 }, { "Exit Blue", 500 }, { "Exit Orange", 520 } };
+			store.record_attempt( pb, splits, 4 );
+			store.close( );
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			bool passed = false;
+			{
+				route_rig_t rig;
+				if( !rig.start( &store ) )
+					return false;
+
+				const triggers::trigger_set_t chamber =
+				    route_set( { "Ground Blue", "Ground Orange", "Button Stick Blue", "Button Stick Orange", "Exit Blue", "Exit Orange", "End Trigger Blue", "End Trigger Orange" } );
+				const bool              loaded = rig.load( "sp_route", &chamber );
+				const std::string       before = rig.rows( );
+				const hud::split_row_t& first  = rig.m_hud.splits( )[ 0 ];
+				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target && std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' && rig.m_hud.splits( )[ 1 ].m_target &&
+				                   std::strcmp( rig.m_hud.splits( )[ 1 ].m_time, "8.66" ) == 0;
+
+				const std::int32_t start = rig.m_tick;
+				rig.m_events.dispatch( cm_timer_start_event_t{ start } );
+				rig.m_timer.split( "Ground Blue", start + 95 );
+				rig.m_timer.split( "Ground Orange", start + 130 );
+				rig.m_timer.split( "Button Stick Blue", start + 200 );
+				rig.frame( );
+				const hud::split_row_t& stick   = rig.m_hud.splits( )[ 1 ];
+				const bool              reached = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target && std::strcmp( first.m_time, "2.16" ) == 0 &&
+				                     std::strcmp( first.m_delta, "+0.16" ) == 0 && first.m_behind && std::strcmp( first.m_blue.m_text, "-0.08" ) == 0 &&
+				                     std::strcmp( first.m_orange.m_text, "+0.16" ) == 0 && !stick.m_target && std::strcmp( stick.m_time, "\xE2\x80\x94" ) == 0 &&
+				                     stick.m_delta[ 0 ] == '\0' && stick.m_blue.m_reached && !stick.m_orange.m_reached && rig.m_hud.splits( )[ 2 ].m_target;
+				passed = ahead && reached;
+				if( !passed )
+					std::printf( "  ahead=%d reached=%d before=%s rows=%s first=%s/%s/%s/%s\n", ahead, reached, before.c_str( ), rig.rows( ).c_str( ), first.m_time, first.m_delta, first.m_blue.m_text,
+					             first.m_orange.m_text );
+			}
+			store.close( );
+			return passed;
 		}
 
 		// a coop guest's HUD (#428): no server in the process, so the state
@@ -3331,6 +3421,9 @@ namespace p2sr::tests {
 		    { "partner_delta_hidden", test_partner_delta_hidden },
 		    { "route_splits", test_route_splits },
 		    { "hud coop checkpoints", test_coop_checkpoints },
+		    { "hud split row shown", test_split_row_shown },
+		    { "hud pill delta", test_pill_delta },
+		    { "hud coop rows compared", test_coop_rows_compared },
 		    { "guest_hud", test_guest_hud },
 		    { "option_table", test_option_table },
 		    { "option_setting", test_option_setting },
