@@ -3,10 +3,14 @@
   "configurePresets": [
     {
       "name": "vs2022-x86",
-      "displayName": "Windows x86 (Visual Studio 2022)",
-      "generator": "Visual Studio 17 2022",
-      "architecture": "Win32",
+      "displayName": "Windows x86 (MSVC 2022, Ninja)",
+      "generator": "Ninja Multi-Config",
+      "architecture": { "value": "x86", "strategy": "external" },
       "binaryDir": "${sourceDir}/build/vs2022-x86",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {

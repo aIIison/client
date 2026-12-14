@@ -236,7 +236,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 
 ## Build and scripts
 - CMake 3.24 or newer, C++17, **32-bit only** (a 64-bit configure is a fatal error).
-  Presets: `vs2022-x86` (MSVC, Win32) and `linux-x86` (Ninja, Clang `-m32`).
+  Presets: `vs2022-x86` (Ninja, Visual Studio 2022's x86 MSVC) and `linux-x86` (Ninja, Clang
+  `-m32`). `scripts/build.ps1` sets up the MSVC developer environment the Windows preset needs.
 - Windows: `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`, static CRT, definitions
   `WIN32_LEAN_AND_MEAN NOMINMAX`; the version comes from the generated `p2sr_version.h`.
 - Linux: `-Wall -Wextra -Werror -fvisibility=hidden`, `-static-libstdc++ -static-libgcc`

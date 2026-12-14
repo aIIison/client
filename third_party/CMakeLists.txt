@@ -11,9 +11,6 @@ function(p2sr_configure_third_party target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W0 /utf-8 /guard:cf)
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
-    if(CMAKE_GENERATOR MATCHES "Visual Studio")
-      target_compile_options(${target} PRIVATE /MP)
-    endif()
   else()
     target_compile_options(${target} PRIVATE -w)
     set_target_properties(${target} PROPERTIES
@@ -292,9 +289,27 @@ add_library(rmlui STATIC
   rmlui/Source/Core/XMLParser.cpp
 )
 p2sr_configure_third_party(rmlui)
+# RmlUi is most of the vendored code, ~190 small files that each parse the same
+# large headers again, so it compiles in unity batches of 16 files (#1156); its
+# sources are unchanged. The files below define a file-scope name another file
+# also defines (instance, IsTextElement, ...) and compile on their own; with
+# them out, all of RmlUi compiles as a single batch, so any batching does.
+set_target_properties(rmlui PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 16)
+set_source_files_properties(
+  rmlui/Source/Core/StyleSheetFactory.cpp
+  rmlui/Source/Core/StyleSheetParser.cpp
+  rmlui/Source/Core/StyleSheetSelector.cpp
+  rmlui/Source/Core/StyleSheetSpecification.cpp
+  rmlui/Source/Core/TemplateCache.cpp
+  rmlui/Source/Core/WidgetScroll.cpp
+  PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
+)
 target_include_directories(rmlui SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/rmlui/Include")
 target_compile_definitions(rmlui
   PRIVATE RMLUI_FONT_ENGINE_FREETYPE RMLUI_VERSION="6.3"
+    # a batch with a file that includes <windows.h> must keep std::min, std::max
+    # and RmlUi's own names (URL::SetPort) free of its macros.
+    NOMINMAX WIN32_LEAN_AND_MEAN
   PUBLIC RMLUI_STATIC_LIB
 )
 target_link_libraries(rmlui PRIVATE freetype)
