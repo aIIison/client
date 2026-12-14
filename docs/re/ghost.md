@@ -183,5 +183,33 @@ placed by the run's time, and a late one still waits at its first position.
 
 A coop demo starts when its player has loaded in, and
 the timer starts later: the Doors WR (374 ticks) has a host demo of 626 ticks and a guest demo of 421.
-Both end with the run, within 3 ticks by the server tick in their packets. So the run is the last
-`final` ticks of either demo (`demos::keep_run`).
+Both demos of a run end together, within 3 ticks by the server tick in their packets. The ghost
+took the run as the last `final` ticks of the demo's own ticks (`demos::keep_run`), which put it
+ahead of the run (#1132).
+
+### Where a coop run sits in its demo (#1132)
+No signatures: demo protocol 4, the same on both OSes. Read from both players' board demos of three
+coop runs (Lasers WR 67590/67591, Buttons 111780/111781, Doors 184544/184545) on 2026-12-14, with a
+scratch test that printed each demo's `NET_Tick`s against its own ticks, its timer
+(`demos::timer_start_tick`) and where each placement put the ghost.
+
+- **The demo's own ticks drift during the run.** The host's Lasers demo has `NET_Tick` = demo tick +
+  122 up to its tick 261, then + 102 from 282: its ticks skip 20 where the game waited, 63 ticks
+  after the timer started (server 321). A guest's demo drifts the same way (+356, then +336).
+- **The demo ends after the finish.** Lasers is 1097 ticks from server 321, so it finishes on 1418;
+  the host's demo's last packet is 1433 and the guest's 1439.
+- **Both demos have the timer.** The host's has `fNumSecondsTaken` in every packet; a guest's in
+  only one or two, which is enough: both demos of each run gave the same start (321, 294, 304).
+- **So the old placement ran ahead.** Counting `final` back from the demo's last tick started the
+  ghost 15 to 41 ticks late in the run, so it was ahead of the run all the way: 35 ticks on the
+  Lasers host demo up to the skip and 15 after it. Measured against the position at the server
+  tick, the old ghost was 50 to 200 units off two seconds in on all six demos.
+- **The run's clock:** each packet's position is the state on the tick after the last command
+  before it (`demo_moment_t::m_command_tick` + 1). On a host that is the packet's own `NET_Tick`
+  (its commands carry the tick of the packet before, docs/re/coop.md); on a guest it is the
+  client's tick, the tick its own timer counts (`game_state_t::m_tick`). The run starts at the
+  demo's timer start; without one, `final` ticks before the last packet's tick. On the three host
+  demos this placement matches the position at each server tick exactly; the guest's are within a
+  tick of the snapshots the server sent.
+- **Used by:** `ghost::coop_run_start`, `ghost::coop_demo_samples` (`src/features/ghost/`). A coop
+  board run's splits from its demo (`boards`) still use `demos::keep_run`.

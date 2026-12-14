@@ -714,8 +714,9 @@ namespace p2sr::tests {
 			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached && ground.m_blue.m_gold &&
 			                   text_is( ground.m_blue.m_text, "-0.05" ) && ground.m_orange.m_reached && !ground.m_orange.m_gold && text_is( ground.m_orange.m_text, "+0.05" ) &&
 			                   !view.m_splits[ 1 ].m_blue.m_shown && !view.m_splits[ 1 ].m_orange.m_shown;
-			// no PB split for the button: Orange's own time.
-			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown && button.m_orange.m_shown && text_is( button.m_orange.m_text, "4.93" );
+			// no PB split for the button: no delta, so a dash, never Orange's
+			// own time (#1127).
+			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown && button.m_orange.m_shown && text_is( button.m_orange.m_text, "\xE2\x80\x94" );
 
 			// not saved: no gold pills.
 			input.m_saved = false;
