@@ -11,6 +11,7 @@
 #include "hud/hud_editor.h"
 #include "store.h"
 #include "timer/timer.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -32,7 +33,8 @@
 // watches the run as a demo, with the playback controls (#717); nobar hides
 // only the bar half a second in, so the HUD goes back down (#948); clean
 // hides the demo UI half a second in, with a notice up, so only the game is
-// left.
+// left. --hud coop-long (#1127) runs a coop chamber whose trigger set has
+// long split names and splits the PB never reached.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -86,6 +88,7 @@ namespace p2sr::sandbox {
 		Store                    m_store;
 		attempts::SessionStats   m_attempts;
 		timer::Timer             m_timer;
+		triggers::Matcher        m_matcher;  // --hud coop-long's trigger set
 		coop::Link               m_link;
 		std::string              m_partner_pb;  // the partner's p2sr_coop_pb
 		hud::Hud                 m_hud;

@@ -39,6 +39,38 @@ of a portal goes on with its own velocity, a take-off gets the rise it makes, th
 way to the other player every tick, and the test drive is placed too. docs/recorded_partner.md,
 "1:1 with p2-practice (#1129)"; wiki: Practice-mode, Settings.
 
+### 2026-12-14 · maintainer · The coop ghost shows where the compared run really was
+**Decision:** The maintainer reported that in coop CM runs the ghost ran far ahead of where the
+compared run actually was, while the single player ghost looked right. In coop the ghost must line
+up with the compared run from its start, so a run identical to it keeps the ghost on the player,
+and each player's ghost must follow that player's own run.
+**Means:** #1132: a coop board run's demo is placed on the run's own clock, its positions at the
+ticks of the player's commands from the tick the run's timer started (`ghost::coop_run_start`,
+`ghost::coop_demo_samples`), instead of counting the run's time back from the demo's end, which
+started the ghost 15 to 40 ticks into the run. A demo of the other robot never races.
+`docs/re/ghost.md` ("Where a coop run sits in its demo") has the evidence; `p2sr_status` says how
+far the ghost is from the player (`tests/game/ghost_coop.cfg`).
+
+### 2026-12-14 · maintainer · Coop HUD splits keep the solo width and only show deltas as deltas
+**Decision:** From a coop run's screenshot the maintainer asked that the HUD split table stay as
+wide as in solo with both players' pills and long names, that rows the comparison never reached
+(no time for either player) be hidden unless this attempt reaches them, and that the delta
+column only ever hold a delta: a row's delta is when both players reached the split minus the
+comparison's time for both, a split not reached yet shows the comparison's time as a target
+under Time and nothing under Delta, and each pill shows only that player's own delta.
+**Means:** #1127: the pills move to a compact line under the split's name in the HUD and the
+finish screen's Splits tab (`.split-pills`, `.split-time.target` in `components.rcss`); the
+400dp coop floor goes, and the partner column hides while pills show. A pill without a delta
+(not reached, or no comparison split) shows a dash instead of a time; this applies to solo
+rows' Time/Delta columns too, so every screen reads the same. Wiki: Coop,
+Timer,-splits,-comparisons-and-the-ghost.
+
+### 2026-12-14 · maintainer · Dialogue mute is allowed in runs
+**Decision:** The maintainer allowed dialogue mute in runs. It only silences the voice lines,
+which keep playing at volume 0, so scenes, captions and timing don't change.
+**Means:** #1131: `dialogue_mute` goes from `pending_approval` to `allowed` in the feature table,
+so it no longer marks a run pending approval; `docs/verification.md` updated.
+
 ### 2026-12-12 · maintainer · Practice mode shows and saves no golds
 **Decision:** The maintainer asked that golds (best segments) stay out of Practice mode:
 savestates, noclip, timescale, teleports and the recorded partner make a practice segment
