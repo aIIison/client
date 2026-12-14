@@ -593,14 +593,16 @@ namespace p2sr {
 		void print_status( print_fn_t print, void* context ) const;
 
 		// p2sr_trace 0|1 calls trace on the game thread; metrics gets one
-		// frame per rendered frame, timed at the frame's first stage, on
-		// every OS the bridge runs on. both belong to the client and outlive
-		// the bridge. call before install( ); null leaves p2sr_trace out.
+		// frame per rendered frame, timed at the frame's first stage, with
+		// its input reads and its render stages (#1161), on every OS the
+		// bridge runs on. both belong to the client and outlive the bridge.
+		// call before install( ); null leaves p2sr_trace out.
 		using trace_fn_t = void ( * )( void* context, bool enabled );
 		void set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept {
 			m_metrics       = metrics;
 			m_trace         = trace;
 			m_trace_context = context;
+			m_key_releases.set_frame_trace( metrics );
 		}
 
 	private:
@@ -609,8 +611,11 @@ namespace p2sr {
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
 
-		// the frame stage Source calls first in every frame (cdll_int.h).
+		// the frame stages Source calls first in every frame and around the
+		// frame's rendering (cdll_int.h, ClientFrameStage_t).
 		static constexpr int frame_start{ 0 };
+		static constexpr int frame_render_start{ 5 };
+		static constexpr int frame_render_end{ 6 };
 
 		using frame_stage_notify_fn_t    = void( P2SR_THISCALL* )( void* self, int stage );
 		using client_void_fn_t           = void( P2SR_THISCALL* )( void* self );

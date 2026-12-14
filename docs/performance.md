@@ -63,7 +63,10 @@ what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The com
   so it also works with the fixes off or on Linux. p2boost timed frames at
   the frame limiter's engine tail; the client times them at the start of
   each frame (the first `FrameStageNotify` stage), the same interval on
-  every OS. The shadow cache still adds its work to each sample.
+  every OS. The shadow cache still adds its work to each sample. Each sample
+  also has the frame's input read, render end, Present and mouse messages,
+  and `p2sr_trace 0` prints the trace's summary (#1161; columns in
+  [benchmarking.md](benchmarking.md), "Latency and frame pacing").
 
 Section headings below give each fix's row name.
 

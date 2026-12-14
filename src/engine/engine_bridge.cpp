@@ -1433,6 +1433,11 @@ namespace p2sr {
 				bridge->install_game_thread( );
 			if( stage == frame_start && bridge->m_hooked[ static_cast< std::size_t >( event_t::frame ) ] )
 				bridge->on_frame( );
+			// the frame trace's render stages: one relaxed load while it isn't recording.
+			else if( stage == frame_render_start && bridge->m_metrics )
+				bridge->m_metrics->record_render_start( );
+			else if( stage == frame_render_end && bridge->m_metrics )
+				bridge->m_metrics->record_render_end( );
 		}
 
 		m_original_frame_stage_notify.load( std::memory_order_acquire )( self, stage );
