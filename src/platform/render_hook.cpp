@@ -1,6 +1,7 @@
 #include "render_hook.h"
 
 #include "engine_signatures.h"
+#include "frame_metrics.h"
 #include "game_profile.h"
 #include "platform_signatures.h"
 #include "portal2_context.h"
@@ -227,8 +228,17 @@ namespace p2sr {
 	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty ) {
 		RenderHook*         instance = m_instance;
 		DisplayAdjustments* display  = nullptr;
+		FrameMetrics*       metrics  = nullptr;
+		Qpc::tick_t         called{ };
 		bool                adjusted = false;
 		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
+			// the frame trace: one relaxed load while it isn't recording.
+			metrics = instance->m_metrics.load( std::memory_order_acquire );
+			if( metrics && metrics->collecting( ) )
+				called = Qpc::now( );
+			else
+				metrics = nullptr;
+
 			UiBackend& backend = UiBackend::instance( );
 			// a scaled view still pending is expanded under the UI.
 			display = instance->m_display.load( std::memory_order_acquire );
@@ -252,6 +262,8 @@ namespace p2sr {
 
 		// a device we don't draw on, or after remove: straight through.
 		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		if( metrics )
+			metrics->record_present( called, Qpc::now( ) );
 		if( adjusted )
 			display->end_present( device, adjusted );
 

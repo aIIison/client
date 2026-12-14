@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Latency work starts by measuring it
+**Decision:** The maintainer asked that the latency and frame pacing work (#1158) begin with a
+tool that measures it, so every later change shows numbers from before and after: input to
+present, frame pacing and the lows, and the present path each display mode gets. The tool only
+observes; it never changes game timing.
+**Means:** (#1161, on the `perf-latency` branch) `p2sr_trace` times each frame's input read,
+render end and Present and counts its mouse messages, and prints a summary when it stops;
+`scripts/latency_bench.ps1` runs a short hidden scene per display mode and writes the summary and
+DXVK's present mode. PresentMon (Windows) and MangoHud (Linux) are documented, not shipped.
+`docs/benchmarking.md`, `docs/performance.md` and `docs/re/latency.md` updated.
+
 ### 2026-12-14 · maintainer · Faster CI: a compiler cache, Ninja on Windows, RmlUi unity builds
 **Decision:** The maintainer asked for PR CI to take about two minutes instead of about six: a
 compiler cache on both jobs, Ninja on Windows and unity builds for the slow vendored libraries,

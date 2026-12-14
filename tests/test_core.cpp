@@ -1204,6 +1204,89 @@ namespace p2sr::tests {
 			return !metrics->collecting( ) && metrics->count( ) == 0;
 		}
 
+		// the trace summary's maths (#1161): the rate, its lows and spread from
+		// frame times, nearest-rank percentiles, and empty inputs.
+		bool test_frame_summary( ) {
+			const auto about = []( double value, double expected ) {
+				return std::fabs( value - expected ) < 1e-6 * std::max( 1.0, std::fabs( expected ) );
+			};
+
+			// 990 frames of 1 ms, 9 of 10 ms and one of 100 ms, slowest first.
+			std::vector< double > frames( 990, 1.0 );
+			frames.insert( frames.begin( ), 9, 10.0 );
+			frames.insert( frames.begin( ), 100.0 );
+			std::vector< double > latency;
+			for( int value = 100; value >= 1; --value )
+				latency.push_back( static_cast< double >( value ) );
+			const frame_summary_t summary = summarize_frames( frames, latency, { 0, 2, 4 } );
+			// mean 1.18 ms; the squares' sum is 990 * 0.18^2 + 9 * 8.82^2 + 98.82^2.
+			const double sd = std::sqrt( ( 990.0 * 0.18 * 0.18 + 9.0 * 8.82 * 8.82 + 98.82 * 98.82 ) / 1000.0 );
+			bool         ok = summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) && about( summary.m_low_1_fps, 1000.0 * 10.0 / 190.0 ) &&
+			          about( summary.m_low_01_fps, 10.0 ) && about( summary.m_frame_sd_ms, sd );
+			ok = ok && summary.m_latency_frames == 100 && summary.m_latency_p50_ms == 50.0 && summary.m_latency_p90_ms == 90.0 && summary.m_latency_p99_ms == 99.0 &&
+			     summary.m_latency_max_ms == 100.0;
+			ok = ok && summary.m_mouse_frames == 3 && about( summary.m_mouse_average, 2.0 ) && summary.m_mouse_max == 4;
+
+			// a lone frame is its own lows; nothing gives zeros.
+			const frame_summary_t one = summarize_frames( { 4.0 }, { 2.5 }, { } );
+			ok                        = ok && about( one.m_average_fps, 250.0 ) && about( one.m_low_1_fps, 250.0 ) && about( one.m_low_01_fps, 250.0 ) && one.m_frame_sd_ms == 0.0 && one.m_latency_p99_ms == 2.5 &&
+			     one.m_mouse_frames == 0;
+			const frame_summary_t none = summarize_frames( { }, { }, { } );
+			ok                         = ok && none.m_frames == 0 && none.m_average_fps == 0.0 && none.m_low_1_fps == 0.0 && none.m_latency_frames == 0 && none.m_latency_p50_ms == 0.0;
+
+			return ok && percentile( { }, 0.5 ) == 0.0 && percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.5 ) == 2.0 && percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.0 ) == 1.0 &&
+			       slowest_frames_fps( { 1.0, 2.0, 4.0 }, 0.01 ) == 250.0;
+		}
+
+		// a frame's input read, render end and present make one sample: the
+		// present that came after its render end, its mouse messages, and no
+		// present for a frame that rendered none.
+		bool test_metrics_latency( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_counting_mouse( true );
+			metrics->set_tracing( true );
+			metrics->set_simulating( true );
+
+			// a present from before any frame rendered belongs to none.
+			metrics->record_frame( );
+			metrics->record_present( Qpc::now( ), Qpc::now( ) );
+			metrics->record_input( );
+			metrics->record_render_start( );
+			metrics->record_mouse_message( );
+			metrics->record_mouse_message( );
+			metrics->record_render_end( );
+			const Qpc::tick_t called = Qpc::now( );
+			wait_a_millisecond( );
+			metrics->record_present( called, Qpc::now( ) );
+
+			// the second frame renders, but its present comes only after the trace.
+			metrics->record_frame( );
+			metrics->record_input( );
+			metrics->record_render_start( );
+			metrics->record_render_end( );
+			metrics->record_frame( );
+
+			const frame_summary_t summary = metrics->summary( );
+			bool                  ok      = summary.m_frames == 2 && summary.m_latency_frames == 1 && summary.m_latency_p50_ms >= 1.0 && summary.m_mouse_frames == 2 &&
+			          summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;
+
+			// a new trace counts only its own frames, and a frame handed over
+			// before it never takes one of its presents.
+			metrics->set_tracing( false );
+			metrics->set_counting_mouse( false );
+			metrics->set_tracing( true );
+			metrics->record_frame( );
+			metrics->record_present( Qpc::now( ), Qpc::now( ) );
+			metrics->record_frame( );
+			const frame_summary_t next = metrics->summary( );
+			ok                         = ok && next.m_frames == 1 && next.m_latency_frames == 0 && next.m_mouse_frames == 0;
+
+			const TempFolder  folder{ "metrics_latency" };
+			const std::string path = folder.file( "metrics.csv" );
+			const std::string text = metrics->dump( path ) ? read_text( path ) : std::string{ };
+			return ok && text.find( ",input_to_present_ms,mouse_messages" ) != std::string::npos && std::count( text.begin( ), text.end( ), '\n' ) == 4;
+		}
+
 		// member_callback reaches a member function through data members, with
 		// the callback's arguments, and a void callback drops the result.
 		struct callback_inner_t {
@@ -1314,6 +1397,8 @@ namespace p2sr::tests {
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
+		    { "frame_metrics_latency", test_metrics_latency },
+		    { "frame_summary", test_frame_summary },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },
 		    { "text numbers", test_text_numbers },

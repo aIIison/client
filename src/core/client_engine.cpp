@@ -80,6 +80,7 @@ namespace p2sr {
 		m_frame_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
 		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
 		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::trace >, this );
+		m_render.set_frame_trace( m_frame_metrics.get( ) );
 		// world drawing: the bridge projects its shapes into these lines every
 		// frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
@@ -423,6 +424,11 @@ namespace p2sr {
 			return;
 		}
 
+		// the game thread's mouse messages are counted only while tracing (#1161).
+		if( enabled )
+			m_frame_metrics->set_counting_mouse( m_mouse_messages.start( m_frame_metrics.get( ) ) );
+		else
+			m_mouse_messages.stop( );
 		m_frame_metrics->set_tracing( enabled );
 		if( enabled ) {
 			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );
@@ -434,6 +440,14 @@ namespace p2sr {
 		std::filesystem::create_directories( folder, error );
 		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
 		console_print( "[p2sr] metrics %s: %s\n", m_frame_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
+
+		// the trace that ended, in one line scripts/latency_bench.ps1 reads.
+		const frame_summary_t summary = m_frame_metrics->summary( );
+		console_print( "[p2sr] trace summary: frames %u, average %.1f fps, 1%% low %.1f fps, 0.1%% low %.1f fps, frame time sd %.3f ms; "
+		               "input to present (%u frames) p50 %.3f p90 %.3f p99 %.3f max %.3f ms; mouse messages per frame (%u frames) average %.2f max %u\n",
+		               static_cast< unsigned >( summary.m_frames ), summary.m_average_fps, summary.m_low_1_fps, summary.m_low_01_fps, summary.m_frame_sd_ms,
+		               static_cast< unsigned >( summary.m_latency_frames ), summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms, summary.m_latency_max_ms,
+		               static_cast< unsigned >( summary.m_mouse_frames ), summary.m_mouse_average, summary.m_mouse_max );
 	}
 
 	// once per load, at its end.
