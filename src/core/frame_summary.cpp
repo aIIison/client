@@ -10,7 +10,7 @@ namespace p2sr {
 		if( sorted_frame_ms.empty( ) )
 			return 0.0;
 
-		const std::size_t count = ( std::max )( std::size_t{ 1 }, static_cast< std::size_t >( static_cast< double >( sorted_frame_ms.size( ) ) * share ) );
+		const std::size_t count = std::max< std::size_t >( 1, static_cast< std::size_t >( static_cast< double >( sorted_frame_ms.size( ) ) * share ) );
 		const double      total = std::accumulate( sorted_frame_ms.end( ) - static_cast< std::ptrdiff_t >( count ), sorted_frame_ms.end( ), 0.0 );
 		return total > 0.0 ? 1000.0 * static_cast< double >( count ) / total : 0.0;
 	}
@@ -20,7 +20,7 @@ namespace p2sr {
 			return 0.0;
 
 		const double      rank  = std::ceil( fraction * static_cast< double >( sorted.size( ) ) );
-		const std::size_t index = rank < 1.0 ? 0 : ( std::min )( sorted.size( ) - 1, static_cast< std::size_t >( rank ) - 1 );
+		const std::size_t index = rank < 1.0 ? 0 : std::min< std::size_t >( sorted.size( ) - 1, static_cast< std::size_t >( rank ) - 1 );
 		return sorted[ index ];
 	}
 

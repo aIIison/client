@@ -1208,7 +1208,7 @@ namespace p2sr::tests {
 		// frame times, nearest-rank percentiles, and empty inputs.
 		bool test_frame_summary( ) {
 			const auto about = []( double value, double expected ) {
-				return std::fabs( value - expected ) < 1e-6 * ( std::max )( 1.0, std::fabs( expected ) );
+				return std::fabs( value - expected ) < 1e-6 * std::max( 1.0, std::fabs( expected ) );
 			};
 
 			// 990 frames of 1 ms, 9 of 10 ms and one of 100 ms, slowest first.
