@@ -37,6 +37,7 @@
 #include "menu_cursor.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "mouse_message_count.h"
 #include "plugin_block.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
@@ -431,6 +432,7 @@ namespace p2sr {
 		// the frame trace: 64k samples are a few megabytes, too big for a
 		// Client on a test's stack, so they live on the heap from startup on.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;
+		MouseMessageCount               m_mouse_messages;  // counts into the frame trace while it runs (#1161)
 		demos::EngineDemoRecorder       m_demo_recorder;
 		demos::DemoStamps               m_demo_stamps;  // verification data in every demo the client records (#583)
 		demos::Demos                    m_demos;

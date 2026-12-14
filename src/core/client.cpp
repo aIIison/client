@@ -573,6 +573,8 @@ namespace p2sr {
 		// the display adjustments' passes run from the render hook, so they
 		// leave it first (already out when the game's client shutdown ran).
 		m_render.set_display( nullptr );
+		m_render.set_frame_trace( nullptr );
+		m_mouse_messages.stop( );
 		m_display.remove( );
 		// the render hook stops drawing and shuts RmlUi down before the
 		// store goes, and after every feature that owns a screen.

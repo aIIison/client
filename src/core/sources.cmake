@@ -11,6 +11,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/core_start.cpp
   src/core/events.cpp
   src/core/frame_metrics.cpp
+  src/core/frame_summary.cpp
   src/core/overlay_shapes.cpp
   src/core/test_mode.cpp
   src/core/version.cpp

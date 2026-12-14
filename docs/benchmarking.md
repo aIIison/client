@@ -125,6 +125,67 @@ PresentMon reads ETW events. That needs an elevated shell, or your account in th
 presents show up as `DXGI` / `Composed: Flip`, and PresentMon times them for the hidden window
 too.
 
+## Latency and frame pacing
+`scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). One
+short hidden game run (through `scripts/game_test.ps1 -OwnDesktop`) loads a fixed scene
+(`-Map`, default `sp_a1_intro3`) at `-FpsMax` (default 999), then for each display mode
+(`-Mode`, default windowed, borderless and fullscreen) switches to it with `mat_setvideomode`,
+traces `-Seconds` (default 10) with `p2sr_trace` and keeps the trace's summary:
+
+```powershell
+pwsh scripts/latency_bench.ps1
+pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
+```
+
+`summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows
+(the average rate of the slowest 1% and 0.1% of frames), the frame times' standard deviation,
+input to present (p50, p90, p99, max), mouse messages per frame, and the present path DXVK chose
+(its present mode and swapchain image count, from its log). The folder also keeps the frame log,
+the generated test script and the run's user data (`data/logs`: the client's logs, `console.log`,
+DXVK's `portal2_d3d9.log`).
+
+The test copy can't change the screen's mode, so "fullscreen" there is the swapchain the game and
+DXVK make for it, not a mode change on your monitor. The game has no focus and no input, so mouse
+messages stay near 0 and the numbers are a hidden window's: compare runs with each other, not with
+a game in front.
+
+### The frame trace's columns
+`p2sr_trace 0` writes `logs/frame_metrics.csv` and prints the trace's summary on one line
+(`[p2sr] trace summary: ...`). Each row is one frame of the game thread. Besides the earlier
+columns (`qpc` is the next frame's start, `frame_ms` the frame's length) it has:
+
+| Column | What it is |
+|---|---|
+| `frame` | the frame's running number |
+| `frame_start_qpc` | the frame's first frame stage |
+| `input_qpc` | the frame's last input read before it renders (`IInputSystem::PollInputState` returning) |
+| `render_end_qpc` | `FRAME_RENDER_END`: the frame is recorded and goes to the presenting thread |
+| `present_qpc`, `presented_qpc` | its `IDirect3DDevice9::Present` called and returned (DXVK took the frame) |
+| `input_to_present_ms` | `presented_qpc - input_qpc` in ms; -1 where either is missing |
+| `mouse_messages` | mouse messages the game thread took from its queue during the frame; -1 where not counted (Linux) |
+
+The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Windows), in
+nanoseconds on both OSes. How each point is found, and how a present is paired with its frame,
+is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
+
+### Present path: PresentMon (Windows), MangoHud (Linux)
+Whether a mode presents by **independent flip** or is **composed** by DWM is up to Windows and the
+driver, and only PresentMon sees it. Neither script runs or ships it. To check, with the game in
+front as you play (a hidden game says nothing about your screen):
+1. Get PresentMon's console build as in "Getting PresentMon" above.
+2. Start the game in the mode to check, then from an elevated shell:
+   `PresentMon.exe --process_name portal2.exe --output_file presentmon.csv --v2_metrics --timed 20 --terminate_after_timed`
+3. Read the `PresentMode` column (`Hardware: Independent Flip`, `Hardware Composed: Independent
+   Flip` or `Composed: Flip` / `Composed: Copy with GPU GDI`) and, for an estimate of input to
+   photon from the OS's own timestamps, `MsAllInputToPhotonLatency` while you move the mouse.
+On NVIDIA the driver's "Vulkan/OpenGL present method" decides it: "Prefer layered on DXGI
+swapchain" gives independent flip, "Prefer native" a composed copy (#1158 section 6).
+
+On Linux, run the game with `MANGOHUD=1 MANGOHUD_CONFIG=log_duration=20,output_folder=<folder>`
+for a frame-time log, or `DXVK_HUD=fps,frametimes` for a quick look; MangoHud's log names the
+present mode. DXVK's own log (`DXVK_LOG_PATH`, which `game_test.ps1` points at the run's
+`logs/`) has the swapchain's present mode and image count on both OSes.
+
 ## Output
 The results folder holds:
 - `<variant>-r<round>.csv`: the raw capture of each round.

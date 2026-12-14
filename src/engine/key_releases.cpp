@@ -1,6 +1,7 @@
 #include "key_releases.h"
 
 #include "address.h"
+#include "frame_metrics.h"
 #include "interface_factory.h"
 #include "interfaces/input_system.h"
 
@@ -48,6 +49,9 @@ namespace p2sr {
 			return;
 
 		original( self );
+		// the moment the input this read brought is in: the frame trace's input time.
+		if( releases->m_metrics )
+			releases->m_metrics->record_input( );
 		auto*            input  = static_cast< sdk::IInputSystem* >( self );
 		const int        count  = input->GetEventCount( );
 		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
