@@ -512,6 +512,63 @@ namespace p2sr::timer {
 		return used;
 	}
 
+	std::size_t format_player_rows( const Timer& timer, char* line, std::size_t size ) {
+		if( !line || size == 0 )
+			return 0;
+
+		line[ 0 ]        = '\0';
+		std::size_t used = 0;
+		const auto  add  = [ & ]( const char* text ) {
+            const int written = std::snprintf( line + used, size - used, "%s", text );
+            if( written > 0 )
+                used = std::min( used + static_cast< std::size_t >( written ), size - 1 );
+		};
+		for( std::size_t index = 0; index < timer.split_count( ); ++index ) {
+			player_split_t player{ };
+			if( !player_split( timer.splits( )[ index ].m_split.m_name, player ) )
+				continue;
+
+			// each row once: at its first player's split.
+			bool before{ };
+			for( std::size_t earlier = 0; earlier < index && !before; ++earlier ) {
+				player_split_t other{ };
+				before = player_split( timer.splits( )[ earlier ].m_split.m_name, other ) && std::strcmp( other.m_checkpoint, player.m_checkpoint ) == 0;
+			}
+			if( before )
+				continue;
+
+			// a solo chamber's "Orange Portal Trigger" has no players.
+			row_players_t players{ };
+			timer.players( player.m_checkpoint, players );
+			if( !players.m_players[ 0 ].m_split[ 0 ] && !players.m_players[ 1 ].m_split[ 0 ] )
+				continue;
+
+			add( used == 0 ? "[p2sr] compare: players " : "; " );
+			add( players.m_name );
+			add( ":" );
+			for( std::size_t side = 0; side < 2; ++side ) {
+				const player_pill_t& pill = players.m_players[ side ];
+				if( !pill.m_split[ 0 ] )
+					continue;
+
+				char         time[ 16 ];
+				char         delta[ 16 ];
+				char         text[ 48 ];
+				std::int64_t centiseconds{ };
+				copy_text( time, "-" );
+				copy_text( delta, "-" );
+				if( pill.m_ticks != no_time )
+					format_time( pill.m_ticks, time, sizeof( time ), timer.interval_per_tick( ) );
+				if( pill.m_ticks != no_time && pill.m_compare != no_time && delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, timer.interval_per_tick( ) ) )
+					format_delta_centiseconds( centiseconds, delta, sizeof( delta ) );
+				std::snprintf( text, sizeof( text ), " %s %s (%s)", side == 0 ? "Blue" : "Orange", time, delta );
+				add( text );
+			}
+		}
+
+		return used;
+	}
+
 	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size, float interval_per_tick ) {
 		if( !line || size == 0 )
 			return 0;

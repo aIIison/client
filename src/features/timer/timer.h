@@ -242,6 +242,11 @@ namespace p2sr::timer {
 	// "[p2sr] compare: Door 1.23 (+0.10), Exit 4.56 (-)"; 0 without splits.
 	std::size_t format_attempt_splits( const Timer& timer, char* line, std::size_t size );
 
+	// the coop rows' players the attempt reached so far, for p2sr_compare
+	// (#1146): "[p2sr] compare: players Ground: Blue 2.35 (+0.03), Orange
+	// 2.00 (-0.48)", "-" for a player not there yet; 0 without any.
+	std::size_t format_player_rows( const Timer& timer, char* line, std::size_t size );
+
 	// what the run history holds, for p2sr_status: this session's attempts
 	// and PBs and, with a map, its challenge mode attempts, PB, PB splits
 	// and PB demo: "[p2sr]   run history: this session 2 attempts, 1 PB;

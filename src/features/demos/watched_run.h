@@ -1,5 +1,6 @@
 #pragma once
 
+#include "board.h"
 #include "stamp_format.h"
 #include "store.h"
 #include "timer/timer.h"
@@ -10,17 +11,20 @@
 #include <cstdint>
 #include <string>
 #include <thread>
+#include <vector>
 
 // a challenge mode demo the client plays shows its run on the CM timer, and
 // so on the HUD, the way a live attempt does (#530): the time, the splits as
 // they are reached and the comparison with its deltas. Its run comes from the
 // demo file: the final time from the demo index for one of the player's own
 // demos (else the demo's length), and the splits the client wrote into the
-// demo as it recorded the run (recorded_splits, #1128); a demo without them
-// has them replayed from where the player was on each tick through the
-// chamber's split triggers, as a board run's are (boards::replay_demo, #256). The file is read on a thread of its
-// own; the timer follows the game's tick while the demo plays. Nothing about
-// a watched demo is ever stored.
+// demo as it recorded the run (recorded_splits, #1128); a board run's demo
+// without them has the run's segments on the boards (boards::board_splits,
+// #1146); any other has them replayed from where the player was on each tick
+// through the chamber's split triggers, as a board run's are
+// (boards::replay_demo, #256). The file is read on a thread of its own; the
+// timer follows the game's tick while the demo plays. Nothing about a
+// watched demo is ever stored.
 namespace p2sr::demos {
 	// a demo's file as the demo index names it: relative to folder (the
 	// demos folder); "" for a demo outside it.
@@ -53,9 +57,10 @@ namespace p2sr::demos {
 		const Store*  m_store;      // may be null: the run's time is the demo's length
 		std::string   m_folder;     // <user data>/demos
 		std::string   m_user_data;  // the trigger sets the splits are replayed with
-		// the time of a board run's demo, as the board has it; no_time for any
-		// other. null: none is known.
-		std::int32_t ( *m_board_ticks )( void* context, const char* path ){ };
+		// the time of a board run's demo, as the board has it, and the run's
+		// segments on the boards (none when they have none); no_time, and no
+		// segments, for any other. null: none is known.
+		std::int32_t ( *m_board_run )( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ){ };
 		void* m_context{ };
 	};
 
@@ -102,6 +107,7 @@ namespace p2sr::demos {
 		timer::watched_run_t                    m_run{ };    // the timer's: its offset counts from start_tick
 		std::int32_t                            m_shift{ };  // watch( )'s start_tick
 		bool                                    m_coop{ };   // a coop board run's: timed by the server's ticks
+		std::vector< leaderboard::segment_t >   m_segments;  // a board run's segments
 		std::array< split_t, max_store_splits > m_splits{ };
 	};
 }

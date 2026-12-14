@@ -134,8 +134,9 @@ namespace p2sr::demos {
 		}
 
 		const cm_map_t* chamber = find_cm_map( header.m_map );
-		if( name.empty( ) && m_sources.m_board_ticks )
-			final_ticks = m_sources.m_board_ticks( m_sources.m_context, path );
+		m_segments.clear( );
+		if( name.empty( ) && m_sources.m_board_run )
+			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
 		m_coop = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
 
 		// the time runs from the first frame the timer follows, start_tick
@@ -178,11 +179,19 @@ namespace p2sr::demos {
 				count = 0;
 
 			// the splits the client recorded are the run's own, whatever the
-			// split set: they win over the replay's.
-			stamp::report_t   report;
-			const std::size_t recorded = stamp::read_file( m_path, report ) ? recorded_splits( report, m_splits.data( ), m_splits.size( ) ) : 0;
-			if( recorded > 0 )
-				count = recorded;
+			// split set: they win over the replay's. a board run's segments
+			// come next: the boards read them from the demo's SAR data as it
+			// was recorded, entity rules too (#1146).
+			std::array< split_t, max_store_splits > own{ };
+			stamp::report_t                         report;
+			std::size_t                             found = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) ) : 0;
+			if( found == 0 && !m_segments.empty( ) &&
+			    boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ), m_segments.data( ), m_segments.size( ), own.data( ), own.size( ), found ) != boards::run_status_t::ready )
+				found = 0;
+			if( found > 0 ) {
+				std::copy_n( own.begin( ), found, m_splits.begin( ) );
+				count = found;
+			}
 
 			// a coop demo starts long before its run and ends with it, and the
 			// partner's has the same server ticks: they say where the run started.
