@@ -1283,7 +1283,7 @@ namespace p2sr::tests {
 			const hud::split_row_t* rows   = rig.m_hud.splits( );
 			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 &&
 			                    std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
-			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.41" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
+			                    rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "9.41" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
 			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
 
 			// the status chip shows the run badge it is handed.
@@ -1338,7 +1338,7 @@ namespace p2sr::tests {
 			const hud::split_row_t* rows = rig.m_hud.splits( );
 			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments 9.11" ) == 0 && rig.m_hud.split_count( ) == 3 &&
 			                  std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 && rows[ 0 ].m_behind && !rows[ 0 ].m_gold && std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 &&
-			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "9.11" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
+			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_time, "9.11" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
 
 			// nothing changed: nothing pushed but the time.
 			const std::uint64_t before = rig.m_hud.pushes( );
@@ -1349,7 +1349,8 @@ namespace p2sr::tests {
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
 			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
-			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "\xE2\x80\x94" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
+			                   rows[ 1 ].m_gold && !rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
+			                   rig.m_hud.delta_text( )[ 0 ] == '\0';
 
 			// the finish compares against the WR's time: 9.33 against 9.00.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );

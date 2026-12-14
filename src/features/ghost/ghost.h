@@ -1,6 +1,8 @@
 #pragma once
 
 #include "demos/demo_positions.h"
+#include "demos/demo_runner.h"
+#include "demos/demo_values.h"
 #include "events.h"
 #include "game_state.h"
 #include "player_model.h"
@@ -90,6 +92,24 @@ namespace p2sr::ghost {
 	// standing still). samples is replaced; at most max_samples. returns the
 	// sample count.
 	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count, std::vector< sample_t >& samples );
+
+	// a coop run's demo on the run's own clock (#1132). A coop demo's own
+	// ticks drift from the server's while the run plays (the game waits now
+	// and then), and it ends some ticks after the finish, so counting the
+	// run's time back from its end put the ghost 15 to 40 ticks ahead
+	// (docs/re/ghost.md, "Where a coop run sits in its demo"). Each
+	// position is placed instead at the tick after the last command before
+	// its packet (demo_moment_t::m_command_tick): the packet's server tick on
+	// a host, the client's tick on a guest, the ticks the player's own timer
+	// counts (game_state_t::m_tick). the run starts at the tick its timer
+	// did (demos::timer_start_tick: the host's demo has the timer in every
+	// packet, the guest's now and then), else final_ticks before the last
+	// packet's tick. -1 without either.
+	std::int32_t coop_run_start( const std::vector< demos::runner_state_t >& states, const demos::demo_moment_t* moments, std::size_t count, std::int32_t final_ticks ) noexcept;
+	// the moments from start on as ghost samples, as demo_samples: the
+	// first is at start (a demo that starts later waits at its first).
+	// returns the sample count.
+	std::size_t coop_demo_samples( const demos::demo_moment_t* moments, std::size_t count, std::int32_t start, std::vector< sample_t >& samples );
 
 	// ---- replay -----------------------------------------------------------------
 
@@ -263,8 +283,9 @@ namespace p2sr::ghost {
 	private:
 		struct job_t {
 			bool                    m_write{ };
-			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
-			race_t                  m_race{ };  // load: the run it is
+			bool                    m_demo{ };   // load: a board run's demo, not a ghost file
+			race_t                  m_race{ };   // load: the run it is
+			robot_t                 m_robot{ };  // load: whose run of a coop demo races
 			std::string             m_path;
 			ghost_header_t          m_header;
 			std::vector< sample_t > m_samples;    // write: the samples; load: the result
@@ -284,6 +305,8 @@ namespace p2sr::ghost {
 		void post( job_t&& job );
 		void take_loaded( );
 		void load_file( );
+		// a coop run's demo into job's samples, or why not.
+		static void read_coop_demo( job_t& job );
 		// races the compared run: its demo, or the PB's file.
 		void pick_ghost( );
 		// the ghost goes until the newly picked run loads.
@@ -317,6 +340,7 @@ namespace p2sr::ghost {
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		sample_t                m_at{ };              // the ghost as last shown
+		float                   m_apart{ -1.0f };     // from the player then, feet to feet; -1 not known
 		double                  m_clock{ -1.0e9 };    // the tick drawn, between ticks (ghost_clock)
 		bool                    m_modelled{ };        // as the player model, not the figure
 		bool                    m_labelled{ };        // its label shows (label_shown)

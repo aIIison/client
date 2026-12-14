@@ -272,11 +272,16 @@ namespace p2sr::hud {
 		std::vector< entry_t > m_elements;
 	};
 
-	// one row of the timer's split list.
+	// one row of the timer's split list. Its delta is only ever a delta
+	// (#1127): the time this attempt reached the split (in coop the later
+	// of the two players, when both have) minus the comparison's time for
+	// it. A split not reached yet has none; its time column shows the
+	// comparison's time as the target instead.
 	struct split_row_t {
 		char m_name[ 64 ];
-		char m_time[ 16 ];   // this attempt's time at the split; "—" when not reached
-		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "—" without one
+		char m_time[ 16 ];   // this attempt's time at the split; not reached, the comparison's (m_target) or "—"
+		char m_delta[ 16 ];  // reached: against the comparison (Timer::compare_splits), "—" without one; else ""
+		bool m_target;       // m_time is the comparison's time, for a split not reached yet
 		bool m_current;      // the next split to reach
 		bool m_ahead;        // reached faster than the comparison
 		bool m_behind;       // reached slower than the comparison
@@ -303,6 +308,14 @@ namespace p2sr::hud {
 		pill_view_t m_blue{ };
 		pill_view_t m_orange{ };
 	};
+
+	// whether a split row shows (#1127): one the comparison never reached
+	// (it has no time there, for either player) is hidden unless this
+	// attempt reached it, by either player. a comparison without splits (a
+	// WR known by its final time only) hides none, so the whole set shows.
+	constexpr bool split_row_shown( bool reached, bool compared, bool comparison_has_splits ) noexcept {
+		return reached || compared || !comparison_has_splits;
+	}
 
 	// how long a split that just set a gold keeps its highlight: the
 	// gold-flash animation's length (components.rcss), after which the
@@ -744,7 +757,6 @@ namespace p2sr::hud {
 		// the splits' partner column, and the partner's robot: orange while
 		// this player hosts (#875).
 		bool m_partner_column{ };
-		bool m_pill_column{ };  // a split row shows coop players' pills (#1101): the panel is wider
 		bool m_partner_orange{ };
 
 		// status: the badge as the client handed it, and as shown (with
