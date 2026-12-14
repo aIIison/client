@@ -919,11 +919,15 @@ namespace p2sr::tests {
 			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1, 0 );
 
 			// a coop run: each button plays its runner's demo, and the partner's
-			// follows into the cache.
+			// follows into the cache. the run's segments come with it, for its
+			// watched splits (#1146).
 			const std::string                         coop = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > runs;
 			const bool                                parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
 			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			rig.m_network.m_segments    = fixture( "segments_370127.json" );
+			rig.m_network.m_segments_id = parsed ? std::to_string( runs[ 0 ].m_runners[ 0 ].m_changelog_id ) : "";
+
 			const auto plays = [ & ]( std::int32_t runner, const char* file, const char* title ) {
 				if( !rig.m_boards.watch( "mp_coop_doors", 0, runner ) )
 					return false;
@@ -936,6 +940,8 @@ namespace p2sr::tests {
 			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
 			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
 
+			std::vector< leaderboard::segment_t > segments;
+
 			// the other side of the run that plays (#667): waited for when its
 			// demo isn't there yet, and the playing one stays when it never comes.
 			char       label[ 96 ];
@@ -947,7 +953,8 @@ namespace p2sr::tests {
 			};
 			const bool other = rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "Blue: Rex" ) &&
 			                   !rig.m_boards.other_side( "another.dem", label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "" ) && !rig.m_boards.switch_side( "another.dem" ) &&
-			                   rig.m_boards.watched_ticks( rig.m_log.m_played.c_str( ) ) > 0 && rig.m_boards.watched_ticks( "another.dem" ) == no_time;
+			                   rig.m_boards.watched_run( rig.m_log.m_played.c_str( ), segments ) > 0 && segments.size( ) == 9 &&
+			                   rig.m_boards.watched_run( "another.dem", segments ) == no_time && segments.empty( );
 			const bool first   = change( "board_111781.dem" ) && rig.m_log.m_title.find( "Blue: Rex" ) != std::string::npos;
 			rig.m_log.m_played = rig.m_log.m_switched;
 			const bool back    = change( "board_111780.dem" );

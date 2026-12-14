@@ -238,9 +238,11 @@ namespace p2sr::boards {
 		// false without one.
 		bool switch_side( const char* path );
 
-		// the time of the board run whose demo at path plays; no_time for any
-		// other demo.
-		std::int32_t watched_ticks( const char* path ) const;
+		// the time of the board run whose demo at path plays, and its segments
+		// on the boards (#1146) in segments, once they came; no_time, and no
+		// segments, for any other demo. the segments are asked for before the
+		// demo, so they are in by the time it plays.
+		std::int32_t watched_run( const char* path, std::vector< leaderboard::segment_t >& segments ) const;
 
 		// Watch video on a board place: opens that runner's video page in
 		// the browser (#1100).
@@ -405,14 +407,16 @@ namespace p2sr::boards {
 		char               m_download_note[ 96 ]{ };
 		bool               m_download_own{ };  // it is the player's PB: the local one stands in
 
-		std::array< watched_demo_t, 2 > m_watched;
-		std::size_t                     m_watched_side{ };
-		std::string                     m_watched_run;  // "Doors - a & b - 6.23 (#1)"
-		std::int32_t                    m_watched_ticks{ no_time };
-		leaderboard::source_t           m_watched_source{ };
-		board_request_id_t              m_partner_download{ invalid_board_request };
-		bool                            m_partner_wanted{ };
-		char                            m_partner_note[ 64 ]{ };
+		std::array< watched_demo_t, 2 >       m_watched;
+		std::size_t                           m_watched_side{ };
+		std::string                           m_watched_run;  // "Doors - a & b - 6.23 (#1)"
+		std::int32_t                          m_watched_ticks{ no_time };
+		board_request_id_t                    m_watched_fetch{ invalid_board_request };  // the watched run's segments
+		std::vector< leaderboard::segment_t > m_watched_segments;
+		leaderboard::source_t                 m_watched_source{ };
+		board_request_id_t                    m_partner_download{ invalid_board_request };
+		bool                                  m_partner_wanted{ };
+		char                                  m_partner_note[ 64 ]{ };
 
 		// board runs to compare against (#304, #356): the run chosen per
 		// chamber, their splits, the one run request out (its segments or

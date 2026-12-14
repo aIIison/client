@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · Every watched demo gets its splits, not only the client's own
+**Decision:** The maintainer reported that split comparisons still don't work when watching
+demos the client didn't record (board WRs, older demos). A board run's demo takes its splits from
+the run's segments on the boards; any other demo without the client's split stamps has its entity
+rules judged from the entity data the demo records, giving the splits it can when the later ones
+stay right, and saying why when it can't.
+**Means:** #1146. Part 1: `WatchedRun` uses the board's segments after the client's stamps and
+before the position replay; `Boards` asks for the watched run's segments before its demo
+(`Boards::watched_run`). Part 2 follows in its own PR.
+
 ### 2026-12-14 · maintainer · The partner's crouch and firing as close to p2-practice as our client gets
 **Decision:** The maintainer asked for the last two differences from p2-practice to be closed:
 the crouched eye height while placed, and firing portals, pickups and buttons the way p2-practice

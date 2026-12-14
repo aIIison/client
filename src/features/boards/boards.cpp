@@ -99,6 +99,8 @@ namespace p2sr::boards {
 		cancel_download( );
 		if( Leaderboard* source = m_sources.m_leaderboard ) {
 			source->cancel( m_partner_download );
+			source->cancel( m_watched_fetch );
+			m_watched_fetch = invalid_board_request;
 			for( const map_board_t& board : m_boards ) {
 				source->cancel( board.m_request );
 				source->cancel( board.m_changes_request );
@@ -529,12 +531,23 @@ namespace p2sr::boards {
 		if( downloading( ) || !m_sources.m_leaderboard )
 			return false;
 
-		const map_board_t&                board   = m_boards[ index ];
-		const leaderboard::board_entry_t& entry   = board.m_entries[ static_cast< std::size_t >( which ) ];
-		const board_row_t                 picked  = entry_row( entry, which );
-		const board_request_id_t          request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board.m_source );
-		if( request == invalid_board_request )
+		const map_board_t&                board  = m_boards[ index ];
+		const leaderboard::board_entry_t& entry  = board.m_entries[ static_cast< std::size_t >( which ) ];
+		const board_row_t                 picked = entry_row( entry, which );
+		// the run's segments (#1146), new boards only: asked for first, so the
+		// leaderboard's one worker answers them before the demo.
+		const leaderboard::runner_t* timed    = demo_runner( entry );
+		const board_request_id_t     segments = board.m_source == leaderboard::source_t::new_boards && timed && timed->m_changelog_id > 0
+		                                            ? m_sources.m_leaderboard->request_segments( timed->m_changelog_id )
+		                                            : invalid_board_request;
+		const board_request_id_t     request  = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board.m_source );
+		if( request == invalid_board_request ) {
+			m_sources.m_leaderboard->cancel( segments );
 			return false;
+		}
+		m_sources.m_leaderboard->cancel( m_watched_fetch );
+		m_watched_fetch = segments;
+		m_watched_segments.clear( );
 
 		// the partner's demo of the run watched before isn't needed any more.
 		m_sources.m_leaderboard->cancel( m_partner_download );
@@ -588,8 +601,13 @@ namespace p2sr::boards {
 		return partner != nullptr;
 	}
 
-	std::int32_t Boards::watched_ticks( const char* path ) const {
-		return path && path[ 0 ] && m_watched[ m_watched_side ].m_path == path ? m_watched_ticks : no_time;
+	std::int32_t Boards::watched_run( const char* path, std::vector< leaderboard::segment_t >& segments ) const {
+		segments.clear( );
+		if( !path || !path[ 0 ] || m_watched[ m_watched_side ].m_path != path )
+			return no_time;
+
+		segments = m_watched_segments;
+		return m_watched_ticks;
 	}
 
 	bool Boards::switch_side( const char* path ) {
@@ -821,7 +839,7 @@ namespace p2sr::boards {
 		Leaderboard* source   = m_sources.m_leaderboard;
 		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
 		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request ||
-		                      m_role_demo.m_request != invalid_board_request;
+		                      m_role_demo.m_request != invalid_board_request || m_watched_fetch != invalid_board_request;
 		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
@@ -870,6 +888,11 @@ namespace p2sr::boards {
 					finish_run_segments( result, m_compare_fetch );
 				else if( result.m_id == m_own_fetch.m_request )
 					finish_run_segments( result, m_own_fetch );
+				else if( result.m_id == m_watched_fetch ) {
+					m_watched_fetch = invalid_board_request;
+					if( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale )
+						m_watched_segments.swap( result.m_segments );
+				}
 				continue;
 			}
 			if( result.m_request == board_request_t::scores ) {

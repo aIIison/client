@@ -1881,6 +1881,142 @@ namespace p2sr::tests {
 			return parsed && bounds && armed && door && back && done;
 		}
 
+		// #1146: a board run's demo without the client's stamps (a SAR demo)
+		// gets its splits from the run's segments on the boards, entity rules
+		// included, in single player and coop (per-player splits by their
+		// older names); a demo the board doesn't know still replays.
+		struct board_run_t {
+			std::string                           m_path;
+			std::int32_t                          m_ticks;
+			std::vector< leaderboard::segment_t > m_segments;
+		};
+
+		std::int32_t board_run( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ) {
+			const auto* run = static_cast< const board_run_t* >( context );
+			segments.clear( );
+			if( run->m_path != path )
+				return no_time;
+			segments = run->m_segments;
+			return run->m_ticks;
+		}
+
+		bool test_watched_board_segments( ) {
+			const TempFolder  folder{ "demos_watched_board" };
+			const std::string user_data = folder.path( );
+			const std::string demos     = user_data + "/demos";
+			const std::string cache     = user_data + "/demo_cache";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( demos ), error );
+			fs::create_directories( fs::u8path( cache ), error );
+			const auto set = [ & ]( const char* map, const std::string& rules ) {
+				const std::string path = triggers::user_path( user_data.c_str( ), map );
+				fs::create_directories( fs::u8path( path ).parent_path( ), error );
+				return write_file( path, std::string{ R"({ "version": 1, "name": "Board", "maps": [ ")" } + map + R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" }, )" + rules + " ] }" );
+			};
+			const bool sets = set( "sp_a1_intro3", R"({ "name": "Door", "kind": "entity", "target_name": "door", "input": "Open" }, { "name": "Exit", "kind": "entity", "target_name": "exit", "input": "Trigger" })" ) &&
+			                  set( "mp_coop_doors", R"({ "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -1000 ], "size": [ 64, 64, 64 ], "angle": 0, "player": 0 },)"
+			                                        R"( { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -1000 ], "size": [ 64, 64, 64 ], "angle": 0, "player": 1 },)"
+			                                        R"( { "name": "Portal", "kind": "entity", "target_name": "portal", "input": "Open" })" );
+
+			// a single player SAR demo of 30 ticks, and a coop one whose packets
+			// carry the server's ticks 1000 to 1299: the run of 290 ends with it.
+			std::vector< std::uint8_t > solo = demo_bytes( "sp_a1_intro3", 30 );
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				add_packet( solo, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+			add_frame( solo, 7, 30 );
+			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 300 );
+			add_player( coop, 0, 2 );
+			for( std::int32_t tick = 0; tick < 300; ++tick )
+				add_server_packet( coop, tick, static_cast< std::uint32_t >( 1000 + tick ), { 500.0f, 0.0f, 0.0f } );
+			add_frame( coop, 7, 300 );
+			const std::string solo_path = cache + "/board_1.dem";
+			const std::string coop_path = cache + "/board_2.dem";
+			const std::string unknown   = cache + "/board_3.dem";
+			if( !sets || !write_file( solo_path, std::string( solo.begin( ), solo.end( ) ) ) || !write_file( unknown, std::string( solo.begin( ), solo.end( ) ) ) ||
+			    !write_file( coop_path, std::string( coop.begin( ), coop.end( ) ) ) )
+				return false;
+
+			// the PBs the deltas are against.
+			Store store;
+			if( !store.open( user_data.c_str( ) ) )
+				return false;
+			const auto pb = [ & ]( const char* map, std::int32_t ticks, const split_t* splits, std::size_t count ) {
+				attempt_t attempt{ };
+				copy_text( attempt.m_map, map );
+				copy_text( attempt.m_category, timer::cm_category );
+				attempt.m_result = attempt_result_t::finished;
+				attempt.m_ticks  = ticks;
+				store.record_attempt( attempt, splits, count );
+			};
+			const split_t solo_pb[]{ { "Door", 25 }, { "Exit", 35 } };
+			const split_t coop_pb[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 } };
+			pb( "sp_a1_intro3", 48, solo_pb, 2 );
+			pb( "mp_coop_doors", 300, coop_pb, 3 );
+			store.close( );
+			if( !store.open( user_data.c_str( ) ) )
+				return false;
+
+			board_run_t       run{ solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } };
+			Events            events;
+			timer::Timer      timer;
+			demos::WatchedRun watched;
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data, &board_run, &run } ) )
+				return false;
+
+			game_state_t  state{ };
+			std::uint64_t frame = 0;
+			const auto    play  = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
+			};
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_demo_playback     = true;
+
+			// single player: the run's 40 ticks end with the demo's 30, so its
+			// first tick is the run's 11th; Door at 21, Exit at 31, both 4 ahead.
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			const bool solo_armed = watched.watch( solo_path.c_str( ) ) && timer.watching( );
+			watched.flush( );
+			play( 500 );
+			play( 515 );
+			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 21 &&
+			                  timer.splits( )[ 0 ].m_pb_delta == -4;
+			play( 540 );
+			const bool exit = timer.split_count( ) == 2 && std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 31 &&
+			                  timer.splits( )[ 1 ].m_pb_delta == -4;
+
+			// a demo the board doesn't know: the entity rules can't be replayed.
+			const bool other_armed = watched.watch( unknown.c_str( ) );
+			watched.flush( );
+			play( 600 );
+			play( 640 );
+			const bool other = other_armed && timer.split_count( ) == 0;
+
+			// coop: the segments' older names for each player's ground split
+			// ("Ground O", "Ground B"); Orange lands first, both ahead of the PB.
+			run = { coop_path, 290, { { "Doors - Ground O", 120 }, { "Doors - Ground B", 19 }, { "Doors - Portal", 91 }, { "Doors - End", 60 } } };
+			std::snprintf( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			const bool coop_armed = watched.watch( coop_path.c_str( ) ) && timer.watching( );
+			watched.flush( );
+			play( 1009 );
+			play( 1009 + 130 );
+			timer::row_players_t ground{ };
+			timer.players( "Ground", ground );
+			const bool half = timer.split_count( ) == 1 && std::strcmp( ground.m_players[ 1 ].m_split, "Ground Orange" ) == 0 && ground.m_players[ 1 ].m_ticks == 120 &&
+			                  ground.m_players[ 1 ].m_compare == 149 && ground.m_players[ 0 ].m_ticks == no_time;
+			play( 1009 + 240 );
+			timer.players( "Ground", ground );
+			const bool portal = timer.split_count( ) == 3 && std::strcmp( timer.splits( )[ 2 ].m_split.m_name, "Portal" ) == 0 && timer.splits( )[ 2 ].m_split.m_ticks == 230 &&
+			                    timer.splits( )[ 2 ].m_pb_delta == -11 && ground.m_players[ 0 ].m_ticks == 139 && ground.m_players[ 0 ].m_compare == 141;
+			watched.remove( );
+			timer.remove( );
+			if( !( solo_armed && door && exit && other && coop_armed && half && portal ) )
+				std::printf( "  solo_armed=%d door=%d exit=%d other=%d coop_armed=%d half=%d portal=%d splits=%u\n", solo_armed, door, exit, other, coop_armed, half, portal,
+				             static_cast< unsigned >( timer.split_count( ) ) );
+
+			return solo_armed && door && exit && other && coop_armed && half && portal;
+		}
+
 		bool test_stamp_messages( ) {
 			namespace stamp = demos::stamp;
 
@@ -2734,6 +2870,7 @@ namespace p2sr::tests {
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
 		    { "demos watched run's recorded splits", test_watched_recorded_splits },
+		    { "demos watched board run's segments", test_watched_board_segments },
 		    { "demos run start", test_run_start },
 		    { "demos first packet tick", test_first_packet_tick },
 		    { "demos even playback", test_even_playback },
