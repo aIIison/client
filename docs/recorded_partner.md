@@ -2,11 +2,10 @@
 
 The plan for practising a coop map with a partner played back from a board run's demo
 (#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
-other robot runs the demo's recorded inputs through the engine's command source (#796), and
-each server tick it is placed where its run was, with the game's own movement for it off
-(#1108, below). Without the engine's placement it is steered back near the demo's position
-and moved back beyond the pull-back distance; each recorded shot or use starts from the
-recorded position (#853). It follows the session's chamber
+other robot runs the demo's recorded inputs through the engine's command source (#796) for its
+view, shots and uses, and each server tick it is placed where its run was, with the game's own
+movement for it off, the way p2-practice plays a partner (#1108, #1129, below). Without the
+engine's placement it doesn't play at all, and `p2sr_status` says why. It follows the session's chamber
 changes (#854), and the player picks their robot (#855). What it drops lands where the
 run's did (#914). This document covers what each build-out step changes and
 why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
@@ -99,6 +98,9 @@ Lasers WR's guest demo has its own timer and is unchanged: start 321, 1096 ticks
 | Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` (#853) |
 | Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot (#853) |
 | Drops a cube in the wrong place | our physics carries it on after the drop | the run's path from the drop to its rest (#914, below) |
+
+Steering, pull-backs and hard syncs below were removed by #1129: placement on its run every tick
+replaced them ("1:1 with p2-practice", near the end). They stay here as the record of why.
 
 **Steering (since #853):** within the pull-back distance, each tick sets the partner's velocity
 to the recorded one plus the distance left over 4 ticks (`steer_velocity`), through the engine's
@@ -345,10 +347,11 @@ Settings > Practice > Recorded partner, as now, with:
 | Row | Kind | Default | Notes |
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
-| Recorded partner pull-back | units, 0 to 256 | 16 | the distance beyond which it moves back at once; within it, it steers (#853) |
-| Show partner pull-backs | toggle | on | a notice only for a pull-back of 256 units or more; the end-of-run line counts all of them (#965) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Wait for me | toggle | on | it waits for the player at gates, portals and pickups; also on the Practice screen (#966) |
+| Wait for me | toggle | off | it waits for the player at gates, portals, pickups and catches; also on the Practice screen (#966) |
+| Skip ahead to me | toggle | off | it skips ahead along its run when the player waits for it at a gate ahead (#967) |
+
+The pull-back distance and the pull-back notices went with the pull-backs (#1129).
 
 - **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
   **With a recorded partner**: You play (Blue / Orange, the same setting as the Settings row) and
@@ -368,8 +371,8 @@ Settings > Practice > Recorded partner, as now, with:
 ## Driving a player in test mode
 
 Since #915 one player's replay is its own unit, `Replay` (`src/features/recorded_partner/replay.h`).
-It covers everything above that concerns one player: the server's clock with the guest's lag, steering
-and pull-backs, hard syncs, signals and drops. The partner plays through one Replay, and keeps
+It covers everything above that concerns one player: the server's clock with the guest's lag,
+placement on its run, signals and drops. The partner plays through one Replay, and keeps
 for itself the session, the boards' demo, the settings, the scoreboard name and the notices.
 The engine bridge keeps a command source per player, so two Replays can drive both players at once.
 
@@ -497,16 +500,16 @@ In the game (Windows):
   loopback with a fake lag: a test setup, not something to ship.
 - **The partner reacts only at gates so far.** It replays a run: if the player does something
   else (another portal, standing where the run's robot didn't, a late button), the partner's
-  inputs no longer fit. Pull-backs keep it on its path. It waits for the player at doors,
+  inputs no longer fit. Placement keeps it on its path. With Wait for me on it waits for the player at doors,
   airlocks, fizzlers and movers, for the player's portals it went through or shot after, and for
   named objects the player took before its shots (below). An unnamed cube the player moves isn't
   waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand, and one left
-  behind (by a pull-back, or a pickup that didn't take) is put back in its hands (#1004); from
+  behind (by a teleport, or a pickup that didn't take) is put back in its hands (#1004); from
   the drop to their rest they are put on the run's path (#914). An object the run's partner never
   carried is never moved, nor one of ours more than 96 units from where the run's was (512 for
   ours in the run's own index, a dropper's cube that comes later, #1009).
-- **Portals across a changed world:** the hard sync fires the recorded shot, but if the player's
+- **Portals across a changed world:** placed on its run, it fires the recorded shot, but if the player's
   portals or a moving surface changed what it hits, it lands where it lands. A portal of the
   run's that doesn't land in our game is placed for it at the run's place (#1007, "The run's
   portals", below); it stays missed only when the partner has no portal of that pair to move.
@@ -1429,6 +1432,91 @@ first one. It goes to the same place, so nothing shows.
 
 **Limits.** The runs used Wait for me and Skip ahead off, the defaults. Linux wasn't run in game.
 The near-finish host snapshots p2-practice uses aren't copied; no run here needed them.
+
+## 1:1 with p2-practice (#1129)
+
+#1108 placed the partner every tick, but it still differed from p2-practice in how it fills in the
+run between recorded positions, and it kept the old drive's steering, pull-backs, hard syncs and
+settings around it. #1129 matches the placement to p2-practice (read as a reference only, none of
+its code is used) and removes the rest. Without the engine's placement (#1118, #1120) the feature
+stays off and `p2sr_status` says why; a placement the game refuses mid-run stops it with a notice.
+
+### p2-practice against ours, point by point
+
+| What | p2-practice | Ours after #1108 | Ours now |
+|---|---|---|---|
+| The run between a guest's positions (every 3 or 4 ticks) | a curve through the positions with each one's velocity; the velocity in between goes evenly from one to the next | a straight line, the packet's own velocity | the same curve (`path_at`, cubic Hermite); each position's velocity from its neighbours (`moment_velocity`: central difference, one-sided next to a portal or a gap) |
+| A step through a portal | each side goes on with its own velocity, the near side to half the step, then the far side | stood at the near side until the far side's position | as p2-practice |
+| Positions further apart than 30 ticks | not filled in | a straight line however long | held at the earlier one (`max_moment_gap`) |
+| Leaving the ground | velocity's rise raised to the rise the run makes that tick (under 64 units a tick), as the game, finding it barely rising, puts it back on the floor | none: the game's ground check held it down for a tick or two | as p2-practice (`give_rise`) |
+| The other player where its run is | put just out of them the shortest way (32 wide, 72 tall or 36 crouched, 0.05 apart), every tick | only while waiting: walked back along its run to a clear spot | as p2-practice, every tick, its own crouch from the run's packets (`clear_of`); the test drive, a person's stand-in, doesn't give way, as p2-practice's driven robots give way only to people |
+| A long step | a teleport past 64 units | a teleport past the fastest step a run makes (about 100 units a tick) | a teleport past 64 units a tick (`jump_reach`) |
+| Before a shot or use | nothing: it is on its run | put on its run first (a hard sync), even when a unit off | nothing: it is on its run |
+| No placement in this game | n/a | steering and pull-backs, with two settings | off, the reason in `p2sr_status` |
+| Waiting for a ball in flight | never waits | always, even with Wait for me off | only with Wait for me on |
+| The test drive's player | n/a | steered (it got no placement) | placed as the partner is |
+| Wait for me, Skip ahead to me | never waits | opt-in | opt-in, unchanged (checked in game below) |
+
+### What stays different
+
+- **Eye height while crouched.** p2-practice sets the eye height to the run's crouch each tick.
+  With its movement scaled to 0, the game never finishes a crouch on the ground, so the view and
+  what it carries stay at standing height. That needs an engine function (`src/engine/`), outside
+  this issue: follow-up #1139.
+- **Inputs.** p2-practice gives the robot no commands and fires its uses and portals itself, two
+  ticks early and retried. Ours runs the run's commands for the view, shots and uses, and the
+  run's outcomes (#1004, #1007) do what didn't happen. Replacing that is a redesign of the
+  outcomes, not part of this.
+- **Velocities.** p2-practice reads a guest's velocities from the demo's entity snapshots; the
+  client reads positions from the packets only, so velocities are worked out from them.
+- **Near the finish** p2-practice uses the host's view of the guest; not read here.
+- **Objects:** p2-practice drops what the robot carries 4 ticks before a portal trip and moves
+  every object along the run's path; ours carries and drops by the run's outcomes and moves only
+  what the partner dropped (#914) and held (#1004).
+- **God mode** for the robot isn't set.
+
+### Removed
+
+- Replay: `steer_velocity`, `steer_ticks`, `syncs`/`sync`, `sync_buttons`, `sync_reach`,
+  `sync_side`, `sync_through`, `path_t::m_through`, `crossing_late`, `just_crossed`,
+  `portal_slack`, `drifted`, `too_near`, `player_clearance`, `clear_back_reach`, `clear_speed`,
+  `clear_spot` and the walk aside while waiting, `follow_t::pulled_back`, `placing`,
+  `pull_backs`, `run_pull_backs`, `pulled_by`, `hard_syncs`, `follow`'s reach, and their state.
+- Recorded partner: the **Recorded partner pull-back** row (`recorded_partner_reach`,
+  `default_reach`), the **Show partner pull-backs** row (`recorded_partner_cue`, `cue_ticks`,
+  `big_pull_back`) and its notice, the pull-back count in the end notice, the fallback without
+  placement.
+- Test drive: the frames file's `pulled` column.
+
+### Before and after
+
+Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows, from the
+world records' board demos (Doors 184545/184544, Lasers 67590/67591, Infinifling 160256/160257),
+the same for both builds. "Before" is `main` at bc2a8d7c, "after" this change. Wait for me and Skip
+ahead to me off, the defaults.
+
+| Chamber | WR | Finished before / after | Placement teleports before / after | Hard syncs before / after | Pull-backs before / after (partner, driven player) | Outcomes landed + done for it, before / after | Off where placed a tick before, after |
+|---|---|---|---|---|---|---|---|
+| Doors | 374 | 374 / 374 | 3 / 2 | 0 / none | 0, 0 / none | 4 + 1 / 4 + 1 of 5 | 5.03 units average, 48.2 at most; 2 portal trips |
+| Lasers | 1097 | not finished / 1097 | 1 / 1 | 3 / none | 0, 1 / none | 4 + 2 / 6 + 2 of 8 | 4.45 average, 27.6 at most; 1 portal trip |
+| Infinifling | 631 | 632 / 631 | 2 / 0 | 0 / none | 0, 0 / none | 3 + 0 / 3 + 0 of 3 | 5.00 average, 20.0 at most; 2 portal trips |
+
+All three now finish on the record's tick, Lasers too, which before stopped short of the finish
+within the two minutes. The driven player, steered before, is placed now: its hard syncs (0, 4
+and 2 before) are gone, and it was teleported once in all three runs. "Off" is how far the game
+had the partner from its last placement a tick later; it grows with its speed (the largest at
+flings), about one tick of its own velocity, and stays under 64 units, so it never teleports for
+it. A portal it was placed into takes it through by itself (the portal trips).
+
+**Wait for me and Skip ahead to me** still work placed (one hidden run each, Windows). On Lasers
+with Wait for me on (`tests/game/partner_waits_lasers.cfg`, the driven blue held 300 ticks before
+its portals) the partner waited for blue's portals, 271 and 27 ticks, then for nothing else, and
+the chamber finished in 1397 ticks, the record's 1097 plus the 300. With Skip ahead to me on too
+(`partner_skip_ahead.cfg`) the partner, held 400 ticks at 716, skipped from 717 to 945 while blue
+waited at airlock door 2, and the door opened. Both test scripts now turn their rows on themselves
+(Wait for me is off by default since 2026-12-12, and Settings rows of practice tools can't be
+toggled outside Practice since #1102), and the skip's hold moved past the partner's pickup at
+713, which a skip may not pass (#1026).
 
 ## Build-out steps
 

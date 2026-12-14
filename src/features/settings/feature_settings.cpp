@@ -143,8 +143,6 @@ namespace p2sr::settings {
 		    { "trigger_view_every_trigger", feature_t::trigger_view },
 		    { "tool_recorded_partner", feature_t::recorded_partner },
 		    { "recorded_partner_robot", feature_t::recorded_partner },
-		    { "recorded_partner_reach", feature_t::recorded_partner },
-		    { "recorded_partner_cue", feature_t::recorded_partner },
 		    { "recorded_partner_pings", feature_t::recorded_partner },
 		    { "recorded_partner_wait", feature_t::recorded_partner },
 		    { "recorded_partner_skip", feature_t::recorded_partner },

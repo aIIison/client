@@ -673,15 +673,14 @@ namespace p2sr::recorded_partner {
 	// while the run holds an object, ours is in the player's hands where
 	// the run's was, as seen from the player (held through a portal, far
 	// off). one away from there for held_grace ticks in a row was left
-	// behind, by a pull-back across a wall (#1000's ball) or a pickup that
-	// didn't take: it is put there. from the pickup's turn to be done (outcome_late) to
-	// held_grace past the run's drop, as a pull-back can come just before,
-	// and crossing_late more for one after a portal the run went through.
+	// behind, by a teleport through a portal or a pickup that didn't take:
+	// it is put there. from the pickup's turn to be done (outcome_late) to
+	// held_grace past the run's drop.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick : held.m_to + held_grace + crossing_late;
+			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick : held.m_to + held_grace;
 			if( tick <= held.m_from + outcome_late || tick > last || held.m_ours == -1 )
 				continue;
 			// the run's last packet in hand up to the tick.

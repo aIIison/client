@@ -3,6 +3,8 @@
 A plan (#955) for a recorded partner that plays along with the live player instead of on its run's
 clock alone. Nothing here is built yet; the steps at the end are the proposed issues, in order.
 How today's partner works is in [recorded_partner.md](recorded_partner.md).
+Since #1108 and #1129 the partner is placed on its run every tick; the steering, pull-backs and
+hard syncs this plan mentions are gone, and a held partner is placed at its hold point.
 
 ## The problem
 

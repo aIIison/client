@@ -27,6 +27,11 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
+		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
+		         sources.m_set_view, sources.m_place, sources.m_set_moves };
+	}
+
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
@@ -67,23 +72,18 @@ namespace p2sr::recorded_partner {
 
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run )
+		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place ||
+		    !sources.m_set_moves )
 			return false;
 
 		m_sources = sources;
-		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context, sources.m_set_view, sources.m_place, sources.m_set_moves },
-		                      "recorded_partner" );
+		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
 		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
 		                      "orange" };
 		robot.m_choices      = robots;
 		robot.m_choice_count = std::size( robots );
 		m_robot_setting      = find_or_add( robot );
-		m_reach_setting      = find_or_add( { reach_setting, "client", "Practice", "Recorded partner pull-back",
-		                                      "The recorded partner is placed on its run every tick. Only where the game can't place it: the distance, in units, beyond which it moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.",
-		                                      setting_type_t::integer, static_cast< double >( default_reach ), 0.0, 256.0, nullptr } );
-		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Only where the game can't place the recorded partner on its run: say so on screen when it is moved a long way back to its run. Short moves are only counted, in the line at the run's end.",
-		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_wait_setting       = find_or_add( wait_setting_info( ) );
@@ -94,7 +94,7 @@ namespace p2sr::recorded_partner {
 		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
 
 		Events&    events = *m_sources.m_events;
-		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
+		const bool ok     = m_robot_setting != invalid_setting && m_pings_setting != invalid_setting &&
 		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting && m_row_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
@@ -156,7 +156,6 @@ namespace p2sr::recorded_partner {
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
 		m_demo_path.clear( );
-		m_last_cue = 0;
 		m_map_gates.clear( );
 		m_cued = nullptr;
 	}
@@ -310,6 +309,7 @@ namespace p2sr::recorded_partner {
 			console_detail( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
 			return;
 		}
+		m_replay.hold_catches( );
 		const replay_demo_t&      demo = m_replay.demo( );
 		std::vector< run_hold_t > holds;
 		run_holds( demo, holds );
@@ -353,7 +353,7 @@ namespace p2sr::recorded_partner {
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_replay.start( event.m_tick ) ) {
-			partner.say( "The partner's controls can't be taken over in this game, so there is no recorded partner" );
+			partner.say( "The partner can't be played in this game, so there is no recorded partner" );
 			partner.stop( );
 			return;
 		}
@@ -379,33 +379,26 @@ namespace p2sr::recorded_partner {
 			partner.frame( *event.m_state, event.m_frame_time );
 	}
 
-	// the chamber is done: how long the partner waited for the player and
-	// how often it was moved back to its run, when it was, if its run's end
-	// didn't say so already (the run's demo goes on a little past the
-	// finish).
+	// the chamber is done: how long the partner waited for the player,
+	// when it did, if its run's end didn't say so already (the run's demo
+	// goes on a little past the finish).
 	void RecordedPartner::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_finished && !partner.m_end_said && ( partner.m_replay.waited( ) > 0 || partner.m_replay.run_pull_backs( ) > 0 ) )
+		if( partner.armed( ) && event.m_finished && !partner.m_end_said && partner.m_replay.waited( ) > 0 )
 			partner.say_end( "The run is done" );
 	}
 
 	void RecordedPartner::say_end( const char* first ) {
-		const std::int32_t  waited = m_replay.waited( );
-		const std::uint32_t pulled = m_replay.run_pull_backs( );
-		if( m_end_said || ( waited <= 0 && pulled == 0 ) ) {
+		const std::int32_t waited = m_replay.waited( );
+		if( m_end_said || waited <= 0 ) {
 			say( first );
 			return;
 		}
 		m_end_said = true;
-		char        time[ 32 ];
-		char        text[ 160 ];
-		std::size_t at = static_cast< std::size_t >( std::snprintf( text, sizeof( text ), "%s. The recorded partner", first ) );
-		if( waited > 0 && at < sizeof( text ) ) {
-			display::format_time( waited, time, sizeof( time ) );
-			at += static_cast< std::size_t >( std::snprintf( text + at, sizeof( text ) - at, " waited %s for you%s", time, pulled > 0 ? " and" : "" ) );
-		}
-		if( pulled > 0 && at < sizeof( text ) )
-			std::snprintf( text + at, sizeof( text ) - at, " was moved back to its run %u time%s", pulled, pulled == 1 ? "" : "s" );
+		char time[ 32 ];
+		char text[ 160 ];
+		display::format_time( waited, time, sizeof( time ) );
+		std::snprintf( text, sizeof( text ), "%s. The recorded partner waited %s for you", first, time );
 		say( text );
 	}
 
@@ -441,8 +434,8 @@ namespace p2sr::recorded_partner {
 
 	// the menu ends a session once a level of it started (a start from a
 	// map passes the menu before its own load). once per server tick the
-	// partner follows its run: a big pull-back is shown, at most every
-	// cue_ticks, a skip ahead (#967) and the run's end are said.
+	// partner follows its run: a skip ahead (#967) and the run's end are
+	// said; a placement the game refuses ends the partner (fail closed).
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
 			console_detail( "[p2sr] recorded_partner: the session ended at the menu\n" );
@@ -468,7 +461,12 @@ namespace p2sr::recorded_partner {
 		}
 		m_replay.watch( state.m_player );
 		m_replay.set_skip( config.toggle( m_skip_setting ) );
-		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
+		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.toggle( m_pings_setting ) );
+		if( did == follow_t::failed ) {
+			say( "The game refused to place the partner on its run, so there is no recorded partner" );
+			stop( );
+			return;
+		}
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		cue_wait( );
 		if( did == follow_t::ended ) {
@@ -476,11 +474,6 @@ namespace p2sr::recorded_partner {
 			report_view( );
 		} else if( did == follow_t::skipped )
 			say( "Partner skipped ahead to you" );
-		else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
-		         ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
-			m_last_cue = state.m_tick;
-			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
-		}
 	}
 
 	// test mode (#931), once a server tick while the run plays: the

@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
-// the test mode's p2sr_test_drive (#915): a player driven from a demo's
-// recorded inputs by a Replay (replay.h), as the recorded partner drives its
-// robot, for the showcase video and the game tests. In Solo Co-op blue can
-// replay one runner's demo of a board run while the recorded partner plays
+// the test mode's p2sr_test_drive (#915): a player driven from a demo by a
+// Replay (replay.h), placed on its run as the recorded partner is, for the
+// showcase video and the game tests. In Solo Co-op blue can replay one
+// runner's demo of a board run while the recorded partner plays
 // the other's, so it looks like the run; in single player the player runs a
 // demo while the ghost races another. Each player (0, 1) has a drive of its
 // own; it starts at the next level start of the demo's map and stops with
@@ -32,6 +32,10 @@ namespace p2sr::recorded_partner {
 	// the ticks either side of one where the run's player crouched that a
 	// crouch of ours is taken for the same one.
 	inline constexpr std::int32_t crouch_ticks{ 3 };
+	// a change of the player's height against the run's from one tick to
+	// the next further than this, in units, is a teleport, left out of how
+	// steady it was.
+	inline constexpr float height_step{ 16.0f };
 	// how many crouches the run didn't have are printed.
 	inline constexpr std::uint32_t crouch_prints{ 8 };
 	// the frames of a drive kept for its frame log: a minute at 1000 fps.
@@ -68,7 +72,6 @@ namespace p2sr::recorded_partner {
 		vector_t     m_run;     // the run's origin at m_drawn
 		vector_t     m_run_view;
 		bool         m_ducked;  // on the server
-		bool         m_pulled;  // pulled back this frame
 		bool         m_portal;  // the run crossed a portal there
 	};
 
@@ -195,7 +198,7 @@ namespace p2sr::recorded_partner {
 		void share_clock( drive_t& drive, const char* map );
 		void check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player, bool pulled );
+		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void report( drive_t& drive );
 
 		test_drive_sources_t m_sources{ };
