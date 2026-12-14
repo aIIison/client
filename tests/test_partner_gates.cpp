@@ -486,9 +486,10 @@ namespace p2sr::tests {
 			command_source_fn_t        m_source{ };
 			void*                      m_source_context{ };
 			std::vector< std::string > m_signals;
-			bool                       m_moved{ };  // the last teleport moved it
-			vector_t                   m_moved_to{ };
-			vector_t                   m_velocity{ };  // the last teleport's
+			bool                       m_moved{ };     // the last move was a teleport
+			vector_t                   m_moved_to{ };  // where the last move (a teleport or a placement) put it
+			vector_t                   m_velocity{ };  // and with what velocity
+			std::uint32_t              m_placements{ };
 
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
 				recorded_partner::replay_sources_t sources{ };
@@ -505,6 +506,17 @@ namespace p2sr::tests {
 						rig.m_moved_to = *position;
 					if( velocity )
 						rig.m_velocity = *velocity;
+					return true;
+				};
+				sources.m_place = []( void* context, std::int32_t, const vector_t& position, const vector_t& velocity ) {
+					auto& rig      = *static_cast< hold_rig_t* >( context );
+					rig.m_moved    = false;
+					rig.m_moved_to = position;
+					rig.m_velocity = velocity;
+					++rig.m_placements;
+					return true;
+				};
+				sources.m_set_moves = []( void*, std::int32_t, bool ) {
 					return true;
 				};
 				sources.m_run = []( void* context, const char* command ) {
@@ -531,7 +543,7 @@ namespace p2sr::tests {
 					player_state_t player{ };
 					player.m_known    = true;
 					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-					m_replay.follow( tick, player, 16, true );
+					m_replay.follow( tick, player, true );
 				}
 			}
 		};
@@ -632,9 +644,8 @@ namespace p2sr::tests {
 			return started && one_open && turned && going;
 		}
 
-		// #965: where the run went through a portal, a player already through
-		// it (the run's packets come every few ticks) isn't pulled back to its
-		// entry; one that missed it is, to its exit.
+		// #1129: placed on its run, a step through a portal is a teleport
+		// to its far side, once; every other step a placement.
 		bool test_through_portal( ) {
 			using namespace recorded_partner;
 			recorded_partner::replay_demo_t demo = walking_run( );
@@ -649,55 +660,23 @@ namespace p2sr::tests {
                 player_state_t player{ };
                 player.m_known    = true;
                 player.m_position = { x, 0.0f, 0.0f };
-                return replay.follow( tick, player, 16, false );
+                return replay.follow( tick, player, false );
 			};
 			bool walked = true;
-			for( std::int32_t tick = 1000; tick < 1050; ++tick )
-				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none;
-			// the run's 650 is still the entry; the player is out already.
-			const bool through = follow( 1050, 1001.0f ) == follow_t::none && replay.pull_backs( ) == 0;
-			// a tick or two behind the run out of it, the player is still to
-			// go through (#1009); the entry is the run's moment before.
-			vector_t   near_side{ };
-			const bool crossed = just_crossed( demo.m_moments, 651, near_side ) && near_side.m_x == 50.0f && just_crossed( demo.m_moments, 651 + crossing_late, near_side ) &&
-			                     !just_crossed( demo.m_moments, 650, near_side ) && !just_crossed( demo.m_moments, 652 + crossing_late, near_side ) &&
-			                     !just_crossed( walking_run( ).m_moments, 651, near_side );
-			const bool behind = follow( 1051, 50.0f ) == follow_t::none && follow( 1052, 51.0f ) == follow_t::none && replay.pull_backs( ) == 0;
-			// stuck at the entry once the run is well out: back to the exit.
-			const bool missed = follow( 1052 + crossing_late, 51.0f ) == follow_t::pulled_back && replay.pull_backs( ) == 1 && replay.pulled_by( ) > 900.0f;
-			if( !( started && walked && through && crossed && behind && missed ) )
-				std::printf( "    through a portal: started %d walked %d through %d crossed %d behind %d missed %d (%u, %.0f)\n", started, walked, through, crossed, behind,
-				             missed, replay.pull_backs( ), static_cast< double >( replay.pulled_by( ) ) );
-			return started && walked && through && crossed && behind && missed;
+			for( std::int32_t tick = 1000; tick <= 1050; ++tick )
+				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none && !rig.m_moved;
+			const bool through = follow( 1051, 50.0f ) == follow_t::none && rig.m_moved && std::fabs( rig.m_moved_to.m_x - 1001.0f ) < 0.001f && replay.jumps( ) == 1;
+			const bool on      = follow( 1052, 1001.0f ) == follow_t::none && !rig.m_moved && std::fabs( rig.m_moved_to.m_x - 1002.0f ) < 0.001f && replay.jumps( ) == 1;
+			if( !( started && walked && through && on ) )
+				std::printf( "    through a portal: started %d walked %d through %d (%.1f) on %d\n", started, walked, through, static_cast< double >( rig.m_moved_to.m_x ), on );
+			return started && walked && through && on;
 		}
 
-		// #965: waiting, the partner never stands in the other player: with
-		// them in its spot it waits back along its run where it is clear of
-		// them (put there at once if it is in them), and once they are well
-		// away it walks to its spot again, no faster than clear_speed and
-		// never pulled back. not back through a portal, nor to a spot in the air.
+		// #965, #1129: waiting, the partner never stands in the other player:
+		// with them in its spot it is placed beside them, and back on its spot
+		// once they are away.
 		bool test_wait_clear_of_player( ) {
 			using namespace recorded_partner;
-			const replay_demo_t walk = walking_run( );
-			vector_t            spot{ };
-			const bool          found = clear_spot( walk.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot ) && spot.m_x == 1.0f;
-			const bool          clear = clear_spot( walk.m_moments, 640, { 200.0f, 0.0f, 0.0f }, spot ) && spot.m_x == 40.0f;
-			// in the air above its path, or on a floor below it.
-			const bool    above  = clear_spot( walk.m_moments, 640, { 60.0f, 10.0f, 30.0f }, spot ) && spot.m_x == 21.0f;
-			const bool    below  = clear_spot( walk.m_moments, 640, { 40.0f, 0.0f, -80.0f }, spot ) && spot.m_x == 40.0f;
-			replay_demo_t portal = walk;
-			for( demos::demo_moment_t& moment : portal.m_moments ) {
-				if( moment.m_tick > 620 )
-					moment.m_position.m_x += 950.0f;
-			}
-			const bool    no_portal = !clear_spot( portal.m_moments, 640, { 990.0f, 10.0f, 0.0f }, spot );
-			replay_demo_t jumping   = walk;
-			for( demos::demo_moment_t& moment : jumping.m_moments ) {
-				if( moment.m_tick <= 610 )
-					moment.m_velocity.m_z = 50.0f;
-			}
-			const bool no_air = !clear_spot( jumping.m_moments, 640, { 40.0f, 10.0f, 0.0f }, spot );
-
 			hold_rig_t rig;
 			Replay&    replay = rig.m_replay;
 			replay.hold( 640, named( "@exit_door", gate_kind_t::door ) );
@@ -707,27 +686,21 @@ namespace p2sr::tests {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = { x, 0.0f, 0.0f };
-				return replay.follow( tick, partner, 16, true );
+				return replay.follow( tick, partner, true );
 			};
 			player_state_t other{ };
 			other.m_known    = true;
 			other.m_position = { 40.0f, 10.0f, 0.0f };
 			replay.watch( other );
-			// in them already: put clear at once, not a pull-back.
-			const bool back  = at( 1046, 40.0f ) == follow_t::none && rig.m_moved && rig.m_moved_to.m_x == 1.0f && rig.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
-			const bool stays = at( 1047, 1.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x ) < 0.01f;
-			// a little away, still near: it stays clear.
-			other.m_position = { 70.0f, 10.0f, 0.0f };
-			replay.watch( other );
-			const bool near  = at( 1048, 1.0f ) == follow_t::none && std::fabs( rig.m_velocity.m_x ) < 0.01f;
+			const bool beside = at( 1046, 40.0f ) == follow_t::none && !rig.m_moved && rig.m_moved_to.m_x == 40.0f && std::fabs( rig.m_moved_to.m_y + 22.05f ) < 0.001f &&
+			                    rig.m_velocity.m_x == 0.0f;
 			other.m_position = { 200.0f, 0.0f, 0.0f };
 			replay.watch( other );
-			const bool again = at( 1049, 1.0f ) == follow_t::none && !rig.m_moved && std::fabs( rig.m_velocity.m_x - clear_speed ) < 0.01f && replay.pull_backs( ) == 0;
-			if( !( found && clear && above && below && no_portal && no_air && started && back && stays && near && again ) )
-				std::printf( "    wait clear: found %d (%.0f) clear %d above %d below %d portal %d air %d started %d back %d (%.0f, %u) stays %d near %d again %d\n", found,
-				             static_cast< double >( spot.m_x ), clear, above, below, no_portal, no_air, started, back, static_cast< double >( rig.m_velocity.m_x ), replay.pull_backs( ),
-				             stays, near, again );
-			return found && clear && above && below && no_portal && no_air && started && back && stays && near && again;
+			const bool back = at( 1047, 40.0f ) == follow_t::none && rig.m_moved_to.m_x == 40.0f && rig.m_moved_to.m_y == 0.0f;
+			if( !( started && beside && back ) )
+				std::printf( "    wait clear: started %d beside %d (%.2f %.2f) back %d\n", started, beside, static_cast< double >( rig.m_moved_to.m_x ),
+				             static_cast< double >( rig.m_moved_to.m_y ), back );
+			return started && beside && back;
 		}
 
 		// a run 800 ticks long from the server's 600: 4 units a tick along x,
@@ -814,7 +787,7 @@ namespace p2sr::tests {
 		// closed changes nothing either: the partner waits at door A, never
 		// past it. their wait counts meanwhile, so once door A opens the
 		// partner is put at its spot before the exit door, still, and waits
-		// there: not a pull-back, and the time waited stays what it was.
+		// there, and the time waited stays what it was.
 		bool test_skip_ahead( ) {
 			using namespace recorded_partner;
 			// the skips, the last one's server tick, and where it put the partner and how fast.
@@ -841,7 +814,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { 4.0f * static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-					if( replay.follow( tick, partner, 16, true ) == follow_t::skipped )
+					if( replay.follow( tick, partner, true ) == follow_t::skipped )
 						skips = { skips.m_count + 1, tick, rig.m_moved, rig.m_moved_to, rig.m_velocity };
 				}
 			};
@@ -860,13 +833,12 @@ namespace p2sr::tests {
 			// player at the exit door all along; door A opens at our 1300, and
 			// at 1301, the run's 701, it skips to 1300.
 			const bool skipped = skips.m_count == 1 && at == 1301 && replay.skipped( ) == 1300 - 701 && skips.m_moved && skips.m_to.m_x == 2800.0f &&
-			                     skips.m_velocity.m_x == 0.0f && replay.pull_backs( ) == 0;
+			                     skips.m_velocity.m_x == 0.0f;
 			const bool waits = replay.holds( )[ 0 ].m_open && replay.holds( )[ 1 ].m_waiting && replay.player_tick( 1600 ) == 1300 && replay.waited( ) == 200 + 1600 - at;
 			if( !( off && skipped && waits ) )
-				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f %.0f, %u) waits %d (%d, %d)\n", off, off_skips.m_count, off_rig.m_replay.waited( ),
+				std::printf( "    skip ahead: off %d (%d, %d, %d) skipped %d (%d at %d, %d, %.0f %.0f) waits %d (%d, %d)\n", off, off_skips.m_count, off_rig.m_replay.waited( ),
 				             off_rig.m_replay.player_tick( 1600 ), skipped, skips.m_count, at, replay.skipped( ), static_cast< double >( skips.m_to.m_x ),
-				             static_cast< double >( skips.m_velocity.m_x ), replay.pull_backs( ),
-				             waits, replay.player_tick( 1600 ), replay.waited( ) );
+				             static_cast< double >( skips.m_velocity.m_x ), waits, replay.player_tick( 1600 ), replay.waited( ) );
 			return off && skipped && waits;
 		}
 
@@ -1106,6 +1078,12 @@ namespace p2sr::tests {
 			sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
 				return true;
 			};
+			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
+				return true;
+			};
+			sources.m_set_moves = []( void*, std::int32_t, bool ) {
+				return true;
+			};
 			sources.m_run = []( void* context, const char* line ) {
 				static_cast< outcome_world_t* >( context )->m_lines.emplace_back( line );
 				return true;
@@ -1157,16 +1135,6 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			// #1026: its use at 963 is at blue's wall portal, which the run's
-			// packets have it come out of at 960 (in at 958): from there the
-			// sync follows the path through it; not once crossing_late is
-			// past, nor for a player away from the portal.
-			const vector_t mouth{ 3645.6f, -497.0f, -217.6f };
-			vector_t       near_side{ };
-			const bool     through = sync_through( demo.m_moments, 962, mouth, near_side ) && !drifted( near_side, mouth, 3 ) &&
-			                     !sync_through( demo.m_moments, 963 + crossing_late, mouth, near_side ) &&
-			                     !sync_through( demo.m_moments, 962, { 3339.0f, 1938.9f, -96.1f }, near_side ) && !sync_through( demo.m_moments, 950, mouth, near_side );
-
 			// played: our game makes the first press and nothing more.
 			outcome_world_t        world;
 			Replay                 replay;
@@ -1188,7 +1156,7 @@ namespace p2sr::tests {
 				path_t at{ };
 				path_at( replay.demo( ).m_moments, replay.player_tick( tick ), at );
 				partner.m_position = at.m_position;
-				replay.follow( tick, partner, 0, false );
+				replay.follow( tick, partner, false );
 			}
 			std::vector< std::string > done;
 			bool                       armed{ };
@@ -1204,10 +1172,9 @@ namespace p2sr::tests {
 			}
 			const bool played = armed && presses[ 0 ]->m_landed == server( 683 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
 			                    presses[ 1 ]->m_delivered == server( 685 + outcome_late ) && presses[ 2 ]->m_delivered == server( 688 + outcome_late ) &&
-			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1 && through;
+			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1;
 			if( !played )
-				std::printf( "    fling crushers outcomes: through %d, armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", through,
-				             armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
+				std::printf( "    fling crushers outcomes: armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
 				             replay.outcomes_delivered( ), replay.outcomes_missed( ) );
 			return played;
 		}
@@ -1294,18 +1261,6 @@ namespace p2sr::tests {
 			const bool linked_none = linked_portal( linked_entities, &linked_world, 1, 2 ) == -1;
 			linked_world.m_gun     = true;
 
-			// a shot's sync across a portal: the player already through it is
-			// left there (Doors' orange at 542: put back into the floor
-			// portal it had come out of, its shot hit nothing).
-			path_t crossing{ };
-			crossing.m_position = { -9792.9f, -981.0f, -35.0f };
-			crossing.m_through  = { -9778.7f, -671.0f, 359.8f };
-			crossing.m_portal   = true;
-			path_t straight     = crossing;
-			straight.m_portal   = false;
-			const bool sides    = !sync_side( crossing, { -9780.0f, -682.3f, 348.9f } ) && sync_side( crossing, { -9790.0f, -990.0f, -20.0f } ) &&
-			                   sync_side( straight, { -9780.0f, -682.3f, 348.9f } );
-
 			// our shot's portal far from the run's in its turn: placed for it on
 			// the run's tick (#1009).
 			const bool off = misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 - outcome_early ) && misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late ) &&
@@ -1327,7 +1282,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( played.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-					played.follow( tick, partner, 0, false );
+					played.follow( tick, partner, false );
 				}
 			};
 			follow( replay, start, start + 20 );
@@ -1380,11 +1335,11 @@ namespace p2sr::tests {
 			follow( pair, start, start + 60 );
 			const std::vector< std::string >& lines        = linked_world.m_outcomes.m_lines;
 			const bool                        found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 && lines.size( ) == 1 && lines[ 0 ].find( "prop_portal\"),947)" ) != std::string::npos;
-			const bool                        good         = decided && commanded && linked && linked_none && sides && off && played && missed && found_linked;
+			const bool                        good         = decided && commanded && linked && linked_none && off && played && missed && found_linked;
 			if( !good )
-				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d sides %d off %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
+				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
 				             "played %d\n",
-				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, sides, off, played, one.m_landed, two.m_delivered, moves, missed,
+				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, played, one.m_landed, two.m_delivered, moves, missed,
 				             found_linked );
 			return good;
 		}
@@ -1450,7 +1405,7 @@ namespace p2sr::tests {
 				path_t at{ };
 				path_at( demo.m_moments, replay.player_tick( tick ), at );
 				partner.m_position = at.m_position;
-				replay.follow( tick, partner, 0, false );
+				replay.follow( tick, partner, false );
 				last = replay.player_tick( tick );
 			}
 			bool opened = true;
@@ -1517,6 +1472,12 @@ namespace p2sr::tests {
 				}
 				return true;
 			};
+			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
+				return true;
+			};
+			sources.m_set_moves = []( void*, std::int32_t, bool ) {
+				return true;
+			};
 			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				if( index != 32 )
 					return false;
@@ -1579,7 +1540,7 @@ namespace p2sr::tests {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = world.m_partner;
-				replay.follow( tick, partner, 64, false );
+				replay.follow( tick, partner, false );
 				if( !door_open && distance( world.m_ball, socket ) < 128.0f ) {
 					door_open = true;
 					replay.gate_opened( "camera_door_7-security_3_door_right", "func_door", "Open", tick );
@@ -1651,7 +1612,7 @@ namespace p2sr::tests {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = { static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-				replay.follow( tick, partner, 0, false );
+				replay.follow( tick, partner, false );
 			}
 			const auto               used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ), []( const std::string& line ) {
                 return line.find( R"("Use","",0,)" ) != std::string::npos && line.find( "Vector(30.00,0.00,64.00)" ) != std::string::npos;
@@ -1872,6 +1833,12 @@ namespace p2sr::tests {
 				sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
 					return true;
 				};
+				sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
+					return true;
+				};
+				sources.m_set_moves = []( void*, std::int32_t, bool ) {
+					return true;
+				};
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					if( index != 50 )
 						return false;
@@ -1901,7 +1868,7 @@ namespace p2sr::tests {
 					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
 
 					const std::int32_t moves = world.m_moves;
-					replay.follow( at, partner, 0, false );
+					replay.follow( at, partner, false );
 					if( world.m_moves != moves && world.m_moved_at < 0 )
 						world.m_moved_at = replay.player_tick( at );
 				}
@@ -2010,6 +1977,12 @@ namespace p2sr::tests {
 				sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
 					return true;
 				};
+				sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
+					return true;
+				};
+				sources.m_set_moves = []( void*, std::int32_t, bool ) {
+					return true;
+				};
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					auto& game = *static_cast< lever_world_t* >( context );
 					if( index != 70 && index != 71 )
@@ -2049,7 +2022,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( world.m_now - 600 ), 0.0f, 0.0f };
-					replay.follow( at, partner, 0, false );
+					replay.follow( at, partner, false );
 					world.m_last = std::max( world.m_last, world.m_now );
 				}
 			};
@@ -2176,15 +2149,18 @@ namespace p2sr::tests {
 			Replay replay;
 			replay.set_sources( sources, "test" );
 			replay.use( demo, 0 );
+			// none until Wait for me asks for them (#1129).
+			const bool none = replay.holds( ).empty( );
 			replay.clear_holds( );
-			const bool kept = replay.holds( ).size( ) == 1 && replay.holds( )[ 0 ].m_tick == 660 && replay.holds( )[ 0 ].m_gate.m_kind == gate_kind_t::catches;
+			replay.hold_catches( );
+			const bool kept = none && replay.holds( ).size( ) == 1 && replay.holds( )[ 0 ].m_tick == 660 && replay.holds( )[ 0 ].m_gate.m_kind == gate_kind_t::catches;
 			replay.start( 1000 );
 			const auto follow = [ & ]( std::int32_t from, std::int32_t to ) {
 				for( std::int32_t at = from; at <= to; ++at ) {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
-					replay.follow( at, partner, 0, false );
+					replay.follow( at, partner, false );
 				}
 			};
 			// ours comes 30 ticks late: the wait ends as it gets to the run's place.

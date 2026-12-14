@@ -19,16 +19,13 @@
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
 // demo's recorded inputs (demos/demo_usercmds.h) through the engine's
 // command source (#796), and each server tick it is placed where its run
-// was with the game's own movement for it off (#1108). Without the engine's
-// placement, within the pull-back distance of where the demo had it its
-// velocity is steered back to the recorded path each tick; further, it is
-// moved back there at once with the recorded angles and velocity, and a
-// short notice says so unless that is turned off (#853). It pings, counts
+// was with the game's own movement for it off, clear of the player, as
+// p2-practice plays a partner (#1108, #1129); its commands give its view,
+// shots and uses. Where the engine can't place it, there is no partner
+// (fail closed). It pings, counts
 // down and taunts where its runner did (#856), unless that is turned off:
 // the demo's signals (demos/demo_signals.h) become the partner's own
-// commands as the second split-screen player. Before a recorded
-// press of attack, attack2 or use, it is put exactly where the run had it,
-// so the shot or use starts from the recorded eye. What it lets go of is put
+// commands as the second split-screen player. What it lets go of is put
 // on the run's recorded path until it comes to rest where the run's did
 // (#914): the demo's entities say what the run's partner carried
 // (demos/demo_carried.h). All of it runs on the
@@ -52,8 +49,6 @@
 // thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
-	inline constexpr const char* reach_setting{ "recorded_partner_reach" };
-	inline constexpr const char* cue_setting{ "recorded_partner_cue" };
 	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 	inline constexpr const char* wait_setting{ "recorded_partner_wait" };
 	inline constexpr const char* skip_setting{ "recorded_partner_skip" };
@@ -61,15 +56,6 @@ namespace p2sr::recorded_partner {
 	// and starts or stops one; only the row's place, never read.
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
-	// the pull-back distance's default, in units: about half a player's width
-	// past where inputs alone keep it.
-	inline constexpr std::int32_t default_reach{ 16 };
-	// the fewest ticks between two notices of a pull-back.
-	inline constexpr std::int32_t cue_ticks{ 120 };
-	// a pull-back is shown on screen only when it moves the partner this far,
-	// in units (#965): the many short ones where a run hops are only counted
-	// and said at the end.
-	inline constexpr float big_pull_back{ 256.0f };
 	// after this many server ticks (10 s) of one wait a notice says what the
 	// partner waits for (#966).
 	inline constexpr std::int32_t wait_cue_ticks{ 600 };
@@ -128,8 +114,8 @@ namespace p2sr::recorded_partner {
 		// is set to the run's each frame, so its model aims where the
 		// runner looked. optional.
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
-		// placement every tick and the player's own movement (#1108);
-		// optional, as in replay_sources_t.
+		// placement every tick and the player's own movement (#1108), as
+		// in replay_sources_t.
 		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
 		bool ( *m_set_moves )( void* context, std::int32_t player, bool moves );
 		// test mode only: what the client has for a player's view, and the
@@ -140,6 +126,10 @@ namespace p2sr::recorded_partner {
 		// shipped trigger sets'. optional.
 		const char* m_gates_folder;
 	};
+
+	// the replay's part of the partner's engine side, which the test mode's
+	// drive (test_drive.h) plays a player with too.
+	replay_sources_t replay_sources( const sources_t& sources ) noexcept;
 
 	class RecordedPartner {
 	public:
@@ -208,16 +198,6 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
 
-		// pull-backs since the partner started.
-		std::uint32_t pull_backs( ) const noexcept {
-			return m_replay.pull_backs( );
-		}
-
-		// hard syncs (shots and uses) since the partner started.
-		std::uint32_t hard_syncs( ) const noexcept {
-			return m_replay.hard_syncs( );
-		}
-
 		// dropped objects put on the run's path since the partner started.
 		std::uint32_t placed_drops( ) const noexcept {
 			return m_replay.placed_drops( );
@@ -268,8 +248,6 @@ namespace p2sr::recorded_partner {
 		bool         m_installed{ };
 		bool         m_enabled{ };
 		setting_id_t m_robot_setting{ invalid_setting };
-		setting_id_t m_reach_setting{ invalid_setting };
-		setting_id_t m_cue_setting{ invalid_setting };
 		setting_id_t m_pings_setting{ invalid_setting };
 		setting_id_t m_wait_setting{ invalid_setting };
 		setting_id_t m_skip_setting{ invalid_setting };
@@ -288,9 +266,8 @@ namespace p2sr::recorded_partner {
 		bool                      m_fetching{ };
 		std::string               m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
 		std::int32_t              m_demo_ticks{ };  // the run's time
-		std::int32_t              m_last_cue{ };
-		bool                      m_named{ };     // the scoreboard names the partner after its runner
-		bool                      m_end_said{ };  // the time it waited and its pull-backs were said this level
+		bool                      m_named{ };       // the scoreboard names the partner after its runner
+		bool                      m_end_said{ };    // the time it waited was said this level
 		Replay                    m_replay;
 		bool                      m_waits{ };   // Wait for me, as the holds were set
 		std::vector< map_gate_t > m_map_gates;  // the map's gate list
