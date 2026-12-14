@@ -61,6 +61,7 @@ namespace p2sr::demos {
 		settling,  // the demo plays again; waiting for the skip to end
 		aligning,  // sv_alternateticks is 0 until the tick's parity flips
 		playing,   // started; held again when a seek left it on the wrong tick
+		jumping,   // a jump of the playback controls: held until it runs on aligned (#1130)
 	};
 
 	// what the fix asks for after a frame.
@@ -72,6 +73,7 @@ namespace p2sr::demos {
 		finish,     // aligned (or as aligned as it gets): the demo counts as started
 		unaligned,  // held for start_hold_frames without a flip: let go, the demo counts as started
 		realigned,  // aligned again after a seek
+		landed,     // a jump runs on aligned: sv_alternateticks back
 		abandon,    // the demo stopped or never played: nothing more to do
 	};
 
@@ -93,6 +95,7 @@ namespace p2sr::demos {
 		bool          m_seen{ };    // the demo played
 		bool          m_again{ };   // the demo started before: this is for a seek
 		std::uint32_t m_tries{ };   // holds since the start or the last seek
+		std::int32_t  m_target{ };  // the tick a jump goes to
 	};
 
 	// a new demo to align, whose first packet tick is first_tick.
@@ -104,6 +107,33 @@ namespace p2sr::demos {
 	// later, a pair (an even number of ticks) that ends on the wrong parity
 	// is what starts a hold, so a paused demo and its frame steps never do.
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept;
+
+	// ---- jumps that land aligned (#1130) -------------------------------------------
+
+	// where a jump lands in a demo that plays its ticks in pairs depends on
+	// how the engine's frames fall around the skip, not only on its target
+	// (docs/re/demo_playback.md, "Jumps that land aligned"). so a jump of
+	// the playback controls (a seek, a skip, a frame step, back to the start)
+	// holds sv_alternateticks at 0 from the moment it's asked for: the demo
+	// then plays one tick a frame from the tick it lands on, and the hold
+	// lets go in time for the next of those ticks to be an aligned one (the
+	// command acts a frame late). the pairs after it are the right way round.
+
+	// the parity of the ticks the controls aim a jump at: the first packet
+	// tick's, so a paused jump shows the tick the demo plays on from.
+	std::int32_t aligned_parity( std::int32_t first_tick ) noexcept;
+
+	// the tick a jump to target lands on: target kept inside the demo (0 to
+	// total; total 0 is unknown and leaves only the lower bound) and, with a
+	// parity (0 even, 1 odd; -1 any), moved to the nearest tick of it in the
+	// jump's direction: up going forward (direction > 0), down going back or
+	// nowhere. at an end the nearest tick of the parity inside the demo.
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept;
+
+	// a jump to target starts, in a demo the fix started (or is aligning
+	// again after a seek): true when it should hold; false while the start
+	// is still being aligned or no fix runs.
+	bool begin_jump( start_fix_t& fix, std::int32_t target ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -153,6 +183,16 @@ namespace p2sr::demos {
 		// running for the demo before ends first. while no fix runs, the
 		// frame listener is one branch.
 		void play( const char* path );
+
+		// the parity the playing demo's jumps land on (aligned_parity); -1
+		// for a demo that doesn't play its ticks in pairs, or none.
+		std::int32_t seek_parity( ) const noexcept {
+			return m_fix.m_phase != start_phase_t::off ? aligned_parity( m_fix.m_first_tick ) : -1;
+		}
+
+		// a jump of the playback controls to tick is about to run: held to
+		// one tick a frame until it runs on an aligned tick (begin_jump).
+		void jump( std::int32_t tick );
 
 		// a demo is being aligned and doesn't count as started yet.
 		bool starting( ) const noexcept {

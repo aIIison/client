@@ -1742,6 +1742,88 @@ namespace p2sr::tests {
 			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
 		}
 
+		// #1130: in a demo that plays its ticks in pairs every jump lands on
+		// the parity DemoStart gives: skips, the seek bar, go to a tick, back
+		// to the start and the frame step, as absolute seeks, the position
+		// showing where it lands.
+		bool test_playback_aligned_jumps( ) {
+			struct context_t {
+				std::string  m_commands;
+				std::int32_t m_parity{ 0 };
+				std::int32_t m_demo_tick{ 0 };
+				std::int32_t m_jumped{ -1 };
+			} context;
+			Ui                                  ui;
+			Events                              events;
+			boards::PlaybackControls            controls;
+			boards::PlaybackControls::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_context = &context;
+			sources.m_command = []( void* context, const char* command ) {
+				static_cast< context_t* >( context )->m_commands += std::string( command ) + ";";
+				return true;
+			};
+			sources.m_seek_parity = []( void* context ) {
+				return static_cast< context_t* >( context )->m_parity;
+			};
+			sources.m_demo_tick = []( void* context ) {
+				return static_cast< context_t* >( context )->m_demo_tick;
+			};
+			sources.m_jumping = []( void* context, std::int32_t tick ) {
+				static_cast< context_t* >( context )->m_jumped = tick;
+			};
+			if( !controls.install( sources ) )
+				return false;
+
+			// a demo 601 ticks long, at its tick 121.
+			TempFolder  folder{ "playback_aligned" };
+			std::string header( demos::header_size, '\0' );
+			std::memcpy( &header[ 0 ], demos::demo_magic, sizeof( demos::demo_magic ) );
+			const std::int32_t ticks = 601;
+			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &ticks, sizeof( ticks ) );
+			const std::string path = folder.file( "run.dem" );
+			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary } << header;
+			controls.set_demo( path.c_str( ), "Portal Gun" );
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_demo_playback = true;
+			state.m_tick          = 1121;
+			context.m_demo_tick   = 121;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			const bool shown = controls.showing( ) && controls.position( ) == 121;
+
+			// Right from 121 is 421 forward: 422. Left from there 122 back: 122.
+			context.m_commands.clear( );
+			controls.key( ui_key::right );
+			const bool ahead = context.m_commands == "demo_gototick 422 0 0;" && controls.position( ) == 422 && context.m_jumped == 422;
+			controls.key( ui_key::left );
+			const bool back = context.m_commands == "demo_gototick 422 0 0;demo_gototick 122 0 0;" && controls.position( ) == 122;
+
+			// the seek bar's step 21 (315) forward: 316; go to 301 back from there:
+			// 300; back to the start: 0; past the end: 600.
+			context.m_commands.clear( );
+			const bool bar = controls.seek_segment( 21 ) && controls.position( ) == 316 && controls.seek_to( 301 ) && controls.position( ) == 300 && controls.restart( ) &&
+			                 controls.position( ) == 0 && controls.seek_to( 900 ) && controls.position( ) == 600 &&
+			                 context.m_commands == "demo_gototick 316 0 0;demo_gototick 300 0 0;demo_gototick 0 0 0;demo_gototick 600 0 0;";
+
+			// odd ticks: back to the start is 1; a frame step from 1 is 3, paused.
+			context.m_parity = 1;
+			context.m_commands.clear( );
+			const bool odd = controls.restart( ) && controls.position( ) == 1 && controls.step( ) && controls.paused( ) &&
+			                 context.m_commands == "demo_gototick 1 0 0;demo_gototick 3 0 1;";
+
+			// a demo without pairs: the steps stay relative, the frame step one tick.
+			context.m_parity = -1;
+			context.m_commands.clear( );
+			const bool pairless = controls.seek( 300 ) && controls.step( ) && controls.seek_to( 301 ) &&
+			                      context.m_commands == "demo_gototick 300 1 1;demo_gototick 1 1 1;demo_gototick 301 0 1;";
+			controls.remove( );
+			if( !( shown && ahead && back && bar && odd && pairless ) )
+				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d pairless=%d commands=%s\n", shown, ahead, back, bar, odd, pairless, context.m_commands.c_str( ) );
+			return shown && ahead && back && bar && odd && pairless;
+		}
+
 		bool test_playback_controls( ) {
 			Ui                                  ui;
 			Events                              events;
@@ -2645,6 +2727,7 @@ namespace p2sr::tests {
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
+		    { "boards playback aligned jumps", test_playback_aligned_jumps },
 		    { "boards cm board tab", test_cm_board_tab },
 		    { "boards cm board coop players", test_cm_board_coop_players },
 		    { "boards first answers and hold", test_boards_hold },
