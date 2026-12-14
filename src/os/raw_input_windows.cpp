@@ -364,8 +364,8 @@ namespace p2sr::os {
 		impl->m_deltas          = deltas;
 		impl->m_game_registered = registered_mouse( impl->m_game_device );
 
-		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] {
+		impl_t* running     = impl.get( );
+		impl->m_thread      = std::thread{ [ running ] {
             running->run( );
         } };
 		const bool answered = WaitForSingleObject( impl->m_started, start_timeout_ms ) == WAIT_OBJECT_0;

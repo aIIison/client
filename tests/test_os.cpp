@@ -394,7 +394,7 @@ namespace p2sr::tests {
 				std::vector< os::raw_mouse_record_t > seen;
 				const std::uint32_t                   walked = os::for_each_raw_mouse( buffer.m_bytes.data( ), buffer.m_bytes.size( ), buffer.m_count, header, [ & ]( const os::raw_mouse_record_t& record ) {
                     seen.push_back( record );
-				} );
+                } );
 				if( walked != 5 || seen.size( ) != 3 || seen[ 0 ].m_x != 3 || seen[ 0 ].m_y != -4 || seen[ 0 ].m_button_flags != 0 || seen[ 1 ].m_x != -2147483647 - 1 ||
 				    seen[ 1 ].m_y != 2147483647 || seen[ 1 ].m_button_flags != ( os::raw_input::left_down | os::raw_input::wheel ) || seen[ 1 ].m_button_data != -120 ||
 				    seen[ 2 ].m_x != 7 || seen[ 2 ].m_button_flags != os::raw_input::x2_up )
@@ -411,7 +411,7 @@ namespace p2sr::tests {
 				mice = 0;
 				if( os::for_each_raw_mouse( buffer.m_bytes.data( ), buffer.m_bytes.size( ) - 4, buffer.m_count, header, count ) != 4 || mice != 2 )
 					return false;
-				raw_buffer_t  liar{ header };
+				raw_buffer_t        liar{ header };
 				const std::uint32_t short_size{ 8 };
 				liar.mouse( 1, 1 );
 				liar.put( 4, &short_size, 4 );
@@ -449,8 +449,8 @@ namespace p2sr::tests {
                 for( int index = 0; index < adds; ++index )
                     deltas.add( 3, -2 );
             } };
-			std::int64_t sum_x{ };
-			std::int64_t sum_y{ };
+			std::int64_t  sum_x{ };
+			std::int64_t  sum_y{ };
 			while( sum_x < adds * 3 ) {
 				deltas.take( x, y );
 				sum_x += x;
@@ -518,7 +518,7 @@ namespace p2sr::tests {
 			// messages, the right one's left-button ones.
 			os::legacy_mouse_rules_t swapped = double_click_rules;
 			swapped.m_swapped                = true;
-			count = mouse.translate( { 0, 0, static_cast< std::uint16_t >( raw::left_down | raw::right_down ), 0 }, 1000, 10, 10, 0, swapped, out );
+			count                            = mouse.translate( { 0, 0, static_cast< std::uint16_t >( raw::left_down | raw::right_down ), 0 }, 1000, 10, 10, 0, swapped, out );
 			return legacy_is( out, count, { { legacy::right_down, legacy::mk_right }, { legacy::left_down, legacy::mk_left | legacy::mk_right } } );
 		}
 

@@ -233,15 +233,15 @@ namespace p2sr::os {
 			std::uint32_t m_x_button;  // XBUTTON1 or XBUTTON2 in the high word, 0 for the others
 		};
 
-		static constexpr std::size_t   button_count{ 5 };
-		static constexpr std::size_t   no_button{ button_count };
-		static constexpr button_t buttons_table[ button_count ]{
-		    { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down, legacy_mouse::left_up, legacy_mouse::left_double, 0 },
-		    { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down, legacy_mouse::right_up, legacy_mouse::right_double, 0 },
-		    { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down, legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
-		    { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 1 },
-		    { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 2 },
-		};
+		static constexpr std::size_t button_count{ 5 };
+		static constexpr std::size_t no_button{ button_count };
+		static constexpr button_t    buttons_table[ button_count ]{
+            { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down, legacy_mouse::left_up, legacy_mouse::left_double, 0 },
+            { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down, legacy_mouse::right_up, legacy_mouse::right_double, 0 },
+            { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down, legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
+            { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 1 },
+            { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 2 },
+        };
 
 		static std::size_t button_index( const button_t& button ) noexcept {
 			return static_cast< std::size_t >( &button - buttons_table );
@@ -259,7 +259,7 @@ namespace p2sr::os {
 		// in time and place (Windows' box is centred on the first press and
 		// leaves out its right and bottom edges).
 		std::uint32_t press( std::size_t button, std::uint32_t time_ms, std::int32_t x, std::int32_t y, const legacy_mouse_rules_t& rules ) noexcept {
-			const button_t& pressed      = buttons_table[ button ];
+			const button_t&    pressed     = buttons_table[ button ];
 			const std::int32_t half_width  = rules.m_double_click_width / 2;
 			const std::int32_t half_height = rules.m_double_click_height / 2;
 			const bool         repeat      = rules.m_double_clicks && m_last_button == button && time_ms - m_last_time < rules.m_double_click_ms && x >= m_last_x - half_width &&

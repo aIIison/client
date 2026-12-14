@@ -169,8 +169,8 @@ namespace p2sr {
 		                                                    : "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" );
 		// the mouse's raw input on a thread of its own (#1162, Linux #1165).
 		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ), game::portal2_platform_signatures( ).raw_mouse_accumulators_code
-		                                                                   ? "raw_mouse_thread: the input system's mouse code or m_rawinput wasn't found on this build; the game reads the mouse itself"
-		                                                                   : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
+		                                                                     ? "raw_mouse_thread: the input system's mouse code or m_rawinput wasn't found on this build; the game reads the mouse itself"
+		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
 		// the voice lines' mix groups at the mixer (#1060).
 		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),

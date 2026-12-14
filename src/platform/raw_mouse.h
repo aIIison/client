@@ -121,19 +121,19 @@ namespace p2sr {
 
 		static RawMouse* m_instance;
 
-		VmtHook                 m_poll;
-		VmtHook                 m_accumulators;
-		sdk::InputSystemMouse*  m_input{ };
-		const con_var_t*        m_raw_input{ };
-		os::RawInputThread      m_thread;
-		os::RawMouseDeltas      m_pending;  // the thread adds, PollInputState takes
-		RawMouseLatch           m_latch;
-		bool                    m_wanted{ };   // the row is on
-		bool                    m_running{ };  // the thread holds the mouse
-		bool                    m_start_failed{ };
-		bool                    m_capture{ };  // what the thread was last told
-		std::uint64_t           m_reads{ };
-		std::uint64_t           m_reclaim_read{ };  // the read that last asked for a reclaim
+		VmtHook                m_poll;
+		VmtHook                m_accumulators;
+		sdk::InputSystemMouse* m_input{ };
+		const con_var_t*       m_raw_input{ };
+		os::RawInputThread     m_thread;
+		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes
+		RawMouseLatch          m_latch;
+		bool                   m_wanted{ };   // the row is on
+		bool                   m_running{ };  // the thread holds the mouse
+		bool                   m_start_failed{ };
+		bool                   m_capture{ };  // what the thread was last told
+		std::uint64_t          m_reads{ };
+		std::uint64_t          m_reclaim_read{ };  // the read that last asked for a reclaim
 	};
 
 }

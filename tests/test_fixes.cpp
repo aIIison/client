@@ -1461,8 +1461,8 @@ namespace p2sr::tests {
 						// PollInputState: the stock pump handles what is queued; the
 						// thread has read everything before the poll, unless this run
 						// tests batches that arrive late.
-						stock_x = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_x ) + queued_x );
-						stock_y = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_y ) + queued_y );
+						stock_x  = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_x ) + queued_x );
+						stock_y  = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_y ) + queued_y );
 						queued_x = queued_y = 0;
 						if( !late_batches || random.next( 2 ) == 0 ) {
 							pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
@@ -1473,8 +1473,8 @@ namespace p2sr::tests {
 						latch.latch( pending );
 					} else {
 						// the getter.
-						int x = game_x;
-						int y = game_y;
+						int x  = game_x;
+						int y  = game_y;
 						game_x = game_y = 0;
 						latch.read( x, y );
 						read_x += static_cast< std::uint32_t >( x );
@@ -1516,15 +1516,15 @@ namespace p2sr::tests {
 
 			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
 			// (docs/re/raw_mouse.md): Windows has the checks, Linux none (#1165).
-			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
-			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89, 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
-			static constexpr std::uint8_t set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57, 0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
-			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b, 0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
+			static constexpr std::uint8_t      attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
+			static constexpr std::uint8_t      set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89, 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
+			static constexpr std::uint8_t      set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57, 0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
+			static constexpr std::uint8_t      accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b, 0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
 			const game::platform_signatures_t& ported     = game::portal2_platform_signatures( );
 			const bool                         on_windows = matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
-			                                matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
-			                                matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
-			                                matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+			                        matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
+			                        matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
+			                        matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
 			const bool on_linux = !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code && !ported.raw_mouse_accumulators_code;
 			return on_windows != on_linux;
 		}
@@ -1557,7 +1557,7 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_raw_mouse_thread" );
 			const setting_info_t*     info    = config.info( setting );
-			ok = ok && info && std::strcmp( info->m_section, "Performance" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && !config.toggle( setting );
+			ok                                = ok && info && std::strcmp( info->m_section, "Performance" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && !config.toggle( setting );
 
 			// pending approval: the row says so.
 			char note[ 128 ]{ };

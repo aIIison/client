@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · High polling rate mice shouldn't cost frame rate
+**Decision:** The maintainer asked that a 4000 to 8000 Hz mouse stop lowering the frame rate on
+Windows, by reading the mouse's raw input on a client thread instead of the game thread, with the
+game getting exactly the same mouse movement on the same frames and menus, clicks and the cursor
+working as before. The row waits for the verifiers.
+**Means:** (#1162, on the `perf-latency` branch) the `raw_mouse_thread` row (off by default,
+`pending_approval`, Settings > Performance) starts a thread that owns the mouse's raw input, reads
+it in batches and hands the sums to the input system's raw mouse getter at each of its reads;
+while the game holds the mouse it turns Windows' legacy mouse messages off and posts the button and
+wheel ones itself. `docs/re/raw_mouse.md` added. Linux is #1165.
+
 ### 2026-12-14 · maintainer · Latency work starts by measuring it
 **Decision:** The maintainer asked that the latency and frame pacing work (#1158) begin with a
 tool that measures it, so every later change shows numbers from before and after: input to
