@@ -11,10 +11,6 @@
 
 namespace p2sr::demos {
 	namespace {
-		bool starts_with( const std::string& text, const char* prefix ) noexcept {
-			return text.compare( 0, std::strlen( prefix ), prefix ) == 0;
-		}
-
 		// the worst of the run statuses the demo went through.
 		int status_rank( const std::string& status ) noexcept {
 			if( status == "practice_only" )

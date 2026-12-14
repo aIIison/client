@@ -211,5 +211,6 @@ scratch test that printed each demo's `NET_Tick`s against its own ticks, its tim
   demo's timer start; without one, `final` ticks before the last packet's tick. On the three host
   demos this placement matches the position at each server tick exactly; the guest's are within a
   tick of the snapshots the server sent.
-- **Used by:** `ghost::coop_run_start`, `ghost::coop_demo_samples` (`src/features/ghost/`). A coop
-  board run's splits from its demo (`boards`) still use `demos::keep_run`.
+- **Used by:** `demos::coop_run_start` and `demos::coop_positions`, through
+  `demos::read_run_positions`: the ghost (#1132) and a coop board run's splits from its demo
+  (`boards::replay_demo`, #1141) share them.

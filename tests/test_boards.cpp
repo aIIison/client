@@ -1742,6 +1742,88 @@ namespace p2sr::tests {
 			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
 		}
 
+		// #1130: in a demo that plays its ticks in pairs every jump lands on
+		// the parity DemoStart gives: skips, the seek bar, go to a tick, back
+		// to the start and the frame step, as absolute seeks, the position
+		// showing where it lands.
+		bool test_playback_aligned_jumps( ) {
+			struct context_t {
+				std::string  m_commands;
+				std::int32_t m_parity{ 0 };
+				std::int32_t m_demo_tick{ 0 };
+				std::int32_t m_jumped{ -1 };
+			} context;
+			Ui                                  ui;
+			Events                              events;
+			boards::PlaybackControls            controls;
+			boards::PlaybackControls::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_context = &context;
+			sources.m_command = []( void* context, const char* command ) {
+				static_cast< context_t* >( context )->m_commands += std::string( command ) + ";";
+				return true;
+			};
+			sources.m_seek_parity = []( void* context ) {
+				return static_cast< context_t* >( context )->m_parity;
+			};
+			sources.m_demo_tick = []( void* context ) {
+				return static_cast< context_t* >( context )->m_demo_tick;
+			};
+			sources.m_jumping = []( void* context, std::int32_t tick ) {
+				static_cast< context_t* >( context )->m_jumped = tick;
+			};
+			if( !controls.install( sources ) )
+				return false;
+
+			// a demo 601 ticks long, at its tick 121.
+			TempFolder  folder{ "playback_aligned" };
+			std::string header( demos::header_size, '\0' );
+			std::memcpy( &header[ 0 ], demos::demo_magic, sizeof( demos::demo_magic ) );
+			const std::int32_t ticks = 601;
+			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &ticks, sizeof( ticks ) );
+			const std::string path = folder.file( "run.dem" );
+			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary } << header;
+			controls.set_demo( path.c_str( ), "Portal Gun" );
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_demo_playback = true;
+			state.m_tick          = 1121;
+			context.m_demo_tick   = 121;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			const bool shown = controls.showing( ) && controls.position( ) == 121;
+
+			// Right from 121 is 421 forward: 422. Left from there 122 back: 122.
+			context.m_commands.clear( );
+			controls.key( ui_key::right );
+			const bool ahead = context.m_commands == "demo_gototick 422 0 0;" && controls.position( ) == 422 && context.m_jumped == 422;
+			controls.key( ui_key::left );
+			const bool back = context.m_commands == "demo_gototick 422 0 0;demo_gototick 122 0 0;" && controls.position( ) == 122;
+
+			// the seek bar's step 21 (315) forward: 316; go to 301 back from there:
+			// 300; back to the start: 0; past the end: 600.
+			context.m_commands.clear( );
+			const bool bar = controls.seek_segment( 21 ) && controls.position( ) == 316 && controls.seek_to( 301 ) && controls.position( ) == 300 && controls.restart( ) &&
+			                 controls.position( ) == 0 && controls.seek_to( 900 ) && controls.position( ) == 600 &&
+			                 context.m_commands == "demo_gototick 316 0 0;demo_gototick 300 0 0;demo_gototick 0 0 0;demo_gototick 600 0 0;";
+
+			// odd ticks: back to the start is 1; a frame step from 1 is 3, paused.
+			context.m_parity = 1;
+			context.m_commands.clear( );
+			const bool odd = controls.restart( ) && controls.position( ) == 1 && controls.step( ) && controls.paused( ) &&
+			                 context.m_commands == "demo_gototick 1 0 0;demo_gototick 3 0 1;";
+
+			// a demo without pairs: the steps stay relative, the frame step one tick.
+			context.m_parity = -1;
+			context.m_commands.clear( );
+			const bool pairless = controls.seek( 300 ) && controls.step( ) && controls.seek_to( 301 ) &&
+			                      context.m_commands == "demo_gototick 300 1 1;demo_gototick 1 1 1;demo_gototick 301 0 1;";
+			controls.remove( );
+			if( !( shown && ahead && back && bar && odd && pairless ) )
+				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d pairless=%d commands=%s\n", shown, ahead, back, bar, odd, pairless, context.m_commands.c_str( ) );
+			return shown && ahead && back && bar && odd && pairless;
+		}
+
 		bool test_playback_controls( ) {
 			Ui                                  ui;
 			Events                              events;
@@ -2616,6 +2698,57 @@ namespace p2sr::tests {
 			return many && text_is( text, "Imported from the boards: 1 PB, 1 gold and 1 PB history entry" );
 		}
 
+		// a coop board run's splits from its demo are on the run's own clock
+		// (#1141), as the ghost (#1132): Lasers-style, blue's demo of a 300
+		// tick run from server tick 150 skips 20 of its own ticks 90 ticks in
+		// and ends 15 after the finish; its timer says where the run started.
+		// the player walks a unit a tick from the start, so the run reaches
+		// Door (x 90) at 90 and Exit (x 190) at 190. counted back from the
+		// demo's end, both came 14 ticks early.
+		bool test_coop_demo_splits( ) {
+			const TempFolder folder{ "boards_coop_splits" };
+			if( !write_walk_set( folder.path( ), "mp_coop_laser_2" ) )
+				return false;
+
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_laser_2", 400 );
+			add_coop_start( bytes, 0 );
+			const auto add = [ & ]( std::int32_t tick, std::int32_t command ) {
+				// a host's packet is on the tick after its last command.
+				const std::int32_t server = command + 1;
+				add_tick_command( bytes, tick, command );
+				coop_packet_t packet{ };
+				packet.m_tick        = tick;
+				packet.m_server_tick = static_cast< std::uint32_t >( server );
+				packet.m_origin      = { static_cast< float >( std::max( server - 150, 0 ) ), 0.0f, 0.0f };
+				packet.m_conditions  = -1;
+				if( server == 161 )
+					packet.m_seconds = 11.0f / 60.0f;
+				add_coop_packet( bytes, packet );
+			};
+			for( std::int32_t tick = 0; tick < 140; ++tick )
+				add( tick, tick + 100 );
+			for( std::int32_t tick = 160; tick + 81 <= 465; ++tick )
+				add( tick, tick + 80 );
+			add_frame( bytes, 7, 385 );
+			const std::string path = std::string{ folder.path( ) } + "/coop.dem";
+			if( !write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) )
+				return false;
+
+			split_t                            splits[ 4 ]{ };
+			std::size_t                        count{ };
+			std::int32_t                       start{ };
+			std::vector< timer::path_point_t > run_path;
+			const boards::run_status_t         status = boards::replay_demo( path.c_str( ), folder.path( ), "mp_coop_laser_2", 300, splits, 4, count, run_path, &start );
+			const auto                         within = []( std::int32_t ticks, std::int32_t wanted ) {
+                return ticks >= wanted - 1 && ticks <= wanted + 1;
+			};
+			const bool timed = status == boards::run_status_t::ready && count == 2 && start == 150 && text_is( splits[ 0 ].m_name, "Door" ) && within( splits[ 0 ].m_ticks, 90 ) &&
+			                   text_is( splits[ 1 ].m_name, "Exit" ) && within( splits[ 1 ].m_ticks, 190 );
+			if( !timed )
+				std::printf( "  status=%d count=%zu start=%d Door %d Exit %d\n", static_cast< int >( status ), count, start, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks );
+			return timed;
+		}
+
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
@@ -2634,6 +2767,7 @@ namespace p2sr::tests {
 		    { "boards watch own pb", test_boards_watch_own },
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },
+		    { "boards coop demo splits on the run's clock", test_coop_demo_splits },
 		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards compare a coop run per player", test_boards_compare_coop },
 		    { "boards match the boards' segments", test_match_segments },
@@ -2645,6 +2779,7 @@ namespace p2sr::tests {
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
+		    { "boards playback aligned jumps", test_playback_aligned_jumps },
 		    { "boards cm board tab", test_cm_board_tab },
 		    { "boards cm board coop players", test_cm_board_coop_players },
 		    { "boards first answers and hold", test_boards_hold },

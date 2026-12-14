@@ -1,8 +1,6 @@
 #pragma once
 
 #include "demos/demo_positions.h"
-#include "demos/demo_runner.h"
-#include "demos/demo_values.h"
 #include "events.h"
 #include "game_state.h"
 #include "player_model.h"
@@ -92,24 +90,6 @@ namespace p2sr::ghost {
 	// standing still). samples is replaced; at most max_samples. returns the
 	// sample count.
 	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count, std::vector< sample_t >& samples );
-
-	// a coop run's demo on the run's own clock (#1132). A coop demo's own
-	// ticks drift from the server's while the run plays (the game waits now
-	// and then), and it ends some ticks after the finish, so counting the
-	// run's time back from its end put the ghost 15 to 40 ticks ahead
-	// (docs/re/ghost.md, "Where a coop run sits in its demo"). Each
-	// position is placed instead at the tick after the last command before
-	// its packet (demo_moment_t::m_command_tick): the packet's server tick on
-	// a host, the client's tick on a guest, the ticks the player's own timer
-	// counts (game_state_t::m_tick). the run starts at the tick its timer
-	// did (demos::timer_start_tick: the host's demo has the timer in every
-	// packet, the guest's now and then), else final_ticks before the last
-	// packet's tick. -1 without either.
-	std::int32_t coop_run_start( const std::vector< demos::runner_state_t >& states, const demos::demo_moment_t* moments, std::size_t count, std::int32_t final_ticks ) noexcept;
-	// the moments from start on as ghost samples, as demo_samples: the
-	// first is at start (a demo that starts later waits at its first).
-	// returns the sample count.
-	std::size_t coop_demo_samples( const demos::demo_moment_t* moments, std::size_t count, std::int32_t start, std::vector< sample_t >& samples );
 
 	// ---- replay -----------------------------------------------------------------
 
@@ -305,8 +285,8 @@ namespace p2sr::ghost {
 		void post( job_t&& job );
 		void take_loaded( );
 		void load_file( );
-		// a coop run's demo into job's samples, or why not.
-		static void read_coop_demo( job_t& job );
+		// a board run's demo into job's samples, or why not.
+		static void read_demo( job_t& job );
 		// races the compared run: its demo, or the PB's file.
 		void pick_ghost( );
 		// the ghost goes until the newly picked run loads.

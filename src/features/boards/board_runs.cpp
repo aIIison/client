@@ -261,7 +261,7 @@ namespace p2sr::boards {
 
 		const cm_map_t*                       chamber = find_cm_map( map );
 		std::vector< demos::demo_position_t > positions;
-		if( !demos::read_run_positions_file( path, chamber && chamber->m_mode != cm_mode_t::coop, final_ticks, positions ) || positions.empty( ) )
+		if( !demos::read_run_positions_file( path, chamber != nullptr, final_ticks, positions ) || positions.empty( ) )
 			return run_status_t::unreadable;
 		if( run_start )
 			*run_start = positions.front( ).m_tick;

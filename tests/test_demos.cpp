@@ -1369,6 +1369,33 @@ namespace p2sr::tests {
 			return ahead && back && held && later && paused && stopped;
 		}
 
+		// #1130: a jump in a demo that plays its ticks in pairs lands on the
+		// first packet tick's parity, rounded in its direction and kept inside
+		// the demo; without pairs only the demo's bounds count.
+		bool test_aligned_tick( ) {
+			const bool parity = demos::aligned_parity( 2 ) == 0 && demos::aligned_parity( 3 ) == 1 && demos::aligned_parity( 0 ) == 0;
+
+			// no pairs: the target, inside the demo (total 0: no end known).
+			const bool any = demos::aligned_tick( 301, 1, -1, 600 ) == 301 && demos::aligned_tick( 301, -1, -1, 600 ) == 301 && demos::aligned_tick( -5, -1, -1, 600 ) == 0 &&
+			                 demos::aligned_tick( 700, 1, -1, 600 ) == 600 && demos::aligned_tick( 9000, 1, -1, 0 ) == 9000;
+
+			// even ticks: forward up, back (or nowhere) down; one already on it stays.
+			const bool even = demos::aligned_tick( 301, 1, 0, 600 ) == 302 && demos::aligned_tick( 301, -1, 0, 600 ) == 300 && demos::aligned_tick( 301, 0, 0, 600 ) == 300 &&
+			                  demos::aligned_tick( 300, 1, 0, 600 ) == 300 && demos::aligned_tick( 300, -1, 0, 600 ) == 300;
+			// odd ticks the same way round.
+			const bool odd = demos::aligned_tick( 300, 1, 1, 600 ) == 301 && demos::aligned_tick( 300, -1, 1, 600 ) == 299 && demos::aligned_tick( 301, 1, 1, 600 ) == 301;
+
+			// the start: back to 0 on odd ticks is 1; before it, the same.
+			const bool start = demos::aligned_tick( 0, -1, 0, 600 ) == 0 && demos::aligned_tick( 0, -1, 1, 600 ) == 1 && demos::aligned_tick( -40, -1, 1, 600 ) == 1 &&
+			                   demos::aligned_tick( -40, -1, 0, 600 ) == 0;
+			// the end: forward past it is the last tick of the parity inside.
+			const bool end = demos::aligned_tick( 600, 1, 1, 600 ) == 599 && demos::aligned_tick( 900, 1, 1, 600 ) == 599 && demos::aligned_tick( 601, 1, 0, 601 ) == 600 &&
+			                 demos::aligned_tick( 600, 1, 0, 600 ) == 600 && demos::aligned_tick( 5, 1, 1, 0 ) == 5 && demos::aligned_tick( 0, 1, 1, 0 ) == 1;
+			if( !( parity && any && even && odd && start && end ) )
+				std::printf( "  parity=%d any=%d even=%d odd=%d start=%d end=%d\n", parity, any, even, odd, start, end );
+			return parity && any && even && odd && start && end;
+		}
+
 		// the engine side of the fix, as the tests drive it.
 		class FakeStartEngine final : public demos::StartFixEngine {
 		public:
@@ -1470,6 +1497,34 @@ namespace p2sr::tests {
 			play( true, 3 );
 			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
 			          started.m_path == single && started.m_tick == 3;
+			// #1130: its jumps aim at the first packet tick's parity (2: even).
+			aligned = aligned && start.seek_parity( ) == 0;
+
+			// #1130: a jump holds from the moment it's asked for until the demo
+			// runs on from its target onto an aligned tick, a tick a frame.
+			start.jump( 300 );
+			bool jumped = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
+			play( true, 5 );    // the command acts a frame late
+			play( true, 300 );  // there, by the skip
+			play( true, 301 );  // one tick on: aligned, still held
+			jumped = jumped && engine.m_alternate == "0";
+			play( true, 302 );  // one more onto the wrong tick: the next is aligned
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			// landed on the wrong parity, then paused: held until it runs on.
+			start.jump( 400 );
+			play( true, 400 );
+			play( true, 400 );
+			play( true, 400 );
+			jumped = jumped && engine.m_alternate == "0";
+			play( true, 401 );
+			play( true, 402 );
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked;
+			// a jump that never gets there lets go after start_hold_frames.
+			start.jump( 900 );
+			for( std::uint32_t index = 0; index <= demos::start_hold_frames; ++index )
+				play( true, 405 + static_cast< std::int32_t >( index ) * 2 );
+			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			play( false, 0, true );
 
 			// #646: a seek lands on the other tick: the same hold, the demo's
 			// commands with it, and it doesn't start again.
@@ -1526,7 +1581,7 @@ namespace p2sr::tests {
 			// no tick pairs: started at once. a removed fix lets go too.
 			engine.m_alternate = "0";
 			start.play( single.c_str( ) );
-			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0;
+			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0 && start.seek_parity( ) == -1;
 			engine.m_alternate  = "1";
 			start.play( single.c_str( ) );
 			play( true, 9 );
@@ -1538,7 +1593,7 @@ namespace p2sr::tests {
 			if( !( aligned && sought && stopped && unaligned && replaced && pairless && removed ) )
 				std::printf( "  sought=%d aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", sought, aligned, stopped, unaligned, replaced, pairless, removed,
 				             static_cast< unsigned >( engine.m_commands.size( ) ) );
-			return aligned && sought && stopped && unaligned && replaced && pairless && removed;
+			return aligned && jumped && sought && stopped && unaligned && replaced && pairless && removed;
 		}
 
 		// #548: which of a demo's commands are blocked. names match without
@@ -1713,6 +1768,117 @@ namespace p2sr::tests {
 		demos::signature::trusted_keys_t test_keys( ) {
 			namespace signature = demos::signature;
 			return { signature::public_key( test_release_key( ).m_seed ), true, signature::public_key( signature::development_seed( ) ) };
+		}
+
+		// #1128: a watched demo's splits are the ones the client wrote into it
+		// as it recorded the run, whatever the split set. here the set splits
+		// on an entity, which no replay from positions can judge, so the run
+		// had no split to compare before.
+		bool test_watched_recorded_splits( ) {
+			namespace stamp = demos::stamp;
+
+			// the last run's challenge mode splits, in order, names with spaces
+			// kept; a restart begins them again, other timers and messages and
+			// a malformed entry are left out.
+			stamp::report_t report;
+			const auto      entry = [ & ]( stamp::message_t type, const char* text ) {
+                report.m_entries.push_back( { 0, type, "", text, true } );
+			};
+			entry( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 100 cm sp_a1_intro3" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:01.000 UTC cm 0 50 50 Old" );
+			entry( stamp::message_timer, "reset 2026-12-14 10:00:02.000 UTC cm 80" );
+			entry( stamp::message_timer, "start 2026-12-14 10:00:03.000 UTC cm 300 cm sp_a1_intro3" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:04.000 UTC cm 0 21 21 Door Trigger" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:04.500 UTC fullgame 3 900 21 Chapter" );
+			entry( stamp::message_variable, "split 2026-12-14 10:00:04.600 UTC cm 0 1 1 Variable" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:05.000 UTC cm 1 31 10 Ground Blue" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:05.000 UTC cm 2 bad" );
+			split_t           splits[ 4 ]{ };
+			const std::size_t count  = demos::recorded_splits( report, splits, 4 );
+			const bool        parsed = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door Trigger" ) == 0 && splits[ 0 ].m_ticks == 21 &&
+			                    std::strcmp( splits[ 1 ].m_name, "Ground Blue" ) == 0 && splits[ 1 ].m_ticks == 31;
+			const bool bounds = demos::recorded_splits( report, splits, 1 ) == 1 && demos::recorded_splits( stamp::report_t{ }, splits, 4 ) == 0 &&
+			                    demos::recorded_splits( report, nullptr, 4 ) == 0;
+
+			// one of the player's own demos: the walk of walking_demo, with the
+			// client's timer entries for Door (an entity) at 21 and Exit at 31,
+			// from an attempt indexed at 40 ticks whose PB is 4 ticks slower at each.
+			const TempFolder  folder{ "demos_watched_recorded" };
+			const std::string user_data = folder.path( );
+			const std::string demos     = user_data + "/demos";
+			const std::string file      = "sp_a1_intro3_20261214-100000_0-66.dem";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( demos ), error );
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
+			for( std::int32_t tick = 0; tick < 30; ++tick ) {
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+				if( tick == 0 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 0 cm sp_a1_intro3" ) );
+				if( tick == 10 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "split 2026-12-14 10:00:00.200 UTC cm 0 21 21 Door" ) );
+				if( tick == 20 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "split 2026-12-14 10:00:00.400 UTC cm 1 31 10 Exit" ) );
+			}
+			add_frame( bytes, 7, 30 );
+			const std::string set      = R"({ "version": 1, "name": "Entity", "maps": [ "sp_a1_intro3" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+			                             R"( { "name": "Door", "kind": "entity", "target_name": "door", "input": "Open" },)"
+			                             R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+			const std::string set_path = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
+			fs::create_directories( fs::u8path( set_path ).parent_path( ), error );
+			Store store;
+			if( !write_file( demos + "/" + file, std::string( bytes.begin( ), bytes.end( ) ) ) || !write_file( set_path, set ) || !store.open( user_data.c_str( ) ) )
+				return false;
+			demo_t indexed{ };
+			copy_text( indexed.m_file, file );
+			copy_text( indexed.m_map, "sp_a1_intro3" );
+			indexed.m_ticks = 40;
+			store.record_demo( indexed );
+			attempt_t pb{ };
+			copy_text( pb.m_map, "sp_a1_intro3" );
+			copy_text( pb.m_category, timer::cm_category );
+			pb.m_result = attempt_result_t::finished;
+			pb.m_ticks  = 48;
+			const split_t pb_splits[]{ { "Door", 25 }, { "Exit", 35 } };
+			store.record_attempt( pb, pb_splits, 2 );
+			store.close( );
+			if( !store.open( user_data.c_str( ) ) )
+				return false;
+
+			Events            events;
+			timer::Timer      timer;
+			demos::WatchedRun watched;
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data } ) )
+				return false;
+			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) && timer.pb_ticks( ) == 48;
+			watched.flush( );
+
+			// playback: the first tick is the run's 11th (test_watched_run); the
+			// splits come at the recorded times with their deltas, a seek back
+			// takes them back and one ahead again.
+			game_state_t  state{ };
+			std::uint64_t frame = 0;
+			const auto    play  = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
+			};
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_demo_playback     = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			play( 500 );
+			play( 515 );
+			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 21 &&
+			                  timer.splits( )[ 0 ].m_pb_delta == -4;
+			play( 503 );
+			const bool back = timer.split_count( ) == 0;
+			play( 540 );
+			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.split_count( ) == 2 && std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
+			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
+			watched.remove( );
+			timer.remove( );
+			if( !( parsed && bounds && armed && door && back && done ) )
+				std::printf( "  parsed=%d bounds=%d armed=%d door=%d back=%d done=%d splits=%u\n", parsed, bounds, armed, door, back, done, static_cast< unsigned >( timer.split_count( ) ) );
+
+			return parsed && bounds && armed && door && back && done;
 		}
 
 		bool test_stamp_messages( ) {
@@ -2567,6 +2733,7 @@ namespace p2sr::tests {
 		    { "demos chapter run", test_chapter_run },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
+		    { "demos watched run's recorded splits", test_watched_recorded_splits },
 		    { "demos run start", test_run_start },
 		    { "demos first packet tick", test_first_packet_tick },
 		    { "demos even playback", test_even_playback },
@@ -2574,6 +2741,7 @@ namespace p2sr::tests {
 		    { "demos start fix parity", test_start_fix_parity },
 		    { "demos start fix stop", test_start_fix_stop },
 		    { "demos start fix seek", test_start_fix_seek },
+		    { "demos aligned jump ticks", test_aligned_tick },
 		    { "demos start", test_demo_start },
 		    { "demos command matching", test_command_matching },
 		    { "demos command settings", test_command_settings },
