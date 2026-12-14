@@ -9,20 +9,21 @@
 // their own section names; the layout moves a section, or a single row,
 // under the section a player looks for. A section it doesn't name lands on
 // General after the named ones, so a row added later still shows. A mod's
-// rows go on Mod settings, one section per mod. The game's own pages (Video,
-// Audio, Controls) can hold client sections too (#1064): their documents show
-// them after the game's options, in the list's own row markup. Portable, no
-// state.
+// rows go on the Mods page, which shows one mod's sections at a time (#1150).
+// The game's own pages (Video, Audio, Controls) can hold client sections too
+// (#1064): their documents show them after the game's options, in the list's
+// own row markup. Portable, no state.
 namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
 		const char* m_label;  // as the navigation shows it
-		bool        m_game;   // one of the game's own pages, which shows its client rows itself (SettingsScreen::show_page_rows)
+		bool        m_game;   // a page with its own document, which shows its rows itself (SettingsScreen::show_page_rows): the game's own and Mods
 	};
 
 	// the list's pages, in the list's own order (the navigation's is
-	// nav_order below), then the game's pages; a page without rows isn't
-	// shown.
+	// nav_order below), then the pages that show their rows themselves: Mods
+	// (a mod's rows, under its name, #1150) and the game's pages; a page
+	// without rows isn't shown.
 	inline constexpr layout_page_t layout_pages[]{
 	    { "timer", "Timer & splits", false },
 	    { "practice", "Practice", false },
@@ -30,7 +31,7 @@ namespace p2sr::settings {
 	    { "demos", "Demos & boards", false },
 	    { "performance", "Performance", false },
 	    { "general", "General", false },
-	    { "mod_settings", "Mod settings", false },
+	    { "mods", "Mods", true },
 	    { "video", "Video", true },
 	    { "audio", "Audio", true },
 	    { "controls", "Controls", true },
@@ -68,7 +69,6 @@ namespace p2sr::settings {
 	    "performance",
 	    "mods",
 	    "modpacks",
-	    "mod_settings",
 	    "general",
 	    "about",
 	};

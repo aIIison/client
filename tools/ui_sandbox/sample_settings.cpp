@@ -39,10 +39,6 @@ namespace p2sr::sandbox {
 		setting_info_t text( const char* name, const char* section, const char* label, const char* description, const char* value ) {
 			return { name, "client", section, label, description, setting_type_t::text, 0.0, 0.0, 0.0, value };
 		}
-
-		setting_info_t key( const char* name, const char* owner, const char* label, const char* description, double code ) {
-			return { name, owner, "Binds", label, description, setting_type_t::key, code, 0.0, 0.0, nullptr };
-		}
 	}
 
 	void add_sample_settings( Config& config ) {
@@ -112,11 +108,6 @@ namespace p2sr::sandbox {
 		    // belongs to the HUD layout editor, so no row lists them.
 		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true ),
 		    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.02, -1.0, 1.0 ),
-		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
-		    // label is the manifest's name: the mod's section shows it.
-		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true ),
-		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true ),
-		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind.", 29.0 ),
 		};
 
 		for( const setting_info_t& sample : samples )

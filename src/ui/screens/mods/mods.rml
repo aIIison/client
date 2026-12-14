@@ -2,7 +2,10 @@
 <head>
 	<title>Mods</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Mods page in Settings (task 3.10, #880). Every row comes from the
@@ -13,12 +16,23 @@
 		its manifest, so its kind isn't known. A first-party mod (the client's
 		own mods/ folder, #174) is badged "Built in". The navigation is
 		Settings' own (SettingsScreen::bind_navigation), bound into this
-		model; under this page it lists every mod with a dot for its state,
-		and a click there moves the keyboard's row (mod.focused, with its
+		model; under this page it lists every mod with a dot for its state.
+		A click there (pick) opens that mod's settings when it has some
+		(mod.settings), else moves the keyboard's row (mod.focused, with its
 		ring while focus_shown) to it and into view. The bar has Settings' search
 		(bind_search), Open mods folder and Close. pending is true when a
 		switch changed since this start: the notice offers Quit to apply
 		(can_quit), which asks first (confirm).
+		A mod's settings (#1150) show in place of the list while viewing is
+		its index (-1: the list): its settings button beside its switch
+		(only on a mod with settings), the navigation or Shift+Enter opens
+		them, and Back, Esc or the navigation's Mods leaves them. The view
+		has the mod's name (view_name, view_version) over its rows, which are
+		Settings' own (page_rows in the settings model, the list's row markup
+		in settings_row.rml) with their menu, binds, dropdown, value bar and
+		key capture (the bar's settings layer); its scroll-spy brings the
+		search's match into view (jump_*), and another mod's rows fade in
+		(turned). The page reads its mods again each time it opens (opened).
 	-->
 	<style>
 		.mods-notice-text {
@@ -67,9 +81,31 @@
 			color: #FF5C5C;
 		}
 
-		/* a mod without a switch keeps the place, so the states line up. */
-		.toggle.none {
+		/* a mod without a switch, or without settings, keeps the place, so
+		   the states line up. */
+		.toggle.none,
+		.icon-button.none {
 			visibility: hidden;
+		}
+
+		/* a mod's settings: the list's place, its own scroll. */
+		.mod-view {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-height: 0dp;
+		}
+
+		.mod-view-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			margin-top: 0dp;
+		}
+
+		.mod-view-heading .mod-version {
+			margin-left: 2dp;
 		}
 
 		.dot.waiting {
@@ -97,7 +133,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -105,7 +141,7 @@
 				<div data-for="page : pages">
 					<div class="nav-page" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
 					<div class="nav-sections" data-if="page.id == 'mods'">
-						<div class="nav-section" data-for="mod : mods" data-class-selected="mod.focused" data-event-click="point(mod.index, 1)"><keep-in-view data-attrif-on="mod.focused"/><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.name }}</div>
+						<div class="nav-section" data-for="mod : mods" data-class-selected="viewing &gt;= 0 ? mod.index == viewing : mod.focused" data-event-click="pick(mod.index)"><keep-in-view data-attrif-on="viewing &gt;= 0 ? mod.index == viewing : mod.focused"/><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.name }}</div>
 					</div>
 				</div>
 			</div>
@@ -116,6 +152,13 @@
 				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)" data-event-focus="editing(1)" data-event-blur="editing(0)"/>
 				<icon-button class="button small icon-button ghost" data-event-click="open_folder()" tip="Open mods folder"><img src="../../theme/icons/folder.tga"/></icon-button>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+				<div class="bar-layer" data-model="settings">
+					<template src="p2sr-value-bind"/>
+					<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+						<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
+						<div class="button compact" data-event-click="cancel()">Cancel</div>
+					</div>
+				</div>
 			</div>
 
 			<div class="settings-notice">
@@ -130,7 +173,7 @@
 				</div>
 			</div>
 
-			<div class="settings-list">
+			<div class="settings-list swap" data-class-hidden="viewing &gt;= 0 &amp;&amp; !searching">
 				<template src="p2sr-settings-search"/>
 				<div class="swap" data-class-hidden="searching">
 					<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
@@ -151,6 +194,7 @@
 							</div>
 							<div class="setting-controls">
 								<span class="status mod-state" data-class-error="mod.state == 3"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
+								<icon-button class="button small icon-button ghost" data-class-none="!mod.settings" data-event-click="open_settings(mod.index)" tip="Settings (Shift+Enter)"><img src="../../theme/icons/sliders.tga"/></icon-button>
 								<div class="toggle" data-class-none="!mod.switchable" data-class-on="mod.enabled" data-event-click="toggle(mod.index)"><div class="toggle-knob"/></div>
 							</div>
 						</div>
@@ -158,11 +202,31 @@
 				</div>
 			</div>
 
-			<div class="hints settings-hints">
+			<div class="mod-view swap" data-class-hidden="viewing &lt; 0 || searching">
+				<div class="settings-list page-turn" data-class-turned="turned">
+					<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+					<div class="owner-heading mod-view-heading" spy-section="0">
+						<icon-button class="button small icon-button ghost" data-event-click="back()" tip="Back to mods (Esc)"><img src="../../theme/icons/chevron-left.tga"/></icon-button>
+						<span>{{ view_name }}</span><span class="mod-version" data-if="view_version != ''">{{ view_version }}</span>
+					</div>
+					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind != 1 &amp;&amp; row.kind != 2" data-attr-spy-row="row.index"><template src="p2sr-settings-row"/></div>
+				</div>
+			</div>
+
+			<div class="hints settings-hints swap" data-class-hidden="viewing &gt;= 0">
 				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
 				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
 				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">Shift+Enter</span>Settings</span>
 				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Page</span>
+			</div>
+			<div class="hints settings-hints swap" data-class-hidden="viewing &lt; 0">
+				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
+				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
+				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">Del</span>Reset</span>
+				<span class="hint"><span class="kbd">Right click</span><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
 			</div>
 		</div>
 	</div>

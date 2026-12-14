@@ -29,7 +29,7 @@ namespace p2sr::sandbox {
 		return all;
 	}
 
-	bool SampleMods::start( ) {
+	bool SampleMods::start( const std::string& view ) {
 		// what the loader would report after a start in Run mode.
 		m_mods.push_back( sample( "livesplit", "LiveSplit", "1.0.0", "P2SR Client", "Starts, splits and stops LiveSplit or LiveSplit One with the client's times.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = m_mods.back( ).m_first_party = true;
@@ -50,6 +50,19 @@ namespace p2sr::sandbox {
 			if( !mod.m_name.empty( ) )
 				mod.m_switch = mods::add_switch( m_config, mod.m_id, mod.m_name );
 		}
+		// two of them have settings, as the loader adds them (#1150): LiveSplit
+		// its own, in one section, and Jump counter two sections with a bind.
+		// The others have none, so they offer no settings button.
+		for( const setting_info_t& setting : {
+		         setting_info_t{ "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit", "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ "livesplit_one", "livesplit", nullptr, "Use LiveSplit One", "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ "livesplit_host", "livesplit", nullptr, "Host", "The computer LiveSplit runs on; for LiveSplit One, the address it connects to.", setting_type_t::text, 0.0, 0.0, 0.0, "localhost" },
+		         setting_info_t{ "livesplit_port", "livesplit", nullptr, "Port", "LiveSplit's server port (16834 unless you changed it); LiveSplit One connects to the same port.", setting_type_t::integer, 16834.0, 1.0, 65535.0, nullptr },
+		         setting_info_t{ "jump_counter_shown", "jump_counter", "Display", "Show the count", "The jumps of this attempt and in total, under the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ "jump_counter_scale", "jump_counter", "Display", "Size", "How big the count is drawn.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr },
+		         setting_info_t{ "jump_counter_reset", "jump_counter", "Binds", "Reset the total", "Starts the total count from zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
+		     } )
+			m_config.add( setting );
 		// switched back on since the start: the page says it loads at the next one.
 		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
 
@@ -68,6 +81,12 @@ namespace p2sr::sandbox {
 		};
 		sources.m_quit_context = this;
 
-		return m_screen.install( sources ) && m_screen.open( );
+		if( !m_screen.install( sources ) || !m_screen.open( ) )
+			return false;
+		for( std::size_t index = 0; !view.empty( ) && index < m_screen.row_count( ); ++index ) {
+			if( view == m_screen.rows( )[ index ].m_id )
+				return m_screen.open_settings( static_cast< std::int32_t >( index ) );
+		}
+		return view.empty( );
 	}
 }

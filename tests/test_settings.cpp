@@ -1016,7 +1016,7 @@ namespace p2sr::tests {
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Performance fixes Fixes|"
 			                           "General: Menu Console Chat Updates Something new|"
-			                           "Mod settings: zeta|"
+			                           "Mods: zeta|"
 			                           "Video: Portal gun|"
 			                           "Audio: Volume|"
 			                           "Session settings: Run Gameplay Savestates & bookmarks EHM Trigger tools|";

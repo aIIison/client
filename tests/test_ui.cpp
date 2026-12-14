@@ -1648,7 +1648,8 @@ namespace p2sr::tests {
 
 		// the list's pages (#898): the client's sections on the layout's
 		// pages in its order, an unknown one (an empty section is "General")
-		// on General, the mods on Mod settings. a page shows all its
+		// on General; the mods' rows are on Mods, which shows them itself
+		// (#1150): every mod's, or one mod's only. a page shows all its
 		// sections under their headings, each a section of the navigation;
 		// a mod shows its sections under its own heading. picking a section
 		// asks the list to scroll there; the scroll spy only moves the
@@ -1664,7 +1665,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool pages = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|mod_settings:Mod settings|";
+			const bool pages = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|";
 			const bool first = model.page( ) == 0 && model.selected( ) == 0 && sections_outline( model ) == "0:Timer|1:Fullgame|" &&
 			                   settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|0:Fullgame|2:Split per chapter|";
 			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 && model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
@@ -1679,17 +1680,22 @@ namespace p2sr::tests {
 			// another page starts at its top at once.
 			const bool hud = model.select_page( 1 ) && model.page( ) == 1 && model.selected( ) == 0 && settings_outline( model ) == "0:HUD|2:HUD scale|" && model.jump_instant( ) &&
 			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
-			const bool mod = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:zeta|" &&
-			                 settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" && model.rows( )[ 3 ].m_anchor == 1 &&
-			                 model.rows( )[ 4 ].m_anchor == -1;
-			const bool out = !model.select_page( 4 ) && model.page( ) == 3;
+			const bool out = !model.select_page( 3 ) && model.page( ) == 1;
+
+			// the mods' rows on Mods: every mod under its name, or one mod's.
+			settings::SettingsModel mods( config, true );
+			const bool              mod = mods.show_page( "mods" ) && sections_outline( mods ) == "0:alpha|1:zeta|" &&
+			                 settings_outline( mods ) == "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" && mods.rows( )[ 3 ].m_anchor == 1 &&
+			                 mods.rows( )[ 4 ].m_anchor == -1 && mods.show_page( "mods", "zeta" ) && settings_outline( mods ) == "0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
+			                 !mods.show_page( "mods", "nobody" ) && !mods.show_page( "mods", "client" ) && mods.has_rows( "alpha" ) && !mods.has_rows( "nobody" ) && !mods.has_rows( "client" );
 
 			// a new section keeps the page by id and the highlight by name.
+			model.select_page( 0 );
 			model.select( 1 );
 			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
-			const bool kept = model.page( ) == 3 && model.selected( ) == 1 && model.select_page( 0 ) && sections_outline( model ) == "0:Timer|1:Challenge mode|2:Fullgame|" &&
-			                  settings_row( model, "Margin" ) && !settings_row( model, "Restart" );
+			const bool kept = model.page( ) == 0 && model.selected( ) == 2 && sections_outline( model ) == "0:Timer|1:Challenge mode|2:Fullgame|" && settings_row( model, "Margin" ) &&
+			                  !settings_row( model, "Restart" );
 
 			// a setting found elsewhere: its page at once, its section, its row kept in view.
 			const setting_id_t scale    = config.find( "hud_scale" );
@@ -1716,7 +1722,7 @@ namespace p2sr::tests {
 			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
-			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mod_settings";
+			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mods" && settings::layout_pages[ settings::mods_page ].m_game;
 			// the navigation: the game's pages first, the client's by use, About last,
 			// a page nobody named just before it, and every list page in it; the
 			// Session settings panel's page (#1079) is in no navigation.
@@ -1724,7 +1730,7 @@ namespace p2sr::tests {
 			const bool nav  = rank( "video" ) < rank( "audio" ) && rank( "audio" ) < rank( "controls" ) && rank( "controls" ) < rank( "hud" ) && rank( "hud" ) < rank( "timer" ) &&
 			                 rank( "timer" ) < rank( "demos" ) && rank( "demos" ) < rank( "practice" ) && rank( "practice" ) < rank( "triggers" ) && rank( "triggers" ) < rank( "custom_actions" ) &&
 			                 rank( "custom_actions" ) < rank( "performance" ) && rank( "performance" ) < rank( "mods" ) && rank( "mods" ) < rank( "modpacks" ) &&
-			                 rank( "modpacks" ) < rank( "mod_settings" ) && rank( "mod_settings" ) < rank( "general" ) && rank( "general" ) < rank( "about" ) &&
+			                 rank( "modpacks" ) < rank( "general" ) && rank( "general" ) < rank( "about" ) && rank( "mod_settings" ) == rank( "about" ) &&
 			                 rank( "unknown page" ) == rank( "about" ) && rank( nullptr ) == rank( "about" );
 			bool listed = true;
 			for( const settings::layout_page_t& page : settings::layout_pages )
@@ -1793,10 +1799,12 @@ namespace p2sr::tests {
 			model.select_page( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
-			model.select_page( 3 );
-			const settings::row_t* restart = settings_row( model, "Restart" );
+			// the mods' rows, on Mods (#1150).
+			settings::SettingsModel mods( config, true );
+			mods.show_page( "mods" );
+			const settings::row_t* restart = settings_row( mods, "Restart" );
 			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
-			const settings::row_t* reset   = settings_row( model, "Reset alpha" );
+			const settings::row_t* reset   = settings_row( mods, "Reset alpha" );
 
 			return timer && hud && general && binds && reset && reset->m_conflict;
 		}
@@ -2022,19 +2030,23 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
+			// the mods' rows, which the Mods page offers (#1150).
+			settings::SettingsModel mods( config, true );
+			mods.rebuild( );
+
 			settings::search_source_t video{ };
 			video.m_entries = &video_entries;
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, {} } };
+			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, {} }, { "Mods", 2, list_source( mods ) } };
 
 			settings::SettingsSearch search;
 			const auto               run = [ & ]( const char* query ) {
-                search.run( query, pages, 3 );
+                search.run( query, pages, 4 );
                 return search_outline( search );
 			};
 
 			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) && search.matches( ) == 1;
-			// a mod's rows sit under its entry in the navigation.
-			const bool owner     = run( "zeta" ) == "0:Client|1:zeta|2:Show zeta|2:Restart|";
+			// a mod's rows sit under its name.
+			const bool owner     = run( "zeta" ) == "0:Mods|1:zeta|2:Show zeta|2:Restart|";
 			const bool pages_too = run( "resolution" ) == "0:Video|1:Display|2:Resolution|" && run( "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
 			                       run( "video" ) == "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
 			// every word counts, in any order and field.
@@ -2489,15 +2501,14 @@ namespace p2sr::tests {
 			Config config;
 			add_settings_fixture( config );
 			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			settings::SettingsModel model( config );
-			model.rebuild( );
+			settings::SettingsModel model( config, true );
 
-			const bool                    listed  = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:Zeta Tools|";
+			const bool                    listed  = model.show_page( "mods" ) && sections_outline( model ) == "0:alpha|1:Zeta Tools|";
 			const bool                    heading = settings_outline( model ).find( "0:Zeta Tools|1:Display|2:Show zeta|" ) != std::string::npos;
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
+			const settings::search_page_t pages[]{ { "Mods", 0, list_source( model ) } };
 			settings::SettingsSearch      search;
 			search.run( "zeta", pages, 1 );
-			const bool searched = search_outline( search ).rfind( "0:Client|1:Zeta Tools|2:Show zeta|", 0 ) == 0;
+			const bool searched = search_outline( search ).rfind( "0:Mods|1:Zeta Tools|2:Show zeta|", 0 ) == 0;
 
 			return listed && heading && searched;
 		}

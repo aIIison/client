@@ -17,7 +17,7 @@
 namespace p2sr::settings {
 	// what a row is. headings are rows too, so the list stays one flat array.
 	enum class row_kind_t : std::int32_t {
-		owner,    // a section of a client page, or a mod on Mod settings
+		owner,    // a section of a client page, or a mod on Mods
 		section,  // a mod's section under its name
 		setting,
 		none,  // a blank row after the page's (listed_count)
@@ -150,9 +150,14 @@ namespace p2sr::settings {
 
 		// shows a page, its first section highlighted and in view at once.
 		// false out of range. By its id: false for a page without rows,
-		// which a game pages' model shows as no rows.
+		// which a game pages' model shows as no rows. On Mods, owner (a mod's
+		// id) shows that mod's rows only, as the Mods page does (#1150);
+		// null shows every mod's.
 		bool select_page( std::size_t page );
-		bool show_page( const char* id );
+		bool show_page( const char* id, const char* owner = nullptr );
+
+		// whether a mod (its id) has rows, so the Mods page offers its settings.
+		bool has_rows( const char* owner ) const;
 
 		// a game page's client sections' slots, by section index, before
 		// show_page; each row carries its section's (row_t::m_seg).
@@ -393,6 +398,7 @@ namespace p2sr::settings {
 		std::size_t                                  m_page_count{ };
 		std::int32_t                                 m_page{ };
 		std::string                                  m_page_id;  // kept by id, so it survives new settings
+		std::string                                  m_owner;    // the one mod show_page shows; empty for every one
 		std::array< section_t, max_sections >        m_sections{ };
 		std::array< section_key_t, max_sections >    m_keys{ };
 		std::array< page_slot_t, max_sections >      m_slots{ };

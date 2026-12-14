@@ -88,6 +88,7 @@ namespace p2sr::sandbox {
 		std::vector< std::pair< std::string, std::string > > m_probes;
 		bool                                                 m_menu{ };
 		bool                                                 m_mods{ };
+		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
