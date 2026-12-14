@@ -1808,25 +1808,6 @@ namespace p2sr::tests {
 		}
 
 		// #653: a field inside an embedded structure, from the entity's start.
-		// #1118: a player's own movement, off and on through its data map's
-		// m_flLaggedMovementValue; nothing written without it.
-		bool test_write_float_field( ) {
-			using sdk::field_type_t;
-			const sdk::typedescription_t root_fields[]{ data_field( "m_flGravity", field_type_t::float_type, 4 ) };
-			const sdk::datamap_t         root{ root_fields, 1, "CBaseEntity", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_flLaggedMovementValue", field_type_t::float_type, 8 ) };
-			const sdk::datamap_t         own{ own_fields, 1, "CBasePlayer", &root };
-			float                        player[ 4 ]{ 0.0f, 1.0f, 1.0f, 1.0f };
-
-			sdk::entity_field_t< float > field;
-			const bool                   off = write_float_field( player, &own, "m_flLaggedMovementValue", field, 0.0f ) && player[ 2 ] == 0.0f && player[ 1 ] == 1.0f;
-			const bool                   on  = write_float_field( player, nullptr, "m_flLaggedMovementValue", field, 1.0f ) && player[ 2 ] == 1.0f;  // kept once found
-			sdk::entity_field_t< float > missing;
-			const bool                   refused = !write_float_field( player, &own, "m_nope", missing, 0.0f ) && !write_float_field( nullptr, &own, "m_flLaggedMovementValue", field, 0.0f ) &&
-			                     player[ 3 ] == 1.0f;
-			return off && on && refused;
-		}
-
 		bool test_embedded_field_offset( ) {
 			using sdk::field_type_t;
 			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x188 ) };
@@ -2068,7 +2049,6 @@ namespace p2sr::tests {
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },
 		    { "embedded_field_offset", test_embedded_field_offset },
-		    { "write_float_field", test_write_float_field },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "batch_buttons", test_batch_buttons },
 		    { "replace_commands", test_replace_commands },

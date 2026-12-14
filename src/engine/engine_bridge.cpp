@@ -638,13 +638,6 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::set_player_moves( std::int32_t player, bool moves ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_get_data_desc_map_slot )
-			return false;
-		sdk::CBasePlayer* entity = player_entity( player );
-		return entity && write_float_field( entity, entity->GetDataDescMap( ), "m_flLaggedMovementValue", m_lagged_movement, moves ? 1.0f : 0.0f );
-	}
-
 	bool EngineBridge::place_player( std::int32_t player, const vector_t& position, const vector_t& velocity ) {
 		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_set_abs_origin || !m_set_abs_velocity )
 			return false;

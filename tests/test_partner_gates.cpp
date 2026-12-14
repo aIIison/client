@@ -516,9 +516,6 @@ namespace p2sr::tests {
 					++rig.m_placements;
 					return true;
 				};
-				sources.m_set_moves = []( void*, std::int32_t, bool ) {
-					return true;
-				};
 				sources.m_run = []( void* context, const char* command ) {
 					static_cast< hold_rig_t* >( context )->m_signals.emplace_back( command );
 					return true;
@@ -1081,9 +1078,6 @@ namespace p2sr::tests {
 			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
 				return true;
 			};
-			sources.m_set_moves = []( void*, std::int32_t, bool ) {
-				return true;
-			};
 			sources.m_run = []( void* context, const char* line ) {
 				static_cast< outcome_world_t* >( context )->m_lines.emplace_back( line );
 				return true;
@@ -1475,9 +1469,6 @@ namespace p2sr::tests {
 			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
 				return true;
 			};
-			sources.m_set_moves = []( void*, std::int32_t, bool ) {
-				return true;
-			};
 			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				if( index != 32 )
 					return false;
@@ -1836,9 +1827,6 @@ namespace p2sr::tests {
 				sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
 					return true;
 				};
-				sources.m_set_moves = []( void*, std::int32_t, bool ) {
-					return true;
-				};
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					if( index != 50 )
 						return false;
@@ -1978,9 +1966,6 @@ namespace p2sr::tests {
 					return true;
 				};
 				sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
-					return true;
-				};
-				sources.m_set_moves = []( void*, std::int32_t, bool ) {
 					return true;
 				};
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {

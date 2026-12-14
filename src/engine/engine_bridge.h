@@ -369,12 +369,6 @@ namespace p2sr {
 		// features may call it, and they check the mode, not this. game
 		// thread only.
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
-		// a player's own movement off or back on (#1118): its
-		// m_flLaggedMovementValue, the scale of the game's movement for it
-		// each tick (1 normal, 0 none; docs/re/map_triggers.md, "A
-		// player's own movement"). The recorded partner turns it off while it places
-		// the partner on its run every tick. Refused where teleport is.
-		bool set_player_moves( std::int32_t player, bool moves );
 		// a player put at a position with a velocity (#1120): the server's
 		// SetAbsOrigin and SetAbsVelocity, which keep its interpolation, so
 		// a placement every tick draws smoothly where teleport stands it
@@ -933,8 +927,7 @@ namespace p2sr {
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
-		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;     // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
-		sdk::entity_field_t< float >          m_lagged_movement;  // the player's m_flLaggedMovementValue; unknown until looked for
+		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
 		using set_vector_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		set_vector_fn_t m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
 		set_vector_fn_t m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found

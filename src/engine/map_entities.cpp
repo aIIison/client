@@ -96,18 +96,6 @@ namespace p2sr {
 		return field ? field->fieldOffset : -1;
 	}
 
-	bool write_float_field( void* entity, const sdk::datamap_t* map, const char* name, sdk::entity_field_t< float >& field, float value ) noexcept {
-		if( !entity )
-			return false;
-		if( !field.known( ) )
-			field = field_offset( map, name, sdk::field_type_t::float_type );
-		if( !field.known( ) )
-			return false;
-
-		field.of( entity ) = value;
-		return true;
-	}
-
 	std::ptrdiff_t embedded_field_offset( const sdk::datamap_t* map, const char* outer, const char* name, sdk::field_type_t type ) noexcept {
 		const sdk::typedescription_t* embedded = find_field( map, outer, sdk::field_type_t::embedded_type );
 		if( !embedded )

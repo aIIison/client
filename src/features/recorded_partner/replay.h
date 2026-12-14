@@ -30,8 +30,8 @@
 // commands and positions on the run's server clock, and from a level's start
 // feeds them to one split-screen player through the engine's command source.
 // As p2-practice plays a partner (#1108, #1129), the player is placed on its
-// run every tick with its own movement off, clear of the other player; its
-// commands still run for its view, shots and uses. Its pings and taunts are
+// run every tick, clear of the other player; from there the game runs its
+// command, for its next step, crouch, view, shots and uses (#1139). Its pings and taunts are
 // sent and what it drops is put on the run's path. Without the engine's
 // placement it doesn't play at all (fail closed). Its owner says when the
 // level starts and when the challenge mode timer starts (the run's own start,
@@ -733,7 +733,7 @@ namespace p2sr::recorded_partner {
 	std::int32_t skip_landing( const replay_demo_t& demo, const std::vector< replay_hold_t >& holds, std::int32_t from, std::int32_t to ) noexcept;
 
 	// the engine's side of a replay: the command source, teleport,
-	// placement and own movement switch for one player (0, 1), a console
+	// and placement for one player (0, 1), a console
 	// command for its signals, for what it drops one of the server's
 	// entities and a teleport of it (optional: without them a dropped object
 	// goes where the inputs put it), problem saying once why something
@@ -749,9 +749,8 @@ namespace p2sr::recorded_partner {
 		void* m_context;
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
 		// placement every tick (#1108): the player put at a place with a
-		// velocity without a teleport, and its own movement off or on.
+		// velocity without a teleport.
 		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
-		bool ( *m_set_moves )( void* context, std::int32_t player, bool moves );
 	};
 
 	// what a tick of following did, for the owner to say.
@@ -823,8 +822,7 @@ namespace p2sr::recorded_partner {
 		// once per server tick (another call on the same tick does nothing):
 		// the run's signals and drops up to it, and the player placed where
 		// the run was after the last command the player ran (#919), clear of
-		// the other player (watch). at the run's end its own movement comes
-		// back. signals off plays none. the first placement the game refuses
+		// the other player (watch). signals off plays none. the first placement the game refuses
 		// stops it, saying why once (problem), and says failed.
 		follow_t follow( std::int32_t server_tick, const player_state_t& player, bool signals );
 
@@ -979,8 +977,9 @@ namespace p2sr::recorded_partner {
 		bool place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at );
 		// the game refused a placement: it stops, saying why once.
 		follow_t fail( );
-		// its own movement back, when placing turned it off.
-		void give_moves_back( );
+		// how far the game's ticks had it from its run, for the run's end
+		// line (the test runs' measure).
+		void report_off( );
 		void signal( std::int32_t tick, bool on );
 		void place_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
@@ -1027,12 +1026,10 @@ namespace p2sr::recorded_partner {
 		float         m_view_since{ };       // seconds since
 		vector_t      m_player_at{ };        // where the player was at the last server tick
 		bool          m_ended{ };
-		std::uint32_t m_jumps{ };      // placements further than jump_reach
-		bool          m_moves_off{ };  // placing turned the player's own movement off
-		bool          m_failed{ };     // a placement was refused, said once per set_sources
-		// where the last placement put it, and how far the game had it from
-		// there a tick later, for the run's end line (the test runs' measure).
-		vector_t                     m_placed_at{ };
+		std::uint32_t m_jumps{ };   // placements further than jump_reach
+		bool          m_failed{ };  // a placement was refused, said once per set_sources
+		// the last placement was on its run's place, and how far the game's
+		// tick had it from its run's next one (report_off).
 		bool                         m_placed_known{ };
 		double                       m_off_total{ };
 		std::uint32_t                m_off_ticks{ };

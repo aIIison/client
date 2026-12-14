@@ -1171,7 +1171,6 @@ namespace p2sr::tests {
 			std::vector< vector_t >        m_angles;     // a move's angles
 			std::vector< vector_t >        m_placed;     // placements
 			std::vector< vector_t >        m_placed_velocity;
-			std::vector< bool >            m_moves;  // the player's own movement switched
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
 			std::vector< std::string >     m_maps;                // the maps a demo was asked for
@@ -1217,10 +1216,6 @@ namespace p2sr::tests {
 					rig.m_placed_velocity.push_back( velocity );
 					return true;
 				};
-				sources.m_set_moves = []( void* context, std::int32_t, bool moves ) {
-					static_cast< partner_rig_t* >( context )->m_moves.push_back( moves );
-					return true;
-				};
 				sources.m_run = []( void* context, const char* command ) {
 					static_cast< partner_rig_t* >( context )->m_commands.emplace_back( command );
 					return true;
@@ -1239,7 +1234,7 @@ namespace p2sr::tests {
 
 		// #797, #1108, #1129: armed for a map, the partner's demo is read, the
 		// level's start sets its commands on orange, it is placed on its run
-		// with its own movement off (a teleport when far off), its shots are
+		// every tick (a teleport when far off), its shots are
 		// its commands', the run's end is said, and leaving practice hands the
 		// controls back.
 		bool test_recorded_partner( ) {
@@ -1290,14 +1285,14 @@ namespace p2sr::tests {
 
 			// near its run: placed at x 50, between the packets after the
 			// commands made for the run's 549 and 551, with the run's 60 a
-			// second, its own movement off once; far off: a teleport to x 51,
+			// second; far off: a teleport to x 51,
 			// once per tick, with no notice.
 			state.m_partner.m_known    = true;
 			state.m_partner.m_position = { 46.0f, 0.0f, 0.0f };
 			state.m_tick               = 1010;
 			events.dispatch( frame );
 			const bool stayed = rig.m_teleports.empty( ) && rig.m_placed.size( ) == 1 && std::fabs( rig.m_placed[ 0 ].m_x - 50.0f ) < 0.001f &&
-			                    std::fabs( rig.m_placed_velocity[ 0 ].m_x - 60.0f ) < 0.001f && rig.m_moves.size( ) == 1 && !rig.m_moves[ 0 ];
+			                    std::fabs( rig.m_placed_velocity[ 0 ].m_x - 60.0f ) < 0.001f;
 			state.m_partner.m_position = { 500.0f, 0.0f, 0.0f };
 			state.m_tick               = 1011;
 			events.dispatch( frame );
@@ -1310,14 +1305,12 @@ namespace p2sr::tests {
 			rig.m_source( rig.m_source_context, 1021, shot );
 			const bool fired = ( shot.m_buttons & button_attack ) != 0 && shot.m_angles.m_y == 561.0f && rig.m_teleports.size( ) == 1;
 
-			// past its last command (made for 601), the run's end is said once,
-			// and its own movement comes back.
+			// past its last command (made for 601), the run's end is said once.
 			state.m_tick = 1062;
 			events.dispatch( frame );
 			state.m_tick = 1063;
 			events.dispatch( frame );
-			const bool ended = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 1 && rig.m_moves.size( ) == 2 &&
-			                   rig.m_moves[ 1 ];
+			const bool ended = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "ended" ) != std::string::npos && rig.m_teleports.size( ) == 1;
 
 			// run mode: the controls go back.
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
@@ -1692,9 +1685,6 @@ namespace p2sr::tests {
 			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) {
 				return true;
 			};
-			sources.m_set_moves = []( void*, std::int32_t, bool ) {
-				return true;
-			};
 			sources.m_context = &rig;
 
 			// one demo, two runs: 60 ticks long from the server's 540, 30
@@ -1791,12 +1781,12 @@ namespace p2sr::tests {
 		// replay placing against the player's newest command, its view each
 		// frame between the run's ticks, and the drawn motion against the
 		// run's.
-		// placed playback (#1108, #1129): the partner's own movement goes off
-		// once, it is put where its run is each tick (a step further than
-		// jump_reach is a teleport) and clear of the other player; our timer's
-		// start begins the timeline again with fresh clocks; at the run's end
-		// its movement comes back. without the engine's placement it doesn't
-		// start, and a placement the game refuses stops it, said once.
+		// placed playback (#1108, #1129, #1139): the partner is put where its
+		// run is each tick (a step further than jump_reach is a teleport) and
+		// clear of the other player; our timer's start begins the timeline
+		// again with fresh clocks; past the run's end it isn't placed.
+		// without the engine's placement it doesn't start, and a placement
+		// the game refuses stops it, said once.
 		bool test_partner_placed( ) {
 			using namespace recorded_partner;
 			// a run going +x a unit a tick from 600 to 699.
@@ -1818,7 +1808,6 @@ namespace p2sr::tests {
 				void*                      m_source_context{ };
 				std::vector< vector_t >    m_placed;
 				std::vector< vector_t >    m_teleported;
-				std::vector< bool >        m_moves;
 				bool                       m_refuse{ };
 				std::vector< std::string > m_problems;
 			} rig;
@@ -1839,10 +1828,6 @@ namespace p2sr::tests {
 				auto& own = *static_cast< rig_t* >( context );
 				own.m_placed.push_back( position );
 				return !own.m_refuse;
-			};
-			sources.m_set_moves = []( void* context, std::int32_t, bool moves ) {
-				static_cast< rig_t* >( context )->m_moves.push_back( moves );
-				return true;
 			};
 			sources.m_problem = []( void* context, const char* why ) {
 				static_cast< rig_t* >( context )->m_problems.emplace_back( why );
@@ -1867,12 +1852,12 @@ namespace p2sr::tests {
 			player.m_known    = true;
 			player.m_position = { 9.5f, 0.0f, 0.0f };
 			replay.follow( 1010, player, false );
-			const bool placed = rig.m_moves.size( ) == 1 && !rig.m_moves[ 0 ] && rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( );
+			const bool placed = rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( );
 
 			// far off: a teleport, counted as a jump.
 			player.m_position     = { 500.0f, 0.0f, 0.0f };
 			const follow_t far    = replay.follow( 1011, player, false );
-			const bool     jumped = far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f && replay.jumps( ) == 1 && rig.m_moves.size( ) == 1;
+			const bool     jumped = far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f && replay.jumps( ) == 1;
 
 			// the other player where its run is: it is put beside them.
 			player_state_t other{ };
@@ -1889,11 +1874,11 @@ namespace p2sr::tests {
 			replay.timer_started( 1005 );
 			const bool restarted = replay.start_tick( ) == 1005 && replay.player_tick( 1012 ) == 607;
 
-			// past the run's last command its movement comes back.
+			// past the run's last command it ends, once, and isn't placed.
 			player.m_position = { 99.0f, 0.0f, 0.0f };
-			const bool ended  = replay.follow( 1105, player, false ) == follow_t::ended && rig.m_moves.size( ) == 2 && rig.m_moves[ 1 ];
+			const bool ended  = replay.follow( 1105, player, false ) == follow_t::ended && rig.m_placed.size( ) == 2;
+			const bool once   = replay.follow( 1106, player, false ) == follow_t::none && rig.m_placed.size( ) == 2;
 			replay.release( );
-			const bool once = rig.m_moves.size( ) == 2;
 
 			// the game refuses to place it: it stops, its controls go back,
 			// and the problem is said once.
@@ -1951,9 +1936,6 @@ namespace p2sr::tests {
 			};
 			sources.m_place = []( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
 				static_cast< rig_t* >( context )->m_placed.push_back( position );
-				return true;
-			};
-			sources.m_set_moves = []( void*, std::int32_t, bool ) {
 				return true;
 			};
 			sources.m_run      = []( void*, const char* ) { return true; };

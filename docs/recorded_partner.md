@@ -1459,14 +1459,12 @@ stays off and `p2sr_status` says why; a placement the game refuses mid-run stops
 
 ### What stays different
 
-- **Eye height while crouched.** p2-practice sets the eye height to the run's crouch each tick.
-  With its movement scaled to 0, the game never finishes a crouch on the ground, so the view and
-  what it carries stay at standing height. That needs an engine function (`src/engine/`), outside
-  this issue: follow-up #1139.
+- **The game's movement and the crouch.** p2-practice turns the robot's movement off and sets its
+  eye height to the run's crouch each tick. Ours keeps the game's movement on (#1139, below), and
+  the game crouches it from the run's commands.
 - **Inputs.** p2-practice gives the robot no commands and fires its uses and portals itself, two
   ticks early and retried. Ours runs the run's commands for the view, shots and uses, and the
-  run's outcomes (#1004, #1007) do what didn't happen. Replacing that is a redesign of the
-  outcomes, not part of this.
+  run's outcomes (#1004, #1007) do what didn't happen (why it stays that way: #1139, below).
 - **Velocities.** p2-practice reads a guest's velocities from the demo's entity snapshots; the
   client reads positions from the packets only, so velocities are worked out from them.
 - **Near the finish** p2-practice uses the host's view of the guest; not read here.
@@ -1506,7 +1504,8 @@ within the two minutes. The driven player, steered before, is placed now: its ha
 and 2 before) are gone, and it was teleported once in all three runs. "Off" is how far the game
 had the partner from its last placement a tick later; it grows with its speed (the largest at
 flings), about one tick of its own velocity, and stays under 64 units, so it never teleports for
-it. A portal it was placed into takes it through by itself (the portal trips).
+it. A portal it was placed into takes it through by itself (the portal trips). #1139 found where
+that tick came from and replaced this measure (below).
 
 **Wait for me and Skip ahead to me** still work placed (one hidden run each, Windows). On Lasers
 with Wait for me on (`tests/game/partner_waits_lasers.cfg`, the driven blue held 300 ticks before
@@ -1517,6 +1516,57 @@ waited at airlock door 2, and the door opened. Both test scripts now turn their 
 (Wait for me is off by default since 2026-12-12, and Settings rows of practice tools can't be
 toggled outside Practice since #1102), and the skip's hold moved past the partner's pickup at
 713, which a skip may not pass (#1026).
+
+## The game's movement stays on (#1139)
+
+#1129 left two differences from p2-practice: the eye height while crouched, and about one tick of
+the partner's own speed between where it was placed and where the game had it a tick later.
+Both had one cause.
+
+**What happened.** The partner turned its player's movement off once (`m_flLaggedMovementValue`
+0, #1118) when it first placed it. A coop level's start spawns both players again, and the spawn
+sets the value back to 1. So the movement was off only until then and on for the rest of every
+run. Each tick the game ran the run's command from the placed state, which moved the partner one
+tick of its speed: the "off" above. That step is the run's own, since the partner is placed for
+the tick just run, before the next one runs. Measured in a hidden Doors run with a debug build,
+both players read 1 from the spawn on, and the step matched the speed over a tick to about 0.1
+units.
+
+**Movement really off is worse.** With the value asked for every tick, as p2-practice does, the
+same Doors run:
+
+- ended each tick about one tick behind its run (the driven player 9.1 units off at run tick 604,
+  against 0.1);
+- crouched wrong: the game never finishes a crouch or stands up again with no frame time (128
+  frames crouched, 112 of them where the run wasn't);
+- didn't finish: the timer never stopped at the end.
+
+Holding the eye height after each server tick put the eyes right, but not the rest.
+
+**So the movement stays on, and nothing turns it off any more.** The run's command, run by the
+game from where the partner is placed, gives its next step, its crouch (the eye height goes to 28
+and back with the game's own easing), and the triggers it touches on the way, as the run's
+player had them. The partner's commands are the run's own, so this follows the run. Gone:
+`EngineBridge::set_player_moves`, `m_lagged_movement`, `write_float_field` and its test, the
+replay's `m_set_moves` source and `give_moves_back`, and the RE note for the field.
+
+The end line's measure is now how far each server tick left the partner from its run's place
+for that tick ("off its run after each server tick"), counted only after a placement on its run's
+place (not one beside the other player).
+
+**Firing stays the run's commands plus the outcomes.** p2-practice fires portals and uses itself
+because its robots get no commands. Ours run the run's shots and uses from the run's place on the
+run's tick, so most land by themselves (Doors 4 of 5 in this change's run; Lasers 6 of 8 and Infinifling 3 of 3 in #1129's), and the
+outcomes place or press only the rest, within 6 ticks. Firing directly instead would lose the
+shot's animation, sound and the game's own portal rules. It would also need p2-practice's lead,
+retries and checks for a person's portal in the way. Run legality is the same either way (the
+partner is `practice_only`).
+
+| Doors, partner orange (hidden, Windows) | Finished | Outcomes landed + done for it | Partner off its run (average, most) | Driven player off its run | Driven player's crouch frames wrong |
+|---|---|---|---|---|---|
+| main (movement on after the spawn) | 374 | 4 + 1 of 5 | n/a (old measure: 5.03 from the placement) | 0.1 at run tick 604 | 0 of 15 |
+| movement off every tick (tried, not kept) | no | 2 + 3 | 0.35 from the placement (old measure) | 9.1 at run tick 604 | 112 of 128 |
+| this change | 374 | 4 + 1 | 1.33 average, 57.9 at most (a teleport step at 438) | 0.16 average | 0 of 15 |
 
 ## Build-out steps
 

@@ -2,7 +2,6 @@
 
 #include "game_state.h"
 #include "interfaces/datamap.h"
-#include "interfaces/entity_field.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -54,11 +53,6 @@ namespace p2sr {
 	// the same for a field of the structure embedded in map as outer, from
 	// the start of what map describes (#653).
 	std::ptrdiff_t embedded_field_offset( const sdk::datamap_t* map, const char* outer, const char* name, sdk::field_type_t type ) noexcept;
-
-	// writes a float field of an entity, found by name in its data map the
-	// first time and kept in field (every entity of the class has it at the
-	// same place). false, nothing written, without the entity or the field.
-	bool write_float_field( void* entity, const sdk::datamap_t* map, const char* name, sdk::entity_field_t< float >& field, float value ) noexcept;
 
 	// appends entity, whose data map is map, to entities: its names, its
 	// collision box (turned by its yaw) when it has one of a sensible size,

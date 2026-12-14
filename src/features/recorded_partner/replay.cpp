@@ -196,8 +196,8 @@ namespace p2sr::recorded_partner {
 		const float     up     = std::min( position.m_z + own, them.m_z + height ) - std::max( position.m_z, them.m_z );
 		if( across <= 0.0f || along <= 0.0f || up <= 0.0f )
 			return position;
-		// a hair more than in them, as the game's own movement keeps off
-		// what it runs into.
+		// a hair more than in them, as the game's movement keeps off what it
+		// runs into.
 		constexpr float gap = 0.05f;
 		vector_t        out = position;
 		if( across <= along && across <= up )
@@ -923,7 +923,7 @@ namespace p2sr::recorded_partner {
 		m_outcomes_landed = m_outcomes_delivered = m_outcomes_missed = 0;
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
-		if( !m_sources.m_place || !m_sources.m_set_moves )
+		if( !m_sources.m_place )
 			return false;
 		if( !m_source_set )
 			m_source_set = m_slot >= 0 && m_sources.m_set_source && m_sources.m_set_source( m_sources.m_context, m_slot, &command_for, this );
@@ -1202,18 +1202,15 @@ namespace p2sr::recorded_partner {
 		start( tick );
 	}
 
-	void Replay::give_moves_back( ) {
-		if( m_moves_off && m_sources.m_set_moves )
-			m_sources.m_set_moves( m_sources.m_context, m_slot, true );
-		m_moves_off = false;
+	void Replay::report_off( ) {
 		if( m_off_ticks > 0 )
-			console_detail( "[p2sr] %s: off where it was placed a tick before: %.2f units on average over %u ticks, %.1f at most at run tick %d; %u portal trips\n",
+			console_detail( "[p2sr] %s: off its run after each server tick: %.2f units on average over %u ticks, %.1f at most at run tick %d; %u portal trips\n",
 			                m_name, m_off_total / static_cast< double >( m_off_ticks ), m_off_ticks, static_cast< double >( m_off_most ), m_off_at, m_off_trips );
 		m_off_ticks = m_off_trips = 0;
 	}
 
 	void Replay::release( ) {
-		give_moves_back( );
+		report_off( );
 		if( m_source_set && m_sources.m_set_source )
 			m_sources.m_set_source( m_sources.m_context, m_slot, nullptr, nullptr );
 		m_source_set = false;
@@ -1262,7 +1259,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = held_tick( server_tick );
 		if( tick > m_last_command ) {
 			m_ended = true;
-			give_moves_back( );
+			report_off( );
 			report_outcomes( );
 			return follow_t::ended;
 		}
@@ -1293,22 +1290,18 @@ namespace p2sr::recorded_partner {
 		return place( player, path, ran, at ) ? follow_t::none : fail( );
 	}
 
-	// as p2-practice plays a partner: the game's movement for the player
-	// is off (its commands still run, for its view, shots and uses: the
-	// server scales only the movement's frame time by it), and each tick it
-	// is put where its run had it, clear of the other player. a step
-	// further than jump_reach a tick is a teleport; every other is drawn
-	// smoothly.
+	// as p2-practice plays a partner: each tick it is put where its run
+	// had it, clear of the other player. a step further than jump_reach a
+	// tick is a teleport; every other is drawn smoothly. the game's own
+	// movement stays on (#1139): from there it runs the run's command,
+	// which takes it to the run's next place, crouches it, and touches the
+	// triggers on its way, as the run's player did.
 	bool Replay::place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at ) {
-		if( !m_moves_off ) {
-			if( !m_sources.m_set_moves( m_sources.m_context, m_slot, false ) )
-				return false;
-			m_moves_off = true;
-		}
-		// what the game still moved it since: a portal it was placed into
-		// takes it through, which is counted apart.
+		// how far that tick took it from its run (one on its run's place
+		// before): a portal the run went through, where ours didn't, is
+		// counted apart.
 		if( m_placed_known ) {
-			const float off = apart( player.m_position, m_placed_at );
+			const float off = apart( player.m_position, path.m_position );
 			if( off > jump_reach ) {
 				++m_off_trips;
 			} else {
@@ -1322,8 +1315,7 @@ namespace p2sr::recorded_partner {
 		}
 		const demos::runner_state_t* runner = demos::runner_at( m_demo.m_runner_states, at );
 		const vector_t               to     = m_gives_way ? clear_of( path.m_position, runner && runner->m_ducked, m_watched ) : path.m_position;
-		m_placed_at                         = to;
-		m_placed_known                      = true;
+		m_placed_known                      = apart( to, path.m_position ) == 0.0f;
 		const float away                    = apart( player.m_position, to );
 		if( away <= jump_reach * static_cast< float >( ran ) )
 			return m_sources.m_place( m_sources.m_context, m_slot, to, path.m_velocity );
