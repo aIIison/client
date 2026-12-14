@@ -8,7 +8,12 @@
 	     its options (#500): chamber name, pace, comparison, the splits shown
 	     and the decimal places, which the model applies to the texts, then
 	     the sum of best, the possible time save and the gold highlight
-	     (#613), which the model applies to the rows' flash. -->
+	     (#613), which the model applies to the rows' flash.
+	     a split row's delta (#1127) is when this attempt reached it (in
+	     coop when both players had) minus the comparison's time there; a
+	     split not reached yet has none and shows the comparison's time as
+	     a muted target under Time. coop pills sit on a line under the name,
+	     each player's own delta, so the panel keeps its solo width. -->
 	<style>
 		#hud-content {
 			display: flex;
