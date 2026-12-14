@@ -1770,6 +1770,117 @@ namespace p2sr::tests {
 			return { signature::public_key( test_release_key( ).m_seed ), true, signature::public_key( signature::development_seed( ) ) };
 		}
 
+		// #1128: a watched demo's splits are the ones the client wrote into it
+		// as it recorded the run, whatever the split set. here the set splits
+		// on an entity, which no replay from positions can judge, so the run
+		// had no split to compare before.
+		bool test_watched_recorded_splits( ) {
+			namespace stamp = demos::stamp;
+
+			// the last run's challenge mode splits, in order, names with spaces
+			// kept; a restart begins them again, other timers and messages and
+			// a malformed entry are left out.
+			stamp::report_t report;
+			const auto      entry = [ & ]( stamp::message_t type, const char* text ) {
+                report.m_entries.push_back( { 0, type, "", text, true } );
+			};
+			entry( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 100 cm sp_a1_intro3" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:01.000 UTC cm 0 50 50 Old" );
+			entry( stamp::message_timer, "reset 2026-12-14 10:00:02.000 UTC cm 80" );
+			entry( stamp::message_timer, "start 2026-12-14 10:00:03.000 UTC cm 300 cm sp_a1_intro3" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:04.000 UTC cm 0 21 21 Door Trigger" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:04.500 UTC fullgame 3 900 21 Chapter" );
+			entry( stamp::message_variable, "split 2026-12-14 10:00:04.600 UTC cm 0 1 1 Variable" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:05.000 UTC cm 1 31 10 Ground Blue" );
+			entry( stamp::message_timer, "split 2026-12-14 10:00:05.000 UTC cm 2 bad" );
+			split_t           splits[ 4 ]{ };
+			const std::size_t count  = demos::recorded_splits( report, splits, 4 );
+			const bool        parsed = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door Trigger" ) == 0 && splits[ 0 ].m_ticks == 21 &&
+			                    std::strcmp( splits[ 1 ].m_name, "Ground Blue" ) == 0 && splits[ 1 ].m_ticks == 31;
+			const bool bounds = demos::recorded_splits( report, splits, 1 ) == 1 && demos::recorded_splits( stamp::report_t{ }, splits, 4 ) == 0 &&
+			                    demos::recorded_splits( report, nullptr, 4 ) == 0;
+
+			// one of the player's own demos: the walk of walking_demo, with the
+			// client's timer entries for Door (an entity) at 21 and Exit at 31,
+			// from an attempt indexed at 40 ticks whose PB is 4 ticks slower at each.
+			const TempFolder  folder{ "demos_watched_recorded" };
+			const std::string user_data = folder.path( );
+			const std::string demos     = user_data + "/demos";
+			const std::string file      = "sp_a1_intro3_20261214-100000_0-66.dem";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( demos ), error );
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
+			for( std::int32_t tick = 0; tick < 30; ++tick ) {
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+				if( tick == 0 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 0 cm sp_a1_intro3" ) );
+				if( tick == 10 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "split 2026-12-14 10:00:00.200 UTC cm 0 21 21 Door" ) );
+				if( tick == 20 )
+					add_message( bytes, tick, stamp::text_message( stamp::message_timer, "split 2026-12-14 10:00:00.400 UTC cm 1 31 10 Exit" ) );
+			}
+			add_frame( bytes, 7, 30 );
+			const std::string set      = R"({ "version": 1, "name": "Entity", "maps": [ "sp_a1_intro3" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+			                             R"( { "name": "Door", "kind": "entity", "target_name": "door", "input": "Open" },)"
+			                             R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+			const std::string set_path = triggers::user_path( user_data.c_str( ), "sp_a1_intro3" );
+			fs::create_directories( fs::u8path( set_path ).parent_path( ), error );
+			Store store;
+			if( !write_file( demos + "/" + file, std::string( bytes.begin( ), bytes.end( ) ) ) || !write_file( set_path, set ) || !store.open( user_data.c_str( ) ) )
+				return false;
+			demo_t indexed{ };
+			copy_text( indexed.m_file, file );
+			copy_text( indexed.m_map, "sp_a1_intro3" );
+			indexed.m_ticks = 40;
+			store.record_demo( indexed );
+			attempt_t pb{ };
+			copy_text( pb.m_map, "sp_a1_intro3" );
+			copy_text( pb.m_category, timer::cm_category );
+			pb.m_result = attempt_result_t::finished;
+			pb.m_ticks  = 48;
+			const split_t pb_splits[]{ { "Door", 25 }, { "Exit", 35 } };
+			store.record_attempt( pb, pb_splits, 2 );
+			store.close( );
+			if( !store.open( user_data.c_str( ) ) )
+				return false;
+
+			Events            events;
+			timer::Timer      timer;
+			demos::WatchedRun watched;
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data } ) )
+				return false;
+			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) && timer.pb_ticks( ) == 48;
+			watched.flush( );
+
+			// playback: the first tick is the run's 11th (test_watched_run); the
+			// splits come at the recorded times with their deltas, a seek back
+			// takes them back and one ahead again.
+			game_state_t  state{ };
+			std::uint64_t frame = 0;
+			const auto    play  = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
+			};
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_demo_playback     = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			play( 500 );
+			play( 515 );
+			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 21 &&
+			                  timer.splits( )[ 0 ].m_pb_delta == -4;
+			play( 503 );
+			const bool back = timer.split_count( ) == 0;
+			play( 540 );
+			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.split_count( ) == 2 && std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
+			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
+			watched.remove( );
+			timer.remove( );
+			if( !( parsed && bounds && armed && door && back && done ) )
+				std::printf( "  parsed=%d bounds=%d armed=%d door=%d back=%d done=%d splits=%u\n", parsed, bounds, armed, door, back, done, static_cast< unsigned >( timer.split_count( ) ) );
+
+			return parsed && bounds && armed && door && back && done;
+		}
+
 		bool test_stamp_messages( ) {
 			namespace stamp = demos::stamp;
 
@@ -2622,6 +2733,7 @@ namespace p2sr::tests {
 		    { "demos chapter run", test_chapter_run },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
+		    { "demos watched run's recorded splits", test_watched_recorded_splits },
 		    { "demos run start", test_run_start },
 		    { "demos first packet tick", test_first_packet_tick },
 		    { "demos even playback", test_even_playback },
