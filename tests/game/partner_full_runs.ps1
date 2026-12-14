@@ -120,14 +120,14 @@ p2sr_pass
         $finish = Get-All $lines 'run finished: .+? ((?:\d+:)?\d+\.\d+),'
         $outcomes = Get-All $lines "recorded_partner: of its run's (\d+) outcomes, (\d+) happened in our game, (\d+) were done for it and (\d+) were missed"
         $placed = Get-All $lines 'recorded_partner: placed (\d+) units away by a teleport at run tick (\d+)'
-        $off = Get-All $lines 'recorded_partner: off where it was placed a tick before: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most at run tick (\d+); (\d+) portal trips'
+        $off = Get-All $lines 'recorded_partner: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most at run tick (\d+); (\d+) portal trips'
         $refused = Get-All $lines 'recorded_partner: the game refused to place it'
         $gaveUp = Get-All $lines 'recorded_partner: gives up waiting for (.+?) at run tick (\d+)'
         $waited = Get-All $lines 'recorded_partner: goes on from run tick \d+ after waiting \d+ ticks there \((\d+) in all\)'
         $skips = Get-All $lines 'recorded_partner: the other player waits at .+? ahead: it skips'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
-        $driveOff = Get-All $lines 'test_drive: off where it was placed a tick before: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
+        $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
 
         $wr = if ($plays.Count) { [int]$plays[-1].Groups[1].Value } else { -1 }
         $time = if ($finish.Count) { ConvertTo-Ticks $finish[-1].Groups[1].Value } else { -1 }

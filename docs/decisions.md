@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-14 · maintainer · The partner's crouch and firing as close to p2-practice as our client gets
+**Decision:** The maintainer asked for the last two differences from p2-practice to be closed:
+the crouched eye height while placed, and firing portals, pickups and buttons the way p2-practice
+does, unless that turns out to be a bad idea. Both came out differently from the request. The
+crouch is right once the game's own movement for the partner stays on: turning it off (which
+only ever lasted until the level's start respawned the players) also left the partner a tick
+behind its run and kept it from touching the finish. Firing stays the run's own shots and uses
+plus the outcomes, which land almost everything already. p2-practice's direct firing exists
+because its robots get no commands.
+**Means:** #1139: replaces the 2026-12-12 entry's "the game's own movement for it is off while it
+plays". The movement switch and its engine field are removed. docs/recorded_partner.md, "The
+game's movement stays on (#1139)".
+
 ### 2026-12-14 · maintainer · Coop board run splits from demos use the run's own clock
 **Decision:** After the coop ghost fix, the maintainer filed the follow-up: a coop board run's
 splits worked out from its demo were placed the same wrong way, so comparisons against such runs

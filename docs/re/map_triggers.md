@@ -193,33 +193,6 @@ written.
 - **Risks:** an update that renames a field or changes its type: then nothing is written, and
   the console says the setups couldn't be given.
 
-## A player's own movement (#1118)
-
-`EngineBridge::set_player_moves` turns a player's own movement off (0) or back on (1), for the
-recorded partner, which places its player on the run every tick (#1108) and must not be moved by
-the game's movement between placements. It writes the player's `m_flLaggedMovementValue`, found
-by name in its data map (`write_float_field` in `src/engine/map_entities.cpp`, kept once found).
-No offset is compiled in.
-
-### `m_flLaggedMovementValue` (`FIELD_FLOAT`)
-
-- **Module:** `server.dll` (Windows), `server.so` (Linux), `CBasePlayer`'s data map.
-- **Function:** the scale of the game's movement for the player each tick (the public SDK's
-  `CBasePlayer` names it): 1 is normal, 0 moves the player not at all, while triggers still touch
-  it where it is placed.
-- **Used by:** `EngineBridge::set_player_moves` (#1118), for the recorded partner (#1108).
-- **Signature (Windows):** n/a (found by name). The data-map entry's fields are set at
-  `0x1075cffc` (type 1, `FIELD_FLOAT`), `0x1075d000` (the name) and `0x1075d004` (offset
-  `0xf48`). The same name and offset are `DT_BasePlayer`'s send prop (`SendPropFloat`, `0x101e9ce2`).
-- **Signature (Linux):** n/a (found by name). The entry is at `0x11dbee0`: type 1, name
-  `0xdcebc8`, offset `0xf60`. The name's other reference (`0x93dfa4`) is the send prop's code.
-- **How found:** the name string's references. Windows from the p2decompiled Ghidra output of the
-  `server.dll` above; Linux by reading the data-map entry in the `server.so` above with a script
-  (ELF program headers to map the name's address, then its pointers).
-- **Confidence:** `observed` (static). In game: checked by #1108's partner runs.
-- **Risks:** an update that renames the field or changes its type: then nothing is written and
-  the partner keeps its own movement.
-
 ## Placing a player (#1120)
 
 `EngineBridge::place_player` puts a player at a position with a velocity, for the recorded

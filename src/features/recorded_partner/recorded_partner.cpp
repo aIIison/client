@@ -29,7 +29,7 @@ namespace p2sr::recorded_partner {
 
 	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
 		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
-		         sources.m_set_view, sources.m_place, sources.m_set_moves };
+		         sources.m_set_view, sources.m_place };
 	}
 
 	RecordedPartner::~RecordedPartner( ) {
@@ -72,8 +72,7 @@ namespace p2sr::recorded_partner {
 
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place ||
-		    !sources.m_set_moves )
+		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place )
 			return false;
 
 		m_sources = sources;

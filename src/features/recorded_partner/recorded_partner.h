@@ -19,9 +19,9 @@
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
 // demo's recorded inputs (demos/demo_usercmds.h) through the engine's
 // command source (#796), and each server tick it is placed where its run
-// was with the game's own movement for it off, clear of the player, as
-// p2-practice plays a partner (#1108, #1129); its commands give its view,
-// shots and uses. Where the engine can't place it, there is no partner
+// was, clear of the player, as p2-practice plays a partner (#1108, #1129);
+// from there the game runs its command, which gives its next step, crouch,
+// view, shots and uses (#1139). Where the engine can't place it, there is no partner
 // (fail closed). It pings, counts
 // down and taunts where its runner did (#856), unless that is turned off:
 // the demo's signals (demos/demo_signals.h) become the partner's own
@@ -114,10 +114,8 @@ namespace p2sr::recorded_partner {
 		// is set to the run's each frame, so its model aims where the
 		// runner looked. optional.
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
-		// placement every tick and the player's own movement (#1108), as
-		// in replay_sources_t.
+		// placement every tick (#1108), as in replay_sources_t.
 		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
-		bool ( *m_set_moves )( void* context, std::int32_t player, bool moves );
 		// test mode only: what the client has for a player's view, and the
 		// eye angles the server sent for it, checked against the run.
 		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );
