@@ -3,10 +3,12 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "frame_metrics.h"
 #include "os.h"
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "vulkan_layer.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -127,6 +129,18 @@ namespace p2sr {
 			sources.m_demo_player         = []( void* context ) {
                 auto& client = *static_cast< Client* >( context );
                 return client.m_playback.own_demo( ) ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) ) : player_state_t{ };
+			};
+			// the performance overlay's latencies (#1207): the frame trace's
+			// input delay and the Vulkan layer's render time, timed only
+			// while the overlay shows them.
+			sources.m_latency_context = &client;
+			sources.m_latency         = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
+                FrameMetrics* metrics = static_cast< Client* >( context )->m_frame_metrics.get( );
+                if( metrics )
+                    metrics->set_live( delay );
+                vulkan_layer( ).set_live_timings( render );
+                const std::size_t count = metrics && delay ? metrics->take_latencies( out, max ) : 0;
+                return count + ( render ? vulkan_layer( ).take_render_times( out + count, max - count ) : 0 );
 			};
 			return client.m_hud.install( sources );
 		} );

@@ -644,6 +644,12 @@ namespace p2sr::tests {
 			coop_connection_t m_connection{ };
 			std::uint32_t     m_connection_reads{ };
 
+			// the latency source (#1207): how often it was asked, what it was
+			// last asked to time, and the input delay it gives, to the screen.
+			std::uint32_t m_latency_calls{ };
+			bool          m_latency_delay{ };
+			bool          m_latency_render{ };
+
 			~editor_rig_t( ) {
 				m_editor.remove( );
 				m_hud.remove( );
@@ -660,6 +666,17 @@ namespace p2sr::tests {
 					return rig->m_connection;
 				};
 				sources.m_connection_context = this;
+				sources.m_latency            = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) -> std::size_t {
+                    auto* rig = static_cast< editor_rig_t* >( context );
+                    ++rig->m_latency_calls;
+                    rig->m_latency_delay  = delay;
+                    rig->m_latency_render = render;
+                    if( !delay || max == 0 )
+                        return 0;
+                    out[ 0 ] = { 16.0f, latency_kind_t::to_screen };
+                    return 1;
+				};
+				sources.m_latency_context = this;
 				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
 					return false;
 
@@ -2770,6 +2787,111 @@ namespace p2sr::tests {
 			return grew && held && settled && flicker && at_once;
 		}
 
+		// the overlay's latencies (#1207): the input delay's average over the
+		// newest half second and its 1% high (the 99th percentile over five
+		// seconds), to the display once the layer gives a display time and
+		// back to the present when none came for two seconds; the render
+		// time only while readings come; the input delay graph's columns the
+		// longest delay in each.
+		bool test_perf_latency( ) {
+			hud::Performance performance;
+			hud::perf_view_t view{ };
+			view.m_fps         = false;
+			view.m_delay       = 2;
+			view.m_render      = true;
+			view.m_delay_graph = true;
+			const auto frames  = [ & ]( int count, float present_ms, float screen_ms ) {
+                for( int frame = 0; frame < count; ++frame ) {
+                    if( present_ms > 0.0f )
+                        performance.add_latency( { frame % 40 == 0 && present_ms == 20.0f ? 100.0f : present_ms, latency_kind_t::to_present } );
+                    if( screen_ms > 0.0f )
+                        performance.add_latency( { screen_ms, latency_kind_t::to_screen } );
+                    performance.frame( 0.01f, view, false );
+                }
+			};
+			const auto text = [ & ]( hud::perf_value_t value ) {
+				return std::string{ performance.text( value ) };
+			};
+
+			// four seconds with a 100 ms spike every 40 frames, then one plain:
+			// the average 20, the 1% high the spikes'.
+			frames( 400, 20.0f, 0.0f );
+			frames( 100, 25.0f, 0.0f );
+			const bool present = text( hud::perf_value_t::delay ) == "25.0" && text( hud::perf_value_t::delay_high ) == "100.0" && !performance.row( ).m_to_screen &&
+			                     !performance.row( ).m_render_known;
+
+			// a display time: the input delay runs to the screen from then on.
+			frames( 60, 20.0f, 30.0f );
+			const std::string graph  = text( hud::perf_value_t::delay_graph );
+			const bool        screen = performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "30.0" && text( hud::perf_value_t::delay_high ) == "30.0" &&
+			                    graph.size( ) == 150 && graph.back( ) == graph_point( 30.0f / 40.0f );
+
+			// render times, 16 at once: shown while they come, gone two seconds on.
+			for( int reading = 0; reading < 16; ++reading )
+				performance.add_latency( { 6.0f, latency_kind_t::render } );
+			frames( 30, 0.0f, 30.0f );
+			const bool render = performance.row( ).m_render_known && text( hud::perf_value_t::render ) == "6.0";
+			frames( 250, 22.0f, 0.0f );
+			const bool fell = !performance.row( ).m_render_known && !performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "22.0";
+
+			if( !( present && screen && render && fell ) )
+				std::printf( "present=%d screen=%d render=%d fell=%d (%s / %s / %s)\n", present, screen, render, fell, text( hud::perf_value_t::delay ).c_str( ),
+				             text( hud::perf_value_t::delay_high ).c_str( ), text( hud::perf_value_t::render ).c_str( ) );
+			return present && screen && render && fell;
+		}
+
+		// nothing is timed unless a latency shows (#1207): the source isn't
+		// asked while every latency option is off or the overlay hidden, is
+		// told once when they stop, and is asked for only what shows.
+		bool test_perf_latency_source( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry&         registry = rig.m_hud.registry( );
+			const std::size_t         index    = rig.find( "performance" );
+			const hud::option_table_t table    = registry.options( index );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.settle( );
+			const auto frames = [ & ]( int count ) {
+				for( int frame = 0; frame < count; ++frame )
+					rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
+			};
+
+			// shown, with the frame rate alone: never asked.
+			const bool shown = registry.set_visible( index, true );
+			frames( 50 );
+			const bool idle = shown && rig.m_latency_calls == 0;
+
+			// the input delay: asked each frame for it alone.
+			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
+			frames( 50 );
+			const hud::Performance& performance = rig.m_hud.performance( );
+			const bool              delay       = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
+			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 && performance.row( ).m_to_screen;
+
+			// the render time too, then both off: told once, then left alone.
+			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) && ( frames( 1 ), rig.m_latency_render );
+			registry.set_value( index, table.find( "input_delay" ), 0 );
+			registry.set_value( index, table.find( "render_time" ), 0 );
+			const std::uint32_t before = rig.m_latency_calls;
+			frames( 50 );
+			const bool stopped = rig.m_latency_calls == before + 1 && !rig.m_latency_delay && !rig.m_latency_render;
+
+			// the graph alone times the input delay; hiding the overlay stops it.
+			registry.set_value( index, table.find( "delay_graph" ), 1 );
+			frames( 5 );
+			const bool          graph  = rig.m_latency_delay;
+			const bool          hidden = registry.set_visible( index, false );
+			const std::uint32_t asked  = rig.m_latency_calls;
+			frames( 50 );
+			const bool quiet = hidden && rig.m_latency_calls == asked + 1 && !rig.m_latency_delay;
+
+			if( !( idle && delay && render && stopped && graph && quiet ) )
+				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d (%u calls)\n", idle, delay, render, stopped, graph, quiet, static_cast< unsigned >( rig.m_latency_calls ) );
+			return idle && delay && render && stopped && graph && quiet;
+		}
+
 		// a rate past what fps_max allows reads as 999, so the overlay's rates
 		// are three digits at most (#1206).
 		bool test_perf_rate_cap( ) {
@@ -3437,6 +3559,8 @@ namespace p2sr::tests {
 		    { "perf_cost", test_perf_cost },
 		    { "perf_preview", test_perf_preview },
 		    { "perf_rate_cap", test_perf_rate_cap },
+		    { "perf_latency", test_perf_latency },
+		    { "perf_latency_source", test_perf_latency_source },
 		    { "fit hold", test_fit_hold },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },

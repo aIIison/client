@@ -95,19 +95,28 @@ namespace p2sr::hud {
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 
+		// the input delay (#1207): off, its average, or with its 1% high.
+		constexpr setting_choice_t input_delay_choices[]{ { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
+
 		// the performance overlay (#502): the frame rate alone by default; the
-		// other numbers and the graphs, then the graphs' length and tops, then
-		// how it shows. its layout is the readouts' (a column or one line).
+		// other numbers, the latencies (#1207) and the graphs, then the
+		// graphs' length and tops, then how it shows. its layout is the
+		// readouts' (a column or one line). the latencies are measured only
+		// while one of them shows.
 		constexpr option_t performance_options[]{
 		    on( "fps", "FPS" ),
 		    off( "frame_time", "Frame time" ),
 		    off( "low", "1% low" ),
 		    off( "min_max", "Min / max" ),
+		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr },
+		    off( "render_time", "Render time" ),
 		    off( "frame_graph", "Frame time graph" ),
 		    off( "fps_graph", "FPS graph" ),
+		    off( "delay_graph", "Input delay graph" ),
 		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1, nullptr, 0, "s" },
 		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms" },
 		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS" },
+		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms" },
 		    off( "title", "Title" ),
 		    on( "labels", "Labels" ),
 		    readout_layout,
@@ -164,16 +173,31 @@ namespace p2sr::hud {
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
 		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
 
-		// the performance overlay's values in the "hud" model, in perf_value_t's order.
-		constexpr const char* performance_names[]{ "perf_fps", "perf_frame_time", "perf_low", "perf_min", "perf_max", "perf_frame_graph", "perf_fps_graph" };
-		static_assert( sizeof( performance_names ) / sizeof( performance_names[ 0 ] ) == static_cast< std::size_t >( perf_value_t::count ), "one name per value" );
+		// the performance overlay's graphs in the "hud" model, in perf_value_t's
+		// order; its numbers are one row, "perf" (perf_row_t).
+		constexpr const char* performance_graph_names[]{ "perf_frame_graph", "perf_fps_graph", "perf_delay_graph" };
+		static_assert( sizeof( performance_graph_names ) / sizeof( performance_graph_names[ 0 ] ) == perf_graph_count, "one name per graph" );
 
 		// the overlay's options as Performance reads them.
 		perf_view_t performance_view( const option_values_t& values ) noexcept {
 			const auto option = [ & ]( std::size_t index ) {
 				return values[ common_option_count + index ];
 			};
-			return { option( 0 ) != 0, option( 1 ) != 0, option( 2 ) != 0, option( 3 ) != 0, option( 4 ) != 0, option( 5 ) != 0, option( 6 ), option( 7 ), option( 8 ) };
+			perf_view_t view{ };
+			view.m_fps           = option( 0 ) != 0;
+			view.m_frame_time    = option( 1 ) != 0;
+			view.m_low           = option( 2 ) != 0;
+			view.m_min_max       = option( 3 ) != 0;
+			view.m_delay         = option( 4 );
+			view.m_render        = option( 5 ) != 0;
+			view.m_frame_graph   = option( 6 ) != 0;
+			view.m_fps_graph     = option( 7 ) != 0;
+			view.m_delay_graph   = option( 8 ) != 0;
+			view.m_graph_seconds = option( 9 );
+			view.m_graph_ms      = option( 10 );
+			view.m_graph_fps     = option( 11 );
+			view.m_graph_delay   = option( 12 );
+			return view;
 		}
 
 		// each readout's axes in the "hud" model, x, y, z or pitch, yaw, roll.
@@ -185,12 +209,14 @@ namespace p2sr::hud {
 
 		// the values' widths (#1206), in characters: a list of one row per
 		// element, so they take few of the model's values. a readout's row is
-		// its axes (x, y, z or pitch, yaw, roll), the performance overlay's
-		// its numbers (fps, frame time, 1% low, and min for the min / max
-		// pair), the speed's its fits (total, horizontal, vertical).
+		// its axes (x, y, z or pitch, yaw, roll), the speed's its fits (total,
+		// horizontal, vertical).
 		constexpr const char* readout_width_lists[ Hud::readout_count ]{ "position_widths", "angles_widths", "velocity_widths" };
 		constexpr const char* readout_axis_ids[ Hud::readout_count ][ readout_axes ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
-		constexpr const char* performance_width_ids[]{ "fps", "frame_time", "low", "min_max" };
+		// the performance overlay's row: its numbers' texts in perf_value_t's
+		// order, then their widths (min's for the min / max pair).
+		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low", "min", "max", "delay", "delay_high", "render" };
+		constexpr const char* performance_width_ids[ perf_number_count ]{ "fps_width", "frame_time_width", "low_width", "min_max_width", nullptr, "delay_width", "delay_high_width", "render_width" };
 		constexpr const char* speed_width_ids[]{ "speed", "horizontal", "vertical" };
 
 		constexpr std::size_t width_offset( std::size_t index, std::size_t stride, std::size_t fit ) noexcept {
@@ -883,16 +909,21 @@ namespace p2sr::hud {
 		// the performance overlay's numbers and graphs, worked out while it shows.
 		m_performance.clear( );
 		m_performance_live = false;
-		for( std::size_t value = 0; value < static_cast< std::size_t >( perf_value_t::count ); ++value ) {
-			const auto shown = static_cast< perf_value_t >( value );
-			bound            = bound && ui.bind_text( m_model, performance_names[ value ], m_performance.buffer( shown ), m_performance.capacity( shown ) );
+		for( std::size_t graph = 0; graph < perf_graph_count; ++graph )
+			bound = bound && ui.bind_text( m_model, performance_graph_names[ graph ], m_performance.graph( static_cast< perf_value_t >( perf_number_count + graph ) ), max_graph_columns + 1 );
+		std::array< ui_field_t, 2 * perf_number_count + 2 > performance_fields{ };
+		std::size_t                                         performance_field_count{ };
+		for( std::size_t value = 0; value < perf_number_count; ++value ) {
+			const std::size_t number                        = offsetof( perf_row_t, m_numbers ) + value * sizeof( readout_axis_t );
+			performance_fields[ performance_field_count++ ] = { performance_ids[ value ], ui_value_t::text, number + offsetof( readout_axis_t, m_text ), sizeof( readout_axis_t::m_text ) };
+			if( performance_width_ids[ value ] )
+				performance_fields[ performance_field_count++ ] = { performance_width_ids[ value ], ui_value_t::integer, number + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
 		}
-		ui_field_t performance_widths[ 4 ]{ };
-		for( std::size_t value = 0; value < 4; ++value )
-			performance_widths[ value ] = { performance_width_ids[ value ], ui_value_t::integer, width_offset( value, sizeof( readout_axis_t ), offsetof( readout_axis_t, m_fit ) ), 0 };
-		bound        = bound && ui.bind_list( m_model, "perf_widths", performance_widths, 4, m_performance.numbers( ), perf_number_count * sizeof( readout_axis_t ), &m_view_rows );
-		m_speed_fits = { };
-		m_narrow_at  = 0.0;
+		performance_fields[ performance_field_count++ ] = { "to_screen", ui_value_t::toggle, offsetof( perf_row_t, m_to_screen ), 0 };
+		performance_fields[ performance_field_count++ ] = { "render_known", ui_value_t::toggle, offsetof( perf_row_t, m_render_known ), 0 };
+		bound                                           = bound && ui.bind_list( m_model, "perf", performance_fields.data( ), performance_field_count, &m_performance.row( ), sizeof( perf_row_t ), &m_view_rows );
+		m_speed_fits                                    = { };
+		m_narrow_at                                     = 0.0;
 		ui_field_t speed_widths[ 3 ]{ };
 		for( std::size_t value = 0; value < 3; ++value )
 			speed_widths[ value ] = { speed_width_ids[ value ], ui_value_t::integer, width_offset( value, sizeof( fit_t ), 0 ), 0 };
@@ -1008,6 +1039,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::remove( ) {
+		stop_performance( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		m_registry.remove( );
@@ -1341,12 +1373,13 @@ namespace p2sr::hud {
 	}
 
 	void Hud::push_performance( std::uint32_t changed ) {
-		for( std::size_t value = 0; changed && value < static_cast< std::size_t >( perf_value_t::count ); ++value ) {
-			if( changed & perf_bit( static_cast< perf_value_t >( value ) ) )
-				push( performance_names[ value ] );
+		for( std::size_t graph = 0; changed && graph < perf_graph_count; ++graph ) {
+			if( changed & perf_bit( static_cast< perf_value_t >( perf_number_count + graph ) ) )
+				push( performance_graph_names[ graph ] );
 		}
-		if( m_performance.take_widths( ) )
-			push( "perf_widths" );
+		// the numbers are one row: any of them, or a width, pushes it.
+		if( m_performance.take_widths( ) || ( changed & ( perf_bit( perf_value_t::frame_graph ) - 1 ) ) )
+			push( "perf" );
 	}
 
 	void Hud::note_widths( ) {
@@ -1399,7 +1432,27 @@ namespace p2sr::hud {
 			m_performance_live = true;
 			push_performance( m_performance.refresh( view, m_preview ) );
 		}
+		measure_latency( view.m_delay != 0 || view.m_delay_graph, view.m_render );
 		push_performance( m_performance.frame( frame_time, view, m_preview ) );
+	}
+
+	void Hud::stop_performance( ) {
+		m_performance_live = false;
+		measure_latency( false, false );
+	}
+
+	void Hud::measure_latency( bool delay, bool render ) {
+		// nothing at all while no latency shows (#1207): the source is told
+		// once that it stops, and times nothing after.
+		const bool on = delay || render;
+		if( !m_sources.m_latency || ( !on && !m_latency_on ) )
+			return;
+
+		m_latency_on = on;
+		latency_reading_t readings[ max_latency_readings ];
+		const std::size_t count = m_sources.m_latency( m_sources.m_latency_context, delay, render, readings, max_latency_readings );
+		for( std::size_t index = 0; index < count; ++index )
+			m_performance.add_latency( readings[ index ] );
 	}
 
 	void Hud::push_movement( bool force, bool sample ) {
@@ -1744,12 +1797,12 @@ namespace p2sr::hud {
 			m_sources.m_ui->set_hud_visible( visible );
 		}
 		if( !visible ) {
-			m_first            = false;
-			m_performance_live = false;
-			m_movement_live    = false;
-			m_connection_live  = false;
-			m_speed_live       = false;
-			m_inputs_live      = false;
+			m_first           = false;
+			m_movement_live   = false;
+			m_connection_live = false;
+			m_speed_live      = false;
+			m_inputs_live     = false;
+			stop_performance( );
 			return;
 		}
 
@@ -1758,7 +1811,7 @@ namespace p2sr::hud {
 		if( m_registry.visible( m_performance_index ) )
 			update_performance( frame_time );
 		else
-			m_performance_live = false;
+			stop_performance( );
 
 		if( m_sources.m_timer )
 			update_timer( );

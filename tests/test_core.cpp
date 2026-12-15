@@ -1296,6 +1296,60 @@ namespace p2sr::tests {
 			return ok && text.find( ",input_to_present_ms,mouse_messages,displayed_qpc,input_to_display_ms" ) != std::string::npos && std::count( text.begin( ), text.end( ), '\n' ) == 4;
 		}
 
+		// the live readers (the HUD's latency readouts, #1207): frames are
+		// timed without a trace or its buffer, each frame's input to present
+		// and input to display come out once, the same spans a trace
+		// measures, and nothing is timed once they stop.
+		bool test_metrics_live( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_live( true );
+			const bool on = metrics->collecting( ) && !metrics->tracing( );
+
+			// one frame: its input, its render, its present a millisecond on,
+			// and the driver showing it a millisecond after that.
+			const auto frame = [ & ]( Qpc::tick_t& input ) {
+				metrics->record_frame( );
+				metrics->record_input( );
+				input = Qpc::now( );
+				metrics->record_render_start( );
+				metrics->record_render_end( );
+				const Qpc::tick_t   called = Qpc::now( );
+				const std::uint32_t shown  = metrics->present_frame( called );
+				wait_a_millisecond( );
+				const Qpc::tick_t returned = Qpc::now( );
+				metrics->record_present( shown, called, returned );
+				wait_a_millisecond( );
+				metrics->record_displayed( shown, Qpc::now( ) );
+				return returned;
+			};
+			Qpc::tick_t       input{ };
+			const Qpc::tick_t returned = frame( input );
+			metrics->record_frame( );
+
+			latency_reading_t readings[ FrameMetrics::live_readings ]{ };
+			const std::size_t count   = metrics->take_latencies( readings, FrameMetrics::live_readings );
+			const double      present = Qpc::milliseconds( returned - input );
+			bool              ok      = on && count == 2 && readings[ 0 ].m_kind == latency_kind_t::to_present && readings[ 1 ].m_kind == latency_kind_t::to_screen &&
+			          std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 1.0f && readings[ 1 ].m_ms >= readings[ 0 ].m_ms + 1.0f &&
+			          metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0;
+
+			// a trace alongside reads the same frames as the live readers.
+			metrics->set_tracing( true );
+			frame( input );
+			metrics->record_frame( );
+			const std::size_t     traced  = metrics->take_latencies( readings, FrameMetrics::live_readings );
+			const frame_summary_t summary = metrics->summary( );
+			ok                            = ok && traced == 2 && summary.m_latency_frames == 1 && std::fabs( summary.m_latency_p50_ms - readings[ 0 ].m_ms ) < 1e-3 && summary.m_display_frames == 1 &&
+			     std::fabs( summary.m_display_p50_ms - readings[ 1 ].m_ms ) < 1e-3;
+			metrics->set_tracing( false );
+
+			// stopped: dormant again, and a frame then gives nothing.
+			metrics->set_live( false );
+			frame( input );
+			metrics->record_frame( );
+			return ok && !metrics->collecting( ) && metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0;
+		}
+
 		// member_callback reaches a member function through data members, with
 		// the callback's arguments, and a void callback drops the result.
 		struct callback_inner_t {
@@ -1407,6 +1461,7 @@ namespace p2sr::tests {
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "frame_metrics_latency", test_metrics_latency },
+		    { "frame_metrics_live", test_metrics_live },
 		    { "frame_summary", test_frame_summary },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },

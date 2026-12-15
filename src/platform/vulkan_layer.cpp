@@ -837,12 +837,16 @@ namespace p2sr {
 		if( !device.m_wait_for_present || !m_metrics.load( std::memory_order_acquire ) )
 			return;
 
-		// the thread starts with the first traced present and stays.
-		if( !m_display_started.exchange( true ) )
-			std::thread( [] { g_layer.wait_for_displays( ); } ).detach( );
 		// full (the driver stopped showing frames): that frame has no time.
 		if( !m_display_waits.push( { &device, swapchain, id, traced, m_generation.load( ) } ) )
 			return;
+		// the thread starts with the first traced present and ends once no
+		// trace or live reader is left (wait_for_displays); queued first, so
+		// a thread that is ending sees the wait or a new one takes it.
+		if( !m_display_started.exchange( true ) ) {
+			std::thread( [] { g_layer.wait_for_displays( ); } ).detach( );
+			return;
+		}
 
 		std::atomic_thread_fence( std::memory_order_seq_cst );
 		if( m_display_idle.load( ) )
@@ -855,6 +859,15 @@ namespace p2sr {
 		for( ;; ) {
 			const display_wait_t* next = m_display_waits.front( );
 			if( !next ) {
+				// nothing traced any more: the thread ends, unless a wait came
+				// in meanwhile and no new thread took it.
+				const FrameMetrics* metrics = m_metrics.load( std::memory_order_acquire );
+				if( !metrics || !metrics->collecting( ) ) {
+					m_display_started.store( false );
+					if( m_display_waits.empty( ) || m_display_started.exchange( true ) )
+						return;
+					continue;
+				}
 				std::unique_lock lock{ m_display_mutex };
 				m_display_idle.store( true );
 				std::atomic_thread_fence( std::memory_order_seq_cst );
@@ -986,6 +999,14 @@ namespace p2sr {
 		m_collecting.store( on, std::memory_order_relaxed );
 	}
 
+	std::size_t VulkanLayer::take_render_times( latency_reading_t* out, std::size_t max ) noexcept {
+		const std::size_t count = std::min< std::size_t >( m_live_count, max );
+		for( std::size_t index = 0; index < count; ++index )
+			out[ index ] = { m_live_render[ index ], latency_kind_t::render };
+		m_live_count = 0;
+		return count;
+	}
+
 	void VulkanLayer::read_timings( layer_device_t& device ) noexcept {
 		// the driver keeps its last 64 frames; read every 16th frame, each
 		// finished frame once.
@@ -999,8 +1020,9 @@ namespace p2sr {
 			return;
 
 		device.m_get_timings( device.m_device, swapchain, &info );
-		std::uint64_t newest = m_timed_up_to;
-		for( std::uint32_t index = 0; index < info.timingCount && index < kept && m_sample_count < timing_capacity; ++index ) {
+		const bool    collecting = m_collecting.load( std::memory_order_relaxed );
+		std::uint64_t newest     = m_timed_up_to;
+		for( std::uint32_t index = 0; index < info.timingCount && index < kept; ++index ) {
 			const VkLatencyTimingsFrameReportNV& report = reports[ index ];
 			// a frame the driver paired with a long gone start (a span over
 			// a second) says nothing about the delay.
@@ -1008,12 +1030,18 @@ namespace p2sr {
 			if( report.presentID <= m_timed_up_to || !start || report.gpuRenderEndTimeUs <= start || report.gpuRenderEndTimeUs - start >= 1'000'000 )
 				continue;
 
+			newest = std::max( newest, report.presentID );
+			// the HUD's render time is the summary's GPU end.
+			if( m_live_timings && m_live_count < live_render_times )
+				m_live_render[ m_live_count++ ] = static_cast< float >( report.gpuRenderEndTimeUs - start ) / 1000.0f;
+			if( !collecting || m_sample_count >= timing_capacity )
+				continue;
+
 			const std::uint64_t ends[ timing_stages ]{ report.simEndTimeUs, report.renderSubmitEndTimeUs, report.presentEndTimeUs, report.driverEndTimeUs,
 			                                           report.osRenderQueueEndTimeUs, report.gpuRenderStartTimeUs, report.gpuRenderEndTimeUs };
 			timing_sample_t&    sample = m_samples[ m_sample_count++ ];
 			for( std::size_t stage = 0; stage < timing_stages; ++stage )
 				sample.m_stage[ stage ] = ends[ stage ] >= start ? static_cast< float >( ends[ stage ] - start ) / 1000.0f : -1.0f;
-			newest = std::max( newest, report.presentID );
 		}
 		m_timed_up_to = newest;
 	}
@@ -1049,7 +1077,9 @@ namespace p2sr {
 		layer_device_t*     device = enter( );
 		if( device ) {
 			marker( *device, frame, VK_LATENCY_MARKER_SIMULATION_START_NV );
-			if( m_collecting.load( std::memory_order_relaxed ) && frame % 16 == 0 && device->m_made_for == latency_path_t::reflex )
+			// the HUD's render time only while Reflex runs, whose markers are set then.
+			const bool timing = m_collecting.load( std::memory_order_relaxed ) || ( m_live_timings && m_low_latency.load( std::memory_order_relaxed ) );
+			if( timing && frame % 16 == 0 && device->m_made_for == latency_path_t::reflex )
 				read_timings( *device );
 		}
 		leave( );

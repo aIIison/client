@@ -8,19 +8,25 @@
 	<link type="text/rcss" href="performance.rcss"/>
 	<!-- the performance overlay (#502): the frame rate, and as its options
 	     (#500) pick, the frame time, the 1% low, the slowest and fastest
-	     frames' rates and graphs of the frame time and the frame rate, with
-	     the graphs' length and tops, a title, labels and the layout. -->
+	     frames' rates, the input delay (to the display where the client's
+	     Vulkan layer times it, else to the present) with its 1% high and
+	     the render time where Reflex gives one (#1207), and graphs of the
+	     frame time, the frame rate and the input delay, with the graphs'
+	     length and tops, a title, labels and the layout. -->
 </head>
 <body data-model="hud">
 	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1">
 		<span class="hud-title swap" data-class-hidden="!view.title">Performance</span>
-		<div class="readout-axes swap" data-for="w : perf_widths" data-class-hidden="!view.fps &amp;&amp; !view.frame_time &amp;&amp; !view.low &amp;&amp; !view.min_max">
-			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong fit" data-style-width="w.fps * 0.6 + 'em'">{{ perf_fps }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.frame_time"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Frame time</span><span class="readout-value mono strong"><span class="figures fit" data-style-width="w.frame_time * 0.6 + 'em'">{{ perf_frame_time }}</span><span class="perf-unit text-4"> ms</span></span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.low"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">1% low</span><span class="readout-value mono strong fit" data-style-width="w.low * 0.6 + 'em'">{{ perf_low }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.min_max"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Min / max</span><span class="readout-value mono strong fit" data-style-width="w.min_max * 0.6 + 'em'">{{ perf_min }}<span class="text-4"> / </span>{{ perf_max }}</span></div>
+		<div class="readout-axes swap" data-for="p : perf" data-class-hidden="!view.fps &amp;&amp; !view.frame_time &amp;&amp; !view.low &amp;&amp; !view.min_max &amp;&amp; view.input_delay == 0 &amp;&amp; (!view.render_time || !p.render_known)">
+			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong fit" data-style-width="p.fps_width * 0.6 + 'em'">{{ p.fps }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.frame_time"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Frame time</span><span class="readout-value mono strong"><span class="figures fit" data-style-width="p.frame_time_width * 0.6 + 'em'">{{ p.frame_time }}</span><span class="perf-unit text-4"> ms</span></span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.low"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">1% low</span><span class="readout-value mono strong fit" data-style-width="p.low_width * 0.6 + 'em'">{{ p.low }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.min_max"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Min / max</span><span class="readout-value mono strong fit" data-style-width="p.min_max_width * 0.6 + 'em'">{{ p.min }}<span class="text-4"> / </span>{{ p.max }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="view.input_delay == 0"><span class="readout-label text-3 swap" data-class-hidden="!view.labels || !p.to_screen">Input to screen</span><span class="readout-label text-3 swap" data-class-hidden="!view.labels || p.to_screen">Input to present</span><span class="readout-value mono strong"><span class="figures fit" data-style-width="p.delay_width * 0.6 + 'em'">{{ p.delay }}</span><span class="perf-unit text-4"> ms</span></span></div>
+			<div class="readout-axis swap" data-class-hidden="view.input_delay != 2"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Delay 1% high</span><span class="readout-value mono strong"><span class="figures fit" data-style-width="p.delay_high_width * 0.6 + 'em'">{{ p.delay_high }}</span><span class="perf-unit text-4"> ms</span></span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.render_time || !p.render_known"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Render time</span><span class="readout-value mono strong"><span class="figures fit" data-style-width="p.render_width * 0.6 + 'em'">{{ p.render }}</span><span class="perf-unit text-4"> ms</span></span></div>
 		</div>
-		<div class="perf-graphs swap" data-class-hidden="!view.frame_graph &amp;&amp; !view.fps_graph">
+		<div class="perf-graphs swap" data-class-hidden="!view.frame_graph &amp;&amp; !view.fps_graph &amp;&amp; !view.delay_graph">
 			<div class="perf-graph swap" data-class-hidden="!view.frame_graph">
 				<div class="perf-graph-head"><span class="readout-label text-3">Frame time</span><span class="perf-scale text-4">{{ view.graph_ms }} ms</span></div>
 				<graph class="accent" data-attr-values="perf_frame_graph"/>
@@ -28,6 +34,10 @@
 			<div class="perf-graph swap" data-class-hidden="!view.fps_graph">
 				<div class="perf-graph-head"><span class="readout-label text-3">FPS</span><span class="perf-scale text-4">{{ view.graph_fps }}</span></div>
 				<graph class="success" data-attr-values="perf_fps_graph"/>
+			</div>
+			<div class="perf-graph swap" data-class-hidden="!view.delay_graph">
+				<div class="perf-graph-head"><span class="readout-label text-3">Input delay</span><span class="perf-scale text-4">{{ view.graph_delay }} ms</span></div>
+				<graph class="behind" data-attr-values="perf_delay_graph"/>
 			</div>
 		</div>
 	</div>

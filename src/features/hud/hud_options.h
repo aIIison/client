@@ -38,7 +38,7 @@ namespace p2sr::hud {
 
 	// an element's own options at most, and the choices one may offer (the
 	// editor shows them as one segmented control).
-	inline constexpr std::size_t max_element_options{ 12 };
+	inline constexpr std::size_t max_element_options{ 16 };
 	inline constexpr std::size_t max_option_choices{ 4 };
 
 	// the common options, first in every element's values.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "frame_latency.h"
 #include "latency_vendor.h"
 #include "vulkan_api.h"
 
@@ -38,7 +39,8 @@ namespace p2sr {
 	//   asks DXVK for immediate presents in every window, and DXVK's
 	//   swapchains switch the mode per present (VK_KHR_swapchain_maintenance1),
 	// - times when the driver shows each traced frame (VK_KHR_present_wait,
-	//   while p2sr_trace runs) on a thread of its own.
+	//   while p2sr_trace or the HUD's latency readouts run) on a thread of
+	//   its own, which ends when they stop.
 	class VulkanLayer {
 	public:
 		// the loader's entry (vkNegotiateLoaderLayerInterfaceVersion), which the
@@ -161,6 +163,21 @@ namespace p2sr {
 		void collect_timings( bool on ) noexcept;
 		bool timings_summary( char* out, std::size_t size ) noexcept;
 
+		// the HUD's render time (#1207), the game thread: while on and
+		// Reflex runs, the driver's times are read as for
+		// p2sr_latency_timings, and each frame's start to GPU end (its "GPU
+		// end") waits for take_render_times, the newest live_render_times
+		// between two calls. nothing is read while it is off.
+		static constexpr std::size_t live_render_times{ 64 };
+
+		void set_live_timings( bool on ) noexcept {
+			m_live_timings = on;
+			if( !on )
+				m_live_count = 0;
+		}
+
+		std::size_t take_render_times( latency_reading_t* out, std::size_t max ) noexcept;
+
 		// for p2sr_feature: frames the driver held, and sleeps that timed out.
 		std::uint64_t sleeps( ) const noexcept {
 			return m_sleeps.load( std::memory_order_relaxed );
@@ -257,6 +274,11 @@ namespace p2sr {
 		float           m_scratch[ timing_capacity ]{ };
 		std::size_t     m_sample_count{ };
 		std::uint64_t   m_timed_up_to{ };
+
+		// the HUD's render times, game thread.
+		float       m_live_render[ live_render_times ]{ };
+		std::size_t m_live_count{ };
+		bool        m_live_timings{ };
 	};
 
 	// the one layer of the process: the loader calls into it by free functions.
