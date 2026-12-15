@@ -81,6 +81,7 @@ namespace p2sr {
 		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
 		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::trace >, this );
 		m_render.set_frame_trace( m_frame_metrics.get( ) );
+		m_render.set_present_timing( &m_fixes.present_timing( ) );
 		// world drawing: the bridge projects its shapes into these lines every
 		// frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );

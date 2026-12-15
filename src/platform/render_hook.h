@@ -4,6 +4,7 @@
 #include "d3d9_api.h"
 #include "display_adjustments.h"
 #include "hook.h"
+#include "present_timing.h"
 
 #include <atomic>
 #include <cstdint>
@@ -80,6 +81,14 @@ namespace p2sr {
 			m_metrics.store( metrics, std::memory_order_release );
 		}
 
+		// Low latency's pacing (#1168): each Present of the game's device is
+		// timed for it while it asks, and the presenting thread's priority
+		// follows it. null takes it out; it belongs to the fixes and outlives
+		// the hook's use of it.
+		void set_present_timing( present_timing_t* timing ) noexcept {
+			m_timing.store( timing, std::memory_order_release );
+		}
+
 		// --- presents during a load (#312) ---
 		// while a load runs the engine presents only when its progress bar
 		// moves, sometimes a second apart. between set_load_presents( true )
@@ -135,6 +144,7 @@ namespace p2sr {
 		std::atomic< IDirect3DDevice9* >   m_device{ };
 		std::atomic< DisplayAdjustments* > m_display{ };
 		std::atomic< FrameMetrics* >       m_metrics{ };
+		std::atomic< present_timing_t* >   m_timing{ };
 		std::atomic_bool                   m_attached{ };
 		std::atomic_bool                   m_attach_failed{ };
 		std::atomic_bool                   m_load_presents{ };    // a load runs; Present stamps its time

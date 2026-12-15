@@ -166,6 +166,12 @@ namespace p2sr {
 			m_performance_off = false;
 		}
 
+		// what the presenting thread reports to Low latency's pacing (#1168);
+		// the client hands it to the render hook.
+		present_timing_t& present_timing( ) noexcept {
+			return m_frame_limiter.present_timing( );
+		}
+
 		// the coop spawn fix, which the client links to the coop link (#624).
 		CoopSpawn& coop_spawn( ) noexcept {
 			return m_coop_spawn;
@@ -202,6 +208,7 @@ namespace p2sr {
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
 		void        install_game_thread( );

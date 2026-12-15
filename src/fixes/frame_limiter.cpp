@@ -5,6 +5,7 @@
 #include "interfaces/engine.h"
 #include "stack.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -25,6 +26,19 @@ namespace p2sr {
 	}
 
 	FrameLimiter* FrameLimiter::m_instance{ };
+
+	namespace {
+		// never hold a frame longer than this: fps_max's lowest is 30 (33 ms)
+		// and the pacing stops at 100 ms, so a longer wait is a clock problem.
+		constexpr double max_wait{ 0.25 };
+
+		// Presents further apart than this leave the pacing (LatencyPacer::stale_after).
+		constexpr std::int64_t stale_ns{ 250'000'000 };
+
+		std::int64_t steady_ns( ) noexcept {
+			return std::chrono::duration_cast< os::wait_duration_t >( os::wait_clock_t::now( ).time_since_epoch( ) ).count( );
+		}
+	}
 
 	FrameLimiter::~FrameLimiter( ) {
 		remove( );
@@ -65,6 +79,13 @@ namespace p2sr {
 		m_host_frame = host.as< host_frame_fn_t >( );
 		m_carried    = 0.0f;
 
+		// the precise wait and the pacing (#1168): tier0's clock and the
+		// frame's start in CEngine, where this OS has them.
+		m_float_time = game->float_time_export && modules.m_tier0 ? modules.m_tier0.export_function< float_time_fn_t >( game->float_time_export ) : nullptr;
+		m_start_time = m_float_time ? game->frame_start_time : 0;
+		if( m_start_time )
+			m_wait.open( );
+
 		// the host call first: a carry must never reach a frame time unchecked.
 		if( !m_host_call.install( host_call.as< void* >( ), expected_call, reinterpret_cast< void* >( &HostFrame ) ) ||
 		    !m_frame_complete.install( frame_complete.as< void* >( ), expected, reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
@@ -81,6 +102,12 @@ namespace p2sr {
 		m_host_call.remove( );
 		m_carried = 0.0f;
 		m_enabled.store( false, std::memory_order_relaxed );
+		m_low_latency.store( false, std::memory_order_relaxed );
+		m_timing.m_enabled.store( false, std::memory_order_relaxed );
+		m_timing.m_raise_priority.store( false, std::memory_order_relaxed );
+		m_float_time = nullptr;
+		m_start_time = 0;
+		m_wait.close( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -96,8 +123,10 @@ namespace p2sr {
 		const float target         = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
 		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, limiter && limiter->enabled( ) );
 		// the next host call takes this back out of its frame time.
-		if( limiter )
+		if( limiter ) {
 			limiter->m_carried = engine->m_accumulated_time;
+			limiter->wait_for_next_frame( engine, target, engine->m_accumulated_time );
+		}
 
 		// p2boost recorded its frame trace here; the client records it in the
 		// engine bridge instead, so p2sr_trace works on every OS and without
@@ -112,6 +141,91 @@ namespace p2sr {
 		const float carried = limiter->m_carried;
 		limiter->m_carried  = 0.0f;
 		limiter->m_host_frame( host_frame_time( accumulated, carried ) );
+	}
+
+	void FrameLimiter::wait_for_next_frame( const void* engine, float target, float carried ) noexcept {
+		const bool precise     = enabled( );
+		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
+		// the presenting thread times its Presents and raises its priority
+		// only while Low latency is on; the game thread follows here.
+		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
+		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
+		update_priority( low_latency );
+		if( !low_latency && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
+			m_pacer.reset( );
+			m_seen_presents    = 0;
+			m_last_returned_ns = 0;
+			m_pace_ms.store( 0.0f, std::memory_order_relaxed );
+		}
+		if( !m_float_time || !m_start_time || ( !precise && !low_latency ) )
+			return;
+
+		const double frame_start = Address{ engine }.at< double >( m_start_time );
+		const double interval    = low_latency ? pace( ) : 0.0;
+		const double due         = next_frame_due( frame_start, target, carried, precise, interval );
+		if( due <= 0.0 )
+			return;
+
+		const double remaining = due - m_float_time( );
+		if( !( remaining > 0.0 ) || remaining > max_wait )
+			return;
+
+		m_waits.fetch_add( 1, std::memory_order_relaxed );
+		if( interval > 0.0 && due > next_frame_due( frame_start, target, carried, precise, 0.0 ) )
+			m_paced.fetch_add( 1, std::memory_order_relaxed );
+		m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >( std::chrono::duration< double >( remaining ) ) );
+	}
+
+	double FrameLimiter::pace( ) noexcept {
+		if( m_forced_interval > 0.0 ) {
+			m_pace_ms.store( static_cast< float >( m_forced_interval * 1000.0 ), std::memory_order_relaxed );
+			return m_forced_interval;
+		}
+
+		// the newest Present the presenting thread timed, if there is one.
+		const std::uint32_t presents = m_timing.m_presents.load( std::memory_order_acquire );
+		if( presents != m_seen_presents ) {
+			const std::int64_t  returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
+			const std::int64_t  held     = m_timing.m_held_ns.load( std::memory_order_relaxed );
+			const std::uint32_t count    = m_seen_presents ? presents - m_seen_presents : 1;
+			const double        since    = m_last_returned_ns && returned > m_last_returned_ns ? static_cast< double >( returned - m_last_returned_ns ) / 1e9 / count : 0.0;
+			m_pacer.present( static_cast< double >( held ) / 1e9, since );
+			m_seen_presents    = presents;
+			m_last_returned_ns = returned;
+		} else if( m_last_returned_ns && steady_ns( ) - m_last_returned_ns > stale_ns ) {
+			// no Present for a while (a load): start over.
+			m_pacer.reset( );
+			m_last_returned_ns = 0;
+		}
+
+		m_pace_ms.store( static_cast< float >( m_pacer.interval( ) * 1000.0 ), std::memory_order_relaxed );
+		return m_pacer.interval( );
+	}
+
+	void FrameLimiter::update_priority( bool raise ) noexcept {
+		if( raise == m_priority_wanted )
+			return;
+
+		if( raise )
+			m_priority = os::raise_thread_priority( );
+		else
+			os::restore_thread_priority( m_priority );
+		m_priority_wanted = raise;
+		if( !raise )
+			m_priority = { };
+	}
+
+	double next_frame_due( double frame_start, float target, float carried, bool precise, double pace_interval ) noexcept {
+		if( !std::isfinite( frame_start ) )
+			return 0.0;
+
+		double due = 0.0;
+		if( precise && std::isfinite( target ) && target > 0.0f && std::isfinite( carried ) )
+			due = frame_start + static_cast< double >( target ) - static_cast< double >( std::max( carried, 0.0f ) );
+		if( std::isfinite( pace_interval ) && pace_interval > 0.0 )
+			due = std::max( due, frame_start + pace_interval );
+
+		return due;
 	}
 
 	float carry_frame_overshoot( float elapsed, float target, bool enabled ) noexcept {
