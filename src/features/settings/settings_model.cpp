@@ -3,6 +3,7 @@
 #include "feature_settings.h"
 #include "hud/hud_layout.h"
 #include "number_steps.h"
+#include "row_steps.h"
 #include "settings_keys.h"
 #include "text.h"
 
@@ -18,8 +19,6 @@
 namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner = "client";
-		// decimals are shown with two places.
-		constexpr double finest_decimal = 0.01;
 
 		// a choice setting's list as offered now: up to the first null id.
 		std::size_t offered_count( const setting_info_t& info ) noexcept {
@@ -198,7 +197,6 @@ namespace p2sr::settings {
 			row.m_number     = static_cast< float >( stored( setting ) );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
-			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
 			format_number( row.m_value, row.m_number, whole );
 
 			char minimum[ 24 ]{ }, maximum[ 24 ]{ };
@@ -769,16 +767,7 @@ namespace p2sr::settings {
 		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
 
-		// a row with its own list of values (#788) walks it.
-		std::size_t         listed{ };
-		const double* const values = row_steps( info->m_name, listed );
-		if( whole && values ) {
-			const double next = std::clamp( listed_step( stored( setting ), steps, values, listed ), info->m_minimum, info->m_maximum );
-			return put( setting, std::round( next ) );
-		}
-
-		const double size = number_step( info->m_minimum, info->m_maximum, whole );
-		const double next = std::clamp( stepped( stored( setting ), steps, info->m_minimum, size, whole ? 1.0 : finest_decimal ), info->m_minimum, info->m_maximum );
+		const double next = step_number( stored( setting ), steps, row_steps( info->m_name ), info->m_minimum, info->m_maximum, whole ? 1.0 : finest_decimal );
 		if( whole )
 			return put( setting, std::round( next ) );
 

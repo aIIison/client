@@ -1,6 +1,7 @@
 #include "step_rows.h"
 
 #include "number_steps.h"
+#include "settings/row_steps.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_layout.h"
 #include "text.h"
@@ -13,9 +14,6 @@ namespace p2sr::custom_actions {
 	namespace {
 		// the game options pages, as Settings' navigation names them.
 		constexpr const char* option_pages[ game_options::page_count ]{ "Video", "Audio", "Controls" };
-
-		// a decimal's finest step, as Settings' number rows show it.
-		constexpr double finest_decimal{ 0.01 };
 
 		std::size_t offered_count( const setting_info_t& info ) noexcept {
 			std::size_t count = 0;
@@ -81,7 +79,7 @@ namespace p2sr::custom_actions {
 				row.m_whole      = info->m_type == setting_type_t::integer;
 				row.m_minimum    = info->m_minimum;
 				row.m_maximum    = info->m_maximum;
-				row.m_step       = number_step( info->m_minimum, info->m_maximum, row.m_whole );
+				row.m_steps      = settings::row_steps( info->m_name );
 				break;
 			case setting_type_t::choice:
 				row.m_value_kind = value_kind_t::choice;
@@ -125,7 +123,7 @@ namespace p2sr::custom_actions {
 				row.m_whole      = value.m_whole;
 				row.m_minimum    = value.m_minimum;
 				row.m_maximum    = value.m_maximum;
-				row.m_step       = number_step( value.m_minimum, value.m_maximum, value.m_whole );
+				row.m_steps      = settings::row_steps( name );
 				row.m_value      = settings::value_text( value.m_value );
 				rows.push_back( row );
 				break;
@@ -189,7 +187,7 @@ namespace p2sr::custom_actions {
 			double number{ };
 			if( !parse_decimal( value, number ) )
 				number = row.m_minimum;
-			const double next = std::clamp( stepped( number, steps, row.m_minimum, row.m_step, row.m_whole ? 1.0 : finest_decimal ), row.m_minimum, row.m_maximum );
+			const double next = step_number( number, steps, row.m_steps, row.m_minimum, row.m_maximum, row.m_whole ? 1.0 : finest_decimal );
 			return settings::value_text( row.m_whole ? std::round( next ) : next );
 		}
 		case value_kind_t::choice: {
