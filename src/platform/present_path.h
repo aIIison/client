@@ -36,4 +36,12 @@ namespace p2sr {
 	// vsync on, up to 2 frames queued in DXVK". borderless only says which
 	// kind of window it is (the parameters can't tell).
 	void describe_present_path( const present_path_t& path, bool borderless, char* text, std::size_t size ) noexcept;
+
+	// what the game's Vulkan presents use, as the client's Vulkan layer saw
+	// the last one (#1175): mode is its VkPresentModeKHR (-1 for none seen),
+	// window_vsync whether mat_vsync asks for vsync in a window, and
+	// fifo_possible whether the swapchain may switch to FIFO. e.g.
+	// "presented in FIFO (mat_vsync in a window, through the client's
+	// Vulkan layer)".
+	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text, std::size_t size ) noexcept;
 }

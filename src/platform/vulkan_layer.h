@@ -4,10 +4,13 @@
 #include "vulkan_api.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 
 namespace p2sr {
+	class FrameMetrics;
+
 	// vulkan_layer.cpp: what the layer keeps per Vulkan instance and device.
 	struct layer_instance_t;
 	struct layer_device_t;
@@ -18,15 +21,22 @@ namespace p2sr {
 	// before the game starts, from the client's own files, and the core is
 	// the layer's library. on the game's device it
 	// - enables VK_NV_low_latency2 and VK_KHR_present_id (NVIDIA) or
-	//   VK_AMD_anti_lag (AMD) at vkCreateDevice where the driver has them,
+	//   VK_AMD_anti_lag (AMD) at vkCreateDevice where the driver has them and
+	//   a vendor's mode was chosen when the game started,
 	// - makes DXVK's swapchains latency swapchains and sets Reflex's sleep mode,
 	// - gives each vkQueuePresentKHR the present id of the game frame it shows
 	//   (DXVK's own ids are translated for its vkWaitForPresentKHR),
 	// and lets the client's frame limiter sleep through the driver and set the
 	// markers (Low latency, fixes/frame_limiter.h). anything missing (the
 	// layer, an extension, a driver call) leaves the client's pacing in charge
-	// and problem( ) says why. a device without a vendor path is passed
-	// through untouched.
+	// and problem( ) says why.
+	//
+	// on every device it also (#1175, #1176)
+	// - presents a window's frames in FIFO while mat_vsync is on: the game
+	//   asks DXVK for immediate presents in every window, and DXVK's
+	//   swapchains switch the mode per present (VK_KHR_swapchain_maintenance1),
+	// - times when the driver shows each traced frame (VK_KHR_present_wait,
+	//   while p2sr_trace runs) on a thread of its own.
 	class VulkanLayer {
 	public:
 		// the loader's entry (vkNegotiateLoaderLayerInterfaceVersion), which the
@@ -42,6 +52,38 @@ namespace p2sr {
 			m_boot_problem.store( problem, std::memory_order_release );
 		}
 
+		// boot: whether the game's device gets a vendor's extensions (Low
+		// latency on and a vendor's mode chosen when the game starts). without
+		// them the device is the renderer's own, and a vendor's path waits for
+		// the next start.
+		void set_vendor_at_start( bool vendor ) noexcept {
+			m_vendor_at_start.store( vendor, std::memory_order_release );
+		}
+
+		// the game thread, every frame: whether a window's presents wait for
+		// the display (mat_vsync in a window, #1175).
+		void set_window_vsync( bool on ) noexcept {
+			m_window_vsync.store( on, std::memory_order_relaxed );
+		}
+
+		// for p2sr_status: the present mode (VkPresentModeKHR) of the game's
+		// last Vulkan present, -1 while none was seen, and whether its
+		// swapchain can switch to FIFO.
+		std::int32_t presented_mode( ) const noexcept;
+		bool         window_vsync_possible( ) const noexcept;
+
+		// the frame trace, which gets each traced frame's display time.
+		void set_metrics( FrameMetrics* metrics ) noexcept {
+			m_metrics.store( metrics, std::memory_order_release );
+		}
+
+		// for p2sr_status: frames whose display was timed, and why none can be.
+		std::uint64_t displayed( ) const noexcept {
+			return m_displayed.load( std::memory_order_relaxed );
+		}
+
+		const char* display_problem( ) const noexcept;
+
 		// the game thread, from the Low latency mode setting: the path the
 		// player chose. a vendor's path only runs where the GPU has it.
 		void choose( latency_path_t chosen ) noexcept {
@@ -56,17 +98,14 @@ namespace p2sr {
 		// choices the Low latency mode setting offers.
 		latency_path_t supported( ) const noexcept;
 
-		// the vendor path the game's device was made for, or, without the
-		// layer, the one start_probe found; false while neither is known.
+		// the vendor path the game's GPU has, or, without the layer, the one
+		// start_probe found; false while neither is known.
 		bool offered( latency_path_t& out ) const noexcept;
 
-		// boot, when the layer isn't loaded (client pacing chosen, so the
-		// default costs nothing): find the vendor path the GPU has, for the
-		// setting's list, on a thread of its own.
+		// boot, when the layer isn't put in the loader's environment: find
+		// the vendor path the GPU has, for the setting's list, on a thread of
+		// its own.
 		void start_probe( ) noexcept;
-		void set_skipped( ) noexcept {
-			m_skipped.store( true, std::memory_order_release );
-		}
 
 		// the game thread: whether frame_begin and its markers run this
 		// frame (the vendor path in use, or timings being collected).
@@ -90,9 +129,10 @@ namespace p2sr {
 		void          frame_end( ) noexcept;
 
 		// the presenting thread, around the game device's D3D9 Present: the
-		// frame it shows (0 for none), and its end. one relaxed load while no
-		// device has a vendor path.
-		std::uint64_t present_begin( ) noexcept;
+		// vendor path's frame it shows (0 for none), and its end. traced is
+		// the frame trace's frame (FrameMetrics::present_frame), 0 for none.
+		// one relaxed load while the layer has no device.
+		std::uint64_t present_begin( std::uint32_t traced ) noexcept;
 		void          present_end( std::uint64_t frame ) noexcept;
 
 		// development (p2sr_latency_timings), the game thread: on an NVIDIA
@@ -135,6 +175,9 @@ namespace p2sr {
 		void            marker( layer_device_t& device, std::uint64_t frame, vk::VkLatencyMarkerNV which ) noexcept;
 		void            give_up( layer_device_t& device, const char* why ) noexcept;
 		void            wait_for_users( ) noexcept;
+		void            queue_display_wait( layer_device_t& device, vk::VkSwapchainKHR swapchain, std::uint64_t id, std::uint32_t traced ) noexcept;
+		void            wait_for_displays( ) noexcept;
+		void            retire_display_waits( ) noexcept;
 		layer_device_t* enter( ) noexcept;
 		void            leave( ) noexcept;
 
@@ -147,12 +190,34 @@ namespace p2sr {
 		std::atomic_bool               m_low_latency{ };  // the chosen vendor path is in use
 		std::atomic< latency_path_t >  m_chosen{ latency_path_t::client };
 		std::atomic_bool               m_collecting{ };
-		std::atomic_bool               m_skipped{ };  // not loaded: client pacing chosen at the start
 		std::atomic_bool               m_probe_done{ };
 		std::atomic< latency_path_t >  m_probed{ latency_path_t::client };
 		std::atomic< std::uint32_t >   m_game_thread{ };
 		std::atomic< std::uint64_t >   m_sleeps{ };
 		std::atomic< std::uint64_t >   m_timeouts{ };
+		std::atomic_bool               m_vendor_at_start{ };
+		std::atomic_bool               m_window_vsync{ };
+		std::atomic< FrameMetrics* >   m_metrics{ };
+
+		// the display thread (#1176): DXVK's presenting thread queues each
+		// traced present, the thread waits for the driver to show it. a
+		// swapchain or device going away retires the waits of the
+		// generation before it, and waits until the thread is out of them.
+		struct display_wait_t {
+			layer_device_t*    m_device;
+			vk::VkSwapchainKHR m_swapchain;
+			std::uint64_t      m_id;
+			std::uint32_t      m_traced;
+			std::uint32_t      m_generation;
+		};
+		SpscRing< display_wait_t, 128 > m_display_waits;
+		std::mutex                      m_display_mutex;
+		std::condition_variable         m_display_wake;
+		std::atomic_bool                m_display_idle{ };
+		std::atomic_bool                m_display_started{ };
+		std::atomic< std::uint32_t >    m_generation{ 1 };
+		std::atomic< std::uint32_t >    m_waiting_generation{ };  // 0 while not in a driver wait
+		std::atomic< std::uint64_t >    m_displayed{ };
 
 		// the game thread's frames and the presenting thread's hand-off.
 		LatencyFrames  m_frames;

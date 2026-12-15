@@ -18,6 +18,7 @@ namespace p2sr::vk {
 	constexpr VkResult VK_SUCCESS                     = 0;
 	constexpr VkResult VK_TIMEOUT                     = 2;
 	constexpr VkResult VK_ERROR_INITIALIZATION_FAILED = -3;
+	constexpr VkResult VK_SUBOPTIMAL_KHR              = 1000001003;
 	constexpr VkBool32 VK_TRUE                        = 1;
 	constexpr VkBool32 VK_FALSE                       = 0;
 
@@ -43,6 +44,7 @@ namespace p2sr::vk {
 		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES         = 51,
 		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2                  = 1000059000,
 		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES = 1000207000,
+		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR   = 1000248000,
 		VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO                  = 1000207002,
 		VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO                         = 1000207004,
 		VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR                   = 1000001000,
@@ -180,6 +182,29 @@ namespace p2sr::vk {
 	struct VkSwapchainCreateInfoKHRHead {
 		VkStructureType sType;
 		const void*     pNext;
+	};
+
+	// the whole VkSwapchainCreateInfoKHR, for its present mode: the 64-bit
+	// handles align as each OS's C ABI says, as in the real header.
+	struct VkSwapchainCreateInfoKHR {
+		VkStructureType      sType;
+		const void*          pNext;
+		VkFlags              flags;
+		std::uint64_t        surface;
+		std::uint32_t        minImageCount;
+		std::int32_t         imageFormat;
+		std::int32_t         imageColorSpace;
+		std::uint32_t        imageExtent[ 2 ];
+		std::uint32_t        imageArrayLayers;
+		VkFlags              imageUsage;
+		std::int32_t         imageSharingMode;
+		std::uint32_t        queueFamilyIndexCount;
+		const std::uint32_t* pQueueFamilyIndices;
+		std::int32_t         preTransform;
+		std::int32_t         compositeAlpha;
+		VkPresentModeKHR     presentMode;
+		VkBool32             clipped;
+		VkSwapchainKHR       oldSwapchain;
 	};
 
 	struct VkPresentInfoKHR {
@@ -381,6 +406,7 @@ namespace p2sr::vk {
 	// the extensions, as the specification names them.
 	constexpr const char* nv_low_latency2_name      = "VK_NV_low_latency2";
 	constexpr const char* khr_present_id_name       = "VK_KHR_present_id";
+	constexpr const char* khr_present_wait_name     = "VK_KHR_present_wait";
 	constexpr const char* amd_anti_lag_name         = "VK_AMD_anti_lag";
 	constexpr const char* khr_swapchain_maint1_name = "VK_KHR_swapchain_maintenance1";
 	constexpr const char* ext_swapchain_maint1_name = "VK_EXT_swapchain_maintenance1";

@@ -23,6 +23,15 @@ namespace p2sr {
 		double      m_latency_p99_ms{ };
 		double      m_latency_max_ms{ };
 
+		// input to display (#1176): from the frame's last input read to the
+		// driver saying its present was shown (VK_KHR_present_wait, through
+		// the client's Vulkan layer). only frames with a display time count.
+		std::size_t m_display_frames{ };
+		double      m_display_p50_ms{ };
+		double      m_display_p90_ms{ };
+		double      m_display_p99_ms{ };
+		double      m_display_max_ms{ };
+
 		// main thread mouse messages per frame; m_mouse_frames is 0 where
 		// they aren't counted (Linux).
 		std::size_t m_mouse_frames{ };
@@ -37,9 +46,10 @@ namespace p2sr {
 	// the nearest-rank percentile (0.99 for p99) of sorted values; 0 for none.
 	double percentile( const std::vector< double >& sorted, double fraction ) noexcept;
 
-	// frame times in ms; input to present in ms, one per paired frame; mouse
-	// messages, one per counted frame. any may be empty. the vectors are
-	// taken by value: they are sorted here.
-	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, const std::vector< unsigned >& mouse_messages );
+	// frame times in ms; input to present and input to display in ms, one per
+	// frame that has it; mouse messages, one per counted frame. any may be
+	// empty. the vectors are taken by value: they are sorted here.
+	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, std::vector< double > display_ms,
+	                                  const std::vector< unsigned >& mouse_messages );
 
 }

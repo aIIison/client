@@ -31,6 +31,13 @@ namespace p2sr {
 		return Qpc::milliseconds( m_presented_qpc - m_input_qpc );
 	}
 
+	double FrameMetrics::sample_t::input_to_display_ms( ) const noexcept {
+		if( !m_input_qpc || !m_displayed_qpc || m_displayed_qpc < m_input_qpc )
+			return -1.0;
+
+		return Qpc::milliseconds( m_displayed_qpc - m_input_qpc );
+	}
+
 	void FrameMetrics::record_frame( ) noexcept {
 		// leave diagnostics completely dormant unless the trace is on.
 		// the first collected frame establishes a timestamp and is omitted.
@@ -97,9 +104,9 @@ namespace p2sr {
 			++m_current.m_mouse_messages;
 	}
 
-	void FrameMetrics::record_present( Qpc::tick_t called, Qpc::tick_t returned ) noexcept {
+	std::uint32_t FrameMetrics::present_frame( Qpc::tick_t called ) noexcept {
 		if( !collecting( ) )
-			return;
+			return 0;
 
 		// frames handed over before this trace, whose presents weren't timed.
 		const Qpc::tick_t trace_start = m_trace_start.load( std::memory_order_acquire );
@@ -110,25 +117,49 @@ namespace p2sr {
 		}
 		// a present no rendered frame asked for (a load's): it keeps no frame.
 		if( !handoff || handoff->m_render_end > called )
-			return;
+			return 0;
 
-		const present_t present{ handoff->m_frame, called, returned };
+		const std::uint32_t frame = handoff->m_frame;
 		m_handoffs.pop( );
-		m_presents.push( present );
+		return frame;
+	}
+
+	void FrameMetrics::record_present( std::uint32_t frame, Qpc::tick_t called, Qpc::tick_t returned ) noexcept {
+		if( frame )
+			m_presents.push( present_t{ frame, called, returned } );
+	}
+
+	void FrameMetrics::record_displayed( std::uint32_t frame, Qpc::tick_t displayed ) noexcept {
+		if( frame )
+			m_displays.push( present_t{ frame, 0, displayed } );
 	}
 
 	void FrameMetrics::attach_presents( ) noexcept {
 		while( const present_t* present = m_presents.front( ) ) {
-			// samples hold consecutive frames, the newest just before m_cursor.
-			const std::uint32_t age = m_last_frame - present->m_frame;
-			if( age < m_count ) {
-				sample_t& sample = m_samples[ ( m_cursor + capacity - 1 - age ) % capacity ];
-				if( sample.m_frame == present->m_frame ) {
-					sample.m_present_qpc   = present->m_called;
-					sample.m_presented_qpc = present->m_returned;
-				}
-			}
+			attach( *present );
 			m_presents.pop( );
+		}
+		while( const present_t* displayed = m_displays.front( ) ) {
+			attach( *displayed );
+			m_displays.pop( );
+		}
+	}
+
+	void FrameMetrics::attach( const present_t& present ) noexcept {
+		// samples hold consecutive frames, the newest just before m_cursor.
+		const std::uint32_t age = m_last_frame - present.m_frame;
+		if( age >= m_count )
+			return;
+
+		sample_t& sample = m_samples[ ( m_cursor + capacity - 1 - age ) % capacity ];
+		if( sample.m_frame != present.m_frame )
+			return;
+
+		if( present.m_called ) {
+			sample.m_present_qpc   = present.m_called;
+			sample.m_presented_qpc = present.m_returned;
+		} else {
+			sample.m_displayed_qpc = present.m_returned;
 		}
 	}
 
@@ -160,13 +191,13 @@ namespace p2sr {
 			return false;
 
 		output << "qpc,frame_ms,shadow_ms,shadow_updates,shadow_cache_hits,simulating,coop,frame,frame_start_qpc,input_qpc,render_end_qpc,present_qpc,presented_qpc,input_to_present_ms,"
-		          "mouse_messages\n"
+		          "mouse_messages,displayed_qpc,input_to_display_ms\n"
 		       << std::fixed << std::setprecision( 6 );
 		for( const sample_t& sample : samples ) {
 			output << sample.m_qpc << ',' << sample.m_frame_ms << ',' << sample.m_shadow_ms << ',' << sample.m_shadow_updates << ',' << sample.m_shadow_hits << ','
 			       << ( sample.m_simulating ? 1 : 0 ) << ',' << ( sample.m_coop ? 1 : 0 ) << ',' << sample.m_frame << ',' << sample.m_start_qpc << ',' << sample.m_input_qpc << ','
 			       << sample.m_render_end_qpc << ',' << sample.m_present_qpc << ',' << sample.m_presented_qpc << ',' << sample.input_to_present_ms( ) << ','
-			       << sample.m_mouse_messages << '\n';
+			       << sample.m_mouse_messages << ',' << sample.m_displayed_qpc << ',' << sample.input_to_display_ms( ) << '\n';
 		}
 		return output.good( );
 	}
@@ -179,11 +210,13 @@ namespace p2sr {
 	frame_summary_t FrameMetrics::summary( ) const {
 		std::vector< double >   frame_ms;
 		std::vector< double >   latency_ms;
+		std::vector< double >   display_ms;
 		std::vector< unsigned > mouse_messages;
 		{
 			std::lock_guard< std::mutex > lock( m_samples_mutex );
 			frame_ms.reserve( m_count );
 			latency_ms.reserve( m_count );
+			display_ms.reserve( m_count );
 			const size_t start = m_count == capacity ? m_cursor : 0;
 			for( size_t index = 0; index < m_count; ++index ) {
 				const sample_t& sample = m_samples[ ( start + index ) % capacity ];
@@ -194,12 +227,15 @@ namespace p2sr {
 				const double latency = sample.input_to_present_ms( );
 				if( latency >= 0.0 )
 					latency_ms.push_back( latency );
+				const double display = sample.input_to_display_ms( );
+				if( display >= 0.0 )
+					display_ms.push_back( display );
 				if( sample.m_mouse_messages >= 0 )
 					mouse_messages.push_back( static_cast< unsigned >( sample.m_mouse_messages ) );
 			}
 		}
 
-		return summarize_frames( std::move( frame_ms ), std::move( latency_ms ), mouse_messages );
+		return summarize_frames( std::move( frame_ms ), std::move( latency_ms ), std::move( display_ms ), mouse_messages );
 	}
 
 }
