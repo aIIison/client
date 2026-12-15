@@ -26,10 +26,10 @@ body {
 	background-color: #FF9A4D;
 }
 
-/* a unit with no value before it (#875): it keeps its room, so the em dash
-   lines up with the numbers, but isn't shown. */
+/* a unit with no value before it (#875): before the first jump every value
+   is an em dash without its unit, so none keeps the unit's room (#1206). */
 .readout-unit.blank {
-	visibility: hidden;
+	display: none;
 }
 
 /* an element only shown for the layout editor's sake (#875): the coop
@@ -67,30 +67,16 @@ body {
 	margin-left: 0dp;
 }
 
-/* a number keeps the width of the widest text it can show, so its digits
-   change in place without leaving room to spare (#1206): .fits-N for N
-   characters. the numbers' font (.mono) is monospaced, a character 0.6em
-   wide; 0.64em leaves room for the rounding at any HUD size. a value whose
-   width an option changes (the readouts' decimals) sets it the same way
-   from the option. .figures lets a number inside a line of text keep it. */
-.fits-3 {
-	min-width: 1.92em;
+/* a number as wide as its text (#1206): its width, in characters of the
+   numbers' monospaced figures (.mono, 0.6em each), comes from the HUD
+   (features/hud, fit_t): wider at once when the text grows, narrower only
+   once a shorter text has held for 2 s, so a flickering digit doesn't
+   shake the panel; the width tweens either way. right-aligned, a number
+   that grew spills over the gap ahead of it while its width catches up.
+   .figures lets a number inside a line of text take a width. */
+.fit {
 	text-align: right;
-}
-
-.fits-4 {
-	min-width: 2.56em;
-	text-align: right;
-}
-
-.fits-5 {
-	min-width: 3.2em;
-	text-align: right;
-}
-
-.fits-6 {
-	min-width: 3.84em;
-	text-align: right;
+	transition: width 0.12s quadratic-out;
 }
 
 .figures {

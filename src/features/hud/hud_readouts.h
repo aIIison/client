@@ -39,11 +39,45 @@ namespace p2sr::hud {
 	// the em dash for no_reading.
 	void format_readout( std::int64_t steps, std::size_t decimals, char* buffer, std::size_t size ) noexcept;
 
-	// one axis of a readout: the text bound to the HUD's model, and the steps it shows.
+	// a shown number's width, in characters of its monospaced figures
+	// (#1206): as wide as its text, so no room is left around it, and steady
+	// as its digits come and go. a longer text widens it at once; a shorter
+	// one narrows it only once texts that short have held for
+	// fit_hold_seconds, so a rate flickering between 99 and 100 doesn't make
+	// the panel jitter. the document turns it into a width that tweens.
+	inline constexpr double fit_hold_seconds{ 2.0 };
+
+	struct fit_t {
+		std::int32_t m_width{ };      // bound to the HUD's model
+		std::int32_t m_length{ };     // the text's now
+		std::int32_t m_held{ };       // the longest text since it got shorter
+		double       m_narrow_at{ };  // when it narrows to m_held; 0 for no narrowing due
+	};
+
+	// the characters of UTF-8 text.
+	std::size_t text_length( const char* text ) noexcept;
+
+	// the fit for a text now length characters long at now (seconds); at
+	// once also narrows it without the wait (an option changed what shows).
+	// true when m_width changed.
+	bool fit_length( fit_t& fit, std::size_t length, double now, bool at_once = false ) noexcept;
+
+	// a narrowing that is due by now: true when m_width changed.
+	bool settle_fit( fit_t& fit, double now ) noexcept;
+
+	// the earliest of due and the fit's narrowing (0 for none on either side).
+	double next_narrowing( double due, const fit_t& fit ) noexcept;
+
+	// one axis of a readout: the text bound to the HUD's model, the steps it
+	// shows and its width.
 	struct readout_axis_t {
 		char         m_text[ 24 ]{ };
 		std::int64_t m_steps{ stale_reading };
+		fit_t        m_fit{ };
 	};
+
+	// the axis's fit to its text, after its text changed: true when its width changed.
+	bool fit_axis( readout_axis_t& axis, double now, bool at_once = false ) noexcept;
 
 	// one readout element's axes: x, y, z, or pitch, yaw, roll.
 	using readout_t = std::array< readout_axis_t, readout_axes >;

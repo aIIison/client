@@ -3,6 +3,7 @@
 #include "text.h"
 
 #include <cmath>
+#include <utility>
 
 namespace p2sr::hud {
 	namespace {
@@ -51,9 +52,13 @@ namespace p2sr::hud {
 			m_warn_until = now + connection_warning_hold_seconds;
 		const bool warning = online && now < m_warn_until;
 
-		bool changed = read_axis( m_view.m_ping, static_cast< float >( reading.m_ping ), online, 0, force );
-		changed      = read_axis( m_view.m_loss, static_cast< float >( reading.m_loss ), online, 0, force ) || changed;
-		changed      = read_axis( m_view.m_choke, static_cast< float >( reading.m_choke ), online, 0, force ) || changed;
+		bool changed = false;
+		for( const auto& [ value, number ] : { std::pair{ &m_view.m_ping, reading.m_ping }, std::pair{ &m_view.m_loss, reading.m_loss }, std::pair{ &m_view.m_choke, reading.m_choke } } ) {
+			if( read_axis( *value, static_cast< float >( number ), online, 0, force ) ) {
+				changed = true;
+				fit_axis( *value, now, force );  // its width follows (#1206)
+			}
+		}
 		if( force || !m_read || connection.m_link != m_link || warning != m_view.m_warning || ping != m_view.m_ping_high || loss != m_view.m_loss_high ||
 		    choke != m_view.m_choke_high ) {
 			changed             = true;

@@ -14,7 +14,7 @@
 	<div id="hud-content" class="hud-panel" data-for="view : strafe_sync_view">
 		<span class="hud-title swap" data-class-hidden="!view.title">Strafe sync</span>
 		<div class="readout-axes" data-for="move : movement">
-			<div class="readout-axis"><span class="readout-label text-3">Sync</span><span class="readout-value mono strong fits-4">{{ move.sync }}</span></div>
+			<div class="readout-axis"><span class="readout-label text-3">Sync</span><span class="readout-value mono strong fit" data-style-width="move.sync_width * 0.6 + 'em'">{{ move.sync }}</span></div>
 		</div>
 	</div>
 </body>

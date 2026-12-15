@@ -601,6 +601,11 @@ namespace p2sr::hud {
 		void update_performance( float frame_time );
 		void push_performance( std::uint32_t changed );
 
+		// the values' widths (#1206): the next narrowing due, and the
+		// narrowings due by now.
+		void note_widths( );
+		void settle_widths( );
+
 		// the movement stats: the jumps followed from the player's ticks
 		// while either element shows in Practice, pushed when they read
 		// differently.
@@ -698,9 +703,16 @@ namespace p2sr::hud {
 		std::int32_t m_speed{ };
 		std::int32_t m_horizontal{ };
 		std::int32_t m_vertical{ };
-		std::int32_t m_fill{ };
-		std::size_t  m_speed_index{ static_cast< std::size_t >( -1 ) };
-		bool         m_speed_live{ };
+
+		// the speed's numbers' widths: total, horizontal, vertical; and the
+		// next of every value's narrowings due (0 for none), worked out again
+		// only after a value's text changed.
+		std::array< fit_t, 3 > m_speed_fits{ };
+		double                 m_narrow_at{ };
+		bool                   m_widths_moved{ };
+		std::int32_t           m_fill{ };
+		std::size_t            m_speed_index{ static_cast< std::size_t >( -1 ) };
+		bool                   m_speed_live{ };
 
 		// inputs: forward, left, back, right, jump, duck, primary, secondary.
 		// the clock is the frame times added up since install.

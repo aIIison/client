@@ -124,7 +124,7 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force ) noexcept {
+	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force, double now ) noexcept {
 		const bool  known = jump != nullptr;
 		const float values[ jump_value_count ]{ known ? jump->m_gain : 0.0f, known ? jump->m_takeoff_speed : 0.0f, known ? jump->m_distance : 0.0f, known ? jump->m_height : 0.0f };
 		bool        changed = false;
@@ -132,10 +132,18 @@ namespace p2sr::hud {
 			changed          = true;
 			view.m_gain_up   = view.m_jump[ 0 ].m_steps > 0;
 			view.m_gain_down = view.m_jump[ 0 ].m_steps < 0 && view.m_jump[ 0 ].m_steps != no_reading;
+			fit_axis( view.m_jump[ 0 ], now, force );
 		}
-		for( std::size_t value = 1; value < jump_value_count; ++value )
-			changed = read_axis( view.m_jump[ value ], values[ value ], known, value == 1 ? 0 : 1, force ) || changed;
-		changed = read_percent( view.m_sync, sync, force ) || changed;
+		for( std::size_t value = 1; value < jump_value_count; ++value ) {
+			if( read_axis( view.m_jump[ value ], values[ value ], known, value == 1 ? 0 : 1, force ) ) {
+				changed = true;
+				fit_axis( view.m_jump[ value ], now, force );
+			}
+		}
+		if( read_percent( view.m_sync, sync, force ) ) {
+			changed = true;
+			fit_axis( view.m_sync, now, force );
+		}
 		if( known != view.m_jumped ) {
 			changed       = true;
 			view.m_jumped = known;

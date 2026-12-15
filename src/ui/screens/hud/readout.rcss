@@ -1,8 +1,8 @@
 /* the readouts (#501): position, angles and velocity, an axis a row with
    its label and its value. The options (#500) pick the axes, the title, the
-   labels and the layout: a column, or one line (.line). Each value keeps the
-   width of the widest text it can show (hud_element.rcss, .fits-N), so a
-   sign or another digit doesn't shift the panel. */
+   labels and the layout: a column, or one line (.line). Each value is as wide
+   as its text, held a moment when it gets shorter (hud_element.rcss, .fit),
+   so a flickering digit doesn't shift the panel. */
 #hud-content {
 	padding: 14dp 18dp;
 	gap: 8dp;

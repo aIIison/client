@@ -28,16 +28,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 - **Decision:** every HUD element, Performance included, is only as large as what it shows, with
   each option on or off: no fixed width, reserved room or gap stays behind for a part that is
-  hidden or empty. A number keeps exactly the width of the widest text it can show, so its digits
-  change in place with no room to spare.
-- **Means:** #1206: a group of axes with every axis off is hidden with them; each value is as wide
-  as its widest text (`.fits-N` in `hud_element.rcss`, or from the decimals option), replacing the
-  flat 88dp and the one-line 96dp axis room; the overlay's rates read 999 at most, as fps_max
-  allows, so they are three digits; the reset segments wrap at 200dp
-  instead of always taking it; Space is only as wide as the three keys above it while they show;
-  the recording chip drops its margin without the run chip. A test (`hud every part gives space
-  back`) lays out every built-in element with its options on and off, each alone and all at once,
-  in each layout, and fails on any room left around what shows.
+  hidden or empty. A number is as wide as its text; it widens at once when the text grows and
+  narrows only after a shorter text has held for about 2 s, tweening either way, so a flickering
+  digit doesn't shake the panel. A compound number (min / max) is sized as one.
+- **Means:** #1206: a group of axes with every axis off is hidden with them; each value's width
+  comes from the HUD (`fit_t` in `features/hud/hud_readouts.h`, bound as `<value>_width`, used by
+  `.fit` in `hud_element.rcss`), replacing the fixed 88dp, the one-line 96dp axis room and the
+  performance values' 40dp; widths are worked out only when a shown text changes; the overlay's
+  rates read 999 at most, as fps_max allows; the reset segments wrap at 200dp instead of always
+  taking it; Space is only as wide as the three keys above it while they show; the recording chip
+  drops its margin without the run chip. A test (`hud every part gives space back`) lays out every
+  built-in element with its options on and off, each alone and all at once, in each layout, and
+  fails on any room left around what shows or a value without its own width.
 
 ### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
 

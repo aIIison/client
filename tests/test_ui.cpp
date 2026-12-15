@@ -1271,7 +1271,7 @@ namespace p2sr::tests {
 		// off, each alone and all at once, in each layout, no part that shows
 		// nothing keeps a box, and what shows reaches every edge of the panel
 		// (no fixed width, room or gap left for a part that isn't there); each
-		// value sizes itself to its widest text (hud_element.rcss). a
+		// value takes its width from its text (hud_element.rcss, .fit). a
 		// new part or option is covered as soon as its document binds it.
 		bool test_hud_every_part_gives_space_back( ) {
 			Events             events;
@@ -1351,13 +1351,13 @@ namespace p2sr::tests {
 					for( int child = 0; child < at->GetNumChildren( ); ++child )
 						stack.push_back( at->GetChild( child ) );
 
-					// a value keeps the width of its widest text, no more:
-					// .fits-N on it or on its numbers, or a width its option sets.
-					if( at->IsClassSet( "readout-value" ) && !at->HasAttribute( "data-style-min-width" ) ) {
+					// a value is as wide as its text, from its width in the
+					// model (.fit, #1206), on it or on its number.
+					if( at->IsClassSet( "readout-value" ) ) {
 						bool fits = false;
 						for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
-							const Rml::String classes = ( child < 0 ? at : at->GetChild( child ) )->GetClassNames( );
-							fits                      = classes.find( "fits-" ) != Rml::String::npos;
+							Rml::Element* number = child < 0 ? at : at->GetChild( child );
+							fits                 = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
 						}
 						if( !fits ) {
 							std::printf( "\n  %s: %s has no width of its own", element->m_id.c_str( ), at->GetAddress( ).c_str( ) );
