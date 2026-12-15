@@ -78,8 +78,8 @@ namespace p2sr::preflight {
 		}
 
 		// one line per setting outside the rules (#978, #992): its button sets
-		// the nearest value they allow, or the game's own for a setting they
-		// ban changing. the tickrate is a launch option, and a setting
+		// the best value for a run (fps_max 999), else the nearest one they
+		// allow, or the game's own for a setting they ban changing. the tickrate is a launch option, and a setting
 		// outside earlier in the run keeps marking it: those wait.
 		void add_rules( const setup_t& setup, writer_t& writer ) {
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
@@ -90,7 +90,7 @@ namespace p2sr::preflight {
 
 				const run_mode::rule_t& rule  = run_mode::rules[ index ];
 				const float             start = setup.m_rule_starts[ index ];
-				const float             to    = run_mode::nearest_allowed( rule, setup.m_rule_values[ index ], start );
+				const float             to    = run_mode::fix_value( rule, setup.m_rule_values[ index ], start );
 				char                    allowed[ 32 ];
 				char                    title[ 48 ];
 				char                    note[ 160 ];

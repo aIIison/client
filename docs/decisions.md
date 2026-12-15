@@ -24,16 +24,6 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-15 · maintainer · A default is on only when it clearly wins for every player
-**Decision:** The maintainer replaced "every setting on by default": a setting starts on only when
-it is a clear win and the best choice for every player. For a measured option that means a clear
-win in every case measured (borderless and fullscreen, uncapped, at a lower cap and with vsync);
-when the results are mixed it starts off and the reason is written down. This replaces "new settings
-start on" in the two 2026-12-15 entries below.
-**Means:** (#1176) applied to `d3d9.maxFrameLatency`, `dxvk.latencySleep` and Low latency: none
-won in every case, so neither DXVK option is set and Low latency is now off by default
-(`docs/performance.md`, "Input to display, and three calls taken again").
-
 ### 2026-12-15 · maintainer · Time each frame to the display, then decide the latency options on it
 **Decision:** The maintainer asked for a per-frame display time through the client's Vulkan
 layer, added to the trace and the bench, and for `d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`
@@ -45,7 +35,22 @@ Reset. The layer may load by default only if it measures free.
 `latency_bench.ps1` (`-DxvkConfig`, `-NoLayer`); the layer loads in every game (no cost measured;
 `P2SR_NO_VULKAN_LAYER=1` leaves it out); a window presents in FIFO while `mat_vsync` is on and
 `p2sr_status` names the mode. Results and choices in `docs/performance.md`; proof in
-`docs/verification.md`; mechanics in `docs/re/latency.md`.
+`docs/verification.md`; mechanics in `docs/re/latency.md`. Under the same day's rule that a
+setting is on by default only when it clearly wins in every case, neither DXVK option is set and
+Low latency is now off by default: it wins uncapped and with vsync but not at a 240 cap.
+
+### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
+**Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest
+release (3.2.1), and set the rule for it: change the bundled version only if the newer one is a
+clear win, or equal with no regressions, in every measured case.
+**Means:** (#1182) measured with the latency bench, one run per case: 3.2.1 lost at the 240 cap,
+borderless uncapped and with fullscreen vsync (half the 1% low), so the bundled DXVK stays 3.0.2
+(`scripts/lib/dxvk.ps1` unchanged). The numbers are in `docs/performance.md`.
+
+### 2026-12-15 · maintainer · The latency work goes into main once it's legal and good
+**Decision:** The maintainer allowed the perf-latency work to be merged into main once it's proven legal and good. This replaces the earlier rule that it waits for full testing on its own branch.
+**Means:** #1184 merges perf-latency into main. The follow-ups (#1176, #1180, #1182) target main.
+A related rule from the same day: a setting is on by default only when it's a clear win and the best choice for every user. Mixed results stay off.
 
 ### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
 **Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
@@ -139,6 +144,35 @@ render end and Present and counts its mouse messages, and prints a summary when 
 `scripts/latency_bench.ps1` runs a short hidden scene per display mode and writes the summary and
 DXVK's present mode. PresentMon (Windows) and MangoHud (Linux) are documented, not shipped.
 `docs/benchmarking.md`, `docs/performance.md` and `docs/re/latency.md` updated.
+
+### 2026-12-15 · maintainer · Display modes named by what they do
+**Decision:** The maintainer asked that the display modes be named so the two full-screen ones are told apart. #1170 measured them as equally fast under DXVK.
+**Means:** Game options > Display mode offers Exclusive fullscreen (the display switches to the game's resolution and refresh rate), Windowed, and Borderless fullscreen (keeps the desktop's resolution and alt-tabs at once). The stored values are unchanged.
+
+### 2026-12-15 · maintainer · Number controls step in sizes that suit the value
+**Decision:** The maintainer wants the - and + buttons, and Up and Down in a number field, to move
+a number by a step that fits its size wherever a number can be stepped: small steps for small
+values, large ones for large values, with increments chosen to make sense for each setting.
+**Means:** (#1172) `ui/number_steps.h` has one path, `step_number`, that every number control
+uses: Settings, Game options, the HUD editor and custom actions' steps. A row's policy is scaled
+(the value's decade: 0.1s below 1, 1s up to 10, 10s up to 100; going down from a power of ten
+takes the smaller decade's step), fixed, or a list. A row with no policy of its own is scaled, but
+never by more than the step that crosses its range in 30 presses. `settings/row_steps.h` names the
+rows that step differently: frame rates (fps_max, the performance rows' rates) walk common caps,
+fields of view go in 1s, volumes and render scale in 5%, sensitivity in 0.01s below 1, the demo
+cache in powers of two, and the crosshair's window heights, arm length, gap and opacity their own
+way. Shift (ten steps) and Alt (a tenth) work on top of the scaled step. Typing a value still
+takes any value in range.
+
+### 2026-12-14 · maintainer · The pre-run check sets the best value
+**Decision:** The maintainer asked that a pre-run check fix button set the best value for a run, not the nearest edge of the allowed range. For example, fps_max at 0 was offered 30.
+**Means:** a range rule can name a best value (`rule_t::m_best`): fps_max 999; cl_forwardspeed, cl_backspeed and cl_sidespeed 175; cl_mouselook 1; cl_showpos, developer and mat_fullbright 0. Rules without one (cl_fov, the player's choice) keep the nearest allowed value. Settings whose value is fixed by the rules still get the game's own value.
+
+### 2026-12-14 · maintainer · Latency and frame pacing work lives on its own branch
+**Decision:** The maintainer wants the lowest input delay and the smoothest frames the client can get. Vendor-specific methods (NVIDIA Reflex, AMD Anti-Lag, Intel XeLL) are wanted alongside a method that works on any GPU.
+**Means:**
+- The work is tracked in #1158 and goes to the `perf-latency` branch. Its PRs target that branch, and it merges into `main` only after full in-game testing on both OSes and the maintainer's approval.
+- None of it may change game timing: the timescale, the tick rate or timing, game time vs real time, physics, or ticks per frame.
 
 ### 2026-12-14 · maintainer · Faster CI: a compiler cache, Ninja on Windows, RmlUi unity builds
 **Decision:** The maintainer asked for PR CI to take about two minutes instead of about six: a

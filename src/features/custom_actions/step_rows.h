@@ -3,6 +3,7 @@
 #include "config.h"
 #include "custom_actions.h"
 #include "game_options/game_options_model.h"
+#include "number_steps.h"
 #include "settings/settings_model.h"
 
 #include <string>
@@ -39,7 +40,7 @@ namespace p2sr::custom_actions {
 		std::string                 m_where;  // its page and section: "HUD & crosshair · Crosshair", "Video"
 		double                      m_minimum{ };
 		double                      m_maximum{ };
-		double                      m_step{ };  // one press of - or +
+		step_policy_t               m_steps;  // how - and + move it (settings/row_steps.h)
 		bool                        m_whole{ };
 		std::vector< row_choice_t > m_choices;
 		std::string                 m_value;  // the row's value now: a new step starts at it

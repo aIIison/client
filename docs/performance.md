@@ -877,6 +877,32 @@ p2boost's `research/report.md`.
     `%LOCALAPPDATA%\dxvk` (its log: `Found cache file`, 2688 shaders); moving it would only cost
     every player one cold start.
   - `-refresh`: the game already asks DXVK for the mode's own top rate ([re/latency.md](re/latency.md#display-modes-and-the-present-path-1167)).
+- **DXVK 3.2.1 instead of the bundled 3.0.2** (#1182). The official release's 32-bit `d3d9.dll`
+  (archive SHA-256 `18798917…e522405c`, GitHub's asset digest; DLL `a55b3977…15bcfa99`) loaded as
+  the bundled DXVK. `scripts/latency_bench.ps1 -SameDesktop -LatencyMode reflex -Commands
+  'p2sr_latency_mode client' -DriverTimings` (the layer loaded, Client pacing), one 10 s run per
+  case and version, alternating, Windows, RTX 4070 SUPER, 2560x1440 360 Hz. GPU end is NVIDIA's
+  frame start to GPU end:
+
+  | Case | 3.0.2 fps / 1% low / GPU end p50 / p99 ms | 3.2.1 fps / 1% low / GPU end p50 / p99 ms |
+  |---|---|---|
+  | borderless, `fps_max 999` | 575.8 / 444.6 / 1.485 / 2.641 | 466.3 / 203.0 / 2.472 / 3.413 |
+  | fullscreen, `fps_max 999` | 501.7 / 148.8 / 2.832 / 7.949 | 523.6 / 256.5 / 1.540 / 4.161 |
+  | borderless, `fps_max 240` | 239.7 / 208.1 / 2.289 / 3.271 | 239.7 / 208.6 / 2.390 / 4.064 |
+  | fullscreen, `fps_max 240` | 239.6 / 204.8 / 2.296 / 3.394 | 239.7 / 207.8 / 2.520 / 4.004 |
+  | fullscreen, `mat_vsync 1` | 359.9 / 321.5 / 0.999 / 3.720 | 353.0 / 165.4 / 1.302 / 6.987 |
+
+  3.2.1 won only uncapped fullscreen, where 3.0.2's run had a bad stretch (an earlier run without
+  the layer measured 428 for the 1% low); it lost borderless uncapped, was later at the 240 cap by
+  0.1 to 0.2 ms (p99 0.6 to 0.8 ms) and halved the vsync lows (frame time SD 0.07 → 0.50 ms). 3.2's
+  `VK_EXT_present_timing` pacing applies only with vsync or DXVK's own limiter, and the vsync case
+  is where it got worse. Not a win in every case, so 3.0.2 stays. The client works on 3.2.1:
+  Reflex through the layer (borderless 240: 239.8 fps, 1% low 214.7, GPU end p50 2.264 ms, every
+  driver wait in time), the present path line, the render hooks, HUD and world overlay
+  (`tests/game/world_overlay.cfg`'s captures) and `tests/game/timescale.ps1`.
+  `tests/game/loading_present.ps1` finds one load of four on 3.2.1 and on 3.0.2 alike, so that is
+  not DXVK's. 3.2.1 has no DXVK-native build for Linux, and the bench reads its version as unknown
+  (its log drops the `v`).
 - **Main-thread kernel time** in ETW profiles (~6–8%) is largely ETW's own
   user-stack walking (`RtlpWalkFrameChain`, `RtlpLookupFunctionEntryForStackWalks`)
   plus GPU-driver work, not something the game does.

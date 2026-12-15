@@ -50,9 +50,6 @@ namespace p2sr::hud {
 			return text ? text : "";
 		}
 
-		// what the size option's - and + move it by, in percent (#875).
-		constexpr double size_step{ 10.0 };
-
 		// a modifier flag from the event's arguments ("1" or "0").
 		bool flag( const char* const* arguments, std::size_t count, std::size_t index ) noexcept {
 			std::int32_t value{ };
@@ -934,13 +931,7 @@ namespace p2sr::hud {
 		if( !info )
 			return;
 
-		// the size takes any whole percent (for the resize handle), but its
-		// - and + go to the next ten, Alt to the next whole percent.
-		const std::int32_t value = registry( ).values( index )[ option ];
-		if( option == option_size )
-			set_option( option, nearest_value( *info, stepped( value, steps, 0.0, size_step, info->m_step ) ) );
-		else
-			set_option( option, step_value( *info, value, steps ) );
+		set_option( option, step_value( *info, registry( ).values( index )[ option ], steps ) );
 	}
 
 	void HudEditor::type_option( std::size_t option, const char* text ) {

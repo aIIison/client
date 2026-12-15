@@ -665,7 +665,11 @@ namespace p2sr::tests {
 			const bool nearest = nearest_allowed( rules[ fps ], 1000.0f, nan ) == 999.0f && nearest_allowed( rules[ fps ], 0.0f, nan ) == 30.0f &&
 			                     nearest_allowed( rules[ fov ], 150.0f, nan ) == 140.0f && nearest_allowed( rules[ look ], 0.4f, nan ) == 0.0f &&
 			                     nearest_allowed( rules[ fps ], nan, nan ) == 30.0f && nearest_allowed( rules[ sense ], nan, nan ) == 3.0f &&
-			                     nearest_allowed( rules[ interp ], 0.0f, nan ) == 0.1f;
+			                     nearest_allowed( rules[ interp ], 0.0f, nan ) == 0.1f &&
+			                     // the pre-run check's button: the best value where there is one.
+			                     fix_value( rules[ fps ], 0.0f, nan ) == 999.0f && fix_value( rules[ fps ], 1000.0f, nan ) == 999.0f &&
+			                     fix_value( rules[ fov ], 150.0f, nan ) == 140.0f && fix_value( rules[ look ], 0.4f, nan ) == 1.0f &&
+			                     fix_value( rules[ sense ], nan, nan ) == 3.0f;
 
 			char fps_text[ 112 ];
 			char fov_text[ 112 ];

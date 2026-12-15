@@ -1933,6 +1933,12 @@ namespace p2sr::tests {
 			const bool steps = number && hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
 			                   hud::step_value( style, 0, 1 ) == 1 && hud::step_value( style, 1, 1 ) == 1 && hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 &&
 			                   hud::valid_value( count, 6 ) && !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) && !hud::valid_value( style, 2 );
+			// #1172: the size goes by tens, Alt a whole percent; a wide range
+			// (the speed meter's, 100 to 2000 by 50) steps by its value's size.
+			const option_t& size = *table.at( hud::option_size );
+			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0, "u/s" };
+			const bool      sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 && hud::step_value( size, 100, -1 ) == 90 &&
+			                   hud::step_value( meter, 100, 1 ) == 200 && hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
 
 			char percent[ 24 ], speed[ 24 ], choice[ 24 ], toggle[ 24 ];
 			hud::format_value( *table.at( hud::option_size ), 120, percent, sizeof( percent ) );
@@ -1943,9 +1949,9 @@ namespace p2sr::tests {
 
 			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f && hud::panel_of( values );
 
-			if( !( checks && defaults && steps && shown && common ) )
+			if( !( checks && defaults && steps && sized && shown && common ) )
 				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults, steps, shown, percent, speed, choice, toggle, common );
-			return checks && defaults && steps && shown && common;
+			return checks && defaults && steps && sized && shown && common;
 		}
 
 		// a layout's setting: the placement, then only the options that

@@ -191,7 +191,8 @@ namespace p2sr::tests {
 			                   model.set_value( model.find( "volume" ), "75%" ) && value_is( model, "Master volume", "75%" ) && !model.set_value( model.find( "volume" ), "loud" ) &&
 			                   value_is( model, "Master volume", "75%" );
 			game.m_log.clear( );
-			const bool fps    = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "140" );
+			const bool fps = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "120" ) &&
+			                 model.step( model.find( "fps_max" ), 1 ) && model.step( model.find( "fps_max" ), 1 ) && value_is( model, "FPS cap", "165" );
 			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on && game.m_variables[ "m_pitch" ] < 0.0f;
 			// a choice off the list goes to the first one; then it steps on.
 			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) && value_is( model, "Anisotropic filtering", "Off" ) && model.step( model.find( "mat_forceaniso" ), -1 ) &&
@@ -199,8 +200,8 @@ namespace p2sr::tests {
 			// the field of view (#210) is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
-			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 95;" &&
-			                 value_is( model, "Field of view", "95" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
+			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 91;" &&
+			                 value_is( model, "Field of view", "91" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
 			const bool matches = model.mismatches( ) == 0;
 
 			// a change made elsewhere shows as a difference until the page reads again.
@@ -327,12 +328,12 @@ namespace p2sr::tests {
 			}
 			const bool blocked = !model.step( resolution, 1 ) && game.m_log.empty( );
 
-			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Fullscreen" ) &&
+			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Exclusive fullscreen" ) &&
 			                    !row_of( model, "Resolution" )->m_disabled;
 			game.m_log.clear( );
 			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
 			game.m_log.clear( );
-			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Windowed, no border" );
+			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Borderless fullscreen" );
 
 			// a size that isn't offered joins the list in its place: the next is the one past it.
 			game.m_mode = { 1000, 700, display_mode_t::windowed };
@@ -1180,7 +1181,7 @@ namespace p2sr::tests {
 			const bool        trial      = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) && model.trial_serial( ) == 2;
 			game.m_log.clear( );
 			const bool reverted = model.revert_video( ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && !model.video_trial( ) &&
-			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Fullscreen" );
+			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Exclusive fullscreen" );
 
 			game.m_log.clear( );
 			const bool kept = model.step( resolution, 1 ) && model.keep_video( ) && !model.video_trial( ) && !model.revert_video( ) &&

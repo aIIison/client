@@ -1,5 +1,6 @@
 #include "hud_options.h"
 
+#include "number_steps.h"
 #include "text.h"
 
 #include <algorithm>
@@ -11,7 +12,7 @@ namespace p2sr::hud {
 	namespace {
 		// in option_size, option_opacity, option_background's order. the size
 		// takes any whole percent, so the editor's resize handle can snap
-		// (#875); its - and + still go by tens (HudEditor::step_option).
+		// (#875); its - and + still go by tens (option_steps).
 		constexpr option_t common[]{
 		    { "size", "Size", option_type_t::number, 100, 50, 200, 1, nullptr, 0, "%" },
 		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%" },
@@ -116,9 +117,12 @@ namespace p2sr::hud {
 		case option_type_t::choice:
 			next = value + ( steps < 0.0 ? -1 : 1 );
 			break;
-		case option_type_t::number:
-			// its values are whole steps apart, so a fine step is a whole one.
-			return nearest_value( option, value + option.m_step * ( steps < 0.0 ? std::min( -1.0, steps ) : std::max( 1.0, steps ) ) );
+		case option_type_t::number: {
+			// the size by tens (Alt a whole percent); any other number
+			// automatically (number_steps.h), never finer than its own step.
+			const step_policy_t policy = &option == &common[ option_size ] ? fixed_steps( 10.0 ) : step_policy_t{ };
+			return nearest_value( option, step_number( value, steps, policy, option.m_minimum, option.m_maximum, option.m_step ) );
+		}
 		}
 
 		return valid_value( option, next ) ? next : value;
