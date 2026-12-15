@@ -9,7 +9,10 @@ hook and no allocator change (#1019)? Static analysis only; no game was run. Rel
 
 ## Verdict
 
-**Feasible, on both OSes in design, verified statically on Windows only.** No new hook, no byte
+**Partly confirmed by the prototype run (see "Prototype result"): the save, the load, the player
+surviving and `sv_cheats` hold; the game's own CM statistics don't survive the load and need one
+more write.** The static verdict was: **feasible, on both OSes in design, verified statically on
+Windows only.** No new hook, no byte
 patch and no allocator change is needed. Two values are written in game memory around a Practice
 save and after its load, the same kind of write the client already does for the threading
 cvars, teleports and `sv_bonus_challenge`:
@@ -178,7 +181,7 @@ The prototype checks it with one hidden run.
 
 | State | Where it lives | Restored? |
 |---|---|---|
-| Seconds taken, portals placed, steps | `CPortal_Player::m_StatsThisLevel` (`+0x1640`: portals `+0x1644`, steps `+0x1648`, seconds `+0x164c`) and `m_fTimeLastNumSecondsUpdate` | **Yes.** Both are in `CPortal_Player`'s data description (`ev_cb5ba39615a2`; the send table `ev_99b9ac93fe6a`). The seconds go on from the saved value, since the server's time is restored too |
+| Seconds taken, portals placed, steps | `CPortal_Player::m_StatsThisLevel` (`+0x1640`: portals `+0x1644`, steps `+0x1648`, seconds `+0x164c`) and `m_fTimeLastNumSecondsUpdate` | **No, in practice** (the prototype run): they are 0 when the level is back, before the first tick. Static reading said yes (`ev_cb5ba39615a2`, `ev_99b9ac93fe6a`); see "Prototype result" for the reset and the fix |
 | `m_iBonusChallenge` (CM on the player) | player `+0xbb0`, saved | Saved as 0 by design; the client writes the CM value back |
 | `sv_bonus_challenge` | engine cvar, not in the save | No; a level load resets it to 0 (engine_events.md). The bridge sets it again after the load (#833's path) |
 | `map_wants_save_disable` | engine cvar, not in the save | The level's `OnLevelStart` already ran before the save and doesn't run again; the engine's reset may leave it at 0. Harmless: the client writes it before every save anyway |
@@ -283,3 +286,89 @@ without the hooks, using the game's save files".
    binaries are available.
 3. Keep instant savestates as the per-launch option #1019 describes for split screen and for
    speed; file savestates are the default in every launch.
+
+## Prototype result
+
+One hidden run on Windows (`scripts/game_test.ps1`, `P2SR_TEST_UNELEVATED=1`,
+`-p2sr_file_savestates`, so no instant-savestate hook was installed), Run mode, CM
+`sp_a1_intro3`. The prototype is on the branch `1196-prototype` (not merged): a test command
+`p2sr_proto_cmsave prepare|finish|arm|print` in `src/engine/debug_commands.cpp`, the post-load
+write in `LevelInitPostEntity`, one log line per server tick after the load, and the script
+`tests/game/cm_savestates_engine_proto.cfg`. The save was the design's one console line,
+`p2sr_proto_cmsave prepare; save p2sr_savestate_1; p2sr_proto_cmsave finish`; the load was
+`load p2sr_savestate_1`, with `m_iBonusChallenge` written back (and the edict marked changed) in
+the client's `LevelInitPostEntity`. Save, teleport away, wait 4 s, load; then a second save and
+load from the restored state.
+
+| Check | Result |
+|---|---|
+| The save in CM | **Holds.** No "REJECTING"; the game wrote the three save blocks within the line, and `map_wants_save_disable` and `m_iBonusChallenge` read 1 again right after it |
+| The player after the load | **Holds.** Health 100, no kill, no death reload: one `Host_NewGame` per load and nothing more. The player is back at the saved place and the server's tick at the saved one (376 after a save at 372; 594 after one at 590) |
+| `sv_cheats` | **Holds.** 0 throughout, both loads |
+| A tick between the restore and the write-back | **None.** `m_iBonusChallenge` was 0 at `LevelInitPostEntity`, written to 1 there, and the first simulated `GameFrame` after the load already read 1, both loads. So the open question (section 2) is answered: the bridge's level-loaded point is early enough |
+| `sv_bonus_challenge` after the load | **Holds.** 1, set again by the bridge's existing per-level write (#833) |
+| `map_wants_save_disable` after the load | **Not the CM value.** 0, not 1: the load prints "FCVAR_CHEAT cvars reverted to defaults" and `OnLevelStart` doesn't run again. Saves are no longer blocked for the rest of that level. Fix: write 1 back with `m_iBonusChallenge` |
+| The game's CM seconds, portals, steps | **Fails.** `fNumSecondsTaken` was 5.10 at the save and **0.000** at `LevelInitPostEntity`, before any tick; it then counts on from 0 (3.57 s after 200 frames). Our CM timer follows it (HUD 0.26 s after the load) and fires a new `cm_timer_start`. Portals and steps were 0 at the save, so the run can't tell whether they are reset too; the reset below clears all four |
+| Repeat load | **Same results** as the first load (alive, no restart, no tick before the write, `sv_cheats` 0, seconds back to 0) |
+| Load time | `load` to `LevelInitPostEntity`: **867 ms** the first time, **629 ms** the second (stock load rows, the test's 60 fps cap); the first simulated tick followed 23 ms and 82 ms later |
+
+### Why the statistics are 0
+
+- **Module:** `server.dll` (`012cfbc8…`).
+- `0x1035e8d0` clears `m_StatsThisLevel` (portals `+0x1644`, steps `+0x1648`, seconds `+0x164c`,
+  `+0x1650`, each through the network-var change call) and, in CM, the player's CM display value
+  (`0x101f0c60( 0 )` when `+0xbb0` isn't 0): the game's "reset this level's statistics". Its one
+  direct caller `0x103d6550` runs it for every player; that one is called from `0x10351a20`, which
+  also schedules a think 1 s on and calls `0x103d70b0( 5.0 )`. `0x10351a20` is called from
+  `0x10351c90`, a matchmaking event handler, when a `read_stats` reply arrives.
+- The console shows "session was expecting server reload..." at each load: the match session
+  treats the load as a new level and reads the stats again, so the reset runs inside the load.
+  That this path is the one that ran is **inferred** (the reset's only static caller chain, and
+  the timing: before the first tick); no breakpoint was set.
+- The search for writers of `+0x164c` found only the reset, `UpdateSecondsTaken` (`0x1035e7e0`)
+  and readers.
+- **Evidence:** `ev_d950e98aa6b6` (the `+0x164c` writers), `ev_0eb8027948a5` (the reset),
+  `ev_24fa1879ef39` (its caller), `ev_270b719f9d57`, `ev_c6b9cf4079df` (the `read_stats`
+  handler). Bundle `research/rea/1196-prototype-stats-reset.json` (gitignored).
+- **Confidence:** observed (the run, the code); the causal chain inferred.
+
+### What the design needs
+
+The design holds with three more writes at the same point as `m_iBonusChallenge`, so still no
+hook:
+1. keep `m_StatsThisLevel`'s portals, steps and seconds (and `+0x1650`) with the slot at save
+   time, and write them back in `LevelInitPostEntity` after the load, through the same
+   change-marked write; set `m_fTimeLastNumSecondsUpdate` (`+0x1654`) to the restored server time
+   so `UpdateSecondsTaken` doesn't add the load's time;
+2. write `map_wants_save_disable` back to 1 in CM;
+3. put the client's CM timer tracker back as section 3 says, so the load isn't seen as a new
+   start.
+
+This needs a second prototype run before it becomes #1019's Practice path; the run above doesn't
+prove the stats write-back (the reset may run again later, e.g. if the `read_stats` reply comes
+after the first tick on a slower computer).
+
+### Round 2: the statistics written back, in Practice
+
+The prototype (same branch) now also keeps `m_StatsThisLevel` (`+0x1644` to `+0x1650`) and the
+old `map_wants_save_disable` at the save, and writes both back with `m_iBonusChallenge` in
+`LevelInitPostEntity`. One hidden run in **Practice** (`p2sr_mode practice`, then a restart),
+otherwise as in round 1: walk, save, teleport away, wait 4 s, load; then walk, save, move, load
+again. Ticks were logged for 5 s after each load to catch a later reset.
+
+| Check | Result |
+|---|---|
+| CM seconds and steps on the first tick | **Hold.** Save 1: 5.267 s, 1 step; the first tick after the load read 5.267 and 1. Save 2: 14.367 s, 3 steps; the first tick read 14.367 and 3. Both count on (6.333 one second later, 19.433 five seconds later), and no reset came later |
+| CM portals | **Not exercised.** The run's shots placed no portal (0 at both saves), so the write-back of 0 proves nothing. It goes through the same copy as steps and seconds |
+| Our CM timer | **Continues.** The first tick after each load fires `cm_timer_start` at tick 69, the attempt's original start, so the HUD went on from the save (5.36 at the save, 5.38 right after the load). The level's end before the load still fires a `cm_timer_stop`, so the Timer ends the attempt and starts it again: in this prototype splits and the attempt aren't kept. The real path keeps them with `Timer::save_state` / `restore_state`, as the instant savestates do (section 3) |
+| `map_wants_save_disable` | **Holds.** 1 again from the write-back on |
+| The player | **Holds.** Health 100 and back at the saved place after both loads; one `Host_NewGame` per load, no death reload |
+| `sv_cheats` | **1 throughout**, set by Practice itself when the mode starts, so this run can't show that `OnRestore` left it alone; round 1 (Run mode) showed it stays 0 |
+| A tick before the write-back | None, both loads |
+| Load time | `load` to `LevelInitPostEntity`: 727 ms and 620 ms; the first tick 19 ms and 45 ms later |
+
+**Result:** with these writes the design holds for Practice savestates in challenge mode:
+everything the game keeps for CM is back on the first tick after the load, and no hook is
+needed. Left for the real path: the Timer and splits through the existing snapshots, portals
+checked once in its own game test, and the Linux offsets.
+
